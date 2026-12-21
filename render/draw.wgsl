@@ -1,0 +1,315 @@
+// The renderer's shader: each stick as two half lines from its joints to its middle, read straight from the particle engine's buffers.
+// The joints blend between the two newest steps (cam.a.x). A stick with a break since home (mrk: a glued end broken, or the stick snapped)
+// is red; otherwise its color warms toward amber as its glue bends, full at the break bend (cam.a.y radians). A snapped stick's halves
+// stay on their joints and turn with them. A stick with a cracked end lies at its own length, at most, from its glued end, aimed at the
+// joint it left, with nothing across the gap (Tony's call 1A at build 114). With both ends cracked it lies at its own length, at most,
+// in the middle between its joints. A stick that pushes spans its joints, so the drawing needs no number of its own.
+// The world (the ground and the tree's capsules) is lit triangles from a vertex buffer the CPU makes once (vsW, fsW), and the ground's meter lines are lines (vsL, fsL: build 132).
+// A flap's spar has its own rest direction at its root, turned by its flap's angle (build 132, particle/frame.wgsl's flapEnds): its color shows its bend from there.
+// Build 147: the paper squares draw too (vsP, fsP), so the paper hides the sticks behind it. The Skeleton button draws the sticks alone, as every build before did.
+// Build 148: a square shows while one of its edges is glued, and each loose corner has its own place, on the sheet that the step turns on its hinge (particle/frame.wgsl's papS).
+// Build 149: a square with no glued edge shows too, where it flies or where it rests on the ground.
+struct Cam {
+  vp: mat4x4<f32>,
+  a: vec4<f32>,   // the blend between the two newest steps, the glue's break bend (rad), where the flaps start in sqr (vec4s), and the vec4s from there to the spars' rows (particle/engine.js's sqrAt)
+  fa: vec4<f32>,  // the newest step's flaps, as the step takes them (FBF.LAYOUT.step's words 28-37): cos a - 1 and sin a for the wing's left and its right
+  fb: vec4<f32>,  // the tail, the fins
+  fm: vec4<f32>,  // the wing's middle line. Build 147, for the paper: w the count of sticks (a square's marks follow the sticks' in mrk)
+  eye: vec4<f32>, // the eye's place, and the pixels a meter takes at a meter from it
+  floor: vec4<f32>, // the shift of the ground and its lines (build 135): none at home and in a throw. In a cruise the floor's picture follows the plane: whole meters along x and y, and a set depth under the plane's smoothed height. w: how far the lines reach each way from their middle (m)
+  gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), 0, 0, 0
+  pat: vec4<f32>,  // build 199: in the valley, the ground mesh's square (x0, y0, x1, y1), where the terrain draws nothing (fsT): the mesh is the step's own ground there
+  fog: vec4<f32>,  // build 199: the terrain's fog to the sky, from x m to y m from the eye
+}
+@group(0) @binding(0) var<uniform> cam: Cam;
+@group(0) @binding(1) var<storage, read> pos: array<vec4<f32>>; // 2 a joint: the place's high part, its low part (a line needs only the high part)
+@group(0) @binding(2) var<storage, read> old: array<vec4<f32>>; // 3 a joint: the place a step before (high, low), then its velocity
+@group(0) @binding(3) var<storage, read> lnk: array<vec4<u32>>;
+@group(0) @binding(4) var<storage, read> lne: array<vec4<f32>>;
+@group(0) @binding(5) var<storage, read> trn: array<vec4<f32>>; // 2 a joint: the turn, then its last step
+@group(0) @binding(6) var<storage, read> mrk: array<u32>;       // a stick's breaks since home (bit 0 its glued end i, bit 1 its end j, bit 2 snapped)
+@group(0) @binding(7) var<storage, read_write> ends: array<vec4<f32>>; // the accept test's copy of each stick's drawn points (endsC), 4 vec4s a stick
+@group(0) @binding(8) var<storage, read> sqr: array<vec4<u32>>; // the paper squares, then the flaps: a word for each stick (4 a vec4), the joints' gear words (build 176), then a row for each spar: its crease's axis (f32 bits) and its group
+@group(0) @binding(9) var<storage, read> pap: array<vec4<f32>>;  // build 148: each paper square's flap (the particle engine's pap, 6 vec4s a square from build 149): (its sheet's way from its hinge in the world, its kind), (its point's velocity, a cosine), (its way a step before, a sine). A loose square (build 149): (its middle from its first corner's joint, its kind), (its velocity), (its middle a step before), E1, (its spin, the step's time), E2
+@group(0) @binding(10) var<storage, read> psd: array<f32>;      // build 147: a word a paper square, 1 or -1: its outside against the cross product of its diagonals (render.js's sides)
+@group(0) @binding(11) var<storage, read_write> pout: array<vec4<f32>>; // the accept test's copy of each square's picture (paperC), 5 vec4s a square: its four corners (the first's w: 1 while its paper shows; the second's: its kind), then its first triangle's outside
+@group(0) @binding(12) var<storage, read> rst: array<vec4<f32>>; // build 148: each joint's rest place (the particle engine's rst), for a loose corner's place on its sheet
+struct Shows { // build 150: the numbers of the kernels that say what shows (visS, visR; build 153: visJ, visP)
+  stamp: u32,  // the step that the drawn frame shows
+  grace: u32,  // steps: a thing that did not show for this long may leave the step (FBF.LEAVE.grace)
+  nq: u32,     // the paper squares
+  nj: u32,     // build 153: the joints
+  piece: u32,  // build 153: the piece that this frame looks at: its label (its least joint) plus 1, or 0 for none (proc/leave.js's turn)
+  gone: u32,   // build 153: where the pieces' table keeps its word a joint for a part that left the step (particle/frame.wgsl's pcG)
+  pad0: u32,
+  pad1: u32,
+}
+@group(0) @binding(13) var<uniform> vu: Shows;
+@group(0) @binding(14) var<storage, read_write> vis: array<u32>;  // build 150: 2 words a paper square: the step of the newest drawn frame in which it was loose (0: it is not loose), and the step of the newest one in which it showed
+@group(0) @binding(15) var<storage, read_write> vout: array<u32>; // build 150: the draw's answer for the page (LAYOUT.shows), 4 words: the first loose square that did not show for the grace, plus 1 (0: none), the loose squares, those that did not show for the grace, the frame's step. Build 153, 4 words more, for the piece that the frame looks at (visP): its label plus 1 when it is a part that did not show for the grace (0: no leave), the newest step at which one of its joints showed, its joints (0: it is no part that can leave), and the label plus 1 that the frame looked at
+@group(0) @binding(16) var<storage, read_write> visj: array<u32>; // build 153: a word a joint: the step of the newest drawn frame in which the joint showed (0: none yet)
+@group(0) @binding(17) var<storage, read> pcs: array<u32>;        // build 153: the particle engine's pieces (particle/frame.wgsl's pcs): each joint's piece (its least joint), and after 3 words a joint the plane's label. vu.gone: where its word a joint for a part that left starts
+
+struct VOut {
+  @builtin(position) p: vec4<f32>,
+  @location(0) c: vec4<f32>,
+}
+
+fn qrot(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> { let t = 2.0 * cross(q.xyz, v); return v + q.w * t + cross(q.xyz, t); }
+fn flapEnds(k: u32, e0: vec3<f32>) -> array<vec3<f32>, 2> { // stick k's rest direction at each end now: its own, and at a flap spar's root end its own turned about the crease by its group's angle
+  var er = array<vec3<f32>, 2>(e0, e0); let base = u32(cam.a.z); let w = sqr[base + (k >> 2u)][k & 3u];
+  if (w != 0u) {
+    let t = sqr[base + u32(cam.a.w) + (w >> 1u) - 1u]; let ax = bitcast<vec3<f32>>(t.xyz);
+    var cs = cam.fm.xy;
+    if (t.w == 0u) { cs = cam.fa.xy; } else if (t.w == 1u) { cs = cam.fa.zw; } else if (t.w == 2u) { cs = cam.fb.xy; } else if (t.w == 3u) { cs = cam.fb.zw; }
+    let v = e0 + cs.x * e0 + cs.y * cross(ax, e0);
+    if ((w & 1u) != 0u) { er[1] = v; } else { er[0] = v; }
+  }
+  return er;
+}
+fn stickEnds(k: u32) -> array<vec3<f32>, 4> { // stick k as the page draws it: (end i, the middle of i's half, the middle of j's half, end j), its joints blended between the two newest steps
+  let lk = lnk[k]; let m = mrk[k]; let L = bitcast<f32>(lk.z);
+  let pa = mix(old[3u * lk.x].xyz, pos[2u * lk.x].xyz, cam.a.x);
+  let pb = mix(old[3u * lk.y].xyz, pos[2u * lk.y].xyz, cam.a.x);
+  if ((m & 4u) != 0u) { let er = flapEnds(k, lne[3u * k].xyz); let hl = 0.5 * L; return array<vec3<f32>, 4>(pa, pa + hl * qrot(trn[2u * lk.x], er[0]), pb - hl * qrot(trn[2u * lk.y], er[1]), pb); } // a snapped stick: each half along its joint's turn
+  var qa = pa; var qb = pb;
+  if ((m & 3u) != 0u) { // a cracked end: the stick's own length at most, from its glued end toward the joint it left, or in the middle with both ends cracked
+    let dv = pb - pa; let l = length(dv); let u = dv / max(l, 1e-12); let d = min(l, L);
+    if ((m & 3u) == 1u) { qa = pb - d * u; } else if ((m & 3u) == 2u) { qb = pa + d * u; } else { let c = 0.5 * (pa + pb); qa = c - 0.5 * d * u; qb = c + 0.5 * d * u; }
+  }
+  let mid = 0.5 * (qa + qb);
+  return array<vec3<f32>, 4>(qa, mid, mid, qb);
+}
+
+@vertex fn vs(@builtin(vertex_index) vi: u32) -> VOut { // 4 vertices a stick: its half at joint i (to the middle), then its half at joint j (from the middle)
+  let k = vi >> 2u; let half = (vi >> 1u) & 1u; let tip = (vi & 1u) == half; // tip: the vertex at the middle
+  let lk = lnk[k]; let p = stickEnds(k);
+  let e = normalize(pos[2u * lk.y].xyz - pos[2u * lk.x].xyz);
+  let er = flapEnds(k, lne[3u * k].xyz); // a link's rest direction (3 vec4s a link: particle/frame.wgsl), each end's own
+  let at = select(select(p[0], p[3], half == 1u), select(p[1], p[2], half == 1u), tip);
+  let bend = max(length(qrot(trn[2u * lk.x], er[0]) - e), length(qrot(trn[2u * lk.y], er[1]) - e));
+  let st = clamp(bend / cam.a.y, 0.0, 1.0);
+  let ink = vec3<f32>(0.17, 0.21, 0.19);
+  let warm = vec3<f32>(0.85, 0.6, 0.2);
+  let red = vec3<f32>(0.9, 0.08, 0.06);
+  var o: VOut;
+  o.p = cam.vp * vec4<f32>(at, 1.0);
+  if ((mrk[k] & 64u) != 0u) { o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); } // build 152: a stick of a part that left the step (particle/frame.wgsl's B_GONE) draws no more: every vertex of it at one point off the view
+  o.c = vec4<f32>(select(mix(ink, warm, st), red, mrk[k] != 0u), 1.0);
+  return o;
+}
+
+struct WOut {
+  @builtin(position) p: vec4<f32>,
+  @location(0) c: vec3<f32>,
+}
+@vertex fn vsW(@builtin(vertex_index) vi: u32, @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) c: vec3<f32>) -> WOut { // the world: a light from above and in front, and a soft fill. The ground's
+  // triangles are the first cam.gnd.x vertices (build 198, render.js's worldMesh: the mesh near home, and the far field around it), and only they take the floor's shift
+  var o: WOut;
+  o.p = cam.vp * vec4<f32>(p + select(vec3<f32>(0.0), cam.floor.xyz, f32(vi) < cam.gnd.x), 1.0);
+  o.c = c * (0.55 + 0.45 * max(0.0, dot(n, normalize(vec3<f32>(-0.3, -0.5, 0.8)))));
+  return o;
+}
+@fragment fn fsW(i: WOut) -> @location(0) vec4<f32> {
+  return vec4<f32>(i.c, 1.0);
+}
+struct TOut {
+  @builtin(position) p: vec4<f32>,
+  @location(0) c: vec3<f32>,
+  @location(1) w: vec3<f32>,
+}
+@vertex fn vsT(@location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) c: vec3<f32>) -> TOut { // build 199: the valley's terrain (render.js's tiles), lit as the world is
+  var o: TOut;
+  o.p = cam.vp * vec4<f32>(p, 1.0);
+  o.c = c * (0.55 + 0.45 * max(0.0, dot(n, normalize(vec3<f32>(-0.3, -0.5, 0.8)))));
+  o.w = p;
+  return o;
+}
+@fragment fn fsT(i: TOut) -> @location(0) vec4<f32> { // nothing over the ground mesh's square (the mesh draws the step's own ground there), and a fog to the sky's color with the distance
+  if (i.w.x > cam.pat.x && i.w.x < cam.pat.z && i.w.y > cam.pat.y && i.w.y < cam.pat.w) { discard; }
+  let f = smoothstep(cam.fog.x, cam.fog.y, distance(i.w, cam.eye.xyz));
+  return vec4<f32>(mix(i.c, vec3<f32>(0.95, 0.9, 0.84), f), 1.0);
+}
+struct LOut {
+  @builtin(position) p: vec4<f32>,
+  @location(0) w: vec3<f32>,
+}
+@vertex fn vsL(@location(0) p: vec3<f32>, @location(1) p2: vec3<f32>) -> LOut { // the ground's lines a meter apart, so a glide shows its motion over it (build 131: a stand-in until the valley's floor). Build 132 draws them as
+  // lines: the ground's own shader drew them at build 131, with a derivative and a quotient in every pixel of the ground
+  // Build 135: a line that crosses the eye's plane is cut here, 0.1 m in front of the eye, with its other end (p2). The software GPU drew no line with an end behind the eye, so the cut is not left to a GPU
+  var o: LOut; var q = p + cam.floor.xyz; let r = p2 + cam.floor.xyz; var c = cam.vp * vec4<f32>(q, 1.0); let c2 = cam.vp * vec4<f32>(r, 1.0);
+  if (c.w < 0.1 && c2.w > 0.1) { let t = (0.1 - c.w) / (c2.w - c.w); q = mix(q, r, t); c = mix(c, c2, t); }
+  o.p = c;
+  o.w = q;
+  return o;
+}
+@fragment fn fsL(i: LOut) -> @location(0) vec4<f32> { // a line is a pixel wide, and it fades where a meter of the ground takes less than two pixels: cam.eye.w / d pixels across the view at the distance d,
+  // times the eye's height over d for the ground seen at a low angle. Build 135: it also fades over the outer 30% of the lines' field (cam.floor.w m each way from its middle), so the field's end
+  // shows on no screen: a dense screen still drew the lines at a quarter of their strength there
+  let v = cam.eye.xyz - i.w; let d = max(length(v), 1e-3); let px = cam.eye.w * abs(v.z) / (d * d);
+  let rim = max(abs(i.w.x - cam.floor.x), abs(i.w.y - cam.floor.y)); let edge = clamp((cam.floor.w - rim) / (0.3 * cam.floor.w), 0.0, 1.0);
+  return vec4<f32>(vec3<f32>(0.55, 0.62, 0.45) * 0.9136 * 0.78, clamp(1.0 - 2.0 / max(px, 1e-6), 0.0, 1.0) * edge);
+}
+
+@fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
+  return i.c;
+}
+
+// ---- The paper (build 147, spec 4.1): each paper square as two triangles on its four corners, in front of its own sticks for an eye on its outside (vsP). It hides what is
+// behind it, so a stick under the paper shows only from the paper's inside (Tony: "Only draw what is exposed, no exray though the clean flat wing").
+// Build 148 (Tony: "they can flap with one stuck edge or more"): a square shows while one of its edges is glued. A corner whose two edges are both loose is a loose corner, and it has
+// its own place: on the sheet that the step turns on its hinge (particle/frame.wgsl's papS; test/cpu_step.js's paperCorners is this code's reference). Every other corner is its joint.
+fn pjoint(j: u32) -> vec3<f32> { return mix(old[3u * j].xyz, pos[2u * j].xyz, cam.a.x); } // a joint as the sticks draw it: blended between the two newest steps
+fn pglued(m: u32, e: u32, k: u32, nS: u32) -> f32 { // edge e of a square with the peeled edges m, on stick k: 1 while it holds the paper (frame.wgsl's glued; a free edge has no stick and holds none)
+  if (k == 0xffffffffu) { return 0.0; }
+  return select(0.0, 1.0, ((m >> e) & 1u) == 0u && (mrk[min(k, nS - 1u)] & 36u) == 0u); // 36: the stick snapped (4) or severed (32)
+}
+struct Paper { c0: vec3<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>, on: f32, K: u32, }
+fn pidx(c: vec4<u32>, q: u32) -> u32 { return select(select(select(c.x, c.y, q == 1u), c.z, q == 2u), c.w, q == 3u); } // corner q's joint, with no vector indexed at run time
+fn pget(P: Paper, q: u32) -> vec3<f32> { return select(select(select(P.c0, P.c1, q == 1u), P.c2, q == 2u), P.c3, q == 3u); } // corner q's place
+fn pown(s: u32, q: u32, c: vec4<u32>, i: u32, Pi: vec3<f32>, a: vec3<f32>, a0: vec3<f32>, d: vec3<f32>) -> vec3<f32> { // loose corner q's own place: from its hinge's first joint (i, at Pi), along the hinge (a now, a0 at rest)
+  // by its rest place there, and along the sheet's way d by its rest distance from the hinge's line
+  let w = rst[pidx(c, q)].xyz - rst[i].xyz; let al = dot(w, a0);
+  return Pi + al * a + length(w - al * a0) * d;
+}
+fn paperOf(s: u32) -> Paper { // square s's four corners as the page draws them, 1 while its paper shows, and its kind (0 no loose corner, 1 + e a flap on its glued edge e, 5 + q a fold with the loose corner q)
+  let c = sqr[6u * s]; let ed = sqr[6u * s + 1u]; let nS = u32(cam.fm.w); let m = mrk[nS + s]; let st = pap[6u * s];
+  var o: Paper; o.c0 = pjoint(c.x); o.c1 = pjoint(c.y); o.c2 = pjoint(c.z); o.c3 = pjoint(c.w); o.K = u32(st.w + 0.5);
+  o.on = select(0.0, 1.0, o.K != 11u && pglued(m, 0u, ed.x, nS) + pglued(m, 1u, ed.y, nS) + pglued(m, 2u, ed.z, nS) + pglued(m, 3u, ed.w, nS) > 0.0); // build 152: kind 11 shows nothing: a square that left the step, by itself or with its part (particle/frame.wgsl's papS)
+  if (o.K >= 1u && o.K <= 8u) {
+    let flap = o.K < 5u; let e = select(o.K - 5u, o.K - 1u, flap);
+    let i = pidx(c, select((e + 1u) & 3u, e, flap)); let j = pidx(c, select((e + 3u) & 3u, (e + 1u) & 3u, flap));
+    let Pi = pjoint(i); let hv = pjoint(j) - Pi; let hl = length(hv); let a = select(vec3<f32>(1.0, 0.0, 0.0), hv / max(hl, 1e-30), hl > 1e-12);
+    let r0 = rst[j].xyz - rst[i].xyz; let a0 = r0 / max(length(r0), 1e-30);
+    let mm = mix(pap[6u * s + 2u].xyz, st.xyz, cam.a.x); let mp = mm - dot(mm, a) * a; let ml = length(mp); let d = select(st.xyz, mp / max(ml, 1e-30), ml > 1e-12); // the sheet's way between its two newest, square to the hinge
+    let q1 = select(e, (e + 2u) & 3u, flap); let p1 = pown(s, q1, c, i, Pi, a, a0, d);
+    if (q1 == 0u) { o.c0 = p1; } else if (q1 == 1u) { o.c1 = p1; } else if (q1 == 2u) { o.c2 = p1; } else { o.c3 = p1; }
+    if (flap) {
+      let q2 = (e + 3u) & 3u; let p2 = pown(s, q2, c, i, Pi, a, a0, d);
+      if (q2 == 0u) { o.c0 = p2; } else if (q2 == 1u) { o.c1 = p2; } else if (q2 == 2u) { o.c2 = p2; } else { o.c3 = p2; }
+    }
+  }
+  if (o.K == 9u || o.K == 10u) { // build 149, a loose square (it flies, or it rests on the ground): its middle between its two newest places, its frame turned back by its spin over the rest of
+    // the step, and each corner by its rest place in that frame (test/cpu_step.js's paperCorners)
+    let r0 = rst[c.x].xyz; let r1 = rst[c.y].xyz; let r2 = rst[c.z].xyz; let r3 = rst[c.w].xyz; let cen0 = 0.25 * (r0 + r1 + r2 + r3);
+    let f1 = r1 - r0; let F1 = f1 / max(length(f1), 1e-30); let t3 = r3 - r0; let f2 = t3 - dot(t3, F1) * F1; let F2 = f2 / max(length(f2), 1e-30);
+    let Cm = pjoint(c.x) + mix(pap[6u * s + 2u].xyz, st.xyz, cam.a.x); let sp = pap[6u * s + 4u]; let rot = ((1.0 - cam.a.x) * sp.w) * sp.xyz; let E1s = pap[6u * s + 3u].xyz; let E2s = pap[6u * s + 5u].xyz;
+    let e1 = E1s - cross(rot, E1s); let E1 = e1 / max(length(e1), 1e-30); let e2 = E2s - cross(rot, E2s); let e2p = e2 - dot(e2, E1) * E1; let E2 = e2p / max(length(e2p), 1e-30);
+    o.c0 = Cm + dot(r0 - cen0, F1) * E1 + dot(r0 - cen0, F2) * E2; o.c1 = Cm + dot(r1 - cen0, F1) * E1 + dot(r1 - cen0, F2) * E2;
+    o.c2 = Cm + dot(r2 - cen0, F1) * E1 + dot(r2 - cen0, F2) * E2; o.c3 = Cm + dot(r3 - cen0, F1) * E1 + dot(r3 - cen0, F2) * E2;
+    o.on = 1.0;
+  }
+  return o;
+}
+fn prot(K: u32) -> u32 { return select(0u, 1u, K >= 5u && K <= 8u && ((K - 5u) & 1u) == 0u); } // a fold on the diagonal from corner 1 to corner 3 takes the triangles (1, 2, 3) and (1, 3, 0), so its crease is their shared side
+fn pside(P: Paper, s: u32, first: bool) -> vec3<f32> { // the outside of one of the square's two triangles: (r, r + 1, r + 2) or (r, r + 2, r + 3), r from prot
+  let r = prot(P.K); let A = pget(P, r); let B = pget(P, (r + select(2u, 1u, first)) & 3u); let C = pget(P, (r + select(3u, 2u, first)) & 3u);
+  let nv = cross(B - A, C - A);
+  return (psd[s] / max(length(nv), 1e-20)) * nv;
+}
+struct POut {
+  @builtin(position) p: vec4<f32>,
+  @location(0) c: vec3<f32>,
+}
+fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: the triangles (0, 1, 2) and (0, 2, 3), or (0, 2, 1) and (0, 3, 2) where the outside lies on the other side
+  if (t == 0u || t == 3u) { return 0u; }
+  if (t == 1u) { return select(1u, 2u, flip); }
+  if (t == 2u) { return select(2u, 1u, flip); }
+  if (t == 4u) { return select(2u, 3u, flip); }
+  return select(3u, 2u, flip);
+}
+@vertex fn vsP(@builtin(vertex_index) vi: u32) -> POut { // 6 vertices a square: two triangles on its corners, wound so that the paper's outside is their front face. A corner that is a joint is
+  // the joint itself, so squares that share a joint meet there with no gap. The renderer draws the front faces with a depth bias toward the eye and the back faces with one away from it (render.js):
+  // a stick in the paper's own plane then lies behind the paper from the outside and in front of it from the inside. Each triangle has its own shade, so a fold shows its crease
+  let s = vi / 6u; let t = vi % 6u; let P = paperOf(s);
+  var o: POut;
+  if (P.on < 0.5) { o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); o.c = vec3<f32>(0.0); return o; } // no paper: its six vertices at one point outside the view, so it draws nothing
+  var flip = psd[s] < 0.0;
+  if (P.K == 10u) { flip = cross(P.c1 - P.c0, P.c3 - P.c0).z < 0.0; } // build 149: a square at rest on the ground has its upper face as its front face, so the front faces' bias holds it in front of the ground whichever side lies up (the eye never stands under the ground). Its shade still goes by its own outside
+  let r = prot(P.K); let ci = (pcorner(t, flip) + r) & 3u; let first = t < 3u;
+  let n = pside(P, s, first);
+  let mid = (pget(P, r) + pget(P, (r + select(2u, 1u, first)) & 3u) + pget(P, (r + select(3u, 2u, first)) & 3u)) / 3.0;
+  let lit = normalize(vec3<f32>(-0.3, -0.5, 0.8)); // the world's light (vsW)
+  let d = dot(n, lit);
+  let out = dot(n, cam.eye.xyz - mid) >= 0.0; // the eye stands on the paper's outside
+  let sh = select(0.80 + 0.10 * max(0.0, -d), 0.90 + 0.10 * max(0.0, d), out); // its outside is clean white in the light, and its inside a shade darker
+  o.p = cam.vp * vec4<f32>(pget(P, ci), 1.0);
+  o.c = vec3<f32>(0.98, 0.97, 0.94) * sh;
+  return o;
+}
+@fragment fn fsP(i: POut) -> @location(0) vec4<f32> {
+  return vec4<f32>(i.c, 1.0);
+}
+@compute @workgroup_size(64) fn paperC(@builtin(global_invocation_id) gi: vec3<u32>) { // the accept test: each square's corners, whether its paper shows, its kind and its first triangle's outside, as the vertex shader has them
+  let s = gi.x;
+  if (5u * s + 4u >= arrayLength(&pout)) { return; }
+  let P = paperOf(s);
+  pout[5u * s] = vec4<f32>(P.c0, P.on); pout[5u * s + 1u] = vec4<f32>(P.c1, f32(P.K)); pout[5u * s + 2u] = vec4<f32>(P.c2, 0.0); pout[5u * s + 3u] = vec4<f32>(P.c3, 0.0);
+  pout[5u * s + 4u] = vec4<f32>(pside(P, s, true), 0.0);
+}
+
+// ---- What shows (build 150; spec 5.4, Tony's call 2A: "Till its offscreen then it disappears"). After each drawn frame, with the frame's own view and the frame's own corners (paperOf), visS
+// says for each loose paper square (kind 9 in the air, 10 at rest) whether one of its corners or its middle lies in the view, and it keeps the step of the newest frame in which the square showed. visR
+// finds the first loose square that did not show for the grace. The page reads that answer with the frame's answer and sends the leave as an input (proc/leave.js), so a replay repeats it.
+// The table vis is the view's history. It is no part of the flight's state: a flight that goes back to an older step starts a square's time off the screen again.
+fn inView(p: vec3<f32>) -> bool { let c = cam.vp * vec4<f32>(p, 1.0); return c.w > 0.0 && abs(c.x) <= c.w && abs(c.y) <= c.w && c.z >= 0.0 && c.z <= c.w; } // the point lies in the view's volume, as the rasterizer clips it
+@compute @workgroup_size(64) fn visS(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a square
+  let s = gi.x;
+  if (s >= vu.nq) { return; }
+  let K = u32(pap[6u * s].w + 0.5);
+  if (K != 9u && K != 10u) { vis[2u * s] = 0u; vis[2u * s + 1u] = 0u; return; } // not loose (or it left the step: kind 11)
+  let P = paperOf(s); let was = vis[2u * s]; let seen = vis[2u * s + 1u];
+  let show = inView(P.c0) || inView(P.c1) || inView(P.c2) || inView(P.c3) || inView(0.25 * (P.c0 + P.c1 + P.c2 + P.c3)); // a corner in the view, or the middle (a square near the eye can hold the whole view between its corners)
+  vis[2u * s] = vu.stamp;
+  if (show || was == 0u || seen > vu.stamp) { vis[2u * s + 1u] = vu.stamp; } // it shows. Or it came loose since the frame before, or the flight went back to an older step: its time off the screen starts now
+}
+var<workgroup> vw: array<vec4<u32>, 64>;
+@compute @workgroup_size(64) fn visR(@builtin(local_invocation_index) li: u32) { // one workgroup: each thread looks at every 64th square
+  var c = 0xffffffffu; var loose = 0u; var off = 0u;
+  for (var s = li; s < vu.nq; s += 64u) {
+    if (vis[2u * s] != vu.stamp || vu.stamp == 0u) { continue; }
+    loose++;
+    if (vu.stamp - vis[2u * s + 1u] >= vu.grace) { off++; c = min(c, s); }
+  }
+  vw[li] = vec4<u32>(c, loose, off, 0u);
+  workgroupBarrier();
+  for (var h = 32u; h > 0u; h = h >> 1u) {
+    if (li < h) { let a = vw[li]; let b = vw[li + h]; vw[li] = vec4<u32>(min(a.x, b.x), a.y + b.y, a.z + b.z, 0u); }
+    workgroupBarrier();
+  }
+  if (li == 0u) { let r = vw[0]; vout[0] = select(r.x + 1u, 0u, r.x == 0xffffffffu); vout[1] = r.y; vout[2] = r.z; vout[3] = vu.stamp; }
+}
+// Build 153, what shows for a cut part (spec 5.4; Tony's call A at build 148). visJ keeps, for each joint, the step of the newest drawn frame in which the joint lay in the view, as the frame drew it.
+// The page names one piece a frame, in turn (proc/leave.js's turn, from its own read of the pieces). visP takes the newest of those steps over that piece's joints, by the pieces as the GPU
+// holds them now. A piece that is a part (its label is its own least joint), not the plane and not gone, and that did not show for the grace, may leave: the page sends its leave as an input.
+// The table visj is the view's history, as vis is: no part of the flight's state. The page clears both when the flight goes to another step (render.js's forget).
+@compute @workgroup_size(64) fn visJ(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a joint
+  let j = gi.x;
+  if (j >= vu.nj) { return; }
+  let seen = visj[j];
+  if (inView(pjoint(j)) || seen == 0u || seen > vu.stamp) { visj[j] = vu.stamp; } // it shows. Or it has no time yet, or the flight went back to an older step: its time off the screen starts now
+}
+@compute @workgroup_size(64) fn visP(@builtin(local_invocation_index) li: u32) { // one workgroup: each thread looks at every 64th joint
+  let n = vu.nj; let ask = vu.piece; let named = ask != 0u && ask <= n;
+  var newest = 0u; var cnt = 0u;
+  if (named) { for (var j = li; j < n; j += 64u) { if (pcs[j] == ask - 1u) { cnt++; newest = max(newest, visj[j]); } } }
+  vw[li] = vec4<u32>(newest, cnt, 0u, 0u);
+  workgroupBarrier();
+  for (var h = 32u; h > 0u; h = h >> 1u) {
+    if (li < h) { let a = vw[li]; let b = vw[li + h]; vw[li] = vec4<u32>(max(a.x, b.x), a.y + b.y, 0u, 0u); }
+    workgroupBarrier();
+  }
+  if (li == 0u) {
+    var part = false; // a part that can leave: a piece's own least joint, not the plane's, and not gone already
+    if (named) { let r = ask - 1u; part = pcs[r] == r && pcs[3u * n] != r && pcs[vu.gone + r] == 0u; }
+    let t = vw[0]; let off = part && t.y > 0u && vu.stamp >= t.x && vu.stamp - t.x >= vu.grace;
+    vout[4] = select(0u, ask, off); vout[5] = t.x; vout[6] = select(0u, t.y, part); vout[7] = ask;
+  }
+}
+
+@compute @workgroup_size(64) fn endsC(@builtin(global_invocation_id) gi: vec3<u32>) { // the accept test: each stick's drawn points (stickEnds), the same as the vertex shader places them
+  let k = gi.x;
+  if (4u * k + 3u >= arrayLength(&ends)) { return; }
+  let p = stickEnds(k);
+  ends[4u * k] = vec4<f32>(p[0], 0.0); ends[4u * k + 1u] = vec4<f32>(p[1], 0.0); ends[4u * k + 2u] = vec4<f32>(p[2], 0.0); ends[4u * k + 3u] = vec4<f32>(p[3], 0.0);
+}

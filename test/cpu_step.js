@@ -1,0 +1,1186 @@
+// M1's step on the CPU in f64: the same algorithm as the GPU's step (particle/*.wgsl) and as tools/frame_lab.py's slot. It checks
+// the GPU in the accept test, and the lab's numbers in node (test/unit.js). Not game code: the game steps on the GPU only.
+// Every slot runs by BDF2 (Tony's call B at build 118): a0 x+ + a1 x + a2 x- = dt v+, the same for v, with w = dt / dt- (the slot's time
+// over the slot's before), and BDF2 restarts wherever the slot's time changes, so w is 1. In a world (proc/world.js: the ground and the
+// tree's capsules) each slot also has gravity in its pull and contacts: a joint's planes (up to 3) and a stick's point between its joints
+// (one), found on the slot's implicit Euler move. A contact coming in faster than the stop speed makes the slot an impact's, h / 2^j, the
+// longest in which each approaching contact moves at most its height over its plane, or one margin within the margin (build 122).
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.cpuStep = (function () {
+  'use strict';
+  const SV = FBF.SOLVE, EN = FBF.energy, PRESS = 256; // PRESS: the most pressed points a slot stops (particle/frame.wgsl's press holds a list of 256)
+  function make(St, Lv, W) { // a structure's state at rest, and the scratch the step uses; W: the world (world(St)), or none
+    const n = St.n, NA = FBF.frame.loss.arms.length, O = { St: St, Lv: Lv, Lv0: Lv, W: W || null, ct: null, kind: 0, kindp: 0, dtp: 1 / FBF.TIME.rate, n: n, x: new Float64Array(3 * n), v: new Float64Array(3 * n), xm: new Float64Array(3 * n), vm: new Float64Array(3 * n), gs: new Float64Array(7 * NA * St.nS), gsm: new Float64Array(7 * NA * St.nS), gst: new Float64Array(7 * NA * St.nS), ghNow: true, caught: false, q: new Float64Array(4 * n), w: new Float64Array(3 * n), y: new Float64Array(3 * n), qy: new Float64Array(4 * n), xc: new Float64Array(3 * n), qc: new Float64Array(4 * n), xt: new Float64Array(3 * n), qt: new Float64Array(4 * n), dm: new Float64Array(3 * n), xh: new Float64Array(3 * n), airC: null, g: new Float64Array(6 * n), dz: new Float64Array(6 * n), m: St.jointMass.slice(), L: EN.make(), rotJ: new Float64Array(9 * n), nodeR: new Float64Array(9 * Lv.turns.nn), trace: [], qm: new Float64Array(4 * n), gl: { e: new Float64Array(6 * St.nS), tau: new Float64Array(St.nS), f: 1, share: new Float64Array(St.nT).fill(1) }, brk: new Uint8Array(St.nS + St.nQ), pap: new Float64Array(PP * St.nQ), pc: null }; // pap: each square's flap (build 148: paper below). brk: each stick's breaks (bit 0 end i, bit 1 end j, bit 2 snapped), then each square's peeled edges (bit e: edge e; bit 4 + e with it when a band let the edge go). gl.share: each tie's share of its square for the slot
+    O.ys = new Float64Array(3 * n); // build 180: the end of the slot's free move, on which its contacts were searched (touch, and again after each round with the solve's own move)
+    O.poff = new Uint8Array(St.nQ); O.poffN = 0; // build 192: each square's paper flag (over), and their count
+    O.cnt = new Uint32Array(St.nS + St.nQ); O.over = 0; // build 190: each part's count of builds (particle/frame.wgsl's mrk after the marks), whose dice it rolls (Tony, 2026-12-16, 21:41), and the overspeed's charge in us (pcs's header + 8). Home keeps the counts
+    O.gone = new Uint8Array(n); // build 152: 1 for each joint of a part that left the step (particle/frame.wgsl's pieL, and pcs's last region). The step holds it where it is
+    const mm = new Float64Array(n); O.pc = { lab: new Uint32Array(n), main: 0, count: 1, cnt: [0, 0, 0], run: false, gen: 0, sa: new Uint32Array(n), sb: new Uint32Array(n), mass: new Float64Array(n), of: new Uint8Array(n), mm: mm, mo: { n: n, m: mm } }; // the pieces as the step reads them (build 138): each joint's piece as the last finished search left it, the plane, the count,
+    // the breaks' counts when the search last started, the search's two sets of labels, each piece's mass, and one piece's masses for its fit. Lv0: the design's levels, and Lv: the levels that the step runs on (build 140)
+    reset(O);
+    return O;
+  }
+  function reset(O) { // at rest, unturned, still, with the same history: the slot before a step of h
+    const St = O.St; O.ct = null; O.ghNow = true; O.caught = false; O.dtp = 1 / FBF.TIME.rate; O.kindp = 0; if (O.brk) O.brk.fill(0); if (O.pap) O.pap.fill(0); O.over = 0; O.poff.fill(0); O.poffN = 0; // build 190: home empties the overspeed's charge (pieH), and keeps the counts of builds. Build 192: and no paper's flag
+    if (O.Lv !== O.Lv0) { O.Lv = O.Lv0; O.nodeR = new Float64Array(9 * O.Lv.turns.nn); } // whole again: the design's levels
+    O.pc.lab.fill(0); O.pc.main = 0; O.pc.count = 1; O.pc.cnt = [0, 0, 0]; O.pc.run = false; O.pc.gen = 0; O.gone.fill(0); // one piece, no search ended since home, and no part gone
+    if (O.home) { const H = O.home.img; O.brk.set(H.mrk); O.pc.lab.set(H.lab); O.gone.set(H.gone); O.pc.main = H.main; O.pc.count = H.count; O.pc.cnt = H.cnt.slice(); if (O.Lv !== O.home.Lv) { O.Lv = O.home.Lv; O.nodeR = new Float64Array(9 * O.Lv.turns.nn); } } // build 156 (particle/frame.wgsl's pre and pieH with the engine's hom): home makes the growth's image, the plane as built (proc/grown.js), on that plane's own levels
+    if (!O.rest0) O.rest0 = new Uint8Array(St.nS + St.nQ); for (let t = 0; t < St.nT; t++) O.gl.share[t] = EN.share(St, O.rest0, St.nS + t); // each tie's share with no break: 1, or a half on a flap's strip
+    if (!O.er) O.er = new Float64Array(St.nS * 6); setFlap(O, null); // each stick end's rest direction, with no flap bent
+    for (let i = 0; i < O.n; i++) { for (let c = 0; c < 3; c++) { O.x[i * 3 + c] = St.pos[i * 4 + c]; O.v[i * 3 + c] = 0; O.xm[i * 3 + c] = O.x[i * 3 + c]; O.vm[i * 3 + c] = 0; O.w[i * 3 + c] = 0; } O.q[i * 4] = 0; O.q[i * 4 + 1] = 0; O.q[i * 4 + 2] = 0; O.q[i * 4 + 3] = 1; }
+    O.m.set(St.jointMass); if (O.brk) FBF.frame.masses(St, O.brk, O.m); // build 170 (particle/frame.wgsl's pre, then masJ): the design's masses, then each joint's from the parts that home's image holds
+  }
+  function home(O, set) { // build 156: home, or a set, as particle/frame.wgsl's pre makes it. set { v, q, c }: every joint at the pose (the turn q, then the shift c) and at the velocity v, as if it had
+    // always moved so (a cruise's start); without it the plane at rest. A joint that home's image holds as not built stands still where the pose puts it
+    reset(O);
+    if (!set) return;
+    const n = O.n, h = 1 / FBF.TIME.rate, P = O.St.pos, R = new Float64Array(9); qToM(set.q, 0, R, 0);
+    for (let i = 0; i < n; i++) {
+      const g = O.gone[i];
+      for (let c = 0; c < 3; c++) { const x = set.c[c] + R[c * 3] * P[i * 4] + R[c * 3 + 1] * P[i * 4 + 1] + R[c * 3 + 2] * P[i * 4 + 2], v = g ? 0 : set.v[c]; O.x[i * 3 + c] = x; O.v[i * 3 + c] = v; O.vm[i * 3 + c] = v; O.xm[i * 3 + c] = x - h * v; O.w[i * 3 + c] = 0; }
+      for (let c = 0; c < 4; c++) O.q[i * 4 + c] = set.q[c];
+    }
+    O.dtp = h; O.kindp = 0; O.ghNow = true; O.caught = false;
+  }
+  // ---- quaternions (x, y, z, w) ----
+  function qmul(a, ao, b, bo, out, oo) {
+    const ax = a[ao], ay = a[ao + 1], az = a[ao + 2], aw = a[ao + 3], bx = b[bo], by = b[bo + 1], bz = b[bo + 2], bw = b[bo + 3];
+    out[oo] = aw * bx + ax * bw + ay * bz - az * by; out[oo + 1] = aw * by - ax * bz + ay * bw + az * bx; out[oo + 2] = aw * bz + ax * by - ay * bx + az * bw; out[oo + 3] = aw * bw - ax * bx - ay * by - az * bz;
+  }
+  function qexp(rx, ry, rz, out, oo) { // the turn r (a rotation vector) as a quaternion
+    const th = Math.sqrt(rx * rx + ry * ry + rz * rz), s = th > 1e-12 ? Math.sin(th / 2) / th : 0.5 - th * th / 48;
+    out[oo] = s * rx; out[oo + 1] = s * ry; out[oo + 2] = s * rz; out[oo + 3] = Math.cos(th / 2);
+  }
+  function qlog(a, ao, b, bo, out, oo) { // the turn from b to a, as a rotation vector: a conj(b), w >= 0
+    let dx = -a[ao + 3] * b[bo] + a[ao] * b[bo + 3] - a[ao + 1] * b[bo + 2] + a[ao + 2] * b[bo + 1], dy = -a[ao + 3] * b[bo + 1] + a[ao] * b[bo + 2] + a[ao + 1] * b[bo + 3] - a[ao + 2] * b[bo], dz = -a[ao + 3] * b[bo + 2] - a[ao] * b[bo + 1] + a[ao + 1] * b[bo] + a[ao + 2] * b[bo + 3], dw = a[ao + 3] * b[bo + 3] + a[ao] * b[bo] + a[ao + 1] * b[bo + 1] + a[ao + 2] * b[bo + 2];
+    if (dw < 0) { dx = -dx; dy = -dy; dz = -dz; dw = -dw; }
+    const sn = Math.sqrt(dx * dx + dy * dy + dz * dz), f = sn > 1e-300 ? 2 * Math.atan2(sn, dw) / sn : 2;
+    out[oo] = f * dx; out[oo + 1] = f * dy; out[oo + 2] = f * dz;
+  }
+  function qnorm(q, o) { const l = Math.sqrt(q[o] * q[o] + q[o + 1] * q[o + 1] + q[o + 2] * q[o + 2] + q[o + 3] * q[o + 3]); q[o] /= l; q[o + 1] /= l; q[o + 2] /= l; q[o + 3] /= l; }
+  function qToM(q, o, M, mo) {
+    const x = q[o], y = q[o + 1], z = q[o + 2], w = q[o + 3];
+    M[mo] = 1 - 2 * (y * y + z * z); M[mo + 1] = 2 * (x * y - w * z); M[mo + 2] = 2 * (x * z + w * y);
+    M[mo + 3] = 2 * (x * y + w * z); M[mo + 4] = 1 - 2 * (x * x + z * z); M[mo + 5] = 2 * (y * z - w * x);
+    M[mo + 6] = 2 * (x * z - w * y); M[mo + 7] = 2 * (y * z + w * x); M[mo + 8] = 1 - 2 * (x * x + y * y);
+  }
+  const NJ = new Float64Array(16), VJ = new Float64Array(16);
+  function bestTurn(C, q, qo) { // the turn R that brings x' closest to y' for C = sum y' x'^T (it makes tr(R^T C) largest): Horn's quaternion, by Jacobi sweeps on his 4 by 4 matrix
+    const N = NJ, V = VJ;
+    N[0] = C[0] + C[4] + C[8]; N[1] = C[7] - C[5]; N[2] = C[2] - C[6]; N[3] = C[3] - C[1];
+    N[5] = C[0] - C[4] - C[8]; N[6] = C[3] + C[1]; N[7] = C[2] + C[6]; N[10] = -C[0] + C[4] - C[8]; N[11] = C[7] + C[5]; N[15] = -C[0] - C[4] + C[8];
+    N[4] = N[1]; N[8] = N[2]; N[12] = N[3]; N[9] = N[6]; N[13] = N[7]; N[14] = N[11];
+    V.fill(0); V[0] = V[5] = V[10] = V[15] = 1;
+    for (let sw = 0; sw < 8; sw++) for (let p = 0; p < 3; p++) for (let r = p + 1; r < 4; r++) {
+      const apr = N[p * 4 + r]; if (apr === 0) continue;
+      const th = (N[r * 4 + r] - N[p * 4 + p]) / (2 * apr), t = (th >= 0 ? 1 : -1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+      for (let k = 0; k < 4; k++) { const akp = N[k * 4 + p], akr = N[k * 4 + r]; N[k * 4 + p] = c * akp - s * akr; N[k * 4 + r] = s * akp + c * akr; }
+      for (let k = 0; k < 4; k++) { const apk = N[p * 4 + k], ark = N[r * 4 + k]; N[p * 4 + k] = c * apk - s * ark; N[r * 4 + k] = s * apk + c * ark; }
+      for (let k = 0; k < 4; k++) { const vkp = V[k * 4 + p], vkr = V[k * 4 + r]; V[k * 4 + p] = c * vkp - s * vkr; V[k * 4 + r] = s * vkp + c * vkr; }
+    }
+    let b = 0; for (let k = 1; k < 4; k++) if (N[k * 5] > N[b * 5]) b = k;
+    const sg = V[b] < 0 ? -1 : 1; // Horn's (w, x, y, z), as (x, y, z, w) with w >= 0
+    q[qo] = sg * V[4 + b]; q[qo + 1] = sg * V[8 + b]; q[qo + 2] = sg * V[12 + b]; q[qo + 3] = sg * V[b]; qnorm(q, qo);
+  }
+  const Cm = new Float64Array(9), qtmp = new Float64Array(4), Rm = new Float64Array(9);
+  function fit(O, x, y, F) { // the shift and turn that carry the shape x closest to y, mass-weighted: F = [cx, cy, R (9), qR (4)]
+    let mt = 0; const n = O.n, m = O.m; let cx0 = 0, cx1 = 0, cx2 = 0, cy0 = 0, cy1 = 0, cy2 = 0;
+    for (let i = 0; i < n; i++) { mt += m[i]; cx0 += m[i] * x[i * 3]; cx1 += m[i] * x[i * 3 + 1]; cx2 += m[i] * x[i * 3 + 2]; cy0 += m[i] * y[i * 3]; cy1 += m[i] * y[i * 3 + 1]; cy2 += m[i] * y[i * 3 + 2]; }
+    cx0 /= mt; cx1 /= mt; cx2 /= mt; cy0 /= mt; cy1 /= mt; cy2 /= mt;
+    Cm.fill(0);
+    for (let i = 0; i < n; i++) { const a = [y[i * 3] - cy0, y[i * 3 + 1] - cy1, y[i * 3 + 2] - cy2], b = [x[i * 3] - cx0, x[i * 3 + 1] - cx1, x[i * 3 + 2] - cx2]; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) Cm[r * 3 + c] += m[i] * a[r] * b[c]; }
+    bestTurn(Cm, F, 15); qToM(F, 15, F, 6);
+    F[0] = cx0; F[1] = cx1; F[2] = cx2; F[3] = cy0; F[4] = cy1; F[5] = cy2;
+  }
+  function pieces(St, brk, mass) { // the pieces (spec 5.4, build 137; particle/frame.wgsl's search is checked against this): each joint's piece is the least joint of the joints it still holds to, through
+    // live links (a stick until it snaps or severs, a paper tie while it holds any share of its square's field). The plane is the piece with the most mass, the lowest joint first where two
+    // weigh the same. brk: each stick's breaks, then each square's peeled edges, or none for the whole plane. mass: each joint's
+    const n = St.n, par = new Int32Array(n), lab = new Int32Array(n), find = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+    for (let i = 0; i < n; i++) par[i] = i;
+    if (brk) { for (let k = 0; k < St.nL; k++) { if (k < St.nS ? (brk[k] & 36) !== 0 : !(FBF.energy.share(St, brk, k) > 0)) continue; const a = find(St.lnk[k * 4]), b = find(St.lnk[k * 4 + 1]); if (a < b) par[b] = a; else if (b < a) par[a] = b; } } // the lower joint stays the root
+    else par.fill(0);
+    const ms = new Float64Array(n); let main = 0, count = 0;
+    for (let i = 0; i < n; i++) { lab[i] = find(i); ms[lab[i]] += mass[i]; }
+    for (let i = 0; i < n; i++) if (lab[i] === i) { count++; if (ms[i] > ms[main]) main = i; } // joint 0 is its own piece's least joint, so the count starts there
+    return { lab: lab, main: main, count: count, mass: ms };
+  }
+  function pieceCounts(O) { // the summary's counts of breaks (particle/frame.wgsl's sum1): the broken glued ends plus 4096 for each snapped stick, the peeled paper edges, the severed sticks
+    const St = O.St, b = O.brk; let a = 0, p = 0, v = 0;
+    for (let k = 0; k < St.nS; k++) { const m = b[k]; a += (m & 1) + ((m >> 1) & 1) + ((m & 4) ? 4096 : 0); if (m & 32) v++; }
+    for (let q = 0; q < St.nQ; q++) { const m = b[St.nS + q] & 15 & ~(b[St.nS + q] >> 4); p += (m & 1) + ((m >> 1) & 1) + ((m >> 2) & 1) + ((m >> 3) & 1); } // build 148: an edge that a band let go (bit 4 + e) is not in the count: it changes no link's hold
+    return [a, p, v];
+  }
+  function searchStep(O) { // one step of the pieces' search, as the GPU runs it after each step's summary (particle/frame.wgsl's pieA to pieE). It starts when the breaks' counts change. In each of
+    // four rounds, every joint takes the least label over its live links, and then that label's own label, all from the round before. When the fourth round changes no label, the labels become
+    // the pieces, and the plane is the piece with the most mass (the lowest joint first where two weigh the same) of the pieces that hold a joint of the old plane (build 143). The step reads the
+    // pieces as the last finished search left them
+    const pc = O.pc, St = O.St, n = O.n, brk = O.brk, c = pieceCounts(O); let first = false, ch = 0;
+    if (c[0] !== pc.cnt[0] || c[1] !== pc.cnt[1] || c[2] !== pc.cnt[2]) { pc.run = true; first = true; pc.cnt = c; }
+    if (!pc.run) return;
+    const live = (k) => (k < St.nS ? (brk[k] & 36) === 0 : EN.share(St, brk, k) > 0);
+    for (let r = 0; r < 4; r++) {
+      const a = pc.sa, b = pc.sb; ch = 0;
+      for (let i = 0; i < n; i++) { let m = first ? i : a[i]; for (let e = St.inc[i]; e < St.inc[i + 1]; e++) { const k = St.inc[e] >> 1, o = St.lnk[k * 4 + ((St.inc[e] & 1) ? 0 : 1)]; if (live(k)) m = Math.min(m, first ? o : a[o]); } m = Math.min(m, first ? m : a[m]); b[i] = m; if (m !== (first ? i : a[i])) ch++; }
+      pc.sa = b; pc.sb = a; first = false;
+    }
+    if (ch) return;
+    pc.of.fill(0); for (let i = 0; i < n; i++) if (pc.lab[i] === pc.main) pc.of[pc.sa[i]] = 1; // build 143 (particle/frame.wgsl's pieM): a new piece that holds a joint of the old plane
+    pc.lab.set(pc.sa); pc.mass.fill(0); pc.count = 0; pc.run = false; pc.gen++; // build 142: the pieces' generation (particle/frame.wgsl's pieE)
+    if (O.gone) for (let i = 0; i < n; i++) { // build 158 (particle/frame.wgsl's pieG): a joint that is a piece of its own with no built stick is gone from this step on, where it stands. A take leaves such a joint (takePart)
+      if (O.gone[i] || pc.lab[i] !== i) continue;
+      let held = false; for (let e = St.inc[i]; e < St.inc[i + 1] && !held; e++) { const k = St.inc[e] >> 1; if (k < St.nS && (brk[k] & 64) === 0) held = true; }
+      if (!held) { O.gone[i] = 1; for (let c = 0; c < 3; c++) { O.v[i * 3 + c] = 0; O.vm[i * 3 + c] = 0; O.xm[i * 3 + c] = O.x[i * 3 + c]; O.w[i * 3 + c] = 0; } }
+    }
+    for (let i = 0; i < n; i++) pc.mass[pc.lab[i]] += O.m[i];
+    let best = -1; for (let i = 0; i < n; i++) if (pc.lab[i] === i) { pc.count++; if (pc.of[i] && (best < 0 || pc.mass[i] > pc.mass[best])) best = i; } // the heaviest of the old plane's pieces, the lowest joint first
+    pc.main = best;
+  }
+  function settle(O) { let t = 0; do { searchStep(O); t++; } while (O.pc.run && t < 64); return t; } // the search to its end, for breaks set by hand: the steps it took
+  function levelsNow(O, Lv) { // the levels of the structure as it stands (build 140; proc/levels.js's make): from the breaks and the pieces as the step reads them, or Lv where a caller made them for this
+    // structure already. The step runs on them from the next slot on
+    O.Lv = Lv || FBF.levels.make(O.St, { brk: O.brk, lab: O.pc.lab, gone: O.gone, whisk: O.Lv0.whisk }); O.nodeR = new Float64Array(9 * O.Lv.turns.nn); return O.Lv;
+  }
+  function fitCarry(O, x, q, y, xo, qo) { // each piece carried by its own rigid move toward y (build 138): the shift and the turn that fit its own joints (the GPU: fitA and fitB for the plane, fitP for every other piece)
+    const pc = O.pc, n = O.n;
+    for (let r = 0; r < n; r++) { if (pc.lab[r] !== r) continue;
+      if (O.gone[r]) { for (let i = r; i < n; i++) if (pc.lab[i] === r) { for (let c = 0; c < 3; c++) xo[i * 3 + c] = x[i * 3 + c]; for (let c = 0; c < 4; c++) qo[i * 4 + c] = q[i * 4 + c]; } continue; } // build 152: a part that left has no fit (fitP starts no thread for it), and its joints' carry is no move and no turn (fitC)
+      for (let i = 0; i < n; i++) pc.mm[i] = pc.lab[i] === r ? O.m[i] : 0; fit(pc.mo, x, y, F); carry(O, x, q, F, xo, qo, pc.lab, r); }
+  }
+  function carry(O, x, q, F, xo, qo, lab, r) { // the shape x and its turns q, carried by the rigid move F: the joints of piece r
+    for (let i = 0; i < O.n; i++) {
+      if (lab[i] !== r) continue;
+      const a = x[i * 3] - F[0], b = x[i * 3 + 1] - F[1], c = x[i * 3 + 2] - F[2];
+      xo[i * 3] = F[3] + F[6] * a + F[7] * b + F[8] * c; xo[i * 3 + 1] = F[4] + F[9] * a + F[10] * b + F[11] * c; xo[i * 3 + 2] = F[5] + F[12] * a + F[13] * b + F[14] * c;
+      qmul(F, 15, q, i * 4, qo, i * 4); qnorm(qo, i * 4);
+    }
+  }
+  const bn = new Float64Array(7), bm = new Float64Array(7), bq = new Float64Array(7), cq = new Float64Array(4), bv = new Float64Array(3);
+  function bends(St, k, x, q, out, er) { // stick k's glued ends' bends in their joints' turned frames, b = e0 - R(q)^T e, and its twist: out = (b_i, b_j, tau). er: each end's rest direction in
+    // this slot, 6 a stick (O.er: a flap's spar takes its root end's turned by the flap's angle, build 132), or none for the stick's own at both ends
+    const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], r0 = St.e64[k * 3], r1 = St.e64[k * 3 + 1], r2 = St.e64[k * 3 + 2];
+    const dx = x[j * 3] - x[i * 3], dy = x[j * 3 + 1] - x[i * 3 + 1], dz = x[j * 3 + 2] - x[i * 3 + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    for (let end = 0; end < 2; end++) { const E = end === 0 ? i : j; cq[0] = -q[E * 4]; cq[1] = -q[E * 4 + 1]; cq[2] = -q[E * 4 + 2]; cq[3] = q[E * 4 + 3]; EN.rot(cq, 0, dx / l, dy / l, dz / l, bv, 0); const o = k * 6 + end * 3; out[end * 3] = (er ? er[o] : r0) - bv[0]; out[end * 3 + 1] = (er ? er[o + 1] : r1) - bv[1]; out[end * 3 + 2] = (er ? er[o + 2] : r2) - bv[2]; }
+    const ax = q[i * 4], ay = q[i * 4 + 1], az = q[i * 4 + 2], aw = q[i * 4 + 3], bx = q[j * 4], by = q[j * 4 + 1], bz = q[j * 4 + 2], bw = q[j * 4 + 3]; // conj(q_i) q_j, w >= 0, as in the link's twist
+    let rw = aw * bw + ax * bx + ay * by + az * bz, rx = aw * bx - ax * bw - ay * bz + az * by, ry = aw * by + ax * bz - ay * bw - az * bx, rz = aw * bz - ax * by + ay * bx - az * bw;
+    if (rw < 0) { rw = -rw; rx = -rx; ry = -ry; rz = -rz; }
+    out[6] = 2 * Math.atan2(rx * r0 + ry * r1 + rz * r2, rw);
+  }
+  function setFlap(O, a) { // the slot's flaps (build 132, particle/frame.wgsl's flapEnds): each stick end's rest direction is the stick's own, and a flap's spar takes its root end's turned about the
+    // crease by its group's angle. a: the four surfaces' angles (the wing's left, the wing's right, the tail's, the fins', in rad), or none for flat strips. As the step's inputs carry them:
+    // cos a - 1 and sin a in single precision for each of the five groups (FBF.FLAP.words)
+    const St = O.St, er = O.er, e = St.e64, fl = St.flap;
+    for (let k = 0; k < St.nS; k++) for (let c = 0; c < 3; c++) { er[k * 6 + c] = e[k * 3 + c]; er[k * 6 + 3 + c] = e[k * 3 + c]; }
+    if (!a || !fl) return;
+    FBF.FLAP.words(a, 0, fw, 0);
+    for (let f = 0; f < fl.n; f++) {
+      const k = fl.stick[f], g = fl.g[f], cm = fw[g * 2], sn = fw[g * 2 + 1], ax = fl.axis[f], o = k * 6 + fl.end[f] * 3, e0 = e[k * 3], e1 = e[k * 3 + 1], e2 = e[k * 3 + 2];
+      er[o] = e0 + e0 * cm + (ax[1] * e2 - ax[2] * e1) * sn; er[o + 1] = e1 + e1 * cm + (ax[2] * e0 - ax[0] * e2) * sn; er[o + 2] = e2 + e2 * cm + (ax[0] * e1 - ax[1] * e0) * sn; // the crease is square to the spar
+    }
+  }
+  const fw = new Float32Array(10);
+  function flapJoin(St, k, oEnd, r0, ang) { // build 168 (particle/frame.wgsl's flapJoin): a flap spar's join takes its flap's angle in the slot. setFlap turns the rest way at the spar's root end about the
+    // crease. So a new tip stands along that turned way from its root, and its turn is the root's turned by the same angle: no bend at either end. A new root stands along the tip's own way, and
+    // its turn is the tip's turned back. oEnd: the stick's end on the plane (0: its first joint, 1: its second). ang: the four surfaces' angles (rad), or none for flat strips. Returns the rest
+    // way from the end on the plane to the new joint and the turn from that end's joint to the new one (null: none). Build 167's growth flights: a new fin spar stood straight out from its
+    // root while the fins stood at 10 degrees, so its root end started with a bend of 10 degrees and cracked at once (a glued end cracks at 1.6)
+    const f = St.flapOf ? St.flapOf[k] : -1; if (f < 0 || !ang) return { r: r0, q: null };
+    FBF.FLAP.words(ang, 0, fw, 0);
+    const fl = St.flap, g = fl.g[f], cm = fw[g * 2], sn = fw[g * 2 + 1], ax = fl.axis[f], c2 = Math.sqrt(Math.max(0, 1 + 0.5 * cm)), sh = 0.5 * sn / Math.max(c2, 1e-6); // cos and sin of half the angle
+    if (fl.end[f] === oEnd) return { r: [r0[0] + cm * r0[0] + (ax[1] * r0[2] - ax[2] * r0[1]) * sn, r0[1] + cm * r0[1] + (ax[2] * r0[0] - ax[0] * r0[2]) * sn, r0[2] + cm * r0[2] + (ax[0] * r0[1] - ax[1] * r0[0]) * sn], q: [sh * ax[0], sh * ax[1], sh * ax[2], c2] };
+    return { r: r0, q: [-sh * ax[0], -sh * ax[1], -sh * ax[2], c2] };
+  }
+  function bdf(dt, dp) { const w = dt / dp; return { w: w, a0: (1 + 2 * w) / (1 + w), a1: -(1 + w), a2: w * w / (1 + w) }; } // variable-step BDF2's weights for a slot of dt after one of dp: a0 x+ + a1 x + a2 x- = dt v+ (w = 1: 3/2, -2, 1/2)
+  const EULER = { w: 1, a0: 1, a1: -1, a2: 0 }; // build 175: implicit Euler's weights in the same form, x+ - x = dt v+, for a slot of h that touches: hh = dt, and no history
+  function glueRest(O, B, hh, mode, dt) { // the step's glue, its loss joined in (tools/frame_lab.py's glue_rest): each stick's rest directions at its ends and its twist's rest, the factor on kg and kt,
+    // and each paper tie's share of its square's tension field from the breaks at the slot's start (particle/frame.wgsl's glue0). The loss is hot glue's own, four relaxations (build 124,
+    // FBF.frame.loss): each glued end's bend b and each twist has a flow s_i in each relaxation that relaxes toward it, ds_i/dt = (b - s_i) / tau_i, and the glue's stress is its relaxed part b
+    // and the flowing parts up (b - s_i). BDF2 takes each flow's guess s~_i = -(a1 s_i + a2 s_i-) / a0 from its own history (O.gs, O.gsm: stick, relaxation, then the 7 numbers), so in the step
+    // relaxation i is a spring of m_i = up / (1 + hh / tau_i) toward s~_i. Together with the glue's own spring they make one spring of 1 + M (M = sum m_i) toward the bend sum m_i s~_i / (1 + M).
+    // mode: 'now' after a fresh start, home or a throw (the frame at rest or moving as one: each flow at its bends now), 'restart' where BDF2 restarts (each flow a slot of dt before at its
+    // own rate), 'hold' while the catch holds the plane (each flow keeps its place and stops its guess), else each flow's own history (a kick and a pressed point's stop leave it as it was). Build 175: in a slot of h that touches the weights are implicit Euler's, and each flow's guess is the flow now
+    const St = O.St, A = FBF.frame.loss.arms, NA = A.length, gl = O.gl;
+    let M = 0; for (let r = 0; r < NA; r++) { MS[r] = A[r].up / (1 + hh / A[r].tau); M += MS[r]; }
+    gl.f = 1 + M;
+    if (O.brk) for (let t = 0; t < St.nT; t++) gl.share[t] = EN.share(St, O.brk, St.nS + t);
+    for (let k = 0; k < St.nS; k++) {
+      bends(St, k, O.x, O.q, bn, O.er);
+      for (let a = 0; a < 7; a++) bm[a] = 0;
+      for (let r = 0; r < NA; r++) for (let a = 0; a < 7; a++) {
+        const o = (k * NA + r) * 7 + a;
+        if (mode === 'now') { O.gs[o] = bn[a]; O.gsm[o] = bn[a]; } else if (mode === 'restart') O.gsm[o] = O.gs[o] - dt * (bn[a] - O.gs[o]) / A[r].tau; else if (mode === 'hold') O.gsm[o] = O.gs[o];
+        O.gst[o] = -(B.a1 * O.gs[o] + B.a2 * O.gsm[o]) / B.a0; // s~_i: BDF2's guess at the flow
+        bm[a] += MS[r] * O.gst[o] / (1 + M);
+      }
+      for (let a = 0; a < 3; a++) { gl.e[k * 6 + a] = O.er[k * 6 + a] - bm[a]; gl.e[k * 6 + 3 + a] = O.er[k * 6 + 3 + a] - bm[3 + a]; }
+      gl.tau[k] = bm[6];
+    }
+    O.ghNow = false;
+  }
+  const MS = new Float64Array(8); // each relaxation's spring in the step
+  function flow(O, hh) { // each flow at the slot's end (build 121): s_i+ = (tau_i s~_i + hh b+) / (tau_i + hh), BDF2 on ds_i/dt = (b - s_i) / tau_i with the bends b+ at the end; the history moves on
+    const St = O.St, A = FBF.frame.loss.arms, NA = A.length;
+    for (let k = 0; k < St.nS; k++) { bends(St, k, O.x, O.q, bn, O.er); for (let r = 0; r < NA; r++) { const tau = A[r].tau; for (let a = 0; a < 7; a++) { const o = (k * NA + r) * 7 + a; O.gsm[o] = O.gs[o]; O.gs[o] = (tau * O.gst[o] + hh * bn[a]) / (tau + hh); } } }
+  }
+  // ---- contacts in a world (tools/frame_lab.py's contacts, touch_terms and rigid_stop) ----
+  function world(St) { return FBF.world.numbers(St); } // the world's numbers (proc/world.js)
+  const SG = new Float64Array(3);
+  function segSeg(p0, p1, p2, q0, q1, q2, a0, a1, a2, b0, b1, b2) { // the closest points of the segments p-q and a-b: s along p-q, t along a-b, and the distance (Ericson's, as the lab's seg_seg)
+    const d10 = q0 - p0, d11 = q1 - p1, d12 = q2 - p2, d20 = b0 - a0, d21 = b1 - a1, d22 = b2 - a2, r0 = p0 - a0, r1 = p1 - a1, r2 = p2 - a2, tiny = 1e-20;
+    const a = d10 * d10 + d11 * d11 + d12 * d12, e = d20 * d20 + d21 * d21 + d22 * d22, f = r0 * d20 + r1 * d21 + r2 * d22, c = d10 * r0 + d11 * r1 + d12 * r2, b = d10 * d20 + d11 * d21 + d12 * d22, den = a * e - b * b;
+    const cl = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+    let s = den > tiny ? cl((b * f - c * e) / Math.max(den, tiny)) : 0, t = (b * s + f) / e;
+    s = t < 0 ? cl(-c / Math.max(a, tiny)) : t > 1 ? cl((b - c) / Math.max(a, tiny)) : s; t = cl(t);
+    if (a <= tiny) { s = 0; t = cl(f / e); }
+    const w0 = p0 + d10 * s - (a0 + d20 * t), w1 = p1 + d11 * s - (a1 + d21 * t), w2 = p2 + d12 * s - (a2 + d22 * t);
+    SG[0] = s; SG[1] = t; SG[2] = Math.sqrt(w0 * w0 + w1 * w1 + w2 * w2); return SG;
+  }
+  function axisPoint(p0, p1, p2, cp, out) { // the closest point to p on the capsule's segment
+    const a = cp.a, b = cp.b, d0 = b[0] - a[0], d1 = b[1] - a[1], d2 = b[2] - a[2]; let t = ((p0 - a[0]) * d0 + (p1 - a[1]) * d1 + (p2 - a[2]) * d2) / (d0 * d0 + d1 * d1 + d2 * d2); t = t < 0 ? 0 : t > 1 ? 1 : t;
+    out[0] = a[0] + t * d0; out[1] = a[1] + t * d1; out[2] = a[2] + t * d2;
+  }
+  const MP = new Float64Array(4);
+  function touch(O, x, y, dt, z) { // the slot's contacts on the move from x (now) to y: each joint's planes (the ground's and the capsules', its K nearest), and each stick's point on the nearest capsule that
+    // (build 180) z, when given: the solve's places so far, a second move from x that the search covers too (the floor's reach: a joint that bounces up finds no floor on its free move, and the solve drove one 37 mm into it)
+    // meets it between its joints (5 samples of the move); each normal faces where the point is now; lambda: the push at the slot's start, for friction; eps: the slide speed times the slot's time. null when nothing touches
+    const W = O.W, St = O.St, n = O.n, caps = W.caps, mg = W.margin, pa = new Float64Array(3), J = { jj: [], jn: [], jc: [], jk: [], jx0: [], jl: [], jfr: [], es: [], et: [], en: [], ec: [], ek: [], ex0: [], el: [] }, cand = [];
+    for (let i = 0; i < n; i++) {
+      const x0 = x[i * 3], x1 = x[i * 3 + 1], x2 = x[i * 3 + 2], y0 = y[i * 3], y1 = y[i * 3 + 1], y2 = y[i * 3 + 2]; cand.length = 0;
+      const rw = St.gearKind && St.gearKind[i] === 1 ? (W.wheel || 0) : 0; // build 198: a wheel touches at its rim, its radius out from its joint (the handoff of build 197: "count the stance at the rims")
+      const mp = W.mesh ? FBF.world.meshPlane(W.mesh, x0, x1, x2 - W.ground, rw, MP) : false; // build 198: the ground's mesh (proc/world.js: its rise over the ground's height), or the flat ground outside it
+      if (mp) { const m0 = mp[0], m1 = mp[1], m2 = mp[2], h = mp[3], gap = h + Math.min(0, m0 * (y0 - x0) + m1 * (y1 - x1) + m2 * (y2 - x2), z ? m0 * (z[i * 3] - x0) + m1 * (z[i * 3 + 1] - x1) + m2 * (z[i * 3 + 2] - x2) : Infinity); if (gap < mg) cand.push([m0, m1, m2, m0 * x0 + m1 * x1 + m2 * x2 - h, W.kgd, gap, 1]); } // its plane lies h under the joint along its normal
+      else if (!W.mesh || W.mesh.mode !== 1) { const gap = Math.min(x2, y2, z ? z[i * 3 + 2] : Infinity) - W.ground - rw; if (gap < mg) cand.push([0, 0, 1, W.ground + rw, W.kgd, gap, 1]); } // 1: the ground's plane (build 199: in the valley no ground lies outside the mesh)
+      for (const cp of caps) {
+        const d = Math.min(segSeg(x0, x1, x2, y0, y1, y2, cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2])[2], z ? segSeg(x0, x1, x2, z[i * 3], z[i * 3 + 1], z[i * 3 + 2], cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2])[2] : Infinity);
+        if (!(d < cp.r + rw + mg)) continue;
+        axisPoint(x0, x1, x2, cp, pa); let n0 = x0 - pa[0], n1 = x1 - pa[1], n2 = x2 - pa[2]; const ln = Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2);
+        if (ln > 1e-12) { n0 /= ln; n1 /= ln; n2 /= ln; } else { const m0 = y0 - x0, m1 = y1 - x1, m2 = y2 - x2, ml = Math.max(Math.sqrt(m0 * m0 + m1 * m1 + m2 * m2), 1e-12); n0 = -m0 / ml; n1 = -m1 / ml; n2 = -m2 / ml; }
+        cand.push([n0, n1, n2, n0 * pa[0] + n1 * pa[1] + n2 * pa[2] + cp.r + rw, W.kw, d - cp.r - rw, 0]);
+      }
+      if (!cand.length) continue;
+      const order = cand.map((c, k) => k).sort((a, b) => cand[a][5] - cand[b][5] || a - b); // nearest first, ties in the found order (the lab's stable sort)
+      for (let r = 0; r < Math.min(W.K, order.length); r++) { const c = cand[order[r]]; if (c[6]) J.ground = true; J.jj.push(i); J.jn.push(c[0], c[1], c[2]); J.jc.push(c[3]); J.jk.push(c[4]); J.jx0.push(x0, x1, x2); J.jl.push(c[4] * Math.max(0, -(c[0] * x0 + c[1] * x1 + c[2] * x2 - c[3]))); frOf(O, i, c[0], c[1], c[2], J.jfr); }
+    }
+    const best = new Map();
+    for (let ci = 0; ci < caps.length; ci++) {
+      const cp = caps[ci];
+      for (let k = 0; k < St.nS; k++) {
+        if (O.brk && (O.brk[k] & 36)) continue; // a snapped or severed stick has no body between its joints (particle/frame.wgsl's touchS)
+        const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; let dm = Infinity, tm = 0;
+        for (const e of z ? [y, z] : [y]) for (const f of [0, 0.25, 0.5, 0.75, 1]) { // the free move's 5 samples, then (build 180) the solve's
+          const r = segSeg(x[i * 3] + f * (e[i * 3] - x[i * 3]), x[i * 3 + 1] + f * (e[i * 3 + 1] - x[i * 3 + 1]), x[i * 3 + 2] + f * (e[i * 3 + 2] - x[i * 3 + 2]), x[j * 3] + f * (e[j * 3] - x[j * 3]), x[j * 3 + 1] + f * (e[j * 3 + 1] - x[j * 3 + 1]), x[j * 3 + 2] + f * (e[j * 3 + 2] - x[j * 3 + 2]), cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2]);
+          if (r[2] < dm) { dm = r[2]; tm = r[0]; }
+        }
+        if (dm < cp.r + mg && tm > 0.02 && tm < 0.98) { const o = best.get(k); if (!o || dm - cp.r < o[0]) best.set(k, [dm - cp.r, ci, tm]); }
+      }
+    }
+    for (const k of [...best.keys()].sort((a, b) => a - b)) {
+      const [, ci, t] = best.get(k), cp = caps[ci], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], p0 = (1 - t) * x[i * 3] + t * x[j * 3], p1 = (1 - t) * x[i * 3 + 1] + t * x[j * 3 + 1], p2 = (1 - t) * x[i * 3 + 2] + t * x[j * 3 + 2];
+      axisPoint(p0, p1, p2, cp, pa); let n0 = p0 - pa[0], n1 = p1 - pa[1], n2 = p2 - pa[2]; const ln = Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2);
+      if (ln < 1e-12) { const m0 = (1 - t) * (y[i * 3] - x[i * 3]) + t * (y[j * 3] - x[j * 3]), m1 = (1 - t) * (y[i * 3 + 1] - x[i * 3 + 1]) + t * (y[j * 3 + 1] - x[j * 3 + 1]), m2 = (1 - t) * (y[i * 3 + 2] - x[i * 3 + 2]) + t * (y[j * 3 + 2] - x[j * 3 + 2]), ml = Math.max(Math.sqrt(m0 * m0 + m1 * m1 + m2 * m2), 1e-12); n0 = -m0 / ml; n1 = -m1 / ml; n2 = -m2 / ml; } else { n0 /= ln; n1 /= ln; n2 /= ln; }
+      const c = n0 * pa[0] + n1 * pa[1] + n2 * pa[2] + cp.r;
+      J.es.push(k); J.et.push(t); J.en.push(n0, n1, n2); J.ec.push(c); J.ek.push(W.kw); J.ex0.push(p0, p1, p2); J.el.push(W.kw * Math.max(0, -(n0 * p0 + n1 * p1 + n2 * p2 - c)));
+    }
+    if (!J.jj.length && !J.es.length) return null;
+    const ct = { ground: !!J.ground, nj: J.jj.length, ne: J.es.length, jj: Int32Array.from(J.jj), jn: Float64Array.from(J.jn), jc: Float64Array.from(J.jc), jk: Float64Array.from(J.jk), jx0: Float64Array.from(J.jx0), jl: Float64Array.from(J.jl), jfr: Float64Array.from(J.jfr), es: Int32Array.from(J.es), et: Float64Array.from(J.et), en: Float64Array.from(J.en), ec: Float64Array.from(J.ec), ek: Float64Array.from(J.ek), ex0: Float64Array.from(J.ex0), el: Float64Array.from(J.el), eps: W.slide * dt, mu: W.mu, pfr: Float64Array.of(W.mu, W.mu, 0, 0), first: new Int32Array(n + 1), srow: new Int32Array(St.nS).fill(-1) };
+    for (let r = 0; r < ct.nj; r++) ct.first[ct.jj[r] + 1]++; for (let i = 0; i < n; i++) ct.first[i + 1] += ct.first[i]; // each joint's planes: rows first[i] .. first[i + 1] - 1
+    for (let r = 0; r < ct.ne; r++) ct.srow[ct.es[r]] = r;
+    return ct;
+  }
+  function tangents(n0, n1, n2, t) { // build 176 (particle/frame.wgsl's tangents): a fixed pair of directions in the plane of the normal n, t = [t1 (3), t2 (3)]
+    const ex = Math.abs(n2) < 0.9 ? [0, 0, 1] : [1, 0, 0]; let a0 = n1 * ex[2] - n2 * ex[1], a1 = n2 * ex[0] - n0 * ex[2], a2 = n0 * ex[1] - n1 * ex[0]; const l = Math.hypot(a0, a1, a2); a0 /= l; a1 /= l; a2 /= l;
+    t[0] = a0; t[1] = a1; t[2] = a2; t[3] = n1 * a2 - n2 * a1; t[4] = n2 * a0 - n0 * a2; t[5] = n0 * a1 - n1 * a0; return t;
+  }
+  const TB = new Float64Array(6);
+  function frOf(O, i, n0, n1, n2, out) { // build 176 (particle/frame.wgsl's touchJ): joint i's friction on a plane of normal n: along its rolling way, across it, and that way in the plane's own pair of directions
+    // (tangents). A wheel (proc/frame.js's gearKind 1) rolls along its hull with the rolling friction (PHYS.course.wheel, build 94's leg wheel on short grass) and grips across it with the frame's: its
+    // axle is the design's span way, turned as its joint at the slot's start. A wheel whose axle stands square to the plane lies on its face and grips as the frame. The tail's pin drags at half the
+    // frame's friction (build 94: "the pin skids, at half the frame's friction (Tony: roll better)"). Every other joint grips with the frame's friction
+    const W = O.W, kd = O.St.gearKind ? O.St.gearKind[i] : 0, mu = W.mu;
+    if (kd === 2) { out.push(0.5 * mu, 0.5 * mu, 0, 0); return; }
+    if (kd !== 1) { out.push(mu, mu, 0, 0); return; }
+    const q = O.q, o = i * 4, qx = q[o], qy = q[o + 1], qz = q[o + 2], qw = q[o + 3]; // the axle R(q) (1, 0, 0)
+    let a0 = 1 - 2 * (qy * qy + qz * qz), a1 = 2 * (qx * qy + qw * qz), a2 = 2 * (qx * qz - qw * qy); const an = a0 * n0 + a1 * n1 + a2 * n2; a0 -= an * n0; a1 -= an * n1; a2 -= an * n2;
+    const al = Math.hypot(a0, a1, a2); if (!(al > 1e-6)) { out.push(mu, mu, 0, 0); return; }
+    a0 /= al; a1 /= al; a2 /= al; const f0 = n1 * a2 - n2 * a1, f1 = n2 * a0 - n0 * a2, f2 = n0 * a1 - n1 * a0; tangents(n0, n1, n2, TB); // f: the rolling way, n x the axle
+    out.push(W.roll, mu, f0 * TB[0] + f1 * TB[1] + f2 * TB[2], f0 * TB[3] + f1 * TB[4] + f2 * TB[5]);
+  }
+  const SM = new Float64Array(3);
+  function rounded(y, eps) { if (y < eps) { SM[0] = -y * y * y / (3 * eps * eps) + y * y / eps + eps / 3; SM[1] = -y / (eps * eps) + 2 / eps; SM[2] = -2 * y / (eps * eps) + 2 / eps; } else { SM[0] = y; SM[1] = 1 / Math.max(y, 1e-300); SM[2] = 0; } return SM; } // build 176: the friction's rounded |slide| f0(y), f0'(y) / y and f0''(y)
+  const TT = { E: 0, g: new Float64Array(3), H: new Float64Array(9), Hs: new Float64Array(9) };
+  function tterm(P0, P1, P2, n0, n1, n2, c, k, l, Q0, Q1, Q2, fr, fo, eps) { // one contact at the point P: its push k/2 min(0, s)^2 and its friction mu l f0(|u|), u the point's sideways move from Q (the slot's start); energy, gradient, 3 by 3 block, and the block with the friction's secant stiffness (Hs).
+    // fr[fo..fo + 3]: the friction (frOf): along the rolling way, across it, and the way in the plane's tangents. Build 176: where the two differ (a wheel), the friction is a rolling part along the way and a side part across it, each
+    // l mu f0(|its slide|) (build 94's wheel: "rolls along, grips across"); else mu l f0(|u|) as before
+    const mu = fr[fo + 1];
+    const s = n0 * P0 + n1 * P1 + n2 * P2 - c, sn = Math.min(s, 0); let u0 = P0 - Q0, u1 = P1 - Q1, u2 = P2 - Q2; const un = u0 * n0 + u1 * n1 + u2 * n2; u0 -= un * n0; u1 -= un * n1; u2 -= un * n2;
+    if (fr[fo] !== mu && (fr[fo + 2] !== 0 || fr[fo + 3] !== 0)) { // a wheel: it rolls along fa (fr[fo]) and grips across it, along sa = n x fa (mu)
+      tangents(n0, n1, n2, TB); const fa0 = fr[fo + 2] * TB[0] + fr[fo + 3] * TB[3], fa1 = fr[fo + 2] * TB[1] + fr[fo + 3] * TB[4], fa2 = fr[fo + 2] * TB[2] + fr[fo + 3] * TB[5], sa0 = n1 * fa2 - n2 * fa1, sa1 = n2 * fa0 - n0 * fa2, sa2 = n0 * fa1 - n1 * fa0;
+      const ua = u0 * fa0 + u1 * fa1 + u2 * fa2, uc = u0 * sa0 + u1 * sa1 + u2 * sa2, sa = rounded(Math.abs(ua), eps), fA = sa[0], gA = sa[1], hA = sa[2], sc = rounded(Math.abs(uc), eps), fC = sc[0], gC = sc[1], hC = sc[2], ma = fr[fo];
+      const aa = ma * l * gA, ac = mu * l * gC, ba = ma * l * hA, bc = mu * l * hC, kn = s < 0 ? k : 0, nv = [n0, n1, n2], fv = [fa0, fa1, fa2], sv = [sa0, sa1, sa2];
+      TT.E = 0.5 * k * sn * sn + l * (ma * fA + mu * fC); for (let r = 0; r < 3; r++) TT.g[r] = k * sn * nv[r] + aa * ua * fv[r] + ac * uc * sv[r];
+      for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) { const nn = kn * nv[r] * nv[q]; TT.Hs[r * 3 + q] = nn + aa * fv[r] * fv[q] + ac * sv[r] * sv[q]; TT.H[r * 3 + q] = nn + ba * fv[r] * fv[q] + bc * sv[r] * sv[q]; }
+      return TT;
+    }
+    const yv = Math.sqrt(u0 * u0 + u1 * u1 + u2 * u2), f0 = yv < eps ? -yv * yv * yv / (3 * eps * eps) + yv * yv / eps + eps / 3 : yv, f1y = yv < eps ? -yv / (eps * eps) + 2 / eps : 1 / Math.max(yv, 1e-300), df1 = yv < eps ? -2 * yv / (eps * eps) + 2 / eps : 0;
+    TT.E = 0.5 * k * sn * sn + mu * l * f0; const a = mu * l * f1y; TT.g[0] = k * sn * n0 + a * u0; TT.g[1] = k * sn * n1 + a * u1; TT.g[2] = k * sn * n2 + a * u2;
+    const kn = s < 0 ? k : 0, b = mu * l * (df1 - f1y * (yv > 0 ? 1 : 0)), iy = 1 / Math.max(yv, 1e-300), h0 = u0 * iy, h1 = u1 * iy, h2 = u2 * iy, nv = [n0, n1, n2], hv = [h0, h1, h2];
+    for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) { const t = kn * nv[r] * nv[q] + a * ((r === q ? 1 : 0) - nv[r] * nv[q]); TT.Hs[r * 3 + q] = t; TT.H[r * 3 + q] = t + b * hv[r] * hv[q]; } // Hs: the friction's secant stiffness a in every sideways direction (the rigid stop's)
+    return TT;
+  }
+  let fricOut = null; const NOFR4 = new Float64Array(4); // build 185: the contact rows whose friction the coarse correction's gradient leaves out (coarse), else null
+  function planeT(ct, r, x) { const J = ct.jj[r], out = fricOut !== null && fricOut.has(r); return tterm(x[J * 3], x[J * 3 + 1], x[J * 3 + 2], ct.jn[r * 3], ct.jn[r * 3 + 1], ct.jn[r * 3 + 2], ct.jc[r], ct.jk[r], ct.jl[r], ct.jx0[r * 3], ct.jx0[r * 3 + 1], ct.jx0[r * 3 + 2], out ? NOFR4 : ct.jfr, out ? 0 : r * 4, ct.eps); } // joint plane r
+  function pointT(O, ct, r, x) { const k = ct.es[r], i = O.St.lnk[k * 4], j = O.St.lnk[k * 4 + 1], t = ct.et[r]; return tterm((1 - t) * x[i * 3] + t * x[j * 3], (1 - t) * x[i * 3 + 1] + t * x[j * 3 + 1], (1 - t) * x[i * 3 + 2] + t * x[j * 3 + 2], ct.en[r * 3], ct.en[r * 3 + 1], ct.en[r * 3 + 2], ct.ec[r], ct.ek[r], ct.el[r], ct.ex0[r * 3], ct.ex0[r * 3 + 1], ct.ex0[r * 3 + 2], fricOut !== null && fricOut.has(ct.nj + r) ? NOFR4 : ct.pfr, 0, ct.eps); } // stick point r
+  function linkC(O, k, x, q) { // link k's energy, gradient and 12 by 12 block (EN.link), with its stick's contact between its joints joined: the point's weights 1 - t and t on its ends' places
+    const L = EN.link(O.St, k, x, q, O.L, O.St.kg, O.St.kt, O.gl, O.brk), ct = O.ct;
+    if (!ct || k >= O.St.nS || ct.srow[k] < 0) return L;
+    const r = ct.srow[k], t = ct.et[r], T = pointT(O, ct, r, x), w = [1 - t, t];
+    L.E += T.E;
+    for (let a = 0; a < 2; a++) { for (let c = 0; c < 3; c++) L.g[a * 6 + c] += w[a] * T.g[c]; for (let b = 0; b < 2; b++) for (let r2 = 0; r2 < 3; r2++) for (let c = 0; c < 3; c++) L.H[(a * 6 + r2) * 12 + b * 6 + c] += w[a] * w[b] * T.H[r2 * 3 + c]; }
+    return L;
+  }
+  function planesE(O, J, x) { const ct = O.ct; let E = 0; if (ct) for (let r = ct.first[J]; r < ct.first[J + 1]; r++) E += planeT(ct, r, x).E; return E; } // joint J's own planes' energy
+  function points(O, x, ct, P) { // every contact's point (the joints' planes, then the sticks' points), its normal, offset and stiffness
+    const St = O.St, N = ct.nj + ct.ne; P.n = N; P.p = new Float64Array(3 * N); P.nv = new Float64Array(3 * N); P.c = new Float64Array(N); P.k = new Float64Array(N);
+    for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r]; for (let c = 0; c < 3; c++) { P.p[r * 3 + c] = x[J * 3 + c]; P.nv[r * 3 + c] = ct.jn[r * 3 + c]; } P.c[r] = ct.jc[r]; P.k[r] = ct.jk[r]; }
+    for (let e = 0; e < ct.ne; e++) { const r = ct.nj + e, k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e]; for (let c = 0; c < 3; c++) { P.p[r * 3 + c] = (1 - t) * x[i * 3 + c] + t * x[j * 3 + c]; P.nv[r * 3 + c] = ct.en[e * 3 + c]; } P.c[r] = ct.ec[e]; P.k[r] = ct.ek[e]; }
+    return P;
+  }
+  function rigidRows(O, P, c0, c1, c2, w, gg, H, Mr, HM, L) { // piece L's contacts on its rigid move w (6 numbers about the middle c): each one's push and friction at its moved point (tterm), into gg (the force
+    // and the turn's share), and its secant stiffness into H (6 by 6) when H is given. L: the piece's label (its least joint; build 187), the plane's before
+    const ct = O.ct, N = P.n, lab = O.pc.lab;
+    for (let r = 0; r < N; r++) {
+      if (lab[r < ct.nj ? ct.jj[r] : O.St.lnk[ct.es[r - ct.nj] * 4]] !== L) continue;
+      const o = r < ct.nj ? r : r - ct.nj, Q = r < ct.nj ? ct.jx0 : ct.ex0, l = r < ct.nj ? ct.jl[o] : ct.el[o], r0 = P.p[r * 3] - c0, r1 = P.p[r * 3 + 1] - c1, r2 = P.p[r * 3 + 2] - c2; // the point's lever from the middle
+      const T = tterm(P.p[r * 3] + w[0] + w[4] * r2 - w[5] * r1, P.p[r * 3 + 1] + w[1] + w[5] * r0 - w[3] * r2, P.p[r * 3 + 2] + w[2] + w[3] * r1 - w[4] * r0, P.nv[r * 3], P.nv[r * 3 + 1], P.nv[r * 3 + 2], P.c[r], P.k[r], l, Q[o * 3], Q[o * 3 + 1], Q[o * 3 + 2], r < ct.nj ? ct.jfr : ct.pfr, r < ct.nj ? o * 4 : 0, ct.eps); // the point moved by the shift and the turn
+      gg[0] += T.g[0]; gg[1] += T.g[1]; gg[2] += T.g[2]; gg[3] += r1 * T.g[2] - r2 * T.g[1]; gg[4] += r2 * T.g[0] - r0 * T.g[2]; gg[5] += r0 * T.g[1] - r1 * T.g[0]; // the turn's share: the lever times the force
+      if (!H) continue;
+      Mr[0] = 0; Mr[1] = r2; Mr[2] = -r1; Mr[3] = -r2; Mr[4] = 0; Mr[5] = r0; Mr[6] = r1; Mr[7] = -r0; Mr[8] = 0; // the point's move for a turn: Mr w_r, Mr = -[r]x
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { let s = 0; for (let c = 0; c < 3; c++) s += T.Hs[a * 3 + c] * Mr[c * 3 + b]; HM[a * 3 + b] = s; }
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) { H[a * 6 + b] += T.Hs[a * 3 + b]; H[a * 6 + 3 + b] += HM[a * 3 + b]; H[(3 + b) * 6 + a] += HM[a * 3 + b]; let s = 0; for (let c = 0; c < 3; c++) s += Mr[c * 3 + a] * HM[c * 3 + b]; H[(3 + a) * 6 + 3 + b] += s; }
+    }
+  }
+  function rigidNewton(O, P, c0, c1, c2, M, I, F0, hh, L, wk) { // piece L's six rigid unknowns (a shift and a turn about its middle c), 8 Newton steps on the least G over rigid moves: the inertia's pull (M / hh^2, I / hh^2),
+    // each contact's push and friction (tterm, at the point moved by the rigid move), the friction's secant stiffness in the matrix, and F0 (6 numbers: every other term's force on the rigid move at
+    // w = 0, or null). The start's rigid stop (rigidStop: F0 null, the inertia's pull back toward the carried shape) and the end's rigid correction (rigidEnd, build 183) both take it. wk (build 187):
+    // the sweep's whisker on each joint's turn (Lv.whisk) times the piece's joints, on the turn's diagonal, so a piece on a line (a lone stick) has a turn to solve too: the end's correction
+    const w = new Float64Array(6), H = new Float64Array(36), gg = new Float64Array(6), d = new Float64Array(6), Mr = new Float64Array(9), HM = new Float64Array(9);
+    for (let it = 0; it < 8; it++) {
+      H.fill(0); for (let a = 0; a < 3; a++) H[a * 7] = M / (hh * hh); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) H[(3 + a) * 6 + 3 + b] = I[a * 3 + b] / (hh * hh);
+      for (let a = 0; a < 6; a++) { let s = F0 ? F0[a] : 0; for (let b = 0; b < 6; b++) s += H[a * 6 + b] * w[b]; gg[a] = s; }
+      for (let a = 3; a < 6; a++) H[a * 7] += wk; // the whisker joins the matrix alone, as in the sweep: G has no term of it
+      rigidRows(O, P, c0, c1, c2, w, gg, H, Mr, HM, L);
+      solve6(H, gg, d); for (let a = 0; a < 6; a++) w[a] += d[a];
+    }
+    return w;
+  }
+  function rigidStop(O, x, q, hh) { // the shape x moved as a rigid body to the least G over rigid moves (the lab's rigid_stop): the inertia's pull back toward x, and each contact's push and friction (tterm, as in G).
+    // 8 Newton steps on the move's 6 unknowns. Along a slide the friction is a steady force with no stiffness, so Newton's own matrix steps past the stop and back: the matrix takes the friction's secant stiffness (tterm's Hs)
+    const ct = O.ct, n = O.n, m = O.m, P = points(O, x, ct, {}), N = P.n, lab = O.pc.lab, main = O.pc.main; let M = 0, c0 = 0, c1 = 0, c2 = 0; // build 138: the plane's own joints and contacts. A part that touches has no rigid stop of its own yet
+    for (let i = 0; i < n; i++) { if (lab[i] !== main) continue; M += m[i]; c0 += m[i] * x[i * 3]; c1 += m[i] * x[i * 3 + 1]; c2 += m[i] * x[i * 3 + 2]; } c0 /= M; c1 /= M; c2 /= M;
+    const I = new Float64Array(9); for (let i = 0; i < n; i++) { if (lab[i] !== main) continue; const r0 = x[i * 3] - c0, r1 = x[i * 3 + 1] - c1, r2 = x[i * 3 + 2] - c2, rr = r0 * r0 + r1 * r1 + r2 * r2, rv = [r0, r1, r2]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) I[a * 3 + b] += m[i] * ((a === b ? rr : 0) - rv[a] * rv[b]); }
+    const w = rigidNewton(O, P, c0, c1, c2, M, I, null, hh, main, 0);
+    qexp(w[3], w[4], w[5], qtmp, 0); qToM(qtmp, 0, Rm, 0);
+    for (let i = 0; i < n; i++) { if (lab[i] !== main) continue; const r0 = x[i * 3] - c0, r1 = x[i * 3 + 1] - c1, r2 = x[i * 3 + 2] - c2; x[i * 3] = c0 + w[0] + Rm[0] * r0 + Rm[1] * r1 + Rm[2] * r2; x[i * 3 + 1] = c1 + w[1] + Rm[3] * r0 + Rm[4] * r1 + Rm[5] * r2; x[i * 3 + 2] = c2 + w[2] + Rm[6] * r0 + Rm[7] * r1 + Rm[8] * r2; qmul(qtmp, 0, q, i * 4, q, i * 4); qnorm(q, i * 4); }
+  }
+  function G(O, x, q, hh) { // the step's objective: the links' energy (each stick's contact in its own), the joints' planes, and the inertia's pull toward y
+    const St = O.St, L = O.L; let E = 0;
+    for (let k = 0; k < St.nL; k++) E += linkC(O, k, x, q).E;
+    if (O.ct) for (let r = 0; r < O.ct.nj; r++) E += planeT(O.ct, r, x).E;
+    for (let i = 0; i < O.n; i++) { const a = x[i * 3] - O.y[i * 3], b = x[i * 3 + 1] - O.y[i * 3 + 1], c = x[i * 3 + 2] - O.y[i * 3 + 2]; E += 0.5 * O.m[i] / (hh * hh) * (a * a + b * b + c * c); }
+    if (O.airC) for (let i = 0; i < O.n; i++) E += airE(O, i, x, hh);
+    return E;
+  }
+  // The air in a slot (spec 6; test/cpu_air.js gives the numbers). Each joint's force from the air at the slot's start joins the pull in the prediction y. The air's force also falls as a
+  // joint speeds up along its paper's normal, by its own block C (N s/m, symmetric: xx, xy, xz, yy, yz, zz): F = F0 - C (v+ - v). With BDF2, v+ - v = (x+ - xh) / hh, where xh is the place at
+  // which the joint keeps its speed, so that share joins the objective as (x - xh)^T C (x - xh) / (2 hh). A light joint's own damping time is shorter than a slot, so the step must hold it.
+  function airE(O, J, x, hh) {
+    const C = O.airC, o = J * 6, a = x[J * 3] - O.xh[J * 3], b = x[J * 3 + 1] - O.xh[J * 3 + 1], c = x[J * 3 + 2] - O.xh[J * 3 + 2];
+    return 0.5 / hh * (C[o] * a * a + C[o + 3] * b * b + C[o + 5] * c * c + 2 * (C[o + 1] * a * b + C[o + 2] * a * c + C[o + 4] * b * c));
+  }
+  function airG(O, J, x, hh, g, go, H) { // its gradient into g[go..go + 2], and its block into the 6 by 6 H (when given)
+    const C = O.airC, o = J * 6, a = x[J * 3] - O.xh[J * 3], b = x[J * 3 + 1] - O.xh[J * 3 + 1], c = x[J * 3 + 2] - O.xh[J * 3 + 2], ih = 1 / hh;
+    g[go] += ih * (C[o] * a + C[o + 1] * b + C[o + 2] * c); g[go + 1] += ih * (C[o + 1] * a + C[o + 3] * b + C[o + 4] * c); g[go + 2] += ih * (C[o + 2] * a + C[o + 4] * b + C[o + 5] * c);
+    if (H) { H[0] += ih * C[o]; H[1] += ih * C[o + 1]; H[2] += ih * C[o + 2]; H[6] += ih * C[o + 1]; H[7] += ih * C[o + 3]; H[8] += ih * C[o + 4]; H[12] += ih * C[o + 2]; H[13] += ih * C[o + 4]; H[14] += ih * C[o + 5]; }
+  }
+  function tie(O, x) { // two of the rounding's spreads in G at places x: each link's pull times an ulp of its length (f64: 2^-52); values closer than this are a tie (the GPU's rule, with f32's ulp)
+    const St = O.St; let s = 0;
+    for (let k = 0; k < St.nL; k++) { const bk = O.brk && k < St.nS ? O.brk[k] : 0; if (bk & 36) continue; const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], l = Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]), f = (k < St.nS ? (bk & 3) && l > St.L64[k] : l < St.L64[k]) ? 0 : St.k64[k] * (k < St.nS ? 1 : O.gl.share[k - St.nS]) * (l - St.L64[k]), u = 2.220446049250313e-16 * l; s += f * f * u * u; } // a snapped stick holds nothing, a cracked one holds push only, and a tie holds its share in pull only (frame.wgsl's noise)
+    const ct = O.ct; // a contact's push times an ulp of its point's place, and its friction's force times the same
+    if (ct) for (let r = 0; r < ct.nj + ct.ne; r++) { const T = r < ct.nj ? planeT(ct, r, x) : pointT(O, ct, r - ct.nj, x), J = r < ct.nj ? ct.jj[r] : St.lnk[ct.es[r - ct.nj] * 4], u = 2.220446049250313e-16 * Math.hypot(x[J * 3], x[J * 3 + 1], x[J * 3 + 2]), f2 = T.g[0] * T.g[0] + T.g[1] * T.g[1] + T.g[2] * T.g[2]; s += f2 * u * u; }
+    return 2 * Math.sqrt(s);
+  }
+  const g6 = new Float64Array(6), H36 = new Float64Array(36), d6 = new Float64Array(6), jq = new Float64Array(4);
+  function jointE(O, J, x, q, hh) { // joint J's own links' energy (their sticks' contacts in it), its own planes and its inertia
+    const St = O.St, inc = St.inc; let E = 0;
+    for (let e = inc[J]; e < inc[J + 1]; e++) E += linkC(O, inc[e] >> 1, x, q).E;
+    const a = x[J * 3] - O.y[J * 3], b = x[J * 3 + 1] - O.y[J * 3 + 1], c = x[J * 3 + 2] - O.y[J * 3 + 2];
+    return E + planesE(O, J, x) + 0.5 * O.m[J] / (hh * hh) * (a * a + b * b + c * c) + (O.airC ? airE(O, J, x, hh) : 0);
+  }
+  function solve6(H, g, out) { // out = -H^-1 g (Gauss elimination with partial pivots)
+    const a = new Float64Array(42);
+    for (let r = 0; r < 6; r++) { for (let c = 0; c < 6; c++) a[r * 7 + c] = H[r * 6 + c]; a[r * 7 + 6] = -g[r]; }
+    for (let c = 0; c < 6; c++) {
+      let p = c; for (let r = c + 1; r < 6; r++) if (Math.abs(a[r * 7 + c]) > Math.abs(a[p * 7 + c])) p = r;
+      if (p !== c) for (let k = 0; k < 7; k++) { const t = a[c * 7 + k]; a[c * 7 + k] = a[p * 7 + k]; a[p * 7 + k] = t; }
+      for (let r = c + 1; r < 6; r++) { const f = a[r * 7 + c] / a[c * 7 + c]; for (let k = c; k < 7; k++) a[r * 7 + k] -= f * a[c * 7 + k]; }
+    }
+    for (let r = 5; r >= 0; r--) { let s = a[r * 7 + 6]; for (let k = r + 1; k < 6; k++) s -= a[r * 7 + k] * out[k]; out[r] = s / a[r * 7 + r]; }
+  }
+  function solveN(A, b, out, N) { // out = A^-1 b (Gauss elimination with partial pivots), A N by N
+    const a = new Float64Array(N * (N + 1));
+    for (let r = 0; r < N; r++) { for (let c = 0; c < N; c++) a[r * (N + 1) + c] = A[r * N + c]; a[r * (N + 1) + N] = b[r]; }
+    for (let c = 0; c < N; c++) {
+      let p = c; for (let r = c + 1; r < N; r++) if (Math.abs(a[r * (N + 1) + c]) > Math.abs(a[p * (N + 1) + c])) p = r;
+      if (p !== c) for (let k = 0; k <= N; k++) { const t = a[c * (N + 1) + k]; a[c * (N + 1) + k] = a[p * (N + 1) + k]; a[p * (N + 1) + k] = t; }
+      for (let r = c + 1; r < N; r++) { const f = a[r * (N + 1) + c] / a[c * (N + 1) + c]; for (let k = c; k <= N; k++) a[r * (N + 1) + k] -= f * a[c * (N + 1) + k]; }
+    }
+    for (let r = N - 1; r >= 0; r--) { let t = a[r * (N + 1) + N]; for (let k = r + 1; k < N; k++) t -= a[r * (N + 1) + k] * out[k]; out[r] = t / a[r * (N + 1) + r]; }
+  }
+  function sweep(O, hh) { // the joints by colors: each takes a Newton step on its own six unknowns, halved until its own energy goes down
+    const St = O.St, C = O.Lv.colors, inc = St.inc, x = O.xc, q = O.qc, whisk = O.Lv.whisk;
+    for (let c = 0; c < C.n; c++) for (let t = C.start[c]; t < C.start[c + 1]; t++) {
+      const J = C.list[t], e0 = jointE(O, J, x, q, hh), x0 = x[J * 3], x1 = x[J * 3 + 1], x2 = x[J * 3 + 2]; jq[0] = q[J * 4]; jq[1] = q[J * 4 + 1]; jq[2] = q[J * 4 + 2]; jq[3] = q[J * 4 + 3];
+      jointNewton(O, J, x, q, hh);
+      const a4 = kinkLen(O, J, x, d6); let ok = false; // build 179: the fourth length lies at the first slide's turn along the step (kinkLen), when one comes before a quarter of it
+      for (let tr = 0; tr < SV.halve; tr++) {
+        const al = tr < 3 ? 1 / (1 << tr) : a4;
+        x[J * 3] = x0 + al * d6[0]; x[J * 3 + 1] = x1 + al * d6[1]; x[J * 3 + 2] = x2 + al * d6[2]; qexp(al * d6[3], al * d6[4], al * d6[5], qtmp, 0); qmul(qtmp, 0, jq, 0, q, J * 4); qnorm(q, J * 4);
+        if (jointE(O, J, x, q, hh) <= e0) { ok = true; break; }
+      }
+      if (!ok) { x[J * 3] = x0; x[J * 3 + 1] = x1; x[J * 3 + 2] = x2; q[J * 4] = jq[0]; q[J * 4 + 1] = jq[1]; q[J * 4 + 2] = jq[2]; q[J * 4 + 3] = jq[3]; }
+    }
+  }
+  function kinkOf(u0, u1, u2, t0, t1, t2, n0, n1, n2, fr, fo, eps) { // build 179: a contact that slides (its move u from the slot's start, sideways on the normal n, at least eps), under a step t of its point:
+    // the length of the step at which its slide comes nearest to none, where its friction's energy turns (tterm's f0 has its kink at no slide). A wheel's two ways each on their own (frOf). Infinity when it does not slide,
+    // or the step takes it farther
+    const un = u0 * n0 + u1 * n1 + u2 * n2, tn = t0 * n0 + t1 * n1 + t2 * n2; u0 -= un * n0; u1 -= un * n1; u2 -= un * n2; t0 -= tn * n0; t1 -= tn * n1; t2 -= tn * n2;
+    if (fr[fo] !== fr[fo + 1] && (fr[fo + 2] !== 0 || fr[fo + 3] !== 0)) {
+      tangents(n0, n1, n2, TB); const fa0 = fr[fo + 2] * TB[0] + fr[fo + 3] * TB[3], fa1 = fr[fo + 2] * TB[1] + fr[fo + 3] * TB[4], fa2 = fr[fo + 2] * TB[2] + fr[fo + 3] * TB[5], sa0 = n1 * fa2 - n2 * fa1, sa1 = n2 * fa0 - n0 * fa2, sa2 = n0 * fa1 - n1 * fa0;
+      const ua = u0 * fa0 + u1 * fa1 + u2 * fa2, ta = t0 * fa0 + t1 * fa1 + t2 * fa2, uc = u0 * sa0 + u1 * sa1 + u2 * sa2, tc = t0 * sa0 + t1 * sa1 + t2 * sa2; let a = Infinity;
+      if (Math.abs(ua) >= eps && ua * ta < 0) a = Math.min(a, -ua / ta);
+      if (Math.abs(uc) >= eps && uc * tc < 0) a = Math.min(a, -uc / tc);
+      return a;
+    }
+    const ut = u0 * t0 + u1 * t1 + u2 * t2, tt = t0 * t0 + t1 * t1 + t2 * t2;
+    return u0 * u0 + u1 * u1 + u2 * u2 < eps * eps || !(ut < 0) || !(tt > 0) ? Infinity : -ut / tt;
+  }
+  function kinkLen(O, J, x, d) { // build 179: the fourth length of joint J's step d: where the first of its contacts' slides turns (kinkOf), when that comes before a quarter of the step, else an eighth.
+    // Along a slide the friction is a steady force with no stiffness in its own block, so where the friction is strong against the joint's inertia Newton's step runs far past the slide's turn: in the nosedive
+    // a 35 mg joint on its own, pressed with some 200 N, stepped some 33 m past it, an eighth of the step with it, and it stood where it was, sinking under the floor slot by slot (build 178). The energy
+    // falls along the step up to that turn, so the fourth length lands there. A joint's planes, and the points of its sticks (its share of the step, by the point's weight on it)
+    const ct = O.ct; let a = Infinity;
+    if (ct) {
+      for (let r = ct.first[J]; r < ct.first[J + 1]; r++) a = Math.min(a, kinkOf(x[J * 3] - ct.jx0[r * 3], x[J * 3 + 1] - ct.jx0[r * 3 + 1], x[J * 3 + 2] - ct.jx0[r * 3 + 2], d[0], d[1], d[2], ct.jn[r * 3], ct.jn[r * 3 + 1], ct.jn[r * 3 + 2], ct.jfr, r * 4, ct.eps));
+      const St = O.St;
+      for (let e = St.inc[J]; e < St.inc[J + 1]; e++) {
+        const k = St.inc[e] >> 1; if (k >= St.nS || ct.srow[k] < 0) continue;
+        const r = ct.srow[k], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[r], w = (St.inc[e] & 1) ? t : 1 - t, p = [0, 1, 2].map((c) => (1 - t) * x[i * 3 + c] + t * x[j * 3 + c] - ct.ex0[r * 3 + c]);
+        a = Math.min(a, kinkOf(p[0], p[1], p[2], w * d[0], w * d[1], w * d[2], ct.en[r * 3], ct.en[r * 3 + 1], ct.en[r * 3 + 2], ct.pfr, 0, ct.eps));
+      }
+    }
+    return a < 0.25 ? a : 0.125;
+  }
+  function jointNewton(O, J, x, q, hh) { // joint J's Newton step on its six unknowns into d6: its links (their sticks' points in them), its planes and its inertia
+    const inc = O.St.inc, mi = O.m[J] / (hh * hh), whisk = O.Lv.whisk;
+    g6.fill(0); H36.fill(0);
+    for (let e = inc[J]; e < inc[J + 1]; e++) {
+      const k = inc[e] >> 1, end = inc[e] & 1, L = linkC(O, k, x, q), o = end * 6;
+      for (let r = 0; r < 6; r++) { g6[r] += L.g[o + r]; for (let s = 0; s < 6; s++) H36[r * 6 + s] += L.H[(o + r) * 12 + o + s]; }
+    }
+    if (O.ct) for (let r = O.ct.first[J]; r < O.ct.first[J + 1]; r++) { const T = planeT(O.ct, r, x); for (let a = 0; a < 3; a++) { g6[a] += T.g[a]; for (let b = 0; b < 3; b++) H36[a * 6 + b] += T.H[a * 3 + b]; } }
+    for (let r = 0; r < 3; r++) { g6[r] += mi * (x[J * 3 + r] - O.y[J * 3 + r]); H36[r * 7] += mi; H36[(r + 3) * 7] += whisk; }
+    if (O.airC) airG(O, J, x, hh, g6, 0, H36);
+    solve6(H36, g6, d6);
+  }
+  function turns(O, xd) { // each cell's best-fit turn from rest, top down (the lab's tree_rot), and each joint's: its leaf's
+    const R = O.Lv.turns, X = O.Lv.X, eu = new Uint32Array(R.ent.buffer), nr = O.nodeR, lean = SV.lean;
+    for (let t = 0; t < R.nn; t++) {
+      const o = R.info[t * 4], cnt = R.info[t * 4 + 1], par = R.info[t * 4 + 2], leans = R.info[t * 4 + 3] === 1;
+      let c0 = 0, c1 = 0, c2 = 0; for (let e = o; e < o + cnt; e++) { const j = eu[e * 4 + 3]; c0 += X[j * 3]; c1 += X[j * 3 + 1]; c2 += X[j * 3 + 2]; } c0 /= cnt; c1 /= cnt; c2 /= cnt;
+      let d0 = 0, d1 = 0, d2 = 0; for (let e = o; e < o + cnt; e++) { const j = eu[e * 4 + 3]; d0 += xd[j * 3]; d1 += xd[j * 3 + 1]; d2 += xd[j * 3 + 2]; } d0 /= cnt; d1 /= cnt; d2 /= cnt;
+      Cm.fill(0); let sc = 0;
+      for (let e = o; e < o + cnt; e++) {
+        const j = eu[e * 4 + 3], a = [xd[j * 3] - d0, xd[j * 3 + 1] - d1, xd[j * 3 + 2] - d2], b = [X[j * 3] - c0, X[j * 3 + 1] - c1, X[j * 3 + 2] - c2];
+        sc += b[0] * b[0] + b[1] * b[1] + b[2] * b[2];
+        for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) Cm[r * 3 + c] += a[r] * b[c];
+      }
+      const w = (leans ? lean * sc : 0) + 1e-12;
+      for (let k = 0; k < 9; k++) Cm[k] += w * (par === 0xffffffff ? (k % 4 === 0 ? 1 : 0) : nr[par * 9 + k]);
+      bestTurn(Cm, qtmp, 0); qToM(qtmp, 0, nr, t * 9);
+    }
+    for (let i = 0; i < O.n; i++) for (let k = 0; k < 9; k++) O.rotJ[i * 9 + k] = nr[R.jleaf[i] * 9 + k];
+  }
+  function bj(D, nb, v, out, w) { for (let i = 0; i < nb; i++) for (let r = 0; r < 6; r++) { let s = 0; for (let c = 0; c < 6; c++) s += D[i * 36 + r * 6 + c] * v[i * 6 + c]; out[i * 6 + r] = w * s; } } // out = w D^-1 v, D the diagonal blocks' inverses
+  function cyc(O, rv, l) { // one cycle down the rest levels from level l on A_l x = rv, from x = 0 (the lab's cyc)
+    const L = O.Lv.Ls[l], k = O.kind, A = L.Ak[k], nb = A.nr, N = nb * 6; // the slot's kind of level (proc/levels.js's kinds: the nearest step hh)
+    if (!L.P) { const out = new Float64Array(N); bj(L.invk[k], nb, rv, out, 1); return out; } // the top: each piece's own inverse (build 140; the whole plane: one block)
+    const x = new Float64Array(N), t = new Float64Array(N), Ax = new Float64Array(N);
+    const D = L.Dk[k], om = L.wk[k]; bj(D, nb, rv, x, om); // the kind's own smoothing weight on this level (proc/levels.js)
+    FBF.levels.matvec(A, x, Ax); for (let e = 0; e < N; e++) t[e] = rv[e] - Ax[e];
+    const rc = new Float64Array(L.P.nc * 6); FBF.levels.matvec(L.PT, t, rc);
+    const ec = cyc(O, rc, l + 1), pe = new Float64Array(N); FBF.levels.matvec(L.P, ec, pe);
+    for (let e = 0; e < N; e++) x[e] += pe[e];
+    FBF.levels.matvec(A, x, Ax); for (let e = 0; e < N; e++) t[e] = rv[e] - Ax[e];
+    bj(D, nb, t, Ax, om); for (let e = 0; e < N; e++) x[e] += Ax[e];
+    return x;
+  }
+  function gradient(O, x, q, hh) { // the step's gradient at each joint: its links (in its own order, their sticks' contacts in them), its planes and its inertia
+    const St = O.St, inc = St.inc, g = O.g;
+    for (let J = 0; J < O.n; J++) {
+      for (let r = 0; r < 6; r++) g[J * 6 + r] = 0;
+      for (let e = inc[J]; e < inc[J + 1]; e++) { const L = linkC(O, inc[e] >> 1, x, q), o = (inc[e] & 1) * 6; for (let r = 0; r < 6; r++) g[J * 6 + r] += L.g[o + r]; }
+      if (O.ct) for (let r = O.ct.first[J]; r < O.ct.first[J + 1]; r++) { const T = planeT(O.ct, r, x); for (let a = 0; a < 3; a++) g[J * 6 + a] += T.g[a]; }
+      for (let r = 0; r < 3; r++) g[J * 6 + r] += O.m[J] / (hh * hh) * (x[J * 3 + r] - O.y[J * 3 + r]);
+      if (O.airC) airG(O, J, x, hh, g, J * 6, null);
+    }
+  }
+  function coarse(O, hh, force, st) { // the cell tree's levels carry the stiffness: the gradient turned into each leaf's frame and restricted to the leaves, a cycle (the contacts joined), the correction back, a line search on G
+    // (force: the step's length given, as the GPU took it; st: the accept test's record of the correction and of G at every length).
+    // Build 185 (Tony's A of 2026-12-17, 11:27): each force with its stiffness, or neither. The contacts join the cycle as columns (Woodbury): first each of the first cap contacts along its normal, then each friction
+    // along its two tangents, at its secant stiffness (tterm's Hs) at the places now, the stiffest first, while the cap has room for both. A friction with no room stays out of the gradient here: build 184 found
+    // that a friction's force without its stiffness (up to 8e8 N/m within its slide band in a substep) swung the correction by up to 3 mm for a 0.17 um change of the places. Build 186: unless it slides in
+    // every way it has (coarseCols), as its size is then set by the push
+    const n = O.n, x = O.xc, q = O.qc, g = O.g, R = O.rotJ, L0 = O.Lv.Ls[0], ct = O.ct, cols = coarseCols(O, x);
+    gradient(O, x, q, hh); fricOut = null; turns(O, x);
+    const z = new Float64Array(6 * n);
+    for (let i = 0; i < n; i++) for (let h2 = 0; h2 < 2; h2++) for (let r = 0; r < 3; r++) { let s = 0; for (let c = 0; c < 3; c++) s += R[i * 9 + c * 3 + r] * -g[i * 6 + h2 * 3 + c]; z[i * 6 + h2 * 3 + r] = s; } // rot^T (-g)
+    for (let i = 0; i < n; i++) if (O.gone[i]) z.fill(0, i * 6, i * 6 + 6); // build 166 (particle/frame.wgsl's restrict0): a joint that is not in the step gives no gradient, as it takes no correction (below)
+    const r1 = new Float64Array(L0.P.nc * 6); FBF.levels.matvec(L0.PT, z, r1);
+    const ec = cyc(O, r1, 1), pz = new Float64Array(6 * n);
+    if (ct && cols.length) { // the contacts joined to the cycle exactly (Woodbury): e = Z r - Z U (K^-1 + U^T Z U)^-1 U^T Z r, U the columns at the leaves, Z the cycle (one cycle on each column)
+      const nc = cols.length, nl = L0.P.nc * 6, U = [], ZU = [], kc = new Float64Array(nc);
+      for (let b = 0; b < nc; b++) {
+        z.fill(0); const add = (J, wt, nv) => { for (let r = 0; r < 3; r++) { let sv = 0; for (let c = 0; c < 3; c++) sv += R[J * 9 + c * 3 + r] * wt * nv[c]; z[J * 6 + r] += sv; } }; // rot^T times the column
+        const cb = cols[b]; add(cb.j0, cb.w0, cb.v); if (cb.j1 >= 0) add(cb.j1, cb.w1, cb.v); kc[b] = cb.k;
+        const u = new Float64Array(nl); FBF.levels.matvec(L0.PT, z, u); U.push(u); ZU.push(cyc(O, u, 1));
+      }
+      const S = new Float64Array(nc * nc), rh = new Float64Array(nc), lam = new Float64Array(nc);
+      for (let a = 0; a < nc; a++) { let t = 0; for (let k = 0; k < nl; k++) t += U[a][k] * ec[k]; rh[a] = t; for (let b = 0; b < nc; b++) { let v = 0; for (let k = 0; k < nl; k++) v += U[a][k] * ZU[b][k]; S[a * nc + b] = v + (a === b ? 1 / kc[a] : 0); } }
+      solveN(S, rh, lam, nc);
+      for (let b = 0; b < nc; b++) for (let k = 0; k < nl; k++) ec[k] -= lam[b] * ZU[b][k];
+    }
+    FBF.levels.matvec(L0.P, ec, pz);
+    const dz = O.dz;
+    for (let i = 0; i < n; i++) for (let h2 = 0; h2 < 2; h2++) for (let r = 0; r < 3; r++) { let s = 0; for (let c = 0; c < 3; c++) s += R[i * 9 + r * 3 + c] * pz[i * 6 + h2 * 3 + c]; dz[i * 6 + h2 * 3 + r] = s; } // rot (P e)
+    for (let i = 0; i < n; i++) if (O.gone[i]) dz.fill(0, i * 6, i * 6 + 6); // build 156 (particle/frame.wgsl's prolong0): a joint that is not in the step takes no correction. The levels hold a row for a joint that the growth may bring (proc/levels.js's att)
+    return alongPieces(O, x, q, hh, force, st, piecesOf(O, 1)); // build 188: each piece its own length, a lone joint too: the levels of the whole plane drag a joint whose links broke (spec 9.6)
+  }
+  function coarseAt(O, x, q, hh) { O.xc.set(x); O.qc.set(q); coarse(O, hh, 0); return O.dz.slice(); } // build 185: the coarse correction from the places x and turns q with the slot's y and contacts, no step taken (the unit test's look)
+  function coarseCols(O, x) { // build 185 (particle/frame.wgsl's tdecide and wtan): the coarse correction's columns, each { j0, w0, j1, w1 (the point's joints and weights), v (its way), k (its stiffness) }: the first cap
+    // contacts' normals in the list's order (the joints' planes, then the sticks' points), then the frictions' tangents, two a contact, the stiffest first (the larger of the two), while the cap has room for
+    // both. fricOut: every contact whose friction has no columns (those past the cap's normals too); a contact with no push at the slot's start has no friction. Build 186: a friction with no columns
+    // that slides in every way it has (slides) stays in the gradient, as its size is set by the push, mu l, and its secant stiffness turns only its way: build 185 left the wheels' 10 sliding frictions out of 12
+    const ct = O.ct, cols = []; fricOut = null; if (!ct) return cols;
+    const St = O.St, NT = ct.nj + ct.ne, cap = O.W.cap, nN = Math.min(NT, cap), P = points(O, x, ct, {}), fx = [], TB = new Float64Array(6); fricOut = new Set();
+    const at = (r) => r < ct.nj ? [ct.jj[r], 1, -1, 0] : [St.lnk[ct.es[r - ct.nj] * 4], 1 - ct.et[r - ct.nj], St.lnk[ct.es[r - ct.nj] * 4 + 1], ct.et[r - ct.nj]];
+    for (let r = 0; r < nN; r++) { const a = at(r); cols.push({ j0: a[0], w0: a[1], j1: a[2], w1: a[3], v: [P.nv[r * 3], P.nv[r * 3 + 1], P.nv[r * 3 + 2]], k: P.k[r] }); }
+    for (let r = 0; r < NT; r++) {
+      const o = r < ct.nj ? r : r - ct.nj, l = r < ct.nj ? ct.jl[o] : ct.el[o]; if (!(l > 0)) continue; // no push at the slot's start: no friction
+      const Q = r < ct.nj ? ct.jx0 : ct.ex0, fr = r < ct.nj ? ct.jfr : ct.pfr, fo = r < ct.nj ? o * 4 : 0;
+      const sl = slides(P.p[r * 3] - Q[o * 3], P.p[r * 3 + 1] - Q[o * 3 + 1], P.p[r * 3 + 2] - Q[o * 3 + 2], P.nv[r * 3], P.nv[r * 3 + 1], P.nv[r * 3 + 2], fr, fo, ct.eps);
+      if (r >= nN) { if (!sl) fricOut.add(r); continue; }
+      const T = tterm(P.p[r * 3], P.p[r * 3 + 1], P.p[r * 3 + 2], P.nv[r * 3], P.nv[r * 3 + 1], P.nv[r * 3 + 2], P.c[r], P.k[r], l, Q[o * 3], Q[o * 3 + 1], Q[o * 3 + 2], fr, fo, ct.eps);
+      tangents(P.nv[r * 3], P.nv[r * 3 + 1], P.nv[r * 3 + 2], TB); const F2 = (a, b) => { let v = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) v += TB[a * 3 + i] * T.Hs[i * 3 + j] * TB[b * 3 + j]; return v; };
+      const m11 = F2(0, 0), m12 = F2(0, 1), m22 = F2(1, 1), mid = 0.5 * (m11 + m22), dd = Math.sqrt(0.25 * (m11 - m22) * (m11 - m22) + m12 * m12), th = 0.5 * Math.atan2(2 * m12, m11 - m22), c = Math.cos(th), sn = Math.sin(th); // the friction's secant stiffness in the plane's tangents: its two ways and stiffnesses
+      fx.push({ r: r, sl: sl, a1: mid + dd, a2: mid - dd, e1: [c * TB[0] + sn * TB[3], c * TB[1] + sn * TB[4], c * TB[2] + sn * TB[5]], e2: [-sn * TB[0] + c * TB[3], -sn * TB[1] + c * TB[4], -sn * TB[2] + c * TB[5]] });
+    }
+    fx.sort((a, b) => b.a1 - a.a1 || a.r - b.r);
+    for (const f of fx) { if (cols.length + 2 <= cap && f.a2 > 0) { const a = at(f.r); cols.push({ j0: a[0], w0: a[1], j1: a[2], w1: a[3], v: f.e1, k: f.a1 }, { j0: a[0], w0: a[1], j1: a[2], w1: a[3], v: f.e2, k: f.a2 }); } else if (!f.sl) fricOut.add(f.r); }
+    return cols;
+  }
+  const TBs = new Float64Array(6);
+  function slides(u0, u1, u2, n0, n1, n2, fr, fo, eps) { // build 186 (particle/frame.wgsl's slides): a contact's friction slides past its band eps in every way it has, its point moved by u since the slot's start: a wheel's
+    // rolling part along its way and its side part across it each (tterm's), else its whole sideways move. Then its size is set by the push, mu l (f0's slope is 1), and only its way turns
+    const un = u0 * n0 + u1 * n1 + u2 * n2; u0 -= un * n0; u1 -= un * n1; u2 -= un * n2;
+    if (fr[fo] !== fr[fo + 1] && (fr[fo + 2] !== 0 || fr[fo + 3] !== 0)) {
+      tangents(n0, n1, n2, TBs); const fa0 = fr[fo + 2] * TBs[0] + fr[fo + 3] * TBs[3], fa1 = fr[fo + 2] * TBs[1] + fr[fo + 3] * TBs[4], fa2 = fr[fo + 2] * TBs[2] + fr[fo + 3] * TBs[5];
+      return Math.abs(u0 * fa0 + u1 * fa1 + u2 * fa2) >= eps && Math.abs(u0 * (n1 * fa2 - n2 * fa1) + u1 * (n2 * fa0 - n0 * fa2) + u2 * (n0 * fa1 - n1 * fa0)) >= eps;
+    }
+    return Math.sqrt(u0 * u0 + u1 * u1 + u2 * u2) >= eps;
+  }
+  function rigidEnd(O, x, q, hh, force, st) { // build 183 (Tony's A, 2026-12-17: "Find where the crushed plane's weight goes, and fix the push that friction uses, so every crash comes to rest"): the end's
+    // rigid correction. In the whole splat's crumpled plane every coarse correction was refused: the levels' rest stiffness, turned by each cell's best fit, no longer matched sticks that the crash
+    // had turned within their cells, and its correction stretched them (0.36 J at length 1, for 2 uJ of fall). The sweeps alone move the whole plane too slowly, so each slot ended where it began, 2 N
+    // of the plane's weight held by the solve that stopped short, 0.05 N in the floor's springs, and the friction (mu times those springs) let the plane slide on at 1 m/s for seconds. Here, after the
+    // last sweep, the plane's six rigid unknowns are solved on G itself: the inertia's pull toward y and every other term's force (the step's gradient, its contacts taken out), and each contact's
+    // push and friction at its moved point (rigidNewton, as the start's rigid stop), then taken as a correction on the coarse correction's own line (along). Links within the plane hold no energy
+    // in a rigid move, so a refused coarse correction no longer holds the plane off the floor.
+    // Build 187 (Tony's A, 2026-12-17, 13:36): each piece of two joints or more takes its own (rigidMove), and its own length on its own line (alongPieces): the pieces share no link and no contact,
+    // so G is a sum over them. Build 186's nosedive left the nose's piece (2.5 g) to slide at 1.4 m/s for 3 s, where its friction stops it in 0.3 s. force: each piece's length, as the GPU took
+    // them (an array by label), or none. It returns the plane's length, and O.lineL holds each piece's (NaN for a joint that is no such piece's label)
+    rigidMove(O, x, q, hh); return alongPieces(O, x, q, hh, force, st, [...O.rig.keys()]);
+  }
+  function piecesOf(O, least) { // build 188: the labels of the pieces with least joints or more that are not gone, in order
+    const n = O.n, lab = O.pc.lab, gone = O.gone, cnt = new Int32Array(n), out = [];
+    for (let i = 0; i < n; i++) if (!gone[i]) cnt[lab[i]]++;
+    for (let i = 0; i < n; i++) if (lab[i] === i && cnt[i] >= least) out.push(i);
+    return out;
+  }
+  function rigidPieces(O) { return piecesOf(O, 2); } // build 187: the pieces that take the end's rigid correction: two joints or more (a lone joint's own sweep is its whole solve)
+  function rigidMove(O, x, q, hh) { // the end's rigid move into O.dz (rigidEnd's), from the places x and turns q with the slot's y and contacts (O.y, O.ct): the accept test runs it on the GPU's own places too.
+    // Build 187: each piece's own (rigidPieces), its middle and inertia from its own joints, and its own contacts; O.rig holds each piece's [w (6), c (3), joints] by its label
+    const ct = O.ct, n = O.n, m = O.m, lab = O.pc.lab, gone = O.gone, g = O.g, dz = O.dz, Ls = rigidPieces(O), whisk = O.Lv.whisk;
+    gradient(O, x, q, hh); dz.fill(0); O.rig = new Map();
+    const P = points(O, x, ct, {});
+    for (const L of Ls) {
+      let M = 0, c0 = 0, c1 = 0, c2 = 0, nj = 0;
+      for (let i = L; i < n; i++) { if (lab[i] !== L || gone[i]) continue; M += m[i]; c0 += m[i] * x[i * 3]; c1 += m[i] * x[i * 3 + 1]; c2 += m[i] * x[i * 3 + 2]; nj++; }
+      if (!(M > 0)) continue; c0 /= M; c1 /= M; c2 /= M;
+      const I = new Float64Array(9), F0 = new Float64Array(6);
+      for (let i = L; i < n; i++) { if (lab[i] !== L || gone[i]) continue; const r0 = x[i * 3] - c0, r1 = x[i * 3 + 1] - c1, r2 = x[i * 3 + 2] - c2, rr = r0 * r0 + r1 * r1 + r2 * r2, rv = [r0, r1, r2];
+        for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) I[a * 3 + b] += m[i] * ((a === b ? rr : 0) - rv[a] * rv[b]);
+        const f0 = g[i * 6], f1 = g[i * 6 + 1], f2 = g[i * 6 + 2]; F0[0] += f0; F0[1] += f1; F0[2] += f2; F0[3] += r1 * f2 - r2 * f1 + g[i * 6 + 3]; F0[4] += r2 * f0 - r0 * f2 + g[i * 6 + 4]; F0[5] += r0 * f1 - r1 * f0 + g[i * 6 + 5]; }
+      const Tc = new Float64Array(6); rigidRows(O, P, c0, c1, c2, new Float64Array(6), Tc, null, null, null, L); for (let a = 0; a < 6; a++) F0[a] -= Tc[a]; // the contacts' own share of the gradient, out
+      const w = rigidNewton(O, P, c0, c1, c2, M, I, F0, hh, L, nj * whisk);
+      O.rig.set(L, [w[0], w[1], w[2], w[3], w[4], w[5], c0, c1, c2, nj]);
+      for (let i = L; i < n; i++) { if (lab[i] !== L || gone[i]) continue; const r0 = x[i * 3] - c0, r1 = x[i * 3 + 1] - c1, r2 = x[i * 3 + 2] - c2;
+        dz[i * 6] = w[0] + w[4] * r2 - w[5] * r1; dz[i * 6 + 1] = w[1] + w[5] * r0 - w[3] * r2; dz[i * 6 + 2] = w[2] + w[3] * r1 - w[4] * r0; dz[i * 6 + 3] = w[3]; dz[i * 6 + 4] = w[4]; dz[i * 6 + 5] = w[5]; } // the rigid move, its turn to first order
+    }
+    return dz;
+  }
+  function pieceSums(O, x, q, hh, Ls, ties) { // build 187: G of each piece in Ls at the places x and turns q, by its label (a Map): its links (each by its first joint's piece, its stick's contact in it), its
+    // joints' planes, its joints' inertia and air. ties: each piece's tie band instead (tie's terms by piece). The pieces share no link and no contact, so these add up to G and to tie
+    const St = O.St, n = O.n, lab = O.pc.lab, out = new Map(), ct = O.ct;
+    for (const L of Ls) out.set(L, 0);
+    const add = (L, v) => { const o = out.get(L); if (o !== undefined) out.set(L, o + v); };
+    if (ties) {
+      for (let k = 0; k < St.nL; k++) { const bk = O.brk && k < St.nS ? O.brk[k] : 0; if (bk & 36) continue; const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], l = Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]), f = (k < St.nS ? (bk & 3) && l > St.L64[k] : l < St.L64[k]) ? 0 : St.k64[k] * (k < St.nS ? 1 : O.gl.share[k - St.nS]) * (l - St.L64[k]), u = 2.220446049250313e-16 * l; add(lab[i], f * f * u * u); }
+      if (ct) for (let r = 0; r < ct.nj + ct.ne; r++) { const T = r < ct.nj ? planeT(ct, r, x) : pointT(O, ct, r - ct.nj, x), J = r < ct.nj ? ct.jj[r] : St.lnk[ct.es[r - ct.nj] * 4], u = 2.220446049250313e-16 * Math.hypot(x[J * 3], x[J * 3 + 1], x[J * 3 + 2]); add(lab[J], (T.g[0] * T.g[0] + T.g[1] * T.g[1] + T.g[2] * T.g[2]) * u * u); }
+      for (const L of Ls) out.set(L, 2 * Math.sqrt(out.get(L)));
+      return out;
+    }
+    for (let k = 0; k < St.nL; k++) add(lab[St.lnk[k * 4]], linkC(O, k, x, q).E);
+    if (ct) for (let r = 0; r < ct.nj; r++) add(lab[ct.jj[r]], planeT(ct, r, x).E);
+    for (let i = 0; i < n; i++) { const a = x[i * 3] - O.y[i * 3], b = x[i * 3 + 1] - O.y[i * 3 + 1], c = x[i * 3 + 2] - O.y[i * 3 + 2]; add(lab[i], 0.5 * O.m[i] / (hh * hh) * (a * a + b * b + c * c) + (O.airC ? airE(O, i, x, hh) : 0)); }
+    return out;
+  }
+  function alongPieces(O, x, q, hh, force, st, Ls) { // build 187: each piece's line along its own part of the correction O.dz: G of each piece in Ls at the lengths 1, 1/2, ... 1/16, all moved at once,
+    // and each piece's longest length that does not raise its own G past its own tie (pieceSums). Build 188: the coarse correction's line too (every piece), and the end's rigid correction's
+    // (rigidMove's pieces). force: one length for every piece, or each piece's (an array by label, as the GPU took them). O.lineL: each piece's length (NaN for a joint that is no listed piece's label)
+    const n = O.n, dz = O.dz, lab = O.pc.lab, rl = new Float64Array(n).fill(NaN), at = new Float64Array(n);
+    const move = (a) => { for (let i = 0; i < n; i++) { const al = a(i); for (let r = 0; r < 3; r++) O.xt[i * 3 + r] = x[i * 3 + r] + al * dz[i * 6 + r]; qexp(al * dz[i * 6 + 3], al * dz[i * 6 + 4], al * dz[i * 6 + 5], qtmp, 0); qmul(qtmp, 0, q, i * 4, O.qt, i * 4); qnorm(O.qt, i * 4); } };
+    const G0 = pieceSums(O, x, q, hh, Ls), t0 = pieceSums(O, x, q, hh, Ls, true), Gs = [];
+    for (let a = 1, t = 0; t < SV.lineHalve; t++, a *= 0.5) { move(() => a); Gs.push([a, pieceSums(O, O.xt, O.qt, hh, Ls)]); }
+    if (st) { st.dz.push(dz.slice()); st.tries.push(Gs.map(([a, M]) => [a, new Map([...M].map(([L, v]) => [L, v - G0.get(L)]))])); st.t0.push(t0); }
+    for (const L of Ls) {
+      let al = 0;
+      if (force !== undefined && force !== null) al = typeof force === 'number' ? force : (force[L] || 0); else for (const [a, M] of Gs) if (M.get(L) <= G0.get(L) + t0.get(L)) { al = a; break; }
+      rl[L] = al;
+    }
+    for (let i = 0; i < n; i++) at[i] = Number.isNaN(rl[lab[i]]) ? 0 : rl[lab[i]];
+    move((i) => at[i]); x.set(O.xt); q.set(O.qt); O.lineL = rl;
+    const mn = rl[O.pc.main]; return Number.isNaN(mn) ? 0 : mn;
+  }
+  function pieceLineAt(O, x, q, dz, hh, as, L) { // build 187: piece L's G at each length in as along its part of the correction dz from the places x and turns q (the accept test's check of the GPU's line),
+    // and its tie band at x with f32's ulp (2^29 times f64's, as tie)
+    const n = O.n, lab = O.pc.lab, out = { G: [], tie32: pieceSums(O, x, q, hh, [L], true).get(L) * 536870912 };
+    for (const a of as) { for (let i = 0; i < n; i++) { const al = lab[i] === L ? a : 0; for (let r = 0; r < 3; r++) O.xt[i * 3 + r] = x[i * 3 + r] + al * dz[i * 6 + r]; qexp(al * dz[i * 6 + 3], al * dz[i * 6 + 4], al * dz[i * 6 + 5], qtmp, 0); qmul(qtmp, 0, q, i * 4, O.qt, i * 4); qnorm(O.qt, i * 4); } out.G.push(pieceSums(O, O.xt, O.qt, hh, [L]).get(L)); }
+    return out;
+  }
+  function lineAt(O, x, q, dz, hh, as) { // G at each length in as along the correction dz (6 a joint: place, turn) from the places x and turns q, with the slot's y, contacts and glue (the accept test's check
+    // of the GPU's line), and tie's band at x with f32's ulp (2^29 times f64's, as the band grows with the ulp)
+    const n = O.n, out = { G: [], tie32: tie(O, x) * 536870912 };
+    for (const a of as) { for (let i = 0; i < n; i++) { for (let r = 0; r < 3; r++) O.xt[i * 3 + r] = x[i * 3 + r] + a * dz[i * 6 + r]; qexp(a * dz[i * 6 + 3], a * dz[i * 6 + 4], a * dz[i * 6 + 5], qtmp, 0); qmul(qtmp, 0, q, i * 4, O.qt, i * 4); qnorm(O.qt, i * 4); } out.G.push(G(O, O.xt, O.qt, hh)); }
+    return out;
+  }
+  const F = new Float64Array(19), dq = new Float64Array(3);
+  function leavePart(O, r) { // build 152 (spec 5.4; particle/frame.wgsl's pieL): the piece with the label r leaves the step. Each of its joints is gone: it stands where it is, with no motion
+    // and no history, and the step holds it from the next slot on. Each stick with such a joint takes the mark 64, so the page draws it no more. The pieces' generation goes up, so the CPU
+    // reads the structure. The plane does not leave, and a number that is no piece's label does nothing
+    const St = O.St, n = O.n, lab = O.pc.lab;
+    if (lab[r] !== r || r === O.pc.main) return;
+    const was = O.gone[r];
+    for (let i = r; i < n; i++) if (lab[i] === r) { O.gone[i] = 1; for (let c = 0; c < 3; c++) { O.v[i * 3 + c] = 0; O.vm[i * 3 + c] = 0; O.xm[i * 3 + c] = O.x[i * 3 + c]; O.w[i * 3 + c] = 0; } }
+    for (let k = 0; k < St.nS; k++) if (lab[St.lnk[k * 4]] === r || lab[St.lnk[k * 4 + 1]] === r) O.brk[k] |= 64;
+    if (!was) O.pc.gen++;
+    FBF.frame.masses(St, O.brk, O.m); // build 170 (masJ): a stick that left takes its half off the joint on the plane
+  }
+  function buildPart(O, p, ang) { // builds 154 and 155 (spec 5.4; particle/frame.wgsl's grwA, grwS and grwB; Tony, 2026-12-13: what is missing is repaired in place, one part at a time: "stick stick
+    // stick stick stick paper stick stick"). The part p is built: a stick k as k, a paper square s as sticks + s.
+    // A stick that is not built (the mark 64) with both ends on the plane is glued where its ends stand: no mark, and no flow in its glue's history. With one end on the plane and its other
+    // end gone, it brings that joint. The joint takes the place, the turn and the whole history of a point that is fixed to the frame of the stick's end on the plane: the place and the
+    // place a slot before (through that end's turn now and a slot before), the velocities there (the end's own, and its turn's rate across the stick), the turn and its last step. So
+    // BDF2 predicts the joint as it predicts its stick's other end. The joint's other sticks are not built yet (severed and not shown), and its squares that left with its part have every
+    // edge loose. So what shows is what holds. A paper square whose four corners stand on the plane and whose sticks all hold is whole in its place.
+    // Each step that names a part raises the generation, so the CPU reads the structure, and starts the pieces' search again: a part that is built changes links, and the marks' counts may
+    // stay as they were (a joint that comes severs as many sticks as it mends; the finding of build 155: a search that ran on gave the plane's label to joints that were still gone).
+    // Build 168: ang, the slot's four flap angles (rad), or none for flat strips. A flap spar's new joint stands along the spar's rest as this slot's flap turns it (flapJoin).
+    // Returns 1 when a joint came, 0 when a part was built with no new joint, -1 when nothing was built
+    const St = O.St, nS = St.nS, lnk = St.lnk, P = St.pos, lab = O.pc.lab, main = O.pc.main, gone = O.gone, x = O.x, q = O.q, per = O.gs.length / nS, here = (j) => !gone[j] && lab[j] === main;
+    const rot = (Q, o, r) => { const qa = Q[o], qb = Q[o + 1], qc = Q[o + 2], qw = Q[o + 3], tx = 2 * (qb * r[2] - qc * r[1]), ty = 2 * (qc * r[0] - qa * r[2]), tz = 2 * (qa * r[1] - qb * r[0]); return [r[0] + qw * tx + (qb * tz - qc * ty), r[1] + qw * ty + (qc * tx - qa * tz), r[2] + qw * tz + (qa * ty - qb * tx)]; };
+    let out = -1;
+    if (p < nS) {
+      const a = lnk[p * 4], b = lnk[p * 4 + 1], j = here(a) && gone[b] ? b : here(b) && gone[a] ? a : -1;
+      if (O.brk[p] !== 0 && (j >= 0 || (here(a) && here(b) && !(O.brk[p] & OFF)))) { // build 156: a stick with any mark, so also a damaged stick of the plane (a cracked end, a snap, a severed tack), which is mended where its ends stand. Build 189: not one that stands too far off its design to glue (the mark 128, offs)
+        if (j >= 0) {
+          const o = j === a ? b : a, fj = flapJoin(St, p, o === a ? 0 : 1, [P[j * 4] - P[o * 4], P[j * 4 + 1] - P[o * 4 + 1], P[j * 4 + 2] - P[o * 4 + 2]], ang), r0 = fj.r, om = [O.w[o * 3] / O.dtp, O.w[o * 3 + 1] / O.dtp, O.w[o * 3 + 2] / O.dtp];
+          qexp(-O.w[o * 3], -O.w[o * 3 + 1], -O.w[o * 3 + 2], qtmp, 0); qmul(qtmp, 0, q, o * 4, qbp, 0); qnorm(qbp, 0); // the end's turn a slot before
+          const rr = rot(q, o * 4, r0), rm = rot(qbp, 0, r0), cr = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], vr = cr(om, rr), vq = cr(om, rm);
+          for (let c = 0; c < 3; c++) { x[j * 3 + c] = x[o * 3 + c] + rr[c]; O.xm[j * 3 + c] = O.xm[o * 3 + c] + rm[c]; O.v[j * 3 + c] = O.v[o * 3 + c] + vr[c]; O.vm[j * 3 + c] = O.vm[o * 3 + c] + vq[c]; O.w[j * 3 + c] = O.w[o * 3 + c]; }
+          if (fj.q) { qmul(q, o * 4, fj.q, 0, q, j * 4); qnorm(q, j * 4); } else for (let c = 0; c < 4; c++) q[j * 4 + c] = q[o * 4 + c]; // (build 168: a flap spar's new joint turns with its flap)
+          for (let k = 0; k < nS; k++) if (k !== p && (lnk[k * 4] === j || lnk[k * 4 + 1] === j)) O.brk[k] |= 32 | 64; // its other sticks are not built yet
+          for (let s = 0; s < St.nQ; s++) if ((St.sq[s * 8] === j || St.sq[s * 8 + 1] === j || St.sq[s * 8 + 2] === j || St.sq[s * 8 + 3] === j) && O.pap[s * PP + 3] === 11) O.brk[nS + s] = 255; // paper that left with its part is not there (build 156: the mark of a square that is not built)
+          gone[j] = 0; lab[j] = main;
+        }
+        O.brk[p] = 0; O.gs.fill(0, p * per, (p + 1) * per); O.gsm.fill(0, p * per, (p + 1) * per); O.cnt[p]++; // build 190: a build rolls new dice for its glue (grwS)
+        out = j >= 0 ? 1 : 0;
+      }
+    } else if (p - nS < St.nQ) {
+      const s = p - nS, holds = (k) => k === FBF.frame.NONE || (O.brk[k] & 100) === 0;
+      if (!O.poff[s] && [0, 1, 2, 3].every((e) => here(St.sq[s * 8 + e]) && holds(St.sq[s * 8 + 4 + e]))) { O.brk[nS + s] = 0; // build 192: not a square that would peel again (the paper's flag)
+         O.pap.fill(0, s * PP, (s + 1) * PP); O.cnt[p]++; out = 0; } // build 190: and new dice for its seams
+    }
+    O.pc.gen++; O.pc.cnt = [-1, -1, -1]; // the generation, and counts that no summary gives: the search starts again in this step (searchStep; grwB)
+    FBF.frame.masses(St, O.brk, O.m); // build 170 (particle/frame.wgsl's masJ, after grwS): each joint's mass from its built parts, so a part's mass comes with it
+    return out;
+  }
+  function takePart(O, p) { // build 158 (spec 5.4; particle/frame.wgsl's grwS, grwB and pieG; Tony, 2026-12-15: "reconfigured one piece at a time after its been broken, then built again"). The
+    // part p comes off the plane: a stick k as k, a paper square s as sticks + s. A stick of the plane with both of its ends on the plane and no paper on it is not built from now on (the
+    // mark 96, as the sticks that a new joint's arrival leaves). Paper lies on a stick where a square's edge on it is not peeled, so the paper comes off first. An end with no built stick
+    // left stays in the step until the pieces' search ends: it is a piece of its own then, and the search's end takes it out of the step (searchStep; pieG). A paper square that is there
+    // has no paper from now on (the mark 255: the paper's rule gives it the kind of a square that left). The generation goes up and the pieces' search starts again, as at a join.
+    // Returns 0 when the part came off, or -1 when nothing came off
+    const St = O.St, nS = St.nS, lnk = St.lnk, lab = O.pc.lab, main = O.pc.main, gone = O.gone, here = (j) => !gone[j] && lab[j] === main;
+    let out = -1;
+    if (p < nS) {
+      const a = lnk[p * 4], b = lnk[p * 4 + 1];
+      let free = (O.brk[p] & 64) === 0 && here(a) && here(b);
+      for (let s = 0; s < St.nQ && free; s++) { const m = O.brk[nS + s]; if (m !== 255) for (let e = 0; e < 4; e++) if (St.sq[s * 8 + 4 + e] === p && ((m >> e) & 1) === 0) free = false; }
+      if (free) { O.brk[p] = 32 | 64; out = 0; }
+    } else if (p - nS < St.nQ && O.brk[p] !== 255) { O.brk[p] = 255; out = 0; }
+    O.pc.gen++; O.pc.cnt = [-1, -1, -1];
+    FBF.frame.masses(St, O.brk, O.m); // build 170 (masJ): a part that came off takes its mass with it. An end with no built part keeps its mass until the search takes it out
+    return out;
+  }
+  const qbp = new Float64Array(4);
+  function step(O, inp) { // one slot; inp holds acc (3 numbers: the pull, gravity in it in a world), kick (3 numbers, or null), set (a velocity for every joint, or null), flap (the four flap angles, or none), cut (the place of a cut's plane, or none)
+    const n = O.n, h = 1 / FBF.TIME.rate, St = O.St, x = O.x, v = O.v, y = O.y, W = O.W, tr = { b: -1, al: [], als: [], rl: 0, G: [], dt: h, contacts: 0, sub: false, restart: false, hold: false, j: 0 }; // inp.catch: the catch is on
+    if (O.brk && inp.leave !== undefined && inp.leave !== null && inp.leave < n) leavePart(O, inp.leave); // build 152: a leave that names a joint's number names that joint's piece (pieL), at the step's start: the step holds the part from this slot on
+    if (O.brk && inp.take !== undefined && inp.take !== null) tr.took = takePart(O, inp.take); // build 158: a take (grwS, grwB), the part that the input names. A step with a take builds none
+    else if (O.brk && inp.build !== undefined && inp.build !== null) tr.joined = buildPart(O, inp.build, inp.flap); // builds 154 and 155: a join (grwA, grwS, grwB), the part that the input names, at the step's start, after a leave of the same step
+    if (inp.cut !== undefined && inp.cut !== null) { // the double tap's cut (build 141; particle/frame.wgsl's cutS): every stick of the plane that crosses the chordwise plane at inp.cut along the design's span snaps, before the slot reads the breaks
+      const x0 = Math.fround(inp.cut), lab = O.pc.lab, main = O.pc.main;
+      for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; if ((St.pos[i * 4] - x0) * (St.pos[j * 4] - x0) < 0 && lab[i] === main && lab[j] === main) O.brk[k] |= 4; }
+    }
+    setFlap(O, inp.flap || null);
+    // a kick changes the marked joints' velocities at the slot's start, now and in BDF2's history (v- + dv), so the momentum changes by exactly the kick's. It leaves the places' history and the
+    // glue's as they were: a kick changes speeds, not places. Moved as if the joints had always moved so, the history held a motion that the glue never saw: the glue stopped the kicked joints
+    // within the slot, and BDF2 threw them back at half the kick's speed (or, with the glue's history from those places, let them run on and break 24 glued ends at 3 m/s). A set starts a new state:
+    // every joint at the set velocity as if it had always moved so (a throw, or home at rest), and the glue's history the bends now
+    if (inp.kick) for (let i = 0; i < n; i++) if (St.vel[i * 4 + 3] > 0.5) for (let c = 0; c < 3; c++) { v[i * 3 + c] += inp.kick[c]; O.vm[i * 3 + c] += inp.kick[c]; }
+    if (inp.set) { O.dtp = h; O.kindp = 0; O.ghNow = true; O.caught = false; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { v[i * 3 + c] = inp.set[c]; O.vm[i * 3 + c] = inp.set[c]; O.xm[i * 3 + c] = x[i * 3 + c] - h * inp.set[c]; } } // a set's history: a slot of h, as the GPU's throw (frame.wgsl's pre)
+    let dt = h, hold = O.caught, touched = false; O.ct = null;
+    const air = inp.air || null, pull = air ? (i) => inp.acc[i % 3] + air.f[i] / O.m[(i / 3) | 0] : (i) => inp.acc[i % 3]; // inp.air: each joint's force from the air (f, N) and its damping block (c), from test/cpu_air.js
+    if (W) { // the contacts on the slot's implicit Euler move; one that comes in faster than the stop speed makes the slot an impact's, h / 2^j, with the contacts on its own move
+      for (let i = 0; i < n * 3; i++) y[i] = x[i] + h * v[i] + h * h * pull(i);
+      let ct = touch(O, x, y, h); touched = !!ct; let jImp = 0, impact = false; // impact (build 182): a contact comes in faster than the stop speed (particle/frame.wgsl's tdecide)
+      const jr = O.kindp >= 1 && O.kindp <= SV.touch.fine ? O.kindp - 1 : 0; // build 180, the floor's reach: after an impact's substeps the slot's time grows back at most twofold a slot (the slot before was
+      // BDF2 at h / 2^kindp). A crash leaves the frame ringing on the impact's own time, and a slot of h right after it let the solve drive a joint 37 mm through the floor with no contact (particle/frame.wgsl's tdecide)
+      if (ct) {
+        if (inp.catch && ct.ground) hold = true; // the catch (Tony's call A at build 119): with the catch on, the first slot whose move reaches the ground holds the plane where it is, and so does every slot after it until home
+        let fast = -Infinity, M = 0; const vm = [0, 0, 0]; // each contact's approach: the faster of its point's speed into its plane and the plane's middle's
+        for (let i = 0; i < n; i++) { M += O.m[i]; for (let c = 0; c < 3; c++) vm[c] += O.m[i] * v[i * 3 + c]; } for (let c = 0; c < 3; c++) vm[c] /= M;
+        for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); fast = Math.max(fast, -(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), -(nv[0] * vm[0] + nv[1] * vm[1] + nv[2] * vm[2])); }
+        for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let a = 0; for (let c = 0; c < 3; c++) a -= nv[c] * ((1 - t) * v[i * 3 + c] + t * v[j * 3 + c]); fast = Math.max(fast, a, -(nv[0] * vm[0] + nv[1] * vm[1] + nv[2] * vm[2])); }
+        impact = fast > W.stop && !hold;
+        if (impact) { // an impact (build 122): the slot is h / 2^j, the longest in which each approaching contact moves at most its height over its plane at the slot's start, or one
+          // margin once it is within the margin: dt <= max(s0, margin) / v, v its approach. The hit's solve keeps up with the hit only while it moves that little in a slot: with h / 5 its 2 rounds
+          // ended 3 to 10 mm from the converged solve (Newton's), with h / 40 at 5 m/s within 0.3 mm
+          let dmax = Infinity;
+          for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3), va = Math.max(-(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), -(nv[0] * vm[0] + nv[1] * vm[1] + nv[2] * vm[2])); if (va > 0) dmax = Math.min(dmax, Math.max(nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r], W.margin) / va); }
+          for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let a = 0, s0 = -ct.ec[e]; for (let c = 0; c < 3; c++) { a -= nv[c] * ((1 - t) * v[i * 3 + c] + t * v[j * 3 + c]); s0 += nv[c] * ((1 - t) * x[i * 3 + c] + t * x[j * 3 + c]); } const va = Math.max(a, -(nv[0] * vm[0] + nv[1] * vm[1] + nv[2] * vm[2])); if (va > 0) dmax = Math.min(dmax, Math.max(s0, W.margin) / va); }
+          jImp = FBF.world.slotOf(h, dmax);
+        }
+      }
+      tr.j = hold ? 0 : Math.max(jImp, jr, ct && !impact ? 0 : Math.min(inp.js || 0, SV.touch.fine)); // a held slot (the catch) is a slot of h. Build 181: inp.js, the slow motion's least kind (h / 2^js; proc/clock.js's kind, the step's word 41). Build 182: none in a slot that rests on a contact with no impact (particle/frame.wgsl's tdecide)
+      if (tr.j > 0) { dt = h / Math.pow(2, tr.j); for (let i = 0; i < n * 3; i++) y[i] = x[i] + dt * v[i] + dt * dt * pull(i); ct = touch(O, x, y, dt); tr.sub = true; } // a substep: its contacts on its own move
+      O.ct = ct;
+      O.ys.set(y); // build 180: the move that the search took, for its search again after each round
+    } else if ((inp.js || 0) > 0 && !hold) { tr.j = Math.min(inp.js, SV.touch.fine); dt = h / Math.pow(2, tr.j); tr.sub = true; } // build 181: with no world the slow motion's kind alone sets the slot (particle/frame.wgsl's tdecide runs in every step)
+    // build 175: a slot of h whose move touches (the step's move finds a contact, and no impact makes it a substep) is implicit Euler, the step of a plane that sits, rolls, rocks or lands slowly.
+    // BDF2 assumes a smooth path over its last slots, and a contact that comes or goes within a slot of h breaks that: its history carried a landing's stop and a lift's release into the next slots,
+    // and a plane that rocked on its wheels gained energy at each landing and each lift (the sit test at ring 4: 3 mJ in 2 s, 8 mJ with no friction). Implicit Euler holds no history and loses
+    // energy at every contact, as grass and soil do. An impact's substeps stay BDF2 (Tony at build 117: "I think euller is right out, we want a nice springy crunch"): they follow a fast hit a
+    // margin a slot. kind: the slot's own step for the levels (proc/levels.js's kinds): j for BDF2 at h / 2^j (2/3 h / 2^j), fine + 1 for implicit Euler at h (h). A held slot is BDF2's at h
+    const euler = touched && !hold && !tr.sub, kind = euler ? SV.touch.fine + 1 : hold || !tr.sub ? 0 : tr.j;
+    if (kind !== O.kindp && !hold) { // a slot whose step differs from the slot's before (its time or its way), and BDF2 restarts there (build 122; at build 119 only the slot back at h): its history
+      // becomes each joint moving at its own velocity over a slot of dt, its turns at their own rates. BDF2 holds the last slots' changes in its history, and over a longer slot it would spend the
+      // substeps' pushes at the speed they gave (the barely throw gained 13% of its energy as it left the arm). So every BDF2 slot runs with w = 1, and the levels hold one kind for each slot's
+      // step. Build 175: a BDF2 slot after an implicit Euler slot restarts too, so a lift's release stays out of BDF2's history (implicit Euler reads none)
+      for (let i = 0; i < n * 3; i++) { O.xm[i] = x[i] - dt * v[i]; O.vm[i] = v[i]; O.w[i] *= dt / O.dtp; }
+      O.dtp = dt; tr.restart = true;
+    }
+    // a held slot: a slot of h, the glue's flow held where it is, the plane predicted where it is with no pull and no turn, and no motion at its end
+    const B = hold ? bdf(h, h) : euler ? EULER : bdf(dt, O.dtp), hh = dt / B.a0; tr.dt = dt; tr.hh = hh; tr.hold = hold; tr.euler = euler; tr.contacts = O.ct ? O.ct.nj + O.ct.ne : 0; O.kind = kind;
+    glueRest(O, B, hh, O.ghNow ? 'now' : hold ? 'hold' : tr.restart ? 'restart' : 'own', dt);
+    const gone = O.gone; // build 152: the step holds a joint of a part that left as the catch holds the plane: predicted where it is, with no pull, no air and no turn (predict)
+    for (let i = 0; i < n * 3; i++) y[i] = hold || gone[(i / 3) | 0] ? x[i] : -(B.a1 * x[i] + B.a2 * O.xm[i]) / B.a0 - dt / (B.a0 * B.a0) * (B.a1 * v[i] + B.a2 * O.vm[i]) + hh * hh * pull(i); // BDF2's prediction: the solve takes the step hh = dt / a0 from it
+    O.airC = air && !hold ? air.c : null; if (O.airC) for (let i = 0; i < n * 3; i++) O.xh[i] = (dt * v[i] - B.a1 * x[i] - B.a2 * O.xm[i]) / B.a0; // where each joint keeps its speed over the slot
+    if (O.airC) for (let i = 0; i < n; i++) if (gone[i]) O.airC.fill(0, i * 6, i * 6 + 6); // no damping from the air on a joint that left
+    const sc = hold ? 0 : dt / O.dtp; // each turn where its last slot's turn points, scaled to this slot's time
+    for (let i = 0; i < n; i++) { const s1 = gone[i] ? 0 : sc; qexp(s1 * O.w[i * 3], s1 * O.w[i * 3 + 1], s1 * O.w[i * 3 + 2], qtmp, 0); qmul(qtmp, 0, O.q, i * 4, O.qy, i * 4); qnorm(O.qy, i * 4); }
+    fitCarry(O, x, O.q, y, O.xt, O.qt); // the start: on the line from the shape carried rigidly toward y (and stopped by the contacts as a rigid body), to y
+    if (O.ct) rigidStop(O, O.xt, O.qt, hh);
+    for (let p = 0; p < SV.start; p++) {
+      const b = p / (SV.start - 1);
+      for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) O.xc[i * 3 + c] = O.xt[i * 3 + c] + b * (y[i * 3 + c] - O.xt[i * 3 + c]); qlog(O.qy, i * 4, O.qt, i * 4, dq, 0); qexp(b * dq[0], b * dq[1], b * dq[2], qtmp, 0); qmul(qtmp, 0, O.qt, i * 4, O.qc, i * 4); qnorm(O.qc, i * 4); }
+      tr.G.push(G(O, O.xc, O.qc, hh));
+    }
+    const low = Math.min(...tr.G), t1 = tie(O, y); // the least G, and among its ties the point nearest y (the free motion)
+    for (let p = 0; p < SV.start; p++) if (tr.G[p] <= low + t1) tr.b = p / (SV.start - 1);
+    tr.low = low; tr.t1 = t1; if (inp.path) tr.b = inp.path.b; // inp.path: the start's point and each round's step as the GPU took them (the accept test's contact check)
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) O.xc[i * 3 + c] = O.xt[i * 3 + c] + tr.b * (y[i * 3 + c] - O.xt[i * 3 + c]); qlog(O.qy, i * 4, O.qt, i * 4, dq, 0); qexp(tr.b * dq[0], tr.b * dq[1], tr.b * dq[2], qtmp, 0); qmul(qtmp, 0, O.qt, i * 4, O.qc, i * 4); qnorm(O.qc, i * 4); }
+    const st = inp.keep ? (tr.st = { start: O.xc.slice(), sweep: [], dz: [], tries: [], t0: [], line: [] }) : null; // inp.keep: the solve's places at each stage, each round's correction and its G at every length
+    if (inp.stop === 'start') return tr; // (a check of the GPU's parts stops here, or after the first sweep or coarse correction)
+    for (let r = 0; r < SV.rounds; r++) {
+      if (st) (st.cts || (st.cts = [])).push(O.ct); // build 180: the contacts that each round takes
+      sweep(O, hh); if (st) st.sweep.push(O.xc.slice()); if (inp.stop === 'sweep') return tr;
+      tr.al.push(coarse(O, hh, inp.path ? (inp.path.als ? inp.path.als[r] : inp.path.al[r]) : undefined, st)); tr.als.push(O.lineL); if (st) st.line.push(O.xc.slice()); if (inp.stop === 'coarse') return tr; // build 188: inp.path.als, each round's lengths by label (else al: one length for every piece)
+      if (W) { const c2 = touch(O, x, O.ys, dt, O.xc); if (c2) O.ct = c2; } // build 180, the floor's reach: the contacts again, on the free move and the solve's own move so far (particle/frame.wgsl's touchJ, touchS and tdecide at D.a.x 2).
+      // The slot keeps its time and its kind. A joint that the solve drove into a plane that the free move missed meets it in the rounds after, and its point's stop at the end
+    }
+    tr.contacts = O.ct ? O.ct.nj + O.ct.ne : 0; // build 180: the contacts that the slot ended with
+    sweep(O, hh); if (st) st.last = O.xc.slice(); // (build 166: and the places after the last sweeps, before the end's fit)
+    if (O.ct && !hold) { const rs = st ? (st.rigid = { dz: [], tries: [], t0: [] }) : null; tr.rl = rigidEnd(O, O.xc, O.qc, hh, inp.path ? inp.path.rls : undefined, rs); tr.rls = O.lineL; } // build 187: inp.path.rls, each piece's length by its label // build 183: the end's rigid correction (rigidEnd), in a slot that touches
+    if (O.ct) { O.xt.set(O.xc); O.qt.set(O.qc); } else fitCarry(O, O.xc, O.qc, y, O.xt, O.qt); // without contacts the solve's forces are internal: each piece's shape goes where it best fits y
+    for (let i = 0; i < n * 3; i++) { const vn = hold ? 0 : (B.a0 * O.xt[i] + B.a1 * x[i] + B.a2 * O.xm[i]) / dt; O.xm[i] = x[i]; O.vm[i] = hold ? 0 : v[i]; x[i] = O.xt[i]; v[i] = vn; }
+    for (let i = 0; i < n; i++) { if (hold) { O.w[i * 3] = 0; O.w[i * 3 + 1] = 0; O.w[i * 3 + 2] = 0; } else qlog(O.qt, i * 4, O.q, i * 4, O.w, i * 3); for (let c = 0; c < 4; c++) O.q[i * 4 + c] = O.qt[i * 4 + c]; }
+    if (O.ct && !hold) tr.pressed = restart(O); // a pressed point stops along its plane's normal, now and in the history
+    flow(O, hh); // the glue's flows at the slot's end, before the breaks (the bend test does not read them, but the next slot's guess does)
+    O.dtp = dt; O.kindp = kind; O.caught = hold;
+    tr.breaks = O.brk ? breaks(O) : 0; // O.brk null: a check against the lab, which has no breaks
+    if (O.brk) offs(O); // build 189: the sticks that stand too far off their design to glue (particle/frame.wgsl's offs, after marks)
+    if (O.brk) tr.over = over(O, dt, !!air, inp.wind || null); // build 190: overspeed (particle/frame.wgsl's over, after press)
+    if (O.brk) paper(O, dt, inp.acc, inp.wind || null, inp.leave); // build 148: the paper's flaps, after the slot's breaks and before the pieces' search (particle/frame.wgsl's papS). inp.leave (build 150): the number of what leaves the step in this slot
+    if (O.brk) searchStep(O); // the pieces, after the slot's breaks (build 138)
+    O.trace.push(tr);
+    return tr;
+  }
+  function restart(O) { // after the solve (spec 5.7, build 119): a point pressed into its plane (past it at the slot's end) keeps no motion along the plane's normal, now and in BDF2's history, which
+    // restarts along it. BDF2 holds a motion's last change in its history: a point stopped at a plane would fly back (half its speed at once, more after), and a loose joint bounces higher at each
+    // touch. Each pressed point's normal motion goes by an impulse at the point, shared by its joints' weights and masses (a joint's plane: the joint; a stick's point: 1 - t and t on its ends), for
+    // the velocity now, the velocity in the history and the move over the slot. One pass in order: the joints' planes in the joints' order, then the sticks' points in the sticks' order, the first
+    // PRESS of them (particle/frame.wgsl's press). Points that share a joint are each exact in their turn
+    const ct = O.ct, St = O.St, x = O.x, m = O.m, R = [];
+    for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); if (nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r] < 0) R.push([J, J, 1, 0, nv]); }
+    for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let s = -ct.ec[e]; for (let c = 0; c < 3; c++) s += nv[c] * ((1 - t) * x[i * 3 + c] + t * x[j * 3 + c]); if (s < 0) R.push([i, j, 1 - t, t, nv]); }
+    const N = Math.min(R.length, PRESS), d = O.dm;
+    for (let a = 0; a < 3 * O.n; a++) d[a] = x[a] - O.xm[a]; // the move over the slot
+    for (let p = 0; p < N; p++) {
+      const [i, j, wi, wj, nv] = R[p], A = wi * wi / m[i] + (i === j ? 0 : wj * wj / m[j]);
+      for (const V of [O.v, O.vm, d]) {
+        let u = 0; for (let c = 0; c < 3; c++) u += nv[c] * (wi * V[i * 3 + c] + wj * V[j * 3 + c]);
+        const lam = -u / A; for (let c = 0; c < 3; c++) { V[i * 3 + c] += wi * lam * nv[c] / m[i]; if (i !== j) V[j * 3 + c] += wj * lam * nv[c] / m[j]; }
+      }
+    }
+    for (let a = 0; a < 3 * O.n; a++) O.xm[a] = x[a] - d[a];
+    return N;
+  }
+  function brkOf(O, k, out) { // stick k's break tests at the slot's end (particle/frame.wgsl's marks): out = [each end's bend less its break bend (each end's own, FBF.frame.share), the push's moment
+    // less the wood's (the push of its contact between its joints times t (1 - t) L), the push, t, the pull less the weaker glued end's grip, that end (0: i, 1: j), and (build 186) its push along its length less PHYS.build.pushSnap]. A test is past when its number
+    // is 0 or more, and NaN where it does not apply (a broken end, no contact, a glued end already broken). The grip: the glue wraps each end one stick width deep (Tony's call 1B at build 112),
+    // so it holds the four sides and the end grain in pull, its strength times a^2 (4 + the end grain's share), with each end's scatter (particle/engine.js's worldData packs the same)
+    const St = O.St, C = FBF.PHYS.build, bb = 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width), mw = C.rupture * Math.pow(C.stick.width, 3) / 6, grip = C.glue.strength * C.stick.width * C.stick.width * (4 + C.glue.endGrain), x = O.x, ct = O.ct, m = O.brk[k];
+    const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], dx = x[j * 3] - x[i * 3], dy = x[j * 3 + 1] - x[i * 3 + 1], dz = x[j * 3 + 2] - x[i * 3 + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    bends(St, k, x, O.q, bq, O.er); // the bend test (Tony's call 3A at build 121): a glued end breaks at the same bend at any rate
+    for (let end = 0; end < 2; end++) {
+      if (m & (1 << end)) { out[end] = NaN; continue; }
+      out[end] = Math.hypot(bq[end * 3], bq[end * 3 + 1], bq[end * 3 + 2]) - bb * FBF.frame.share(k, end, O.cnt[k]);
+    }
+    out[5] = NaN; out[6] = NaN;
+    if (!(m & 3)) { const si = FBF.frame.share(k, 0, O.cnt[k]), sj = FBF.frame.share(k, 1, O.cnt[k]); out[5] = St.k64[k] * (l - St.L64[k]) - grip * Math.min(si, sj); out[6] = si <= sj ? 0 : 1; } // both ends glued: the pull lets go of the weaker end
+    out[7] = St.k64[k] * (St.L64[k] - l) - C.pushSnap; // build 186 (Tony's A of 2026-12-16, 22:54): the push along its length, k (L - l), a glued stick's and a cracked one's alike (a cracked end holds push)
+    out[2] = NaN; out[3] = 0; out[4] = 0;
+    if (ct && ct.srow[k] >= 0) { const r = ct.srow[k], t = ct.et[r], s = ct.en[r * 3] * ((1 - t) * x[i * 3] + t * x[j * 3]) + ct.en[r * 3 + 1] * ((1 - t) * x[i * 3 + 1] + t * x[j * 3 + 1]) + ct.en[r * 3 + 2] * ((1 - t) * x[i * 3 + 2] + t * x[j * 3 + 2]) - ct.ec[r], f = ct.ek[r] * Math.max(0, -s); out[2] = f * t * (1 - t) * St.L64[k] - mw; out[3] = f; out[4] = t; }
+    return out;
+  }
+  const pv = new Float64Array(3), pu = new Float64Array(3), pr = new Float64Array(3);
+  function peelOf(O, s, out) { // square s's peel tests at the slot's end (particle/frame.wgsl's peel): out[e] = edge e's peel less the paper's peel energy (J/m^2), past when 0 or more, and NaN where
+    // it does not apply (peeled, its stick snapped, or its stick's glue gone at both ends: the stick then turns with the paper). out[4 + e] holds its pull per width, out[8 + e] cos a, out[12 + e] how
+    // far the paper leaves the face outward (sin a). Tony at build 110: the paper's outermost layer peels, and the glue left keeps its place. Kendall's peel: a pull P per width that leaves the glue
+    // at the angle a peels at P (1 - cos a) = the peel energy. The pull across an edge comes from the strips of the ties' fields that meet it with their other edge glued, each half a strip's stress
+    // (2 k (l - L) / d in pull, and none in push: Tony at build 117), and a is the angle between the paper, from the edge to the far edge's middle, and its stick's glued face, turned by the turns at the stick's glued ends. The paper
+    // covers the face's outside (Tony at build 111), so it peels only when it leaves the face outward: a paper that turns the other way wraps around the stick's edge. The inputs are the breaks at
+    // the slot's start (O.brk before this slot's breaks)
+    const St = O.St, C = FBF.PHYS.build, x = O.x, q = O.q, m = O.brk[St.nS + s], c = (e) => St.sq[s * 8 + (e & 3)], ed = (e) => St.sq[s * 8 + 4 + (e & 3)];
+    const a = [0, 1, 2, 3].map((e) => (ed(e) !== 0xFFFFFFFF && ((m >> e) & 1) === 0 && (O.brk[ed(e)] & 36) === 0 ? 1 : 0)), sg = [0, 1].map((w) => { const k = St.nS + 2 * s + w, i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; return Math.max(0, 2 * St.k64[k] * (Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]) - St.L64[k]) / St.L64[k]); }); // a strip pulls but never pushes (Tony at build 117)
+    for (let e = 0; e < 4; e++) {
+      out[e] = NaN; out[4 + e] = NaN; out[8 + e] = NaN; out[12 + e] = NaN;
+      const k = ed(e), b = O.brk[k];
+      if (!a[e] || (b & 3) === 3) continue;
+      const P = 0.5 * (a[e ^ 1] * sg[0] + a[3 - e] * sg[1]), i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; // tie A's half with edge e ^ 1, tie B's half with edge 3 - e
+      let el = 0; for (let t = 0; t < 3; t++) { pr[t] = x[j * 3 + t] - x[i * 3 + t]; el += pr[t] * pr[t]; } el = Math.sqrt(el); for (let t = 0; t < 3; t++) pr[t] /= el;
+      for (let t = 0; t < 3; t++) pv[t] = 0.5 * (x[c(e + 3) * 3 + t] - x[c(e) * 3 + t] + x[c(e + 2) * 3 + t] - x[c(e + 1) * 3 + t]);
+      let d = pv[0] * pr[0] + pv[1] * pr[1] + pv[2] * pr[2]; for (let t = 0; t < 3; t++) pv[t] -= d * pr[t];
+      let vl = Math.hypot(pv[0], pv[1], pv[2]); for (let t = 0; t < 3; t++) pv[t] /= vl; // the paper's way from the edge
+      pu[0] = 0; pu[1] = 0; pu[2] = 0;
+      const so = s * 16 + e * 4; for (let end = 0; end < 2; end++) if (!(b & (1 << end))) { EN.rot(q, (end === 0 ? i : j) * 4, St.su[so], St.su[so + 1], St.su[so + 2], bv, 0); for (let t = 0; t < 3; t++) pu[t] += bv[t]; }
+      d = pu[0] * pr[0] + pu[1] * pr[1] + pu[2] * pr[2]; for (let t = 0; t < 3; t++) pu[t] -= d * pr[t];
+      vl = Math.hypot(pu[0], pu[1], pu[2]); for (let t = 0; t < 3; t++) pu[t] /= vl; // the glued face's way from the edge
+      const cs = pv[0] * pu[0] + pv[1] * pu[1] + pv[2] * pu[2], sd = St.su[so + 3], lift = sd * (pv[0] * (pr[1] * pu[2] - pr[2] * pu[1]) + pv[1] * (pr[2] * pu[0] - pr[0] * pu[2]) + pv[2] * (pr[0] * pu[1] - pr[1] * pu[0])); // the face's outside: its side times r x u
+      const sh = FBF.frame.seam(St.nS + 2 * s + (e >> 1), e & 1, O.cnt[St.nS + s]); out[e] = (P > 0 && lift > 0 ? P * (1 - cs) : 0) - FBF.frame.peel * sh * sh; out[4 + e] = P; out[8 + e] = cs; out[12 + e] = lift; // build 182: each seam's own dice
+    }
+    // Build 148, the band: a square that holds by two edges that face each other, and by no other. Its tension field holds nothing (no strip of a tie runs between edges that face each other),
+    // but the paper still joins its two sticks. When they move apart, the paper pulls along itself, and at no angle Kendall's peel keeps only its elastic part: P^2 / (2 E t) = the peel
+    // energy. P is the pull of the paper's most stretched line between the two edges: a diagonal (a tie's own strip, 2 k (l - L) / L) or a side from corner to corner, and E t = 2 k as in
+    // the ties' strips. The weaker of the two glue lines lets go, by the glue's seeded scatter (FBF.frame.share on the square's own ends: edge e is end e & 1 of its tie e >> 1), and the
+    // peel energy goes with the square of the glue's strength. out[16]: the band's pull (N/m), out[17]: its weaker edge; both NaN on a square that is no band
+    out[16] = NaN; out[17] = NaN;
+    const band = a[0] && a[2] && !a[1] && !a[3] ? 0 : a[1] && a[3] && !a[0] && !a[2] ? 1 : -1;
+    if (band >= 0) {
+      const kT = St.k64[St.nS + 2 * s]; let P = Math.max(sg[0], sg[1]);
+      for (const f of [band + 1, band + 3]) { const k = ed(f); if (k === 0xFFFFFFFF) continue; const i = c(f), j = c(f + 1), L = St.L64[k]; P = Math.max(P, 2 * kT * (Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]) - L) / L); }
+      const e1 = band + 2, s0 = FBF.frame.seam(St.nS + 2 * s + (band >> 1), band & 1, O.cnt[St.nS + s]), s1 = FBF.frame.seam(St.nS + 2 * s + (e1 >> 1), e1 & 1, O.cnt[St.nS + s]), weak = s0 <= s1 ? band : e1, sw = Math.min(s0, s1); // build 182: the seams' dice
+      out[16] = P; out[17] = weak; out[weak] = P * P / (4 * kT) - FBF.frame.peel * sw * sw;
+    }
+    return out;
+  }
+  const bt = new Float64Array(8), pt = new Float64Array(18);
+  function breaks(O) { // the breaks at the slot's end (brkOf, peelOf): a glued end past its break bend breaks, a stick snaps when its contact between its joints pushes it past the wood's strength or (build 186) its push along its length passes 60 N (bit 2: it holds nothing), and a paper edge peels. It returns the count of new breaks
+    const St = O.St; let nb = 0;
+    for (let s = 0; s < St.nQ; s++) { // the squares first: their tests read the sticks' breaks at the slot's start
+      let m = O.brk[St.nS + s];
+      if ((m & 15) === 15) continue;
+      peelOf(O, s, pt);
+      for (let e = 0; e < 4; e++) if (pt[e] >= 0) m |= (pt[17] === e ? 17 : 1) << e; // build 148: a band's weaker line takes bit 4 + e too, so the counts leave it out (pieceCounts)
+      if (m !== O.brk[St.nS + s]) { nb++; O.brk[St.nS + s] = m; }
+    }
+    for (let k = 0; k < St.nS; k++) {
+      let m = O.brk[k];
+      if (m & 36) continue; // a snapped or severed stick breaks no more
+      const nc = (m & 1) + ((m >> 1) & 1);
+      if (nc) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], l = Math.hypot(O.x[j * 3] - O.x[i * 3], O.x[j * 3 + 1] - O.x[i * 3 + 1], O.x[j * 3 + 2] - O.x[i * 3 + 2]); if (l - St.L64[k] >= nc * FBF.PHYS.build.glue.fade) { O.brk[k] = m | 32; nb++; continue; } } // the tack fades to nothing at the fade's stretch on each cracked end, and the link severs (bit 5, build 128)
+      brkOf(O, k, bt);
+      for (let end = 0; end < 2; end++) if (bt[end] >= 0) m |= 1 << end;
+      if (!(m & 3) && bt[5] >= 0) m |= bt[6] === 0 ? 1 | 8 : 2 | 16; // the pull, while both ends are still glued: bit 3 (or 4) marks an end that let go in pull, for the counts
+      if (bt[2] >= 0 || bt[7] >= 0) m |= 4; // a snap: its contact bends it past the wood's strength, or (build 186) its push along its length passes 60 N
+      if (m !== O.brk[k]) { nb++; O.brk[k] = m; }
+    }
+    return nb;
+  }
+  function over(O, dt, air, wind) { // build 190 (Tony, 2026-12-16, 21:25 to 21:41; particle/frame.wgsl's over): overspeed. While the air acts, a glued paper seam of the plane lets go when its square's
+    // airspeed (the mean velocity of its four corners, less the wind) passes PHYS.build.overspeed.speed times the seam's dice, one seam at a time: the charge fills with the slots' game time
+    // in whole microseconds up to 1 / cap s, and when it is full the seam most past its limit lets go (the lowest seam on a tie) and the charge empties. A square flies away when its last
+    // seam lets go (paper). Build 191 (Tony's A of 2026-12-17, 21:55, a whole strip like a whole square): the air's pull on a square is shared by the seams that still hold it, so each
+    // seam's limit is times the square root of its square's held seams over its seams when whole (4, or 3 on a flap's strip). Returns the seam (4 s + e) that let go, or -1.
+    // Build 192 (Tony's answer of 2026-12-17, 22:08: the spider skips paper that would peel again): each square that is not whole, with its four corners on the plane, gets the paper's
+    // flag (O.poff; particle/frame.wgsl's poffAt) when one of its seams, patched now with the dice of its next build and whole (no zip), would stand past its limit. The flags come from
+    // the marks before this slot's seam lets go. O.poffN: their count (the summary's word 35). With the air off there are none
+    if (!air) { O.poff.fill(0); O.poffN = 0; return -1; }
+    const St = O.St, nS = St.nS, C = FBF.PHYS.build.overspeed, v = O.v, lab = O.pc.lab, main = O.pc.main, gone = O.gone, W = wind || [0, 0, 0], NONE = FBF.frame.NONE, cap = Math.round(1e6 / C.cap);
+    const here = (j) => !gone[j] && lab[j] === main;
+    const us = Math.fround(Math.fround(dt) * 1e6), ur = Math.round(us); O.over = Math.min(cap, O.over + (us % 1 === 0.5 && ur % 2 !== 0 ? ur - 1 : ur)); // as frame.wgsl's u32(round(dt * 1e6)) in f32: a product of two f32 values, rounded half to even
+    const go = O.over >= cap; let best = -1, br = 0, nf = 0;
+    for (let s = 0; s < St.nQ; s++) {
+      const m = O.brk[nS + s], c0 = St.sq[s * 8], c1 = St.sq[s * 8 + 1], c2 = St.sq[s * 8 + 2], c3 = St.sq[s * 8 + 3];
+      O.poff[s] = 0;
+      if (!(here(c0) && here(c1) && here(c2) && here(c3)) || (m === 0 && !go)) continue; // the plane's paper only: debris keeps its paper until it leaves
+      let sp = 0; for (let d = 0; d < 3; d++) { const u = 0.25 * (v[c0 * 3 + d] + v[c1 * 3 + d] + v[c2 * 3 + d] + v[c3 * 3 + d]) - W[d]; sp += u * u; } sp = Math.sqrt(sp);
+      if (m !== 0) { let f = 0; for (let e = 0; e < 4; e++) if (St.sq[s * 8 + 4 + e] !== NONE && sp / (C.speed * FBF.frame.seam(nS + 2 * s + (e >> 1), e & 1, O.cnt[nS + s] + 1)) >= 1) f = 1; O.poff[s] = f; nf += f; } // build 192: the paper's flag
+      if (!go || (m & 15) === 15) continue;
+      let gw = 0, g = 0; for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k === NONE) continue; gw++; if (!((m >> e) & 1) && !(O.brk[k] & 36)) g++; } // its seams when whole, and those that hold now
+      const zip = Math.fround(Math.sqrt(Math.fround(g / gw))); // as frame.wgsl's sqrt(f32(g) / f32(gw)) in f32
+      for (let e = 0; e < 4; e++) {
+        const k = St.sq[s * 8 + 4 + e]; if (k === NONE || ((m >> e) & 1) || (O.brk[k] & 36)) continue; // a seam that holds: its edge glued, and its stick neither snapped nor severed (glued)
+        const r = sp / (C.speed * zip * FBF.frame.seam(nS + 2 * s + (e >> 1), e & 1, O.cnt[nS + s]));
+        if (r >= 1 && r > br) { br = r; best = 4 * s + e; }
+      }
+    }
+    O.poffN = nf;
+    if (best < 0) return -1;
+    O.brk[nS + (best >> 2)] |= 1 << (best & 3); O.over = 0;
+    return best;
+  }
+  const OFF = 128, ob = new Float64Array(7);
+  function offTest(O, k, out) { // build 189 (Tony's A of 2026-12-17, 16:39; particle/frame.wgsl's offs): stick k glued now at its design's angles and length, as a mend or a join between two joints of the plane
+    // glues it, against what its glue holds: out = [end i's bend less its break bend, end j's, its twist less the smaller of them, its pull less its grip, its push less the snap]. A test is past
+    // when its number is 0 or more. The bends and the twist from its ends' turns now (bends with the slot's rest ways), its pull and push from its length now
+    const St = O.St, C = FBF.PHYS.build, bb = 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width), grip = C.glue.strength * C.stick.width * C.stick.width * (4 + C.glue.endGrain), x = O.x;
+    const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], si = FBF.frame.share(k, 0, O.cnt[k] + 1), sj = FBF.frame.share(k, 1, O.cnt[k] + 1), l = Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]), d = St.k64[k] * (l - St.L64[k]);
+    bends(St, k, x, O.q, ob, O.er);
+    out[0] = Math.hypot(ob[0], ob[1], ob[2]) - bb * si; out[1] = Math.hypot(ob[3], ob[4], ob[5]) - bb * sj; out[2] = Math.abs(ob[6]) - bb * Math.min(si, sj); out[3] = d - grip * Math.min(si, sj); out[4] = -d - C.pushSnap;
+    return out;
+  }
+  const ot = new Float64Array(5);
+  function offs(O) { // build 189: at the slot's end, after the breaks, each stick that is not whole and has both of its joints in the step gets the mark 128 when it stands too far off its design to glue
+    // (offTest: any test past), and loses it when it no longer does. A whole stick and a stick with a gone joint have none. A mend of a stick with the mark does nothing (buildPart), so no mend
+    // can glue a stick back with a jolt (build 188's fin post: 41 degrees off and 3.75 mm long, 814 N), and the spider takes such a stick off instead (proc/spider.js). It changes no count
+    const St = O.St, b = O.brk;
+    for (let k = 0; k < St.nS; k++) {
+      const m = b[k] & ~OFF; if (m === 0 || O.gone[St.lnk[k * 4]] || O.gone[St.lnk[k * 4 + 1]]) { b[k] = m; continue; }
+      offTest(O, k, ot); b[k] = ot[0] >= 0 || ot[1] >= 0 || ot[2] >= 0 || ot[3] >= 0 || ot[4] >= 0 ? m | OFF : m;
+    }
+  }
+  // ---- the paper's flaps (build 148; spec 5.4). Tony, 2026-12-12: "they can flap with one stuck edge or more." particle/frame.wgsl's papS is checked against paper(). ----
+  // A corner of a square is loose when both edges that meet at it are loose. So a square with one glued edge is a flap: a flat sheet that turns on that edge. A square with two glued
+  // edges that meet is a fold: its loose corner's half turns on the diagonal between the two other corners' neighbors. Every other square with a glued edge has no loose corner.
+  // The step moves each flap as a rigid sheet on its hinge, by its weight and the air (the flat plate's rule of the air's kernels: a pull of rho cn90 |U| u_n / 2 per area along the
+  // sheet's normal, U the air past the sheet and u_n its part along the normal). For a sheet on a hinge that is exactly one point: the sheet's center of percussion, at 2/3 of a
+  // flap's reach and 1/2 of a fold's. That point falls as a free point does, keeps its distance from the hinge's line, and its speed along the sheet's normal goes to the air's at
+  // the rate rho cn90 |U| / (2 sigma), sigma the paper's mass per area. The rate is the same for both shapes. It is 160 a second at 5 m/s, so the step takes it implicitly.
+  // The flap does not push its frame back: its paper's mass stays on the four joints where the frame was made (a quarter each), as for every square.
+  // O.pap, PP numbers a square (6 rows of 4): the sheet's way from its hinge in the world (a unit vector), the square's kind, the point's velocity in the world, the cosine of the sheet's angle from
+  // its glued place, its way a slot before (for the picture), and the sine of that angle (positive: toward the paper's outside). Rows 3 to 5 are a loose square's (build 149, paperLoose). STOP: a sheet within this angle (rad) past a stop still stands at it, so the
+  // rounding of a sheet that lies on its stop cannot let it through (a GPU may join a product and a sum into one rounding).
+  const PP = 24, STOP = 1e-4, SUB = 8, vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], vunit = (a) => { const l = Math.hypot(a[0], a[1], a[2]); return l > 1e-12 ? [a[0] / l, a[1] / l, a[2] / l] : null; };
+  function paperLeft(St, brk, s) { // build 152 (particle/frame.wgsl's pleft): square s leaves with its part. It has a glued edge, and each of its glued edges lies on a stick of a part that left
+    // (the mark 64). So a flap goes with the half that holds its hinge, and a loose square (no glued edge) flies on by itself
+    const m = brk[St.nS + s]; let any = false;
+    for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k !== 0xFFFFFFFF && ((m >> e) & 1) === 0 && (brk[k] & 36) === 0) { if ((brk[k] & 64) === 0) return false; any = true; } }
+    return any;
+  }
+  function paperKind(St, brk, s) { // square s by its glued edges (a peeled edge, a snapped or severed stick and a free edge hold nothing): 0 no loose corner, 1 + e a flap on its one glued edge e, 5 + q a
+    // fold with the loose corner q (its glued edges q + 1 and q + 2 meet), 9 no glued edge (the square is loose: from build 149 it flies, paperLoose)
+    const m = brk[St.nS + s]; let g = 0;
+    for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k !== 0xFFFFFFFF && ((m >> e) & 1) === 0 && (brk[k] & 36) === 0) g |= 1 << e; }
+    return g === 0 ? 9 : g === 1 ? 1 : g === 2 ? 2 : g === 4 ? 3 : g === 8 ? 4 : g === 6 ? 5 : g === 12 ? 6 : g === 9 ? 7 : g === 3 ? 8 : 0;
+  }
+  function paperHinge(O, s, K) { // the hinge of square s as a sheet of kind K (1 to 8), at the places and turns as they stand: its two joints (i, j), its middle (cen) and that middle's move
+    // in the slot (dc), its reach (R: from the hinge's line to the sheet's far end, from the rest lengths) and its point's distance (l), and its frame: the sheet's glued way from the hinge (u), the
+    // paper's outside there (nf), and the axis a = u x nf. free: no frame (a flap whose stick has no glue left at either end turns with its paper), so no stop acts.
+    // blocked: a stick of a loose edge is still whole and on the hinge's piece. The paper covers the outside of its sticks (Tony at build 111), so such a stick stops the sheet's way inward
+    const St = O.St, x = O.x, xm = O.xm, q = O.q, brk = O.brk, lab = O.pc.lab, NONE = 0xFFFFFFFF, c = (e) => St.sq[s * 8 + (e & 3)], ed = (e) => St.sq[s * 8 + 4 + (e & 3)], X = (J) => [x[J * 3], x[J * 3 + 1], x[J * 3 + 2]];
+    const flap = K < 5, e = flap ? K - 1 : K - 5, i = flap ? c(e) : c(e + 1), j = flap ? c(e + 1) : c(e + 3), Xi = X(i), Xj = X(j);
+    let R;
+    if (flap) { const k1 = ed(e + 1), k3 = ed(e + 3); R = k1 === NONE ? St.L64[k3] : k3 === NONE ? St.L64[k1] : 0.5 * (St.L64[k1] + St.L64[k3]); } // the sides' rest length
+    else { const ka = ed(e + 3), kb = ed(e), la = St.L64[ka === NONE ? ed(e + 1) : ka], lb = St.L64[kb === NONE ? ed(e + 2) : kb]; R = la * lb / St.L64[St.nS + 2 * s + ((e + 1) & 1)]; } // the loose corner's height over the diagonal: the two loose edges' rest lengths (a free edge: the edge that faces it), over the diagonal's
+    const cen = [0, 1, 2].map((t) => 0.5 * (Xi[t] + Xj[t])), dc = [0, 1, 2].map((t) => 0.5 * ((Xi[t] - xm[i * 3 + t]) + (Xj[t] - xm[j * 3 + t])));
+    const face = (edge) => { // a glued edge's face: the face's way from the edge (the paper's way at rest, turned by the turns at its stick's glued ends, square to the stick) and its outside (particle/frame.wgsl's peel)
+      const k = ed(edge), b = brk[k], si = St.lnk[k * 4], sj = St.lnk[k * 4 + 1], so = s * 16 + (edge & 3) * 4, pu = [0, 0, 0], r = vunit(vsub(X(sj), X(si)));
+      if ((b & 3) === 3 || !r) return null;
+      for (let end = 0; end < 2; end++) if (!(b & (1 << end))) { EN.rot(q, (end === 0 ? si : sj) * 4, St.su[so], St.su[so + 1], St.su[so + 2], bv, 0); for (let t = 0; t < 3; t++) pu[t] += bv[t]; }
+      const d = vdot(pu, r), u = vunit([pu[0] - d * r[0], pu[1] - d * r[1], pu[2] - d * r[2]]); if (!u) return null;
+      const n = vcross(r, u), sd = St.su[so + 3]; return { u: u, n: [sd * n[0], sd * n[1], sd * n[2]] };
+    };
+    let a = vunit(vsub(Xj, Xi)) || [1, 0, 0], u = null, nf = null, free = false;
+    if (flap) { const T = face(e); if (T) { u = T.u; nf = T.n; a = vcross(u, nf); } else free = true; }
+    else {
+      const t = vsub(X(c(e + 2)), cen), d = vdot(t, a); u = vunit([d * a[0] - t[0], d * a[1] - t[1], d * a[2] - t[2]]) || [0, 0, 1]; // away from the corner between the two glued edges
+      const w = vcross(a, u), T = face(e + 1) || face(e + 2);
+      if (T) nf = vdot(w, T.n) >= 0 ? w : [-w[0], -w[1], -w[2]]; else { nf = w; free = true; }
+      a = vcross(u, nf);
+    }
+    let blocked = false;
+    for (const f of flap ? [e + 1, e + 2, e + 3] : [e + 3, e]) { const k = ed(f); if (k !== NONE && (brk[k] & 36) === 0 && lab[c(f)] === lab[i] && lab[c(f + 1)] === lab[i]) blocked = true; }
+    return { flap: flap, e: e, i: i, j: j, R: R, l: flap ? 2 * R / 3 : R / 2, cen: cen, dc: dc, a: a, u: u, nf: nf, free: free, blocked: blocked };
+  }
+  function paper(O, dt, acc, wind, leave) { // leave (build 150): the number of what leaves the step in this slot (a paper square s: joints + s), or none. One slot of every flap, at the slot's end: the joints' places now (O.x) and a slot before (O.xm), their turns, the breaks and the pieces as they stand. acc: the pull on every
+    // joint (gravity in it), wind: the air's velocity in the world, or none
+    const St = O.St, P = O.pap, C = FBF.PHYS.build, rate = FBF.PHYS.air.rho * FBF.PHYS.plate.cn90 / (2 * C.paper), x = O.x, W0 = wind || [0, 0, 0];
+    for (let s = 0; s < St.nQ; s++) {
+      const o = s * PP, K = paperKind(St, O.brk, s), was = P[o + 3];
+      if (O.brk[St.nS + s] === 255) { for (let t = 0; t < PP; t++) P[o + t] = 0; P[o + 3] = 11; continue; } // build 156 (particle/frame.wgsl's Q_NONE): a square that is not built has no paper, as one that left
+      if (paperLeft(St, O.brk, s)) { for (let t = 0; t < PP; t++) P[o + t] = 0; P[o + 3] = 11; continue; } // build 152: a square that a part that left holds by each of its glued edges leaves with the part. A loose square flies on by itself
+      if (K === 9) { // build 149: a square with no glued edge flies
+        if (was === 11 || (was >= 9 && leave === St.n + s)) { for (let t = 0; t < PP; t++) P[o + t] = 0; P[o + 3] = 11; continue; } // build 150: it left the step (kind 11), or it leaves in this slot. Only its kind stays
+        paperLoose(O, s, was, dt, acc, W0); continue;
+      }
+      if (K === 0) { for (let t = 0; t < PP; t++) P[o + t] = 0; continue; }
+      const H = paperHinge(O, s, K), a = H.a, perp = (v) => { const d = vdot(v, a); return [v[0] - d * a[0], v[1] - d * a[1], v[2] - d * a[2]]; };
+      if (was !== K) { // a new sheet starts where its paper lies, at its hinge's velocity: its far end at the joints that held it, or at a loose corner's own place when the square was a fold
+        const c = (e) => St.sq[s * 8 + (e & 3)], Hf = was >= 5 && was <= 8 ? paperHinge(O, s, was) : null;
+        const own = (cq) => (Hf && ((was - 5) & 3) === (cq & 3) ? [0, 1, 2].map((t) => Hf.cen[t] + Hf.R * P[o + t]) : [x[c(cq) * 3], x[c(cq) * 3 + 1], x[c(cq) * 3 + 2]]);
+        const far = H.flap ? [0, 1, 2].map((t) => 0.5 * (own(H.e + 2)[t] + own(H.e + 3)[t])) : own(H.e), d = vunit(perp(vsub(far, H.cen))) || H.u || vunit(perp([0, 0, 1])) || vunit(perp([1, 0, 0]));
+        const u = H.free && H.flap ? d : H.u, nf = H.free && H.flap ? vcross(a, d) : H.nf; let cu = vdot(d, u), sn = vdot(d, nf); const ln = Math.hypot(cu, sn) || 1; cu /= ln; sn /= ln;
+        const at = !H.free && H.blocked && sn < 0, d2 = at ? u : d; if (at) { cu = 1; sn = 0; } // a sheet that a stick stops starts on the stick's outside: at its glued place
+        for (let t = 0; t < 3; t++) { P[o + t] = d2[t]; P[o + 4 + t] = H.dc[t] / dt; P[o + 8 + t] = d2[t]; }
+        P[o + 3] = K; P[o + 7] = cu; P[o + 11] = sn; continue;
+      }
+      const dw = [P[o], P[o + 1], P[o + 2]], v = [P[o + 4], P[o + 5], P[o + 6]], p0 = [0, 1, 2].map((t) => H.l * dw[t] - H.dc[t]); // the point a slot before, from the hinge's middle now
+      const d0 = vunit(perp(dw)) || dw, n0 = vcross(a, d0), v1 = [0, 1, 2].map((t) => v[t] + dt * acc[t]), Wr = vsub(W0, v1), lam = rate * Math.hypot(Wr[0], Wr[1], Wr[2]), kk = lam * dt / (1 + lam * dt) * vdot(Wr, n0);
+      const p1 = [0, 1, 2].map((t) => p0[t] + dt * (v1[t] + kk * n0[t])); let d1 = vunit(perp(p1)) || d0, cu = 1, sn = 0;
+      if (!H.free) { // the stops, in the hinge's frame: the sheet stops a stick's width short of lying back on its own body, and a stick that is still there stops its way inward
+        const c0 = P[o + 7], s0 = P[o + 11], c1 = vdot(d1, H.u), s1 = vdot(d1, H.nf), l1 = Math.hypot(c1, s1) || 1, sd = Math.min(1, C.stick.width / H.R), cd = Math.sqrt(1 - sd * sd), z = c0 * (s1 / l1) - s0 * (c1 / l1);
+        cu = c1 / l1; sn = s1 / l1;
+        if (z > 0) { if (c0 * sd + s0 * cd >= -STOP && -cd * sn - sd * cu > 0) { cu = -cd; sn = sd; } } // the stop at the back, on the outside: it lies between the angle a slot before and the new one
+        else if (z < 0) { const mx = H.blocked ? 1 : -cd, my = H.blocked ? 0 : -sd; if (mx * s0 - my * c0 >= -STOP && cu * my - sn * mx > 0) { cu = mx; sn = my; } } // the stick's stop (the glued place), or the stop at the back on the inside
+        d1 = [0, 1, 2].map((t) => cu * H.u[t] + sn * H.nf[t]);
+      }
+      for (let t = 0; t < 3; t++) { P[o + 8 + t] = dw[t]; P[o + t] = d1[t]; P[o + 4 + t] = (H.l * d1[t] - p0[t]) / dt; }
+      P[o + 7] = cu; P[o + 11] = sn;
+    }
+  }
+  // ---- a loose square (build 149; spec 5.4; Tony's call 2A: "It stays in the GPU engine with its own corners, so the same air makes it flutter"). A square with no glued edge is a free flat
+  // sheet: its middle's place and velocity, its frame (E1 along its edge 0, E2 from corner 0 toward corner 3, both in the world) and its spin. The air is the flat plate's rule again:
+  // a pull of rho cn90 |U| u_n / 2 per area along the normal, at the plate's center of pressure, which lies toward the edge that leads into the air by 3/4 c cos(a) / (4 + pi sin(a))
+  // (Kirchhoff's and Rayleigh's plate with a free streamline: c the plate's length along the air, a its angle to the air), and the skin's friction of the air's kernels (Blasius, both
+  // sides). The same rule over the turning plate damps its spin about the two axes in its plane, at the rate rho cn90 s / (2 sigma), s from the air's speed and the spin's own
+  // (0.375 times the spin times the plate's width: the rule's own torque on a plate that only spins). The skin's friction slows the spin about the normal: a friction that goes
+  // with each point's own speed past the air takes that spin at the same rate as the speed along the plate. The slot runs in SUB substeps: the center of pressure makes the plate swing
+  // at up to 60 Hz, and each substep takes the air's pull and the damping implicitly. The plate has no added mass of air: the air's kernels have none either.
+  // Its rows: 0 its middle from its first corner's joint and the kind (9 flies, 10 rests on the ground), 1 its velocity, 2 its middle a slot before (from that joint's place then),
+  // 3 E1, 4 its spin and the slot's time, 5 E2.
+  function paperRest(St, s, p, q) { // the rest distance between two corners of square s: a side's stick (a free edge: the edge that faces it), or a diagonal's tie
+    p &= 3; q &= 3; if (((p + 2) & 3) === q) return St.L64[St.nS + 2 * s + (p & 1)];
+    const e = ((p + 1) & 3) === q ? p : q, k = St.sq[s * 8 + 4 + e]; return St.L64[k === 0xFFFFFFFF ? St.sq[s * 8 + 4 + ((e + 2) & 3)] : k];
+  }
+  function paperLoose(O, s, was, dt, acc, W0) {
+    const St = O.St, P = O.pap, o = s * PP, x = O.x, xm = O.xm, NONE = 0xFFFFFFFF, c = (e) => St.sq[s * 8 + (e & 3)], ed = (e) => St.sq[s * 8 + 4 + (e & 3)], X = (J) => [x[J * 3], x[J * 3 + 1], x[J * 3 + 2]], Xo = (J) => [xm[J * 3], xm[J * 3 + 1], xm[J * 3 + 2]];
+    const C = FBF.PHYS.build, rho = FBF.PHYS.air.rho, nu = FBF.PHYS.air.nu, cn = FBF.PHYS.plate.cn90, sig = C.paper, La = St.L64[ed(0) === NONE ? ed(2) : ed(0)], Lb = St.L64[ed(1) === NONE ? ed(3) : ed(1)], j0 = c(0), X0 = X(j0), d0 = vsub(X0, Xo(j0));
+    const put = (off, K, v, offp, E1, om, E2) => { for (let t = 0; t < 3; t++) { P[o + t] = off[t]; P[o + 4 + t] = v[t]; P[o + 8 + t] = offp[t]; P[o + 12 + t] = E1[t]; P[o + 16 + t] = om[t]; P[o + 20 + t] = E2[t]; } P[o + 3] = K; P[o + 7] = 0; P[o + 11] = 0; P[o + 15] = 0; P[o + 19] = dt; P[o + 23] = 0; };
+    const add = (a, b, f) => [a[0] + f * b[0], a[1] + f * b[1], a[2] + f * b[2]], offo = [P[o], P[o + 1], P[o + 2]];
+    if (was === 10) { put(add(offo, d0, -1), 10, [0, 0, 0], offo, [P[o + 12], P[o + 13], P[o + 14]], [0, 0, 0], [P[o + 20], P[o + 21], P[o + 22]]); return; } // it rests: its place in the world stays
+    if (was !== 9) { // a new loose square starts as its paper moves: from its four corners' places and velocities. A corner lies at the joint that held it. A flap's two far corners lie on
+      // its sheet, where the picture draws them (paperCorners): from the hinge's first joint, along the hinge and along the sheet's way by the corner's rest place, which the rest
+      // lengths give (its distances from the hinge's two joints: a side's stick or a diagonal's tie). A fold opens flat at its joints
+      const Xc = [0, 1, 2, 3].map((e) => X(c(e))), Vc = [0, 1, 2, 3].map((e) => { const q = vsub(Xc[e], Xo(c(e))); return [q[0] / dt, q[1] / dt, q[2] / dt]; });
+      if (was >= 1 && was <= 4) {
+        const H = paperHinge(O, s, was), e = was - 1, e1 = (e + 1) & 3, Xi = Xc[e], Vi = Vc[e], hv = vsub(Xc[e1], Xi), hl = Math.hypot(hv[0], hv[1], hv[2]), a = hl > 1e-12 ? [hv[0] / hl, hv[1] / hl, hv[2] / hl] : H.a, dV = vsub(Vc[e1], Vi), dVa = vdot(dV, a);
+        const ad = hl > 1e-12 ? [(dV[0] - dVa * a[0]) / hl, (dV[1] - dVa * a[1]) / hl, (dV[2] - dVa * a[2]) / hl] : [0, 0, 0]; // the rate of the hinge's own way
+        const dw = [P[o], P[o + 1], P[o + 2]], d = vunit(add(dw, a, -vdot(dw, a))) || dw, dd = [0, 1, 2].map((t) => (P[o + 4 + t] - H.dc[t] / dt) / H.l); // the sheet's way, and its rate: its point's velocity past the hinge's middle, over the point's distance
+        const Lh = paperRest(St, s, e, e1);
+        for (const cq of [(e + 2) & 3, (e + 3) & 3]) { const di = paperRest(St, s, cq, e), dj = paperRest(St, s, cq, e1), al0 = (Lh * Lh + di * di - dj * dj) / (2 * Lh), be = Math.sqrt(Math.max(di * di - al0 * al0, 0)); Xc[cq] = [0, 1, 2].map((t) => Xi[t] + al0 * a[t] + be * d[t]); Vc[cq] = [0, 1, 2].map((t) => Vi[t] + al0 * ad[t] + be * dd[t]); }
+      }
+      const E1 = vunit(vsub(Xc[1], Xc[0])) || [1, 0, 0], t3 = vsub(Xc[3], Xc[0]), E2 = vunit(add(t3, E1, -vdot(t3, E1))) || vunit(vcross([0, 0, 1], E1)) || [0, 1, 0];
+      const cen = [0, 1, 2].map((k) => 0.25 * (Xc[0][k] + Xc[1][k] + Xc[2][k] + Xc[3][k])), v = [0, 1, 2].map((k) => 0.25 * (Vc[0][k] + Vc[1][k] + Vc[2][k] + Vc[3][k]));
+      const d1 = vsub(Xc[2], Xc[0]), d2 = vsub(Xc[3], Xc[1]), S = add(vcross(d1, vsub(Vc[2], Vc[0])), vcross(d2, vsub(Vc[3], Vc[1])), 1), cx = vcross(d1, d2), c2 = vdot(cx, cx), T = vdot(d1, d1) + vdot(d2, d2), s1 = vdot(d1, S), s2 = vdot(d2, S), sn = vdot(cx, S);
+      // the spin of a rigid sheet from its diagonals' ends: with S = d1 x (w x d1) + d2 x (w x d2), the spin in the sheet is (d1 (d1.S) + d2 (d2.S)) / |d1 x d2|^2, and about its normal n it is (S.n) / (|d1|^2 + |d2|^2)
+      const om = c2 > 1e-24 ? [0, 1, 2].map((k) => (d1[k] * s1 + d2[k] * s2) / c2 + cx[k] * sn / (c2 * T)) : [0, 0, 0];
+      const off = vsub(cen, X0); put(off, 9, v, add(add(off, v, -dt), d0, 1), E1, om, E2); return;
+    }
+    let p = add(offo, d0, -1), v = [P[o + 4], P[o + 5], P[o + 6]], E1 = [P[o + 12], P[o + 13], P[o + 14]], E2 = [P[o + 20], P[o + 21], P[o + 22]], om = [P[o + 16], P[o + 17], P[o + 18]];
+    const hs = dt / SUB, I1 = Lb * Lb / 12, I2 = La * La / 12, I3 = I1 + I2, kr = rho * cn / (2 * sig); // the plate's inertia about E1, E2 and its normal, over its mass
+    for (let k = 0; k < SUB; k++) {
+      const n = vcross(E1, E2), v1 = add(v, acc, hs), W = vsub(W0, v1), sp = Math.hypot(W[0], W[1], W[2]), Wn = vdot(W, n), Wt = add(W, n, -Wn), ut = Math.hypot(Wt[0], Wt[1], Wt[2]), th = ut > 1e-9 ? [Wt[0] / ut, Wt[1] / ut, Wt[2] / ut] : E1;
+      const ch = Math.hypot(La * vdot(th, E1), Lb * vdot(th, E2)), lam = kr * sp, lt = 1.328 * rho * ut / (sig * Math.sqrt(Math.max(ut * ch / nu, 100))), Wn2 = Wn / (1 + lam * hs), f2 = 1 / (1 + lt * hs);
+      v = [0, 1, 2].map((t) => W0[t] - Wn2 * n[t] - f2 * Wt[t]); // the air's pull and the skin's friction, each implicit in the air's own speed past the plate
+      const sa = sp > 1e-9 ? Math.abs(Wn) / sp : 0, ca = sp > 1e-9 ? ut / sp : 0, ecp = 0.75 * ch * ca / (4 + Math.PI * sa), tq = vcross(th, n).map((q) => -ecp * lam * Wn2 * q); // the pull's torque over the mass, at the center of pressure
+      const w1 = vdot(om, E1), w2 = vdot(om, E2), w3 = vdot(om, n), lr = kr * Math.sqrt(sp * sp + 0.140625 * (w1 * w1 * Lb * Lb + w2 * w2 * La * La));
+      const u3 = Math.sqrt(ut * ut + 0.09 * w3 * w3 * (La * La + Lb * Lb)), l3 = 1.328 * rho * u3 / (sig * Math.sqrt(Math.max(u3 * ch / nu, 100))); // the skin's friction on the spin about the normal: the friction's own rate, at the speed along the plate and the spin's own (0.3 of the diagonal from the middle)
+      const n1 = (w1 + hs * (vdot(tq, E1) + (I2 - I3) * w2 * w3) / I1) / (1 + lr * hs), n2 = (w2 + hs * (vdot(tq, E2) + (I3 - I1) * w3 * w1) / I2) / (1 + lr * hs), n3 = (w3 + hs * (I1 - I2) * w1 * w2 / I3) / (1 + l3 * hs);
+      om = [0, 1, 2].map((t) => n1 * E1[t] + n2 * E2[t] + n3 * n[t]);
+      const r1 = vcross(om, E1), r2 = vcross(om, E2); E1 = vunit(add(E1, r1, hs)) || E1; const e2 = add(E2, r2, hs); E2 = vunit(add(e2, E1, -vdot(e2, E1))) || E2;
+      p = add(p, v, hs);
+    }
+    let K = 9;
+    const gz = O.W ? FBF.world.stepZ(O.W, X0[0] + p[0], X0[1] + p[1]) : 0; // build 198: the ground under its middle (the mesh's height there; build 199: none outside the valley's mesh)
+    if (O.W && X0[2] + p[2] - 0.5 * (La * Math.abs(E1[2]) + Lb * Math.abs(E2[2])) <= gz) { // its lowest corner at the ground: it lies flat there and rests
+      E1 = vunit([E1[0], E1[1], 0]) || [1, 0, 0]; const s2 = vcross(E1, E2)[2] >= 0 ? 1 : -1; E2 = [-s2 * E1[1], s2 * E1[0], 0]; p[2] = gz - X0[2]; v = [0, 0, 0]; om = [0, 0, 0]; K = 10;
+    }
+    put(p, K, v, offo, E1, om, E2);
+  }
+  function paperCorners(St, P, s, X, Xm, al, out) { // square s's four corners as the page draws them (render/draw.wgsl's pcorners), 3 numbers each into out: a joint's place between the two newest
+    // steps (X now, Xm a slot before, blended at al), or a loose corner's own: from its hinge's first joint, along the hinge by its rest place there and along the sheet's way (between its
+    // two newest, square to the hinge) by its rest distance from the hinge's line. It returns the kind
+    const K = P[s * PP + 3], c = (e) => St.sq[s * 8 + (e & 3)], J = (i) => [0, 1, 2].map((t) => Xm[i * 3 + t] + al * (X[i * 3 + t] - Xm[i * 3 + t])), R0 = (i) => [St.pos[i * 4], St.pos[i * 4 + 1], St.pos[i * 4 + 2]];
+    for (let e = 0; e < 4; e++) { const p = J(c(e)); for (let t = 0; t < 3; t++) out[e * 3 + t] = p[t]; }
+    if (K === 9 || K === 10) { // a loose square: its middle between its two newest places, its frame turned back by its spin over the rest of the slot, and each corner by its rest place in that frame
+      const o = s * PP, Rc = [0, 1, 2, 3].map((e) => R0(c(e))), cen0 = [0, 1, 2].map((t) => 0.25 * (Rc[0][t] + Rc[1][t] + Rc[2][t] + Rc[3][t])), F1 = vunit(vsub(Rc[1], Rc[0])) || [1, 0, 0], t3 = vsub(Rc[3], Rc[0]), d3 = vdot(t3, F1), F2 = vunit([t3[0] - d3 * F1[0], t3[1] - d3 * F1[1], t3[2] - d3 * F1[2]]) || [0, 1, 0];
+      const Cj = J(c(0)), Cm = [0, 1, 2].map((t) => Cj[t] + P[o + 8 + t] + al * (P[o + t] - P[o + 8 + t])), back = (1 - al) * P[o + 19], rot = [back * P[o + 16], back * P[o + 17], back * P[o + 18]], E1s = [P[o + 12], P[o + 13], P[o + 14]], E2s = [P[o + 20], P[o + 21], P[o + 22]];
+      const r1 = vcross(rot, E1s), r2 = vcross(rot, E2s), E1 = vunit(vsub(E1s, r1)) || E1s, e2 = vsub(E2s, r2), dd = vdot(e2, E1), E2 = vunit([e2[0] - dd * E1[0], e2[1] - dd * E1[1], e2[2] - dd * E1[2]]) || E2s;
+      for (let e = 0; e < 4; e++) { const w = vsub(Rc[e], cen0), a1 = vdot(w, F1), a2 = vdot(w, F2); for (let t = 0; t < 3; t++) out[e * 3 + t] = Cm[t] + a1 * E1[t] + a2 * E2[t]; }
+      return K;
+    }
+    if (K < 1 || K > 8) return K;
+    const flap = K < 5, e = flap ? K - 1 : K - 5, i = flap ? c(e) : c(e + 1), j = flap ? c(e + 1) : c(e + 3), Pi = J(i), a = vunit(vsub(J(j), Pi)) || [1, 0, 0], a0 = vunit(vsub(R0(j), R0(i))), o = s * PP;
+    const m = [0, 1, 2].map((t) => P[o + 8 + t] + al * (P[o + t] - P[o + 8 + t])), md = vdot(m, a), d = vunit([m[0] - md * a[0], m[1] - md * a[1], m[2] - md * a[2]]) || [P[o], P[o + 1], P[o + 2]];
+    for (const cq of flap ? [e + 2, e + 3] : [e]) { const w = vsub(R0(c(cq)), R0(i)), al0 = vdot(w, a0), be = Math.hypot(w[0] - al0 * a0[0], w[1] - al0 * a0[1], w[2] - al0 * a0[2]); for (let t = 0; t < 3; t++) out[(cq & 3) * 3 + t] = Pi[t] + al0 * a[t] + be * d[t]; }
+    return K;
+  }
+  function energy(O) { // the frame's strain energy and kinetic energy now
+    const St = O.St; let E = 0, K = 0;
+    for (let k = 0; k < St.nL; k++) E += EN.link(St, k, O.x, O.q, O.L, St.kg, St.kt, null, O.brk).E;
+    for (let i = 0; i < O.n; i++) K += 0.5 * O.m[i] * (O.v[i * 3] ** 2 + O.v[i * 3 + 1] ** 2 + O.v[i * 3 + 2] ** 2);
+    return { E: E, K: K };
+  }
+  return { over: over, offTest: offTest, offs: offs, piecesOf: piecesOf, rigidPieces: rigidPieces, pieceSums: pieceSums, pieceLineAt: pieceLineAt, coarseAt: coarseAt, segSeg: segSeg, make: make, reset: reset, home: home, step: step, energy: energy, bestTurn: bestTurn, fit: fit, flapJoin: flapJoin, setFlap: setFlap, qToM: qToM, world: world, brkOf: brkOf, peelOf: peelOf, breaks: breaks, lineAt: lineAt, pieces: pieces, searchStep: searchStep, settle: settle, levelsNow: levelsNow, rigidMove: rigidMove, pieceCountsOf: pieceCounts, PP: PP, paperKind: paperKind, paperLeft: paperLeft, paperHinge: paperHinge, paper: paper, paperCorners: paperCorners, leavePart: leavePart, buildPart: buildPart, takePart: takePart, parts: { G: G, gradient: gradient, turns: turns, cyc: cyc, touch: touch, restart: restart } };
+})();

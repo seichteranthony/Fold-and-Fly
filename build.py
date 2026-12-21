@@ -1,0 +1,61 @@
+# FOLD -> BUILD -> FLY, the new code from build 95: the build script. It puts every module into shell.html, in ORDER, and writes one HTML file.
+# Usage, from the tree's folder: python3 -I build.py bNNN   (writes build/fold-build-fly_bNNN.html, then runs the parse check)
+# Written again at build 156 from the build 155 page: `python3 -I build.py b155` on build 155's sources gives build 155's page, byte for byte.
+import sys, os, json, hashlib, subprocess
+
+ORDER = [  # the modules, in the order in which the page runs them; a .wgsl file goes in as a string, under its key in FBF.wgsl
+    ('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''),
+    ('particle/frame.wgsl', 'frame'), ('render/draw.wgsl', 'draw'),
+    ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', ''), ('proc/world.js', ''), ('proc/energy.js', ''), ('proc/levels.js', ''),
+    ('particle/engine.js', ''), ('render/render.js', ''), ('proc/gpu.js', ''), ('proc/rng.js', ''), ('proc/clock.js', ''), ('proc/inputs.js', ''), ('proc/ring.js', ''), ('proc/slowmo.js', ''), ('proc/opts.js', ''),
+    ('proc/motor.js', ''), ('proc/keeper.js', ''), ('proc/grown.js', ''), ('proc/spider.js', ''), ('proc/trim.js', ''), ('proc/leave.js', ''), ('proc/stands.js', ''), ('proc/lvjob.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''), ('proc/pip.js', ''), ('proc/touch.js', ''),
+    ('proc/snapshot.js', ''), ('proc/store.js', ''), ('proc/pacer.js', ''), ('proc/perf.js', ''),
+    ('test/cpu_step.js', ''), ('test/cpu_air.js', ''), ('test/accept.js', ''), ('proc/main.js', ''),
+]
+MARK = '<!--SCRIPTS-->\n'  # the place of the modules in shell.html
+
+
+def read(root, name):
+    with open(os.path.join(root, name), encoding='utf-8', newline='') as f:
+        return f.read()
+
+
+def page(root, order=ORDER):
+    out = []
+    for name, key in order:
+        text = read(root, name)
+        if key:
+            text = 'FBF.wgsl.' + key + ' = ' + json.dumps(text) + ';'  # a shader's source as one string
+        if '</script' in text:
+            raise SystemExit(name + ' holds "</script": the page would end the module there')
+        out.append('<script>\n// ---- file: ' + name + '\n' + text + '\n</script>\n')
+    shell = read(root, 'shell.html')
+    if shell.count(MARK) != 1:
+        raise SystemExit('shell.html must hold ' + MARK.strip() + ' one time')
+    return shell.replace(MARK, ''.join(out))
+
+
+def main():
+    if len(sys.argv) < 2:
+        raise SystemExit('usage: python3 -I build.py bNNN')
+    bid = sys.argv[1]
+    root = os.path.dirname(os.path.abspath(__file__))
+    made = read(root, 'shared/build.js')
+    if ("id: '" + bid + "'") not in made:
+        raise SystemExit('shared/build.js does not name ' + bid + ': set FBF.BUILD first')
+    html = page(root)
+    os.makedirs(os.path.join(root, 'build'), exist_ok=True)
+    path = os.path.join(root, 'build', 'fold-build-fly_' + bid + '.html')
+    data = html.encode('utf-8')
+    with open(path, 'wb') as f:
+        f.write(data)
+    print('wrote ' + os.path.relpath(path, root) + ': ' + format(len(html), ',') + ' characters, ' + str(len(data)) + ' bytes, sha256 ' + hashlib.sha256(data).hexdigest())
+    if '--no-check' not in sys.argv:
+        check = os.path.join(root, 'tools', 'parse_check.js')
+        if os.path.exists(check):
+            r = subprocess.run(['node', check, path, root])
+            if r.returncode != 0:
+                raise SystemExit('the parse check failed')
+
+
+main()

@@ -1,0 +1,53 @@
+// The input log. A live input acts on the next step that the CPU records, and the log keeps it with that step's number.
+// The log is the record of a flight: with the same log, a flight from a snapshot replays exactly.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.inputs = (function () {
+  'use strict';
+  const PEND = 64, NONE = -1e9; // NONE: the step of a leave that never was
+  function make(cap) { const I = { cap: cap, step: new Int32Array(cap), v: new Float32Array(cap * 4), n: 0, read: 0, pend: new Float32Array(PEND * 4), pendT: new Float64Array(PEND), pendN: 0, live: true, lastLat: 0, dropped: 0, c: new Float64Array(29) }; I.c[14] = NONE; return I; } // v: kind, x, y, z; kind 2 is a touch for the logic, kind 1 is a pulse (m/s),
+  // kind 3 is a control (build 132): x the surface (0 the wing's left, 1 the wing's right, 2 the tail, 3 the fins), y the finger's pull (rad), z 1 while the finger holds it and 0 at its release.
+  // kind 4 is a home (build 135): the Home button, which brings the plane home from any flight. kind 5 is a cut (build 141): x the place of the cut's plane along the design's span (m).
+  // kind 6 is a leave (build 150): x the number of what leaves the step (a paper square s: joints + s). The page sends it for a thing that left the screen (proc/leave.js).
+  // kind 7 is a join (builds 154 and 155): x the number of the part that the step builds (a stick k as k, a paper square s as sticks + s). kind 8 is a take (build 158): x the number of the
+  // part that comes off the plane in the step, by the same count. kind 9 is a trim (build 161): x the surface (as a control's), y its trim angle (rad): the auto trim's angle for the plane as
+  // it stands (proc/trim.js), which the keeper takes as that surface's angle with no finger on it. x 4 (build 166): y the trim's bank (rad). x 5 (build 167): y the trim's differential of the props' pull (-1 to 1).
+  // c: the step's controls for the logic (forStep): 0-3 each surface's pull, 4-7 1 while held, 8 the surfaces with an input in this step (bits), 9 the homes in this step, 10 the cuts in this step, 11 the last cut's place,
+  // 12 the leaves in this step, 13 the last leave's number, 14 (build 151) the step of the newest leave that acted (NONE: none). It stays from step to step, and the sender keeps the leaves' gap by it (proc/leave.js),
+  // 15 the step's join (the part's number plus 1, or 0), 16 (build 158) the step's take (the part's number plus 1, or 0), 17 (build 161) the surfaces with a trim input in this step (bits),
+  // 20-23 each surface's newest trim angle, 26 (build 166) the trim's bank (kind 9 with x 4; bit 16 of 17), 27 (build 167) the trim's differential of the props' pull (kind 9 with x 5; bit 32 of 17).
+  // kind 12 (build 200): a press of the super wind's button (c[28]: the presses in this step; proc/keeper.js's engine takes one while it is ready).
+  // kind 11 (build 199): the ground mesh moves: x and y its corner in cells of FBF.world.PATCH m, z its mode (0 home's flat ground, 1 the valley's). proc/main.js moves it between two submits, before its step
+  function push(I, kind, x, y, z, t) { // a live input from the page, stamped with its real time
+    if (!I.live || I.pendN >= PEND) return;
+    const o = I.pendN * 4; I.pend[o] = kind; I.pend[o + 1] = x; I.pend[o + 2] = y; I.pend[o + 3] = z; I.pendT[I.pendN] = t; I.pendN++;
+  }
+  function place(I, s) { // room for an entry at step s, in step order: its index, or -1. A full log drops the older half of the entries that the steps have read (build 132: a control's inputs come
+    // many a second): a replay then starts from a snapshot newer than the oldest entry kept, and the newest snapshot is 2 s old at most. A full log with nothing read has no room
+    if (I.n >= I.cap) { const d = Math.min(I.read, I.cap >> 1); if (d === 0) return -1; I.step.copyWithin(0, d, I.n); I.v.copyWithin(0, d * 4, I.n * 4); I.n -= d; I.read -= d; I.dropped += d; }
+    let i = I.n;
+    while (i > 0 && I.step[i - 1] > s) { I.step[i] = I.step[i - 1]; I.v.copyWithin(i * 4, (i - 1) * 4, i * 4); i--; }
+    I.step[i] = s; I.n++;
+    return i;
+  }
+  function insert(I, s, kind, x, y, z) { const i = place(I, s); if (i < 0) return false; I.v[i * 4] = kind; I.v[i * 4 + 1] = x; I.v[i * 4 + 2] = y; I.v[i * 4 + 3] = z; return true; } // into the log (a test's inputs, a touch)
+  function pushFrom(I, kind, x, src, si, z, fn) { // a live input on the frame path, stamped with the frame's time at fn[FN.now]: its number comes from src[si], so no number crosses the call (the perf spec: none is boxed)
+    if (!I.live || I.pendN >= PEND) return;
+    const o = I.pendN * 4; I.pend[o] = kind; I.pend[o + 1] = x; I.pend[o + 2] = src[si]; I.pend[o + 3] = z; I.pendT[I.pendN] = fn[FBF.FN.now]; I.pendN++;
+  }
+  function seek(I, s) { let i = 0; while (i < I.n && I.step[i] < s) i++; I.read = i; I.pendN = 0; let j = i - 1; while (j >= 0 && I.v[j * 4] !== 6) j--; I.c[14] = j >= 0 ? I.step[j] : NONE; } // after a load: the next step to record is s. The newest leave before s is the log's own (build 151)
+  function forStep(I, s, P, fn) { // when the CPU records step s (at fn[FBF.FN.now] ms): the live inputs join the log at s, then every entry at s acts on the step's inputs P
+    for (let i = 0; i < I.pendN; i++) { const o = i * 4, t = place(I, s) * 4; if (t >= 0) { I.v[t] = I.pend[o]; I.v[t + 1] = I.pend[o + 1]; I.v[t + 2] = I.pend[o + 2]; I.v[t + 3] = I.pend[o + 3]; } I.lastLat = fn[FBF.FN.now] - I.pendT[i]; }
+    I.pendN = 0;
+    P[8] = 0; P[9] = 0; P[10] = 0; P[11] = 0; let touches = 0; const c = I.c; c[8] = 0; c[9] = 0; c[10] = 0; c[12] = 0; c[15] = 0; c[16] = 0; c[17] = 0; c[18] = 0; c[28] = 0;
+    while (I.read < I.n && I.step[I.read] < s) I.read++;
+    while (I.read < I.n && I.step[I.read] === s) { const o = I.read * 4; if (I.v[o] === 1) { P[8] += I.v[o + 1]; P[9] += I.v[o + 2]; P[10] += I.v[o + 3]; P[11] = 1; } else if (I.v[o] === 2) touches++; else if (I.v[o] === 3) { const i = I.v[o + 1] & 3; c[i] = I.v[o + 2]; c[4 + i] = I.v[o + 3]; c[8] = c[8] | (1 << i); } else if (I.v[o] === 4) c[9]++; else if (I.v[o] === 5) { c[10]++; c[11] = I.v[o + 1]; } else if (I.v[o] === 6) { c[12]++; c[13] = I.v[o + 1]; c[14] = s; } else if (I.v[o] === 7) c[15] = I.v[o + 1] + 1; else if (I.v[o] === 8) c[16] = I.v[o + 1] + 1; else if (I.v[o] === 9) { if (I.v[o + 1] === 5) { c[27] = I.v[o + 2]; c[17] = c[17] | 32; } else if (I.v[o + 1] === 4) { c[26] = I.v[o + 2]; c[17] = c[17] | 16; } else { const i = I.v[o + 1] & 3; c[20 + i] = I.v[o + 2]; c[17] = c[17] | (1 << i); } } else if (I.v[o] === 10) { const i = I.v[o + 1] & 1; c[24 + i] = I.v[o + 2]; c[18] = c[18] | (1 << i); } else if (I.v[o] === 12) c[28]++; I.read++; } // kind 10 (build 164): the engine's throttle. x 0: its lever (y: 0 standby to 1 full); x 1: its off switch (y: 1 off, 0 on). c[18]: which of the two came in this step; c[24], c[25]: their values // 7 (builds 154 and 155): a join, the number of the part to build (c[15]: that number plus 1; one a step, the last of the step's). Build 156: the spider sends each at its own step (proc/spider.js), and it does not count for the leaves' gap
+    return touches; // kind 2: a touch for the logic (M1's throws)
+  }
+  function clear(I) { I.n = 0; I.read = 0; I.pendN = 0; I.dropped = 0; I.c[14] = NONE; }
+  function find(I, s, kind) { for (let i = I.read; i < I.n && I.step[i] <= s; i++) if (I.step[i] === s && I.v[i * 4] === kind) return i; return -1; } // build 199: an entry of this kind at step s that the steps have not read (its index, or -1)
+  function dropAhead(I, s, kind) { // build 158: the entries of one kind at steps after s leave the log. The spider sends her parts some steps ahead, and Home at step s makes them void: they were parts of the plane before
+    let w = 0; for (let i = 0; i < I.n; i++) { if (I.step[i] > s && I.v[i * 4] === kind) continue; if (w !== i) { I.step[w] = I.step[i]; I.v.copyWithin(w * 4, i * 4, i * 4 + 4); } w++; }
+    const d = I.n - w; I.n = w; return d; // (each of them lies past the entries that the steps have read, so the read place stays)
+  }
+  return { make: make, push: push, pushFrom: pushFrom, insert: insert, seek: seek, forStep: forStep, clear: clear, dropAhead: dropAhead, find: find };
+})();

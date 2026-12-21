@@ -1,0 +1,2147 @@
+// M1's accept test, in the page, so it runs on the phone as the game runs. A button starts it, and so does ?bench=M1.
+// The GPU step against the CPU step (test/cpu_step.js) and against itself, at the start, after the flight and after a device loss.
+// The physics on the GPU: the first bend's ring (the tail plane's swing), a 4 rad/s spin and a 3 m/s kick on the left wing tip.
+// Then a cruise at the game's pace (build 194: the game's own flight, with the air) with a snapshot at step 360, that snapshot back and a replay bit for bit, a device loss, and the
+// save into storage and back.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.accept = (function () {
+  'use strict';
+  const F = FBF, L = FBF.LAYOUT;
+  const EXPECT = { ringHz: 27.78, ringZeta: 0.362, spinKept: 0.9990, flown: { pull: 6, from: 120, to: 360, at: [360, 720] } }; // build 179: the matchstick plane's, whole, on the CPU step (tools/expect_study.js): its wing's first bend (ringSet) rings at 27.78 Hz with 0.362 of critical, too damped to time well (some three peaks), so the report shows it beside the GPU's and the test holds it to nothing; its spin keeps 99.896%. The flown glide's pull, as before (its roll and heading were the big daddy's CPU flight's, builds 132 to 178)
+  // the CPU step's numbers for these runs. Builds 130 to 178 held the big daddy's (its tail plane's swing at 2.487 Hz with 0.070 of critical, its spin 99.90%, and its flown glide's roll and heading)
+  const BUMP = { amp: 0.015, seed: 198, fall: 8 * Math.PI / 180, speed: 1, secs: 3, sink: 0.001, read: 6 }; // build 198 (Tony, 2026-12-18: "The contact and draw rules have to match the physics (test a plane rolling slowly on
+  // an uneven bumpy surface.)"), Claude's numbers: the mesh's bumps (up to 1.5 cm) on a fall of 8 degrees along the plane's course, so the slope's pull meets the wheels' and the pin's drag (g sin 8 = 1.37 m/s^2)
+  // and the plane rolls slowly at about its start speed of 1 m/s; the live roll's real seconds, the deepest a rim may sink into the mesh (half the contacts' margin), and a read of the GPU's places every 6 slots
+  const NEAR = 5e-6, FEW = 0.01; // NEAR (m): how near the GPU's places must end to the CPU step's, after 3 steps of free flight and in each slot of a hit. FEW: the share of the joints that may end farther in a hit's slot (build 123). A hit's solve magnifies f32's rounding: the CPU step against itself, its start nudged by 0.2 um, ends up to 2.6 um apart in 7 of the check's 8 slots, and in the 8th two joints jump by 36 um where a part sits at the edge between slack and tight. A real fault moves many joints: a contact 10% soft takes 16 to 96 joints past NEAR in 4 of the 8 slots, and a coarse correction with no contacts takes 12 to 944 joints past it in 7 of them
+  let busy = false, runs = 0; // runs: accept tests since the page opened
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const yn = (v) => (v ? 'yes' : 'no');
+  function cmp(a, b) { // bit for bit: how many 32-bit words differ, and the first
+    const x = new Uint32Array(a), y = new Uint32Array(b);
+    if (x.length !== y.length) return { n: -1, first: -1 };
+    let n = 0, first = -1;
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) { if (first < 0) first = i; n++; }
+    return { n: n, first: first };
+  }
+  function q(a, p) { const v = Array.from(a).sort((x, y) => x - y); return v.length ? v[Math.min(v.length - 1, Math.floor(p * (v.length - 1)))] : 0; }
+  // Build 179 (Tony, 2026-12-16: "the tests with no rendering are my freeze complaint", "I just gotta see the crashes"): each check's engine shows on the screen while the check runs. A view is the newest
+  // engine a check made (made, freed), or the page's own engine while a check steps it with the game's loop stopped (watch, unwatch); the page draws the newest view with a still camera (main.js's look)
+  // that frames the plane where aim put it: at its rest places, or where the CPU step's state that the check put on the GPU has it (upload)
+  function aim(v, x, stride, n, gone) { // the view's middle and reach: the plane's joints at places x (stride numbers a joint), but those that gone marks (a joint that home's image holds as not built)
+    let c0 = 0, c1 = 0, c2 = 0, k = 0; for (let i = 0; i < n; i++) { if (gone && gone[i]) continue; c0 += x[i * stride]; c1 += x[i * stride + 1]; c2 += x[i * stride + 2]; k++; } if (!k) return; c0 /= k; c1 /= k; c2 /= k;
+    let r = 0; for (let i = 0; i < n; i++) { if (gone && gone[i]) continue; r = Math.max(r, Math.hypot(x[i * stride] - c0, x[i * stride + 1] - c1, x[i * stride + 2] - c2)); }
+    v.at[0] = c0; v.at[1] = c1; v.at[2] = c2; v.r = Math.max(r, 0.05);
+  }
+  async function watch(G, E, R) { // a view of engine E (its renderer R: the page's own for its own engine), at the plane's rest places
+    const v = { E: E, R: R, own: false, at: new Float64Array(3), r: 1, q: new Float64Array(8), on: 0, fn: new Float64Array(F.FN.n), e: new Float64Array(8), V: new Float32Array(16), P: new Float32Array(16), vp: new Float32Array(16), t: 0, busy: false }; // q, on: the camera's eased anchor (main.js's look)
+    aim(v, E.St.pos, 4, E.n); G.views.push(v); E.view = v; return v;
+  }
+  function unwatch(G, E) { for (let i = G.views.length - 1; i >= 0; i--) if (G.views[i].E === E) { const v = G.views[i]; G.views.splice(i, 1); E.view = null; if (v.own) F.render.destroy(v.R); return; } }
+  async function made(G, St, Lv, W, Air) { // a check's own engine on the page's device, and its view
+    const E = await F.engine.create(G.gpu, St, Lv, W, Air), R = await F.render.ready(F.render.create(G.gpu, E, G.R)), v = await watch(G, E, R); v.own = true; return E;
+  }
+  function freed(G, E) { unwatch(G, E); F.engine.destroy(E); } // a check's engine, and its view, gone
+  function clearViews(G) { while (G.views.length) unwatch(G, G.views[G.views.length - 1].E); } // a run's start and end: no view of an engine that a check left behind
+
+  // a run on a test engine of its own: from rest with the velocities vel0 (or none), steps steps (kick: [step, x, y, z] or null), each step's state and summary kept
+  async function run(G, E, vel0, steps, kick, keep, opt) { // opt: acc, the pull on every joint, and setup(E), a change to the state after the load
+    const dev = G.gpu.dev, n = E.n, U = GPUBufferUsage, sz = F.engine.stateSize(E), sb = L.sum * 4, acc = (opt && opt.acc) || [0, 0, 0];
+    F.engine.load(E, G.St);
+    if (vel0) { // a set: every joint as if it had always moved at its velocity (test/cpu_step.js's set, and setHistory): the place a slot of h before, as high and low parts, and the velocity then
+      dev.queue.writeBuffer(E.buf.vel, 0, vel0); const old = new Float32Array(n * 12), h = 1 / F.TIME.rate;
+      for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { const xm = G.St.pos[i * 4 + c] - h * vel0[i * 4 + c]; old[i * 12 + c] = Math.fround(xm); old[i * 12 + 4 + c] = Math.fround(xm - old[i * 12 + c]); old[i * 12 + 8 + c] = vel0[i * 4 + c]; }
+      dev.queue.writeBuffer(E.buf.old, 0, old);
+    }
+    if (opt && opt.setup) opt.setup(E);
+    const st = dev.createBuffer({ size: Math.max(16, (keep ? steps : 1) * sz), usage: U.MAP_READ | U.COPY_DST }), sm = dev.createBuffer({ size: steps * sb, usage: U.MAP_READ | U.COPY_DST });
+    for (let s0 = 1; s0 <= steps; s0 += 48) { // the inputs' ring holds 64 steps: a chunk of 48 a submit
+      const k = Math.min(48, steps - s0 + 1), enc = dev.createCommandEncoder();
+      for (let s = s0; s < s0 + k; s++) {
+        const P = E.slotF[s % L.slots], Uu = E.slotU[s % L.slots], kk = kick && kick[0] === s;
+        P.fill(0); P[0] = 1 / F.TIME.rate; P[4] = acc[0]; P[5] = acc[1]; P[6] = acc[2];
+        if (kk) { P[8] = kick[1]; P[9] = kick[2]; P[10] = kick[3]; P[11] = 1; }
+        Uu[12] = n; Uu[13] = E.m; Uu[14] = s; Uu[15] = s % L.sumSlots;
+      }
+      F.engine.writeInputs(E, s0, k);
+      for (let s = s0; s < s0 + k; s++) { F.engine.recordSteps(E, enc, s, 1, null); if (keep || s === steps) F.engine.copyState(E, enc, st, keep ? (s - 1) * sz : 0); }
+      F.engine.copySummaries(E, enc, s0, k, sm, (s0 - 1) * sb);
+      dev.queue.submit([enc.finish()]);
+    }
+    await st.mapAsync(GPUMapMode.READ); await sm.mapAsync(GPUMapMode.READ);
+    const out = { state: st.getMappedRange().slice(0), sums: new Float32Array(sm.getMappedRange().slice(0)), sz: sz };
+    st.destroy(); sm.destroy();
+    return out;
+  }
+  const at = (R, s) => new Float32Array(R.state, (s - 1) * R.sz, R.sz / 4); // step s's state: places (8 a joint: high, low), velocities (4), the step before (12) and the last slot (4), turns (8), the marks
+  const place = (g, i, c) => g[i * 8 + c] + g[i * 8 + 4 + c]; // a place from its high and low parts
+
+  async function cpuCheck(G, E, det, when) { // the GPU step against the CPU step (f64), 3 steps of a 1 m/s kick from rest; and the GPU against its own second run
+    const St = G.St, n = St.n, O = F.cpuStep.make(St, G.Lv), steps = 3, kick = [1, 0, 0, -1];
+    const A = await run(G, E, null, steps, kick, true), B = await run(G, E, null, steps, kick, true), rows = [];
+    let worst = 0;
+    for (let s = 1; s <= steps; s++) {
+      const tr = F.cpuStep.step(O, { acc: [0, 0, 0], kick: s === 1 ? [0, 0, -1] : null }), g = at(A, s);
+      let dx = 0, mv = 0;
+      for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { dx = Math.max(dx, Math.abs(place(g, i, c) - O.x[i * 3 + c])); mv = Math.max(mv, Math.abs(O.x[i * 3 + c] - St.pos[i * 4 + c])); }
+      worst = Math.max(worst, dx);
+      rows.push('step ' + s + ' ' + (dx * 1e6).toFixed(3) + ' um of ' + (mv * 1e3).toFixed(3) + ' mm (CPU start ' + tr.b + ', coarse ' + tr.al.join(' ') + ')');
+    }
+    const same = cmp(A.state, B.state).n === 0 && cmp(A.sums.buffer, B.sums.buffer).n === 0, ok = worst < NEAR && same;
+    det.push(when + ': the GPU step against the CPU step, a 1 m/s kick: ' + rows.join(' | ') + ' | the GPU twice: ' + (same ? 'identical' : 'DIFFERENT'));
+    return { ok: ok, line: when + ': GPU against CPU ' + (worst * 1e6).toFixed(3) + ' um after 3 steps ' + (worst < NEAR ? 'right' : 'WRONG') + ' | GPU twice ' + (same ? 'identical' : 'DIFFERENT') };
+  }
+
+  function upload(E, O) { // the CPU step's state onto the GPU: places and the step before as high and low parts, velocities, turns and their last steps, the last slot, the breaks
+    const n = E.n, St = E.St, pos = new Float32Array(n * 8), vel = new Float32Array(n * 4), OL = L.old, old = new Float32Array(n * OL.joint + OL.last + St.nS * OL.stick), trn = new Float32Array(n * 8), q = E.dev.queue;
+    for (let i = 0; i < n; i++) {
+      for (let c = 0; c < 3; c++) { const x = O.x[i * 3 + c], xm = O.xm[i * 3 + c]; pos[i * 8 + c] = Math.fround(x); pos[i * 8 + 4 + c] = Math.fround(x - pos[i * 8 + c]); old[i * 12 + c] = Math.fround(xm); old[i * 12 + 4 + c] = Math.fround(xm - old[i * 12 + c]); vel[i * 4 + c] = O.v[i * 3 + c]; old[i * 12 + 8 + c] = O.vm[i * 3 + c]; trn[i * 8 + 4 + c] = O.w[i * 3 + c]; }
+      pos[i * 8 + 3] = 1 / O.m[i]; vel[i * 4 + 3] = St.vel[i * 4 + 3]; for (let c = 0; c < 4; c++) trn[i * 8 + c] = O.q[i * 4 + c];
+    }
+    old[n * 12] = O.dtp; old[n * 12 + 1] = O.kindp; old[n * 12 + 2] = O.ghNow ? 1 : 0; old[n * 12 + 3] = O.caught ? 1 : 0; // the last slot's time and its kind (build 175: j for BDF2 at h / 2^j, fine + 1 for implicit Euler at h; before, its j), 1 when the glue's flow is the bends now, and 1 when the catch holds the plane
+    const NA = F.frame.loss.arms.length; // the glue's flow and its flow a slot before in each relaxation (build 124): each end's (and the twist's after end i's), as frame.wgsl's bendsOf
+    for (let k = 0; k < St.nS; k++) for (let r = 0; r < NA; r++) for (const [o, f] of [[n * OL.joint + OL.last + k * OL.stick + 16 * r, O.gs], [n * OL.joint + OL.last + k * OL.stick + 16 * r + 8, O.gsm]]) { const g = (k * NA + r) * 7; for (let c = 0; c < 3; c++) { old[o + c] = f[g + c]; old[o + 4 + c] = f[g + 3 + c]; } old[o + 3] = f[g + 6]; }
+    q.writeBuffer(E.buf.pos, 0, pos); q.writeBuffer(E.buf.vel, 0, vel); q.writeBuffer(E.buf.old, 0, old); q.writeBuffer(E.buf.trn, 0, trn); const mk2 = new Uint32Array(E.mrkWords); mk2.set(O.brk); mk2.set(O.cnt, E.m); mk2.set(O.poff, 2 * E.m); q.writeBuffer(E.buf.mrk, 0, mk2); // build 190: and each part's count of builds. Build 192: and each square's paper flag
+    const pc = O.pc, pw = new Uint32Array(E.pcsBytes / 4), pf = new Float32Array(pw.buffer), H = 3 * n; // the pieces as the CPU step reads them (build 138): each joint's piece, the search's newest labels, and the header (the plane, a search that runs, the breaks' counts at its start as f32 bits, the count of pieces)
+    pw.set(pc.lab, 0); pw.set(pc.sa, n); pw[H] = pc.main; pw[H + 1] = pc.run ? 1 : 0; pf[H + 3] = pc.cnt[0]; pf[H + 4] = pc.cnt[1]; pf[H + 5] = pc.cnt[2]; pw[H + 6] = pc.count; pw[H + 7] = pc.gen; pw[H + 8] = O.over; pw.set(O.gone, H + 16 + Math.ceil(n / 64) + n); q.writeBuffer(E.buf.pcs, 0, pw); // build 152: and the joints of a part that left, in the table's last region. Build 190: and overspeed's charge (us) in the header's word 8
+    if (E.view) aim(E.view, O.x, 3, n, O.gone); // build 179: the check's view frames the plane where the CPU step's state puts it
+  }
+  async function catchCheck(G, det) { // the catch (Tony's call A at build 119) on the GPU against the CPU step: with the catch on and gravity, the plane falls toward the ground at 1 m/s from 30 mm over it.
+    // The first slot whose move reaches the ground holds it where it is, and so does every slot after it. Each GPU slot from the CPU step's state: the same slot holds, the places agree, a held slot
+    // leaves no velocity, and no joint goes under the ground
+    const St = G.St, n = St.n, Wn = F.world.numbers(St), g = F.PHYS.g, O = F.cpuStep.make(St, G.Lv, Wn), dev = G.gpu.dev, U = GPUBufferUsage, slots = 6, rows = [], E = await made(G, St, G.Lv, Wn);
+    let low = Infinity, ok = true, first = -1, worst = 0, under = Infinity, vHeld = 0, mHeld = 0;
+    for (let i = 0; i < n; i++) low = Math.min(low, St.pos[i * 4 + 2]);
+    for (let i = 0; i < n; i++) { O.x[i * 3 + 1] = Math.fround(St.pos[i * 4 + 1] - 1.6); O.x[i * 3 + 2] = Math.fround(St.pos[i * 4 + 2] + Wn.ground + 0.03 - low); O.v[i * 3 + 2] = -1; } // 1.6 m behind home, clear of the tree
+    setHistory(O); F.engine.load(E, St);
+    const read = async (b) => { await b.mapAsync(GPUMapMode.READ); const r = b.getMappedRange().slice(0); b.destroy(); return r; };
+    try {
+      for (let s = 1; s <= slots; s++) {
+        upload(E, O); const P = E.slotF[s % L.slots], Uu = E.slotU[s % L.slots]; P.fill(0); P[0] = 1 / F.TIME.rate; P[3] = 1; P[6] = -g; Uu[12] = n; Uu[13] = E.m; Uu[14] = s; Uu[15] = s % L.sumSlots; F.engine.writeInputs(E, s, 1);
+        const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bv = dev.createBuffer({ size: n * 16, usage: U.MAP_READ | U.COPY_DST }), bs = dev.createBuffer({ size: L.sum * 4, usage: U.MAP_READ | U.COPY_DST });
+        F.engine.recordSteps(E, enc, s, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.vel, 0, bv, 0, n * 16); F.engine.copySummaries(E, enc, s, 1, bs, 0); dev.queue.submit([enc.finish()]);
+        const gp = new Float32Array(await read(bp)), gv = new Float32Array(await read(bv)), gs = new Uint32Array(await read(bs)), x0 = O.x.slice();
+        const tr = F.cpuStep.step(O, { acc: [0, 0, -g], kick: null, catch: true }), gh = (gs[14] & L.flag.hold) !== 0;
+        let dx = 0, vm = 0, mv = 0, lo = Infinity;
+        for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { dx = Math.max(dx, Math.abs(place(gp, i, c) - O.x[i * 3 + c])); vm = Math.max(vm, Math.abs(gv[i * 4 + c])); mv = Math.max(mv, Math.abs(O.x[i * 3 + c] - x0[i * 3 + c])); } lo = Math.min(lo, place(gp, i, 2) - Wn.ground); }
+        if (gh !== tr.hold) ok = false; if (gh && first < 0) first = s; if (gh) { vHeld = Math.max(vHeld, vm); mHeld = Math.max(mHeld, mv); }
+        worst = Math.max(worst, dx); under = Math.min(under, lo);
+        rows.push('slot ' + s + ' GPU ' + (gh ? 'held' : 'free') + ', CPU ' + (tr.hold ? 'held' : 'free') + ': the places ' + (dx * 1e6).toFixed(3) + ' um apart, the lowest joint ' + (lo * 1e3).toFixed(2) + ' mm over the ground, the GPU\'s fastest joint ' + vm.toExponential(1) + ' m/s, the CPU step\'s move ' + (mv * 1e6).toFixed(3) + ' um');
+      }
+    } finally { freed(G, E); }
+    ok = ok && first > 0 && worst < NEAR && vHeld === 0 && under > 0;
+    det.push('the catch: the plane falls at 1 m/s from 30 mm over the ground with the catch on, each GPU slot from the CPU step\'s state: ' + rows.join(' | '));
+    return { ok: ok, line: 'the catch: a plane that falls at 1 m/s toward the ground is held from slot ' + first + ' on, the GPU as the CPU step' + (first > 0 ? '' : ' (WRONG: no slot held)') + ', the places within ' + (worst * 1e6).toFixed(3) + ' um, ' + (under * 1e3).toFixed(2) + ' mm over the ground at the lowest, held slots with no velocity (' + vHeld.toExponential(1) + ' m/s) and a move of ' + (mHeld * 1e6).toFixed(3) + ' um at most' + (ok ? ' (right)' : ' (WRONG)') };
+  }
+  async function airCheck(G, det, study) { // the air on the GPU (build 131) against the CPU's (test/cpu_air.js, and test/cpu_step.js with it). study, a lab's question and not the test's: { spin: [x, y, z] } gives the start another spin
+    // First the glide's set (pre's mode 4): every joint at the trim's pose and velocity, as the CPU places it. Then the plane flies from that start with a spin of its own, so that the rigid motion and
+    // every panel's own speed count, and each GPU slot starts from the CPU step's state. In each slot the air's chain runs alone, and its body frame, its rigid motion, each joint's force and each
+    // joint's damping block stand against the CPU's. Then the whole slot, gravity and air, stands against the CPU step with the GPU's own forces, so the slots' check holds the step's own work.
+    // Its rule is the contact check's (build 123): all but 1% of the joints within the free flight's tolerance. The air pushes the strips' light joints millimeters in a slot across their sticks, and a
+    // joint's own Newton step in f32 rounds such a move by micrometers (its block holds the sticks' stiffness beside the joint's inertia, 1e5 times less). Measured at build 131: with the push alone
+    // the GPU ends up to 2.2 um from the CPU step, with the damping alone 0.3 um, with neither 0.08 um, on the same path each time. And the slot's objective with the air in it: the GPU's G at the
+    // start's points and along its first coarse correction against the CPU step's exact G at the same places. If the GPU takes another path, the CPU step takes it too for the places.
+    // Build 132: the flaps bend in these slots, each surface at its own rate (the control's rate at most), so the glue's rest directions at the spars' roots stand against the CPU step's in the
+    // objective and in the places. Then one slot more jumps every surface to its limit, and only its objective at the start's points counts: the rest directions at a large angle
+    const St = G.St, n = St.n, g = F.PHYS.g, h = 1 / F.TIME.rate, dev = G.gpu.dev, U = GPUBufferUsage, Air = G.Air, gl = G.Wn.glide, A = F.cpuAir.make(St, Air.L), O = F.cpuStep.make(St, G.Lv), slots = 4, rows = [], spin = (study && study.spin) || [0.2, 0.15, -0.25], D2R = Math.PI / 180, FR = [0.5, -0.3, 0.4, -0.5], flapAt = (s) => s > slots ? [20, -20, 20, 20].map((d) => d * D2R) : FR.map((r) => r * s * D2R); // each surface's angle in slot s: a ramp, then the jump to the limit
+    const E = await made(G, St, G.Lv, null, Air), q = gl.q, Rm = new Float64Array(9), X0 = new Float64Array(3 * n); F.cpuStep.qToM(q, 0, Rm, 0);
+    for (let i = 0; i < n; i++) {
+      const b = [St.pos[i * 4], St.pos[i * 4 + 1], St.pos[i * 4 + 2]], r = [Rm[0] * b[0] + Rm[1] * b[1] + Rm[2] * b[2], Rm[3] * b[0] + Rm[4] * b[1] + Rm[5] * b[2], Rm[6] * b[0] + Rm[7] * b[1] + Rm[8] * b[2]];
+      const w = [spin[1] * r[2] - spin[2] * r[1], spin[2] * r[0] - spin[0] * r[2], spin[0] * r[1] - spin[1] * r[0]];
+      for (let c = 0; c < 3; c++) { X0[i * 3 + c] = gl.c[c] + r[c]; O.x[i * 3 + c] = X0[i * 3 + c]; O.v[i * 3 + c] = gl.v[c] + w[c]; } for (let c = 0; c < 4; c++) O.q[i * 4 + c] = q[c];
+    }
+    setHistory(O); F.engine.load(E, St);
+    const read = async (b) => { await b.mapAsync(GPUMapMode.READ); const r = b.getMappedRange().slice(0); b.destroy(); return r; }, inputs = (s, P) => { const Uu = E.slotU[s % L.slots]; P.fill(0); P[0] = h; Uu[12] = n; Uu[13] = E.m; Uu[14] = s; Uu[15] = s % L.sumSlots; };
+    const nth = (k, m) => { let c = 0; for (let i = 0; i < E.list.length; i++) if (E.list[i].k === k && c++ === m) return i; return -1; }, cutS = nth('pick', 0), cutL = nth('pickP', 0), // build 188: the first round's line is pickP's (each piece's own; the plane's sums still in ctl[6] and ctl[7])
+      LEN = [0, 1, 0.5, 0.25, 0.125, 0.0625];
+    const piece = async (s, upto, want) => { // from the CPU step's state: pre, the air's chain and the step's dispatches to upto, then the buffers wanted
+      upload(E, O); const enc = dev.createCommandEncoder(), got = {}, bufs = [];
+      F.engine.recordList(E, enc, s, [E.list[0]].concat(E.airList, E.list.slice(1, upto + 1)), 1, false);
+      for (const name of want) { const size = { xc: n * 32, qc: n * 16, dz: n * 32, ctl: 128 }[name], b = dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }); enc.copyBufferToBuffer(E.buf[name], 0, b, 0, size); bufs.push([name, b]); }
+      dev.queue.submit([enc.finish()]);
+      for (const [name, b] of bufs) got[name] = new Float32Array(await read(b));
+      return got;
+    };
+    let ok = true, twice = false, worst = 0, farMax = 0, paths = 0, dGs = 0, dGl = 0, dGj = 0, fm = 0, df = 0, cm = 0, dc = 0, dR = 0, dv = 0, dw = 0, setLine = ''; const ft = [0, 0, 0], gf = new Float64Array(3 * n), gk = new Float64Array(6 * n);
+    const lp = { done: false, fm: 0, df: 0, cm: 0, dc: 0, sm: 0, ds: 0, half: -1, head: true, order: false, wash: false, home: false, back: false, gone: [] }, sz0 = F.engine.stateSize(E); // lost paper (build 136)
+    try {
+      { // the set: pre alone, with the glide's own input
+        const P = E.slotF[0]; inputs(0, P); P[8] = gl.v[0]; P[9] = gl.v[1]; P[10] = gl.v[2]; P[11] = 4; for (let c = 0; c < 4; c++) P[20 + c] = q[c]; for (let c = 0; c < 3; c++) P[24 + c] = gl.c[c]; F.engine.writeInputs(E, 0, 1);
+        const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bv = dev.createBuffer({ size: n * 16, usage: U.MAP_READ | U.COPY_DST }), bt = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST });
+        F.engine.recordList(E, enc, 0, [E.list[0]], 1, false); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.vel, 0, bv, 0, n * 16); enc.copyBufferToBuffer(E.buf.trn, 0, bt, 0, n * 32); dev.queue.submit([enc.finish()]);
+        const gp = new Float32Array(await read(bp)), gv = new Float32Array(await read(bv)), gt = new Float32Array(await read(bt)); let dx = 0, dvs = 0, dq = 0;
+        for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { dx = Math.max(dx, Math.abs(place(gp, i, c) - X0[i * 3 + c])); dvs = Math.max(dvs, Math.abs(gv[i * 4 + c] - Math.fround(gl.v[c]))); } for (let c = 0; c < 4; c++) dq = Math.max(dq, Math.abs(gt[i * 8 + c] - Math.fround(q[c]))); }
+        const good = dx < 1e-6 && dvs === 0 && dq === 0; if (!good) ok = false;
+        setLine = 'the glide\'s set on the GPU: every joint within ' + (dx * 1e6).toFixed(3) + ' um of the trim\'s pose ' + gl.c[2].toFixed(2) + ' m up, at its velocity and its turn' + (good ? '' : ' (WRONG: velocities ' + dvs.toExponential(1) + ', turns ' + dq.toExponential(1) + ')');
+      }
+      for (let s = 1; s <= slots + 1; s++) {
+        upload(E, O); const P = E.slotF[s % L.slots], fa = flapAt(s); inputs(s, P); P[1] = 1; P[6] = -g; F.FLAP.words(fa, 0, P, 28); F.engine.writeInputs(E, s, 1);
+        F.cpuAir.forces(A, O, [0, 0, 0]);
+        { // the air's chain alone: what it leaves in adn (the frame) and in yb (each joint's force and block)
+          const enc = dev.createCommandEncoder(), ya = (9 * n + 4 + 3 * St.nS + 16) * 16, by = dev.createBuffer({ size: n * 48, usage: U.MAP_READ | U.COPY_DST }), ba = dev.createBuffer({ size: 160, usage: U.MAP_READ | U.COPY_DST });
+          F.engine.recordList(E, enc, s, E.airList, 1, false); enc.copyBufferToBuffer(E.buf.yb, ya, by, 0, n * 48); enc.copyBufferToBuffer(E.buf.adn, 0, ba, 0, 160); dev.queue.submit([enc.finish()]);
+          const gy = new Float32Array(await read(by)), ga = new Float32Array(await read(ba)); // a joint in yb: its force at 0 to 2, then its block: xx, xy, xz, yy, yz, zz at 3 to 8
+          for (let i = 0; i < n; i++) {
+            for (let c = 0; c < 3; c++) { gf[i * 3 + c] = gy[i * 12 + c]; fm = Math.max(fm, Math.abs(A.f[i * 3 + c])); df = Math.max(df, Math.abs(gy[i * 12 + c] - A.f[i * 3 + c])); if (s === 1) ft[c] += gy[i * 12 + c]; }
+            for (let c = 0; c < 6; c++) { gk[i * 6 + c] = gy[i * 12 + 3 + c]; cm = Math.max(cm, Math.abs(A.c[i * 6 + c])); dc = Math.max(dc, Math.abs(gy[i * 12 + 3 + c] - A.c[i * 6 + c])); }
+          }
+          for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) dR = Math.max(dR, Math.abs(ga[c * 4 + r] - A.R[r * 3 + c])); // adn holds R by columns, the CPU's by rows
+          for (let c = 0; c < 3; c++) { dv = Math.max(dv, Math.abs(ga[16 + c] - A.vcm[c])); dw = Math.max(dw, Math.abs(ga[20 + c] - A.om[c])); }
+        }
+        if (s > slots) { // the jump to the limit: the objective at the start's points alone
+          const gJ = await piece(s, cutS, ['ctl']), snapJ = saveO(O), trJ = F.cpuStep.step(O, { acc: [0, 0, -g], kick: null, air: { f: gf, c: gk }, flap: fa, stop: 'start' }), gmax = Math.max(...trJ.G.map(Math.abs));
+          for (let pI = 0; pI < trJ.G.length; pI++) dGj = Math.max(dGj, Math.abs(gJ.ctl[16 + pI] - trJ.G[pI]) / gmax);
+          loadO(O, snapJ); break;
+        }
+        const g0 = await piece(s, cutS, ['ctl']), g1 = await piece(s, cutL, ['ctl', 'xc', 'qc', 'dz']); // the GPU's slot to the start's choice, and to its first coarse step's
+        upload(E, O); const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST });
+        F.engine.recordSteps(E, enc, s, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+        const gp = new Float32Array(await read(bp)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), x0 = O.x.slice(), snap = saveO(O), inp = { acc: [0, 0, -g], kick: null, air: { f: gf, c: gk }, flap: fa }; // the CPU step with the GPU's own forces and blocks, and the slot's flaps
+        if (s === 1) { // the same slot again: the air's kernels repeat bit for bit
+          upload(E, O); const e2 = dev.createCommandEncoder(), b2 = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }); F.engine.recordSteps(E, e2, s, 1, null); e2.copyBufferToBuffer(E.buf.pos, 0, b2, 0, n * 32); dev.queue.submit([e2.finish()]);
+          twice = cmp(gp.buffer, await read(b2)).n === 0;
+        }
+        let tr = F.cpuStep.step(O, inp); const pg = pathOf(gc, gG), same = samePath(pg, tr), cpuPath = 'CPU start ' + tr.b + ', coarse ' + tr.al.join(' '); // the GPU's choices in the slot (ctl: the start's point, the second coarse step, the first)
+        if (!same) { paths++; loadO(O, snap); tr = F.cpuStep.step(O, Object.assign({}, inp, { path: pg })); }
+        { // the objective with the air in it: at the start's points, and along the GPU's own first correction from the GPU's own places
+          const gmax = Math.max(...tr.G.map(Math.abs)); let d = 0; for (let pI = 0; pI < tr.G.length; pI++) d = Math.max(d, Math.abs(g0.ctl[16 + pI] - tr.G[pI])); dGs = Math.max(dGs, d / gmax);
+          const xg = new Float64Array(n * 3), dg = new Float64Array(n * 6); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { xg[i * 3 + c] = g1.xc[i * 8 + c] + g1.xc[i * 8 + 4 + c]; dg[i * 6 + c] = g1.dz[i * 8 + c]; dg[i * 6 + 3 + c] = g1.dz[i * 8 + 4 + c]; }
+          const Lx = F.cpuStep.lineAt(O, xg, Float64Array.from(g1.qc), dg, tr.hh, LEN); let dl = 0; for (let pI = 0; pI < LEN.length; pI++) dl = Math.max(dl, Math.abs(g1.ctl[24 + pI] - Lx.G[pI])); dGl = Math.max(dGl, dl / Math.max(gmax, Math.abs(Lx.G[0]))); // against the slot's largest objective value: near the solve's end G itself is small
+        }
+        let dx = 0, mv = 0, far = 0; for (let i = 0; i < n; i++) { let d = 0; for (let c = 0; c < 3; c++) { d = Math.max(d, Math.abs(place(gp, i, c) - O.x[i * 3 + c])); mv = Math.max(mv, Math.abs(O.x[i * 3 + c] - x0[i * 3 + c])); } dx = Math.max(dx, d); if (d >= NEAR) far++; }
+        worst = Math.max(worst, dx); farMax = Math.max(farMax, far);
+        rows.push('slot ' + s + ' ' + (dx * 1e6).toFixed(3) + ' um at the farthest joint, ' + far + ' joints past ' + (NEAR * 1e6).toFixed(2) + ', of ' + (mv * 1e3).toFixed(3) + ' mm (' + cpuPath + (same ? ', the GPU the same' : ' | GPU start ' + gc[12] + ', coarse ' + gc[14] + ' ' + gc[13] + ', and the CPU step on that path for the places') + ')');
+      }
+      { // Build 136, lost paper leaves the lattice (spec 6): from the last slot's state, three panels lose their paper (two loose edges that face each other, twice, and a strip's root's edge), a fourth
+        // loses one edge and a covering square one. The air's chain runs once a call of the CPU's forces: a panel leaves the solved form in each of the first three runs, lowest first, and the fourth
+        // is steady. Each run's forces and blocks stand against the CPU's exact solve without the panels that have left (build 94's dead set). Then the solved form itself against the exact inverse
+        // without the three, home (the design's solved form, bit for bit), and a snapshot's way back (the same solved form as before home, bit for bit)
+        const nS = St.nS, N = Air.N, Lq = Air.L.sq, full = [], strips = [], P = E.slotF[0], cvs = Air.L.coverSq.find((q) => q >= 0);
+        for (let k = 0; k < N; k++) (St.sq[Lq[k] * 8 + 7] === 0xFFFFFFFF ? strips : full).push(k);
+        const pa = full[Math.floor(full.length * 0.6)], pb = full[Math.floor(full.length * 0.2)], pc = full[Math.floor(full.length * 0.4)], pr = strips[3], gone = [pa, pb, pr].sort((x, y) => x - y);
+        O.brk[nS + Lq[pa]] = 5; O.brk[nS + Lq[pb]] = 10; O.brk[nS + Lq[pc]] = 1; O.brk[nS + Lq[pr]] = 2; if (cvs !== undefined) O.brk[nS + cvs] = 1;
+        const ya = (9 * n + 4 + 3 * St.nS + 16) * 16, grab = async (name, off, size) => { const enc = dev.createCommandEncoder(), b = dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }); enc.copyBufferToBuffer(E.buf[name], off, b, 0, size); dev.queue.submit([enc.finish()]); return read(b); };
+        let order = true;
+        for (let t = 1; t <= 4; t++) {
+          upload(E, O); inputs(0, P); P[1] = 1; P[6] = -g; F.engine.writeInputs(E, 0, 1);
+          F.cpuAir.forces(A, O, [0, 0, 0]);
+          const enc = dev.createCommandEncoder(); F.engine.recordList(E, enc, 0, E.airList, 1, false); dev.queue.submit([enc.finish()]);
+          const gy = new Float32Array(await grab('yb', ya, n * 48)), ql = new Uint32Array(await grab('ael', 0, E.aelBytes)), hq = new Float32Array(await grab('adn', 160, 16));
+          for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { lp.fm = Math.max(lp.fm, Math.abs(A.f[i * 3 + c])); lp.df = Math.max(lp.df, Math.abs(gy[i * 12 + c] - A.f[i * 3 + c])); } for (let c = 0; c < 6; c++) { lp.cm = Math.max(lp.cm, Math.abs(A.c[i * 6 + c])); lp.dc = Math.max(lp.dc, Math.abs(gy[i * 12 + 3 + c] - A.c[i * 6 + c])); } }
+          const left = Math.min(t, 3); for (let k = 0; k < N; k++) { const want = gone.indexOf(k) >= 0 && gone.indexOf(k) < left ? gone.indexOf(k) + 1 : 0; if (ql[k] !== want) order = false; }
+          if (hq[0] !== (t <= 3 ? gone[t - 1] : -1) || hq[1] !== t || hq[2] !== 4 - t) lp.head = false; // the header: the panel that left in this run, its place in the order (the next place, in a run with none), and the panels that waited at its start
+          if (t === 1) lp.half = A.fillNow[pc]; // the fill of the panel with one loose edge
+        }
+        lp.order = order && A.out.join() === gone.join(); lp.gone = gone;
+        const gm = new Float32Array(await grab('amx', 0, N * N * 16)), k3 = gone.length, M3 = new Float64Array(k3 * k3), y3 = new Float64Array(k3), z3 = new Float64Array(k3); // the solved form against the exact inverse without the three: S - S_:D S_DD^-1 S_D:
+        for (let a = 0; a < k3; a++) for (let c = 0; c < k3; c++) M3[a * k3 + c] = A.inv[gone[a] * N + gone[c]];
+        const lu3 = F.lattice.luDecompose(M3, k3); let washSame = true;
+        for (let pI = 0; pI < N; pI++) {
+          for (let b = 0; b < k3; b++) y3[b] = A.inv[gone[b] * N + pI]; F.lattice.luSolve(lu3, y3, z3);
+          for (let i = 0; i < N; i++) { let e = A.inv[i * N + pI]; for (let a = 0; a < k3; a++) e -= A.inv[i * N + gone[a]] * z3[a]; if (gone.indexOf(i) >= 0 || gone.indexOf(pI) >= 0) e = 0; lp.sm = Math.max(lp.sm, Math.abs(e)); lp.ds = Math.max(lp.ds, Math.abs(gm[(i * N + pI) * 4 + 3] - e));
+            for (let c = 0; c < 3; c++) if (gm[(i * N + pI) * 4 + c] !== Air.mx[(i * N + pI) * 4 + c]) washSame = false; }
+        }
+        lp.wash = washSame;
+        const stB = dev.createBuffer({ size: sz0, usage: U.MAP_READ | U.COPY_DST }), e1 = dev.createCommandEncoder(); F.engine.copyState(E, e1, stB, 0); F.engine.recordList(E, e1, 0, [E.airHome], 1, false); dev.queue.submit([e1.finish()]); // the state, and then home's kernel
+        const stBytes = await read(stB), gh = new Float32Array(await grab('amx', 0, N * N * 16)), qh = new Uint32Array(await grab('ael', 0, E.aelBytes)); let homeSame = true;
+        for (let i = 0; i < N * N; i++) if (gh[i * 4 + 3] !== Air.inv[i]) homeSame = false; for (let k = 0; k < N; k++) if (qh[k] !== 0) homeSame = false;
+        lp.home = homeSame;
+        F.engine.restoreState(E, stBytes, 0); // a snapshot's way back: the design's solved form, and each panel leaves again in its order
+        const gb = new Float32Array(await grab('amx', 0, N * N * 16)), qb = new Uint32Array(await grab('ael', 0, E.aelBytes));
+        lp.back = cmp(gb.buffer, gm.buffer).n === 0 && gone.every((k, a) => qb[k] === a + 1);
+        lp.done = true;
+      }
+    } finally { freed(G, E); }
+    const chain = df < 1e-3 * fm && dc < 1e-3 * cm && dR < 1e-5 && dv < 1e-5 && dw < 1e-4;
+    const obj = dGs < 1e-4 && dGl < 1e-4 && dGj < 1e-4; // f32 sums a few thousand energies to about 1e-6 of their sum; a wrong share of the air in the objective changes it by a tenth or more
+    const lost = lp.done && lp.df < 1e-3 * lp.fm && lp.dc < 1e-3 * lp.cm && lp.ds < 1e-4 * lp.sm && lp.half === 0.5 && lp.head && lp.order && lp.wash && lp.home && lp.back;
+    const lostLine = 'lost paper: panels ' + lp.gone.join(', ') + ' with no paper left leave the solved form in that order, one a run of the air\'s chain' + (lp.order && lp.head ? '' : ' (WRONG)') + ', each joint\'s force within ' + (lp.df * 1e6).toFixed(3) + ' uN of the CPU\'s exact solve without them (' + (lp.df / Math.max(lp.fm, 1e-30)).toExponential(1) + ' of the largest), each damping block within ' + (lp.dc / Math.max(lp.cm, 1e-30)).toExponential(1) + ', the solved form within ' + (lp.ds / Math.max(lp.sm, 1e-30)).toExponential(1) + ' of the exact inverse without them' + (lp.wash ? '' : ' (the wash CHANGED)') + ', a panel with one loose edge at a fill of ' + lp.half + ' | home: the design\'s solved form again ' + (lp.home ? 'bit for bit' : 'WRONG') + ' | a snapshot\'s way back: the same solved form ' + (lp.back ? 'bit for bit' : 'WRONG') + (lost ? ' (right)' : ' (WRONG)');
+    ok = ok && chain && obj && twice && farMax <= Math.max(1, Math.floor(FEW * n)) && lost;
+    const forces = 'each joint\'s force within ' + (df * 1e6).toFixed(3) + ' uN (the largest ' + (fm * 1e3).toFixed(3) + ' mN, so ' + (df / fm).toExponential(1) + ' of it), each damping block within ' + (dc / cm).toExponential(1) + ' of the largest';
+    det.push('the air: ' + setLine + ' | the air\'s chain on the GPU against the CPU\'s, in ' + slots + ' slots: the body frame within ' + dR.toExponential(1) + ', its velocity within ' + dv.toExponential(1) + ' m/s, its spin within ' + dw.toExponential(1) + ' rad/s, ' + forces + ' (' + cm.toExponential(2) + ' N s/m)' + (chain ? '' : ' (WRONG)') + ' | in slot 1 the joints\' forces add up to ' + ft.map((v) => v.toFixed(4)).join(', ') + ' N, and the weight is ' + (St.mass * g).toFixed(4) + ' N | the slot\'s objective on the GPU against the CPU step\'s: within ' + dGs.toExponential(1) + ' of the slot\'s largest value at the start\'s points, within ' + dGl.toExponential(1) + ' of it along the first coarse correction, and within ' + dGj.toExponential(1) + ' with every flap jumped to 20 degrees' + (obj ? '' : ' (WRONG)') + ' | the flaps bend ' + FR.join(', ') + ' degrees a slot (the wing\'s left, its right, the tail, the fins) | each GPU slot with gravity and the air against the CPU step with the same forces, from the CPU step\'s state at the glide\'s start with a spin: ' + rows.join(' | ') + ' | ' + lostLine);
+    return { ok: ok, line: 'the air: ' + setLine + ' | ' + forces + ' | ' + slots + ' slots of a glide, the GPU against the CPU step: the farthest joint ' + (worst * 1e6).toFixed(3) + ' um, at most ' + farMax + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um (' + Math.max(1, Math.floor(FEW * n)) + ' may), its objective within ' + Math.max(dGs, dGl).toExponential(1) + ' of the CPU step\'s, the flaps bent in every slot (at 20 degrees the objective within ' + dGj.toExponential(1) + '), ' + paths + ' paths another way | GPU twice ' + (twice ? 'identical' : 'DIFFERENT') + ' | lost paper: ' + lp.gone.length + ' panels leave the solved form, one a run, each joint\'s force within ' + (lp.df * 1e6).toFixed(3) + ' uN of the exact solve without them, the solved form within ' + (lp.ds / Math.max(lp.sm, 1e-30)).toExponential(1) + ', home ' + (lp.home ? 'whole' : 'WRONG') + ', a snapshot\'s way back ' + (lp.back ? 'the same' : 'WRONG') + (ok ? ' (right)' : ' (WRONG)') };
+  }
+  async function growCheck(G, det, tag) { // build 156: the plane that starts small, on the GPU against the CPU step (spec 5.4 and 9.1). An engine of its own with home's image of the start plane. Build 157: for the page's plane as it is planted,
+    // so the accept test runs it on the game's plane whole (build 179; before: the big daddy) and, at its end, on its start plane (tag: that line's name)
+    // (proc/grown.js: particle/frame.wgsl's hom) and that plane's levels. Slot 1 is a cruise's set, as the keeper sends it: pre, pieH, airH and papS make the image, the air acts on the
+    // start plane's lattice, and each prop pulls (airJ). Its marks, pieces, gone joints and paper stand against the image, word for word, and its places against the CPU step's home and
+    // slot. Then slots from the CPU step's state: two of flight; one that builds a stick with its joint; one of flight with that joint, which has no cell in the levels and moves with the
+    // row that the levels hold for it (proc/levels.js's att; prolong0 skips the joints that are still gone); and one that builds a paper square if one is ready
+    const St = G.St, n = St.n, nS = St.nS, g = F.PHYS.g, h = 1 / F.TIME.rate, dev = G.gpu.dev, U = GPUBufferUsage, Air = G.Air, Gr = G.Gr, img = Gr.img, gl = Gr.fly.glide, pull = Gr.fly.pull0, PPc = F.cpuStep.PP, H2 = 3 * n, Gq = H2 + 16 + Math.ceil(n / 64) + n;
+    const E = await made(G, St, G.Lv, null, Air); F.engine.setHome(E, img); F.engine.setLevels(E, Gr.lv.val.Lv, Gr.lv.val.Pk); F.engine.load(E, St);
+    const O = F.cpuStep.make(St, G.Lv), A = F.cpuAir.make(St, Air.L); O.home = { img: img, Lv: Gr.lv.val.Lv };
+    const read = async (b) => { await b.mapAsync(GPUMapMode.READ); const r = b.getMappedRange().slice(0); b.destroy(); return r; }, mk = (size) => dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }), zero = new Float64Array(20);
+    const DIF = Math.fround(0.35), pon = St.props.filter((fr, t) => fr.some((j) => Gr.built[j]) && F.grown.pulls(St, t, Gr.built)).length; // build 167: the props' differential in every slot of this line (proc/grown.js's share: the rightmost prop that pulls takes 65% of the lever's pull), and the props that pull at the start
+    const inputs = (s, P) => { const Uu = E.slotU[s % L.slots]; P.fill(0); P[0] = h; P[1] = 1; P[6] = -g; P[19] = pull; P[40] = DIF; F.FLAP.words(zero, 11, P, 28); Uu[12] = n; Uu[13] = E.m; Uu[14] = s; Uu[15] = s % L.sumSlots; };
+    const slot = async (s, more) => { // one GPU slot, and its places, marks, pieces, the solve's choices and the paper
+      const P = E.slotF[s % L.slots]; inputs(s, P); if (more) more(P); F.engine.writeInputs(E, s, 1);
+      const enc = dev.createCommandEncoder(), bp = mk(n * 32), bm = mk(E.m * 4), bq = mk(E.pcsBytes), bc = mk(256), ba = mk(E.papBytes);
+      F.engine.recordSteps(E, enc, s, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); enc.copyBufferToBuffer(E.buf.pap, 0, ba, 0, E.papBytes); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+      return { p: new Float32Array(await read(bp)), m: new Uint32Array(await read(bm)), q: new Uint32Array(await read(bq)), c: new Float32Array(await read(bc)), a: new Float32Array(await read(ba)), g: new Float32Array(await read(bg)) };
+    };
+    const R = { worst: 0, far: 0, bad: 0, mdiff: 0, ldiff: 0, gdiff: 0, kdiff: 0, paths: 0, al: [], rows: [], who: [], mrel: 0, mwho: -1 }; // mrel (build 170): each joint's mass on the GPU (1 / its place's w, masJ) against the CPU step's, the largest part of it // who (build 166): the first joints that ended past NEAR, for the line
+    const against = (X, tag) => { // a GPU slot against the CPU step's state after the same slot
+      let far = 0, w = 0, md = 0, ld = 0, gd = 0, kd = 0;
+      for (let i = 0; i < n; i++) { let d = 0; for (let c = 0; c < 3; c++) { const v = place(X.p, i, c); if (!Number.isFinite(v)) R.bad++; d = Math.max(d, Math.abs(v - O.x[i * 3 + c])); } w = Math.max(w, d); if (d >= NEAR) { far++; if (R.who.indexOf(i) < 0 && R.who.length < 8) R.who.push(i); } if (X.q[i] !== O.pc.lab[i]) ld++; if ((X.q[Gq + i] !== 0) !== (O.gone[i] === 1)) gd++; }
+      for (let k = 0; k < E.m; k++) if (!sameMark(St.nS, k, X.m[k], O.brk[k])) md++;
+      for (let i = 0; i < n; i++) if (!O.gone[i]) { const r = Math.abs(1 / X.p[i * 8 + 3] - O.m[i]) / O.m[i]; if (r > R.mrel) { R.mrel = r; R.mwho = i; } } // build 170: the masses of the joints in the step
+      for (let q = 0; q < St.nQ; q++) if (X.a[q * PPc + 3] !== O.pap[q * PPc + 3]) kd++;
+      if (w > R.worst) { R.wtag = tag; R.wd = []; for (let i = 0; i < n; i++) { let d = 0; for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(place(X.p, i, c) - O.x[i * 3 + c])); if (d >= 1e-6) R.wd.push([i, d, place(X.p, i, 0) - O.x[i * 3], place(X.p, i, 1) - O.x[i * 3 + 1], place(X.p, i, 2) - O.x[i * 3 + 2]]); } } // (build 166: the joints of the worst slot that differ by a micrometer or more, for a study)
+      R.worst = Math.max(R.worst, w); R.far = Math.max(R.far, far); R.mdiff += md; R.ldiff += ld; R.gdiff += gd; R.kdiff += kd; R.rows.push(tag + ' ' + (w * 1e6).toFixed(3) + ' um' + (far ? ' (' + far + ' past)' : ''));
+    };
+    const cpu = (X, inp) => { // the CPU step's slot with the air and the pull, on the GPU's own choices where it took another way. Build 158: a part's change (a join or a take) comes
+      // first, as on the GPU, where the grw kernels run before the air's chain: the air then acts on the plane as the change left it (a square that came off holds no flow in its own slot)
+      let took, joined; if (inp && inp.take !== undefined) took = F.cpuStep.takePart(O, inp.take); else if (inp && inp.build !== undefined) joined = F.cpuStep.buildPart(O, inp.build, inp.flap); // (build 168: with the slot's flaps, for a flap spar's join)
+      F.cpuAir.forces(A, O, [0, 0, 0], pull, DIF); const base = { acc: [0, 0, -g], air: A, flap: inp && inp.flap ? inp.flap : null }, snap = saveO(O), sp = { gone: O.gone.slice(), lab: O.pc.lab.slice(), main: O.pc.main, count: O.pc.count, cnt: O.pc.cnt.slice(), run: O.pc.run, gen: O.pc.gen, sa: O.pc.sa.slice(), sb: O.pc.sb.slice(), pap: O.pap.slice() };
+      let tr = F.cpuStep.step(O, base); const pg = pathOf(X.c, X.g);
+      if (!samePath(pg, tr)) { R.paths++; loadO(O, snap); O.gone.set(sp.gone); O.pc.lab.set(sp.lab); O.pc.main = sp.main; O.pc.count = sp.count; O.pc.cnt = sp.cnt; O.pc.run = sp.run; O.pc.gen = sp.gen; O.pc.sa.set(sp.sa); O.pc.sb.set(sp.sb); O.pap.set(sp.pap); tr = F.cpuStep.step(O, Object.assign({}, base, { path: pg })); }
+      R.al.push(tr.al.join('/')); tr.took = took; tr.joined = joined; return tr;
+    };
+    // slot 1: the set, on the GPU by its own home kernels
+    const X1 = await slot(1, (P) => { P[8] = gl.v[0]; P[9] = gl.v[1]; P[10] = gl.v[2]; P[11] = 4; P[20] = gl.q[0]; P[21] = gl.q[1]; P[22] = gl.q[2]; P[23] = gl.q[3]; P[24] = gl.c[0]; P[25] = gl.c[1]; P[26] = gl.c[2]; });
+    let im = 0, il = 0, ig = 0, ik = 0; for (let k = 0; k < E.m; k++) if (!sameMark(St.nS, k, X1.m[k], img.mrk[k])) im++; for (let i = 0; i < n; i++) { if (X1.q[i] !== img.lab[i]) il++; if (X1.q[Gq + i] !== img.gone[i]) ig++; } for (let q = 0; q < St.nQ; q++) if ((X1.a[q * PPc + 3] === 11) !== (img.mrk[nS + q] === 255)) ik++;
+    const head = X1.q[H2] === img.main && X1.q[H2 + 6] === img.count && X1.q[H2 + 7] === 0 && X1.q[H2 + 1] === 0, okImg = im === 0 && il === 0 && ig === 0 && ik === 0 && head;
+    F.cpuStep.home(O, gl); F.cpuAir.home(A, img.La); cpu(X1); against(X1, 'the set');
+    const here = (j) => !O.gone[j] && O.pc.lab[j] === O.pc.main;
+    for (let s = 2; s <= 3; s++) { upload(E, O); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O.pap)); const X = await slot(s); cpu(X); against(X, 'flight'); }
+    let pj = -1; for (let k = 0; k < nS && pj < 0; k++) if ((O.brk[k] & 64) && ((here(St.lnk[k * 4]) && O.gone[St.lnk[k * 4 + 1]]) || (here(St.lnk[k * 4 + 1]) && O.gone[St.lnk[k * 4]]))) pj = k; // the first stick that brings a joint
+    let joined = -2, came = -1, gone0 = O.gone.reduce((c, v) => c + v, 0);
+    if (pj >= 0) { came = O.gone[St.lnk[pj * 4]] ? St.lnk[pj * 4] : St.lnk[pj * 4 + 1]; upload(E, O); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O.pap)); const X = await slot(4, (P) => { P[7] = pj + 1; }); const tr = cpu(X, { build: pj }); joined = tr.joined; against(X, 'a stick with its joint'); }
+    { upload(E, O); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O.pap)); const X = await slot(5); cpu(X); against(X, 'flight with the new joint'); }
+    const alNew = R.al[R.al.length - 1];
+    let pq = -1; for (let q = 0; q < St.nQ && pq < 0; q++) { if (O.brk[nS + q] === 0) continue; let ok = true; for (let e = 0; e < 4 && ok; e++) { const k = St.sq[q * 8 + 4 + e]; ok = here(St.sq[q * 8 + e]) && (k === 0xFFFFFFFF || (O.brk[k] & 100) === 0); } if (ok) pq = q; }
+    if (pq >= 0) { upload(E, O); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O.pap)); const X = await slot(6, (P) => { P[7] = nS + pq + 1; }); cpu(X, { build: nS + pq }); against(X, 'a paper square'); }
+    const back = gone0 - O.gone.reduce((c, v) => c + v, 0), okJoin = pj >= 0 && joined === 1 && back === 1 && !O.gone[came] && O.brk[pj] === 0; // the join's outcome, before the takes below change it
+    // build 158: a part comes off (grwS and grwB against test/cpu_step.js's takePart, and pieG against its searchStep). A stick under paper stays. A paper square of the plane comes off. The
+    // stick that came with its joint comes off again. Its joint has no stick then: it goes when the pieces' search ends, in one of the three slots of flight after the take
+    const NONE = 0xFFFFFFFF, tk = { sq: -1, held: -2, off: -2, went: -2, lay: false };
+    for (let q = 0; q < St.nQ && tk.sq < 0; q++) { if (O.brk[nS + q] !== 0) continue; let ok = true; for (let e = 0; e < 4 && ok; e++) ok = here(St.sq[q * 8 + e]) && St.sq[q * 8 + 4 + e] !== NONE && St.sq[q * 8 + 4 + e] !== pj; if (ok) tk.sq = q; } // a whole square of the plane on four sticks
+    const up = () => { upload(E, O); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O.pap)); };
+    if (tk.sq >= 0) {
+      const ks = St.sq[tk.sq * 8 + 4]; up(); let X = await slot(7, (P) => { P[27] = ks + 1; }), tr = cpu(X, { take: ks }); tk.held = tr.took; tk.heldMark = O.brk[ks]; against(X, 'a stick under paper');
+      up(); X = await slot(8, (P) => { P[27] = nS + tk.sq + 1; }); tr = cpu(X, { take: nS + tk.sq }); tk.off = tr.took; against(X, 'a square that comes off');
+    }
+    if (pj >= 0) {
+      if (pq >= 0) for (let e = 0; e < 4; e++) if (St.sq[pq * 8 + 4 + e] === pj) tk.lay = true; // the square of slot 6 lies on that stick, so it stays
+      up(); const X = await slot(9, (P) => { P[27] = pj + 1; }), tr = cpu(X, { take: pj }); tk.went = tr.took; against(X, 'a stick that comes off');
+    }
+    const SEARCH = 8; let sn = 10; // build 169: the flights after a take run until its joint goes, 3 at the least and SEARCH at the most. The pieces' search ends a slot later on a bigger frame (build 168's game's plane took 3 slots, build 169's with its seats 4)
+    tk.at = 0; for (let i = 1; i <= SEARCH; i++) { up(); const X = await slot(sn++); cpu(X); against(X, 'flight after it'); if (!tk.at && pj >= 0 && O.gone[came] === 1) tk.at = i; if (i >= 3 && (tk.at || pj < 0)) break; } // tk.at: the slots after the take in which the joint went
+    // build 168: a fin's spar comes back with its tip while the fins stand at 1 degree (particle/frame.wgsl's flapJoin in grwA against test/cpu_step.js's). Its strip's paper comes off, then
+    // the spar, and its tip goes with it when the search ends. The join brings the spar back along its root's rest as the slot's fins turn it, and its tip turns with it. A step from flat to
+    // 1 degree bends no glued end of the other spars past its break, so the slot's marks stand as they were
+    const fj = { k: -1, came: -1, joined: -2, mark: -1, sq: -1, at: 0 };
+    for (let k = 0; k < nS && fj.k < 0; k++) { const f = St.flapOf[k]; if (f >= 0 && St.flap.g[f] === 3 && O.brk[k] === 0 && here(St.lnk[k * 4]) && here(St.lnk[k * 4 + 1])) fj.k = k; }
+    if (fj.k >= 0) {
+      fj.came = St.lnk[fj.k * 4 + 1 - St.flap.end[St.flapOf[fj.k]]]; for (let q = 0; q < St.nQ && fj.sq < 0; q++) for (let e = 0; e < 4; e++) if (St.sq[q * 8 + 4 + e] === fj.k) fj.sq = q;
+      if (fj.sq >= 0 && O.brk[nS + fj.sq] === 0) { up(); const X = await slot(sn++, (P) => { P[27] = nS + fj.sq + 1; }); cpu(X, { take: nS + fj.sq }); against(X, 'a fin strip\'s paper that comes off'); }
+      up(); let X = await slot(sn++, (P) => { P[27] = fj.k + 1; }); cpu(X, { take: fj.k }); against(X, 'its spar that comes off');
+      for (let i = 1; i <= SEARCH; i++) { up(); X = await slot(sn++); cpu(X); against(X, 'flight after it'); if (!fj.at && O.gone[fj.came] === 1) fj.at = i; if (i >= 3 && fj.at) break; }
+      const fa = [0, 0, 0, F.D2R];
+      if (O.gone[fj.came] === 1) { up(); X = await slot(sn++, (P) => { F.FLAP.words(fa, 0, P, 28); P[7] = fj.k + 1; }); const tr = cpu(X, { build: fj.k, flap: fa }); fj.joined = tr.joined; fj.mark = O.brk[fj.k]; against(X, 'the spar with its tip, the fins at 1 degree'); }
+    }
+    const okFlap = fj.k < 0 || (fj.joined === 1 && fj.mark === 0 && O.gone[fj.came] === 0);
+    const okTake = (tk.sq < 0 || (tk.held === -1 && tk.heldMark === 0 && tk.off === 0 && O.brk[nS + tk.sq] === 255 && O.pap[tk.sq * PPc + 3] === 11)) && (pj < 0 || (tk.lay ? tk.went === -1 : tk.went === 0 && O.gone[came] === 1 && (O.brk[pj] & 64) !== 0 && O.pc.main !== came));
+    freed(G, E);
+    const okMass = R.mrel < 1e-5, okNear = R.far <= Math.max(1, Math.floor(FEW * n)) && R.bad === 0, okSame = R.mdiff === 0 && R.ldiff === 0 && R.gdiff === 0 && R.kdiff === 0, okCoarse = alNew !== undefined && alNew.split('/').some((v) => +v > 0), W = (ok) => (ok ? '' : ' (WRONG)');
+    const line = (tag || 'the growth (build 156)') + ': the start plane, ' + img.joints + ' of ' + n + ' joints and ' + (img.M * 1000).toFixed(1) + ' of ' + (St.mass * 1000).toFixed(1) + ' g, set at its trim (' + Math.hypot(gl.v[0], gl.v[1], gl.v[2]).toFixed(2) + ' m/s) with ' + (pull * 1000).toFixed(1) + ' mN of the lever\'s pull, on ' + pon + (pon === 1 ? ' prop' : ' props') + ' with the props\' differential at ' + DIF.toFixed(2) + ' (build 167: each prop\'s share) | after the set the GPU holds home\'s image: ' + im + ' marks, ' + il + ' pieces, ' + ig + ' gone joints and ' + ik + ' squares\' paper differ, its header ' + (head ? 'fits' : 'differs') + W(okImg)
+      + ' | each slot against the CPU step: ' + R.rows.join(', ') + '; each joint\'s mass within ' + R.mrel.toExponential(1) + ' of the CPU step\'s (build 170: the mass of its built parts' + (okMass ? '' : ', the farthest joint ' + R.mwho) + ')' + W(okMass) + '; at most ' + R.far + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um' + W(okNear) + (okNear ? '' : ' (among them ' + R.who.map((j) => 'joint ' + j + ' at ' + [0, 1, 2].map((c) => (St.pos[j * 4 + c] * 1000).toFixed(0)).join(',') + ' mm' + (O.gone[j] ? ' gone' : '')).join(', ') + ')') + ', and ' + R.mdiff + ' marks, ' + R.ldiff + ' pieces, ' + R.gdiff + ' gone joints and ' + R.kdiff + ' squares\' kinds differ' + W(okSame) + ' (' + R.paths + ' paths another way)'
+      + ' | the join: ' + (pj >= 0 ? 'stick ' + pj + ' brought joint ' + came + (okJoin ? '' : ' (joined ' + joined + ', ' + back + ' back)') : 'no stick to build') + W(okJoin) + ', and in the slot after it the coarse correction took the lengths ' + alNew + W(okCoarse) + (pq >= 0 ? ' | a paper square: ' + pq : ' | no paper square was ready') + ' | the coarse lengths in every slot: ' + R.al.join(', ');
+    const line2 = line + ' | a part comes off (build 158): ' + (tk.sq >= 0 ? 'a stick under square ' + tk.sq + '\'s paper ' + (tk.held === -1 && tk.heldMark === 0 ? 'stays' : 'does not stay as the rule says') + ', and the square ' + (tk.off === 0 && O.brk[nS + tk.sq] === 255 ? 'comes off' : 'does not come off') : 'no whole square on the plane') + (pj >= 0 ? '; stick ' + pj + (tk.lay ? ' stays under the new square' : tk.went === 0 && O.gone[came] === 1 ? ' comes off, and joint ' + came + ' goes ' + tk.at + ' slots later, when the search ends (the plane is joint ' + O.pc.main + '\'s piece then)' : ' and joint ' + came + ' do not go as the rule says (' + tk.went + ', ' + O.gone[came] + ')') : '') + W(okTake);
+    const line3 = line2 + ' | a flap spar\'s join (build 168): ' + (fj.k < 0 ? 'no fin spar on the plane' : 'the fin\'s spar ' + fj.k + ' came off with joint ' + fj.came + (fj.at ? ' (gone ' + fj.at + ' slots later)' : ' (WRONG: its joint did not go)') + ', and came back with it while the fins stood at 1 degree: ' + (okFlap ? 'joined, no mark' : 'joined ' + fj.joined + ', mark ' + fj.mark)) + W(okFlap);
+    det.push(line3);
+    return { ok: okImg && okMass && okNear && okSame && okJoin && okCoarse && okTake && okFlap, line: line3, worst: { tag: R.wtag, joints: R.wd || [] } };
+  }
+  async function pieceCheck(G, det) { // the pieces on the GPU (build 137; spec 5.4) against the CPU's (test/cpu_step.js's pieces, test/cpu_air.js's forces). From the air check's start (the glide's pose
+    // with a spin), every stick that crosses one of two chordwise planes snaps: the left wing at 60% of its half span and the right wing at 85%, so the parts that leave do not weigh the same.
+    // The summary and the pieces' kernels then run as in every step until the search ends: the labels, the plane, the count and each piece's mass stand against the CPU's, and the search
+    // takes the steps that the CPU's search by rounds says. Then the air's chain runs once a call of the CPU's forces. A panel that is not the plane's leaves the solved form in each run, lowest
+    // first (a panel with any joint off the plane: the parts' own, and the cut ranks'). The first run and the steady run stand against the CPU's: the body frame from the plane's own
+    // joints, its motion, and each joint's force and block (the parts' squares fly as flat plates). The summary holds the plane's mass, balance point and velocity. Home makes one piece again, and a snapshot's way back keeps the pieces and gives the same forces
+    const St = G.St, n = St.n, nS = St.nS, g = F.PHYS.g, h = 1 / F.TIME.rate, dev = G.gpu.dev, U = GPUBufferUsage, Air = G.Air, N = Air.N, gl = G.Wn.glide, A = F.cpuAir.make(St, Air.L), O = F.cpuStep.make(St, G.Lv), spin = [0.2, 0.15, -0.25], q = gl.q, Rm = new Float64Array(9);
+    const E = await made(G, St, G.Lv, null, Air); F.cpuStep.qToM(q, 0, Rm, 0);
+    for (let i = 0; i < n; i++) {
+      const b = [St.pos[i * 4], St.pos[i * 4 + 1], St.pos[i * 4 + 2]], r = [Rm[0] * b[0] + Rm[1] * b[1] + Rm[2] * b[2], Rm[3] * b[0] + Rm[4] * b[1] + Rm[5] * b[2], Rm[6] * b[0] + Rm[7] * b[1] + Rm[8] * b[2]];
+      const w = [spin[1] * r[2] - spin[2] * r[1], spin[2] * r[0] - spin[0] * r[2], spin[0] * r[1] - spin[1] * r[0]];
+      for (let c = 0; c < 3; c++) { O.x[i * 3 + c] = gl.c[c] + r[c]; O.v[i * 3 + c] = gl.v[c] + w[c]; } for (let c = 0; c < 4; c++) O.q[i * 4 + c] = q[c];
+    }
+    setHistory(O); F.engine.load(E, St);
+    const read = async (b) => { await b.mapAsync(GPUMapMode.READ); const r = b.getMappedRange().slice(0); b.destroy(); return r; }, inputs = (s, P) => { const Uu = E.slotU[s % L.slots]; P.fill(0); P[0] = h; Uu[12] = n; Uu[13] = E.m; Uu[14] = s; Uu[15] = s % L.sumSlots; };
+    const grab = async (name, off, size) => { const enc = dev.createCommandEncoder(), b = dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }); enc.copyBufferToBuffer(E.buf[name], off, b, 0, size); dev.queue.submit([enc.finish()]); return read(b); };
+    const xs = Array.from(new Set(Array.from({ length: n }, (_, i) => Math.round(St.pos[i * 4] * 1e6)))).sort((a, b) => a - b).map((v) => v * 1e-6), between = (t) => { let i = 0; while (i + 2 < xs.length && xs[i + 1] <= t) i++; return 0.5 * (xs[i] + xs[i + 1]); }; // a plane between two of the joints' stations along the span, so it passes through no joint
+    const xL = between(0.6 * xs[0]), xR = between(0.85 * xs[xs.length - 1]); let cut = 0;
+    for (let k = 0; k < nS; k++) { const a = St.pos[St.lnk[k * 4] * 4], b = St.pos[St.lnk[k * 4 + 1] * 4]; if ((a - xL) * (b - xL) < 0 || (a - xR) * (b - xR) < 0) { O.brk[k] |= 4; cut++; } }
+    const pc = F.cpuStep.pieces(St, O.brk, O.m), ya = (9 * n + 4 + 3 * nS + 16) * 16, H = 3 * n, MW = H + 16 + Math.ceil(n / 64); let want = 0; // pc: the pieces by joined sets. The CPU step's own search (searchStep) runs below, after the GPU's
+    const r = { steps: 0, lab: false, main: -1, count: -1, dm: 0, K: 0, off: 0, order: false, head: false, sumM: 0, sumC: 0, sumV: 0, moved: 0, home: false, back: false, same: false, done: false, cpu: false }, runs = [];
+    const own = { done: false, worst: 0, far: 0, paths: 0, steps: 12, dv: 0, dl: 0, rows: [] }; // build 138: each piece as its own body
+    const lev = { done: false, worst: 0, far: 0, paths: 0, stale: [], fresh: [], sizes: '', ms: 0, tops: 0, steps: 12, zg: 0, zf: 0, zs: 0 }; // build 140: each body's own levels
+    const lvp = { done: false, r: -1, joints: 0, worst: 0, far: 0, paths: 0, gdiff: 0, mdiff: 0, kdiff: 0, gone: 0, marked: 0, want: 0, k11: 0, sq: 0, gen: [], vPart: 0, pic: null, moveG: 0, moveC: 0, vG: 0, dz: 0, dzC: 0, bad: 0 }; // build 152: a part's leave
+    const grow = { done: false, grew: 0, over: '', pieces: 0, sizes: '', worst: 0, far: 0, paths: 0, bad: 0 }; // build 144: levels that outgrow the engine's room
+    const latt = { done: false, ms: 0, groups: 0, m: 0, run: null, run6: null, frames: 0, dR: 0, dv: 0, dw: 0, back: false, home: false, lift: 0, lift6: 0, plates: 0 }; // build 145: each body on its own lattice (build 146: with the flow between them)
+    const flp = { done: false, bands: -1, md: 0, peeled: 0, flaps: 0, folds: 0, kd: 0, dd: 0, dv: 0, da: 0, bad: 0, moved: 0, top: 0, path: 0, pdiff: -1, cd: 0, ctol: 0, nd: 0, ntol: 0, shown: 0, pflaps: 0, pfolds: 0, back: -1, went: 0, added: 0, count: -1, ccount: -1, loose: 0, ld: 0, lv: 0, lw: 0, far: 0, spin: 0, ploose: 0, fromFlap: 0, swing: 0 }; // build 148: the paper's flaps; build 149: the loose squares
+    const cutp = { done: false, x0: 0, x1: 0, cut: 0, want: 0, mdiff: 0, worst: 0, far: 0, paths: 0, run: false, gEnd: -1, cEnd: -1, same: false, count: 0, main: -1, M: 0, more: -1, gen: -1, cgen: -1, sgen: -1,
+      x2: 0, end2: -1, cend2: -1, same2: false, count2: 0, M2: 0, top2: 0, left2: false, gen2: -1 }; // build 141: the double tap's cut (build 142: the pieces' generation, build 143: the plane after a second cut)
+    try {
+      upload(E, O);
+      let pg = null;
+      for (let t = 1; t <= 12; t++) { // the steps of the search: the summary of the state as it stands, then the pieces' kernels, as recordSteps runs them
+        inputs(t, E.slotF[t % L.slots]); F.engine.writeInputs(E, t, 1);
+        const enc = dev.createCommandEncoder(); F.engine.recordList(E, enc, t, E.sumList.concat(E.pieList), 1, false); dev.queue.submit([enc.finish()]);
+        pg = new Uint32Array(await grab('pcs', 0, E.pcsBytes)); r.steps = t;
+        if (pg[H + 1] === 0) break;
+      }
+      want = F.cpuStep.settle(O); r.cpu = O.pc.main === pc.main && O.pc.count === pc.count && pc.lab.every((v, i) => v === O.pc.lab[i]); // the CPU step's search by steps: its steps, and the same pieces as the joined sets
+      { let same = pg[H + 1] === 0; const mg = new Float32Array(pg.buffer); for (let i = 0; i < n; i++) { if (pg[i] !== pc.lab[i]) same = false; if (pc.lab[i] === i) r.dm = Math.max(r.dm, Math.abs(mg[MW + i] - pc.mass[i]) / pc.mass[i]); } r.lab = same; r.main = pg[H]; r.count = pg[H + 6]; }
+      { // the summary after the search: the plane's own mass, balance point and velocity
+        const t = r.steps + 1; inputs(t, E.slotF[t % L.slots]); F.engine.writeInputs(E, t, 1);
+        const enc = dev.createCommandEncoder(); F.engine.recordList(E, enc, t, E.sumList, 1, false); dev.queue.submit([enc.finish()]);
+        const gs = new Float32Array(await grab('sum', (t % L.sumSlots) * L.sum * 4, L.sum * 4)); let M = 0, Mw = 0; const cm = [0, 0, 0], vm = [0, 0, 0], cw = [0, 0, 0];
+        for (let i = 0; i < n; i++) { const on = pc.lab[i] === pc.main, m = O.m[i]; Mw += m; if (on) M += m; for (let c = 0; c < 3; c++) { cw[c] += m * O.x[i * 3 + c]; if (on) { cm[c] += m * O.x[i * 3 + c]; vm[c] += m * O.v[i * 3 + c]; } } }
+        r.sumM = Math.abs(gs[0] - M) / M; for (let c = 0; c < 3; c++) { r.sumC = Math.max(r.sumC, Math.abs(gs[1 + c] - cm[c] / M)); r.sumV = Math.max(r.sumV, Math.abs(gs[4 + c] - vm[c] / M)); }
+        r.moved = Math.hypot(cm[0] / M - cw[0] / Mw, cm[1] / M - cw[1] / Mw, cm[2] / M - cw[2] / Mw); r.M = M; r.Mw = Mw;
+      }
+      const P = E.slotF[0]; inputs(0, P); P[1] = 1; P[6] = -g; F.engine.writeInputs(E, 0, 1);
+      const refs = []; let tot = 0; // the CPU's calls: a panel leaves in each, until a call where none does (the steady one)
+      for (;;) { const before = A.out.length; F.cpuAir.forces(A, O, [0, 0, 0]); tot++; if (tot === 1 || A.out.length === before) refs.push({ f: A.f.slice(), c: A.c.slice(), R: A.R.slice(), vcm: A.vcm.slice(), om: A.om.slice(), vb: A.vb.slice(), left: A.out.length === before ? -1 : A.out[A.out.length - 1], place: A.out.length === before ? A.out.length + 1 : A.out.length, wait: tot === 1 ? -1 : 0 }); if (A.out.length === before || tot > N + 1) break; }
+      r.K = A.out.length; for (let k = 0; k < N; k++) r.off += A.off[k]; refs[0].wait = r.K;
+      const chain = (reps) => { const enc = dev.createCommandEncoder(); F.engine.recordList(E, enc, 0, E.airList, reps, false); dev.queue.submit([enc.finish()]); };
+      const look = async (ref) => { // a run's body frame, its motion and each joint's force and block against the CPU's call
+        const gy = new Float32Array(await grab('yb', ya, n * 48)), ga = new Float32Array(await grab('adn', 0, 176)), o = { fm: 0, df: 0, cm: 0, dc: 0, dR: 0, dv: 0, dw: 0, db: 0, head: false, gy: gy };
+        for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { o.fm = Math.max(o.fm, Math.abs(ref.f[i * 3 + c])); o.df = Math.max(o.df, Math.abs(gy[i * 12 + c] - ref.f[i * 3 + c])); } for (let c = 0; c < 6; c++) { o.cm = Math.max(o.cm, Math.abs(ref.c[i * 6 + c])); o.dc = Math.max(o.dc, Math.abs(gy[i * 12 + 3 + c] - ref.c[i * 6 + c])); } }
+        for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) o.dR = Math.max(o.dR, Math.abs(ga[c * 4 + a] - ref.R[a * 3 + c]));
+        for (let c = 0; c < 3; c++) { o.dv = Math.max(o.dv, Math.abs(ga[16 + c] - ref.vcm[c])); o.dw = Math.max(o.dw, Math.abs(ga[20 + c] - ref.om[c])); o.db = Math.max(o.db, Math.abs(ga[24 + c] - ref.vb[c])); }
+        o.head = ga[40] === ref.left && ga[41] === ref.place && ga[42] === ref.wait; return o;
+      };
+      if (r.K >= 1 && refs.length === 2) {
+        chain(1); runs.push(await look(refs[0]));
+        if (tot > 2) chain(tot - 2);
+        chain(1); runs.push(await look(refs[1]));
+        const ql = new Uint32Array(await grab('ael', 0, E.aelBytes)); let order = true; for (let k = 0; k < N; k++) if (ql[k] !== A.out.indexOf(k) + 1) order = false;
+        r.order = order; r.head = runs[0].head && runs[1].head;
+        const sz = F.engine.stateSize(E), stB = dev.createBuffer({ size: sz, usage: U.MAP_READ | U.COPY_DST }), e1 = dev.createCommandEncoder(); F.engine.copyState(E, e1, stB, 0); F.engine.recordList(E, e1, 0, [E.airHome, E.pieHome], 1, false); dev.queue.submit([e1.finish()]); // the state, and then home's kernels
+        const stBytes = await read(stB), ph = new Uint32Array(await grab('pcs', 0, E.pcsBytes)), qh = new Uint32Array(await grab('ael', 0, E.aelBytes)); let whole = true;
+        for (let i = 0; i < n; i++) if (ph[i] !== 0) whole = false; for (let i = 0; i < 16; i++) if (ph[H + i] !== 0) whole = false; for (let k = 0; k < N; k++) if (qh[k] !== 0) whole = false;
+        r.home = whole;
+        F.engine.restoreState(E, stBytes, 0); // a snapshot's way back: the pieces as they were, and the solved form without the panels that left
+        const pb = await grab('pcs', 0, E.pcsBytes); r.back = cmp(pb, pg.buffer).n === 0;
+        chain(1); const gb = await grab('yb', ya, n * 48); r.same = cmp(gb, runs[1].gy.buffer).n === 0;
+        r.done = true;
+        { // Build 145 (Tony's call C at build 144): each body on its own lattice. The lattice that these pieces make (proc/air.js's blocks, from the marks and the pieces as they stand) acts: on the
+          // GPU its block form, its groups and its order (particle/engine.js's setLattice), on the CPU its groups and its order (cpu_air.js's act). One run of the chain against one call of the
+          // CPU's forces: the plane's frame, each other body's own frame (airM), and each joint's force and block. Then a snapshot's way back from the act's block form gives the same forces bit
+          // for bit, and home makes one group again
+          const rec = { step: 0, gen: 1, main: pc.main, count: pc.count, mrk: Uint32Array.from(O.brk), lab: Uint32Array.from(pc.lab) }, t0 = performance.now(), gl = F.air.blocks(Air, St, rec); let rr; do rr = gl.next(); while (!rr.done);
+          const La = rr.value; latt.ms = performance.now() - t0; latt.groups = La.groups; latt.m = La.m;
+          let plates = 0; for (let i = 0; i < n; i++) if (pc.lab[i] !== pc.main) plates += refs[1].f[i * 3 + 2]; latt.plates = plates; // the parts' joints' upward force as flat plates (the steady run of the design's lattice)
+          F.engine.setLattice(E, La); F.cpuAir.act(A, La);
+          const sz0 = F.engine.stateSize(E), st0 = dev.createBuffer({ size: sz0, usage: U.MAP_READ | U.COPY_DST }), e0 = dev.createCommandEncoder(); F.engine.copyState(E, e0, st0, 0); dev.queue.submit([e0.finish()]); const stBytes0 = await read(st0); // the state before the lattice's first run (build 146: it holds the circulations of the run before)
+          const refOf = () => ({ f: A.f.slice(), c: A.c.slice(), R: A.R.slice(), vcm: A.vcm.slice(), om: A.om.slice(), vb: A.vb.slice(), left: -1, place: La.m + 1, wait: 0 }), up = (f) => { let t = 0; for (let i = 0; i < n; i++) if (pc.lab[i] !== pc.main) t += f[i * 3 + 2]; return t; };
+          F.cpuAir.forces(A, O, [0, 0, 0]); const ref = refOf(); latt.lift = up(ref.f);
+          chain(1); latt.run = await look(ref);
+          for (let t = 0; t < 5; t++) { F.cpuAir.forces(A, O, [0, 0, 0]); chain(1); } // build 146: the flow between the bodies, one round a run, five runs more
+          const ref6 = refOf(); latt.lift6 = up(ref6.f); latt.run6 = await look(ref6);
+          { // build 146: the air's chain's GPU time with these bodies, and its three new kernels' (each run 8 times in one pass, as the profile times a family)
+            const qs = G.gpu.ts ? dev.createQuerySet({ type: 'timestamp', count: 2 }) : null, rb = dev.createBuffer({ size: 16, usage: U.QUERY_RESOLVE | U.COPY_SRC }), mb = dev.createBuffer({ size: 16, usage: U.MAP_READ | U.COPY_DST });
+            const T = qs ? { both: { timestampWrites: { querySet: qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } } } : null;
+            const time = async (lst) => { const enc = dev.createCommandEncoder(); F.engine.recordList(E, enc, 0, lst, 8, false, T); if (qs) { enc.resolveQuerySet(qs, 0, 2, rb, 0); enc.copyBufferToBuffer(rb, 0, mb, 0, 16); }
+              const t0 = performance.now(); dev.queue.submit([enc.finish()]); if (!qs) { await dev.queue.onSubmittedWorkDone(); return (performance.now() - t0) / 8; }
+              await mb.mapAsync(GPUMapMode.READ); const v = new BigUint64Array(mb.getMappedRange().slice(0)); mb.unmap(); return Number(v[1] - v[0]) / 1e6 / 8; };
+            latt.t = { chain: await time(E.airList), ts: !!qs };
+            latt.t.each = []; for (const k of Array.from(new Set(E.airList.map((d) => d.k)))) latt.t.each.push(k + ' ' + (await time(E.airList.filter((d) => d.k === k))).toFixed(2)); // build 147: each of its kernels alone, and the chain once more after them:
+            latt.t.again = await time(E.airList); // on the phone at build 146 the chain took 3.5 to 3.8 ms with three bodies, and its three new kernels 0.56 ms of that
+            rb.destroy(); mb.destroy(); if (qs) qs.destroy();
+          }
+          const labs = Array.from(La.agr.subarray(N + 2, N + 2 + La.agr[N + 1])), base = 11 + 8 * N; latt.frames = labs.length;
+          for (const rl of labs) { // each other body's own frame at its least joint, against the CPU's frame of the same body
+            const gf = new Float32Array(await grab('adn', (base + 10 * rl) * 16, 160)), fr = F.cpuAir.frameOf(A, O, rl, [0, 0, 0]);
+            for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) latt.dR = Math.max(latt.dR, Math.abs(gf[c * 4 + a] - fr.R[a * 3 + c]));
+            for (let c = 0; c < 3; c++) { latt.dv = Math.max(latt.dv, Math.abs(gf[16 + c] - fr.vcm[c])); latt.dw = Math.max(latt.dw, Math.abs(gf[20 + c] - fr.om[c])); }
+          }
+          const sz2 = F.engine.stateSize(E), stC = dev.createBuffer({ size: sz2, usage: U.MAP_READ | U.COPY_DST }), e2 = dev.createCommandEncoder(); F.engine.copyState(E, e2, stC, 0); F.engine.recordList(E, e2, 0, [E.airHome, E.pieHome], 1, false); dev.queue.submit([e2.finish()]);
+          const stBytes2 = await read(stC), ah = new Uint32Array(await grab('agr', 0, E.agrBytes)); latt.home = ah.every((v) => v === 0);
+          F.engine.restoreState(E, stBytes0, 0, La); chain(1); const gl2 = await grab('yb', ya, n * 48); latt.back = cmp(gl2, latt.run.gy.buffer).n === 0; // the way back to the state before the first run: the same forces
+          F.engine.restoreState(E, stBytes, 0); // the state before this check for the checks after it: the design's lattice with the panels that had left it, and the pieces as they were
+          latt.done = true;
+        }
+        // Build 138, each piece as its own body (spec 5.7). First, 3 slots under gravity with no air, each from the CPU step's state with its pieces: the GPU's places against the CPU step's,
+        // by the contact check's rule. The step's start and end carry each piece by its own fit
+        for (let t = 1; t <= 3; t++) {
+          upload(E, O); const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; F.engine.writeInputs(E, t, 1);
+          const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST });
+          F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+          const gp = new Float32Array(await read(bp)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), snap = saveO(O), inp = { acc: [0, 0, -g], kick: null };
+          let tr = F.cpuStep.step(O, inp); const pgp = pathOf(gc, gG);
+          if (!samePath(pgp, tr)) { own.paths++; loadO(O, snap); tr = F.cpuStep.step(O, Object.assign({}, inp, { path: pgp })); } // the GPU's own choices, as the other checks take them
+          let far = 0; for (let i = 0; i < n; i++) { let d = 0; for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(place(gp, i, c) - O.x[i * 3 + c])); own.worst = Math.max(own.worst, d); if (d >= NEAR) far++; }
+          own.far = Math.max(own.far, far);
+        }
+        { // Then the law itself, on the GPU alone: no air and no gravity, the frame spins at 2 rad/s about its middle, and the GPU runs own.steps steps in one pass. No force acts on a piece, so its
+          // middle keeps its velocity and the piece keeps its angular momentum about its middle. Up to build 137 the step moved the whole frame as one rigid body, and a cut part changed its
+          // velocity by 0.2 m/s in this time (tools/free_part.js)
+          const O2 = F.cpuStep.make(St, G.Lv), lab = O.pc.lab, roots = []; O2.brk.set(O.brk); F.cpuStep.settle(O2);
+          for (let i = 0; i < n; i++) { const x = St.pos[i * 4], y = St.pos[i * 4 + 1]; O2.v[i * 3] = -2 * y; O2.v[i * 3 + 1] = 2 * x; O2.v[i * 3 + 2] = 0; if (lab[i] === i) roots.push(i); }
+          setHistory(O2); upload(E, O2);
+          for (let t = 1; t <= own.steps; t++) inputs(t, E.slotF[t % L.slots]);
+          F.engine.writeInputs(E, 1, own.steps);
+          const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bv = dev.createBuffer({ size: n * 16, usage: U.MAP_READ | U.COPY_DST });
+          F.engine.recordSteps(E, enc, 1, own.steps, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.vel, 0, bv, 0, n * 16); dev.queue.submit([enc.finish()]);
+          const gp = new Float32Array(await read(bp)), gv = new Float32Array(await read(bv));
+          const mid = (rt, X, V) => { let M = 0; const c = [0, 0, 0], v = [0, 0, 0], Lm = [0, 0, 0]; // a piece's mass, its middle's velocity and its angular momentum about its middle, from each joint's place X(i, c) and velocity V(i, c)
+            for (let i = 0; i < n; i++) if (lab[i] === rt) { M += O2.m[i]; for (let k = 0; k < 3; k++) { c[k] += O2.m[i] * X(i, k); v[k] += O2.m[i] * V(i, k); } }
+            for (let k = 0; k < 3; k++) { c[k] /= M; v[k] /= M; }
+            for (let i = 0; i < n; i++) if (lab[i] === rt) { const d = [X(i, 0) - c[0], X(i, 1) - c[1], X(i, 2) - c[2]], u = [V(i, 0) - v[0], V(i, 1) - v[1], V(i, 2) - v[2]]; Lm[0] += O2.m[i] * (d[1] * u[2] - d[2] * u[1]); Lm[1] += O2.m[i] * (d[2] * u[0] - d[0] * u[2]); Lm[2] += O2.m[i] * (d[0] * u[1] - d[1] * u[0]); }
+            return { M: M, v: v, L: Lm }; };
+          for (const rt of roots) { const a = mid(rt, (i, k) => O2.x[i * 3 + k], (i, k) => O2.v[i * 3 + k]), b = mid(rt, (i, k) => place(gp, i, k), (i, k) => gv[i * 4 + k]);
+            const dv = Math.hypot(b.v[0] - a.v[0], b.v[1] - a.v[1], b.v[2] - a.v[2]), dl = Math.hypot(b.L[0] - a.L[0], b.L[1] - a.L[1], b.L[2] - a.L[2]) / Math.hypot(a.L[0], a.L[1], a.L[2]);
+            own.dv = Math.max(own.dv, dv); own.dl = Math.max(own.dl, dl); own.rows.push((a.M * 1e3).toFixed(1) + ' g at ' + Math.hypot(a.v[0], a.v[1], a.v[2]).toFixed(3) + ' m/s: ' + dv.toExponential(1) + ' m/s and ' + (dl * 100).toFixed(3) + '%'); }
+          own.done = true;
+        }
+        { // Build 140, each body's own levels (spec 5.7). The parts lie 2 m below the plane and fall at 1.5 m/s, so the whole plane's levels fit the frame no more: a cell's turn there comes from
+          // joints of two bodies, and the levels still hold the snapped sticks. First the fault, on the CPU step with the whole plane's levels: the lengths that its coarse correction takes in 3 slots
+          // under gravity. Then the levels of the structure as it stands (proc/levels.js's make: no snapped stick, and each piece its own cells, root turn and top), on the CPU step and in the
+          // engine (setLevels: other data, the same kernels): the same 3 slots, each from the CPU step's state, the GPU's places against the CPU step's
+          const lab = O.pc.lab, main = O.pc.main, O3 = F.cpuStep.make(St, G.Lv), inp = { acc: [0, 0, -g], kick: null }; O3.brk.set(O.brk); F.cpuStep.settle(O3);
+          const away = (Q) => { for (let i = 0; i < n; i++) if (lab[i] !== main) { Q.x[i * 3 + 2] -= 2; Q.v[i * 3 + 2] -= 1.5; } setHistory(Q); };
+          for (let i = 0; i < n; i++) { // the glide's pose with the spin, as at this check's start
+            const b = [St.pos[i * 4], St.pos[i * 4 + 1], St.pos[i * 4 + 2]], rr = [Rm[0] * b[0] + Rm[1] * b[1] + Rm[2] * b[2], Rm[3] * b[0] + Rm[4] * b[1] + Rm[5] * b[2], Rm[6] * b[0] + Rm[7] * b[1] + Rm[8] * b[2]];
+            const w = [spin[1] * rr[2] - spin[2] * rr[1], spin[2] * rr[0] - spin[0] * rr[2], spin[0] * rr[1] - spin[1] * rr[0]];
+            for (let c = 0; c < 3; c++) { O3.x[i * 3 + c] = gl.c[c] + rr[c]; O3.v[i * 3 + c] = gl.v[c] + w[c]; } for (let c = 0; c < 4; c++) O3.q[i * 4 + c] = q[c];
+          }
+          away(O3);
+          const s0 = saveO(O3); for (let t = 1; t <= 3; t++) for (const a of F.cpuStep.step(O3, inp).al) lev.stale.push(a); loadO(O3, s0);
+          const Lv2 = F.cpuStep.levelsNow(O3); F.engine.setLevels(E, Lv2); lev.sizes = Lv2.sizes.join(' '); lev.ms = Lv2.ms; lev.tops = Lv2.Ls[Lv2.Ls.length - 1].A.nr;
+          for (let t = 1; t <= 3; t++) {
+            upload(E, O3); const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; F.engine.writeInputs(E, t, 1);
+            const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST });
+            F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+            const gp = new Float32Array(await read(bp)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), snap = saveO(O3);
+            let tr = F.cpuStep.step(O3, inp); const pgp = pathOf(gc, gG); for (const a of tr.al) lev.fresh.push(a);
+            if (!samePath(pgp, tr)) { lev.paths++; loadO(O3, snap); tr = F.cpuStep.step(O3, Object.assign({}, inp, { path: pgp })); } // the GPU's own choices, as the other checks take them
+            let far = 0; for (let i = 0; i < n; i++) { let d = 0; for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(place(gp, i, c) - O3.x[i * 3 + c])); lev.worst = Math.max(lev.worst, d); if (d >= NEAR) far++; }
+            lev.far = Math.max(lev.far, far);
+          }
+          { // Build 152, a part's leave (spec 5.4; particle/frame.wgsl's pieL, predict, fitP, fitC and papS against test/cpu_step.js's leavePart and its hold). The same state and levels: the parts 2 m
+            // below the plane, after the 3 slots above. A leave names the part with the least label. Four slots, each from the CPU step's state: the leave's slot and three more. Then the picture's
+            // rule, and 12 steps on the GPU alone: the part stands where it is while the plane falls on
+            const r = Array.from(new Set(lab)).filter((l) => l !== main).sort((a, b) => a - b)[0], part = [], planeJ = [], H2 = 3 * n, Gq = H2 + 16 + Math.ceil(n / 64) + n, PPc = F.cpuStep.PP;
+            for (let i = 0; i < n; i++) (lab[i] === r ? part : planeJ).push(i); lvp.r = r; lvp.joints = part.length;
+            for (let k = 0; k < nS; k++) if (lab[St.lnk[k * 4]] === r || lab[St.lnk[k * 4 + 1]] === r) lvp.want++;
+            let gpL = null, gmL = null, gaL = null;
+            for (let t = 4; t <= 7; t++) {
+              upload(E, O3); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O3.pap)); // the flaps as the CPU step holds them (upload leaves them as they are)
+              const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; if (t === 4) P2[2] = r + 1; F.engine.writeInputs(E, t, 1);
+              const enc = dev.createCommandEncoder(), mk = (size) => dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }), bp = mk(n * 32), bv = mk(n * 16), bm = mk(E.m * 4), bq = mk(E.pcsBytes), bc = mk(256), ba = mk(E.papBytes);
+              F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.vel, 0, bv, 0, n * 16); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); enc.copyBufferToBuffer(E.buf.pap, 0, ba, 0, E.papBytes); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); P2[2] = 0; // bg (build 188): each piece's lengths
+              const gp = new Float32Array(await read(bp)), gv = new Float32Array(await read(bv)), gm = new Uint32Array(await read(bm)), gq = new Uint32Array(await read(bq)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), ga = new Float32Array(await read(ba)), snap = saveO(O3), lv = t === 4 ? { leave: r } : {};
+              let tr = F.cpuStep.step(O3, Object.assign({}, inp, lv)); const pgp = pathOf(gc, gG);
+              if (!samePath(pgp, tr)) { lvp.paths++; loadO(O3, snap); tr = F.cpuStep.step(O3, Object.assign({}, inp, lv, { path: pgp })); } // the GPU's own choices, as the other checks take them
+              let far = 0; for (let i = 0; i < n; i++) { let d = 0; for (let c = 0; c < 3; c++) { const v = place(gp, i, c); if (!Number.isFinite(v)) lvp.bad++; d = Math.max(d, Math.abs(v - O3.x[i * 3 + c])); } lvp.worst = Math.max(lvp.worst, d); if (d >= NEAR) far++; } lvp.far = Math.max(lvp.far, far);
+              for (let i = 0; i < n; i++) if ((gq[Gq + i] !== 0) !== (O3.gone[i] === 1)) lvp.gdiff++;
+              for (let k = 0; k < E.m; k++) if (!sameMark(nS, k, gm[k], O3.brk[k])) lvp.mdiff++;
+              for (let s = 0; s < St.nQ; s++) if (ga[s * PPc + 3] !== O3.pap[s * PPc + 3]) lvp.kdiff++;
+              lvp.gen.push(gq[H2 + 7] + ':' + O3.pc.gen);
+              if (t === 4) { for (let i = 0; i < n; i++) if (gq[Gq + i] !== 0) lvp.gone++; for (let k = 0; k < nS; k++) if (gm[k] & 64) lvp.marked++; for (let s = 0; s < St.nQ; s++) { if (ga[s * PPc + 3] === 11) lvp.k11++; if (F.cpuStep.paperLeft(St, O3.brk, s)) lvp.sq++; } // sq: the squares that the part holds by each of their glued edges, by the CPU step's marks
+                for (const i of part) lvp.vPart = Math.max(lvp.vPart, Math.hypot(gv[i * 4], gv[i * 4 + 1], gv[i * 4 + 2]));
+                const pw = paperRule(St, await paperTwin(G, E), gm, gp, ga); lvp.pic = { shown: pw.shown, left: pw.left, diff: pw.diff }; } // the picture after the leave's step: the part's squares show no more
+              gpL = gp; gmL = gm; gaL = ga;
+            }
+            { // the GPU alone, from its own state after the fourth slot: 12 steps under gravity
+              const z = (X, list, f) => { let s = 0; for (const i of list) s += f(X, i); return s / list.length; }, zG0 = z(gpL, planeJ, (X, i) => place(X, i, 2)), zC0 = z(O3.x, planeJ, (X, i) => X[i * 3 + 2]), x0 = O3.x.slice();
+              const enc = dev.createCommandEncoder(), mk = (size) => dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }), bp = mk(n * 32), bv = mk(n * 16);
+              for (let t = 8; t < 20; t++) { const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; F.engine.writeInputs(E, t, 1); F.engine.recordSteps(E, enc, t, 1, null); }
+              enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.vel, 0, bv, 0, n * 16); dev.queue.submit([enc.finish()]);
+              const gp = new Float32Array(await read(bp)), gv = new Float32Array(await read(bv)); for (let t = 8; t < 20; t++) F.cpuStep.step(O3, inp);
+              for (const i of part) { lvp.moveG = Math.max(lvp.moveG, Math.hypot(place(gp, i, 0) - place(gpL, i, 0), place(gp, i, 1) - place(gpL, i, 1), place(gp, i, 2) - place(gpL, i, 2))); lvp.moveC = Math.max(lvp.moveC, Math.hypot(O3.x[i * 3] - x0[i * 3], O3.x[i * 3 + 1] - x0[i * 3 + 1], O3.x[i * 3 + 2] - x0[i * 3 + 2])); lvp.vG = Math.max(lvp.vG, Math.hypot(gv[i * 4], gv[i * 4 + 1], gv[i * 4 + 2])); }
+              lvp.dz = z(gp, planeJ, (X, i) => place(X, i, 2)) - zG0; lvp.dzC = z(O3.x, planeJ, (X, i) => X[i * 3 + 2]) - zC0; for (let i = 0; i < n * 8; i++) if (!Number.isFinite(gp[i])) lvp.bad++;
+            }
+            { // builds 154 and 155, the join (spec 5.4; particle/frame.wgsl's grwA, grwS and grwB against test/cpu_step.js's buildPart): slots more, each from the CPU
+              // step's state and each with one part to build, one of each kind in turn (find): a stick that brings a joint, a stick that closes between two joints of the plane, a damaged
+              // stick of the plane (build 156: the mend), and a paper square (if none is ready, a whole square of the plane with its paper peeled for this slot). The GPU's places, gone joints,
+              // marks, pieces, paper's kinds and generation against the CPU step's
+              const jn = lvp.jn = { parts: [], kinds: '', joined: [], cj: [], worst: 0, far: 0, gdiff: 0, mdiff: 0, kdiff: 0, ldiff: 0, paths: 0, gen: [], left: 0, bad: 0, none: 0, peeled: -1 };
+              const on = new Uint8Array(n), hereJ = (j) => on[j] === 1 && O3.gone[j] === 0, toPlane = (j) => { let c = 0; for (let e = St.inc[j]; e < St.inc[j + 1]; e++) { const k = St.inc[e] >> 1; if (k < nS && hereJ(St.lnk[k * 4 + ((St.inc[e] & 1) ? 0 : 1)])) c++; } return c; };
+              const find = (w) => { // the first part of a kind in the CPU step's state. J: a stick that is not built and brings a joint (one that another stick of the plane then reaches, if there is one); s: a stick that is
+                // not built between two joints of the plane; m (build 156): a damaged stick of the plane; P: a paper square that is not whole and is ready
+                if (w === 'P') { for (let q = 0; q < St.nQ; q++) { if (O3.brk[nS + q] === 0) continue; let ok = true; for (let e = 0; e < 4 && ok; e++) { const k = St.sq[q * 8 + 4 + e]; ok = hereJ(St.sq[q * 8 + e]) && (k === 0xFFFFFFFF || (O3.brk[k] & 100) === 0); } if (ok) return nS + q; } return -1; }
+                let alt = -1;
+                for (let k = 0; k < nS; k++) { const m = O3.brk[k], a = St.lnk[k * 4], b = St.lnk[k * 4 + 1], ha = hereJ(a), hb = hereJ(b); if (m === 0) continue;
+                  if (w === 'J' && (m & 64) && ((ha && O3.gone[b]) || (hb && O3.gone[a]))) { if (toPlane(ha ? b : a) >= 2) return k; if (alt < 0) alt = k; }
+                  if (w === 's' && (m & 64) && ha && hb) return k;
+                  if (w === 'm' && !(m & 64) && ha && hb) return k; }
+                return alt; };
+              let t = 20;
+              for (const w of ['J', 's', 'm', 'J', 's', 'P']) {
+                for (let i = 0; i < n; i++) on[i] = O3.pc.lab[i] === O3.pc.main ? 1 : 0;
+                let pj = find(w);
+                if (pj < 0 && w === 'P') { // no paper square is ready: one whole square of the plane with its paper off, for this slot
+                  for (let q = 0; q < St.nQ && jn.peeled < 0; q++) { let ok = O3.brk[nS + q] === 0 && O3.pap[q * PPc + 3] === 0; for (let e = 0; e < 4 && ok; e++) { const k = St.sq[q * 8 + 4 + e]; ok = hereJ(St.sq[q * 8 + e]) && (k === 0xFFFFFFFF || (O3.brk[k] & 100) === 0); } if (ok) jn.peeled = q; }
+                  if (jn.peeled >= 0) { O3.brk[nS + jn.peeled] = 15; pj = nS + jn.peeled; }
+                }
+                if (pj < 0) { if (w !== 'm') jn.none++; continue; } // no damaged stick stands on the plane: that kind is left out
+                const mended = w === 'm';
+                upload(E, O3); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O3.pap));
+                const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; P2[7] = pj + 1; F.engine.writeInputs(E, t, 1);
+                const enc = dev.createCommandEncoder(), mk = (size) => dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }), bp = mk(n * 32), bm = mk(E.m * 4), bq = mk(E.pcsBytes), bc = mk(256), ba = mk(E.papBytes);
+                F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); enc.copyBufferToBuffer(E.buf.pap, 0, ba, 0, E.papBytes); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); P2[7] = 0; // bg (build 188): each piece's lengths
+                const gp = new Float32Array(await read(bp)), gm = new Uint32Array(await read(bm)), gq = new Uint32Array(await read(bq)), gc = new Float32Array(await read(bc)), gPf = new Float32Array(await read(bg)), ga = new Float32Array(await read(ba)), snap = saveO(O3), g0 = O3.gone.reduce((c, v) => c + v, 0), bld = { build: pj };
+                let tr = F.cpuStep.step(O3, Object.assign({}, inp, bld)); const pgp = pathOf(gc, gPf);
+                if (!samePath(pgp, tr)) { jn.paths++; loadO(O3, snap); tr = F.cpuStep.step(O3, Object.assign({}, inp, bld, { path: pgp })); } // the GPU's own choices, as the other checks take them
+                let far = 0, gG = 0; for (let i = 0; i < n; i++) { let d = 0; for (let c = 0; c < 3; c++) { const v = place(gp, i, c); if (!Number.isFinite(v)) jn.bad++; d = Math.max(d, Math.abs(v - O3.x[i * 3 + c])); } jn.worst = Math.max(jn.worst, d); if (d >= NEAR) far++; } jn.far = Math.max(jn.far, far);
+                for (let i = 0; i < n; i++) { if ((gq[Gq + i] !== 0) !== (O3.gone[i] === 1)) jn.gdiff++; if (gq[Gq + i] !== 0) gG++; if (gq[i] !== O3.pc.lab[i]) jn.ldiff++; }
+                for (let k = 0; k < E.m; k++) if (!sameMark(nS, k, gm[k], O3.brk[k])) jn.mdiff++;
+                for (let s = 0; s < St.nQ; s++) if (ga[s * PPc + 3] !== O3.pap[s * PPc + 3]) jn.kdiff++;
+                jn.parts.push(pj); jn.kinds += tr.joined < 0 ? 'x' : pj >= nS ? 'P' : tr.joined === 1 ? 'J' : mended ? 'm' : 's'; jn.joined.push(g0 - gG); jn.cj.push(tr.joined); jn.gen.push(gq[H2 + 7] + ':' + O3.pc.gen); jn.left = gG; t++;
+              }
+            }
+            lvp.done = true;
+          }
+          { // Build 144: levels that outgrow the engine's room. Four of each five sticks snapped (the frame in hundreds of pieces): their turn nodes and the cycle's vectors need more than the
+            // room that the design's levels left (ROOM 1.5). setLevels makes those buffers again at their need, and every bind group with them. The same 3 slots under gravity, each from the CPU
+            // step's state, the GPU's places against the CPU step's on the same levels
+            const O5 = F.cpuStep.make(St, G.Lv); for (let k = 0; k < nS; k++) if (k % 5 !== 0) O5.brk[k] = 4; F.cpuStep.settle(O5);
+            for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { O5.x[i * 3 + c] = St.pos[i * 4 + c]; O5.v[i * 3 + c] = 0; } O5.q[i * 4 + 3] = 1; } setHistory(O5);
+            const Lv5 = F.cpuStep.levelsNow(O5), room0 = Object.assign({}, E.room), g0 = E.grown; F.engine.setLevels(E, Lv5); grow.grew = E.grown - g0; grow.pieces = new Set(O5.pc.lab).size; grow.sizes = Lv5.sizes.join(' ');
+            grow.over = Object.keys(room0).filter((k) => E.room[k] > room0[k]).map((k) => k + ' ' + (100 * E.room[k] / 1.5 / room0[k]).toFixed(0) + '%').join(', ');
+            for (let t = 1; t <= 3; t++) {
+              upload(E, O5); const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; F.engine.writeInputs(E, t, 1);
+              const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST });
+              F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+              const gp = new Float32Array(await read(bp)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), snap = saveO(O5);
+              let tr = F.cpuStep.step(O5, inp); const pgp = pathOf(gc, gG);
+              if (!samePath(pgp, tr)) { grow.paths++; loadO(O5, snap); tr = F.cpuStep.step(O5, Object.assign({}, inp, { path: pgp })); } // the GPU's own choices, as the other checks take them
+              let far = 0; for (let i = 0; i < n; i++) { let d = 0; for (let c = 0; c < 3; c++) { const v = place(gp, i, c); if (!Number.isFinite(v)) grow.bad++; d = Math.max(d, Math.abs(v - O5.x[i * 3 + c])); } grow.worst = Math.max(grow.worst, d); if (d >= NEAR) far++; }
+              grow.far = Math.max(grow.far, far);
+            }
+            F.engine.setLevels(E, Lv2); grow.done = true; // the structure's levels again, now in the grown buffers, for the law below
+          }
+          // Then a law, on the GPU alone: the plane's first bend. The frame rests, the parts lie 2 m below and fall, and the wing's outer halves start their roll about the middle line (the ring's start,
+          // ringSet) with no air and no gravity. After lev.steps steps the tips' swing in the plane's own frame stands where the CPU step's stands on the same levels. With the whole plane's levels the CPU step
+          // holds the bend back (its correction takes nothing), so its swing stands elsewhere: the check tells the two apart
+          const T = ringSet(St, (i) => lab[i] === main), X = new Float64Array(3 * n), Fv = new Float64Array(19), Om = { n: n, m: Float64Array.from(O.m, (m, i) => (lab[i] === main ? m : 0)) }, x3 = new Float64Array(3 * n), free = { acc: [0, 0, 0], kick: null };
+          for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) X[i * 3 + c] = St.pos[i * 4 + c];
+          const start = (Lv) => { const Q = F.cpuStep.make(St, G.Lv); Q.brk.set(O.brk); F.cpuStep.settle(Q); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) Q.v[i * 3 + c] = T.v0[i * 4 + c]; away(Q); if (Lv) F.cpuStep.levelsNow(Q, Lv); return Q; };
+          const Qs = start(null), Qf = start(Lv2), Qg = start(Lv2);
+          upload(E, Qg); for (let t = 1; t <= lev.steps; t++) inputs(t, E.slotF[t % L.slots]);
+          F.engine.writeInputs(E, 1, lev.steps);
+          const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST });
+          F.engine.recordSteps(E, enc, 1, lev.steps, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); dev.queue.submit([enc.finish()]);
+          const gp = new Float32Array(await read(bp));
+          for (let t = 1; t <= lev.steps; t++) { F.cpuStep.step(Qs, free); F.cpuStep.step(Qf, free); }
+          for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x3[i * 3 + c] = place(gp, i, c);
+          lev.zg = tailZ(Om, X, x3, Fv, T); lev.zf = tailZ(Om, X, Qf.x, Fv, T); lev.zs = tailZ(Om, X, Qs.x, Fv, T);
+          lev.done = true;
+        }
+        { // Build 141, the double tap's cut (spec 9.3). The whole plane in the glide's pose with the spin, on the whole plane's levels again, and one step under gravity whose input holds a cut
+          // through the middle (Tony's call 1A at build 138: the cut's plane cuts all that it crosses). After it the GPU's marks stand against the CPU step's bit for bit, and its places by the contact
+          // check's rule. Then steps with no cut until the GPU's search ends: the same pieces as the CPU step's, in the same steps. Then a cut across a part that left: the GPU snaps nothing more
+          F.engine.setLevels(E, G.Lv);
+          const O4 = F.cpuStep.make(St, G.Lv), inp = { acc: [0, 0, -g], kick: null }, k0 = xs.findIndex((v) => Math.abs(v) < 5e-7); cutp.x0 = 0.5 * (xs[k0] + xs[k0 + 1]); cutp.x1 = 0.5 * (xs[xs.length - 3] + xs[xs.length - 2]);
+          for (let i = 0; i < n; i++) { // the glide's pose with the spin, as at this check's start
+            const b = [St.pos[i * 4], St.pos[i * 4 + 1], St.pos[i * 4 + 2]], rr = [Rm[0] * b[0] + Rm[1] * b[1] + Rm[2] * b[2], Rm[3] * b[0] + Rm[4] * b[1] + Rm[5] * b[2], Rm[6] * b[0] + Rm[7] * b[1] + Rm[8] * b[2]];
+            const w = [spin[1] * rr[2] - spin[2] * rr[1], spin[2] * rr[0] - spin[0] * rr[2], spin[0] * rr[1] - spin[1] * rr[0]];
+            for (let c = 0; c < 3; c++) { O4.x[i * 3 + c] = gl.c[c] + rr[c]; O4.v[i * 3 + c] = gl.v[c] + w[c]; } for (let c = 0; c < 4; c++) O4.q[i * 4 + c] = q[c];
+          }
+          setHistory(O4); upload(E, O4);
+          { // build 147: the paper's picture (spec 4.1; render/draw.wgsl's paperOf, by its compute twin) on the whole plane, before the cut: every square shows its paper
+            cutp.pw = -1; cutp.holes = -1; cutp.bands = -1; cutp.pdiff = -1; cutp.nd = 0; cutp.cd = 0; cutp.ctol = 0;
+            dev.queue.writeBuffer(E.buf.pap, 0, new Float32Array(E.papBytes / 4)); // no flap, as the CPU step's state (upload leaves the flaps as they are)
+            const pw = paperRule(St, await paperTwin(G, E), new Uint32Array(E.m), new Float32Array(await grab('pos', 0, n * 32)), new Float32Array(E.papBytes / 4)); cutp.pw = pw.diff === 0 ? pw.shown : -1; cutp.nd = pw.nd; cutp.cd = pw.cd; cutp.ctol = pw.tol;
+          }
+          for (let k = 0; k < nS; k++) { const a = St.pos[St.lnk[k * 4] * 4] - Math.fround(cutp.x0), b = St.pos[St.lnk[k * 4 + 1] * 4] - Math.fround(cutp.x0); if (a * b < 0) cutp.want++; } // the sticks that cross the plane
+          const stepGPU = async (t, xc, lv) => { // one step on the GPU, with a cut at xc or none, and (build 150) with the leave of lv or none: its places, its marks, its pieces and its path
+            const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; if (xc !== null) { P2[38] = 1; P2[39] = xc; } if (lv !== undefined) P2[2] = lv + 1; F.engine.writeInputs(E, t, 1);
+            const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bm = dev.createBuffer({ size: E.m * 4, usage: U.MAP_READ | U.COPY_DST }), bq = dev.createBuffer({ size: E.pcsBytes, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST }), bs = dev.createBuffer({ size: L.sum * 4, usage: U.MAP_READ | U.COPY_DST });
+            F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); enc.copyBufferToBuffer(E.buf.sum, (t % L.sumSlots) * L.sum * 4, bs, 0, L.sum * 4); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+            const o = { p: new Float32Array(await read(bp)), m: new Uint32Array(await read(bm)), q: new Uint32Array(await read(bq)), c: new Float32Array(await read(bc)), g: new Float32Array(await read(bg)), s: new Uint32Array(await read(bs)) }; P2[38] = 0; P2[39] = 0; P2[2] = 0; return o;
+          };
+          const g1 = await stepGPU(1, cutp.x0), s4 = saveO(O4); let tr = F.cpuStep.step(O4, Object.assign({ cut: cutp.x0 }, inp)); const pgp = pathOf(g1.c, g1.g);
+          if (!samePath(pgp, tr)) { cutp.paths++; loadO(O4, s4); tr = F.cpuStep.step(O4, Object.assign({ cut: cutp.x0, path: pgp }, inp)); } // the GPU's own choices, as the other checks take them
+          for (let k = 0; k < E.m; k++) { if (!sameMark(nS, k, g1.m[k], O4.brk[k])) cutp.mdiff++; if (k < nS && (g1.m[k] & 4)) cutp.cut++; }
+          for (let i = 0; i < n; i++) { let d = 0; for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(place(g1.p, i, c) - O4.x[i * 3 + c])); cutp.worst = Math.max(cutp.worst, d); if (d >= NEAR) cutp.far++; }
+          cutp.run = g1.q[H + 1] === 1 && O4.pc.run; let gq = g1.q, gm = g1.m, gp = g1.p;
+          if (gq[H + 1] === 0) cutp.gEnd = 1; if (!O4.pc.run) cutp.cEnd = 1;
+          for (let t = 2; t <= 24 && (cutp.gEnd < 0 || cutp.cEnd < 0); t++) { const gs = await stepGPU(t, null); F.cpuStep.step(O4, inp); gq = gs.q; gm = gs.m; gp = gs.p; if (cutp.gEnd < 0 && gq[H + 1] === 0) cutp.gEnd = t; if (cutp.cEnd < 0 && !O4.pc.run) cutp.cEnd = t; }
+          { let same = true; for (let i = 0; i < n; i++) if (gq[i] !== O4.pc.lab[i]) same = false; cutp.same = same && gq[H] === O4.pc.main && gq[H + 6] === O4.pc.count; cutp.count = gq[H + 6]; cutp.main = gq[H]; for (let i = 0; i < n; i++) if (O4.pc.lab[i] === O4.pc.main) cutp.M += O4.m[i]; }
+          { const pr = paperRule(St, await paperTwin(G, E), gm, gp, new Float32Array(await grab('pap', 0, E.papBytes))); cutp.holes = pr.holes; cutp.bands = pr.bands; cutp.pdiff = pr.diff + pr.flaps + pr.folds; cutp.nd = Math.max(cutp.nd, pr.nd); cutp.cd = Math.max(cutp.cd, pr.cd); cutp.ctol = Math.max(cutp.ctol, pr.tol); } // the paper's picture after the search, from the engine's buffers, against the rule on the CPU with the GPU's own marks, places and flaps. Build 148: each square that the cut crossed is a band, and it still shows: its two halves have not moved apart
+          const gx = await stepGPU(25, cutp.x1); cutp.more = 0; for (let k = 0; k < nS; k++) if ((gx.m[k] & 4) && !(gm[k] & 4)) cutp.more++; // a cut across the part that left
+          cutp.gen = gq[H + 7]; cutp.cgen = O4.pc.gen; cutp.sgen = gx.s[24]; // build 142: the pieces' generation after the search, on the GPU and the CPU step, and in the next step's summary
+          { // build 143 (Tony's call A at build 142): a second cut, across the left wing of the half that flies on, from the CPU step's state after the first cut's search, which the GPU takes again.
+            // The plane must stay on that half, as the heaviest of the pieces that this cut made from the plane, though the half that left at the first cut weighs more than each of them
+            const half = new Uint8Array(n); for (let i = 0; i < n; i++) half[i] = O4.pc.lab[i] === O4.pc.main ? 1 : 0;
+            upload(E, O4); cutp.x2 = between(-0.3); await stepGPU(30, cutp.x2); F.cpuStep.step(O4, Object.assign({ cut: cutp.x2 }, inp)); let g2 = null;
+            for (let t = 31; t <= 54; t++) { g2 = await stepGPU(t, null); F.cpuStep.step(O4, inp); if (cutp.end2 < 0 && g2.q[H + 1] === 0) cutp.end2 = t; if (cutp.cend2 < 0 && !O4.pc.run) cutp.cend2 = t; if (cutp.end2 > 0 && cutp.cend2 > 0) break; }
+            let same = true; for (let i = 0; i < n; i++) if (g2.q[i] !== O4.pc.lab[i]) same = false; cutp.same2 = same && g2.q[H] === O4.pc.main && g2.q[H + 6] === O4.pc.count; cutp.count2 = g2.q[H + 6]; cutp.gen2 = g2.q[H + 7];
+            const ms = new Float64Array(n); for (let i = 0; i < n; i++) ms[O4.pc.lab[i]] += O4.m[i]; let left = true; for (let i = 0; i < n; i++) if (O4.pc.lab[i] === O4.pc.main && !half[i]) left = false;
+            cutp.M2 = ms[O4.pc.main]; cutp.top2 = Math.max(...ms); cutp.left2 = left;
+          }
+          { // build 148, the paper's flaps (spec 5.4; particle/frame.wgsl's papS, and the band's peel in its marks). From the CPU step's state after the second cut's search, each piece that left moves 6 mm
+            // away from the plane along the span, at 0.3 m/s. So each square that a cut crossed is a band stretched past its peel. In the next step the weaker glue line of each lets go, on the GPU as
+            // on the CPU step, and each is a flap. Seven squares of the plane take the other kinds by hand (below). After 11 more steps under gravity (the flaps have the air of their own motion), one step of the GPU's flaps stands against the CPU's
+            // paper() from the GPU's own state: the flaps a step before, and the step's places, turns, marks and pieces. And the picture stands against the CPU's corners
+            const lab = O4.pc.lab, mainP = O4.pc.main, adds = [];
+            for (let s = 0; s < St.nQ && adds.length < 9; s++) { // nine whole squares of the plane's upper skin, for the kinds that no cut makes: a fold at each corner, two flaps peeled off whole sticks (they lie on them), one flap on a stick with no glue left at either end (no frame, so no stop), and (build 149) two squares with every edge peeled, which fly
+              if (St.sq[s * 8 + 7] === F.frame.NONE || O4.brk[nS + s] !== 0 || !(St.side[s * 3 + 2] > 0.9)) continue;
+              if ([0, 1, 2, 3].some((e) => lab[St.sq[s * 8 + e]] !== mainP || (O4.brk[St.sq[s * 8 + 4 + e]] & 39) !== 0)) continue;
+              adds.push(s);
+            }
+            if (adds.length === 9) { adds.slice(0, 4).forEach((s, q) => { O4.brk[nS + s] |= (1 << ((q + 3) & 3)) | (1 << q); }); O4.brk[nS + adds[4]] |= 14; O4.brk[nS + adds[5]] |= 11; O4.brk[nS + adds[6]] |= 14; O4.brk[St.sq[adds[6] * 8 + 4]] |= 3; O4.brk[nS + adds[7]] |= 15; O4.brk[nS + adds[8]] |= 15; flp.added = 9; }
+            const m0 = O4.brk.slice(); flp.bands = 0; for (let s = 0; s < St.nQ; s++) if (F.cpuStep.paperKind(St, O4.brk, s) === 0) { const a = [0, 1, 2, 3].map((e) => { const k = St.sq[s * 8 + 4 + e]; return k !== F.frame.NONE && ((O4.brk[nS + s] >> e) & 1) === 0 && (O4.brk[k] & 36) === 0; }); if ((a[0] && a[2] && !a[1] && !a[3]) || (a[1] && a[3] && !a[0] && !a[2])) flp.bands++; }
+            for (let i = 0; i < n; i++) if (lab[i] !== mainP) { const sg = St.pos[i * 4] > cutp.x0 ? 1 : -1; O4.x[i * 3] += sg * 0.006; O4.v[i * 3] += sg * 0.3; }
+            setHistory(O4); O4.pap.fill(0); upload(E, O4); dev.queue.writeBuffer(E.buf.pap, 0, new Float32Array(E.papBytes / 4));
+            let g3 = await stepGPU(60, null); F.cpuStep.step(O4, inp);
+            for (let k = 0; k < E.m; k++) { if (!sameMark(nS, k, g3.m[k], O4.brk[k])) flp.md++; if (k >= nS && g3.m[k] !== m0[k]) flp.peeled++; }
+            flp.count = new Float32Array(g3.s.buffer)[16]; flp.ccount = F.cpuStep.pieceCountsOf(O4)[1]; // the summary's count of peeled edges after that step: the 17 edges peeled by hand, and no band's edge (so a band's edge starts no search)
+            for (let t = 61; t <= 70; t++) { g3 = await stepGPU(t, null); F.cpuStep.step(O4, inp); }
+            const a0 = new Float32Array(await grab('pap', 0, E.papBytes)), q0 = new Uint32Array(await grab('pcs', 0, n * 4));
+            if (flp.added === 9) { const k = nS + adds[6]; O4.brk[k] |= 1; dev.queue.writeBuffer(E.buf.mrk, k * 4, new Uint32Array([g3.m[k] | 1])); } // build 149: the flap on the stick with no glue loses its last glue line, on the GPU and on the CPU step. In the next step it starts as a loose square from its sheet
+            g3 = await stepGPU(71, null); F.cpuStep.step(O4, inp);
+            const a1 = new Float32Array(await grab('pap', 0, E.papBytes)), go = new Float32Array(await grab('old', 0, n * 48 + 16)), gt = new Float32Array(await grab('trn', 0, n * 32));
+            const Ox = { St: St, x: new Float64Array(n * 3), xm: new Float64Array(n * 3), q: new Float64Array(n * 4), brk: g3.m, pc: { lab: q0 }, pap: Float64Array.from(a0) };
+            for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { Ox.x[i * 3 + c] = g3.p[i * 8 + c] + g3.p[i * 8 + 4 + c]; Ox.xm[i * 3 + c] = go[i * 12 + c] + go[i * 12 + 4 + c]; } for (let c = 0; c < 4; c++) Ox.q[i * 4 + c] = gt[i * 8 + c]; }
+            F.cpuStep.paper(Ox, go[n * 12], inp.acc, null);
+            for (let s = 0; s < St.nQ; s++) {
+              const o = s * F.cpuStep.PP, K = Ox.pap[o + 3]; if (a1[o + 3] !== K) { flp.kd++; continue; }
+              if (K === 9 || K === 10) { // build 149, a loose square: its middle from its first corner's joint (now and a slot before) and its frame, then its velocity, and its spin
+                flp.loose++; if (a0[o + 3] >= 1 && a0[o + 3] <= 4) { flp.fromFlap++; flp.swing = Math.hypot(a1[o + 16], a1[o + 17], a1[o + 18]); } for (const r of [0, 8, 12, 20]) for (let t = 0; t < 3; t++) flp.ld = Math.max(flp.ld, Math.abs(a1[o + r + t] - Ox.pap[o + r + t]));
+                for (let t = 0; t < 3; t++) { flp.lv = Math.max(flp.lv, Math.abs(a1[o + 4 + t] - Ox.pap[o + 4 + t])); flp.lw = Math.max(flp.lw, Math.abs(a1[o + 16 + t] - Ox.pap[o + 16 + t])); flp.far = Math.max(flp.far, Math.abs(a1[o + t])); }
+                for (let t = 0; t < 24; t++) if (!isFinite(a1[o + t])) flp.bad++; flp.spin = Math.max(flp.spin, Math.hypot(a1[o + 16], a1[o + 17], a1[o + 18])); continue;
+              }
+              if (K < 1 || K > 8) continue; if (K < 5) flp.flaps++; else flp.folds++;
+              for (let t = 0; t < 3; t++) { flp.dd = Math.max(flp.dd, Math.abs(a1[o + t] - Ox.pap[o + t])); flp.dv = Math.max(flp.dv, Math.abs(a1[o + 4 + t] - Ox.pap[o + 4 + t])); if (!isFinite(a1[o + t]) || !isFinite(a1[o + 4 + t])) flp.bad++; }
+              flp.da = Math.max(flp.da, Math.abs(a1[o + 7] - Ox.pap[o + 7]), Math.abs(a1[o + 11] - Ox.pap[o + 11]));
+              const th = Math.abs(Math.atan2(a1[o + 11], a1[o + 7])); flp.top = Math.max(flp.top, th); if (th > 0.02) flp.moved++;
+              if (Math.max(Math.abs(a1[o] - O4.pap[o]), Math.abs(a1[o + 1] - O4.pap[o + 1]), Math.abs(a1[o + 2] - O4.pap[o + 2])) > 0.05) flp.path++; // against the CPU step's own path, 12 steps on: reported
+            }
+            { // a snapshot's way back keeps the flaps: the state as it stands, 3 steps on, then the same 3 steps again from the state's copy
+              const sz = F.engine.stateSize(E), sb = dev.createBuffer({ size: sz, usage: U.MAP_READ | U.COPY_DST }), e5 = dev.createCommandEncoder(); F.engine.copyState(E, e5, sb, 0); dev.queue.submit([e5.finish()]); const bytes = await read(sb);
+              for (let t = 72; t <= 74; t++) await stepGPU(t, null); const f1 = new Uint32Array(await grab('pap', 0, E.papBytes));
+              F.engine.restoreState(E, bytes, 0); for (let t = 72; t <= 74; t++) await stepGPU(t, null); const f2 = new Uint32Array(await grab('pap', 0, E.papBytes));
+              flp.back = 0; for (let i = 0; i < f1.length; i++) if (f1[i] !== f2[i]) flp.back++; let ch = 0; const u1 = new Uint32Array(a1.buffer); for (let i = 0; i < f1.length; i++) if (f1[i] !== u1[i]) ch++; flp.went = ch;
+              F.engine.restoreState(E, bytes, 0); // the state of step 71 again, for the picture below
+            }
+            const pf = paperRule(St, await paperTwin(G, E), g3.m, g3.p, a1); flp.pdiff = pf.diff; flp.cd = pf.cd; flp.ctol = pf.tol; flp.nd = pf.nd; flp.ntol = pf.ntol; flp.shown = pf.shown; flp.pflaps = pf.flaps; flp.pfolds = pf.folds; flp.ploose = pf.loose;
+            { // build 150, the leave off the screen (spec 5.4; render/draw.wgsl's visS and visR; particle/frame.wgsl's papS). The renderer's own kernels on this engine, with three views of the
+              // 3 loose squares. The first frame starts each square's time (stamp 100). A narrow view at one of them (stamp 101): that one shows, the others do not, as the CPU's rule
+              // says from the same corners. The same view a grace later: the two others did not show for the grace, and the draw's answer names the first. A frame at an older step
+              // starts the times again. Then the step takes the leave: the square's kind is 11 on the GPU as on the CPU step, the others fly on, and the picture shows it no more
+              const CS = F.cpuStep, PP = CS.PP, GR = F.LEAVE.grace, R2 = await F.render.ready(F.render.create(G.gpu, E)), cd = new Float32Array(F.render.CAMF), V = new Float32Array(16), Pm = new Float32Array(16), vp = new Float32Array(16), cc = new Float64Array(12);
+              const X = new Float64Array(n * 3), loose = []; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) X[i * 3 + c] = g3.p[i * 8 + c] + g3.p[i * 8 + 4 + c];
+              for (let s = 0; s < St.nQ; s++) if (a1[s * PP + 3] === 9 || a1[s * PP + 3] === 10) loose.push(s);
+              const mid = (s) => { CS.paperCorners(St, Float64Array.from(a1), s, X, X, 1, cc); return [0, 1, 2].map((t) => 0.25 * (cc[t] + cc[3 + t] + cc[6 + t] + cc[9 + t])); };
+              const view = (e) => { F.nav.lookAt(V, e); F.nav.perspective(Pm, e, 0.05, 200); F.nav.mul(vp, Pm, V); cd.fill(0); cd.set(vp, 0); cd[16] = 1; cd[31] = St.nS; dev.queue.writeBuffer(R2.cam, 0, cd); };
+              const inV = (s) => { // the CPU's rule, with the view's numbers as the GPU holds them (f32): a corner or the middle in the view's volume. margin: how near one of them lies to the volume's side (0: on it)
+                CS.paperCorners(St, Float64Array.from(a1), s, X, X, 1, cc); let any = false, margin = Infinity; const pts = [0, 1, 2, 3].map((e) => [cc[e * 3], cc[e * 3 + 1], cc[e * 3 + 2]]); pts.push([0, 1, 2].map((t) => 0.25 * (cc[t] + cc[3 + t] + cc[6 + t] + cc[9 + t])));
+                for (const q of pts) { const c = [0, 1, 2, 3].map((r) => vp[r] * q[0] + vp[4 + r] * q[1] + vp[8 + r] * q[2] + vp[12 + r]), w = c[3], ins = w > 0 && Math.abs(c[0]) <= w && Math.abs(c[1]) <= w && c[2] >= 0 && c[2] <= w; if (ins) any = true; if (w > 0) margin = Math.min(margin, Math.abs(Math.abs(c[0]) / w - 1), Math.abs(Math.abs(c[1]) / w - 1)); }
+                return { any: any, margin: margin };
+              };
+              const pass = async (stamp) => { const enc = dev.createCommandEncoder(), bv = dev.createBuffer({ size: St.nQ * 8, usage: U.MAP_READ | U.COPY_DST }), bo = dev.createBuffer({ size: 16, usage: U.MAP_READ | U.COPY_DST }); F.render.shows(R2, enc, stamp); enc.copyBufferToBuffer(R2.vis, 0, bv, 0, St.nQ * 8); enc.copyBufferToBuffer(R2.vout, 0, bo, 0, 16); dev.queue.submit([enc.finish()]); return { v: new Uint32Array(await read(bv)), o: new Uint32Array(await read(bo)) }; };
+              const sh = flp.sh = { loose: loose.length, first: false, seen: 0, want: 0, diff: 0, margin: Infinity, others: 0, off: -1, cand: -1, wantCand: -1, back: false, K: -1, cK: -1, rows: 0, kd: 0, ld: 0, stay: -1, hole: false, pl: -1, after: '', ok: false };
+              if (loose.length === 3) {
+                const A = loose[0], mA = mid(A), wide = [mA[0] - 0.4, mA[1] - 3, mA[2] + 1, mA[0], mA[1], mA[2], 0.9, 0.45], narrow = [mA[0] - 0.05, mA[1] - 0.6, mA[2] + 0.2, mA[0], mA[1], mA[2], 0.12, 0.45];
+                view(wide); const p1 = await pass(100); sh.first = loose.every((s) => p1.v[2 * s] === 100 && p1.v[2 * s + 1] === 100) && p1.o[0] === 0 && p1.o[1] === 3 && p1.o[2] === 0 && p1.o[3] === 100;
+                view(narrow); const p2 = await pass(101), want = loose.map((s) => inV(s)); // which of the three show in the narrow view
+                for (let k = 0; k < 3; k++) { const s = loose[k], seen = p2.v[2 * s + 1] === 101; sh.margin = Math.min(sh.margin, want[k].margin); if (seen) sh.seen++; if (want[k].any) sh.want++; if (seen !== want[k].any || p2.v[2 * s] !== 101) sh.diff++; }
+                for (let s = 0; s < St.nQ; s++) if (loose.indexOf(s) < 0 && (p2.v[2 * s] !== 0 || p2.v[2 * s + 1] !== 0)) sh.others++; // a square that is not loose has no time
+                const pb = await pass(100 + GR - 1), p3 = await pass(100 + GR), hid = loose.filter((s, k) => !want[k].any); sh.off = p3.o[2]; sh.cand = p3.o[0] - 1; sh.wantCand = hid.length ? Math.min(...hid) : -1; // a step short of the grace: none yet
+                const okOff = pb.o[0] === 0 && pb.o[2] === 0 && p3.o[1] === 3 && p3.o[2] === hid.length && sh.cand === sh.wantCand && p3.o[3] === 100 + GR;
+                const p4 = await pass(50); sh.back = loose.every((s) => p4.v[2 * s] === 50 && p4.v[2 * s + 1] === 50) && p4.o[0] === 0 && p4.o[2] === 0; // the flight at an older step: each time starts again
+                if (sh.cand >= 0) { // the leave, as the step's input: the GPU's step against the CPU step's paper() from the GPU's own state
+                  const sL = sh.cand, q1 = new Uint32Array(await grab('pcs', 0, n * 4)), gL = await stepGPU(72, null, n + sL), aL = new Float32Array(await grab('pap', 0, E.papBytes)), goL = new Float32Array(await grab('old', 0, n * 48 + 16)), gtL = new Float32Array(await grab('trn', 0, n * 32));
+                  const OL = { St: St, x: new Float64Array(n * 3), xm: new Float64Array(n * 3), q: new Float64Array(n * 4), brk: gL.m, pc: { lab: q1 }, pap: Float64Array.from(a1) };
+                  for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { OL.x[i * 3 + c] = gL.p[i * 8 + c] + gL.p[i * 8 + 4 + c]; OL.xm[i * 3 + c] = goL[i * 12 + c] + goL[i * 12 + 4 + c]; } for (let c = 0; c < 4; c++) OL.q[i * 4 + c] = gtL[i * 8 + c]; }
+                  CS.paper(OL, goL[n * 12], inp.acc, null, n + sL);
+                  sh.K = aL[sL * PP + 3]; sh.cK = OL.pap[sL * PP + 3]; for (let t = 0; t < PP; t++) if (t !== 3 && aL[sL * PP + t] !== 0) sh.rows++; // only its kind stays
+                  for (let s = 0; s < St.nQ; s++) { const o = s * PP; if (aL[o + 3] !== OL.pap[o + 3]) { sh.kd++; continue; } if (aL[o + 3] === 9) for (const r of [0, 8, 12, 20]) for (let t = 0; t < 3; t++) sh.ld = Math.max(sh.ld, Math.abs(aL[o + r + t] - OL.pap[o + r + t])); }
+                  const gM = await stepGPU(73, null), aM = new Float32Array(await grab('pap', 0, E.papBytes)); sh.stay = aM[sL * PP + 3]; // a step more, with no input: it stays out
+                  const pl = paperRule(St, await paperTwin(G, E), gM.m, gM.p, aM); sh.hole = pl.diff === 0 && pl.holes === 1; sh.pl = pl.loose;
+                  view(wide); const p5 = await pass(300); sh.after = p5.o[1] + ' loose, the square that left has the times ' + p5.v[2 * sL] + ' and ' + p5.v[2 * sL + 1];
+                  sh.ok = sh.first && sh.diff === 0 && sh.others === 0 && sh.margin > 1e-3 && sh.seen >= 1 && sh.seen < 3 && okOff && sh.back && sh.K === 11 && sh.cK === 11 && sh.rows === 0 && sh.kd === 0 && sh.ld < 1e-4 && sh.stay === 11 && sh.hole && sh.pl === 2 && p5.o[1] === 2 && p5.v[2 * sL] === 0 && p5.v[2 * sL + 1] === 0;
+                }
+              }
+              F.render.destroy(R2);
+            }
+            flp.done = true;
+          }
+          cutp.done = true;
+        }
+      }
+    } finally { freed(G, E); }
+    const fine = (o) => o.df < 1e-3 * o.fm && o.dc < 1e-3 * o.cm && o.dR < 1e-5 && o.dv < 1e-5 && o.dw < 1e-4 && o.db < 1e-4; // the air check's own tolerances, and the design's origin's velocity
+    const found = r.lab && r.cpu && r.main === pc.main && r.count === pc.count && pc.count >= 3 && r.steps === want && r.dm < 1e-5, ownOk = own.done && own.far <= Math.max(1, Math.floor(FEW * n)) && own.dv < 1e-3 && own.dl < 1e-2, // a piece's velocity within 1 mm/s and its angular momentum within 1% (the old step: 0.2 m/s)
+      sumOk = r.sumM < 1e-5 && r.sumC < 1e-3 && r.sumV < 1e-4 && r.moved > 5e-3; // the summary reads only the high part of a place: 0.24 mm at 3000 m
+    const cutOk = cutp.done && cutp.cut > 0 && cutp.cut === cutp.want && cutp.mdiff === 0 && cutp.far <= Math.max(1, Math.floor(FEW * n)) && cutp.run && cutp.gEnd > 0 && cutp.gEnd === cutp.cEnd && cutp.same && cutp.count >= 2 && cutp.more === 0 && cutp.gen === 1 && cutp.cgen === 1 && cutp.sgen === 1 && cutp.end2 > 0 && cutp.end2 === cutp.cend2 && cutp.same2 && cutp.left2 && cutp.top2 > cutp.M2 && cutp.gen2 === 2 && cutp.pw === St.nQ && cutp.holes === 0 && cutp.bands > 0 && cutp.pdiff === 0 && cutp.nd < 1e-3 && cutp.cd <= cutp.ctol; // the cut snaps the sticks that cross its plane, as the CPU step, and the search finds the same pieces in the same steps
+    const flpOk = flp.done && flp.md === 0 && flp.added === 9 && flp.peeled > 0 && flp.peeled === flp.bands && flp.count === 25 && flp.ccount === 25 && flp.loose === 3 && flp.ploose === 3 && flp.fromFlap === 1 && flp.swing > 0.05 && flp.ld < 1e-4 && flp.lv < 1e-2 && flp.lw < 1e-1 && flp.far > 0.01 && flp.flaps === flp.peeled + 2 && flp.folds === 4 && flp.kd === 0 && flp.bad === 0 && flp.dd < 1e-4 && flp.da < 1e-4 && flp.dv < 1e-2 && flp.moved > 0 && flp.pdiff === 0 && flp.pflaps === flp.flaps && flp.pfolds === flp.folds && flp.cd <= flp.ctol && flp.nd <= flp.ntol && flp.back === 0 && flp.went > 0 && !!flp.sh && flp.sh.ok; // build 150: and the draw says what shows as the CPU's rule does, and the step takes the leave as the CPU step does. Build 148: each stretched band lets one edge go as on the CPU step and is a flap, one step of the GPU's flaps stands on the CPU's, and so does the picture
+    const levOk = lev.done && lev.far <= Math.max(1, Math.floor(FEW * n)) && lev.fresh.length === 6 && lev.fresh.every((a) => a === 1) && Math.abs(lev.zg - lev.zf) <= 0.02 * Math.abs(lev.zf) && Math.abs(lev.zs - lev.zf) >= 0.2 * Math.abs(lev.zf); // the structure's levels: the correction takes its whole length, the GPU's bend stands within 2% of the CPU step's, and the whole plane's levels leave it 20% off or more
+    const lvpOk = lvp.done && lvp.far <= Math.max(1, Math.floor(FEW * n)) && lvp.gdiff === 0 && lvp.mdiff === 0 && lvp.kdiff === 0 && lvp.gone === lvp.joints && lvp.joints > 0 && lvp.marked === lvp.want && lvp.k11 === lvp.sq && lvp.gen.every((v) => v.split(':')[0] === v.split(':')[1]) && lvp.vPart < 0.05 && !!lvp.pic && lvp.pic.diff === 0 && lvp.pic.left === lvp.sq && lvp.moveG < 1e-3 && lvp.vG < 0.01 && Math.abs(lvp.dz - lvp.dzC) < 1e-4 && lvp.dz < -0.01 && lvp.bad === 0;
+    const jn = lvp.jn || null, jnOk = !!jn && jn.joined.length >= 3 && jn.none === 0 && jn.kinds.indexOf('x') < 0 && jn.kinds.indexOf('J') >= 0 && jn.kinds.indexOf('s') >= 0 && jn.kinds.indexOf('P') >= 0 && jn.joined.every((v, i) => v === (jn.cj[i] === 1 ? 1 : 0)) && jn.far <= Math.max(1, Math.floor(FEW * n)) && jn.gdiff === 0 && jn.mdiff === 0 && jn.kdiff === 0 && jn.ldiff === 0 && jn.bad === 0 && jn.gen.every((v) => v.split(':')[0] === v.split(':')[1]); // builds 154 and 155: the join, one part a slot
+    const growOk = grow.done && grow.grew > 0 && grow.bad === 0 && grow.far <= Math.max(1, Math.floor(FEW * n)); // build 144: the grown buffers serve the step as the room did
+    const lattOk = latt.done && latt.groups >= 3 && fine(latt.run) && latt.run.head && !!latt.run6 && fine(latt.run6) && latt.run6.head && latt.frames === latt.groups - 1 && latt.dR < 1e-5 && latt.dv < 1e-5 && latt.dw < 1e-4 && latt.back && latt.home && latt.lift > latt.plates; // build 145 (build 146: and the sixth run)
+    const ok = found && sumOk && r.done && runs.length === 2 && fine(runs[0]) && fine(runs[1]) && r.order && r.head && r.K >= r.off && r.off > 0 && r.home && r.back && r.same && ownOk && levOk && lvpOk && jnOk && cutOk && growOk && lattOk && flpOk;
+    const lvpLine = 'a part\'s leave (build 152), with the parts 2 m below the plane: a leave names the part with the label ' + lvp.r + ' (' + lvp.joints + ' joints). 4 slots, each from the CPU step\'s state, the leave in the first: the GPU against the CPU step ends with the farthest joint ' + (lvp.worst * 1e6).toFixed(3) + ' um apart, at most ' + lvp.far + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um, ' + lvp.paths + ' paths another way; the gone joints differ in ' + lvp.gdiff + ' places, the marks in ' + lvp.mdiff + ', the paper\'s kinds in ' + lvp.kdiff + '; the generation on the GPU and the CPU step ' + lvp.gen.join(', ') + '. After the leave\'s slot ' + lvp.gone + ' joints are gone, ' + lvp.marked + ' sticks have the mark (those with a joint of the part: ' + lvp.want + '), ' + lvp.k11 + ' squares have kind 11 (those that the part holds by each glued edge: ' + lvp.sq + '), the part\'s fastest joint moves at ' + lvp.vPart.toExponential(1) + ' m/s, and the picture shows ' + (lvp.pic ? lvp.pic.shown + ' squares, with ' + lvp.pic.left + ' that left with the part and ' + lvp.pic.diff + ' that differ from the rule on the CPU' : 'nothing') + '. 12 steps on, on the GPU alone: the part\'s joints moved ' + (lvp.moveG * 1e6).toFixed(1) + ' um at the most (the CPU step: ' + (lvp.moveC * 1e6).toFixed(1) + ') and stand at ' + lvp.vG.toExponential(1) + ' m/s, the plane fell ' + (-lvp.dz * 1e3).toFixed(2) + ' mm (the CPU step: ' + (-lvp.dzC * 1e3).toFixed(2) + '), ' + lvp.bad + ' places not finite' + (lvpOk ? '' : ' (WRONG)')
+      + ' | the join (builds 154 and 155): ' + (jn ? jn.joined.length + ' slots more, each from the CPU step\'s state and each with one part: ' + jn.parts.map((v, i) => jn.kinds[i] + ' ' + (v < St.nS ? 'stick ' + v : 'square ' + (v - St.nS))).join(', ') + ' (J a stick that brings a joint, s a stick between two joints of the plane, m a damaged stick of the plane that is mended (build 156), P a paper square' + (jn.peeled >= 0 ? ': square ' + jn.peeled + ' of the plane, its paper peeled for this slot' : '') + ', x not built); the gone joints that came in each slot: ' + jn.joined.join(', ') + ' (the CPU step: ' + jn.cj.map((v) => (v === 1 ? 1 : 0)).join(', ') + '), ' + jn.left + ' are still gone. The GPU against the CPU step: the farthest joint ' + (jn.worst * 1e6).toFixed(3) + ' um apart, at most ' + jn.far + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um, ' + jn.paths + ' paths another way; the gone joints differ in ' + jn.gdiff + ' places, the marks in ' + jn.mdiff + ', the pieces in ' + jn.ldiff + ', the paper\'s kinds in ' + jn.kdiff + '; the generation ' + jn.gen.join(', ') + ', ' + jn.bad + ' places not finite' : 'not run') + (jnOk ? '' : ' (WRONG)');
+    const levLine = 'each body\'s own levels, with the parts 2 m below the plane and falling: on the whole plane\'s levels the CPU step\'s correction takes ' + lev.stale.join(', ') + ' of its length in 3 slots under gravity | on the structure\'s levels (' + lev.sizes + ', a top for each of ' + lev.tops + ' pieces, made in ' + lev.ms + ' ms) it takes ' + lev.fresh.join(', ') + ', and the GPU against the CPU step ends with the farthest joint ' + (lev.worst * 1e6).toFixed(3) + ' um apart, at most ' + lev.far + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um, ' + lev.paths + ' paths another way | the wing\'s roll ' + lev.steps + ' steps on, with no force: ' + (lev.zg * 1e3).toFixed(4) + ' mm on the GPU alone, ' + (lev.zf * 1e3).toFixed(4) + ' mm on the CPU step, and ' + (lev.zs * 1e3).toFixed(4) + ' mm on the whole plane\'s levels' + (levOk ? '' : ' (WRONG)');
+    const growLine = 'levels that outgrow the engine\'s room (build 144): four of each five sticks snapped, ' + grow.pieces + ' pieces, levels ' + grow.sizes + ' | ' + grow.grew + ' buffers made again (' + (grow.over || 'none') + ' of the room before)' + ' | 3 slots under gravity, the GPU against the CPU step: the farthest joint ' + (grow.worst * 1e6).toFixed(3) + ' um, at most ' + grow.far + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um, ' + grow.paths + ' paths another way, ' + grow.bad + ' places not finite' + (growOk ? '' : ' (WRONG)');
+    const cutLine = 'the double tap\'s cut through the middle at x = ' + cutp.x0.toFixed(4) + ' m, in a step under gravity from the glide\'s pose with a spin: the GPU snapped ' + cutp.cut + ' sticks (those that cross the plane: ' + cutp.want + '), its marks as the CPU step\'s: ' + (cutp.mdiff === 0 ? 'bit for bit' : cutp.mdiff + ' words WRONG') + ', the places within ' + (cutp.worst * 1e6).toFixed(3) + ' um (at most ' + cutp.far + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um, ' + cutp.paths + ' paths another way) | the search ends in step ' + cutp.gEnd + ' (the CPU step: ' + cutp.cEnd + '): ' + cutp.count + ' pieces, each joint\'s piece the same: ' + (cutp.same ? 'yes' : 'NO') + ', the plane ' + (cutp.M * 1e3).toFixed(1) + ' g | a cut across the part that left (x = ' + cutp.x1.toFixed(4) + ' m): ' + cutp.more + ' sticks more | the pieces\' generation after the search: ' + cutp.gen + ' on the GPU, ' + cutp.cgen + ' on the CPU step, and ' + cutp.sgen + ' in the next summary | then a cut across the left wing of the half that flies on (x = ' + cutp.x2.toFixed(4) + ' m): the search ends in step ' + cutp.end2 + ' (the CPU step: ' + cutp.cend2 + '), ' + cutp.count2 + ' pieces, each joint\'s piece and the plane the same: ' + (cutp.same2 ? 'yes' : 'NO') + ', the plane ' + (cutp.M2 * 1e3).toFixed(1) + ' g on that half: ' + (cutp.left2 ? 'yes' : 'NO') + ' (the heaviest piece ' + (cutp.top2 * 1e3).toFixed(1) + ' g is the half that left), generation ' + cutp.gen2 + ' | the paper\'s picture: on the whole plane ' + cutp.pw + ' of ' + St.nQ + ' squares show their paper, and after the cut through the middle ' + cutp.holes + ' show none: the ' + cutp.bands + ' squares that the cut crossed hold by two edges that face each other, and they show until their halves move apart (' + cutp.pdiff + ' squares differ from the rule on the CPU, each corner within ' + (cutp.cd * 1e6).toFixed(1) + ' um of the CPU\'s, each outside within ' + cutp.nd.toExponential(1) + ')' + (cutOk ? '' : ' (WRONG)');
+    const flpLine = 'the paper\'s flaps (build 148): with each piece that left 6 mm away along the span, ' + flp.peeled + ' of the ' + flp.bands + ' bands let their weaker edge go in one step, the marks as the CPU step\'s: ' + (flp.md === 0 ? 'bit for bit' : flp.md + ' words WRONG') + ', and the summary counts ' + flp.count + ' peeled edges (the CPU step: ' + flp.ccount + '; the 25 peeled by hand, and no band\'s) | 12 steps on, ' + flp.flaps + ' flaps and ' + flp.folds + ' folds (3 flaps and 4 folds set by hand on ' + flp.added + ' squares of the plane: a fold at each corner, two flaps peeled off whole sticks, one on a stick with no glue left, and two loose squares; the flap on the stick with no glue loses its last glue line before the last step): one step of the GPU\'s against the CPU\'s from the same state, each sheet\'s way within ' + flp.dd.toExponential(1) + ', its angle\'s cosine and sine within ' + flp.da.toExponential(1) + ', its point\'s velocity within ' + flp.dv.toExponential(1) + ' m/s, ' + flp.kd + ' kinds differ, ' + flp.bad + ' not finite | ' + flp.moved + ' of these sheets stand more than 0.02 rad from their glued place (the farthest ' + (flp.top * 180 / Math.PI).toFixed(1) + ' degrees), ' + flp.path + ' differ from the CPU step\'s own path | the ' + flp.loose + ' loose squares (build 149: 2 from their joints 11 steps before, ' + flp.fromFlap + ' from a flap\'s sheet in this step, with its swing of ' + flp.swing.toFixed(2) + ' rad/s as its spin), ' + (flp.far * 1e3).toFixed(0) + ' mm from their first corners\' joints at the most and turning at up to ' + flp.spin.toFixed(1) + ' rad/s: the same step, each middle and frame within ' + flp.ld.toExponential(1) + ', each velocity within ' + flp.lv.toExponential(1) + ' m/s, each spin within ' + flp.lw.toExponential(1) + ' rad/s | a snapshot\'s way back, 3 steps on: the same flaps ' + (flp.back === 0 ? 'bit for bit' : 'WRONG in ' + flp.back + ' words') + ' (' + flp.went + ' words moved in those steps) | the picture: ' + flp.shown + ' squares show, ' + flp.pflaps + ' flaps and ' + flp.pfolds + ' folds with loose corners, ' + flp.ploose + ' loose squares, ' + flp.pdiff + ' differ from the rule on the CPU, each corner within ' + (flp.cd * 1e6).toFixed(1) + ' um of the CPU\'s (' + (flp.ctol * 1e6).toFixed(1) + ' um may: the picture reads each place\'s high part, and adds a loose corner\'s way to it), each outside within ' + flp.nd.toExponential(1) + ' (' + flp.ntol.toExponential(1) + ' may)' + (flp.sh ? ' | the leave off the screen (build 150): the draw says what shows for the ' + flp.sh.loose + ' loose squares. A first frame starts each one\'s time: ' + yn(flp.sh.first) + '. In a narrow view ' + flp.sh.seen + ' of them show, as the CPU\'s rule says from the same corners (' + flp.sh.want + ', ' + flp.sh.diff + ' differ, the nearest corner ' + flp.sh.margin.toExponential(1) + ' from the view\'s side), and ' + flp.sh.others + ' other squares have a time. A step short of the grace of ' + F.LEAVE.grace + ' steps none may leave, and at the grace ' + flp.sh.off + ' may: the answer names square ' + flp.sh.cand + ' (the CPU\'s rule: ' + flp.sh.wantCand + '). A frame at an older step starts the times again: ' + yn(flp.sh.back) + '. The step takes the leave: the square\'s kind is ' + flp.sh.K + ' (the CPU step: ' + flp.sh.cK + '; 11: it left), ' + flp.sh.rows + ' of its other numbers stay, ' + flp.sh.kd + ' kinds differ, the squares that fly on stand within ' + flp.sh.ld.toExponential(1) + ' of the CPU step\'s, a step more its kind is ' + flp.sh.stay + ', the picture has one hole more: ' + yn(flp.sh.hole) + ', and the draw then counts ' + flp.sh.after + (flp.sh.ok ? '' : ' (WRONG)') : '') + (flpOk ? '' : ' (WRONG)');
+    const ownLine = 'each piece as its own body: 3 slots under gravity from the CPU step\'s state, the GPU against the CPU step: the farthest joint ' + (own.worst * 1e6).toFixed(3) + ' um, at most ' + own.far + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um (' + Math.max(1, Math.floor(FEW * n)) + ' may), ' + own.paths + ' paths another way | with no force on it, after ' + own.steps + ' steps at 2 rad/s on the GPU alone, each piece keeps its middle\'s velocity within ' + own.dv.toExponential(1) + ' m/s and its angular momentum within ' + (own.dl * 100).toFixed(3) + '%' + (ownOk ? '' : ' (WRONG)');
+    const runLine = (o, name) => name + ': the body frame within ' + o.dR.toExponential(1) + ', its velocity within ' + o.dv.toExponential(1) + ' m/s, its spin within ' + o.dw.toExponential(1) + ' rad/s, the design\'s origin\'s velocity within ' + o.db.toExponential(1) + ' m/s, each joint\'s force within ' + (o.df * 1e6).toFixed(3) + ' uN (the largest ' + (o.fm * 1e3).toFixed(3) + ' mN, so ' + (o.df / Math.max(o.fm, 1e-30)).toExponential(1) + ' of it), each damping block within ' + (o.dc / Math.max(o.cm, 1e-30)).toExponential(1) + ' of the largest' + (fine(o) ? '' : ' (WRONG)');
+    const lattLine = 'each body on its own lattice (build 145): the lattice that these pieces make (' + latt.groups + ' groups, ' + latt.m + ' panels left out, its job ' + latt.ms.toFixed(0) + ' ms) acts | ' + (latt.run ? runLine(latt.run, 'the first run against the CPU\'s groups') : 'no run') + ' | ' + (latt.run6 ? runLine(latt.run6, 'the sixth run (build 146: the flow between the bodies, one round a run)') : 'no sixth run') + ' | each of the ' + latt.frames + ' other bodies\' own frames (airM): the turn within ' + latt.dR.toExponential(1) + ', the velocity within ' + latt.dv.toExponential(1) + ' m/s, the spin within ' + latt.dw.toExponential(1) + ' rad/s | the parts\' joints\' upward force ' + (latt.plates * 1e3).toFixed(3) + ' mN as flat plates, ' + (latt.lift * 1e3).toFixed(3) + ' mN in the first run on their own lattices, ' + (latt.lift6 * 1e3).toFixed(3) + ' mN in the sixth with the flow between the bodies | the air\'s chain with these bodies ' + (latt.t ? latt.t.chain.toFixed(2) + ' ms a run, and ' + latt.t.again.toFixed(2) + ' ms when timed again after its kernels (each alone: ' + latt.t.each.join(', ') + (latt.t.ts ? ', GPU timestamps)' : ', the wall clock: no timestamps)') : 'not timed') + ' | a snapshot\'s way back from the act\'s block form: the same forces ' + (latt.back ? 'bit for bit' : 'WRONG') + ' | home: one group again ' + (latt.home ? 'yes' : 'NO') + (lattOk ? '' : ' (WRONG)');
+    det.push('the pieces: ' + cut + ' sticks snapped across two chordwise planes (x = ' + xL.toFixed(4) + ' and ' + xR.toFixed(4) + ' m) at the glide\'s start with a spin | the GPU\'s search ends in ' + r.steps + ' steps (the CPU step\'s own search: ' + want + ' steps, and the same pieces as a search by joined sets: ' + (r.cpu ? 'yes' : 'NO') + '): ' + r.count + ' pieces (the CPU: ' + pc.count + '), the plane joint ' + r.main + '\'s piece (the CPU: ' + pc.main + '), each joint\'s piece the same: ' + (r.lab ? 'yes' : 'NO') + ', each piece\'s mass within ' + r.dm.toExponential(1) + (found ? '' : ' (WRONG)') +
+      ' | the summary after the search: the plane\'s mass within ' + r.sumM.toExponential(1) + ' (' + ((r.M || 0) * 1e3).toFixed(2) + ' g of ' + ((r.Mw || 0) * 1e3).toFixed(2) + ' g), its balance point within ' + (r.sumC * 1e3).toFixed(3) + ' mm (' + (r.moved * 1e3).toFixed(1) + ' mm from the whole frame\'s), its velocity within ' + r.sumV.toExponential(1) + ' m/s' + (sumOk ? '' : ' (WRONG)') +
+      ' | the air\'s chain against the CPU\'s: ' + r.off + ' panels have a joint that is not the plane\'s (the parts\' panels and the cut ranks\'), and ' + r.K + ' panels leave the solved form, one a run, in the CPU\'s order: ' + (r.order && r.head ? 'yes' : 'NO') + (runs.length === 2 ? ' | ' + runLine(runs[0], 'the first run (one panel has left, the others wait)') + ' | ' + runLine(runs[1], 'the steady run (every one has left)') : ' | the runs: not made') +
+      ' | home: one piece again, and every panel in the solved form: ' + (r.home ? 'yes' : 'NO') + ' | a snapshot\'s way back: the same pieces ' + (r.back ? 'bit for bit' : 'WRONG') + ', and the air\'s chain gives the same forces ' + (r.same ? 'bit for bit' : 'WRONG') + ' | ' + lattLine + ' | ' + ownLine + ' (' + own.rows.join(' | ') + ') | ' + levLine + ' | ' + lvpLine + ' | ' + growLine + ' | ' + cutLine + ' | ' + flpLine);
+    const worst = runs.length === 2 ? (runs[0].df / runs[0].fm > runs[1].df / runs[1].fm ? runs[0] : runs[1]) : { df: 0, fm: 1, dR: 0 };
+    return { ok: ok, line: 'the pieces: ' + cut + ' sticks snapped across two chordwise planes | the GPU\'s search: ' + r.count + ' pieces in ' + r.steps + ' steps, the plane ' + ((r.M || 0) * 1e3).toFixed(1) + ' g of ' + ((r.Mw || 0) * 1e3).toFixed(1) + ' g, as the CPU\'s' + (found ? '' : ' (WRONG)') + ' | the summary holds the plane\'s own mass and balance point (' + (r.moved * 1e3).toFixed(1) + ' mm from the whole frame\'s)' + (sumOk ? '' : ' (WRONG)') + ' | ' + r.K + ' panels leave the solved form, one a run (the parts\' squares then fly as flat plates): each joint\'s force within ' + (worst.df * 1e6).toFixed(3) + ' uN of the CPU\'s (' + (worst.df / Math.max(worst.fm, 1e-30)).toExponential(1) + ' of the largest), the plane\'s body frame within ' + worst.dR.toExponential(1) + ' | home: ' + (r.home ? 'one piece' : 'WRONG') + ' | a snapshot\'s way back: ' + (r.back && r.same ? 'the same pieces and forces' : 'WRONG') + ' | ' + ownLine + ' | ' + levLine + ' | ' + lvpLine + ' | ' + cutLine + ' | ' + flpLine + (ok ? ' (right)' : ' (WRONG)') };
+  }
+  async function peelCheck(G, det) { // the paper on the GPU (glue0's shares, marks' peel) against the CPU step's (energy.share, cpuStep.peelOf): square 0 stretched 1% in its plane, so each edge takes a pull of
+    // 2 k 1% per width, and its edge 0's stick turned about its length so that the paper leaves its face outward, by 0.99 and then 1.01 of the angle a with P (1 - cos a) = the peel energy, then the
+    // other way by 1.01 of it, where the paper wraps around the stick's edge (Tony at build 111: the paper covers the face's outside). And the ties' shares with square 1's edge 0 peeled and square 2's edge 1 snapped
+    const St = G.St, n = St.n, dev = G.gpu.dev, U = GPUBufferUsage, C = F.PHYS.build, E = await made(G, St, G.Lv, null), O = F.cpuStep.make(St, G.Lv), ep = 0.01, P = 2 * C.paperShear * ep, sh0 = F.frame.seam(St.nS, 0), A = Math.acos(1 - F.frame.peel * sh0 * sh0 / P); // build 182: square 0's edge 0 peels at its own seam's dice
+    const k = St.sq[4], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], sd = St.su[3], cn = [0, 1, 2].map((c) => [0, 1, 2, 3].reduce((a, t) => a + St.pos[St.sq[t] * 4 + c] / 4, 0)), list = ['glue0', 'marks'].map((nm) => E.list.find((d) => d.k === nm)), pt = new Float64Array(18), rows = []; let ok = true, stripLine = '';
+    for (let t = 0; t < 4; t++) { const J = St.sq[t]; for (let c = 0; c < 3; c++) { O.x[J * 3 + c] = cn[c] + (1 + ep) * (St.pos[J * 4 + c] - cn[c]); O.xm[J * 3 + c] = O.x[J * 3 + c]; } }
+    O.brk[St.nS + 1] = 1; O.brk[St.sq[2 * 8 + 5]] = 4;
+    for (const [f, way] of [[0.99, -1], [1.01, -1], [1.01, 1]]) { // way -1: the turn that lifts the paper off the face's outside (its side's sign against the turn), 1: the turn that wraps it
+      const h = way * sd * f * A / 2; for (const J of [i, j]) { for (let c = 0; c < 3; c++) O.q[J * 4 + c] = Math.sin(h) * St.e64[k * 3 + c]; O.q[J * 4 + 3] = Math.cos(h); }
+      upload(E, O); const Pm = E.slotF[1], Uu = E.slotU[1]; Pm.fill(0); Pm[0] = 1 / F.TIME.rate; Uu[12] = n; Uu[13] = E.m; Uu[14] = 1; Uu[15] = 1; F.engine.writeInputs(E, 1, 1);
+      const enc = dev.createCommandEncoder(), bm = dev.createBuffer({ size: E.m * 4, usage: U.MAP_READ | U.COPY_DST }), bl = dev.createBuffer({ size: St.nL * 48, usage: U.MAP_READ | U.COPY_DST });
+      F.engine.recordList(E, enc, 1, list, 1, false); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.lne, 0, bl, 0, St.nL * 48); dev.queue.submit([enc.finish()]);
+      await bm.mapAsync(GPUMapMode.READ); await bl.mapAsync(GPUMapMode.READ); const gm = new Uint32Array(bm.getMappedRange().slice(0)), gl = new Float32Array(bl.getMappedRange().slice(0)); bm.destroy(); bl.destroy();
+      let marks = 0, shares = 0, half = 0, none = 0, strips = 0, stripHalf = 0;
+      for (let q = 0; q < St.nQ; q++) { F.cpuStep.peelOf(O, q, pt); let m = O.brk[St.nS + q]; for (let e = 0; e < 4; e++) if (pt[e] >= 0) m |= 1 << e; if (gm[St.nS + q] !== m) marks++; }
+      for (let t = St.nS; t < St.nL; t++) { const sh = F.energy.share(St, O.brk, t); if (gl[t * 12 + 4] !== sh) shares++; if (sh === 0.5) half++; if (sh === 0) none++; }
+      for (let q = 0; q < St.nQ; q++) if (St.sq[q * 8 + 7] === F.frame.NONE) { strips++; for (let w = 0; w < 2; w++) if (gl[(St.nS + 2 * q + w) * 12 + 4] === 0.5) stripHalf++; } // a flap's strip: its free edge holds nothing, so each of its two ties holds a half on the GPU (build 130)
+      stripLine = stripHalf + ' ties of the ' + strips + ' flaps\' strips at 1/2'; if (stripHalf !== 2 * strips) ok = false;
+      const s0 = gm[St.nS] & 1, want = f > 1 && way < 0 ? 1 : 0; F.cpuStep.peelOf(O, 0, pt);
+      if (marks || shares || s0 !== want) ok = false;
+      rows.push((way < 0 ? 'off the face' : 'around the edge') + ' at ' + f + ' of the peel angle (' + (f * A * 180 / Math.PI).toFixed(2) + ' degrees), the CPU step ' + pt[0].toFixed(3) + ' J/m2 from the peel energy: the GPU ' + (s0 ? 'peels' : 'holds') + (s0 === want ? '' : ' (WRONG)') + ', the squares\' marks that differ ' + marks + ', the ties\' shares that differ ' + shares + ' (' + half + ' at 1/2, ' + none + ' at 0)');
+    }
+    freed(G, E);
+    det.push('the paper on the GPU: square 0 at ' + P.toFixed(0) + ' N/m across its edges, its edge 0\'s stick turned: ' + rows.join(' | '));
+    return { ok: ok, line: 'the paper: a square at ' + P.toFixed(0) + ' N/m across its edges peels on the GPU when its stick turns 1.01 of its peel angle (' + (A * 180 / Math.PI).toFixed(2) + ' degrees) off the paper, and holds at 0.99 and when the turn wraps the paper around the stick, with the squares\' marks and the ties\' shares as the CPU step\'s: ' + yn(ok) + (ok ? ' (right)' : ' (WRONG)') + ' | a strip\'s free edge holds no paper: ' + stripLine };
+  }
+  async function overCheck(G, det) { // build 190 (Tony, 2026-12-16, 21:25 to 21:41): overspeed (frame.wgsl's over) and the new dice (cntAt) on the GPU against the CPU step (over, brkOf).
+    // The game's plane flies at 8 m/s with a spin of 3 rad/s about its upright, so its squares' airspeeds differ (about 5.6 to 10.4 m/s). One slot of over: with the charge full a seam lets go,
+    // the one most past its limit; with the charge empty none, and the charge takes the slot's time; with each square's count of builds at 1 to 3 its seams roll other dice. Then glue0 and marks
+    // with each stick's count at 0 to 4 and each joint turned by 0.5 to 1.5 of the glue's break bend: the glued ends that break, end by end
+    const St = G.St, n = St.n, nS = St.nS, dev = G.gpu.dev, U = GPUBufferUsage, E = await made(G, St, G.Lv, null), h = 1 / F.TIME.rate, C = F.PHYS.build, full = Math.round(1e6 / C.overspeed.cap), rows = []; let ok = true;
+    const kern = (names) => names.map((nm) => E.list.find((d) => d.k === nm));
+    const slot = async (O, names) => { // one slot of these kernels from O's state, with the air on: the marks, each part's count and the pieces' header back
+      upload(E, O); const Pm = E.slotF[1], Uu = E.slotU[1]; Pm.fill(0); Pm[0] = h; Pm[1] = 1; Uu[12] = n; Uu[13] = E.m; Uu[14] = 1; Uu[15] = 1; F.engine.writeInputs(E, 1, 1);
+      dev.queue.writeBuffer(E.buf.yb, 2 * n * 16, new Float32Array([h, h * 2 / 3, 0, 0])); // the slot's header, as tdecide writes it: its time and the solve's step
+      const enc = dev.createCommandEncoder(), bm = dev.createBuffer({ size: E.mrkWords * 4, usage: U.MAP_READ | U.COPY_DST }), bp = dev.createBuffer({ size: E.pcsBytes, usage: U.MAP_READ | U.COPY_DST });
+      F.engine.recordList(E, enc, 1, kern(names), 1, false); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.mrkWords * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bp, 0, E.pcsBytes); dev.queue.submit([enc.finish()]);
+      await bm.mapAsync(GPUMapMode.READ); await bp.mapAsync(GPUMapMode.READ); const gm = new Uint32Array(bm.getMappedRange().slice(0)), gp = new Uint32Array(bp.getMappedRange().slice(0)); bm.destroy(); bp.destroy();
+      return { m: gm, over: gp[3 * n + 8] };
+    };
+    const flagged = (O, g) => { let d = 0, edge = 0, on = 0; for (let q = 0; q < St.nQ; q++) { if (O.poff[q]) on++; if (g.m[2 * E.m + q] === O.poff[q]) continue; let tie = false; const u = [0, 1, 2].map((dd) => 0.25 * [0, 1, 2, 3].reduce((a, t) => a + Math.fround(O.v[St.sq[q * 8 + t] * 3 + dd]), 0)), sp = Math.hypot(...u); for (let e = 0; e < 4; e++) if (St.sq[q * 8 + 4 + e] !== F.frame.NONE && Math.abs(sp / (C.overspeed.speed * F.frame.seam(nS + 2 * q + (e >> 1), e & 1, O.cnt[nS + q] + 1)) - 1) <= 1e-6) tie = true; if (tie) edge++; else d++; } return { d: d, edge: edge, on: on }; }; // build 192: the paper's flags that differ, and those at their edge
+    const fly = (O) => { const c = [0, 1, 2].map((d) => { let a = 0; for (let i = 0; i < n; i++) a += St.pos[i * 4 + d]; return a / n; }); for (let i = 0; i < n; i++) { const rx = St.pos[i * 4] - c[0], ry = St.pos[i * 4 + 1] - c[1]; O.v[i * 3] = 8 - 3 * ry; O.v[i * 3 + 1] = 3 * rx; O.v[i * 3 + 2] = 0; } };
+    const zipOf = (O, q, m) => { let gw = 0, g = 0; for (let e = 0; e < 4; e++) { const k = St.sq[q * 8 + 4 + e]; if (k === F.frame.NONE) continue; gw++; if (!((m >> e) & 1) && !(O.brk[k] & 36)) g++; } return Math.sqrt(g / gw); }; // build 191: the zip
+    const ratio = (O, b, m) => { const q = b >> 2, e = b & 3, u = [0, 1, 2].map((d) => 0.25 * [0, 1, 2, 3].reduce((a, t) => a + Math.fround(O.v[St.sq[q * 8 + t] * 3 + d]), 0)); return Math.hypot(...u) / (C.overspeed.speed * zipOf(O, q, m === undefined ? O.brk[nS + q] & ~(1 << e) : m) * F.frame.seam(nS + 2 * q + (e >> 1), e & 1, O.cnt[nS + q])); }; // m: the square's peeled edges before the slot (by default, the CPU step's without this seam)
+    for (const [name, charge, counts, loose] of [['the charge full', full, false, false], ['the charge empty', 0, false, false], ['the charge full, each square built 1 to 3 times', full, true, false], ['the charge full, every fifth square with one to three edges peeled (build 191: the zip)', full, false, true]]) {
+      const O = F.cpuStep.make(St, G.Lv); fly(O); O.over = charge; if (counts) for (let q = 0; q < St.nQ; q++) O.cnt[nS + q] = 1 + (q % 3); if (loose) for (let q = 0; q < St.nQ; q += 5) O.brk[nS + q] = [1, 3, 7][(q / 5) % 3];
+      const g = await slot(O, ['over']), b = F.cpuStep.over(O, h, true, [0, 0, 0]), fl = flagged(O, g); let gb = -1, differ = 0, cdiff = 0;
+      for (let q = 0; q < St.nQ; q++) { const x = g.m[nS + q] ^ O.brk[nS + q]; if (x) { differ++; if (g.m[nS + q] & ~O.brk[nS + q] & 15) gb = 4 * q + Math.log2(g.m[nS + q] & ~O.brk[nS + q] & 15); } }
+      for (let p = 0; p < E.m; p++) if (g.m[E.m + p] !== O.cnt[p]) cdiff++;
+      const tie = differ === 2 && b >= 0 && gb >= 0 && Math.abs(ratio(O, gb, O.brk[nS + (gb >> 2)]) - ratio(O, b)) <= 1e-6 * ratio(O, b), right = (differ === 0 || tie) && g.over === O.over && cdiff === 0 && (charge === full ? b >= 0 : b < 0) && fl.d === 0;
+      if (!right) ok = false;
+      rows.push(name + ': the CPU step lets go ' + (b < 0 ? 'no seam' : 'square ' + (b >> 2) + ' edge ' + (b & 3) + ' (its airspeed ' + (ratio(O, b) * C.overspeed.speed * zipOf(O, b >> 2, O.brk[nS + (b >> 2)] & ~(1 << (b & 3))) * F.frame.seam(nS + 2 * (b >> 2) + ((b & 3) >> 1), b & 1, O.cnt[nS + (b >> 2)])).toFixed(2) + ' m/s, ' + ratio(O, b).toFixed(3) + ' of its limit, its square held by ' + Math.round(4 * zipOf(O, b >> 2, O.brk[nS + (b >> 2)] & ~(1 << (b & 3))) ** 2) + ' quarters)') + ', the GPU ' + (differ === 0 ? 'the same' : tie ? 'square ' + (gb >> 2) + ' edge ' + (gb & 3) + ', a tie' : differ + ' squares differ') + ', the charge ' + g.over + ' us (the CPU step: ' + O.over + '), the counts that differ ' + cdiff + ', the paper\'s flags ' + fl.on + ' (build 192: ' + fl.d + ' differ on the GPU, ' + fl.edge + ' at their edge)' + (right ? '' : ' (WRONG)'));
+    }
+    { // the stick ends' dice with counts: each joint turned about a seeded way by 0.5 to 1.5 of the break bend
+      const O = F.cpuStep.make(St, G.Lv), bb = 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width); let r = 12345;
+      const rnd = () => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return r / 4294967296; };
+      for (let k = 0; k < nS; k++) O.cnt[k] = k % 5;
+      for (let i = 0; i < n; i++) { const a = (0.5 + rnd()) * bb, ax = [rnd() - 0.5, rnd() - 0.5, rnd() - 0.5], L = Math.hypot(...ax); for (let c = 0; c < 3; c++) O.q[i * 4 + c] = Math.sin(a / 2) * ax[c] / L; O.q[i * 4 + 3] = Math.cos(a / 2); }
+      const g = await slot(O, ['glue0', 'marks']); F.cpuStep.breaks(O); const bt = new Float64Array(8); let broke = 0, differ = 0, edge = 0;
+      for (let k = 0; k < nS; k++) { if (O.brk[k] & 3) broke++; const x = (g.m[k] ^ O.brk[k]) & 3; if (!x) continue; F.cpuStep.brkOf(O, k, bt); for (let e = 0; e < 2; e++) if ((x >> e) & 1) { if (Math.abs(bt[e]) <= 2e-6) edge++; else differ++; } }
+      if (differ) ok = false;
+      rows.push('the stick ends with counts of builds 0 to 4, each joint turned by 0.5 to 1.5 of the break bend: ' + broke + ' sticks with a broken end on the CPU step, ' + differ + ' ends differ on the GPU (' + edge + ' within 2e-6 rad of their edge)' + (differ ? ' (WRONG)' : ''));
+    }
+    freed(G, E);
+    det.push('overspeed and the new dice on the GPU: ' + rows.join(' | '));
+    return { ok: ok, line: 'overspeed (build 190): a seam of the plane lets go past ' + C.overspeed.speed + ' m/s times its dice, one at a time at ' + C.overspeed.cap + ' a second, the one most past its limit (build 191: its limit times the square root of its square\'s held seams over its seams when whole), with the paper\'s flags of the squares that would peel again (build 192), on the GPU as on the CPU step, and the new dice of each build the same on both: ' + yn(ok) + (ok ? ' (right)' : ' (WRONG)') };
+  }
+  async function severCheck(G, det) { // the tack's end on the GPU (marks, build 128) against the CPU step's breaks: every stick cracked (end i, end j or both, in turn), every paper square peeled, and the
+    // frame stretched about its middle so each stick stretches by (s - 1) L. A cracked stick's tack fades out at the fade on each cracked end, and its link severs: the GPU's marks as the CPU step's, at two stretches
+    const St = G.St, n = St.n, nS = St.nS, dev = G.gpu.dev, U = GPUBufferUsage, E = await made(G, St, G.Lv, null), FD = F.PHYS.build.glue.fade, list = ['glue0', 'marks'].map((nm) => E.list.find((d) => d.k === nm)), rows = []; let ok = true;
+    const cn = [0, 1, 2].map((c) => { let a = 0; for (let i = 0; i < n; i++) a += St.pos[i * 4 + c]; return a / n; });
+    let sevAll = 0, heldAll = 0;
+    for (const s of [2.0, 2.4]) {
+      const O = F.cpuStep.make(St, G.Lv);
+      for (let k = 0; k < nS; k++) O.brk[k] = 1 + (k % 3); for (let q = 0; q < St.nQ; q++) O.brk[nS + q] = 15;
+      for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { O.x[i * 3 + c] = cn[c] + s * (St.pos[i * 4 + c] - cn[c]); O.xm[i * 3 + c] = O.x[i * 3 + c]; }
+      upload(E, O); const Pm = E.slotF[1], Uu = E.slotU[1]; Pm.fill(0); Pm[0] = 1 / F.TIME.rate; Uu[12] = n; Uu[13] = E.m; Uu[14] = 1; Uu[15] = 1; F.engine.writeInputs(E, 1, 1);
+      const enc = dev.createCommandEncoder(), bm = dev.createBuffer({ size: E.m * 4, usage: U.MAP_READ | U.COPY_DST });
+      F.engine.recordList(E, enc, 1, list, 1, false); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); dev.queue.submit([enc.finish()]);
+      await bm.mapAsync(GPUMapMode.READ); const gm = new Uint32Array(bm.getMappedRange().slice(0)); bm.destroy();
+      F.cpuStep.breaks(O);
+      let sev = 0, held = 0, differ = 0, near = 0;
+      for (let k = 0; k < nS; k++) { const nc = 1 + (k % 3 === 2 ? 1 : 0), d = (s - 1) * St.L64[k] - nc * FD; if (O.brk[k] & 32) sev++; else held++; if (gm[k] !== O.brk[k]) { if (Math.abs(d) < 1e-6) near++; else differ++; } }
+      if (differ) ok = false; sevAll += sev; heldAll += held;
+      rows.push('stretched ' + s + ' times: ' + sev + ' severed, ' + held + ' held, ' + differ + ' marks that differ' + (near ? ' (and ' + near + ' within 1 um of the fade)' : ''));
+    }
+    if (!sevAll || !heldAll) ok = false; // both sides of the fade met
+    const PS = F.PHYS.build.pushSnap, prow = []; let snapAll = 0, holdAll = 0, pok = true; // build 186: the frame squeezed about its middle, every other stick cracked at end i, so each stick's push is k (1 - s) L, with no bend and no pull
+    for (const s of [0.9940, 0.9946]) {
+      const O = F.cpuStep.make(St, G.Lv);
+      for (let k = 0; k < nS; k++) O.brk[k] = k % 2; for (let q = 0; q < St.nQ; q++) O.brk[nS + q] = 15;
+      for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { O.x[i * 3 + c] = cn[c] + s * (St.pos[i * 4 + c] - cn[c]); O.xm[i * 3 + c] = O.x[i * 3 + c]; }
+      upload(E, O); const Pm = E.slotF[1], Uu = E.slotU[1]; Pm.fill(0); Pm[0] = 1 / F.TIME.rate; Uu[12] = n; Uu[13] = E.m; Uu[14] = 1; Uu[15] = 1; F.engine.writeInputs(E, 1, 1);
+      const enc = dev.createCommandEncoder(), bm = dev.createBuffer({ size: E.m * 4, usage: U.MAP_READ | U.COPY_DST });
+      F.engine.recordList(E, enc, 1, list, 1, false); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); dev.queue.submit([enc.finish()]);
+      await bm.mapAsync(GPUMapMode.READ); const gm = new Uint32Array(bm.getMappedRange().slice(0)); bm.destroy();
+      F.cpuStep.breaks(O);
+      let snap = 0, hold = 0, differ = 0, near = 0;
+      for (let k = 0; k < nS; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], d = St.k64[k] * (St.L64[k] - Math.hypot(O.x[j * 3] - O.x[i * 3], O.x[j * 3 + 1] - O.x[i * 3 + 1], O.x[j * 3 + 2] - O.x[i * 3 + 2])) - PS; if (O.brk[k] & 4) snap++; else hold++; if (gm[k] !== O.brk[k]) { if (Math.abs(d) < St.k64[k] * 1e-7) near++; else differ++; } }
+      if (differ) pok = false; snapAll += snap; holdAll += hold;
+      prow.push('squeezed to ' + s + ': ' + snap + ' snapped, ' + hold + ' held, ' + differ + ' marks that differ' + (near ? ' (and ' + near + ' within 0.1 um of the snap)' : ''));
+    }
+    if (!snapAll || !holdAll) pok = false; // both sides of the snap met
+    freed(G, E);
+    det.push('the tack on the GPU: every stick cracked, the frame stretched about its middle: ' + rows.join(' | ') + ' | build 186, the snap by a push along a stick\'s length (every other stick cracked at end i): ' + prow.join(' | '));
+    return { ok: ok && pok, line: 'the tack: a cracked stick severs on the GPU where its stretch passes ' + (100 * FD).toFixed(0) + ' cm on each cracked end, as the CPU step\'s marks: ' + yn(ok) + (ok ? ' (right)' : ' (WRONG)') + ' (' + rows.join(', ') + ')' +
+      ' | the snap (build 186): a stick snaps on the GPU where its push along its length passes ' + PS + ' N, as the CPU step\'s marks: ' + yn(pok) + (pok ? ' (right)' : ' (WRONG)') + ' (' + prow.join(', ') + ')' };
+  }
+  async function paperTwin(G, E) { // each paper square's picture on the GPU (render/draw.wgsl's paperC, which calls the vertex shader's own paperOf), from an engine's buffers at its newest step: 20 floats
+    // a square, its four corners (the first's w: 1 while its paper shows; the second's: its kind), then its first triangle's outside. sd: each square's side (render.js's sides). Build 148: with the flaps and the rest places
+    const St = G.St, dev = G.gpu.dev, U = GPUBufferUsage, nQ = St.nQ, mod = dev.createShaderModule({ code: F.wgsl.draw }), B = (b, type) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: type } });
+    const bgl = dev.createBindGroupLayout({ entries: [B(0, 'uniform'), B(1, 'read-only-storage'), B(2, 'read-only-storage'), B(6, 'read-only-storage'), B(8, 'read-only-storage'), B(9, 'read-only-storage'), B(10, 'read-only-storage'), B(11, 'storage'), B(12, 'read-only-storage')] });
+    const pipe = await dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [bgl] }), compute: { module: mod, entryPoint: 'paperC' } });
+    const cam = dev.createBuffer({ size: F.render.CAMF * 4, usage: U.UNIFORM | U.COPY_DST }), cd = new Float32Array(F.render.CAMF); cd[16] = 1; cd[31] = St.nS; dev.queue.writeBuffer(cam, 0, cd); // the newest step only
+    const sd = F.render.sides(St), psd = dev.createBuffer({ size: nQ * 4, usage: U.STORAGE | U.COPY_DST }); dev.queue.writeBuffer(psd, 0, sd);
+    const out = dev.createBuffer({ size: nQ * 80, usage: U.STORAGE | U.COPY_SRC }), rb = dev.createBuffer({ size: nQ * 80, usage: U.MAP_READ | U.COPY_DST });
+    const bg = dev.createBindGroup({ layout: bgl, entries: [[0, cam], [1, E.buf.pos], [2, E.buf.old], [6, E.buf.mrk], [8, E.buf.sqr], [9, E.buf.pap], [10, psd], [11, out], [12, E.buf.rst]].map((e) => ({ binding: e[0], resource: { buffer: e[1] } })) });
+    const enc = dev.createCommandEncoder(), cp = enc.beginComputePass(); cp.setPipeline(pipe); cp.setBindGroup(0, bg); cp.dispatchWorkgroups(Math.ceil(nQ / 64)); cp.end(); enc.copyBufferToBuffer(out, 0, rb, 0, nQ * 80); dev.queue.submit([enc.finish()]);
+    await rb.mapAsync(GPUMapMode.READ); const g = new Float32Array(rb.getMappedRange().slice(0)); rb.unmap(); rb.destroy(); out.destroy(); cam.destroy(); psd.destroy();
+    return { g: g, sd: sd };
+  }
+  function paperRule(St, pt, gm, gp, ga) { // the picture's rule on the CPU (build 148), from the GPU's own marks (gm), places (gp, 8 floats a joint: the picture reads their high parts) and flaps (ga, 12 floats a
+    // square): a square shows while one of its edges is glued, and its corners are test/cpu_step.js's paperCorners. It counts the squares shown, the squares with no glued edge (holes), the bands (two glued edges
+    // that face each other, and no other), the flaps and the folds, the squares where the GPU's picture says another thing (shown or not, or another kind), and the largest gaps: a shown square's corner (cd, against
+    // tol: 1.5 of the rounding of the places' high parts, since the picture adds a loose corner's way to a place in f32) and its first triangle's outside (nd, against ntol)
+    const nS = St.nS, n = St.n, NONE = F.frame.NONE, CS = F.cpuStep, o = { shown: 0, holes: 0, bands: 0, flaps: 0, folds: 0, loose: 0, left: 0, diff: 0, nd: 0, cd: 0, tol: 0, ntol: 0 }, X = new Float64Array(n * 3), cc = new Float64Array(12), P = Float64Array.from(ga); let big = 0;
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { X[i * 3 + c] = gp[i * 8 + c]; big = Math.max(big, Math.abs(X[i * 3 + c])); }
+    o.tol = 1e-6 + 1.5 * big * Math.pow(2, -23); o.ntol = 1e-3 + 2 * o.tol / 0.024; // a corner's bound, and its triangle's outside's: twice the corner's over the shortest side of a sheet (24 mm, a strip's)
+    for (let s = 0; s < St.nQ; s++) {
+      const m = gm[nS + s], a = [0, 0, 0, 0]; for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; a[e] = k !== NONE && ((m >>> e) & 1) === 0 && (gm[k] & 36) === 0 ? 1 : 0; }
+      const Km = CS.paperKind(St, gm, s), K = CS.paperCorners(St, P, s, X, X, 1, cc), free = K === 9 || K === 10, on = K !== 11 && (a[0] + a[1] + a[2] + a[3] > 0 || free); if (K === 11 && Km !== 9) o.left++; // build 152: kind 11 shows nothing, by itself or with its part (left: the squares that left with their part) // build 149: a square with no glued edge shows where it flies (9) or rests (10)
+      if (on) o.shown++; else o.holes++;
+      if ((a[0] && a[2] && !a[1] && !a[3]) || (a[1] && a[3] && !a[0] && !a[2])) o.bands++;
+      if (Km >= 1 && Km <= 4) o.flaps++; else if (Km >= 5 && Km <= 8) o.folds++; else if (free) o.loose++;
+      if ((pt.g[s * 20 + 3] > 0.5) !== on || pt.g[s * 20 + 7] !== K || (Km === 9 ? !(free || K === 0 || K === 11) : K !== Km && K !== 11)) { o.diff++; continue; } // build 150: a loose square that left the step (kind 11) shows no more
+      if (!on) continue;
+      for (let e = 0; e < 4; e++) for (let t = 0; t < 3; t++) o.cd = Math.max(o.cd, Math.abs(pt.g[s * 20 + e * 4 + t] - cc[e * 3 + t]));
+      const r = K >= 5 && K <= 8 && ((K - 5) & 1) === 0 ? 1 : 0, A = r * 3, Bq = ((r + 1) & 3) * 3, Cq = ((r + 2) & 3) * 3, d1 = [0, 1, 2].map((x) => cc[Bq + x] - cc[A + x]), d2 = [0, 1, 2].map((x) => cc[Cq + x] - cc[A + x]);
+      const nv = [d1[1] * d2[2] - d1[2] * d2[1], d1[2] * d2[0] - d1[0] * d2[2], d1[0] * d2[1] - d1[1] * d2[0]], l = Math.hypot(nv[0], nv[1], nv[2]);
+      if (l > 1e-9) for (let x = 0; x < 3; x++) o.nd = Math.max(o.nd, Math.abs(pt.g[s * 20 + 16 + x] - pt.sd[s] * nv[x] / l));
+    }
+    return o;
+  }
+  async function slackCheck(G, det) { // the page's drawing of each stick (render/draw.wgsl's stickEnds, by its compute twin endsC) against Tony's call 1A at build 114: a stick with a cracked end at its own length,
+    // at most, from its glued end, aimed at the joint it left, with nothing across the gap; with both ends cracked, at its own length, at most, in the middle between its joints; a snapped stick's halves on
+    // their joints, along their turns; any other stick between its joints. Each joint moved up to 3 mm (the same moves each run), so cracked sticks go slack or push; marks on every 47th stick, in turn
+    const St = G.St, n = St.n, nS = St.nS, dev = G.gpu.dev, U = GPUBufferUsage, E = await made(G, St, G.Lv, null), O = F.cpuStep.make(St, G.Lv), MK = [1, 2, 3, 4, 5, 9, 18]; // i cracked, j, both, snapped, snapped and i, i in pull, j in pull
+    let r = 12345; const rnd = () => { r = (r * 9301 + 49297) % 233280; return 2 * r / 233280 - 1; };
+    for (let i = 0; i < n * 3; i++) { O.x[i] += 0.003 * rnd(); O.xm[i] = O.x[i]; }
+    for (let t = 0, k = 0; k < nS; t++, k += 47) O.brk[k] = MK[t % MK.length];
+    upload(E, O);
+    const mod = dev.createShaderModule({ code: F.wgsl.draw }), B = (b, type) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: type } });
+    const bgl = dev.createBindGroupLayout({ entries: [B(0, 'uniform'), B(1, 'read-only-storage'), B(2, 'read-only-storage'), B(3, 'read-only-storage'), B(4, 'read-only-storage'), B(5, 'read-only-storage'), B(6, 'read-only-storage'), B(7, 'storage'), B(8, 'read-only-storage')] });
+    const pipe = await dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [bgl] }), compute: { module: mod, entryPoint: 'endsC' } });
+    const cam = dev.createBuffer({ size: F.render.CAMF * 4, usage: U.UNIFORM | U.COPY_DST }), cd = new Float32Array(F.render.CAMF); cd[16] = 1; const At = F.engine.sqrAt(St); cd[18] = At.flaps; cd[19] = At.rows - At.flaps; dev.queue.writeBuffer(cam, 0, cd); // the newest step only, with flat strips
+    const out = dev.createBuffer({ size: nS * 64, usage: U.STORAGE | U.COPY_SRC }), rb = dev.createBuffer({ size: nS * 64, usage: U.MAP_READ | U.COPY_DST });
+    const bg = dev.createBindGroup({ layout: bgl, entries: [{ binding: 0, resource: { buffer: cam } }].concat(['pos', 'old', 'lnk', 'lne', 'trn', 'mrk'].map((k, i) => ({ binding: i + 1, resource: { buffer: E.buf[k] } }))).concat([{ binding: 7, resource: { buffer: out } }, { binding: 8, resource: { buffer: E.buf.sqr } }]) });
+    const enc = dev.createCommandEncoder(), cp = enc.beginComputePass(); cp.setPipeline(pipe); cp.setBindGroup(0, bg); cp.dispatchWorkgroups(Math.ceil(nS / 64)); cp.end(); enc.copyBufferToBuffer(out, 0, rb, 0, nS * 64); dev.queue.submit([enc.finish()]);
+    await rb.mapAsync(GPUMapMode.READ); const g = new Float32Array(rb.getMappedRange().slice(0)); rb.destroy(); out.destroy(); cam.destroy(); freed(G, E);
+    const Lf = new Float32Array(St.lnk.buffer, St.lnk.byteOffset, St.lnk.length), P = (J) => [0, 1, 2].map((c) => Math.fround(O.x[J * 3 + c])), cnt = { slack: 0, push: 0, both: 0, snapped: 0, whole: 0 };
+    let worst = 0, bad = 0;
+    for (let k = 0; k < nS; k++) {
+      const m = O.brk[k], L = Lf[k * 4 + 2], pa = P(St.lnk[k * 4]), pb = P(St.lnk[k * 4 + 1]); let want; // the rule, from the same f32 places (the turns are all still at rest)
+      if (m & 4) { const e0 = [0, 1, 2].map((c) => St.lne[k * 4 + c]); want = [pa, pa.map((v, c) => v + 0.5 * L * e0[c]), pb.map((v, c) => v - 0.5 * L * e0[c]), pb]; cnt.snapped++; }
+      else {
+        let qa = pa, qb = pb;
+        if (m & 3) {
+          const dv = pb.map((v, c) => v - pa[c]), l = Math.hypot(...dv), u = dv.map((v) => v / Math.max(l, 1e-12)), d = Math.min(l, L);
+          if ((m & 3) === 1) qa = pb.map((v, c) => v - d * u[c]); else if ((m & 3) === 2) qb = pa.map((v, c) => v + d * u[c]); else { const cm = pa.map((v, c) => 0.5 * (v + pb[c])); qa = cm.map((v, c) => v - 0.5 * d * u[c]); qb = cm.map((v, c) => v + 0.5 * d * u[c]); }
+          if ((m & 3) === 3) cnt.both++; else if (l > L) cnt.slack++; else cnt.push++;
+        } else cnt.whole++;
+        const mid = qa.map((v, c) => 0.5 * (v + qb[c])); want = [qa, mid, mid, qb];
+      }
+      let dk = 0; for (let t = 0; t < 4; t++) for (let c = 0; c < 3; c++) dk = Math.max(dk, Math.abs(g[(k * 4 + t) * 4 + c] - want[t][c]));
+      worst = Math.max(worst, dk); if (!(dk < 1e-5)) bad++;
+    }
+    const ok = bad === 0 && cnt.slack > 0 && cnt.push > 0 && cnt.both > 0 && cnt.snapped > 0;
+    det.push('the slack sticks on the GPU: each joint moved up to 3 mm, marks on every 47th stick: ' + cnt.slack + ' with one cracked end went slack and lie at their own length from their glued end, ' + cnt.push + ' push between their joints, ' + cnt.both + ' with both ends cracked lie in the middle, ' + cnt.snapped + ' snapped, ' + cnt.whole + ' whole | the GPU against the rule: ' + bad + ' sticks apart by 10 um or more, at most ' + (worst * 1e6).toFixed(3) + ' um');
+    return { ok: ok, line: 'the slack sticks: the page draws a stick with one cracked end at its own length from its glued end (' + cnt.slack + ' slack, ' + cnt.push + ' that push), and one with both ends cracked in the middle (' + cnt.both + '), as the rule says: ' + yn(ok) + ', at most ' + (worst * 1e6).toFixed(3) + ' um apart' + (ok ? ' (right)' : ' (WRONG)') };
+  }
+  function sameMark(nS, k, a, b) { return k < nS ? (a & ~128) === (b & ~128) : a === b; } // build 189: two marks the same, a stick's B_OFF aside (the touch check holds it to its own tests at their edges)
+  function pfGbuf(E, enc) { // build 188: a copy of pcf's pieces' part after a step (frame.wgsl's pfG: 3 vec4s a label, the lengths in the third), recorded into enc
+    const n = E.n, b = E.dev.createBuffer({ size: 48 * n, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); enc.copyBufferToBuffer(E.buf.pcf, (9 * n + 2 * E.St.nL) * 16, b, 0, 48 * n); return b;
+  }
+  function pathOf(c, gG) { // build 188: the GPU's choices in a slot from its ctl (c) and pfGbuf's copy (gG): the start's point, each round's length of the plane, and of each piece by its label (z round 1's, y round 2's)
+    const n = gG.length / 12, r1 = new Float64Array(n), r2 = new Float64Array(n); for (let j = 0; j < n; j++) { r1[j] = gG[j * 12 + 10]; r2[j] = gG[j * 12 + 9]; }
+    return { b: c[12], al: [c[14], c[13]], als: [r1, r2] };
+  }
+  function samePath(pg, tr) { // build 188: the GPU's choices (pathOf) against the CPU step's: the start's point, and each round's length of the plane and of each piece that the step took (its labels: not NaN)
+    if (pg.b !== tr.b || pg.al[0] !== tr.al[0] || pg.al[1] !== tr.al[1]) return false;
+    for (let r = 0; r < 2; r++) { const A = pg.als[r], B = tr.als ? tr.als[r] : null; if (!B) continue; for (let i = 0; i < B.length; i++) if (!Number.isNaN(B[i]) && A[i] !== B[i]) return false; }
+    return true;
+  }
+  function saveO(O) { return { x: O.x.slice(), v: O.v.slice(), xm: O.xm.slice(), vm: O.vm.slice(), q: O.q.slice(), w: O.w.slice(), brk: O.brk.slice(), cnt: O.cnt.slice(), over: O.over, poff: O.poff.slice(), poffN: O.poffN, gs: O.gs.slice(), gsm: O.gsm.slice(), dtp: O.dtp, kindp: O.kindp, ghNow: O.ghNow, caught: O.caught, pc: { lab: O.pc.lab.slice(), sa: O.pc.sa.slice(), main: O.pc.main, count: O.pc.count, cnt: O.pc.cnt.slice(), run: O.pc.run, gen: O.pc.gen }, gone: O.gone.slice(), pap: O.pap ? O.pap.slice() : null }; } // the CPU step's state, the pieces as it reads them (build 138), the glue's flow in it (build 121: a slot run again from its start takes the flow as it was)
+  function loadO(O, S) { O.x.set(S.x); O.v.set(S.v); O.xm.set(S.xm); O.vm.set(S.vm); O.q.set(S.q); O.w.set(S.w); O.brk.set(S.brk); O.cnt.set(S.cnt); O.over = S.over; O.poff.set(S.poff); O.poffN = S.poffN; O.gs.set(S.gs); O.gsm.set(S.gsm); O.dtp = S.dtp; O.kindp = S.kindp; O.ghNow = S.ghNow; O.caught = S.caught; O.pc.lab.set(S.pc.lab); O.pc.sa.set(S.pc.sa); O.pc.main = S.pc.main; O.pc.count = S.pc.count; O.pc.cnt = S.pc.cnt.slice(); O.pc.run = S.pc.run; O.pc.gen = S.pc.gen; O.gone.set(S.gone); if (S.pap) O.pap.set(S.pap); } // build 152: the joints of a part that left, and the paper's flaps (a slot run again starts from them too)
+  function noFlaps(St) { return Object.assign({}, St, { flap: { n: 0, stick: [], end: [], axis: [], g: [], tip: [], root: [] }, flapWord: new Uint32Array(St.nS) }); } // the same frame with no spar marked as a flap: no stick takes the flaps' path in the step
+  function bumpWorld(Wn) { Wn.mesh = F.world.bumps(Wn.mesh, BUMP.amp, BUMP.seed, Math.tan(BUMP.fall)); return Wn; } // build 198: the roll's world: the floor alone, its mesh bumpy on its fall
+  function bumpHome(O, St, Wn) { // build 198: the plane on its gear on the bumps, its keel at its stance on the fall (its nose down the fall's angle from its stance on a level floor), each point 0.5 mm or more over
+    // the mesh (a wheel's rim, its radius under its joint), at BUMP.speed m/s down the fall. Returns its pitch
+    const S = F.world.sit(St), th = S.th - BUMP.fall, sn = Math.sin(th), cs = Math.cos(th), P = St.pos, r = F.PHYS.build.gear.radius; let cz = -Infinity;
+    for (let i = 0; i < St.n; i++) { const yr = P[i * 4 + 1] * cs - P[i * 4 + 2] * sn, zr = P[i * 4 + 1] * sn + P[i * 4 + 2] * cs; cz = Math.max(cz, F.world.heightAt(Wn, P[i * 4], yr) + (St.gearKind[i] === 1 ? r : 0) + 0.0005 - zr); }
+    F.cpuStep.home(O, { v: [0, BUMP.speed * Math.cos(BUMP.fall), -BUMP.speed * Math.sin(BUMP.fall)], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, cz] });
+    for (let i = 0; i < 4 * St.n; i++) O.q[i] = Math.fround(O.q[i]); // the turns as the GPU holds them
+    return th;
+  }
+  function rims(St, Wn, x, out) { // build 198: the gear's points over the mesh (from places x, 3 a joint): out[0] the deepest sink of a rim or a pin tip into the mesh (m, 0 for none), out[1] the highest of them over it
+    const r = F.PHYS.build.gear.radius, mp = new Float64Array(4); out[0] = 0; out[1] = -Infinity;
+    for (let i = 0; i < St.n; i++) { const k = St.gearKind[i]; if (!k) continue; const m = F.world.meshPlane(Wn.mesh, x[i * 3], x[i * 3 + 1], x[i * 3 + 2] - Wn.ground, k === 1 ? r : 0, mp), h = m ? m[3] : x[i * 3 + 2] - Wn.ground - (k === 1 ? r : 0); out[0] = Math.max(out[0], -h); out[1] = Math.max(out[1], h); }
+    return out;
+  }
+  const VALLEY = { h: 3, limit: 90, slots: 1200, rest: 1, go: 6 }; // builds 199 and 201 (Claude's numbers): the valley's check starts 3 m over the floor at the valley's start (a few seconds of glide,
+  // then the crash). It comes to rest within 1200 slots (20 s of game time). Then 1 s of game time at rest (the hamster's wind on the ground), and 6 s at full lever (a take-off). 90 s of real
+  // time at the most (or three times its slots at the step time it measures, on a slower GPU)
+  async function valleyFlight(G, M, det, stepMs, h, lab) { // h: the start's height over the floor (VALLEY.h when none; a lab's run may start lower). lab: other rest and go times // build 199 (Tony's call
+    // 2B at build 163: "the endless flight has a ground, and the plane crashes on it"; his world, spec 4.2): the game's start plane down the valley from its start, in the game's own loop at real
+    // time, live on the screen, its engine off and no catch, until it rests on the valley's ground. The ground mesh follows it by the log's inputs (kind 11). Build 201 (Tony's A, 2026-12-18,
+    // 15:56: "A(with reset)"): the rest is a part of the flight. The flight goes on (the engine acts), the hamster winds the band on the ground (10% a second, three quarters of it past full on a
+    // prop that is off), then the engine on at full lever: the roll and the take-off from where it rested. Then the restart (Home's input) takes it home. At the end, before the restart: each
+    // joint against the step's own ground under it (the mesh), and the places finite
+    const VL = Object.assign({}, VALLEY, lab || {}), R = F.TIME.rate, HP = F.PHYS.hamster, wasGrow = G.grow; await M.regrow(true); // the game's start plane (the spider builds on it as it flies)
+    const Wn = G.Wn, gg = Wn.grow && Wn.grow.glide, ga = Wn.grow && Wn.grow.glideAir, mo = Wn.grow && Wn.grow.motor; if (!gg || !ga || !ga.valley || !mo) { await M.regrow(wasGrow); return { ok: false, line: 'the valley: no start in the valley' }; }
+    const V = F.world.valleyOf(Wn.Wd), z0 = F.valley.height(V, ga.c[0], ga.c[1], { z: 0, kind: 0, slope: 0 }).z, H = h || VL.h, g = Object.assign({}, ga, { c: [ga.c[0], ga.c[1], Math.fround(z0 + H * V.S)] }); // build 202: from the game's start in the air (glideAir), as the game's own start is on the road
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; F.inputs.clear(G.I); G.I.live = true; G.snapEvery = false; G.K[1] = 3; Wn.grow.glide = g;
+    const U32 = new Uint32Array(G.ring.f.buffer), f = G.ring.f, sums = new Map(), rec = new Map(); let firstTouch = -1, slots = 0, subs = 0, from = Infinity;
+    G.onAnswer = (s) => { if (s <= from) return; const o = F.ring.at(G.ring, s); slots++; if (U32[o + 14] & 2) subs++; if (firstTouch < 0 && U32[o + 13] > 0) firstTouch = s;
+      sums.set(s, [f[o + 1], f[o + 2], f[o + 3], f[o + 4], f[o + 5], f[o + 6], (U32[o + 14] & L.flag.touch) !== 0, f[o + 15], f[o + 16], f[o + 17], f[o + 18]]); };
+    G.onStep = (s) => { rec.set(s, [G.K[0], G.K[30], G.K[35], G.K[29]]); };
+    const near = (s) => { for (let k = s; k > s - 200; k--) if (sums.has(k)) return sums.get(k); return null; }; // the newest answered slot at or before step s
+    try {
+      G.run = true; await sleep(300); from = G.C.k; const w0 = performance.now(), need = VL.slots + (VL.rest + VL.go) * R; let limit = Math.max(VL.limit * 1000, 3 * need * stepMs);
+      const wait = async (done) => { while (!done() && performance.now() - w0 < limit) { await sleep(50); if (slots >= 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / slots); } }; // the limit follows the step time it measures
+      F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); // the cruise's touch
+      while (G.K[0] !== 1 && performance.now() - w0 < 20000) await sleep(5);
+      if (G.K[0] === 1) F.inputs.insert(G.I, G.K[3] + 1, 10, 1, 1, 0); // the engine's off switch (kind 10, x 1), at the cruise's next step: a glide down
+      await wait(() => F.keeper.resting(G.K, Wn) || (G.K[0] === 1 && G.C.k - G.K[3] > VL.slots));
+      const rested = F.keeper.resting(G.K, Wn), sr = G.C.k, goes = rested && G.K[0] === 1 && G.K[35] === 1, restT = (sr - G.K[3]) / R; // sr: the newest step that the logic recorded at the rest
+      let windRate = NaN, windDue = NaN, sThr = -1, sEnd = -1, rolled = 0, vTop = 0, liftS = -1, vLift = 0, clear = NaN, homeIn = -1;
+      if (rested) {
+        sThr = sr + Math.round(VL.rest * R); sEnd = sThr + Math.round(VL.go * R);
+        F.inputs.insert(G.I, sThr, 10, 1, 0, 0); F.inputs.insert(G.I, sThr, 10, 0, 1, 0); // the engine on, and its lever full, VL.rest s after the rest
+        await wait(() => G.C.k >= sEnd);
+        const a = sr + 10, b = sThr - 1; // the hamster's wind on the ground, from the logic's own steps at rest (the prop off)
+        if (rec.has(a) && rec.has(b)) { const ca = F.motor.charge(mo, rec.get(a)[1]), cb = F.motor.charge(mo, rec.get(b)[1]); windRate = (cb - ca) / ((b - a) / R); windDue = HP.ground * (ca >= 1 ? HP.overRate : 1); }
+        const p0 = near(sThr); let air = 0;
+        if (p0) for (let s = sThr + 1; s <= sEnd; s++) { const q = sums.get(s); if (!q) continue; rolled = Math.max(rolled, Math.hypot(q[0] - p0[0], q[1] - p0[1])); const v = Math.hypot(q[3], q[4], q[5]); vTop = Math.max(vTop, v); air = q[6] ? 0 : air + 1; if (air === 30 && liftS < 0) { liftS = s - 29; const ql = sums.get(liftS); vLift = ql ? Math.hypot(ql[3], ql[4], ql[5]) : v; } }
+        const pe = near(sEnd); if (pe) clear = pe[2] - F.world.heightAt(Wn, pe[0], pe[1]);
+      }
+      const wall = (performance.now() - w0) / 1000, pr = near(sr) || [0, 0, 0, 0, 0, 0, false, 0, 0, 0, 0], br = [pr[7], pr[8], pr[9], pr[10]];
+      G.run = false; await M.idle();
+      const st = new Float32Array((await M.readState()).slice(0)), n = G.E.n; let deep = 0, off = 0, bad = 0;
+      for (let i = 0; i < n; i++) { if (G.Sx && G.Sx.gone && G.Sx.gone[i]) continue; const x = place(st, i, 0), y = place(st, i, 1), z = place(st, i, 2); if (!(isFinite(x) && isFinite(y) && isFinite(z))) { bad++; continue; } const gz = F.world.stepZ(Wn, x, y); if (gz === -Infinity) { off++; continue; } deep = Math.max(deep, gz - z); }
+      let moves = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 11) moves++;
+      const mode1 = Wn.mesh.mode === 1; // build 202: the mesh before the restart (build 201's run read it after the restart had moved it home, and the line failed)
+      if (rested) { const sh = G.C.k + 1; F.inputs.insert(G.I, sh, 4, 0, 0, 0); G.run = true; const t1 = performance.now(); while (G.K[0] !== 0 && performance.now() - t1 < 20000) await sleep(20); if (G.K[0] === 0) homeIn = 0; G.run = false; await M.idle(); } // the restart: Home's input (kind 4), as the button sends it
+      const windOk = Math.abs(windRate - windDue) < 0.003, ok = rested && goes && firstTouch > 0 && moves > 0 && bad === 0 && mode1 && deep < 0.02 && windOk && rolled >= 1 && homeIn === 0;
+      const pc = (v) => (100 * v).toFixed(1) + '%';
+      const line = 'the valley (builds 199 and 201): the game\'s start plane from ' + H + ' m over the valley\'s floor at its start, down the valley with its engine off and no catch, in the game\'s own loop on the screen, the ground mesh following it: ' + (rested ? 'it came to rest ' + restT.toFixed(1) + ' s after its start' : 'it did NOT come to rest') + ' (' + slots + ' slots in ' + wall.toFixed(1) + ' s of real time, ' + subs + ' of them substeps; its first contact ' + (firstTouch > 0 ? (firstTouch - from) + ' slots after the start' : 'none') + '), and its flight ' + (goes ? 'went on' : 'did NOT go on') + ' (the engine acts at rest), breaks ' + br.join(', ') + ' (glued ends, of them in pull, sticks snapped, paper edges)' +
+        ' | at rest the hamster wound the band on the ground at ' + pc(windRate) + ' a second (' + pc(windDue) + ' due: 10% on the ground' + (windDue < HP.ground ? ', three quarters of it past full on a prop that is off' : '') + ')' +
+        ' | then the engine on at full lever: it rolled ' + rolled.toFixed(2) + ' m, at up to ' + vTop.toFixed(2) + ' m/s, and ' + (liftS > 0 ? 'left the ground ' + ((liftS - sThr) / R).toFixed(2) + ' s after the throttle at ' + vLift.toFixed(2) + ' m/s' : 'did not leave the ground') + ' in ' + VL.go + ' s; its middle ' + (isFinite(clear) ? clear.toFixed(2) + ' m' : '?') + ' over the ground at the end' +
+        ' | the restart (Home\'s input) ' + (homeIn === 0 ? 'took it home' : 'did NOT take it home') + ' | the mesh moved ' + moves + ' times; before the restart the deepest joint ' + (deep * 1000).toFixed(2) + ' mm under the ground (at most 20), ' + off + ' joints off the mesh, ' + bad + ' places not finite' + (ok ? ' (right)' : ' (WRONG)');
+      det.push(line); return { ok: ok, line: line };
+    } finally { Wn.grow.glide = gg; G.onAnswer = null; G.onStep = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
+  }
+  const WIND = { press: 240, again: 360, end: 1800 }; // build 200 (Claude's numbers): steps after the cruise's start: the super wind's press (2 s), a second press while it winds (3 s), and the line's end
+  // (15 s: from about 82% to 200% at the cruise's lever takes about 11 s)
+  async function windFlight(G, M, det, stepMs, lab) { // build 200 (Tony, 2026-12-18, 15:17: "D. A super wind button that gives 20% charge a second every 60 seconds", and 15:22: "No it goes to 200%"):
+    // the game's start plane in a cruise of the game, down the valley at the cruise's lever, in the game's own loop on the screen. A press of the super wind at WIND.press and another while it
+    // winds at WIND.again, as inputs of kind 12. From the logic's own steps (G.onStep): the band before the press and its spend, its rise while the wind runs, the step at which it stood at 200%,
+    // and the wait: the second press does nothing, and at the end the wait is the 60 s less the game time since the first press. lab: other steps for a lab's run on a slow GPU (fill false: the
+    // line does not wait for 200%)
+    const W = Object.assign({ fill: true }, WIND, lab || {}), SW = F.PHYS.motor.superWind, TOP = F.PHYS.hamster.over, R = F.TIME.rate, wasGrow = G.grow; await M.regrow(true);
+    const Wn = G.Wn, mo = Wn.grow && Wn.grow.motor, gg = Wn.grow && Wn.grow.glide; if (!mo || !Wn.grow.glideAir) { await M.regrow(wasGrow); return { ok: false, line: 'the super wind: the plane has no engine' }; }
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; F.inputs.clear(G.I); G.I.live = true; G.snapEvery = false; G.K[1] = 3; Wn.grow.glide = Wn.grow.glideAir; // build 202: the cruise in the air over the valley (the game's own starts on the road)
+    const rec = new Map(); G.onStep = (s) => { rec.set(s, [G.K[30], G.K[38], G.K[39], G.K[35]]); };
+    try {
+      G.run = true; await sleep(300); const w0 = performance.now(), limit = Math.max(90000, 3 * W.end * stepMs);
+      F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); // the cruise's touch
+      while (G.K[0] !== 1 && performance.now() - w0 < 20000) await sleep(5);
+      if (G.K[0] !== 1) return { ok: false, line: 'the super wind: the cruise did not start' };
+      const s0 = G.K[3], sp = s0 + W.press, sa = s0 + W.again, se = s0 + W.end; F.inputs.insert(G.I, sp, 12, 0, 0, 0); F.inputs.insert(G.I, sa, 12, 0, 0, 0);
+      while (G.C.k < se && performance.now() - w0 < limit) await sleep(50);
+      G.run = false; await M.idle();
+      const at = (s) => rec.get(s), ch = (s) => at(s) ? F.motor.charge(mo, at(s)[0]) : NaN;
+      if (!at(se) || !at(sp) || !at(sp - 1) || !at(sa)) return { ok: false, line: 'the super wind: the flight did not reach step ' + (se - s0) + ' after the cruise\'s start in ' + ((performance.now() - w0) / 1000).toFixed(0) + ' s' };
+      const back = Math.min(60, W.press - 1), c0 = ch(sp - 1), spend = (ch(sp - 1 - back) - c0) / (back / R); let sf = -1; for (let s = sp + 1; s <= se; s++) if (at(s) && at(s)[2] === 0) { sf = s; break; }
+      const sEnd = sf > 0 ? sf : se, net = (ch(sEnd) - c0) / ((sEnd - sp + 1) / R), tw = sf > 0 ? (sf - sp + 1) / R : NaN, lo = (TOP - c0) / SW.rate, hi = (TOP - c0) / Math.max(1e-9, SW.rate - 2 * Math.max(0, spend));
+      const started = at(sp)[2] === 1 && at(sp)[1] === SW.every, waitA = at(sa)[1], expA = SW.every - (sa - sp) / R, waitE = at(se)[1], expE = SW.every - (se - sp) / R, top = sf > 0 ? ch(sf) : NaN;
+      const second = Math.abs(waitA - expA) < 1.5 / R, filled = sf > 0 && top >= TOP - 1e-9 && tw >= lo - 2 / R && tw <= hi + 2 / R;
+      const ok = started && second && (filled || (!W.fill && sf < 0 && net > SW.rate - 2 * Math.max(0, spend) - 0.01 && net < SW.rate + 0.01)) && Math.abs(waitE - expE) < 1.5 / R;
+      const pc = (v) => (100 * v).toFixed(1) + '%';
+      const line = 'the super wind (build 200): the game\'s start plane in a cruise down the valley at the cruise\'s lever, in the game\'s own loop on the screen: ' + (W.press / R).toFixed(1) + ' s after its start the band stood at ' + pc(c0) + ' (spending ' + pc(spend) + ' a second), and a press ' + (started ? 'started the wind' : 'did NOT start the wind') + ': ' + (sf > 0 ? 'the band stood at ' + pc(top) + ' ' + tw.toFixed(2) + ' s later' : 'the band stood at ' + pc(ch(se)) + ' at the end, still winding') + ' (' + pc(net) + ' a second net, so about ' + pc(net + spend) + ' with the spend added back; Tony\'s ' + pc(SW.rate) + ' to ' + pc(TOP) + ') | a second press ' + ((sa - sp) / R).toFixed(1) + ' s after the first: ' + (second ? 'nothing' : 'it ACTED') + ' (the wait ' + waitA.toFixed(2) + ' s, ' + expA.toFixed(2) + ' due) | at the end the wait ' + waitE.toFixed(2) + ' s (' + expE.toFixed(2) + ' due; ' + SW.every + ' s after the press)' + (ok ? ' (right)' : ' (WRONG)');
+      det.push(line); return { ok: ok, line: line };
+    } finally { Wn.grow.glide = gg; G.onStep = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
+  }
+  const START = { rest: 1, go: 6, R: 4 }; // build 202 (Claude's numbers): the start on the road: 1 s at rest, then 6 s at full lever; and the plane's middle within 4 m of the trunk's foot (the trunk stands 2.95 m from the road's middle)
+  async function startFlight(G, M, det, stepMs) { // build 202 (Tony's call A, 2026-12-18, 11:49: "the plane is under a tree overhanging the road"): the game's own cruise from its start, at rest on the road
+    // under the start's tree, in the game's own loop at real time on the screen. 1 s at rest (the throttle at standby), then the lever full: the roll down the road, the take-off, and the climb.
+    // From the summaries: the roll's length, its top speed, the step it left the ground (30 slots with no contact), and the height at the end; the breaks (a hit on the tree's limb or trunk breaks
+    // the plane); and before the roll, the plane on the road: its middle's height over the road, and the start's tree in the step (its 3 capsules after the fork's)
+    const R = F.TIME.rate, wasGrow = G.grow; await M.regrow(true);
+    const Wn = G.Wn, gs = Wn.grow && Wn.grow.glide; if (!gs || !gs.road) { await M.regrow(wasGrow); return { ok: false, line: 'the start: no start on the road' }; }
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; F.inputs.clear(G.I); G.I.live = true; G.snapEvery = false; G.K[1] = 3;
+    const U32 = new Uint32Array(G.ring.f.buffer), f = G.ring.f, sums = new Map(); let from = Infinity;
+    G.onAnswer = (s) => { if (s <= from) return; const o = F.ring.at(G.ring, s); sums.set(s, [f[o + 1], f[o + 2], f[o + 3], f[o + 4], f[o + 5], f[o + 6], (U32[o + 14] & L.flag.touch) !== 0, f[o + 15], f[o + 16], f[o + 17], f[o + 18]]); };
+    try {
+      G.run = true; const w0 = performance.now(), need = (START.rest + START.go) * R + 60; let limit = Math.max(60000, 3 * need * stepMs);
+      for (let t = 0; t < 40 && G.Wn.mesh.mode !== 1; t++) await sleep(50); // the mesh waits under the start at home (proc/main.js's patchFollow)
+      from = G.C.k; F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); // the start's touch
+      while (G.K[0] !== 1 && performance.now() - w0 < 20000) await sleep(5);
+      if (G.K[0] !== 1) return { ok: false, line: 'the start: the cruise did not start' };
+      const s0 = G.K[3], sThr = s0 + Math.round(START.rest * R), sEnd = sThr + Math.round(START.go * R); F.inputs.insert(G.I, sThr, 10, 0, 1, 0); // the lever full, 1 s after the start
+      while (G.C.k < sEnd && performance.now() - w0 < limit) { await sleep(50); const k = G.C.k - s0; if (k > 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / k); }
+      G.run = false; await M.idle();
+      const near = (s) => { for (let k = s; k > s - 200; k--) if (sums.has(k)) return sums.get(k); return null; }, p0 = near(sThr), pe = near(sEnd), road = gs.at;
+      if (!p0 || !pe) return { ok: false, line: 'the start: the flight did not reach step ' + (sEnd - s0) + ' after the start in ' + ((performance.now() - w0) / 1000).toFixed(0) + ' s' };
+      let rolled = 0, vTop = 0, air = 0, liftS = -1, vLift = 0; for (let s = sThr + 1; s <= sEnd; s++) { const q = sums.get(s); if (!q) continue; rolled = Math.max(rolled, Math.hypot(q[0] - p0[0], q[1] - p0[1])); const v = Math.hypot(q[3], q[4], q[5]); vTop = Math.max(vTop, v); air = q[6] ? 0 : air + 1; if (air === 30 && liftS < 0) { liftS = s - 29; const ql = sums.get(liftS); vLift = ql ? Math.hypot(ql[3], ql[4], ql[5]) : v; } }
+      const rest0 = p0[2] - road.z, clear = pe[2] - F.world.heightAt(Wn, pe[0], pe[1]), br = [pe[7], pe[8], pe[9], pe[10]], caps = Wn.Wd.caps.length - Wn.Wd.nFork, still = Math.hypot(p0[3], p0[4], p0[5]);
+      const tr = Wn.Wd.caps[Wn.Wd.nFork], dTree = tr ? Math.hypot(p0[0] - tr.a[0], p0[1] - tr.a[1]) : NaN;
+      const ok = caps === 3 && still < 0.05 && rest0 > 0 && rest0 < 0.4 && rolled >= 1 && liftS > 0 && br[0] + br[2] === 0 && dTree < START.R;
+      const line = 'the start (build 202): the game\'s start plane at rest on the road under the start\'s tree (its trunk and limb, ' + caps + ' capsules in the step after the fork\'s ' + Wn.Wd.nFork + '; the plane ' + dTree.toFixed(2) + ' m from the trunk\'s foot), in the game\'s own loop on the screen: after 1 s at standby its middle ' + rest0.toFixed(3) + ' m over the road, at ' + still.toFixed(3) + ' m/s | then the lever full: it rolled ' + rolled.toFixed(2) + ' m down the road, at up to ' + vTop.toFixed(2) + ' m/s, and ' + (liftS > 0 ? 'left the ground ' + ((liftS - sThr) / R).toFixed(2) + ' s after the throttle at ' + vLift.toFixed(2) + ' m/s' : 'did NOT leave the ground') + ' in ' + START.go + ' s; its middle ' + clear.toFixed(2) + ' m over the ground at the end | breaks ' + br.join(', ') + ' (glued ends, of them in pull, sticks snapped, paper edges)' + (ok ? ' (right)' : ' (WRONG)');
+      det.push(line); return { ok: ok, line: line };
+    } finally { G.onAnswer = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
+  }
+  async function bumpRoll(G, det) { // build 198: the live roll (Tony: every check draws on the screen, and its flights run live at real time): the game's plane on its wheels down the bumpy fall for BUMP.secs
+    // real seconds on the GPU, drawn as it runs. Every BUMP.read slots a read of the GPU's places measures its rims and its pin tips against the mesh (the same triangles that the step and the renderer take)
+    // and aims the view. It fails on a rim or a pin tip sunk past BUMP.sink, or on a place that is not a number
+    const St = G.St, n = St.n, dev = G.gpu.dev, U = GPUBufferUsage, g = F.PHYS.g, rate = F.TIME.rate, Wn = bumpWorld(Object.assign(F.world.numbers(St), { caps: [] })), O = F.cpuStep.make(St, G.Lv, Wn);
+    const th = bumpHome(O, St, Wn); setHistory(O);
+    const E = await made(G, St, G.Lv, Wn); F.engine.load(E, St); upload(E, O);
+    const S = Math.round(BUMP.secs * rate), x = new Float64Array(n * 3), rm = new Float64Array(2), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST });
+    const mid = () => { let y = 0, z = 0; for (let i = 0; i < n; i++) { y += x[i * 3 + 1]; z += x[i * 3 + 2]; } return [y / n, z / n]; };
+    let s = 1, sink = 0, hop = -Infinity, reads = 0, bad = 0, vmin = Infinity, vend = NaN, m0 = null, mLast = null, sLast = 0;
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x[i * 3 + c] = O.x[i * 3 + c]; m0 = mid(); mLast = m0;
+    const t0 = performance.now();
+    try {
+      while (s <= S) {
+        const due = Math.min(S, Math.floor((performance.now() - t0) / 1000 * rate) + 1); // the last slot due by real time
+        if (due < s) { await new Promise((r) => requestAnimationFrame(r)); continue; }
+        const k = Math.min(due - s + 1, BUMP.read), enc = dev.createCommandEncoder();
+        for (let t = s; t < s + k; t++) { const P = E.slotF[t % L.slots], Uu = E.slotU[t % L.slots]; P.fill(0); P[0] = 1 / rate; P[6] = -g; Uu[12] = n; Uu[13] = E.m; Uu[14] = t; Uu[15] = t % L.sumSlots; F.engine.writeInputs(E, t, 1); F.engine.recordSteps(E, enc, t, 1, null); }
+        s += k; enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); dev.queue.submit([enc.finish()]);
+        await bp.mapAsync(GPUMapMode.READ); const f = new Float32Array(bp.getMappedRange()); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x[i * 3 + c] = f[i * 8 + c] + f[i * 8 + 4 + c]; bp.unmap(); reads++;
+        for (let i = 0; i < 3 * n; i++) if (!(x[i] === x[i])) { bad++; break; }
+        if (bad) break;
+        rims(St, Wn, x, rm); sink = Math.max(sink, rm[0]); hop = Math.max(hop, rm[1]);
+        const m = mid(), dtg = (s - 1 - sLast) / rate, v = Math.hypot(m[0] - mLast[0], m[1] - mLast[1]) / Math.max(dtg, 1e-9); if (sLast > 0) vmin = Math.min(vmin, v); vend = v; mLast = m; sLast = s - 1;
+        if (E.view) aim(E.view, x, 3, n); // the view follows the plane down the fall
+      }
+    } finally { bp.destroy(); freed(G, E); }
+    const wall = (performance.now() - t0) / 1000, rolled = mLast[0] - m0[0], drop = m0[1] - mLast[1], ok = !bad && sink <= BUMP.sink && reads > 0;
+    const line = 'the live roll (build 198): the game\'s plane on its wheels down the bumpy fall at ' + BUMP.speed + ' m/s, ' + S + ' slots on the GPU in ' + wall.toFixed(1) + ' s of real time (' + (BUMP.secs / wall * 100).toFixed(0) + '% of real time), on the screen: it rolled ' + rolled.toFixed(2) + ' m down the fall and ' + drop.toFixed(2) + ' m down, ' +
+      (sLast > 0 ? 'its speed ' + vend.toFixed(2) + ' m/s at the end (the least ' + vmin.toFixed(2) + ')' : 'no speed read') + '; its rims and pin tips sank ' + (sink * 1000).toFixed(3) + ' mm into the mesh at the most (at most ' + (BUMP.sink * 1000).toFixed(1) + '), and rose ' + (hop * 1000).toFixed(1) + ' mm over it at the most, in ' + reads + ' reads' + (bad ? ' (WRONG: a place that is not a number)' : '') + (ok ? '' : ' (WRONG)') + (rolled < 0.5 ? ' (a point to discuss: the slope\'s pull should meet the drag, so it should roll on)' : '');
+    det.push(line + ' | its pitch at the start ' + (th * 180 / Math.PI).toFixed(2) + ' degrees');
+    return { ok: ok, line: 'roll: ' + line };
+  }
+  async function touchCheck(G, det, alt, how) { // alt: another frame for the same slots (a lab's question, build 134); how 'wheels' (build 176): the game's plane on its wheels on the floor, rolling ahead and sliding sideways; how 'dive' (build 178): the game's plane nose first into the floor, straight down at 10 m/s (tools/dive_test.js). In the world: each GPU slot from the CPU step's state against the CPU step's slot, a 5 m/s throw from 1 mm short of the arms (within the margin, build 122), 8 slots (an impact's substeps, the
+    // contacts, the rigid stop, the coarse correction with the contacts joined, the sticks that snap and the glued ends that break). From the same state each slot, because a hit's solve spreads a
+    // micrometre into a millimetre within a few slots (the CPU against itself). The places (build 123): all but FEW of the joints must end within NEAR of the CPU step's. Builds 109 to 122 held the
+    // farthest joint within the gap of the GPU's own corrections (Tony's call 2A at build 108): on the phone at build 122 a slot with 41 new breaks ended 2.48 um apart, three times that bound,
+    // with every choice and every break the same, because the solve magnifies a rounding gap more than that bound allowed. Each of the GPU's choices (the start's point, each
+    // round's step) must follow its own rule from its own G, and its G along each correction must match the CPU step's exact G along the same correction within its tie band. Then a path that
+    // differs from the CPU step's comes from the corrections, and the CPU step takes the GPU's path for the compare. A break that differs must sit within the places' and the turns' gaps of its
+    // test's edge. The slots and the contacts must be the same
+    const debris = how === 'debris', bumps = how === 'bumps', wheels = how === 'wheels' || bumps, dive = how === 'dive' || debris, floor = wheels || dive, St = alt || G.St, n = St.n, Wn = Object.assign(F.world.numbers(St), floor ? { caps: [] } : {}), slots = 8, g = F.PHYS.g, v0 = F.world.throwVelocity(Wn.Wd, 5), dy = setShort(St, Wn, Wn.Wd.W.gap - 0.001), O = F.cpuStep.make(St, G.Lv, Wn), dev = G.gpu.dev, U = GPUBufferUsage, few = Math.floor(FEW * n);
+    if (bumps) bumpWorld(Wn); // build 198: 'bumps', the plane on its wheels down a bumpy fall
+    const E = await made(G, St, G.Lv, Wn), rows = [], dts = []; let worstX = 0, worstF = 0, worstD = 0, worstV = 0, worstM = 0, inBound = 0, other = 0, brkTies = 0, same = true, nbr = 0, rigidN = 0, rigidTaken = 0, rigidGap = 0, rigidBig = 0, rigidOther = 0, rigidOtherTaken = 0; const RIGID_GAP = 0.01; // RIGID_GAP (build 183, Claude's): the GPU's rigid move may stand this share of the move from the CPU step's on the same places // rigidN, rigidTaken (build 183): the slots with the end's rigid correction, and those that took a length
+    const nth = (k, m) => { let c = 0; for (let i = 0; i < E.list.length; i++) if (E.list[i].k === k && c++ === m) return i; return -1; }, cutAt = () => ({ start: nth('startW', 0), dz1: nth('prolong0', 0), line1: nth('lineW', 0), dz2: nth('prolong0', 1), line2: nth('lineW', 1), rdz: nth('rdz', 0), press: nth('press', 0) }); let cut = cutAt(); // build 187: again after other levels // rdz (build 183): the end's rigid correction
+    const setIn = (s) => { const P = E.slotF[s % L.slots], Uu = E.slotU[s % L.slots]; P.fill(0); P[0] = 1 / F.TIME.rate; P[6] = -g; Uu[12] = n; Uu[13] = E.m; Uu[14] = s; Uu[15] = s % L.sumSlots; F.engine.writeInputs(E, s, 1); };
+    const gpu = async (s, upto, want) => { // the GPU from the CPU step's state: its dispatches to upto (or the whole slot), then the buffers wanted
+      upload(E, O); setIn(s); const enc = dev.createCommandEncoder(), out = {}, bufs = [];
+      if (upto < 0) F.engine.recordSteps(E, enc, s, 1, null); else F.engine.recordList(E, enc, s, E.list.slice(0, upto + 1), 1, false);
+      for (const name of want) { const size = { pos: n * 32, vel: n * 16, old: n * 48 + 16, xc: n * 32, qc: n * 16, dz: n * 32, trn: n * 32, ctl: 256, mrk: E.m * 4, sum: L.sum * 4, pap: E.papBytes, pcs: n * 4, pcf: (12 * n + 2 * St.nL) * 16 }[name], b = dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }); if (name === 'sum') F.engine.copySummaries(E, enc, s, 1, b, 0); else enc.copyBufferToBuffer(E.buf[name], 0, b, 0, size); bufs.push([name, b]); }
+      dev.queue.submit([enc.finish()]);
+      for (const [name, b] of bufs) { await b.mapAsync(GPUMapMode.READ); out[name] = name === 'mrk' || name === 'sum' ? b.getMappedRange().slice(0) : new Float32Array(b.getMappedRange().slice(0)); b.destroy(); }
+      return out;
+    };
+    const pressGap = (a, b) => { // the GPU's press against the CPU step's (restart) on the GPU's own end of the slot, with the CPU step's contacts of the slot (the same as the GPU's): the rule alone, so f32 only
+      const P = { ct: O.ct, St: St, n: n, m: O.m, x: places(a.pos), v: new Float64Array(3 * n), vm: new Float64Array(3 * n), xm: new Float64Array(3 * n), dm: new Float64Array(3 * n) }; let dv = 0, dh = 0, dx = 0;
+      for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { P.v[i * 3 + c] = a.vel[i * 4 + c]; P.vm[i * 3 + c] = a.old[i * 12 + 8 + c]; P.xm[i * 3 + c] = a.old[i * 12 + c] + a.old[i * 12 + 4 + c]; }
+      const v0 = P.v.slice(), h0 = P.vm.slice(), N = O.ct ? F.cpuStep.parts.restart(P) : 0; let vmax = 0; // build 179: vmax, the largest speed (now or in the history) of a joint that the stop moved, before or after it
+      for (let i = 0; i < n; i++) { let moved = false; for (let c = 0; c < 3; c++) if (P.v[i * 3 + c] !== v0[i * 3 + c] || P.vm[i * 3 + c] !== h0[i * 3 + c]) moved = true; if (moved) vmax = Math.max(vmax, Math.hypot(v0[i * 3], v0[i * 3 + 1], v0[i * 3 + 2]), Math.hypot(P.v[i * 3], P.v[i * 3 + 1], P.v[i * 3 + 2]), Math.hypot(h0[i * 3], h0[i * 3 + 1], h0[i * 3 + 2]), Math.hypot(P.vm[i * 3], P.vm[i * 3 + 1], P.vm[i * 3 + 2])); }
+      for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { dv = Math.max(dv, Math.abs(b.vel[i * 4 + c] - P.v[i * 3 + c])); dh = Math.max(dh, Math.abs(b.old[i * 12 + 8 + c] - P.vm[i * 3 + c])); dx = Math.max(dx, Math.abs(b.old[i * 12 + c] + b.old[i * 12 + 4 + c] - P.xm[i * 3 + c])); }
+      return { N: N, dv: dv, dh: dh, dx: dx, vb: Math.pow(2, -17) * Math.max(1, vmax) }; // vb: the f32 rounding that the stop's sums may hold, 64 ulps of the largest speed that it handles
+    };
+    const places = (f) => { const x = new Float64Array(n * 3); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x[i * 3 + c] = f[i * 8 + c] + f[i * 8 + 4 + c]; return x; }; // high and low parts, 2 vec4 a joint
+    const corr = (f) => { const d = new Float64Array(n * 6); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { d[i * 6 + c] = f[i * 8 + c]; d[i * 6 + 3 + c] = f[i * 8 + 4 + c]; } return d; }; // a correction: place, turn
+    const gap = (a, wa, b, wb) => { let d = 0; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) d = Math.max(d, Math.abs(a[i * wa + c] - b[i * wb + c])); return d; }; // the largest gap in the places (or a correction's place parts)
+    const um = (v) => (v * 1e6).toFixed(2), path = (b, al, rl) => 'start ' + b + ', steps ' + al.join(' ') + (rl !== undefined ? ', rigid ' + rl : ''), LEN = [0, 1, 0.5, 0.25, 0.125, 0.0625], STARTS = [0, 0.25, 0.5, 0.75, 1];
+    const bo = new Float64Array(8), ot5 = new Float64Array(5), po = new Float64Array(18), ang = (a, ao, b, bo2) => 2 * Math.acos(Math.min(1, Math.abs(a[ao] * b[bo2] + a[ao + 1] * b[bo2 + 1] + a[ao + 2] * b[bo2 + 2] + a[ao + 3] * b[bo2 + 3]))); // the angle between two turns
+    const roll = { V0: [0.3, 2, 0], V: [0, 0, 0], th: 0, on: 0 }; // build 176: the plane on its wheels, as the sit test sets it down (tools/sit_test.js): the keel at its stance on the gear, 0.5 mm over the floor (no arms),
+    // rolling ahead along its hulls at 2 m/s and sliding sideways at 0.3 m/s. Its wheels roll with the rolling friction and grip across with the frame's, its pins drag at half the frame's (test/cpu_step.js's frOf)
+    const cutD = { y: NaN, cut: 0, pieces: 0, nose: 0, noseJ: 0, lv: '', ms: 0 }; // build 187, how 'debris': the nosedive with the nose's last 0.12 m cut off, so the nose meets the floor as a piece of its own
+    if (bumps) { roll.th = bumpHome(O, St, Wn); roll.V0 = [0, BUMP.speed, 0]; } // build 198
+    else if (wheels) {
+      const S = F.world.sit(St), th = S.th, low = S.low; roll.th = th; // build 198: the pitch and the lowest point with the wheels' rims (proc/world.js's sit)
+      F.cpuStep.home(O, { v: roll.V0, q: S.q, c: [0, 0, Wn.ground + 0.0005 - low] });
+      for (let i = 0; i < 4 * n; i++) O.q[i] = Math.fround(O.q[i]); // the turns as the GPU holds them
+    } else if (dive) { // build 178: the nosedive (tools/dive_test.js; Tony, 2026-12-16, 08:48): the keel straight down, the plane at 10 m/s, its lowest joint 1 mm over the floor. The hit's first slots are an impact's substeps
+      const P = St.pos, th = -Math.PI / 2, low = F.world.sit(St, null, th).low; // build 198: a wheel's rim counts
+      F.cpuStep.home(O, { v: [0, 0, -10], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Wn.ground + 0.001 - low] });
+      for (let i = 0; i < 4 * n; i++) O.q[i] = Math.fround(O.q[i]);
+      if (debris) { // a plane between two of the joints' stations along the hulls, past the nose's last 0.12 m: every stick across it snaps, the search runs to its end, and the structure's levels act
+        const ys = Array.from(new Set(Array.from({ length: n }, (_, i) => Math.round(P[i * 4 + 1] * 1e6)))).sort((a, b) => a - b).map((v) => v * 1e-6), yq = ys[ys.length - 1] - 0.12;
+        let k0 = 0; while (k0 + 1 < ys.length && ys[k0 + 1] <= yq) k0++; cutD.y = 0.5 * (ys[k0 + 1] + ys[Math.min(ys.length - 1, k0 + 2)]);
+        for (let k = 0; k < St.nS; k++) { const a = P[St.lnk[k * 4] * 4 + 1], b = P[St.lnk[k * 4 + 1] * 4 + 1]; if ((a - cutD.y) * (b - cutD.y) < 0) { O.brk[k] |= 4; cutD.cut++; } }
+        F.cpuStep.settle(O); const Ls = F.cpuStep.rigidPieces(O); cutD.pieces = Ls.length; let top = -1; for (let i = 0; i < n; i++) if (top < 0 || P[i * 4 + 1] > P[top * 4 + 1]) top = i; cutD.nose = O.pc.lab[top]; for (let i = 0; i < n; i++) if (O.pc.lab[i] === cutD.nose) cutD.noseJ++;
+        const t0 = performance.now(), LvD = F.cpuStep.levelsNow(O); F.engine.setLevels(E, LvD); cut = cutAt(); cutD.lv = LvD.sizes.join(' '); cutD.ms = performance.now() - t0; // the structure's levels, as the game's act 3 s after its read
+      }
+    } else for (let i = 0; i < n; i++) { O.x[i * 3 + 1] = Math.fround(St.pos[i * 4 + 1] + dy); for (let c = 0; c < 3; c++) O.v[i * 3 + c] = v0[c]; }
+    setHistory(O); // a throw: a set, every joint as if it had always moved at v0 (or the plane on its wheels)
+    F.engine.load(E, St);
+    for (let s = 1; s <= slots; s++) {
+      const inp = { acc: [0, 0, -g], kick: null, keep: true }, snap = saveO(O);
+      const g0 = await gpu(s, cut.start, ['xc', 'ctl']), g1 = await gpu(s, cut.dz1, ['xc', 'qc', 'dz']), g2 = await gpu(s, cut.line1, ['xc', 'ctl', 'pcf']), g3 = await gpu(s, cut.dz2, ['xc', 'qc', 'dz']), g2b = await gpu(s, cut.line2, ['ctl', 'pcf']); // g2b (build 188): each piece's length of round 2
+      const gF = await gpu(s, -1, ['pos', 'vel', 'old', 'trn', 'ctl', 'mrk', 'sum', 'pcf']), gB = await gpu(s, cut.press - 1, ['pos', 'vel', 'old']), g4 = await gpu(s, cut.rdz, ['xc', 'qc', 'dz']); // gB: the slot's end before the pressed points stop; g4 (build 183): the end's rigid correction
+      const Ls = F.cpuStep.rigidPieces(O), Lc = F.cpuStep.piecesOf(O, 1), pfG = (L) => (9 * n + 2 * St.nL + 3 * L) * 4, lens = (pf, Lz) => { const r = new Float64Array(n).fill(NaN); for (const L of Lz) r[L] = pf[pfG(L) + 8]; return r; }, rls = lens(gF.pcf, Ls); // build 187: each piece's length (pickP's), by its label
+      const als = [lens(g2.pcf, Lc), lens(g2b.pcf, Lc)]; // build 188: each piece's own length of each round's coarse correction (every piece, a lone joint too)
+      const ref = F.cpuStep.step(O, inp), after = saveO(O), pg = { b: gF.ctl[12], al: [gF.ctl[14], gF.ctl[13]], als: als, rl: gF.ctl[15], rls: rls }, gdt = new Float32Array(gF.sum)[12], grows = new Uint32Array(gF.sum)[13], gm = new Uint32Array(gF.mrk);
+      let cmp = ref, cx = after; const sameP = pg.b === ref.b && pg.al.every((a, r) => a === ref.al[r]) && pg.rl === ref.rl && (!ref.rls || Ls.every((L) => pg.rls[L] === ref.rls[L])) && pg.als.every((A, r) => Lc.every((L) => A[L] === (ref.als[r] || [])[L]));
+      if (!sameP) { loadO(O, snap); cmp = F.cpuStep.step(O, Object.assign({}, inp, { path: pg })); cx = saveO(O); }
+      const pr = pressGap(gB, gF); worstV = Math.max(worstV, pr.dv, pr.dh); worstM = Math.max(worstM, pr.dx); const okR = pr.dv <= pr.vb && pr.dh <= pr.vb && pr.dx <= 1e-8; // f32's rounding of the speeds that the stop handles (build 179: builds 119 to 178 held 1e-5 m/s, a few m/s's, and the matchstick plane's tree hit stops a joint from 5 m/s within 1.2e-5), and of a move of a few mm
+      O.brk.set(snap.brk); O.pc.lab.set(snap.pc.lab); O.pc.main = snap.pc.main; O.gone.set(snap.gone); // build 187: and the pieces as the slot's step had them (the search runs after the slot's breaks)
+      // O holds the last CPU run's end (cx) and its contacts, with the breaks as the slot's step had them (its glue from the slot's start): for the GPU's line and the breaks' tests
+      const why = []; let dmax = 0; // the GPU's choices, each from its own G by its own rule, and its G along each correction against the CPU step's exact G there (in its tie bands)
+      { // the start: its own rule on its own G, and a point other than the CPU step's by the CPU step's exact G on its own start line, within the GPU's band and f32's
+        const Gs = [g0.ctl[16], g0.ctl[17], g0.ctl[18], g0.ctl[19], g0.ctl[20]], Tg = 2 * Math.sqrt(g0.ctl[23]), low = Math.min(...Gs); let b = 0; STARTS.forEach((bb, p) => { if (Gs[p] <= low + Tg) b = bb; });
+        if (b !== pg.b) why.push('its start ' + pg.b + ' is not its own rule\'s ' + b);
+        if (pg.b !== ref.b) { const T = ref.t1 * 536870912, pi = STARTS.indexOf(pg.b); if (!(ref.G[pi] - ref.low <= Tg + T)) why.push('its start is ' + (ref.G[pi] - ref.low).toExponential(2) + ' over the least, past the bands (' + (Tg + T).toExponential(2) + ')'); for (let p = pi + 1; p < STARTS.length; p++) if (!(ref.G[p] - ref.low > Tg - T)) why.push('it passed over the start ' + STARTS[p] + ', at the least within the bands'); }
+      }
+      [[g1, g2, g2.ctl], [g3, g2b, gF.ctl]].forEach(([gr, gl, c], r) => { // each round: its own rule on its own G, and its step by the CPU step's exact G along the GPU's own correction, within the GPU's band and f32's.
+        // Build 188: each piece's own (pickP's G and length at pfG, after the round's lineW), against the CPU step's exact G of the piece along the GPU's own correction
+        const ctEnd = O.ct; if (cmp.st && cmp.st.cts) O.ct = cmp.st.cts[r]; // build 180: the round's own contacts (a round's search may add some)
+        const xg = places(gr.xc), qg = Float64Array.from(gr.qc), dg = corr(gr.dz);
+        for (const L of Lc) {
+          const o = pfG(L), Gg = [gl.pcf[o], gl.pcf[o + 1], gl.pcf[o + 2], gl.pcf[o + 3], gl.pcf[o + 4], gl.pcf[o + 5]], Tg = 2 * Math.sqrt(gl.pcf[o + 7]), Lx = F.cpuStep.pieceLineAt(O, xg, qg, dg, ref.hh, LEN, L), Ge = Lx.G, T = Lx.tie32, al = pg.als[r][L], nm = 'round ' + (r + 1) + (L === O.pc.main ? '' : ', piece ' + L);
+          let a = 0; for (let p = 1; p < LEN.length; p++) if (Gg[p] <= Gg[0] + Tg) { a = LEN[p]; break; }
+          if (a !== al) why.push(nm + '\'s step ' + al + ' is not its own rule\'s ' + a);
+          for (let p = 1; p < LEN.length; p++) { const de = Ge[p] - Ge[0]; if (LEN[p] === al && !(de <= Tg + T)) why.push(nm + '\'s step ' + LEN[p] + ' raises G by ' + de.toExponential(2) + ' along its own correction, past the bands (' + (Tg + T).toExponential(2) + ')'); if (LEN[p] > al && !(de > Tg - T)) why.push(nm + ' passed over the step ' + LEN[p] + ', which changes G by ' + de.toExponential(2) + ' along its own correction'); }
+          let d = 0; for (let p = 1; p < LEN.length; p++) d = Math.max(d, Math.abs((Gg[p] - Gg[0]) - (Ge[p] - Ge[0])) / T); dmax = Math.max(dmax, d); // reported: the GPU's G against the exact G along the same correction, in f32 tie bands
+        }
+        if (Lc.includes(O.pc.main) && pg.als[r][O.pc.main] !== pg.al[r]) why.push('round ' + (r + 1) + ': the plane\'s step in ctl ' + pg.al[r] + ' is not its own in pcf ' + pg.als[r][O.pc.main]);
+        O.ct = ctEnd;
+      });
+      if (ref.contacts > 0 && !ref.hold) { // build 183: the end's rigid correction, its own rule on its own G, and its length by the CPU step's exact G along the GPU's own correction, as each round's. Build 187: each piece's
+        const xg = places(g4.xc), qg = Float64Array.from(g4.qc), dg = corr(g4.dz); let d = 0;
+        for (const L of Ls) { // each piece's G (pickP's, at pfG(L)) and its length, against the CPU step's exact G of the piece along the GPU's own correction
+          const o = pfG(L), Gg = [gF.pcf[o], gF.pcf[o + 1], gF.pcf[o + 2], gF.pcf[o + 3], gF.pcf[o + 4], gF.pcf[o + 5]], Tg = 2 * Math.sqrt(gF.pcf[o + 7]), Lx = F.cpuStep.pieceLineAt(O, xg, qg, dg, ref.hh, LEN, L), Ge = Lx.G, T = Lx.tie32, nm = L === O.pc.main ? 'the plane' : 'piece ' + L;
+          let a = 0; for (let p = 1; p < LEN.length; p++) if (Gg[p] <= Gg[0] + Tg) { a = LEN[p]; break; }
+          if (a !== pg.rls[L]) why.push(nm + '\'s rigid correction\'s length ' + pg.rls[L] + ' is not its own rule\'s ' + a);
+          for (let p = 1; p < LEN.length; p++) { const de = Ge[p] - Ge[0]; if (LEN[p] === pg.rls[L] && !(de <= Tg + T)) why.push(nm + '\'s rigid correction\'s length ' + LEN[p] + ' raises its G by ' + de.toExponential(2) + ' along its own correction, past the bands (' + (Tg + T).toExponential(2) + ')'); }
+          for (let p = 1; p < LEN.length; p++) d = Math.max(d, Math.abs((Gg[p] - Gg[0]) - (Ge[p] - Ge[0])) / T);
+          rigidN++; if (pg.rls[L] > 0) rigidTaken++; if (L !== O.pc.main) { rigidOther++; if (pg.rls[L] > 0) rigidOtherTaken++; }
+        }
+        if (Ls.includes(O.pc.main) && pg.rls[O.pc.main] !== pg.rl) why.push('the plane\'s length in ctl ' + pg.rl + ' is not its own in pcf ' + pg.rls[O.pc.main]);
+        dmax = Math.max(dmax, d);
+        const own = F.cpuStep.rigidMove(O, places(g4.xc), Float64Array.from(g4.qc), ref.hh), gd = corr(g4.dz); let big = 0, rg = 0; // the CPU's rigid move from the GPU's own places and turns, against the GPU's (rsolve's)
+        for (let i = 0; i < n; i++) { big = Math.max(big, Math.hypot(own[i * 6], own[i * 6 + 1], own[i * 6 + 2])); rg = Math.max(rg, Math.hypot(own[i * 6] - gd[i * 6], own[i * 6 + 1] - gd[i * 6 + 1], own[i * 6 + 2] - gd[i * 6 + 2])); }
+        const cgap = Math.max(gap(g1.dz, 8, cmp.st.dz[0], 6), gap(g3.dz, 8, cmp.st.dz[1], 6)); // build 198: the slot's own coarse corrections' gaps from the CPU step's (their f32 rounding). The rigid move is one more correction of the same f32 solve, so it may stand that far apart
+        // too: build 198's short run had a wheels slot whose rigid move of 0.689 um stood 0.010 um apart (1.45%), where its coarse corrections stood 0.09 and 0.10 um apart. Up to build 197 the floor was 1 nm
+        rigidGap = Math.max(rigidGap, rg); rigidBig = Math.max(rigidBig, big); if (rg > Math.max(RIGID_GAP * big, cgap) + 1e-9) why.push('the rigid move from its own places ' + (rg * 1e6).toFixed(3) + ' um from the CPU step\'s of ' + (big * 1e6).toFixed(3) + ' um (the coarse corrections ' + (cgap * 1e6).toFixed(3) + ' um apart)');
+      }
+      worstD = Math.max(worstD, dmax); if (!sameP && why.length === 0) other++;
+      const gp = gF.pos, gt = gF.trn, jg = (i) => Math.max(Math.abs(gp[i * 8] + gp[i * 8 + 4] - cx.x[i * 3]), Math.abs(gp[i * 8 + 1] + gp[i * 8 + 5] - cx.x[i * 3 + 1]), Math.abs(gp[i * 8 + 2] + gp[i * 8 + 6] - cx.x[i * 3 + 2]));
+      const a1 = pg.al[0], a2 = pg.al[1], dS = gap(places(g0.xc), 3, cmp.st.start, 3), dW = gap(places(g1.xc), 3, cmp.st.sweep[0], 3), d1 = gap(g1.dz, 8, cmp.st.dz[0], 6), dL = gap(places(g2.xc), 3, cmp.st.line[0], 3), d2 = gap(g3.dz, 8, cmp.st.dz[1], 6);
+      let dX = 0, far = 0; for (let i = 0; i < n; i++) { const d = jg(i); dX = Math.max(dX, d); if (d > NEAR) far++; }
+      const okX = far <= few; if (okX) inBound++; worstX = Math.max(worstX, dX); worstF = Math.max(worstF, far);
+      const diff = [], bad = []; // the sticks and squares whose breaks differ, each tested at its own edge: the CPU step's end of the slot on the GPU's path, its breaks before this slot's
+      for (let k = 0; k < E.m; k++) if (gm[k] !== cx.brk[k]) diff.push(k);
+      const peelGap = (s, e) => { // a peel's gaps: its pull's from its ties' corners (2 k (the gaps at its corners) / d, half from each tie), and cos a's from the paper's way (its corners' gaps) and the glued face's (its ends' turns), both square to the stick
+        const c = (t) => St.sq[s * 8 + (t & 3)], k = St.sq[s * 8 + 4 + e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], b = cx.brk[k], X = cx.x, P = po[4 + e], cs = po[8 + e];
+        if (po[17] === e) { const kT = St.k64[St.nS + 2 * s], dPb = 2 * kT * (jg(c(0)) + jg(c(1)) + jg(c(2)) + jg(c(3))) / (Math.min(St.L64[St.nS + 2 * s], St.L64[St.nS + 2 * s + 1]) / 3); return (2 * po[16] * dPb + dPb * dPb) / (4 * kT); } // build 148, a band's weaker edge: its peel is P^2 / (4 k) less its glue's, and its pull's gap comes from its corners' gaps over the shortest of its lines (a third of a diagonal is shorter than each)
+        const dP = 0.5 * [0, 1].reduce((a, w) => { const t = St.nS + 2 * s + w; return a + 2 * St.k64[t] * (jg(St.lnk[t * 4]) + jg(St.lnk[t * 4 + 1])) / St.L64[t]; }, 0);
+        const r = [0, 1, 2].map((t) => X[j * 3 + t] - X[i * 3 + t]), rl = Math.hypot(...r), dr = 2 * (jg(i) + jg(j)) / rl, v = [0, 1, 2].map((t) => 0.5 * (X[c(e + 3) * 3 + t] - X[c(e) * 3 + t] + X[c(e + 2) * 3 + t] - X[c(e + 1) * 3 + t]));
+        const vr = (v[0] * r[0] + v[1] * r[1] + v[2] * r[2]) / rl, vp = Math.sqrt(Math.max(1e-30, v[0] * v[0] + v[1] * v[1] + v[2] * v[2] - vr * vr)), dv = 0.5 * (jg(c(0)) + jg(c(1)) + jg(c(2)) + jg(c(3)));
+        const u = [0, 0, 0], ru = new Float64Array(3); let du = 0;
+        for (let end = 0; end < 2; end++) if (!(b & (1 << end))) { const J = end === 0 ? i : j; F.energy.rot(cx.q, J * 4, St.su[s * 12 + e * 3], St.su[s * 12 + e * 3 + 1], St.su[s * 12 + e * 3 + 2], ru, 0); for (let t = 0; t < 3; t++) u[t] += ru[t]; du += ang(gt, J * 8, cx.q, J * 4); } // the glued face's way, and its gap from the turns' gaps
+        const ur = (u[0] * r[0] + u[1] * r[1] + u[2] * r[2]) / rl, up = Math.sqrt(Math.max(1e-30, u[0] * u[0] + u[1] * u[1] + u[2] * u[2] - ur * ur));
+        const dc = 2 * (dv + 2 * Math.hypot(...v) * dr) / vp + 2 * (du + 2 * Math.hypot(...u) * dr) / up; // each way square to the stick (|d(a - (a . r) r)| <= |da| + 2 |a| |dr|), then normalized (|a/|a| - b/|b|| <= 2 |a - b| / |a|)
+        return dP * (1 - cs) + P * dc + dP * dc;
+      };
+      for (const k of diff) {
+        if (k >= St.nS) { const s = k - St.nS, x = gm[k] ^ cx.brk[k]; F.cpuStep.peelOf(O, s, po); for (let e = 0; e < 4; e++) if (x & (1 << e)) { const band = peelGap(s, e); if (!(Math.abs(po[e]) <= band)) bad.push('square ' + s + ' edge ' + e + ': its peel ' + (isNaN(po[e]) ? 'none (no test)' : po[e].toExponential(2) + ' J/m2 from the paper\'s peel energy') + ', the gaps ' + band.toExponential(2)); else brkTies++; } continue; } // a paper square: each edge whose peel differs
+        const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], Lk = St.L64[k], x = gm[k] ^ cx.brk[k]; F.cpuStep.brkOf(O, k, bo);
+        const pb = St.k64[k] * (jg(i) + jg(j)), pullNear = !isNaN(bo[5]) && Math.abs(bo[5]) <= pb, pullSay = ', its pull ' + (isNaN(bo[5]) ? 'none (an end already broken)' : bo[5].toExponential(2) + ' N from the weaker end\'s grip') + ', the gaps ' + pb.toExponential(2); // the pull's gap: the stick's stiffness times its ends' gaps
+        for (let e = 0; e < 2; e++) if (x & (1 << e)) { const J = e === 0 ? i : j, band = (jg(i) + jg(j)) / Lk + ang(gt, J * 8, cx.q, J * 4); if (!(Math.abs(bo[e]) <= band) && !(pullNear && bo[6] === e)) bad.push('stick ' + k + ' end ' + 'ij'[e] + ': its bend ' + bo[e].toExponential(2) + ' rad from its edge, the gaps ' + band.toExponential(2) + pullSay); else brkTies++; }
+        if ((x & 24) && !(x & 3)) { if (pullNear || Math.abs(bo[0]) <= (jg(i) + jg(j)) / Lk + ang(gt, i * 8, cx.q, i * 4) || Math.abs(bo[1]) <= (jg(i) + jg(j)) / Lk + ang(gt, j * 8, cx.q, j * 4)) brkTies++; else bad.push('stick ' + k + ' cracked by pull on one side and by bend on the other' + pullSay); } // the same end broken, one way by its pull and the other by its bend
+        if (x & 128) { F.cpuStep.offTest(O, k, ot5); const bd = [(jg(i) + jg(j)) / Lk + ang(gt, i * 8, cx.q, i * 4), (jg(i) + jg(j)) / Lk + ang(gt, j * 8, cx.q, j * 4), ang(gt, i * 8, cx.q, i * 4) + ang(gt, j * 8, cx.q, j * 4), pb, pb]; if (ot5.some((v, t) => Math.abs(v) <= bd[t])) brkTies++; else bad.push('stick ' + k + ' too far off its design to glue: its tests ' + Array.from(ot5).map((v) => v.toExponential(2)).join(', ') + ' from their limits, the gaps ' + bd.map((v) => v.toExponential(2)).join(', ')); } // build 189: B_OFF (offs), each test at its own edge
+        if (x & 4) { const t = bo[4], kc = O.ct && O.ct.srow[k] >= 0 ? O.ct.ek[O.ct.srow[k]] : 0, bm = kc * ((1 - t) * jg(i) + t * jg(j)) * t * (1 - t) * Lk; if (!(Math.abs(bo[2]) <= bm) && !(Math.abs(bo[7]) <= pb)) bad.push('stick ' + k + ' snap: its moment ' + (isNaN(bo[2]) ? 'none (no contact)' : bo[2].toExponential(2) + ' N m from the wood\'s') + ', the gaps ' + bm.toExponential(2) + ', its push along its length ' + bo[7].toExponential(2) + ' N from 60 N, the gaps ' + pb.toExponential(2)); else brkTies++; } // the push's gap: the contact's stiffness times the point's place gap; build 186, the push along its length: the stick's stiffness times its ends' gaps, as the pull's
+      }
+      loadO(O, after); // the next slot starts from the CPU step's own
+      nbr += ref.breaks; dts.push(ref.dt);
+      const okS = Math.abs(gdt - ref.dt) <= 1e-7 && grows === Math.min(ref.contacts, Wn.cap), okP = why.length === 0, okB = bad.length === 0;
+      if (!(okS && okP && okB && okR)) same = false;
+      rows.push('slot ' + s + ' GPU ' + (gdt * 120).toFixed(2) + ' h, ' + grows + ' contacts, ' + path(pg.b, pg.al, pg.rl) + (okP ? '' : ' (WRONG: ' + why.join(', ') + ')') + ', its G along its corrections within ' + dmax.toFixed(1) + ' f32 tie bands of the exact | CPU ' + (ref.dt * 120).toFixed(2) + ' h, ' + ref.contacts + ' contacts, ' + (sameP ? 'the same path' : path(ref.b, ref.al) + ' (the GPU\'s corrections lead it another way)') + ', ' + ref.breaks + ' new breaks' +
+        ' | gaps um: the start ' + um(dS) + ', the first sweep ' + um(dW) + ', correction 1 ' + um(d1) + ' at ' + a1 + ' (after it ' + um(dL) + '), correction 2 ' + um(d2) + ' at ' + a2 + ', the places ' + um(dX) + ' at the farthest joint, ' + far + ' joints past ' + um(NEAR) + ' (at most ' + few + ')' + (okX ? '' : ' (WRONG)') +
+        ' | breaks that differ ' + diff.length + (bad.length ? ' (WRONG: ' + bad.join(', ') + ')' : diff.length ? ' (at their edges)' : '') +
+        ' | pressed points ' + pr.N + ', the GPU\'s stop against the CPU step\'s on its end: velocities ' + pr.dv.toExponential(1) + ' m/s, the history\'s ' + pr.dh.toExponential(1) + ' m/s (within ' + pr.vb.toExponential(1) + '), its places ' + pr.dx.toExponential(1) + ' m' + (okR ? '' : ' (WRONG)'));
+    }
+    const lg = { done: false, K1: -1, K2: -1, d1: 0, d2: 0, dz: 0, flat: 0, sq: -1, dt: 0 }; // build 149: a loose square meets the ground (spec 5.4; particle/frame.wgsl's ploose)
+    if (wheels) { let M = 0; for (let i = 0; i < n; i++) { M += O.m[i]; for (let c = 0; c < 3; c++) roll.V[c] += O.m[i] * O.v[i * 3 + c]; } for (let c = 0; c < 3; c++) roll.V[c] /= M; for (let j = 0; j < n; j++) if (St.gearKind[j] && O.x[j * 3 + 2] - (St.gearKind[j] === 1 ? F.PHYS.build.gear.radius : 0) < Wn.ground + Wn.margin) roll.on++; } // build 198: a wheel's rim, its radius under its joint
+    else if (!dive) { // One whole square of the plane's upper skin with every edge peeled by hand. Its state is set by hand: 10 um over the ground, tilted 20 degrees, on its way down at 0.5 m/s. One slot of the
+      // GPU's (the plane's next slot) stands against the CPU step's paper() from the GPU's own state: it lies flat on the ground and rests. One slot more: it stays
+      const CS = F.cpuStep, PP = CS.PP, nS = St.nS, cc = new Float64Array(12); let sq = -1;
+      for (let s = 0; s < St.nQ && sq < 0; s++) if (St.sq[s * 8 + 7] !== F.frame.NONE && O.brk[nS + s] === 0 && St.side[s * 3 + 2] > 0.9 && [0, 1, 2, 3].every((e) => (O.brk[St.sq[s * 8 + 4 + e]] & 39) === 0)) sq = s;
+      if (sq >= 0) {
+        const j0 = St.sq[sq * 8], Lb = St.L64[St.sq[sq * 8 + 5]], a = 20 * Math.PI / 180, row = new Float32Array(PP), h = 1 / F.TIME.rate, m0 = O.brk[nS + sq], o = sq * PP, want = ['pos', 'old', 'trn', 'mrk', 'pap', 'pcs'];
+        const off = [0.01, 0.02, Wn.ground + 0.5 * Lb * Math.sin(a) + 0.00001 - O.x[j0 * 3 + 2]], v = [0.1, 0, -0.5]; // 10 um over the ground: a slot of 1/32 of a step takes it 130 um down
+        for (let t = 0; t < 3; t++) { row[t] = off[t]; row[4 + t] = v[t]; row[8 + t] = off[t] - h * v[t]; } row[3] = 9; row[12] = 1; row[19] = h; row[21] = Math.cos(a); row[22] = Math.sin(a); row[16] = 2; // E1 along x, E2 tilted up, a spin of 2 rad/s about x
+        const rd = async () => { const enc = dev.createCommandEncoder(), b = dev.createBuffer({ size: E.papBytes, usage: U.MAP_READ | U.COPY_DST }); enc.copyBufferToBuffer(E.buf.pap, 0, b, 0, E.papBytes); dev.queue.submit([enc.finish()]); await b.mapAsync(GPUMapMode.READ); const f = new Float32Array(b.getMappedRange().slice(0)); b.destroy(); return f; };
+        const twin = (r, before) => { // the CPU step's paper() from the GPU's own end of the slot, and the flaps before it
+          const Ox = { St: St, x: places(r.pos), xm: new Float64Array(n * 3), q: new Float64Array(n * 4), brk: new Uint32Array(r.mrk), pc: { lab: new Uint32Array(r.pcs.buffer) }, pap: Float64Array.from(before), W: { ground: Wn.ground } };
+          for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) Ox.xm[i * 3 + c] = r.old[i * 12 + c] + r.old[i * 12 + 4 + c]; for (let c = 0; c < 4; c++) Ox.q[i * 4 + c] = r.trn[i * 8 + c]; }
+          CS.paper(Ox, r.old[n * 12], [0, 0, -g], null); let d = 0; for (let t = 0; t < PP; t++) d = Math.max(d, Math.abs(r.pap[o + t] - Ox.pap[o + t])); return { d: d, K: Ox.pap[o + 3], Ox: Ox };
+        };
+        O.brk[nS + sq] = 15; dev.queue.writeBuffer(E.buf.pap, o * 4, row);
+        const p0 = await rd(), r1 = await gpu(slots + 1, -1, want), t1 = twin(r1, p0); lg.K1 = r1.pap[o + 3] === t1.K ? t1.K : -1; lg.d1 = t1.d; lg.dt = r1.old[n * 12];
+        CS.paperCorners(St, Float64Array.from(r1.pap), sq, t1.Ox.x, t1.Ox.xm, 1, cc); for (let e = 0; e < 4; e++) lg.dz = Math.max(lg.dz, Math.abs(cc[e * 3 + 2] - Wn.ground)); lg.flat = Math.max(Math.abs(r1.pap[o + 14]), Math.abs(r1.pap[o + 22]), Math.hypot(r1.pap[o + 4], r1.pap[o + 5], r1.pap[o + 6]), Math.hypot(r1.pap[o + 16], r1.pap[o + 17], r1.pap[o + 18]));
+        const r2 = await gpu(slots + 1, -1, want), t2 = twin(r2, r1.pap); lg.K2 = r2.pap[o + 3] === t2.K ? t2.K : -1; lg.d2 = t2.d; // the same slot again, from the square at rest: its place in the world stays as its first corner's joint moves
+        O.brk[nS + sq] = m0; lg.sq = sq; lg.done = true;
+      }
+    }
+    const lgOk = floor || (lg.done && lg.K1 === 10 && lg.K2 === 10 && lg.d1 < 1e-6 && lg.d2 < 1e-6 && lg.dz < 1e-6 && lg.flat === 0);
+    freed(G, E);
+    const along = roll.V[1] * Math.cos(roll.th) + roll.V[2] * Math.sin(roll.th), tS = slots / F.TIME.rate, gA = (roll.V0[1] - along) / tS / g, gX = (roll.V0[0] - roll.V[0]) / tS / g; // build 176: each speed's fall in g over the 8 slots
+    const rollOk = !wheels || bumps || (gA > 0 && gA < 0.2 && gX > 0.2 && roll.on >= 6); // ahead the wheels roll (0.08) and the pins drag (0.25), so it slows at under 0.2 g; across the wheels grip (0.5), so its slide slows at over 0.2 g
+    const ok = same && inBound === slots && lgOk && rollOk;
+    if (bumps) { // build 198: the CPU step's own plane after the slots: its rims and its pin tips on the mesh, none sunk past BUMP.sink
+      const rm = rims(St, Wn, O.x, new Float64Array(2)), mp = new Float64Array(4), rw = F.PHYS.build.gear.radius; let on = 0;
+      for (let i = 0; i < n; i++) { const k = St.gearKind[i]; if (!k) continue; const m = F.world.meshPlane(Wn.mesh, O.x[i * 3], O.x[i * 3 + 1], O.x[i * 3 + 2] - Wn.ground, k === 1 ? rw : 0, mp); if (m && m[3] < Wn.margin) on++; }
+      const okB = ok && rm[0] <= BUMP.sink && on >= 2;
+      const rl = 'the plane on its wheels down the bumpy fall (build 198): ' + n + ' joints at ' + (roll.th * 180 / Math.PI).toFixed(2) + ' degrees (its stance on a fall of ' + (BUMP.fall * 180 / Math.PI).toFixed(0) + ' degrees), each wheel\'s rim and pin tip 0.5 mm or more over the mesh, at ' + BUMP.speed + ' m/s down the fall. After 8 slots the CPU step\'s rims and pin tips sink ' + (rm[0] * 1000).toFixed(3) + ' mm into the mesh at the most (at most ' + (BUMP.sink * 1000).toFixed(1) + '), and ' + on + ' of its ' + (St.wheels.length + St.pins.length) + ' wheels and pins touch it' + (rm[0] <= BUMP.sink && on >= 2 ? '' : ' (WRONG)');
+      det.push('the bumps: each GPU slot from the CPU step\'s state against the CPU step, ' + rl + ': ' + rows.join(' | '));
+      return { ok: okB, line: 'bumps: 8 GPU slots of the game\'s plane on its wheels down a bumpy fall against the CPU step\'s on the same path: all but ' + few + ' of the ' + n + ' joints within ' + um(NEAR) + ' um in ' + inBound + ' of ' + slots + ' (the farthest joint ' + um(worstX) + ' um, at most ' + worstF + ' joints past it)' + (same ? '' : ', a slot WRONG (see the details)') + ' | ' + rl };
+    }
+    if (wheels) {
+      const rl = 'the plane on its wheels (build 176): ' + n + ' joints, set 0.5 mm over the floor at ' + (roll.th * 180 / Math.PI).toFixed(2) + ' degrees on its gear at ' + roll.V0[1] + ' m/s ahead and ' + roll.V0[0] + ' m/s sideways. After 8 slots the CPU step\'s plane rolls ahead at ' + along.toFixed(3) + ' m/s (it slows at ' + gA.toFixed(3) + ' g) and slides sideways at ' + roll.V[0].toFixed(3) + ' m/s (' + gX.toFixed(3) + ' g), on ' + roll.on + ' of its ' + (St.wheels.length + St.pins.length) + ' wheels and pins' + (rollOk ? '' : ' (WRONG: ahead it should slow at under 0.2 g, and its slide at over 0.2 g)');
+      det.push('the wheels: each GPU slot from the CPU step\'s state against the CPU step, ' + rl + ': ' + rows.join(' | '));
+      return { ok: ok, line: 'wheels: 8 GPU slots of the game\'s plane on its wheels against the CPU step\'s on the same path: all but ' + few + ' of the ' + n + ' joints within ' + um(NEAR) + ' um in ' + inBound + ' of ' + slots + ' (the farthest joint ' + um(worstX) + ' um, at most ' + worstF + ' joints past it)' + (same ? '' : ', a slot WRONG (see the details)') + ' | ' + rl };
+    }
+    if (debris) { // build 187: each piece's rigid correction on the floor, the tail a piece of its own
+      const okD = ok && cutD.pieces >= 2 && rigidOtherTaken > 0; // the tail takes its own correction, and its length in some slot
+      const dl = 'the nosedive with its nose cut off (build 187): ' + n + ' joints straight down at 10 m/s as the nosedive\'s check sets it, ' + cutD.cut + ' sticks snapped across y = ' + cutD.y.toFixed(4) + ' m, ' + cutD.pieces + ' pieces of two joints or more, the nose piece ' + cutD.nose + ' with ' + cutD.noseJ + ' joints, on the structure\'s levels (' + cutD.lv + ', made in ' + cutD.ms.toFixed(0) + ' ms)';
+      det.push('the debris: each GPU slot from the CPU step\'s state against the CPU step, ' + dl + ': ' + rows.join(' | '));
+      return { ok: okD, line: 'debris: 8 GPU slots of the nosedive with its nose cut off, the nose a piece of its own on the floor, against the CPU step\'s on the same path: all but ' + few + ' of the ' + n + ' joints within ' + um(NEAR) + ' um in ' + inBound + ' of ' + slots + ' (the farthest joint ' + um(worstX) + ' um, at most ' + worstF + ' joints past it), its G along its corrections within ' + worstD.toFixed(1) + ' f32 tie bands of the exact, the end\'s rigid correction in ' + rigidN + ' slots of pieces (' + rigidTaken + ' took a length; ' + rigidOther + ' of pieces other than the plane, ' + rigidOtherTaken + ' took a length; its move from the GPU\'s own places within ' + (rigidGap * 1e6).toFixed(3) + ' um of the CPU step\'s, the largest move ' + (rigidBig * 1e6).toFixed(2) + ' um), ' + other + ' paths another way' + (same ? '' : ', a slot WRONG (see the details)') + (okD ? ' (right)' : ' (WRONG)') + ' | ' + dl };
+    }
+    if (dive) { // build 178: the hit on the floor, slot by slot as the throw's
+      let deep = 0, dt = 0; for (let i = 0; i < n; i++) deep = Math.max(deep, Wn.ground - O.x[i * 3 + 2]); for (const r of dts) dt += r;
+      const dl = 'the nosedive (build 178): the game\'s plane (' + n + ' joints) straight down at 10 m/s, its lowest joint 1 mm over the floor, 8 slots in ' + (dt * 1000).toFixed(2) + ' ms (an impact\'s substeps), ' + nbr + ' breaks, the deepest joint ' + (deep * 1000).toFixed(2) + ' mm under the floor at the end';
+      det.push('the nosedive: each GPU slot from the CPU step\'s state against the CPU step, ' + dl + ': ' + rows.join(' | '));
+      return { ok: ok, line: 'nosedive: 8 GPU slots of a hit on the floor against the CPU step\'s on the same path: all but ' + few + ' of the ' + n + ' joints within ' + um(NEAR) + ' um in ' + inBound + ' of ' + slots + ' (the farthest joint ' + um(worstX) + ' um, at most ' + worstF + ' joints past it), its G along its corrections within ' + worstD.toFixed(1) + ' f32 tie bands of the exact, the end\'s rigid correction in ' + rigidN + ' slots of pieces (' + rigidTaken + ' took a length; ' + rigidOther + ' of pieces other than the plane, ' + rigidOtherTaken + ' took a length; its move from the GPU\'s own places within ' + (rigidGap * 1e6).toFixed(3) + ' um of the CPU step\'s, the largest move ' + (rigidBig * 1e6).toFixed(2) + ' um), ' + other + ' paths another way, ' + nbr + ' breaks (' + brkTies + ' differ at their edges), the pressed points\' stop within ' + worstV.toExponential(1) + ' m/s and ' + worstM.toExponential(1) + ' m of the CPU step\'s, the same slots, contacts and choices ' + yn(same) + ' | ' + dl + (ok ? ' (right)' : ' (WRONG)') };
+    }
+    rows.push('a loose square at the ground (build 149): set by hand 10 um over it, tilted 20 degrees, at 0.5 m/s down. A slot of ' + (lg.dt * 120).toFixed(2) + ' h on, the GPU and the CPU step: kinds ' + lg.K1 + ' (10: it rests), the same state within ' + lg.d1.toExponential(1) + ', its four corners within ' + lg.dz.toExponential(1) + ' m of the ground, its tilt, velocity and spin ' + lg.flat + ' | a slot more: kinds ' + lg.K2 + ', the same state within ' + lg.d2.toExponential(1) + (lgOk ? ' (right)' : ' (WRONG)'));
+    det.push('the world: each GPU slot from the CPU step\'s state against the CPU step, a 5 m/s throw from 1 mm short of the arms: ' + rows.join(' | '));
+    return { ok: ok, line: 'contacts: 8 GPU slots of a hit against the CPU step\'s on the same path: all but ' + few + ' of the ' + n + ' joints within ' + um(NEAR) + ' um in ' + inBound + ' of ' + slots + ' (the farthest joint ' + um(worstX) + ' um, at most ' + worstF + ' joints past it), its G along its corrections within ' + worstD.toFixed(1) + ' f32 tie bands of the exact, the end\'s rigid correction in ' + rigidN + ' slots of pieces (' + rigidTaken + ' took a length; ' + rigidOther + ' of pieces other than the plane, ' + rigidOtherTaken + ' took a length; its move from the GPU\'s own places within ' + (rigidGap * 1e6).toFixed(3) + ' um of the CPU step\'s, the largest move ' + (rigidBig * 1e6).toFixed(2) + ' um), ' + other + ' paths another way, ' + nbr + ' breaks (' + brkTies + ' differ at their edges), the pressed points\' stop within ' + worstV.toExponential(1) + ' m/s and ' + worstM.toExponential(1) + ' m of the CPU step\'s, the same slots, contacts and choices ' + yn(same) + ', a loose square rests on the ground as on the CPU step ' + yn(lgOk) + (ok ? ' (right)' : ' (WRONG)') };
+  }
+  function inner(St, g) { // the motion within the frame in one step's state g: its kinetic energy less its rigid motion's (the middle's speed, and the turn that its angular momentum makes), J
+    const n = St.n, m = St.jointMass, c = [0, 0, 0], V = [0, 0, 0], Lr = [0, 0, 0], I = [0, 0, 0, 0, 0, 0, 0, 0, 0]; let M = 0, K = 0;
+    for (let i = 0; i < n; i++) { M += m[i]; for (let k = 0; k < 3; k++) { c[k] += m[i] * place(g, i, k); V[k] += m[i] * g[n * 8 + i * 4 + k]; } }
+    for (let k = 0; k < 3; k++) { c[k] /= M; V[k] /= M; }
+    for (let i = 0; i < n; i++) {
+      const r = [0, 1, 2].map((k) => place(g, i, k) - c[k]), u = [0, 1, 2].map((k) => g[n * 8 + i * 4 + k] - V[k]), rr = r[0] * r[0] + r[1] * r[1] + r[2] * r[2];
+      K += 0.5 * m[i] * (u[0] * u[0] + u[1] * u[1] + u[2] * u[2]); Lr[0] += m[i] * (r[1] * u[2] - r[2] * u[1]); Lr[1] += m[i] * (r[2] * u[0] - r[0] * u[2]); Lr[2] += m[i] * (r[0] * u[1] - r[1] * u[0]);
+      for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) I[a * 3 + b] += m[i] * ((a === b ? rr : 0) - r[a] * r[b]);
+    }
+    const d = I[0] * (I[4] * I[8] - I[5] * I[7]) - I[1] * (I[3] * I[8] - I[5] * I[6]) + I[2] * (I[3] * I[7] - I[4] * I[6]);
+    const iv = [I[4] * I[8] - I[5] * I[7], I[2] * I[7] - I[1] * I[8], I[1] * I[5] - I[2] * I[4], I[5] * I[6] - I[3] * I[8], I[0] * I[8] - I[2] * I[6], I[2] * I[3] - I[0] * I[5], I[3] * I[7] - I[4] * I[6], I[1] * I[6] - I[0] * I[7], I[0] * I[4] - I[1] * I[3]];
+    let rot = 0; for (let a = 0; a < 3; a++) rot += Lr[a] * (iv[a * 3] * Lr[0] + iv[a * 3 + 1] * Lr[1] + iv[a * 3 + 2] * Lr[2]) / d; // L . I^-1 L
+    return K - 0.5 * rot;
+  }
+  const gv = new Float64Array(3);
+  function bend(St, g) { // the largest glue bend (rad, |R(q) e0 - e| at each glued end) in one step's state g (places, velocities, the step before, turns)
+    const n = St.n, to = n * (8 + 4 + L.old.joint) + L.old.last + St.nS * L.old.stick; let b = 0; // the turns' place in the state (particle/engine.js's STATE: places, velocities, the step before, turns)
+    for (let k = 0; k < St.nS; k++) {
+      const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], dx = place(g, j, 0) - place(g, i, 0), dy = place(g, j, 1) - place(g, i, 1), dz = place(g, j, 2) - place(g, i, 2), l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      for (const e of [i, j]) { F.energy.rot(g, to + e * 8, St.e64[k * 3], St.e64[k * 3 + 1], St.e64[k * 3 + 2], gv, 0); b = Math.max(b, Math.hypot(gv[0] - dx / l, gv[1] - dy / l, gv[2] - dz / l)); }
+    }
+    return b;
+  }
+  function ringSet(St, keep) { // the first bend (build 179, for any plane; builds 130 to 178: the big daddy's tail plane): the wing's tips swing one up, the other down. The outer half of the span on each side starts
+    // rolling about the plane's middle line at 0.5 m/s at the tips (the matchstick plane's wing is stiff: at 0.05 m/s its swing stays within some 50 um, near the GPU's own drift); Lt, Rt: the tips, the outer 15%
+    // of the span on each side. keep (a joint's number to true): the joints of the plane as it stands (the pieces check's plane after its cuts), whose own span on each side sets the band and the tips
+    const n = St.n, v0 = St.vel.slice(), Lt = [], Rt = []; let xl = 0, xr = 0;
+    for (let i = 0; i < n; i++) if (!keep || keep(i)) { xl = Math.min(xl, St.pos[i * 4]); xr = Math.max(xr, St.pos[i * 4]); }
+    for (let i = 0; i < n; i++) { if (keep && !keep(i)) continue; const x = St.pos[i * 4], e = x < 0 ? xl : xr; if (x / e > 0.5) { v0[i * 4 + 2] = 0.5 * (x < 0 ? -1 : 1) * x / e; if (x / e > 0.85) (x < 0 ? Lt : Rt).push(i); } }
+    return { v0: v0, Lt: Lt, Rt: Rt };
+  }
+
+
+  function tailZ(O, X, x3, Fv, T) { // the tips' height difference in the body frame (the rest shape carried onto the places x3, mass-weighted)
+    F.cpuStep.fit(O, X, x3, Fv);
+    const zb = (i) => { const a = x3[i * 3] - Fv[3], b = x3[i * 3 + 1] - Fv[4], c = x3[i * 3 + 2] - Fv[5]; return (Fv[8] * a + Fv[11] * b + Fv[14] * c) - (X[i * 3 + 2] - Fv[2]); };
+    let zl = 0, zr = 0; for (const i of T.Lt) zl += zb(i); for (const i of T.Rt) zr += zb(i);
+    return zl / T.Lt.length - zr / T.Rt.length;
+  }
+  function ringOf(z) { // the swing's frequency and its share of critical damping: its peaks between zero crossings while they stay above 10% of the first, the crossings that end them, and the peaks' decay (tools/frame_lab.py's damping_of). Below 10% the GPU's f32 drift (a few um a hundred steps) is a sizable share of a peak
+    const cr = [], pk = [], h = 1 / F.TIME.rate; for (let i = 0; i + 1 < z.length; i++) if ((z[i] < 0) !== (z[i + 1] < 0)) cr.push(i + z[i] / (z[i] - z[i + 1]));
+    for (let s = 0; s < cr.length; s++) { // the largest swing between each pair of crossings (the first from the start)
+      const a = s === 0 ? 0 : cr[s - 1], ia = Math.ceil(a), ib = Math.floor(cr[s]); let bi = -1, bv = -1;
+      for (let i = ia; i <= ib; i++) if (Math.abs(z[i]) > bv) { bv = Math.abs(z[i]); bi = i; }
+      if (bi < 0 || (pk.length && bv <= 0.1 * pk[0][1])) break;
+      pk.push([bi, bv]);
+    }
+    const K = pk.length - 1;
+    if (K < 2) return { hz: 0, zeta: -1 };
+    const hz = K / 2 / ((cr[K] - cr[0]) * h); let st = 0, sl = 0, stt = 0, stl = 0; // the peaks' log decay, by least squares
+    for (const [i, v] of pk) { const t = i * h, l = Math.log(v); st += t; sl += l; stt += t * t; stl += t * l; }
+    const np_ = pk.length, sig = -(np_ * stl - st * sl) / (np_ * stt - st * st), wd = 2 * Math.PI * hz;
+    return { hz: hz, zeta: sig / Math.sqrt(sig * sig + wd * wd) };
+  }
+  function setShort(St, Wn, dy0) { // build 184: the throw's shift ahead (along y) that leaves every stick 1 mm or more from every capsule of the tree. Build 109's shift (the leading edge's joints 1 mm short of the arms' face)
+    // put stick 283 of the matchstick plane 2.65 mm inside the thin arm (a joint ahead of the leading edge beside the arm), so the hit's first slot started with a push of 2190 N
+    const P = St.pos, gapAt = (d) => { let m = Infinity; for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; for (const c of Wn.caps) m = Math.min(m, F.cpuStep.segSeg(P[i * 4], Math.fround(P[i * 4 + 1] + d), P[i * 4 + 2], P[j * 4], Math.fround(P[j * 4 + 1] + d), P[j * 4 + 2], c.a[0], c.a[1], c.a[2], c.b[0], c.b[1], c.b[2])[2] - c.r); } return m; };
+    if (!Wn.caps.length || gapAt(dy0) >= 0.001) return dy0;
+    let lo = dy0 - 0.05, hi = dy0; for (let it = 0; it < 40; it++) { const mid = 0.5 * (lo + hi); if (gapAt(mid) >= 0.001) lo = mid; else hi = mid; } return lo;
+  }
+  function setHistory(O) { // the CPU step's velocities set as a set sets them (build 119): the history moves with them, as if the joints had always moved so (the slot before: v, x - dt- v)
+    for (let i = 0; i < O.n * 3; i++) { O.vm[i] = O.v[i]; O.xm[i] = O.x[i] - O.dtp * O.v[i]; }
+  }
+  function spinStart(St, rate) { // a spin about a skew axis at rate rad/s: the velocities, and the angular momentum about the balance point
+    const n = St.n, M = St.jointMass, v0 = St.vel.slice(), cg = [0, 0, 0], w = [0.7, -1.3, 1.6].map((v) => v * rate / 2.18), L0 = [0, 0, 0]; let mt = 0;
+    for (let i = 0; i < n; i++) { mt += M[i]; for (let c = 0; c < 3; c++) cg[c] += M[i] * St.pos[i * 4 + c]; }
+    for (let c = 0; c < 3; c++) cg[c] /= mt;
+    for (let i = 0; i < n; i++) {
+      const r = [St.pos[i * 4] - cg[0], St.pos[i * 4 + 1] - cg[1], St.pos[i * 4 + 2] - cg[2]], v = [w[1] * r[2] - w[2] * r[1], w[2] * r[0] - w[0] * r[2], w[0] * r[1] - w[1] * r[0]];
+      for (let c = 0; c < 3; c++) v0[i * 4 + c] = v[c];
+      L0[0] += M[i] * (r[1] * v[2] - r[2] * v[1]); L0[1] += M[i] * (r[2] * v[0] - r[0] * v[2]); L0[2] += M[i] * (r[0] * v[1] - r[1] * v[0]);
+    }
+    return { v0: v0, L0: L0 };
+  }
+  function sumsFinite(sums) { // the summaries' float words are finite, and word 7 (the joints that are not finite) is 0. Build 182: word 25 is a u32 (the fastest contact's joint, 0xFFFFFFFF for none), which reads as NaN as a float,
+    // so build 181's check said "finite no" in the spin and the kick (Tony's build 181 report): it skips the u32 words (8 the step, 13 the contacts, 14 the flags, 24 the pieces' generation, 25 the joint)
+    for (let i = 0; i < sums.length; i++) { const w = i % L.sum; if (w === 8 || w === 13 || w === 14 || w === 24 || w === 25) continue; if (!Number.isFinite(sums[i]) || (w === 7 && sums[i] !== 0)) return false; } return true;
+  }
+  async function physics(G, E, det) { // the first bend's ring, a spin and a kick, on the GPU
+    const St = G.St, n = St.n, X = new Float64Array(3 * n), O = F.cpuStep.make(St, G.Lv), Fv = new Float64Array(19), res = {}, x3 = new Float64Array(3 * n);
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) X[i * 3 + c] = St.pos[i * 4 + c];
+    const T = ringSet(St), RS = 200, R = await run(G, E, T.v0, RS, null, true), z = [];
+    for (let s = 1; s <= RS; s++) { const g = at(R, s); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) x3[i * 3 + c] = place(g, i, c); z.push(tailZ(O, X, x3, Fv, T)); }
+    const rg = ringOf(z);
+    res.ring = rg.hz > 0; // build 179: a ring that the test can time, held to no number (EXPECT)
+    det.push('ring: the wing\'s swing (the first bend: its tips one up, the other down) rings at ' + rg.hz.toFixed(3) + ' Hz (the CPU step ' + EXPECT.ringHz + ') with ' + rg.zeta.toFixed(3) + ' of critical damping, the glue\'s loss (the CPU step ' + EXPECT.ringZeta + ')');
+    const SP = spinStart(St, 4), SS = 120, S = await run(G, E, SP.v0, SS, null, false), so = (SS - 1) * L.sum, Ln = [S.sums[so + 9], S.sums[so + 10], S.sums[so + 11]];
+    const sk = Math.hypot(...Ln) / Math.hypot(...SP.L0), sf = sumsFinite(S.sums), sb = bend(St, new Float32Array(S.state));
+    res.spin = sf && Math.abs(sk - EXPECT.spinKept) < 0.003;
+    det.push('spin: 4 rad/s for 1 s keeps ' + (100 * sk).toFixed(3) + '% of its angular momentum (the CPU step ' + (100 * EXPECT.spinKept).toFixed(2) + '%) | finite ' + yn(sf) + ' | the largest glue bend at the end ' + sb.toFixed(4) + ' rad');
+    const KS = 120, Kr = await run(G, E, null, KS, [1, 0, 0, -3], true);
+    let kb = 0; const kf = sumsFinite(Kr.sums);
+    for (let s = 1; s <= 12; s++) kb = Math.max(kb, bend(St, at(Kr, s)));
+    const kEnd = bend(St, at(Kr, KS)), e1 = inner(St, at(Kr, 1)), eN = inner(St, at(Kr, KS)), mk = new Uint32Array(Kr.state, (KS - 1) * Kr.sz + F.engine.stateAt(E, 'mrk'), E.m); let kbr = 0;
+    for (let k = 0; k < E.m; k++) if (mk[k]) kbr++;
+    res.kick = kf && kb < 0.04 && eN < 0.01 * e1 && kbr === 0; // Tony at build 117: the structure comes to rest unless the air adds energy, and stays together unless overloaded
+    det.push('kick: 3 m/s on the left wing tip, ' + KS + ' steps with no air: finite ' + yn(kf) + ' | the largest glue bend in the first 12 steps ' + kb.toFixed(4) + ' rad, at the end ' + kEnd.toFixed(4) + ' rad | the motion within the frame ' + (e1 * 1e3).toFixed(4) + ' mJ after the first step, ' + (eN * 1e6).toFixed(4) + ' uJ after 1 s (' + (100 * eN / e1).toFixed(4) + '%) | sticks and squares with breaks ' + kbr);
+    return { ok: res.ring && res.spin && res.kick, res: res, line: 'physics: ring ' + rg.hz.toFixed(3) + ' Hz, ' + rg.zeta.toFixed(3) + ' of critical (the CPU step ' + EXPECT.ringHz + ' Hz, ' + EXPECT.ringZeta + ')' + (res.ring ? '' : ' (WRONG: no ring to time)') + ' | spin ' + (100 * sk).toFixed(3) + '% kept ' + (res.spin ? 'right' : 'WRONG') + ' | kick: bend ' + kb.toFixed(4) + ' rad, ' + (100 * eN / e1).toFixed(3) + '% of its motion left after 1 s, ' + kbr + ' breaks ' + (res.kick ? 'right' : 'WRONG') };
+  }
+
+  async function profile(G, E, det, ground, start) { // where a step's GPU time goes: each family of its dispatches run 8 times in one pass, and the whole step in one pass against a pass for each dispatch.
+    // ground: a slot with contacts (implicit Euler and gravity), from a state the caller put on E
+    const dev = G.gpu.dev, U = GPUBufferUsage, list = E.list.slice(0, E.perStep), fams = new Map(); let cur = null;
+    for (const d of list) { if (!cur || cur.fam !== d.fam) { cur = { fam: d.fam }; if (!fams.has(d.fam)) fams.set(d.fam, { fam: d.fam, list: [], n: 0 }); fams.get(d.fam).n++; } fams.get(d.fam).list.push(d); } // a family: all its runs in the step (the sweeps' three, a round's two)
+    const P = E.slotF[1], Uu = E.slotU[1]; P.fill(0); P[0] = 1 / F.TIME.rate; if (ground) P[6] = -F.PHYS.g; Uu[12] = E.n; Uu[13] = E.m; Uu[14] = 1; Uu[15] = 1; F.engine.writeInputs(E, 1, 1);
+    const qs = G.gpu.ts ? dev.createQuerySet({ type: 'timestamp', count: 2 }) : null, rb = dev.createBuffer({ size: 16, usage: U.QUERY_RESOLVE | U.COPY_SRC }), mb = dev.createBuffer({ size: 16, usage: U.MAP_READ | U.COPY_DST });
+    const T = qs ? { both: { timestampWrites: { querySet: qs, beginningOfPassWriteIndex: 0, endOfPassWriteIndex: 1 } }, first: { timestampWrites: { querySet: qs, beginningOfPassWriteIndex: 0 } }, last: { timestampWrites: { querySet: qs, endOfPassWriteIndex: 1 } } } : null;
+    const time = async (lst, reps, own) => { // ms of GPU time a run (the GPU's timestamps, or the wall clock when it has none), each from the start state when the caller gives one
+      if (start) start(); const enc = dev.createCommandEncoder(); F.engine.recordList(E, enc, 1, lst, reps, own, T);
+      if (qs) { enc.resolveQuerySet(qs, 0, 2, rb, 0); enc.copyBufferToBuffer(rb, 0, mb, 0, 16); }
+      const t0 = performance.now(); dev.queue.submit([enc.finish()]);
+      if (!qs) { await dev.queue.onSubmittedWorkDone(); return (performance.now() - t0) / reps; }
+      await mb.mapAsync(GPUMapMode.READ); const v = new BigUint64Array(mb.getMappedRange().slice(0)); mb.unmap();
+      return Number(v[1] - v[0]) / 1e6 / reps;
+    };
+    const studies = ground ? null : [await F.engine.study(E, 'sweepF', { TOUCH: 0, STUDY: 1 }), await F.engine.study(E, 'sweepF', { TOUCH: 0, STUDY: 2 })]; // build 196: the sweep's study pipelines first. At build 195 the
+    // driver built them between the timings, the GPU sat idle, its clock fell, and the study, the cycle's parts and the air's parts all read about 1.8 times slow
+    await time(list, 24, false); // a first run, so every pipeline is warm. Build 197: 24 steps, so the GPU's clock is up again after the study's build (at build 196 the first timings read some 1.3 times slow)
+    const one = await time(list, 8, false), own = await time(list, 2, true), parts = [];
+    for (const f of fams.values()) parts.push(f.fam + ' ' + ((await time(f.list, 8, false)) / f.n).toFixed(2) + (f.n > 1 ? ' x' + f.n : '')); // ms a run: all its runs, over their count
+    { // build 193: each color of the first sweep alone (its two pipelines: the one for the other kind of slot returns at once), with its workgroups, and that pipeline alone
+      const sw = list.filter((d) => d.fam === 'sweep'), per = sw.length / Math.max(1, fams.has('sweep') ? fams.get('sweep').n : 1), cols = [];
+      for (let i = 0; i + 1 < per; i += 2) cols.push((await time([sw[i], sw[i + 1]], 8, false)).toFixed(3) + '/' + sw[i].g);
+      if (sw.length > 1) parts.push('the sweep\'s colors (ms/workgroups) ' + cols.join(' ') + ', a dispatch that returns at once ' + (await time([ground ? sw[0] : sw[1]], 8, false)).toFixed(3));
+      if (!ground && sw.length > 1) { // build 195: the sweep's study: its first color (the most workgroups) and its last (the fewest), each with the kernel cut after the lanes' links, cut after the joints' steps, and whole
+        const p1 = studies[0], p2 = studies[1], st = [];
+        for (const i of [0, per - 2]) { const d = sw[i], as = (p) => Object.assign({}, d, { p: p }); st.push(d.g + ' workgroups: the links ' + (await time([as(p1)], 8, false)).toFixed(3) + ', to the steps ' + (await time([as(p2)], 8, false)).toFixed(3) + ', whole ' + (await time([d], 8, false)).toFixed(3)); }
+        parts.push('the sweep\'s study (ms) ' + st.join(' | '));
+      }
+    }
+    { // build 195: the cycle's parts in its first run, each alone: each level's six dispatches (down and up, a slot each), the top, and the contacts' small system (wgram, wsolve, wcomb)
+      const cy = list.filter((d) => d.fam === 'cycle'), per = cy.length / Math.max(1, fams.has('cycle') ? fams.get('cycle').n : 1), by = new Map(), out = []; let lv = 1;
+      for (const d of cy.slice(0, per)) { if (!by.has(d.off)) by.set(d.off, []); by.get(d.off).push(d); }
+      for (const ds of by.values()) { const name = ds[0].k === 'ljac0' ? (ds.length > 1 ? 'level ' + (lv++) : 'the top') : ds.map((d) => d.k).join('+'); out.push(name + ' ' + (await time(ds, 8, false)).toFixed(3)); }
+      if (out.length) parts.push('the cycle\'s parts (ms) ' + out.join(', '));
+    }
+    if (E.airList.length) { // the air's dispatches together, which only a step with the air runs (build 131: 7, and 10 from build 136), then each alone (build 132)
+      const all = (await time(E.airList, 8, false)).toFixed(2), each = []; for (const d of E.airList) each.push(d.k + ' ' + (await time([d], 8, false)).toFixed(2));
+      parts.push('the air\'s chain ' + all + ' (' + each.join(', ') + ')');
+    }
+    parts.push('the pieces ' + (await time(E.pieList, 8, false)).toFixed(2)); // every step runs them after its summary (build 137): with no search they return at once
+    if (qs) qs.destroy(); rb.destroy(); mb.destroy();
+    let rows = 0;
+    if (ground) { // the slot's contacts, from its summary, from the start state (the families' runs above leave the state where their parts put it)
+      if (start) start(); const sm = dev.createBuffer({ size: L.sum * 4, usage: U.MAP_READ | U.COPY_DST }), enc = dev.createCommandEncoder();
+      F.engine.recordSteps(E, enc, 1, 1, null); F.engine.copySummaries(E, enc, 1, 1, sm, 0); dev.queue.submit([enc.finish()]);
+      await sm.mapAsync(GPUMapMode.READ); rows = new Uint32Array(sm.getMappedRange().slice(0))[13]; sm.destroy();
+    }
+    const line = (ground ? 'profile on the ground: a slot with ' + rows + ' contacts, ' : 'profile: a step ') + one.toFixed(2) + ' ms in one pass, ' + own.toFixed(2) + ' ms with a pass for each dispatch (' + E.perStep + ', and ' + E.pieList.length + ' for the pieces after them) | ms a run: ' + parts.join(', ');
+    det.push(line + ' | ' + (qs ? 'GPU timestamps' : 'the wall clock, with each submit\'s own cost'));
+    return { line: line, step: one };
+  }
+  async function groundProfile(G, det) { // the step's GPU time in a slot with contacts, as in most slots of a throw: the plane at rest on the ground, its lowest joints 0.5 mm above it
+    const St = G.St, n = St.n, Wn = F.world.numbers(St), O = F.cpuStep.make(St, G.Lv, Wn), E = await made(G, St, G.Lv, Wn);
+    let low = Infinity; for (let i = 0; i < n; i++) low = Math.min(low, St.pos[i * 4 + 2]);
+    for (let i = 0; i < n; i++) { O.x[i * 3 + 2] = Math.fround(St.pos[i * 4 + 2] + Wn.ground + 0.0005 - low); O.xm[i * 3 + 2] = O.x[i * 3 + 2]; }
+    F.engine.load(E, St); upload(E, O);
+    try { return await profile(G, E, det, true, () => upload(E, O)); } finally { freed(G, E); }
+  }
+
+  async function rest(G, M, det) { // the plane at home, with no gravity and no input, stays still: its middle (from the places, in f64), its momentum, and its largest joint move after 120 steps.
+    // Build 105's GPU drifted 62 um and gained 161 um/s by then, and turned (a joint 38 um), from the fit's rounding
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; F.inputs.clear(G.I); G.I.live = false; G.snapEvery = false; await watch(G, G.E, G.R); // build 179: on the screen
+    try {
+    const n = G.E.n, mid = (g) => { const c = [0, 0, 0], v = [0, 0, 0]; let ms = 0; for (let i = 0; i < n; i++) { const m = 1 / g[i * 8 + 3]; ms += m; for (let k = 0; k < 3; k++) { c[k] += m * place(g, i, k); v[k] += m * g[n * 8 + i * 4 + k]; } } return { c: c.map((x) => x / ms), v: v.map((x) => x / ms) }; };
+    const A = new Float32Array((await M.readState()).slice(0)), a = mid(A), RS = 120;
+    while (G.C.k < RS) { G.fn[F.FN.now] = performance.now(); M.submit(false, F.TIME.kmax, false); await M.idle(); }
+    const B = new Float32Array((await M.readState()).slice(0)), b = mid(B); let jm = 0;
+    for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) jm = Math.max(jm, Math.abs(place(B, i, k) - place(A, i, k)));
+    const mk = new Uint32Array(B.buffer, F.engine.stateAt(G.E, 'mrk'), G.E.m); let br = 0; for (let k = 0; k < G.E.m; k++) if (mk[k]) br++; // Tony at build 117: nothing breaks unless overloaded
+    const moved = Math.hypot(b.c[0] - a.c[0], b.c[1] - a.c[1], b.c[2] - a.c[2]), speed = Math.hypot(b.v[0], b.v[1], b.v[2]), ok = jm < 5e-6 && br === 0, still = moved < 2e-6 && speed < 2e-6; // build 199 (Tony's call A, 2026-12-18, 13:38):
+    // the middle's drift and speed warn, as the pace does. The GPU's f32 solve keeps no exact momentum: at rest the middle's velocity wanders as a random walk of about 0.1 um/s a step on the
+    // software GPU (build 198's trace over 240 steps), 1.20 to 1.72 um/s after 120 steps there and 2.28 on the phone. A joint's move past 5 um and a break still fail
+    det.push('rest: the plane at home for ' + RS + ' steps with no input: its middle moved ' + (moved * 1e6).toFixed(3) + ' um (' + b.c.map((x, k) => ((x - a.c[k]) * 1e6).toFixed(3)).join(', ') + '), its speed ' + (speed * 1e6).toFixed(3) + ' um/s, the largest joint move ' + (jm * 1e6).toFixed(3) + ' um, sticks and squares with breaks ' + br);
+    return { ok: ok, still: still, line: 'rest: in ' + RS + ' steps at home the middle moved ' + (moved * 1e6).toFixed(3) + ' um, its speed ' + (speed * 1e6).toFixed(3) + ' um/s, the largest joint move ' + (jm * 1e6).toFixed(3) + ' um, ' + br + ' breaks' + (ok ? (still ? ' (right)' : ' (right; the middle past 2 um or 2 um/s warns)') : ' (WRONG: a joint must move under 5 um, with no break)') };
+    } finally { unwatch(G, G.E); }
+  }
+  async function crumple(G, M) { // the breaks on the GPU now: how far back along the chord the broken glued ends reach in each arm's strip of wing (tools/frame_lab.py's chord: 0 none, 1 the trailing
+    // edge), the broken ends at the wing roots (within 0.15 m of the middle), and the snapped sticks
+    const St = G.St, nS = St.nS, Wd = G.Wn.Wd, mk = new Uint32Array((await M.readState()).slice(0), F.engine.stateAt(G.E, 'mrk'), nS), P = St.pos, out = {};
+    const wing = (k) => St.part[k] === 'wing' || St.part[k] === 'spar', midx = (k) => 0.5 * (P[St.lnk[k * 4] * 4] + P[St.lnk[k * 4 + 1] * 4]);
+    for (const nm of ['thick', 'thin']) {
+      const A = Wd.arms[nm]; let le = -Infinity, te = Infinity, lo = Infinity;
+      for (let k = 0; k < nS; k++) if (wing(k) && Math.abs(midx(k) - A.x) < A.r + 0.03) for (let e = 0; e < 2; e++) { const y = P[St.lnk[k * 4 + e] * 4 + 1]; le = Math.max(le, y); te = Math.min(te, y); if (mk[k] & (4 | (1 << e))) lo = Math.min(lo, y); }
+      out[nm] = lo === Infinity ? 0 : (le - lo) / (le - te);
+    }
+    let roots = 0, sev = 0; for (let k = 0; k < nS; k++) { if (wing(k) && Math.abs(midx(k)) < 0.15) roots += ((mk[k] & 1) ? 1 : 0) + ((mk[k] & 2) ? 1 : 0); if (mk[k] & 32) sev++; }
+    return 'the crumple along the chord: thick arm ' + (100 * out.thick).toFixed(0) + '%, thin arm ' + (100 * out.thin).toFixed(0) + '% | ' + roots + ' broken ends at the wing roots | ' + sev + ' cracked sticks severed (their tack faded out)';
+  }
+  async function pcsNow(G) { // build 200: the GPU's pieces now (its buffer alone: the whole state, read every 50 ms, loads the GPU while the check waits for the page loop's own reads)
+    const dev = G.gpu.dev, size = G.E.pcsBytes, b = dev.createBuffer({ size: size, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), enc = dev.createCommandEncoder();
+    enc.copyBufferToBuffer(G.E.buf.pcs, 0, b, 0, size); dev.queue.submit([enc.finish()]); await b.mapAsync(GPUMapMode.READ);
+    const u = new Uint32Array(b.getMappedRange().slice(0)); b.unmap(); b.destroy(); return u;
+  }
+  async function standsCheck(G, M) { // build 142: the plane as it stands on the CPU (proc/stands.js, from the page loop's reads at fixed steps) against the GPU's pieces now. The plane is held after
+    // the catch, but a search for the pieces that began before the stop can end after it, in a step whose summary the CPU does not hold yet: the GPU runs some frames ahead of the newest
+    // summary (build 170's throw 1 on the phone: the CPU's read held generation 4 and the GPU's pieces 5, with no joint that differed). So the check waits until no search runs on the GPU
+    // and the CPU's read holds the GPU's own generation (build 171; before it, the newest summary's). Build 200 (build 199's throw 2 on the phone: the CPU held generation 33 and the GPU 36,
+    // no joint differed, after 5 s): the parts that left the held plane still break as they fall, and each break's search makes a new generation, so the wait counts the page loop's
+    // steps: the CPU has its read once the GPU's generation stands for the reads' lag, their gap (24 steps) and 24 more. 30 s of real time at the most. The line says how far the loop stepped
+    const St = G.St, n = St.n, H = 3 * n, w0 = performance.now(), k0 = G.C.k, STAND = F.TIME.lag + 48; let g = -1, pcs = null, gLast = -1, gk = k0, why = 'the CPU holds it';
+    for (;;) {
+      pcs = await pcsNow(G); g = pcs[H + 7];
+      if (g !== gLast) { gLast = g; gk = G.C.k; } // the step at which the check saw the GPU's generation change
+      if (pcs[H + 1] === 0 && G.Sx.gen === g) break;
+      if (G.C.k - gk > STAND) { why = 'the GPU\'s generation stood ' + (G.C.k - gk) + ' steps'; break; }
+      if (performance.now() - w0 > 30000) { why = 'the wait ran out'; break; }
+      await sleep(50);
+    }
+    let diff = 0;
+    for (let i = 0; i < n; i++) if ((pcs[i] === pcs[H] ? 1 : 0) !== G.Sx.on[i]) diff++;
+    const ok = G.Sx.gen === g && pcs[H + 1] === 0 && diff === 0 && (g === 0 ? G.Sx.nOn === n : G.Sx.count === pcs[H + 6]), wait = ' (the wait: ' + (G.C.k - k0) + ' steps of the page loop in ' + ((performance.now() - w0) / 1000).toFixed(1) + ' s, ' + why + ')';
+    return { ok: ok, line: 'the plane as it stands on the CPU: generation ' + G.Sx.gen + (g === 0 ? ' (whole, no read)' : ', read after step ' + G.Sx.step) + ', ' + G.Sx.nOn + ' joints and ' + (G.Sx.M * 1e3).toFixed(2) + ' g, as the GPU\'s pieces: ' + (ok ? 'yes' : 'NO (' + diff + ' joints differ, the GPU\'s generation ' + g + ', the CPU\'s ' + G.Sx.gen + ')') + wait };
+  }
+  function splatPose(G, Wn, V, deg) { // build 179: the accept test's splat (the keeper's flight 4): the plane nose first at V m/s, deg below level, its lowest built joint 1 mm over the ground, at home's place
+    const St = G.St, P = St.pos, th = -deg * Math.PI / 180, gone = G.grow && G.Gr ? G.Gr.img.gone : null; let low = Infinity;
+    for (let i = 0; i < St.n; i++) if (!gone || !gone[i]) low = Math.min(low, P[i * 4 + 1] * Math.sin(th) + P[i * 4 + 2] * Math.cos(th));
+    return { q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Wn.Wd.ground + 0.001 - low], v: [0, V * Math.cos(th), V * Math.sin(th)], V: V, deg: deg };
+  }
+  const SPLAT = { v: 10, deg: 90 }; // build 179: the splat as the nosedive's check sets it (build 178; Tony, 2026-12-16, 08:48): straight down at 10 m/s
+  function slowOf(g, minScale, C) { // build 181: a throw's slow motion (proc/slowmo.js): the first contact's guess and the scale's lowest. Build 182: the cut's guess (Tony's B)
+    const pc = (v) => (v * 100).toFixed(v < 0.1 ? 1 : 0) + '%';
+    if (!g) return 'slow motion: no hit came in faster than the stop speed, the scale ' + (minScale < Infinity ? 'down to ' + pc(minScale) : 'not read');
+    return 'slow motion (build 182): the first contact at joint ' + g.joint + ' at ' + g.approach.toFixed(2) + ' m/s, ' + (g.mass * 1000).toFixed(1) + ' g of the plane behind it, a peak of ' + g.force.toFixed(0) + ' N, ' + (g.ground ? 'on the ground' : 'on wood') + ': the ' + g.cross + ' sticks across the cut (' + (g.mid ? 'one stick length in' : 'the rank\'s side toward the middle') + ') hold ' + g.hold.toFixed(0) + ' N, so the guess is ' + (g.cut ? 'a cut, ' + g.beyond + ' parts beyond it' : 'a crumple, the hit\'s ' + g.energy.toFixed(3) + ' J of the cut\'s ' + g.eCut.toFixed(3) + ' J, with ' + g.beyond + ' parts beyond') + ': the depth ' + g.depth.toFixed(2) + ', the scale from ' + pc(F.clock.top(C)) + ' down to ' + pc(minScale);
+  }
+  async function throws(G, M, det, stepMs, count, first) { // the game's own loop, its logic and its clock: the three throws in turn, each from home until it stops, then home again. Each: when it met the arms, its slots
+    // and substeps, its breaks and the crumple along the chord at each arm, and how fast game time ran against its target from the throw to the stop (a substep at an impact is h / k)
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; F.inputs.clear(G.I); G.I.live = true; G.snapEvery = false; G.K[1] = first || 0; // first: the throw to start from (a check of one build)
+    const lvLog0 = G.J.logN; // build 145: the levels' log keeps the runs before this one on the same page
+    const U32 = new Uint32Array(G.ring.f.buffer), out = [], names = F.keeper.NAMES, Wn = G.Wn, fl = { t: 0, ta: 0, p0: [0, 0, 0], pa: [0, 0, 0], pb: [0, 0, 0], vb: [0, 0, 0], n: 0, a: 0 }; let subs = 0, slots = 0, firstTouch = -1, from = 0, gmax = 0, item = -1;
+    const cruiseZ = Wn.glide ? Wn.glide.c[2] : 0, FLY = EXPECT.flown, D2R = Math.PI / 180, fly = { roll: [NaN, NaN], head: [NaN, NaN], side: [NaN, NaN], x0: 0, up: 0, dn: 0 }; // the flown glide (build 132): the body frame's roll and heading and the way to the side at FLY.at, and the angles the flaps reached
+    const paperEnd = async () => { // build 149: the paper at a throw's end, from the engine's own state: the squares of each kind, and every number of a flap or of a loose square finite
+      const PP = F.cpuStep.PP, nQ = G.St.nQ, pap = new Float32Array((await M.readState()).slice(0), F.engine.stateAt(G.E, 'pap'), nQ * PP); let fp = 0, fo = 0, air = 0, rest = 0, gone = 0, bad = 0;
+      for (let s = 0; s < nQ; s++) { const K = pap[s * PP + 3]; if (K >= 1 && K <= 4) fp++; else if (K >= 5 && K <= 8) fo++; else if (K === 9) air++; else if (K === 10) rest++; else if (K === 11) gone++; else if (K !== 0) bad++; if (K !== 0) for (let t = 0; t < PP; t++) if (!isFinite(pap[s * PP + t])) bad++; }
+      return { ok: bad === 0, line: 'the paper at the stop: ' + fp + ' flaps, ' + fo + ' folds, ' + air + ' loose squares in the air and ' + rest + ' at rest on the ground' + (gone ? ', ' + gone + ' that left the step' : '') + (bad ? ' (WRONG: ' + bad + ' numbers that are no kind or not finite)' : '') };
+    };
+    G.onAnswer = (s) => { if (s <= from) return; const o = F.ring.at(G.ring, s), f = G.ring.f; slots++; if (U32[o + 14] & 2) subs++; if (firstTouch < 0 && U32[o + 13] > 0) firstTouch = s; if (G.P.gn) gmax = Math.max(gmax, G.P.gpu[(G.P.gi + G.P.gpu.length - 1) % G.P.gpu.length]); // gmax: the GPU's longest frame (the frame before each answer)
+      if (G.K[0] === 1 && G.K[1] === 3 && G.K[3] > from && s >= G.K[3] && !(U32[o + 14] & L.flag.hold)) { // the glide's free slots: where it started, where it was after its first 2 s, and its last place and velocity
+        fl.t += f[o + 12]; if (fl.n++ === 0) for (let c = 0; c < 3; c++) fl.p0[c] = f[o + 1 + c];
+        if (!fl.a && fl.t >= 2) { fl.a = 1; fl.ta = fl.t; for (let c = 0; c < 3; c++) fl.pa[c] = f[o + 1 + c]; }
+        for (let c = 0; c < 3; c++) { fl.pb[c] = f[o + 1 + c]; fl.vb[c] = f[o + 4 + c]; }
+        if (item === 4) { const d = s - G.K[3], qx = f[o + 20], qy = f[o + 21], qz = f[o + 22], qw = f[o + 23]; if (d === 0) fly.x0 = f[o + 1] - f[o + 12] * f[o + 4]; // a summary holds the balance point at its slot's end: back by the slot's own move, to the slot's start. the body frame at the slot's start (the summary's words 20-23): the wing's axis's height and the nose's way
+          for (let j = 0; j < 2; j++) if (d === FLY.at[j]) { fly.roll[j] = Math.asin(Math.max(-1, Math.min(1, 2 * (qx * qz - qw * qy)))) / D2R; fly.head[j] = Math.atan2(-2 * (qx * qy - qw * qz), 1 - 2 * (qx * qx + qz * qz)) / D2R; fly.side[j] = f[o + 1] - f[o + 12] * f[o + 4] - fly.x0; } }
+      }
+    };
+    G.run = true;
+    try {
+    for (let i = first || 0; i < (count || (Wn.glide ? 6 : 3)); i++) { // count: the first throws only (a check of one build), else all three, the glide, the flown glide (build 132) and the splat (build 179)
+      await sleep(300); from = G.C.k; subs = 0; slots = 0; firstTouch = -1; gmax = 0; fl.t = 0; fl.n = 0; fl.a = 0; item = i; if (i === 4) G.K[1] = 3; // the flown glide: a glide again
+      if (i === 5) { Wn.splat = splatPose(G, Wn, SPLAT.v, SPLAT.deg); G.K[1] = 4; } // build 179: the splat, the keeper's flight 4
+      if (i === 3 || i === 4) Wn.glide.c[2] = Math.fround(Wn.Wd.ground + Wn.Wd.W.glide); // the test's two glides start W.glide m up (the game's cruise starts W.cruise m up, build 135), so the catch ends them and their numbers stay
+      const k0 = G.C.k, c0 = { ideal: G.C.ideal, target: G.C.target }, q0 = { drawn: G.Q.drawn, late: G.Q.lateDrawn, skipped: G.Q.skipped }, w0 = performance.now(), limit = Math.max(i >= 3 ? 120000 : 60000, 3 * (i >= 3 ? 1800 : 450) * stepMs); // a throw takes about 450 slots and a glide about 1800: three times that at the profiles' longer step time, or a minute (two for a glide)
+      F.perf.record(G.P, 40000); // the frames of the throw: their intervals and their slots
+      F.inputs.push(G.I, 2, 0, 0, 0, performance.now());
+      if (i === 4) { // the pull, into the input log at its own steps, as a finger's control (kind 3): the wing's left edge down, then its release. The keeper mirrors the right edge and moves the flaps at its rate
+        while (G.K[0] !== 1 && performance.now() - w0 < 10000) await sleep(5);
+        if (G.K[0] === 1) { F.inputs.insert(G.I, G.K[3] + FLY.from, 3, 0, FLY.pull * D2R, 1); F.inputs.insert(G.I, G.K[3] + FLY.to, 3, 0, 0, 0); }
+      }
+      let minScale = Infinity, guess0 = null; if (G.Sm) G.Sm.last = null; // build 181: the hit's slow motion (the throw's own step resets it: main.js's fill)
+      while (G.K[0] !== 2 && performance.now() - w0 < limit) { if (i === 4) { fly.up = Math.max(fly.up, G.K[11]); fly.dn = Math.min(fly.dn, G.K[12]); } if (G.fn[F.FN.scale] > 0) minScale = Math.min(minScale, G.fn[F.FN.scale]); if (G.Sm && G.Sm.last && !guess0) guess0 = G.Sm.last; await sleep(50); }
+      const slowLine = slowOf(guess0, minScale, G.C);
+      const stopped = G.K[0] === 2, k1 = G.C.k, rate = (G.C.target - c0.target) / Math.max(1e-9, G.C.ideal - c0.ideal), wall = (performance.now() - w0) / 1000, rec = G.P.rec, sx = await standsCheck(G, M); out.stands = (out.stands === undefined || out.stands) && sx.ok; // build 142: the plane as it stands, once it is held // the slots from the keeper's own steps: the throw's (K[3]) to the stop's (K[4]), fixed by the summaries' gate (k1 - k0 counts until this loop saw it)
+      G.P.rec = null; let ivMax = 0, kMax = 0;
+      for (let j = 0; j < rec.k; j++) { ivMax = Math.max(ivMax, rec.rows[j * 8 + 1]); kMax = Math.max(kMax, rec.rows[j * 8 + 3]); }
+      const pace = 'game time ' + (rate * 100).toFixed(0) + '% of ' + (G.C.real ? 'its aim (real time, by the slow motion\'s scale)' : 'its target') + ' over ' + wall.toFixed(1) + ' s | ' + (G.Q.drawn - q0.drawn) + ' frames, ' + (G.Q.lateDrawn - q0.late) + ' late, ' + (G.Q.skipped - q0.skipped) + ' GPU waits, the longest ' + ivMax.toFixed(0) + ' ms, at most ' + kMax + ' slots in a frame' + (G.P.gn ? ', the GPU up to ' + gmax.toFixed(1) + ' ms a frame' : '');
+      if (i === 4) { // the flown glide (build 132): the body frame against the CPU step's flight with the same pull
+        const side = (v) => Math.abs(v).toFixed(2) + ' degrees to the ' + (v <= 0 ? 'right' : 'left'), at = (j) => 'at ' + (FLY.at[j] / F.TIME.rate).toFixed(0) + ' s banked ' + side(fly.roll[j]) + ', its nose ' + side(fly.head[j]) + ', ' + fly.side[j].toFixed(3) + ' m to the side';
+        const okF = stopped && G.K[6] === 0 && Math.abs(fly.up / D2R - FLY.pull) < 0.01 && Math.abs(fly.dn / D2R + FLY.pull) < 0.01; // build 179: the roll and the heading stand against no CPU flight (builds 132 to 178 held the big daddy's)
+        out.flown = okF;
+        out.push('the flown glide from ' + Wn.Wd.W.glide + ' m: the wing\'s left edge pulled ' + FLY.pull + ' degrees down from ' + (FLY.from / F.TIME.rate).toFixed(0) + ' s to ' + (FLY.to / F.TIME.rate).toFixed(0) + ' s, as a control in the input log: the left strips reached ' + (fly.up / D2R).toFixed(2) + ' degrees and the right strips ' + (fly.dn / D2R).toFixed(2) + ' (the keeper\'s mirror) | ' + at(0) + ' | ' + at(1)
+          + ' | ' + (stopped ? (G.K[10] ? 'caught before the ground after ' : 'stopped after ') + (G.K[4] - G.K[3]) : 'NOT STOPPED in ' + (limit / 1000) + ' s, after ' + (k1 - k0)) + ' slots, ' + fl.t.toFixed(2) + ' s of game time in the air, ' + (fl.pb[1] - fl.p0[1]).toFixed(2) + ' m ahead, ' + (fl.pb[0] - fl.p0[0]).toFixed(2) + ' m to the side | ' + F.keeper.breaks(G.K[6], G.K[7], G.K[8], G.K[9]) + ' | ' + pace + (okF ? ' (right)' : ' (WRONG: the roll may differ by ' + FLY.tolRoll + ' degrees and the heading by ' + FLY.tolHead + ', the flaps must reach the pull, and nothing may break)'));
+      } else if (i === 3) { // the glide (build 131): its path from the summaries
+        const T = Wn.glide.trim, dz = fl.pa[2] - fl.pb[2], dh = Math.hypot(fl.pb[0] - fl.pa[0], fl.pb[1] - fl.pa[1]), dt = fl.t - fl.ta, sp = Math.hypot(fl.vb[0], fl.vb[1], fl.vb[2]);
+        out.push('the glide from ' + Wn.Wd.W.glide + ' m, with no input: ' + (stopped ? (G.K[10] ? 'caught before the ground after ' : 'stopped after ') + (G.K[4] - G.K[3]) : 'NOT STOPPED in ' + (limit / 1000) + ' s, after ' + (k1 - k0)) + ' slots (' + subs + ' shorter than h: substeps and the slow motion\'s), ' + fl.t.toFixed(2) + ' s of game time in the air | ' + (fl.pb[1] - fl.p0[1]).toFixed(2) + ' m ahead, ' + (fl.pb[0] - fl.p0[0]).toFixed(3) + ' m to the side, ' + (fl.p0[2] - fl.pb[2]).toFixed(2) + ' m down'
+          + ' | after its first 2 s: ' + (fl.a && dt > 0 ? (Math.hypot(dh, dz) / dt).toFixed(3) + ' m/s along its path, sink ' + (dz / dt).toFixed(3) + ' m/s, a glide of 1 in ' + (dh / Math.max(dz, 1e-9)).toFixed(2) : 'no path') + ' | at its end ' + sp.toFixed(3) + ' m/s, sink ' + (-fl.vb[2]).toFixed(3) + ' m/s | the rigid trim: ' + T.V.toFixed(3) + ' m/s, sink ' + (-T.V * Math.sin(T.gam)).toFixed(3) + ' m/s, 1 in ' + (-1 / Math.tan(T.gam)).toFixed(2) + ', attack ' + (T.a * 180 / Math.PI).toFixed(2) + ' degrees | ' + F.keeper.breaks(G.K[6], G.K[7], G.K[8], G.K[9]) + ' | ' + pace);
+      } else if (i === 5) { const pl = await paperEnd(); out.paper = (out.paper === undefined || out.paper) && pl.ok; const S = Wn.splat; // build 179: the splat
+        out.push(slowLine); out.push('the splat (build 179): the ' + (G.plane || 'plane') + (G.grow ? '\'s start plane' : '') + ' nose first at ' + S.V + ' m/s, ' + S.deg + ' degrees down, its lowest joint 1 mm over the floor: ' + (stopped ? 'stopped after ' + (G.K[4] - G.K[3]) : 'NOT STOPPED in ' + (limit / 1000) + ' s, after ' + (k1 - k0)) + ' slots (' + subs + ' shorter than h: substeps and the slow motion\'s) | ' + F.keeper.breaks(G.K[6], G.K[7], G.K[8], G.K[9]) + ' | ' + pl.line + ' | ' + pace);
+      } else { const pl = await paperEnd(); out.paper = (out.paper === undefined || out.paper) && pl.ok; // build 149
+      out.push(slowLine);
+      out.push('throw ' + (i + 1) + ', ' + names[i] + ' at ' + Wn.Wd.speeds[i] + ' m/s: ' + (stopped ? (G.K[10] ? 'caught before the ground after ' : 'stopped after ') + (G.K[4] - G.K[3]) : 'NOT STOPPED in ' + (limit / 1000) + ' s, after ' + (k1 - k0)) + ' slots (' + subs + ' shorter than h: substeps and the slow motion\'s), the first contact ' + (firstTouch > 0 ? (firstTouch - G.K[3]) + ' slots after the throw' : 'none') + ' | ' + F.keeper.breaks(G.K[6], G.K[7], G.K[8], G.K[9]) + ' | ' + pl.line + ' | ' + (await crumple(G, M)) + ' | ' + sx.line + ' | ' + pace); }
+      if (!stopped) G.K[0] = 2; // a throw that did not stop: the keeper's phase set to stopped, so the touch below brings the plane home and the next throw starts from there
+      F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); // home
+      const w1 = performance.now(); while (G.K[0] !== 0 && performance.now() - w1 < 10000) await sleep(50);
+    }
+    } finally { if (Wn.glide) Wn.glide.c[2] = cruiseZ; } // the game's cruise takes its own height again, also after an error in a throw
+    G.run = false; await M.idle(); G.onAnswer = null; G.I.live = false;
+    det.push('throws: ' + out.join(' | '));
+    const lv = F.lvjob.since(G.J, lvLog0).filter((a) => !a.design); // build 144: the levels of the structure as it stands that acted in the throws and the glides (build 145: these throws' own)
+    det.push('the levels in the throws and the glides (build 144): ' + (lv.length ? lv.length + ' reads acted, each ' + F.lvjob.D + ' steps after its read: ' + lv.map((a) => 'read ' + a.read + ', act ' + a.at + ' (' + a.sizes + ')' + (a.slices ? ': its job ' + a.ms.toFixed(0) + ' ms of the CPU in ' + a.slices + ' slices, the longest ' + a.long.toFixed(1) + ' ms (' + a.longAt + '), done ' + (a.wall / 1000).toFixed(1) + ' s after it began' : ': made before') + ', ' + a.waits + ' refreshes waited for it, set in ' + a.setMs.toFixed(1) + ' ms (' + (a.bytes / 1e6).toFixed(1) + ' MB)').join(' | ') : 'none'));
+    return out;
+  }
+  async function levelsFlight(G, M, stepMs) { // build 144: the levels in the game's own loop (proc/lvjob.js; spec 5.7 and 14.4). A cruise, as the keeper starts it, and a cut through the middle at step CUT
+    // (the input log's kind 5). The CPU reads the structure after the cut's search, and the cut's levels act D steps after that read. A snapshot at step S1, between the read and that step, and
+    // the flight on to step S2, past it. Then that snapshot back and a replay: the same levels at the same step, and the same state and summaries, bit for bit. And the job's numbers
+    const D = F.lvjob.D, CUT = 60, S1 = CUT + 120, S2 = CUT + D + 90, xs = G.T.xs, k0 = xs.findIndex((v) => Math.abs(v) < 5e-7), x0 = 0.5 * (xs[k0] + xs[k0 + 1]), limit = Math.max(60000, 3 * S2 * stepMs);
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; G.snapEvery = false;
+    F.inputs.clear(G.I); G.I.live = false; G.K[1] = 3; F.inputs.insert(G.I, 1, 2, 0, 0, 0); F.inputs.insert(G.I, CUT, 5, x0, 0, 0); F.inputs.seek(G.I, 1); // the cruise's touch at step 1, the cut at CUT
+    const A1 = new Float32Array((S2 - S1) * L.sum), A2 = new Float32Array((S2 - S1) * L.sum); let into = A1, snapS1 = null;
+    G.onAnswer = (s) => { if (s > S1 && s <= S2) { const o = F.ring.at(G.ring, s); into.set(G.ring.f.subarray(o, o + L.sum), (s - S1 - 1) * L.sum); } };
+    G.onSnap = (S) => { if (S.head[2] === S1 && !snapS1) snapS1 = S.buf.slice(0); };
+    G.snapAt = S1; G.stopAt = S2; let log0 = G.J.logN; const la0 = G.La.logN, w0 = performance.now(); // la0: the lattice's log (build 145). Build 155: counts of the entries ever, since a log keeps its newest 64 (the phone's second run at build 154 found no entry past the length that the test took)
+    G.run = true;
+    while (G.C.k < S2 && performance.now() - w0 < limit) await sleep(50);
+    G.run = false; await M.idle();
+    const runMs = performance.now() - w0, X = await M.readState(), acts = F.lvjob.since(G.J, log0).filter((e) => !e.design), a = acts[0] || null, Lv = G.E.Lv, key = (l) => l.map((e) => e.read + '>' + e.at).join(' ');
+    const took = !!a && acts.every((e, i) => e.at === e.read + D || (i > 0 && e.at === acts[i - 1].at + D)) && a.read > CUT && a.read < S1 && Lv === G.J.act.val.Lv && G.J.act.src !== null && Lv.Ls[Lv.Ls.length - 1].A.nr === G.J.act.src.count; // each read's levels act D steps on; the engine holds the newest, a top for each piece
+    const lacts = F.lvjob.since(G.La, la0).filter((e) => !e.design), la = lacts[0] || null, DL = F.lvjob.DL; // build 145: the same reads' lattices act DL steps on, and the GPU holds the newest one's groups
+    const gb = G.gpu.dev.createBuffer({ size: G.E.agrBytes, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), ge = G.gpu.dev.createCommandEncoder(); ge.copyBufferToBuffer(G.E.buf.agr, 0, gb, 0, G.E.agrBytes); G.gpu.dev.queue.submit([ge.finish()]);
+    await gb.mapAsync(GPUMapMode.READ); const gagr = new Uint32Array(gb.getMappedRange().slice(0)); gb.destroy();
+    const lv = G.La.act.val, agrSame = lv.agr.every((v, i) => gagr[i] === v), tookL = !!la && !!a && lacts.every((e, i) => e.at === e.read + DL || (i > 0 && e.at === lacts[i - 1].at + DL)) && la.read === a.read && G.La.act.src !== null && lv.groups >= 2 && agrSame;
+    const lline = ' | the lattice (build 145): ' + (la ? 'the same read\'s lattice (' + la.sizes + ') acted at step ' + la.at + ' (' + (la.at - la.read) + ' steps on)' + (la.slices ? ': its job ' + la.ms.toFixed(1) + ' ms of the CPU in ' + la.slices + ' slices, the longest ' + la.long.toFixed(2) + ' ms (' + la.longAt + '), done ' + (la.wall / 1000).toFixed(3) + ' s after it began' : ': made before') + ', ' + la.waits + ' refreshes waited for it, set in ' + la.setMs.toFixed(1) + ' ms (' + (la.bytes / 1e6).toFixed(2) + ' MB)' : 'no read\'s lattice acted') + ' | the GPU holds its groups: ' + (agrSame ? 'yes' : 'NO') + (tookL ? '' : ' (WRONG)');
+    let line = 'the levels in the game (build 144): a cruise cut through the middle at step ' + CUT + ' (x = ' + x0.toFixed(4) + ' m), to step ' + G.C.k + ' in ' + (runMs / 1000).toFixed(1) + ' s | ' + (acts.length > 1 ? acts.length + ' reads acted (' + key(acts) + '), the first: ' : '') + (a ? 'the CPU read the structure after step ' + a.read + ', and its levels (' + a.sizes + ', a top for each of ' + G.J.act.src.count + ' pieces) acted at step ' + a.at + ' (' + (a.at - a.read) + ' steps on)' + (a.slices ? ': its job ' + a.ms.toFixed(0) + ' ms of the CPU in ' + a.slices + ' slices, the longest ' + a.long.toFixed(1) + ' ms (' + a.longAt + '), done ' + (a.wall / 1000).toFixed(2) + ' s after it began' : ': made before (a run before this one made the same levels)') + ', ' + a.waits + ' refreshes waited for it, set in ' + a.setMs.toFixed(1) + ' ms (' + (a.bytes / 1e6).toFixed(1) + ' MB)' : 'NO levels acted') + (took ? '' : ' (WRONG)');
+    let same = false;
+    if (!snapS1) line += ' | no snapshot at step ' + S1 + ' (WRONG)';
+    else {
+      into = A2; log0 = G.J.logN; M.restoreFrom(snapS1); G.C.paused = false; const pend = G.J.pend;
+      const tp = performance.now(); while (G.C.k < S2) { G.fn[F.FN.now] = performance.now(); M.submit(false, F.TIME.kmax, false); await M.idle(); }
+      const Y = await M.readState(), cs = cmp(X, Y), ca = cmp(A1.buffer, A2.buffer), acts2 = F.lvjob.since(G.J, log0).filter((e) => !e.design), b = acts2[0] || null;
+      same = cs.n === 0 && ca.n === 0 && !!pend && !!a && key(acts2) === key(acts.filter((e) => e.at > S1)) && G.E.Lv.sizes.join(' ') === Lv.sizes.join(' '); // the replay takes the same levels at the same steps (and, build 145, its solved form comes back from the lattice that acted before step S1)
+      line += ' | the snapshot at step ' + S1 + ' holds the ask that waits (its read after step ' + (pend ? pend.read : '?') + ', to act at ' + (pend ? pend.at : '?') + '), and a replay from it to step ' + S2 + ' in ' + ((performance.now() - tp) / 1000).toFixed(1) + ' s takes the same levels at step ' + (b ? b.at : '?') + ' | the state at ' + S2 + ': ' + (cs.n === 0 ? 'identical' : cs.n + ' words differ') + ' | ' + (S2 - S1) + ' summaries: ' + (ca.n === 0 ? 'identical' : ca.n + ' words differ') + (same ? '' : ' (WRONG)');
+    }
+    G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity; G.snapAt = -1; G.I.live = true;
+    return { ok: took && same && tookL, line: line + lline };
+  }
+  async function leavesFlight(G, M, stepMs) { // build 150: the leave off the screen in the game's own loop (proc/leave.js; spec 5.4). A cruise, as the keeper starts it. After step PEEL the test
+    // peels every edge of N squares of the upper skin by hand (the marks' buffer: no cut frees a square). They fly, stop in the air and pass behind the eye. The draw says when each did not show for
+    // the grace, and the page sends each leave as an input, one at a time. A snapshot at step S1 (after the peel, before the first leave), and the flight on until 24 steps after the last leave (step S2). Then that
+    // snapshot back and a replay with the log's inputs alone: the same leaves at the same steps, and the same state and summaries, bit for bit
+    const N = 3, PEEL = 30, GR = F.LEAVE.grace, GAP = F.LEAVE.gap, S1 = PEEL + Math.min(80, GR - 10), CAP = PEEL + 900, St = G.St, n = St.n, nS = St.nS, dev = G.gpu.dev, PP = F.cpuStep.PP, limit = Math.max(60000, 3 * CAP * stepMs), picks = []; // CAP: the flight's last step at the most. The flight ends 24 steps after the last square's leave
+    for (let s = 0; s < St.nQ && picks.length < N; s += 7) if (St.sq[s * 8 + 7] !== F.frame.NONE && St.side[s * 3 + 2] > 0.9) picks.push(s);
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; G.snapEvery = false;
+    F.inputs.clear(G.I); G.I.live = true; G.K[1] = 3; F.inputs.insert(G.I, 1, 2, 0, 0, 0); F.inputs.seek(G.I, 1); // the cruise's touch at step 1. The log stays live: the leaves come from the page
+    G.Sp.hold = 1e9; // build 156: the spider builds nothing in this flight, so each square flies until it leaves (in play she mends a square when she gets there: Tony's C at build 155)
+    const A1 = new Float32Array((CAP - S1) * L.sum), A2 = new Float32Array((CAP - S1) * L.sum); let into = A1, snapS1 = null;
+    G.onAnswer = (s) => { if (s > S1 && s <= CAP) { const o = F.ring.at(G.ring, s); into.set(G.ring.f.subarray(o, o + L.sum), (s - S1 - 1) * L.sum); } };
+    G.onSnap = (S) => { if (S.head[2] === S1 && !snapS1) snapS1 = S.buf.slice(0); };
+    const w0 = performance.now(); G.stopAt = PEEL; G.run = true;
+    while (G.C.k < PEEL && performance.now() - w0 < limit) await sleep(20);
+    G.run = false; await M.idle();
+    for (const s of picks) dev.queue.writeBuffer(G.E.buf.mrk, (nS + s) * 4, new Uint32Array([15])); // by hand, between two steps: every edge of these squares peeled
+    G.snapAt = S1; G.stopAt = CAP; G.run = true;
+    while (G.C.k < G.stopAt && performance.now() - w0 < limit) {
+      await sleep(50);
+      if (G.stopAt === CAP) { let c = 0, last = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 6) { c++; last = G.I.step[i]; } if (c >= N) G.stopAt = Math.min(CAP, Math.max(G.C.k, last) + 24); } // every square's leave is in the log: 24 steps more, so that the step acts and a drawn frame answers
+    }
+    G.run = false; await M.idle();
+    const S2 = G.C.k, runMs = performance.now() - w0, X = await M.readState(), pap = new Float32Array(X.slice(0), F.engine.stateAt(G.E, 'pap'), St.nQ * PP), kinds = picks.map((s) => pap[s * PP + 3]), sent = [];
+    for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 6) sent.push({ step: G.I.step[i], sq: G.I.v[i * 4 + 1] - n });
+    let apart = Infinity; for (let i = 1; i < sent.length; i++) apart = Math.min(apart, sent[i].step - sent[i - 1].step);
+    const left = kinds.filter((K) => K === 11).length, W = (ok) => (ok ? '' : ' (WRONG)'); // build 151: each clause says by itself if it is wrong (build 150 put one mark at the line's fourth clause for all of them)
+    const okLeft = left === N, okSent = sent.length === N && sent.every((e) => picks.indexOf(e.sq) >= 0) && new Set(sent.map((e) => e.sq)).size === N, okGap = N < 2 || apart >= GAP, okFirst = sent.every((e) => e.step > S1 && e.step >= PEEL + GR), okView = G.V.loose === 0, okRun = okLeft && okSent && okGap && okFirst && okView;
+    let line = 'the leave off the screen in the game (builds 150 and 151): a cruise, and after step ' + PEEL + ' every edge of ' + N + ' squares peeled by hand (squares ' + picks.join(', ') + '), to step ' + S2 + ' in ' + (runMs / 1000).toFixed(1) + ' s (' + CAP + ' at the most) | ' + left + ' of them left the step (their kinds at the end: ' + kinds.join(', ') + '; 11: it left)' + W(okLeft) + ' | the page sent ' + sent.length + ' leaves as inputs: ' + (sent.map((e) => 'square ' + e.sq + ' at step ' + e.step).join(', ') || 'none') + W(okSent) + (sent.length > 1 ? ', ' + apart + ' steps apart in the log at the least (' + GAP + ' at the least may)' + W(okGap) : '') + ', the first ' + (sent.length ? sent[0].step - PEEL : '?') + ' steps after the peel (the grace is ' + GR + ')' + W(okFirst) + ' | the draw\'s last answer: ' + G.V.loose + ' loose squares' + W(okView);
+    let same = false;
+    if (!snapS1) line += ' | no snapshot at step ' + S1 + ' (WRONG)';
+    else {
+      into = A2; M.restoreFrom(snapS1); G.C.paused = false; G.I.live = false; G.stopAt = S2; // the log's own inputs alone, to the same last step
+      const tp = performance.now(); while (G.C.k < S2) { G.fn[F.FN.now] = performance.now(); M.submit(false, F.TIME.kmax, false); await M.idle(); }
+      const Y = await M.readState(), cs = cmp(X, Y), ca = cmp(A1.buffer, A2.buffer), pap2 = new Float32Array(Y.slice(0), F.engine.stateAt(G.E, 'pap'), St.nQ * PP), left2 = picks.filter((s) => pap2[s * PP + 3] === 11).length;
+      same = cs.n === 0 && ca.n === 0 && left2 === N;
+      line += ' | a replay from the snapshot at step ' + S1 + ' to step ' + S2 + ' in ' + ((performance.now() - tp) / 1000).toFixed(1) + ' s, with the log\'s inputs alone: ' + left2 + ' of them left | the state at ' + S2 + ': ' + (cs.n === 0 ? 'identical' : cs.n + ' words differ') + ' | ' + (S2 - S1) + ' summaries: ' + (ca.n === 0 ? 'identical' : ca.n + ' words differ') + (same ? '' : ' (WRONG)');
+    }
+    G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity; G.snapAt = -1; G.I.live = true; G.Sp.hold = 0;
+    return { ok: okRun && same, line: line };
+  }
+  async function partFlight(G, M, stepMs, lab) { // build 153: a cut part's leave in the game's own loop, by the picture (spec 5.4; build 152 put the leave into the log by hand). A cruise, cut through the middle at
+    // step CUT by the input log. The log stays live, and the page itself sends each part's leave once the part did not show for the grace. At step STOP the flight stands still, and the draw's own kernels
+    // (visJ, visP) answer by hand for the part with the most joints, for the plane and for a joint that is no piece's least, against the CPU's rule from the same places and the same view. A snapshot
+    // at S1, before any leave. The flight goes on until the lattice without the part acted and RUN steps more (S2; CAP at the most). Then that snapshot back and a replay with the log's inputs
+    // alone: the same state and summaries, bit for bit. Then the Home button: no joint is gone. lab, a lab's own numbers for a short run on the software GPU (tools/page_loose.js): CUT, STOP, S1, T0, RUN, CAP, GROW.
+    // Builds 154 and 155: the join. The test's hold keeps the page's joins back until step S2, so the three speeds stay those of build 153. From S2 on the page sends them, one part at a time,
+    // and the part grows again: the flight goes on until 24 steps after the sixth part (S3; GROW steps after S2 at the most), and the replay and the Home button follow there
+    const o = lab || {}, CUT = o.CUT || 60, STOP = o.STOP || 130, S1 = o.S1 || 140, T0 = o.T0 || 150, RUN = o.RUN || 100, CAP = o.CAP || 900, GROW = o.GROW || 600, TOP = CAP + GROW, GR = F.LEAVE.grace, GAP = F.LEAVE.gap, xs = G.T.xs, k0 = xs.findIndex((v) => Math.abs(v) < 5e-7), x0 = 0.5 * (xs[k0] + xs[k0 + 1]);
+    const St = G.St, n = St.n, nS = St.nS, PP = F.cpuStep.PP, H = 3 * n, Gq = H + 16 + Math.ceil(n / 64) + n, dev = G.gpu.dev, U = GPUBufferUsage, limit = Math.max(120000, 4 * TOP * stepMs), W = (ok) => (ok ? '' : ' (WRONG)');
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; G.snapEvery = false; G.Sp.hold = 1e9; // no part of the spider's yet
+    F.inputs.clear(G.I); G.I.live = true; G.K[1] = 3; F.inputs.insert(G.I, 1, 2, 0, 0, 0); F.inputs.insert(G.I, CUT, 5, x0, 0, 0); F.inputs.seek(G.I, 1); // the cruise's touch at step 1, the cut at CUT. The log stays live: the leaves come from the page
+    const A1 = new Float32Array((TOP - S1) * L.sum), A2 = new Float32Array((TOP - S1) * L.sum), tm = new Float64Array(TOP + 2); let into = A1, snapS1 = null;
+    G.onAnswer = (s) => { if (into === A1 && s <= TOP) tm[s] = performance.now(); if (s > S1 && s <= TOP) { const q = F.ring.at(G.ring, s); into.set(G.ring.f.subarray(q, q + L.sum), (s - S1 - 1) * L.sum); } };
+    G.onSnap = (S) => { if (S.head[2] === S1 && !snapS1) snapS1 = S.buf.slice(0); };
+    const w0 = performance.now(), la0 = G.La.logN; G.stopAt = STOP; G.run = true;
+    while (G.C.k < STOP && performance.now() - w0 < limit) await sleep(20);
+    G.run = false; await M.idle();
+    const Sx = G.Sx, cnt = new Map(); for (let i = 0; i < n; i++) if (!Sx.on[i]) cnt.set(Sx.lab[i], (cnt.get(Sx.lab[i]) || 0) + 1);
+    let r = -1, big = 0; for (const [l, c] of cnt) if (c > big) { big = c; r = l; } // the part: the piece with the most joints that is not the plane, by the CPU's read
+    const gen0 = Sx.gen, pieces0 = Sx.count, jobs0 = G.J.jobs, key0 = F.lvjob.links(St, Sx.mrk), lab0 = Sx.lab.slice(), gon0 = Sx.gone.slice(), kk = { shown: 0, diff: 0, near: 0, part: '', ok: false };
+    if (r >= 0) { // the draw's kernels by hand, with the page's own renderer and the view of its newest frame, the joints at their newest places (the blend at 1)
+      const R = G.R, cd = R.camData; cd[16] = 1; dev.queue.writeBuffer(R.cam, 0, cd);
+      const pass = async (piece) => { const enc = dev.createCommandEncoder(), bj = dev.createBuffer({ size: n * 4, usage: U.MAP_READ | U.COPY_DST }), bo = dev.createBuffer({ size: 32, usage: U.MAP_READ | U.COPY_DST }); F.render.shows(R, enc, G.C.k, undefined, piece); enc.copyBufferToBuffer(R.visj, 0, bj, 0, n * 4); enc.copyBufferToBuffer(R.vout, 0, bo, 0, 32); dev.queue.submit([enc.finish()]);
+        await bj.mapAsync(GPUMapMode.READ); await bo.mapAsync(GPUMapMode.READ); const v = new Uint32Array(bj.getMappedRange().slice(0)), q = new Uint32Array(bo.getMappedRange().slice(0)); bj.destroy(); bo.destroy(); return { v: v, o: q }; };
+      const X0 = await M.readState(), pos = new Float32Array(X0.slice(0), F.engine.stateAt(G.E, 'pos'), n * 8), pc = new Uint32Array(X0.slice(0), F.engine.stateAt(G.E, 'pcs'), G.E.pcsBytes / 4), main = pc[H], k = G.C.k;
+      const p1 = await pass(r + 1), p2 = await pass(main + 1); let inner = -1; for (let i = 0; i < n && inner < 0; i++) if (pc[i] !== i) inner = i; // a joint that is no piece's least joint
+      const p3 = await pass(inner + 1), p4 = await pass(0); let newest = 0, joints = 0;
+      for (let i = 0; i < n; i++) { // the CPU's rule: the joint's place (its high part, as the draw reads it) in the view's volume. near: where f32 may round either way. Build 197: each clip number's f32
+        // rounding in the draw (the blend's ulp of the place, and the four terms of the matrix's row: 3 ulps of their magnitudes, u[t]). Up to build 196 the band was 1e-4 of w, and 3000 m up
+        // an f32 place holds only about 0.2 mm: build 196's phone run put 3 joints past that band
+        const x = pos[i * 8], y = pos[i * 8 + 1], z = pos[i * 8 + 2], c = [0, 1, 2, 3].map((t) => cd[t] * x + cd[4 + t] * y + cd[8 + t] * z + cd[12 + t]), w = c[3], ins = w > 0 && Math.abs(c[0]) <= w && Math.abs(c[1]) <= w && c[2] >= 0 && c[2] <= w;
+        const u = [0, 1, 2, 3].map((t) => 3 * Math.pow(2, -23) * (Math.abs(cd[t] * x) + Math.abs(cd[4 + t] * y) + Math.abs(cd[8 + t] * z) + Math.abs(cd[12 + t])));
+        const near = Math.abs(w) <= u[3] || Math.abs(Math.abs(c[0]) - w) <= u[0] + u[3] || Math.abs(Math.abs(c[1]) - w) <= u[1] + u[3] || Math.abs(c[2]) <= u[2] || Math.abs(c[2] - w) <= u[2] + u[3], shown = p1.v[i] === k;
+        if (shown) kk.shown++; if (near) kk.near++; else if (shown !== ins) kk.diff++;
+        if (pc[i] === r) { joints++; if (p1.v[i] > newest) newest = p1.v[i]; }
+      }
+      const want = k >= newest && k - newest >= GR ? r + 1 : 0, okPart = p1.o[4] === want && p1.o[5] === newest && p1.o[6] === joints && p1.o[7] === r + 1 && joints === big;
+      const okNo = p2.o[4] === 0 && p2.o[6] === 0 && p2.o[7] === main + 1 && p3.o[4] === 0 && p3.o[6] === 0 && p4.o[4] === 0 && p4.o[5] === 0 && p4.o[6] === 0 && p4.o[7] === 0; // the plane, a joint that is no least joint, and no piece: none may leave
+      kk.part = 'its ' + p1.o[6] + ' joints showed last at step ' + p1.o[5] + ' (the CPU\'s count from the same table: ' + joints + ' and ' + newest + ')' + W(okPart) + ', and the plane, a joint that is no piece\'s least joint and no piece give no leave: ' + (okNo ? 'yes' : 'NO (WRONG)');
+      kk.ok = okPart && okNo && kk.diff === 0 && kk.near < 0.05 * n;
+    }
+    const sent = [], seenAt = new Map(); let S2 = CAP, act = null; // the leaves in the log, each part's last shown step as its answer said, and the lattice's act after the part's leave
+    const leaves = () => { sent.length = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 6) sent.push({ step: G.I.step[i], num: G.I.v[i * 4 + 1] }); };
+    G.snapAt = S1; G.stopAt = CAP; G.run = true;
+    while (G.C.k < G.stopAt && performance.now() - w0 < limit) {
+      await sleep(40); leaves();
+      if (G.V.parts > seenAt.size && G.V.part >= 0 && !seenAt.has(G.V.part)) seenAt.set(G.V.part, G.V.seen); // the answer that sent the newest part's leave
+      const mine = sent.find((e) => e.num === r);
+      if (mine && !act) { act = F.lvjob.since(G.La, la0).find((e) => !e.design && e.read >= mine.step) || null; if (act) { S2 = Math.min(CAP, Math.max(G.C.k, act.at + 10 + RUN)); G.stopAt = S2; } } // the lattice of a read after the part's leave acted: RUN steps more
+    }
+    G.run = false; await M.idle(); leaves(); S2 = G.C.k;
+    const runMs = performance.now() - w0, X = await M.readState(), view = (name, words) => new Uint32Array(X.slice(0), F.engine.stateAt(G.E, name), words), pcs = view('pcs', G.E.pcsBytes / 4), mrk = view('mrk', G.E.m), pap = new Float32Array(X.slice(0), F.engine.stateAt(G.E, 'pap'), St.nQ * PP);
+    const parts = sent.filter((e) => e.num < n), labs = new Set(parts.map((e) => e.num)), mine = parts.find((e) => e.num === r) || null, first = parts.length ? parts[0].step : 0; let apart = Infinity; for (let i = 1; i < sent.length; i++) apart = Math.min(apart, sent[i].step - sent[i - 1].step);
+    let gone = 0, goneOff = 0, wantGone = 0, marked = 0, want = 0, k11 = 0, sq = 0, seen = 0; for (let i = 0; i < n; i++) { if (labs.has(pcs[i])) wantGone++; if (pcs[Gq + i]) { gone++; if (!labs.has(pcs[i])) goneOff++; } if (Sx.gone[i]) seen++; }
+    for (let k = 0; k < nS; k++) { if (mrk[k] & 64) marked++; if (labs.has(pcs[St.lnk[k * 4]]) || labs.has(pcs[St.lnk[k * 4 + 1]])) want++; }
+    const looseLeft = new Set(sent.filter((e) => e.num >= n).map((e) => e.num - n)); // build 192: the loose squares whose leave the page sent (build 191: overspeed's zip lets squares fly)
+    for (let s = 0; s < St.nQ; s++) { if (pap[s * PP + 3] === 11) k11++; if (F.cpuStep.paperLeft(St, mrk, s) || looseLeft.has(s)) sq++; } // sq: the squares that the parts hold by each of their glued edges, and the loose squares that left
+    const gb = dev.createBuffer({ size: G.E.agrBytes, usage: U.MAP_READ | U.COPY_DST }), ge = dev.createCommandEncoder(); ge.copyBufferToBuffer(G.E.buf.agr, 0, gb, 0, G.E.agrBytes); dev.queue.submit([ge.finish()]);
+    await gb.mapAsync(GPUMapMode.READ); const gagr = new Uint32Array(gb.getMappedRange().slice(0)); gb.destroy();
+    const lv = G.La.act.val, agrSame = lv.agr.every((v, i) => gagr[i] === v), N = G.Air.N, host = G.Air.L.host; let lost = 0; for (let k = 0; k < N; k++) if (lv.agr[k] !== F.air.NONE && pcs[Gq + host[k * 4]]) lost++; // lost: panels of a gone part that still have a group
+    const jobs = G.J.jobs - jobs0, key2 = F.lvjob.links(St, Sx.mrk); let keyD = 0; for (let i = 0; i < key2.length; i++) if (key2[i] !== key0[i]) keyD++; for (let i = 0; i < n; i++) { if (Sx.lab[i] !== lab0[i]) keyD++; if (Sx.gone[i] !== gon0[i]) keyD++; } // build 156: with the gone joints and the mark 64, which the levels read now: a part's leave asks for new levels // build 155: the levels' jobs made since step STOP, where the cut's own job was made already, and the places where the structure as the levels read it differs since then (the sticks' marks without 64, each tie's share, each joint's piece). A leave changes none of them, so no job may start while they are the same (build 154 counted the jobs that still ran at S2: here the job had ended, and on the phone it ran)
+    const rate = (a, b) => (a < b && tm[a] && tm[b] ? 1000 * (b - a) / (tm[b] - tm[a]) : 0), r1 = rate(T0, first - 5), r2 = act ? rate(act.at + 10, S2) : 0, r15 = mine && act ? rate(mine.step + 5, act.at - 2) : 0;
+    const okName = r >= 0 && big > 0 && gen0 >= 1, okSent = !!mine && parts.every((e) => e.step >= CUT + GR) && (sent.length < 2 || apart >= GAP), okGone = gone === wantGone && goneOff === 0 && gone >= big, okMark = marked === want && want > 0, okPap = k11 === sq, okRead = seen === gone && Sx.gen > gen0;
+    const okLat = !!act && act.at >= act.read + F.lvjob.DL && agrSame && lost === 0, okLev = jobs === 0 || keyD > 0, shown = mine && seenAt.has(r) ? seenAt.get(r) : -1;
+    let line = 'a part\'s leave in the game, by the picture, and its way back (builds 153 and 154): a cruise cut through the middle at step ' + CUT + ' (x = ' + x0.toFixed(4) + ' m) | at step ' + STOP + ' the CPU holds its read of generation ' + gen0 + ': ' + pieces0 + ' pieces, and the part with the most joints is label ' + r + ' with ' + big + ' joints' + W(okName)
+      + ' | the draw\'s kernels there, by hand: ' + kk.shown + ' of the ' + n + ' joints show in the frame\'s view, ' + kk.diff + ' differ from the CPU\'s rule (' + kk.near + ' lie on the view\'s side and may go either way)' + W(kk.diff === 0 && kk.near < 0.05 * n) + '; for the part, ' + (kk.part || 'no answer (WRONG)')
+      + ' | the page sent ' + parts.length + ' leaves of parts: ' + (parts.map((e) => 'label ' + e.num + ' at step ' + e.step).join(', ') || 'none') + (sent.length > parts.length ? ' (and ' + (sent.length - parts.length) + ' of loose squares)' : '') + (sent.length > 1 ? ', ' + apart + ' steps apart at the least (' + GAP + ' may)' : '') + (shown >= 0 ? '; the part showed last at step ' + shown + ', so its leave came ' + (mine.step - shown) + ' steps after that (the grace is ' + GR + ')' : '') + W(okSent)
+      + ' | at step ' + S2 + ' (' + (runMs / 1000).toFixed(1) + ' s; ' + CAP + ' at the most): ' + gone + ' joints gone (those of the parts that left: ' + wantGone + '; ' + goneOff + ' of another piece)' + W(okGone) + ', ' + marked + ' sticks with the mark (those with a joint of such a part: ' + want + ')' + W(okMark) + ', ' + k11 + ' squares of kind 11 (those that such a part holds by each glued edge, and the loose squares that left: ' + sq + ')' + W(okPap) + ', and the CPU\'s newest read (generation ' + Sx.gen + ') holds ' + seen + ' gone joints' + W(okRead)
+      + ' | the lattice without the part (' + (act ? act.sizes : 'none') + ') ' + (act ? 'acted at step ' + act.at + ', ' + (act.at - act.read) + ' steps after its read' + (act.slices ? ', its job ' + act.ms.toFixed(1) + ' ms of the CPU' : ', made before') + ', set in ' + act.setMs.toFixed(1) + ' ms' : 'did not act') + '; the GPU holds its groups: ' + (agrSame ? 'yes' : 'NO') + ', and ' + lost + ' panels of a gone part have a group' + W(okLat) + ' | the levels: ' + jobs + ' new jobs since step ' + STOP + ', and the structure as the levels read it differs in ' + keyD + ' places since then (build 156: a leave changes the gone joints, so new levels follow it; no job may start while it is the same)' + W(okLev)
+      + ' | the flight ran ' + r1.toFixed(1) + ' steps a second with the parts in the step, ' + r15.toFixed(1) + ' after the part\'s leave, and ' + r2.toFixed(1) + ' once the lattice let it go';
+    const NP = 6, pulses = [], built = []; let S3 = S2, okGrow = false; // builds 154 and 155: from S2 on the page may send the join's parts, one at a time, and the part grows again
+    { const pulsesNow = () => { pulses.length = 0; built.length = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 7) { pulses.push(G.I.step[i]); built.push(G.I.v[i * 4 + 1]); } }, CAP3 = Math.min(TOP, S2 + GROW);
+      G.Sp.hold = 0; G.stopAt = CAP3; G.run = true;
+      const backAt = () => { for (let i = 0; i < built.length; i++) { const q = built[i]; if (q < nS && (pcs[Gq + St.lnk[q * 4]] !== 0 || pcs[Gq + St.lnk[q * 4 + 1]] !== 0)) return pulses[i]; } return -1; }; // build 180: the step of the first part that brings a joint that was gone at S2
+      while (G.C.k < G.stopAt && performance.now() - w0 < limit) { await sleep(40); pulsesNow(); const b = backAt(); if (pulses.length >= NP && b >= 0 && G.stopAt === CAP3) G.stopAt = Math.min(CAP3, Math.max(G.C.k, pulses[NP - 1], b) + 24); } // 24 steps after part NP and after the first part that brings a lost joint back (build 180: the spider mends the cracked sticks first, so on the matchstick plane her first 6 parts brought none)
+      G.run = false; await M.idle(); pulsesNow(); S3 = G.C.k; }
+    const X3 = await M.readState(), pcs3 = new Uint32Array(X3.slice(0), F.engine.stateAt(G.E, 'pcs'), G.E.pcsBytes / 4), mrk3 = new Uint32Array(X3.slice(0), F.engine.stateAt(G.E, 'mrk'), G.E.m); let gone3 = 0, miss3 = 0, hid3 = 0, held3 = 0, cr3 = 0;
+    for (let i = 0; i < n; i++) if (pcs3[Gq + i]) gone3++;
+    for (let k = 0; k < nS; k++) { const a = pcs3[Gq + St.lnk[k * 4]] !== 0, b = pcs3[Gq + St.lnk[k * 4 + 1]] !== 0; if ((a || b) && (mrk3[k] & 64) === 0) miss3++; if (!a && !b && (mrk3[k] & 100) === 64) hid3++; if (a !== b && (mrk3[k] & 36) === 0) held3++; } // miss3: a stick with a gone joint shows; hid3: a stick of the step holds without a show; held3: a stick from the plane to a joint that is still gone must hold nothing
+    const MINJ = Math.round(F.PHYS.spider.patch * F.TIME.rate); // build 156: the spider's least time for a part, in steps
+    { const all = pulses.slice().sort((a, b) => a - b), here3 = (j) => pcs3[Gq + j] === 0 && pcs3[j] === pcs3[3 * n], kinds = []; let ap = Infinity, whole = 0, back = 0; for (let i = 1; i < all.length; i++) ap = Math.min(ap, all[i] - all[i - 1]);
+      for (let i = 0; i < built.length; i++) { const q = built[i], at = pulses[i]; // each part that the page sent before the stop is whole now: a stick with no mark between two joints of the plane, or a paper square with no mark
+        if (at > S3) continue;
+        if (q < nS) { const ok = mrk3[q] === 0 && here3(St.lnk[q * 4]) && here3(St.lnk[q * 4 + 1]); if (ok) whole++; else if ((mrk3[q] & 7) !== 0) cr3++; kinds.push('stick ' + q + (ok ? '' : ' (mark ' + mrk3[q] + ')')); }
+        else { const ok = mrk3[q] === 0; if (ok) whole++; kinds.push('square ' + (q - nS) + (ok ? '' : ' (mark ' + mrk3[q] + ')')); } }
+      let went = 0; back = 0; for (let i = 0; i < n; i++) { if (pcs[Gq + i] && !pcs3[Gq + i]) back++; if (!pcs[Gq + i] && pcs3[Gq + i]) went++; } // build 190: the joints that were gone at S2 and came back, and apart from them the joints that went since (build 189: a part that the spider takes off, or that leaves)
+      okGrow = pulses.length >= NP && pulses[0] >= S2 && whole + cr3 === kinds.length && whole >= 1 && back >= 1 && back <= kinds.length && miss3 === 0 && hid3 === 0 && held3 === 0 && ap >= MINJ; // build 156: the spider's pace (a part takes her walk and its fix time), and a mended stick may crack again under the half plane's load (cr3)
+      line += ' | the join (builds 154 to 156): from step ' + S2 + ' on the spider sent ' + pulses.length + ' parts, one at a time (steps ' + (pulses.join(', ') || 'none') + '; each ' + (ap === Infinity ? '?' : ap) + ' steps or more after the one before, ' + MINJ + ' at the least may): ' + (kinds.join(', ') || 'none') + '. At step ' + S3 + ' ' + whole + ' of them are whole on the plane (' + cr3 + ' cracked again), and ' + back + ' of the ' + gone + ' gone joints came with them, ' + went + ' more went (her takes, and the parts that left): ' + gone3 + ' gone; ' + miss3 + ' sticks with a gone joint show, ' + hid3 + ' sticks of the plane hold without a show, ' + held3 + ' sticks hold a gone joint to the plane; the flight ran ' + rate(pulses.length ? pulses[0] : S2, S3).toFixed(1) + ' steps a second meanwhile' + W(okGrow); }
+    let same = false, home = false;
+    if (!snapS1) line += ' | no snapshot at step ' + S1 + ' (WRONG)';
+    else {
+      into = A2; M.restoreFrom(snapS1); G.C.paused = false; G.I.live = false; G.stopAt = S3;
+      const tp = performance.now(); while (G.C.k < S3) { G.fn[F.FN.now] = performance.now(); M.submit(false, F.TIME.kmax, false); await M.idle(); }
+      const Y = await M.readState(), cs = cmp(X3, Y), ca = cmp(A1.buffer.slice(0, (S3 - S1) * L.sum * 4), A2.buffer.slice(0, (S3 - S1) * L.sum * 4)); same = cs.n === 0 && ca.n === 0;
+      line += ' | a replay from the snapshot at step ' + S1 + ' to step ' + S3 + ' in ' + ((performance.now() - tp) / 1000).toFixed(1) + ' s, with the log\'s inputs alone | the state at ' + S3 + ': ' + (cs.n === 0 ? 'identical' : cs.n + ' words differ') + ' | ' + (S3 - S1) + ' summaries: ' + (ca.n === 0 ? 'identical' : ca.n + ' words differ') + W(same);
+      F.inputs.insert(G.I, S3 + 1, 4, 0, 0, 0); G.stopAt = S3 + 3; while (G.C.k < S3 + 3) { G.fn[F.FN.now] = performance.now(); M.submit(false, F.TIME.kmax, false); await M.idle(); } // the Home button, and two steps at home
+      const Z = await M.readState(), pz = new Uint32Array(Z.slice(0), F.engine.stateAt(G.E, 'pcs'), G.E.pcsBytes / 4), mz = new Uint32Array(Z.slice(0), F.engine.stateAt(G.E, 'mrk'), G.E.m); let left = 0, marks = 0; for (let i = 0; i < n; i++) if (pz[Gq + i] || pz[i]) left++; for (let k = 0; k < G.E.m; k++) if (mz[k]) marks++;
+      home = left === 0 && marks === 0; line += ' | after the Home button: ' + left + ' joints gone or on another piece, ' + marks + ' marks' + W(home);
+    }
+    G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity; G.snapAt = -1; G.I.live = true;
+    G.Sp.hold = 0;
+    return { ok: okName && kk.ok && okSent && okGone && okMark && okPap && okRead && okLat && okLev && okGrow && same && home, line: line, r1: r1, r2: r2 };
+  }
+  async function runTest(opt) {
+    if (busy) return;
+    busy = true; runs++;
+    const M = F.main.internals, G = M.G, T = F.TIME, quick = !!(opt && opt.quick), t0 = performance.now(), lostBefore = G.lostCount, hid0 = G.hides, hidMs0 = G.hidMs; G.hidFirst = -1; // build 147: the report says how often the phone hid the page in this run
+    G.testing = true; G.C.real = 1; clearViews(G); // the page's own status line waits. Build 179: the test's flights at real time (proc/clock.js's real), but the flight at the game's pace
+    await M.plant(M.GAME); // build 179 (Tony, 2026-12-16: the big daddy is the outdated plane): the test's flights and its numbers are the game's own plane's, whole (regrow below); at the run's end the game's plane again, at home in its start plane. Builds 157 to 178 planted the big daddy
+    const S1 = 360, S2 = quick ? 600 : 1080, pulses = [[120, 0.2, 0, 0.6], [400, -0.3, 0.1, 0.5], [700, 0, -0.2, 0.6], [900, 0.25, 0.2, -0.4]];
+    const det = [], errs = [], sum = [], checks = { pace: false, cpu: false, contact: false, catch: false, physics: false, rest: false, repeat: false, finite: false, loss: false, storage: false };
+    let pass = true;
+    const fail = (s) => { pass = false; errs.push(s); }, warns = [], warn = (s) => { warns.push(s); }; // build 197: a warning shows in the report and fails nothing
+    const say = (s) => M.status('Accept test: ' + s);
+    document.getElementById('report').hidden = true; document.getElementById('copy').hidden = true; document.getElementById('dl').hidden = true; document.getElementById('hideReport').hidden = true; // (build 167: and the report's Hide button)
+    let model = '';
+    try { if (navigator.userAgentData) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); model = [h.model, h.platform, h.platformVersion].filter(Boolean).join(' '); } } catch (e) { model = ''; }
+    const where = 'page: ' + location.protocol + ' | accept run ' + runs + ' since the page opened | GPU resets on this page before this run: ' + lostBefore;
+    det.push('ua: ' + navigator.userAgent);
+    if (model) det.push('device: ' + model);
+    det.push('gpu: ' + G.gpu.name + ' | timestamps ' + yn(G.gpu.ts) + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(1) + ' Hz | the ' + G.plane + ', whole: ' + G.E.n + ' joints, ' + G.St.nS + ' sticks, ' + G.St.nT + ' paper ties | ' + G.E.everyStep + ' dispatches a step, a frame\'s steps in one compute pass | the levels made in ' + G.Lv.ms + ' ms: ' + G.Lv.sizes.join(' > '));
+
+    G.run = false; await M.idle(); // the checks below run alone on the GPU
+    await M.regrow(false); // build 156: the test's own flights fly the whole plane, as before the growth: home makes the whole design until the test ends
+    const cpus = [];
+    let TE = await made(G, G.St, G.Lv, null, G.Air); // a test engine of its own on the same device
+    const moment = async (when) => { say('the GPU step against the CPU step, ' + when + '...'); try { cpus.push(await cpuCheck(G, TE, det, when)); } catch (e) { fail('the check ' + when + ': ' + e.message); cpus.push({ ok: false, line: when + ': ' + e.message }); } };
+    await moment('at the start');
+    say('the contacts: GPU slots against the CPU step...');
+    let touch = { ok: false, line: 'contacts: not run' };
+    try { touch = await touchCheck(G, det); } catch (e) { fail('contacts: ' + e.message); touch.line = 'contacts: ' + e.message; }
+    if (!touch.ok && G.St.flap && G.St.flap.n) { // a lab's question, asked only when the contacts are wrong (build 134): the same slots with no spar marked as a flap. Builds 132 and 133 went wrong on the phone's GPU in slots with
+      // contacts, and only the flaps' parts had changed, so this run tells on which side of the flaps' marks a fault sits
+      try { const t2 = await touchCheck(G, [], noFlaps(G.St)); touch.line += ' | the same slots with no spar marked as a flap: ' + t2.line.replace('contacts: ', ''); } catch (e) { touch.line += ' | the same slots with no spar marked as a flap: ' + e.message; }
+    }
+    checks.contact = touch.ok;
+    if (!touch.ok) fail('the contacts on the GPU part ways with the CPU step: ' + touch.line);
+    say('the paper\'s peel on the GPU...');
+    let peelL = { ok: false, line: 'the paper: not run' };
+    try { peelL = await peelCheck(G, det); } catch (e) { fail('the paper: ' + e.message); peelL.line = 'the paper: ' + e.message; }
+    checks.peel = peelL.ok;
+    if (!peelL.ok) fail('the paper on the GPU parts ways with the CPU step: ' + peelL.line);
+    say('the slack sticks\' drawing on the GPU...');
+    let slackL = { ok: false, line: 'the slack sticks: not run' };
+    try { slackL = await slackCheck(G, det); } catch (e) { fail('the slack sticks: ' + e.message); slackL.line = 'the slack sticks: ' + e.message; }
+    checks.slack = slackL.ok;
+    if (!slackL.ok) fail('the slack sticks are drawn against the rule: ' + slackL.line);
+    say('the tack\'s end on the GPU...');
+    let sevL = { ok: false, line: 'the tack: not run' };
+    try { sevL = await severCheck(G, det); } catch (e) { fail('the tack: ' + e.message); sevL.line = 'the tack: ' + e.message; }
+    checks.sever = sevL.ok;
+    if (!sevL.ok) fail('the tack\'s end on the GPU parts ways with the CPU step: ' + sevL.line);
+    say('overspeed and the new dice on the GPU...');
+    let overL = { ok: false, line: 'overspeed: not run' };
+    try { overL = await overCheck(G, det); } catch (e) { fail('overspeed: ' + e.message); overL.line = 'overspeed: ' + e.message; }
+    checks.over = overL.ok;
+    if (!overL.ok) fail('overspeed or the new dice on the GPU part ways with the CPU step: ' + overL.line);
+    say('the catch on the GPU...');
+    let catchL = { ok: false, line: 'the catch: not run' };
+    try { catchL = await catchCheck(G, det); } catch (e) { fail('the catch: ' + e.message); catchL.line = 'the catch: ' + e.message; }
+    checks.catch = catchL.ok;
+    if (!catchL.ok) fail('the catch on the GPU parts ways with the CPU step: ' + catchL.line);
+    say('the air on the GPU...');
+    let airL = { ok: false, line: 'the air: not run' };
+    try { airL = await airCheck(G, det); } catch (e) { fail('the air: ' + e.message); airL.line = 'the air: ' + e.message; }
+    checks.air = airL.ok;
+    if (!airL.ok) fail('the air on the GPU parts ways with the CPU\'s: ' + airL.line);
+    say('the pieces on the GPU...');
+    let pieL = { ok: false, line: 'the pieces: not run' };
+    try { pieL = await pieceCheck(G, det); } catch (e) { fail('the pieces: ' + e.message); pieL.line = 'the pieces: ' + e.message; }
+    checks.pieces = pieL.ok;
+    if (!pieL.ok) fail('the pieces on the GPU part ways with the CPU\'s: ' + pieL.line);
+    say('the growth: the start plane on the GPU against the CPU step...');
+    let groL = { ok: false, line: 'the growth: not run' }; // build 156
+    try { groL = await growCheck(G, []); } catch (e) { groL = { ok: false, line: 'the growth: ' + e.message }; }
+    checks.grow = groL.ok; if (!groL.ok) fail('the growth: the start plane on the GPU parts ways with the CPU step\'s');
+    say('the ring, the spin and the kick on the GPU...');
+    let phys = { ok: false, line: 'physics: not run' };
+    try { phys = await physics(G, TE, det); } catch (e) { fail('physics: ' + e.message); phys.line = 'physics: ' + e.message; }
+    checks.physics = phys.ok;
+    if (!phys.ok) fail('the physics on the GPU: ' + phys.line);
+    say('the plane at rest at home...');
+    let still = { ok: false, line: 'rest: not run' };
+    try { still = await rest(G, M, det); } catch (e) { fail('rest: ' + e.message); still.line = 'rest: ' + e.message; }
+    checks.rest = still.ok;
+    if (!still.ok) fail('the plane at home moves: ' + still.line);
+    else if (still.still === false) warn('rest: the middle drifted past 2 um or 2 um/s at home (the f32 solve\'s rounding): ' + still.line); // build 199: Tony's call A
+    say('the step\'s GPU time, part by part...');
+    let prof = { line: 'profile: not run', step: 0 };
+    try { prof = await profile(G, TE, det); } catch (e) { prof = { line: 'profile: ' + e.message, step: 0 }; det.push(prof.line); }
+    say('a slot with contacts, part by part...');
+    let profG = { line: 'profile on the ground: not run', step: 0 };
+    try { profG = await groundProfile(G, det); } catch (e) { profG = { line: 'profile on the ground: ' + e.message, step: 0 }; det.push(profG.line); }
+
+    say('a cruise at the game\'s pace, ' + Math.round(S2 / 72) + ' s, down the valley...');
+    G.run = false; await M.idle();
+    const skyGlide = G.Wn.glide; G.Wn.glide = G.Wn.valleyGlide || skyGlide; // build 199: the pace's cruise flies the game's own flight, down the valley (its terrain and the bird camera's window in the GPU's time), and its replay too
+    G.snapEvery = false;
+    G.C.real = 0; // build 179: this flight measures the game's own pace, so it runs the game's clock
+    G.Q.N = G.Q.Nmax; G.Q.late.fill(0); G.Q.lateN = 0; G.Q.calm = performance.now(); // build 157: the pacer starts this flight at its slow rate. Up to build 156 the page flew the big daddy before each run, and the pacer had found that rate by itself (N 2 at the start in each report). Now the game's plane is the one prop, whose rate may be faster, and the big daddy's first frames would come late. The way back to a faster rate is the pacer's own
+    M.restoreFrom(G.snap0); G.C.paused = false;
+    F.inputs.clear(G.I); G.I.live = false;
+    G.K[1] = 3; F.inputs.insert(G.I, 1, 2, 0, 0, 0); // build 194 (Tony, 2026-12-18: "Fly the cruise"): a cruise, the game's own flight with the air, from the cruise's touch at step 1. Up to build 193 the plane waited at home in
+    // front of the tree's fork, where the pacer's contact guess (the plane's reach about its balance point) met the ground and the tree, and every refresh sent one slot at the most
+    for (const p of pulses) if (p[0] <= S2) F.inputs.insert(G.I, p[0], 1, p[1], p[2], p[3]);
+    F.inputs.seek(G.I, 1);
+    const A1 = new Float32Array((S2 - S1) * L.sum), A2 = new Float32Array((S2 - S1) * L.sum);
+    let into = A1, bad = 0, seen = 0, firstBad = -1, snapS1 = null;
+    G.onAnswer = (s) => { const o = F.ring.at(G.ring, s); if (G.ring.f[o + 7] > 0) { bad++; if (firstBad < 0) firstBad = s; } seen++; if (s > S1 && s <= S2) into.set(G.ring.f.subarray(o, o + L.sum), (s - S1 - 1) * L.sum); };
+    G.onSnap = (S) => { if (S.head[2] === S1 && !snapS1) snapS1 = S.buf.slice(0); };
+    G.snapAt = S1; G.stopAt = S2; G.badStamps = 0; G.nonFinite = 0;
+    const q0 = { drawn: G.Q.drawn, late: G.Q.lateDrawn, skipped: G.Q.skipped, N: G.Q.N }, c0 = { ideal: G.C.ideal, target: G.C.target };
+    F.perf.record(G.P, Math.ceil((S2 / 72 + 10) * 130));
+    const tr0 = performance.now(), limit = 3 * Math.max(S2 / 72 * 1000, S2 * prof.step) + 60000; // three times the flight's time at the game's pace, or at the profile's step time when the GPU is slower (a software GPU)
+    G.followLog = true; G.run = true; // build 199: the ground mesh follows the plane, its moves into the log
+    while (G.C.k < S2) { await sleep(50); if (performance.now() - tr0 > limit) { fail('the flight did not reach step ' + S2 + ' in ' + (limit / 1000).toFixed(0) + ' s'); break; } }
+    G.followLog = false; let moves = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 11) moves++; // the mesh's moves in the log
+    const runMs = performance.now() - tr0;
+    const topPip = F.clock.top(G.C); G.run = false; await M.idle(); G.C.real = 1; // build 194: the top pip as the flight ran it (with real at 1 the clock's top is 1, and builds 179 to 193 printed that)
+    const rec = G.P.rec; G.P.rec = null;
+    const frames = rec.k, skip = Math.min(10, frames), iv = [], cpu = [];
+    let steps = 0;
+    for (let i = skip; i < frames; i++) { iv.push(rec.rows[i * 8 + 1]); cpu.push(rec.rows[i * 8 + 2]); steps += rec.rows[i * 8 + 3]; }
+    const late = G.Q.lateDrawn - q0.late, waits = G.Q.skipped - q0.skipped, rate = (G.C.target - c0.target) / Math.max(1e-9, G.C.ideal - c0.ideal);
+    const mo = new Float64Array(1); F.perf.mean(G.P.gpu, G.P.gn, mo, 0); const gpuMean = mo[0], ansMed = q(G.P.ansF.subarray(0, G.P.an), 0.5), ansMax = q(G.P.ansF.subarray(0, G.P.an), 1), ansMs = q(G.P.ansMs.subarray(0, G.P.an), 0.5);
+    const fps = 1000 / Math.max(1e-6, q(iv, 0.5)), pm = new Float64Array(4); F.perf.mid(G.P, G.P.gs, G.P.sn, pm, 0); F.perf.mid(G.P, G.P.dr, G.P.dn, pm, 1); F.perf.mid(G.P, G.P.vs, G.P.vn, pm, 2); F.perf.mid(G.P, G.P.wp, G.P.wn, pm, 3); // pm[3] (build 198): the bird camera's window's pass. // the GPU's usual ms a step, as the pacer reads it, and the draw's own pass in it (build 132)
+    det.push('pace: a cruise (build 194), ' + frames + ' frames in ' + (runMs / 1000).toFixed(1) + ' s, ' + S2 + ' steps (' + (S2 / runMs * 1000).toFixed(1) + ' a s, the target is ' + (T.rate * topPip).toFixed(0) + ' at the top pip\'s ' + (topPip * 100).toFixed(0) + '%) | frame median ' + q(iv, 0.5).toFixed(2) + ' ms, max ' + q(iv, 1).toFixed(1) + ' ms | late ' + late + ', GPU waits ' + waits + ' | CPU median ' + q(cpu, 0.5).toFixed(2) + ' ms, p95 ' + q(cpu, 0.95).toFixed(2) + ' ms, max ' + q(cpu, 1).toFixed(2) + ' ms | ' + (steps / Math.max(1, frames - skip)).toFixed(2) + ' steps a frame | GPU ' + (G.P.gn ? gpuMean.toFixed(2) + ' ms a frame' : 'no timestamps') + ' | answers median ' + ansMed + ' frames (' + ansMs.toFixed(1) + ' ms), max ' + ansMax + ' | game time ' + (rate * 100).toFixed(1) + '% of the target, ' + G.C.slips + ' slips' +
+      ' | the pacer: N ' + q0.N + ' at the start, ' + G.Q.N + ' at the end' + (G.P.sn ? ', the GPU\'s usual time a step ' + pm[0].toFixed(2) + ' ms, ' + (100 * pm[0] * T.rate * topPip / 1000).toFixed(0) + '% of real time at the top pip\'s ' + (T.rate * topPip).toFixed(0) + ' steps a second (the way back to a faster rate needs under ' + Math.round(100 * F.PACE.headroom) + '%)' : '') + (G.P.dn ? ' | the draw\'s own pass ' + pm[1].toFixed(2) + ' ms a frame' + (G.P.vn ? ', and the pass after it that says what shows ' + pm[2].toFixed(2) + ' ms (build 150)' : '') + ', in the usual time a step with its frame\'s steps' : '') + (G.P.wn ? ' | the bird camera\'s window\'s pass ' + pm[3].toFixed(2) + ' ms a frame (build 198), so the GPU takes ' + (gpuMean - pm[3]).toFixed(2) + ' ms a frame without it' : ' | the bird camera\'s window: no pass timed'));
+    const paceOk = late <= Math.max(2, 0.01 * frames) && waits <= Math.max(2, 0.01 * frames); // build 197 (Tony, 2026-12-18, 07:45: "The game feels smooth. Switch our fail to a warn on the gpu time"):
+    // late frames and GPU waits fail, and game time under 98% of the target warns
+    if (!paceOk) fail('pace: ' + late + ' late frames and ' + waits + ' GPU waits in ' + frames + ' frames, game time ' + (rate * 100).toFixed(1) + '% of the target');
+    if (!(rate >= 0.98)) warn('pace: game time ' + (rate * 100).toFixed(1) + '% of the target (the GPU\'s time a step)');
+    checks.pace = paceOk;
+    const X = await M.readState();
+
+    say('back to step ' + S1 + ' from its snapshot, then a replay...');
+    let replayLine = 'replay: no snapshot at step ' + S1;
+    if (!snapS1) fail('no snapshot at step ' + S1);
+    else {
+      into = A2;
+      M.restoreFrom(snapS1); G.C.paused = false;
+      const tp = performance.now(); await watch(G, G.E, G.R); // build 179: the replay on the screen
+      try { while (G.C.k < S2) { G.fn[F.FN.now] = performance.now(); M.submit(false, T.kmax, false); await M.idle(); } } finally { unwatch(G, G.E); }
+      const replayMs = performance.now() - tp, Y = await M.readState(), cs = cmp(X, Y), ca = cmp(A1.buffer, A2.buffer);
+      replayLine = 'replay: from the snapshot at step ' + S1 + ' to step ' + S2 + ' in ' + (replayMs / 1000).toFixed(1) + ' s, ' + T.kmax + ' steps a submit, the ground mesh moved ' + moves + ' times in the flight (build 199) | state at ' + S2 + ' (places, velocities, the step before, turns): ' + (cs.n === 0 ? 'identical' : cs.n + ' words differ, the first at word ' + cs.first) + ' | ' + (S2 - S1) + ' summaries: ' + (ca.n === 0 ? 'identical' : ca.n + ' words differ, the first in step ' + (S1 + 1 + Math.floor(ca.first / L.sum)) + ', word ' + (ca.first % L.sum));
+      checks.repeat = cs.n === 0 && ca.n === 0;
+      if (!checks.repeat) fail('the replay from the snapshot does not match the first run');
+    }
+    det.push(replayLine);
+    G.Wn.glide = skyGlide; // build 199: the accept test's other cruises keep the sky's start
+    det.push('finite: ' + seen + ' summaries, ' + bad + ' with joints that are not finite' + (bad ? ', the first at step ' + firstBad : '') + ' | step stamps wrong: ' + G.badStamps);
+    await moment('after the flight');
+    checks.finite = bad === 0 && G.badStamps === 0 && seen > 0;
+    if (!checks.finite) fail('a summary showed joints that are not finite, or a wrong step');
+    G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity;
+
+    say('a GPU device loss...');
+    const before = (await M.snapNow()).buf.slice(0);
+    let lossLine = 'device loss: ';
+    freed(G, TE);
+    try {
+      G.expectLoss = true;
+      const tl = performance.now();
+      G.gpu.dev.destroy();
+      await M.recover('a test');
+      const lossMs = performance.now() - tl;
+      G.run = false; await M.idle();
+      const Z = await M.readState(), cz = cmp(F.snapshot.gpuPart(before).slice(0).buffer, Z);
+      lossLine += 'a new adapter, device, buffers and pipelines, and the flight back at step ' + G.C.k + ' in ' + lossMs.toFixed(0) + ' ms | the state against its snapshot: ' + (cz.n === 0 ? 'identical' : cz.n + ' words differ');
+      checks.loss = cz.n === 0;
+      if (!checks.loss) fail('after the device loss, the state does not match its snapshot');
+    } catch (e) { fail('device loss: ' + e.message); lossLine += 'failed: ' + e.message; }
+    G.expectLoss = false;
+    det.push(lossLine);
+    TE = await made(G, G.St, G.Lv, null, G.Air);
+    await moment('after the reset');
+    freed(G, TE);
+    checks.cpu = cpus.length === 3 && cpus.every((x) => x.ok);
+    if (!checks.cpu) fail('the GPU step and the CPU step part ways, or the GPU differs from its own run');
+
+    say('storage...');
+    let stLine = 'storage: localStorage no (' + (F.store.error() || 'it takes no write here') + ')';
+    if (F.store.ready()) {
+      const tw0 = performance.now(), ok = await F.store.put('flight', before), wMs = performance.now() - tw0, back = await F.store.get('flight'), eq = !!back && cmp(back, before).n === 0, w = F.store.last();
+      stLine = 'storage: localStorage | the flight at step ' + new Uint32Array(before, 0, 4)[2] + ', ' + (before.byteLength / 1024).toFixed(0) + ' KB in ' + w.chunks + ' chunks, one a frame, over ' + wMs.toFixed(0) + ' ms: ' + yn(ok) + (ok ? '' : ' (' + F.store.error() + ')') + ' | read back equal: ' + yn(eq) + ' | the longest chunk took ' + w.longest.toFixed(1) + ' ms, all chunks ' + w.total.toFixed(0) + ' ms';
+      checks.storage = ok && eq;
+      if (!checks.storage) fail('the save did not come back from storage unchanged');
+    } else fail('no storage for the save');
+    det.push(stLine);
+
+    let throwLines = ['throws: skipped in the quick run'];
+    if (!quick) { say('the three throws at the tree, the glide, the flown glide and the splat, in turn...'); try { throwLines = await throws(G, M, det, Math.max(prof.step, profG.step)); checks.stands = !!throwLines.stands; if (!checks.stands) fail('the plane as it stands on the CPU (the page loop\'s reads) differs from the GPU\'s pieces after a throw or a glide'); checks.paper = throwLines.paper !== false; if (!checks.paper) fail('the paper after a throw: a flap or a loose square holds a number that is no kind or not finite'); if (G.Wn.glide) { checks.flown = !!throwLines.flown; if (!checks.flown) fail('the flown glide: its flaps missed the pull, or it broke, or it did not stop'); } } catch (e) { throwLines = ['throws: ' + e.message]; fail('throws: ' + e.message); } }
+    let vaL = { ok: false, line: 'the valley: skipped in the quick run' }; // build 199: the game's plane down the valley into its ground
+    if (!quick) { say('the game\'s plane down the valley into its ground, live...'); try { vaL = await valleyFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { vaL = { ok: false, line: 'the valley: ' + e.message }; } checks.valley = vaL.ok; if (!vaL.ok) fail('the valley: ' + vaL.line); }
+    let swL = { ok: false, line: 'the super wind: skipped in the quick run' }; // build 200: the super wind's button, by the log, in a cruise of the game
+    if (!quick) { say('the super wind in a cruise, live...'); try { swL = await windFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { swL = { ok: false, line: 'the super wind: ' + e.message }; } checks.wind = swL.ok; }
+    let stL = { ok: false, line: 'the start: skipped in the quick run' }; // build 202: the start on the road under the tree
+    if (!quick) { say('the start on the road, live...'); try { stL = await startFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { stL = { ok: false, line: 'the start: ' + e.message }; } checks.start = stL.ok; }
+    let lvF = { ok: false, line: 'the levels in the game: skipped in the quick run' };
+    if (!quick) { say('the levels in the game: a cruise cut in half, a snapshot before its levels act, and a replay...'); try { lvF = await levelsFlight(G, M, Math.max(prof.step, profG.step)); } catch (e) { lvF = { ok: false, line: 'the levels in the game: ' + e.message }; } checks.levels = lvF.ok; if (!lvF.ok) fail('the levels in the game: ' + lvF.line); det.push(lvF.line); }
+    let lfl = { ok: false, line: 'the leave off the screen in the game: skipped in the quick run' };
+    if (!quick) { say('the leave off the screen: a cruise with three loose squares, a snapshot, and a replay...'); try { lfl = await leavesFlight(G, M, Math.max(prof.step, profG.step)); } catch (e) { lfl = { ok: false, line: 'the leave off the screen in the game: ' + e.message }; } checks.leaves = lfl.ok; if (!lfl.ok) fail('the leave off the screen in the game'); det.push(lfl.line); } // build 150
+    let pfl = { ok: false, line: 'a part\'s leave in the game: skipped in the quick run' };
+    if (!quick) { say('a part\'s leave: a cruise cut in half, the part\'s leave by the log, a snapshot, and a replay...'); try { pfl = await partFlight(G, M, Math.max(prof.step, profG.step)); } catch (e) { pfl = { ok: false, line: 'a part\'s leave in the game: ' + e.message }; } checks.part = pfl.ok; if (!pfl.ok) fail('a part\'s leave in the game'); det.push(pfl.line); } // build 152
+    G.run = false; await M.idle(); await M.plant(M.GAME); // build 157: the game's plane again, at home in its start plane (build 156: the big daddy's start plane)
+    let gamL; say('the game\'s plane on the GPU against the CPU step...'); // build 157: the game's own plane, which no build before ran on this GPU: its start plane's set, its flight, a stick with its joint and a paper square
+    try { gamL = await growCheck(G, [], 'the game\'s plane (build 157), the ' + G.plane); } catch (e) { gamL = { ok: false, line: 'the game\'s plane: ' + e.message }; }
+    checks.game = gamL.ok; if (!gamL.ok) fail('the game\'s plane on the GPU: ' + gamL.line); det.push(gamL.line);
+    let whL; say('the game\'s plane on its wheels: GPU slots against the CPU step...'); // build 176: its wheels roll along its hulls and grip across them, its pins drag
+    try { whL = await touchCheck(G, det, null, 'wheels'); } catch (e) { whL = { ok: false, line: 'wheels: ' + e.message }; }
+    checks.wheels = whL.ok; if (!whL.ok) fail('the wheels on the GPU part ways with the CPU step: ' + whL.line);
+    let dbL; say('the nosedive with its nose cut off: GPU slots against the CPU step...'); // build 187: each piece's rigid correction
+    try { dbL = await touchCheck(G, det, null, 'debris'); } catch (e) { dbL = { ok: false, line: 'debris: ' + e.message }; }
+    checks.debris = dbL.ok; if (!dbL.ok) fail('the debris on the GPU parts ways with the CPU step: ' + dbL.line);
+    let dvL; say('the game\'s plane nose first into the floor: GPU slots against the CPU step...'); // build 178: the nosedive
+    try { dvL = await touchCheck(G, det, null, 'dive'); } catch (e) { dvL = { ok: false, line: 'nosedive: ' + e.message }; }
+    checks.dive = dvL.ok; if (!dvL.ok) fail('the nosedive on the GPU parts ways with the CPU step: ' + dvL.line);
+    let bmL; say('the game\'s plane on its wheels down a bumpy fall: GPU slots against the CPU step...'); // build 198: the ground's mesh in the step, and the wheels' rims
+    try { bmL = await touchCheck(G, det, null, 'bumps'); } catch (e) { bmL = { ok: false, line: 'bumps: ' + e.message }; }
+    checks.bumps = bmL.ok; if (!bmL.ok) fail('the bumps on the GPU part ways with the CPU step: ' + bmL.line);
+    let rlL; say('the game\'s plane rolls down the bumpy fall, live...'); // build 198: Tony's slow roll on an uneven bumpy surface, on the screen at real time
+    try { rlL = await bumpRoll(G, det); } catch (e) { rlL = { ok: false, line: 'roll: ' + e.message }; }
+    checks.roll = rlL.ok; if (!rlL.ok) fail('the live roll on the bumps: ' + rlL.line);
+    let trL; try { trL = trimCheck(G); } catch (e) { trL = { ok: false, line: 'the auto trim: ' + e.message }; } // build 161: the auto trim's solve on this device's CPU (the flights above fly without it: trimWork waits while a test runs)
+    checks.trim = trL.ok; if (!trL.ok) fail('the auto trim on the CPU'); det.push(trL.line);
+    let spL = ['the game\'s plane\'s splat: not run']; say('the game\'s plane nose first into the floor, in the game\'s own loop...'); // build 179: the game's plane's splat, on the screen
+    try { spL = await throws(G, M, det, Math.max(prof.step, profG.step), 6, 5); } catch (e) { spL = ['the game\'s plane\'s splat: ' + e.message]; }
+    G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G);
+    const secs = ((performance.now() - t0) / 1000).toFixed(0);
+    sum.push('pace: ' + fps.toFixed(0) + ' fps, late ' + late + ' of ' + frames + ' frames, GPU waits ' + waits + ' | CPU ' + q(cpu, 0.5).toFixed(2) + ' ms a frame (p95 ' + q(cpu, 0.95).toFixed(2) + ') | GPU ' + (G.P.gn ? gpuMean.toFixed(2) + ' ms a frame' + (G.P.wn ? ' (the window ' + pm[3].toFixed(2) + ')' : '') : '?') + ' | answers ' + ansMed + ' frames late, max ' + ansMax + ' | game time ' + (rate * 100).toFixed(1) + '%');
+    for (const x of cpus) sum.push(x.line);
+    sum.push(touch.line);
+    sum.push(whL.line);
+    sum.push(dbL.line);
+    sum.push(dvL.line);
+    sum.push(bmL.line);
+    sum.push(rlL.line);
+    sum.push(vaL.line);
+    sum.push(swL.line); // build 200
+    sum.push(stL.line); // build 202
+    sum.push(peelL.line);
+    sum.push(slackL.line);
+    sum.push(sevL.line);
+    sum.push(overL.line); // build 190
+    sum.push(catchL.line);
+    sum.push(airL.line);
+    sum.push(pieL.line);
+    sum.push(groL.line);
+    sum.push(gamL.line);
+    sum.push(trL.line);
+    sum.push(phys.line);
+    sum.push(still.line);
+    sum.push(prof.line);
+    sum.push(profG.line);
+    sum.push(replayLine.replace('replay: ', 'repeat: '));
+    sum.push('finite: ' + (bad ? bad + ' summaries with joints that are not finite, the first at step ' + firstBad : 'yes'));
+    sum.push(lossLine);
+    for (const t of throwLines) sum.push(t);
+    for (const t of spL) sum.push(t);
+    sum.push(lvF.line.split(' | ').slice(0, 2).concat(lvF.line.split(' | ').slice(-2)).join(' | '));
+    sum.push(lfl.line.split(' | ').slice(0, 3).concat(lfl.line.split(' | ').slice(-2)).join(' | ')); // build 150: the flight, the squares that left, the leaves in the log, and the replay's two answers. The whole line is in the details
+    sum.push(pfl.line.split(' | ').slice(0, 4).concat(pfl.line.split(' | ').slice(-3)).join(' | ')); // build 152
+    sum.push(stLine.split(' | ').slice(0, 4).join(' | '));
+    const hid = G.hides - hid0, hidLine = ' | the phone hid the page ' + (hid ? hid + (hid === 1 ? ' time' : ' times') + ' in this run, ' + ((G.hidMs - hidMs0 + (G.hidAt >= 0 ? performance.now() - G.hidAt : 0)) / 1000).toFixed(1) + ' s in all, first ' + ((G.hidFirst - t0) / 1000).toFixed(0) + ' s after its start (a long frame there is the phone\'s pause)' : '0 times in this run');
+    const text = ['FBF ' + F.BUILD.id + ' M1 accept test | ' + new Date().toISOString() + ' | ' + secs + ' s | ' + (pass ? 'PASS' : 'FAIL'), where + hidLine, '', ...sum, 'errors: ' + (errs.length ? errs.join('; ') : 'none'), 'warnings: ' + (warns.length ? warns.join('; ') : 'none'), '', ...det, '', 'Close this page and open it again: it should resume the saved flight, paused until a touch.'].join('\n');
+    const rep = document.getElementById('report'); rep.textContent = text; rep.hidden = false;
+    const csv = 'time_ms,interval_ms,cpu_ms,steps,late\n' + Array.from({ length: frames }, (_, i) => Array.from(rec.rows.subarray(i * 8, i * 8 + 5)).map((v) => +v.toFixed(3)).join(',')).join('\n');
+    const cb = document.getElementById('copy'), dl = document.getElementById('dl'), hr = document.getElementById('hideReport');
+    cb.hidden = false; dl.hidden = false; hr.hidden = false; hr.textContent = 'Hide report'; hr.setAttribute('aria-pressed', 'false'); // build 167: the new report shows, and its Hide button with it
+    cb.onclick = () => copy(text);
+    dl.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text + '\n\n' + csv], { type: 'text/plain' })); a.download = 'fbf_m1_accept_' + (/Android/.test(navigator.userAgent) ? 'phone' : 'desktop') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); };
+    M.status(pass ? 'The accept test passed. Tap Copy and paste the text into our chat.' : 'The accept test failed. Tap Copy and paste the text into our chat.');
+    window.__accept = { done: true, pass: pass, checks: checks, text: text, csv: csv };
+    if (opt && opt.bench) { console.log('BENCH ' + JSON.stringify({ bench: 'M1', pass: pass, fps: fps, late: late, frames: frames })); console.log(csv); }
+    busy = false;
+    return window.__accept;
+  }
+  function trimCheck(G) { // build 161: the auto trim's solve (proc/trim.js) on this device's CPU, for the page's plane: whole, where every strip must stay flat, and with the left wing's outer bay
+    // off, where the left strips must go down and the fins must turn. The line shows that solve's angles, its calls of the lattice's air and its time: the game runs it in slices after a read.
+    // Build 163: the solve searches the attack, so the line shows the attack, the path and how the search ended, and the start plane's trim beside its rigid flight with flat strips
+    // (where a cruise started before). Build 166: the trim holds the nose with a bank and no slip (proc/trim.js), so the fins' sign with the outer bay off is not fixed: the line shows the bank, within 6 degrees
+    const St = G.St, Tr = F.trim.make(St, G.Air), P = St.pos, Gr = G.Gr, pull = Gr.fly.pull, D2R = Math.PI / 180, dg = (v) => (v / D2R).toFixed(2);
+    const sxOf = (b) => { const im = F.grown.image(St, b), on = new Uint8Array(St.n); for (let i = 0; i < St.n; i++) on[i] = b[i] && im.lab[i] === im.main ? 1 : 0; const i2 = F.grown.image(St, on); return { on: on, c: i2.c, M: i2.M, mrk: i2.mrk }; };
+    let xs = 0; for (let i = 0; i < St.n; i++) xs = Math.max(xs, Math.abs(P[i * 4]));
+    const sw = sxOf(F.grown.whole(St)), w = F.trim.solve(Tr, sw, pull), b = F.grown.whole(St); for (let i = 0; i < St.n; i++) if (-P[i * 4] > xs - 0.03) b[i] = 0; // (sw: the whole plane as its image holds it, without the parts that leave at a level, build 174)
+    const sx = sxOf(b); F.trim.solve(Tr, sx, pull); const t0 = performance.now(), c = F.trim.solve(Tr, sx, pull), ms = performance.now() - t0, flat = Math.max(Math.abs(w.raw[0]), Math.abs(w.raw[2]), Math.abs(w.raw[3])); // the second solve of that plane is the timed one
+    const zs = F.grown.props(St, Gr.built).map((j) => P[j * 4 + 2]), rg = F.air.trim(G.Air.L, Gr.img.M * F.PHYS.g, { model: F.air.view(G.Air, St, Gr.built).model, cg: Gr.img.c, zs: zs, pull: pull, M: Gr.img.M }); // the start plane's rigid flight with flat strips
+    const t1 = performance.now(), sp = F.trim.solve(Tr, { on: Gr.built, c: Gr.img.c, M: Gr.img.M, mrk: Gr.img.mrk }, pull), ms1 = performance.now() - t1, ra = F.trim.ref(Tr).a;
+    const ok = w.ok && flat < 1e-6 && c.ok && c.raw[0] > 0 && Math.abs(c.bank) < 6 * D2R && sp.ok && (sp.end === 'level' || sp.end === 'edge' || sp.end === 'reach') && sp.gam < 1e-6 && (sp.a <= ra || sp.use <= 1 + 1e-9); // the start plane: a search that ended at its rule, no climb, and over the design's attack no more than the strips' free travel
+    return { ok: ok, line: 'the auto trim (builds 161 and 163), on the CPU: the whole ' + G.plane + '\'s trim is every strip flat (' + flat.toExponential(1) + ' rad at the most, ' + w.calls + ' calls) | with the left wing\'s outer bay off (' + ((sw.M - sx.M) * 1000).toFixed(1) + ' g less, the balance point ' + (sx.c[0] * 1000).toFixed(1) + ' mm to the right): keel at ' + dg(c.a) + ' degrees (' + c.end + '), wing ' + dg(c.raw[0]) + ' and ' + dg(c.raw[1]) + ', tail ' + dg(c.raw[2]) + ', fins ' + dg(c.raw[3]) + ' degrees, at ' + c.V.toFixed(2) + ' m/s on a path of ' + dg(c.gam) + ' degrees with a bank of ' + dg(c.bank) + ' degrees and no slip | ' + c.outs + ' attacks, ' + c.calls + ' calls of the lattice\'s air in ' + ms.toFixed(1) + ' ms (' + (ms / c.calls).toFixed(2) + ' ms a call); the strips take ' + (F.trim.COVER * 100).toFixed(0) + '% of these angles'
+      + ' | the start plane (' + (Gr.img.M * 1000).toFixed(1) + ' g): keel at ' + dg(sp.a) + ' degrees (' + sp.end + '; the design\'s attack ' + dg(ra) + '), tail ' + dg(sp.raw[2]) + ' degrees, ' + sp.V.toFixed(2) + ' m/s on a path of ' + dg(sp.gam) + ' degrees (with flat strips: ' + rg.V.toFixed(2) + ' m/s on ' + dg(rg.gam) + '), ' + sp.outs + ' attacks, ' + sp.calls + ' calls in ' + ms1.toFixed(1) + ' ms' + (ok ? ' (right)' : ' WRONG') };
+  }
+  async function shortRun() { // the short run for the lab's software GPU, before a build goes out (Tony at build 125: "You need shorter tests"): only the checks of the GPU against the CPU step
+    // (the free flight's 3 steps, a hit's 8 slots, the paper, the slack sticks, the tack's end, the catch), a few minutes there where the whole test takes half an hour. The phone runs the whole test
+    const M = F.main.internals, G = M.G, t0 = performance.now(), det = [], lines = [], checks = {};
+    G.testing = true; G.run = false; await M.idle();
+    await M.plant(M.GAME); await M.regrow(false); // build 179: the checks on the game's own plane, whole (runTest; builds 157 to 178: the big daddy)
+    const TE = await made(G, G.St, G.Lv); // a test engine of its own on the same device, as runTest's
+    const one = async (key, f) => { let r; try { r = await f(); } catch (e) { r = { ok: false, line: key + ': ' + e.message }; } checks[key] = !!r.ok; lines.push(r.line); };
+    try {
+      await one('cpu', () => cpuCheck(G, TE, det, 'at the start'));
+      await one('contact', () => touchCheck(G, det));
+      await one('peel', () => peelCheck(G, det));
+      await one('slack', () => slackCheck(G, det));
+      await one('sever', () => severCheck(G, det));
+      await one('over', () => overCheck(G, det)); // build 190
+      await one('catch', () => catchCheck(G, det));
+      await one('air', () => airCheck(G, det));
+      await one('pieces', () => pieceCheck(G, det));
+      await one('grow', () => growCheck(G, det)); // build 156
+    } finally { freed(G, TE); }
+    await M.plant(M.GAME); // build 157: the game's plane again, and the growth's check on it
+    await one('game', () => growCheck(G, det, 'the game\'s plane (build 157), the ' + G.plane));
+    await one('wheels', () => touchCheck(G, det, null, 'wheels')); // build 176: the game's plane on its wheels
+    await one('dive', () => touchCheck(G, det, null, 'dive')); // build 178: the game's plane nose first into the floor
+    await one('debris', () => touchCheck(G, det, null, 'debris')); // build 187: the nosedive with its nose cut off, each piece's rigid correction
+    await one('bumps', () => touchCheck(G, det, null, 'bumps')); // build 198: the plane on its wheels down a bumpy fall: the ground's mesh in the step
+    await one('roll', () => bumpRoll(G, det)); // build 198: the live roll down the bumpy fall
+    await one('trim', async () => trimCheck(G)); // build 161
+    G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false;
+    const pass = Object.keys(checks).every((k) => checks[k]);
+    return { pass: pass, checks: checks, text: ['FBF ' + F.BUILD.id + ' M1 short test | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + (pass ? 'PASS' : 'FAIL'), ...lines, '', ...det].join('\n') };
+  }
+  function copy(text) { // the clipboard first, then the page's own copy of the selected report (the probe's way, which worked on Tony's phone); the status line shows the report's first line, so the paste is plainly this report
+    const head = text.split('\n')[0], M = F.main.internals;
+    const sel = () => {
+      const r = document.createRange(), s = getSelection(); r.selectNodeContents(document.getElementById('report')); s.removeAllRanges(); s.addRange(r);
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      M.status(ok ? 'Copied: ' + head : 'Copy did not work here. The report is selected: hold on it, then tap Copy.');
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => M.status('Copied: ' + head), sel); else sel();
+  }
+  return { run: runTest, short: shortRun, growCheck: growCheck, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight } }; // parts: for a quick check of one build
+})();

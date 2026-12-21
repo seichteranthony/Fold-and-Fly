@@ -1,0 +1,50 @@
+// The options (build 181; spec 14.5). Tony, 2026-12-17: "The game runs at 60% real time. Make that able to smoothly scale to an arbitrary number. Make an options menu and put a double pip slider
+// in there. Max is 120%, min is 3% the two pips define the bounds. Also add fixed 30 and 60fps options."
+// - The time's two pips (proc/clock.js's top and bottom): the top pip is the scale of normal play, the bottom pip the deepest slow motion that a hit eases to. The slider runs from MIN to MAX
+//   evenly in the scale's logarithm (Claude's choice: the same move is the same ratio, so 3% to 6% takes as much of the track as 60% to 120%), and the pips never cross.
+// - The frame rate (proc/pacer.js's fixed): Auto is the ladder (spec 14.2), or a fixed 30 or 60 frames a second.
+// - Build 197 (Tony, 2026-12-18, 07:45: "Add a slider for impact time", "Add a min max silder for the camera in out travel extents", and "separate ends of a double slider"): the impact time's two
+//   pips, the slow motion's hold after a hit's last impact (proc/slowmo.js's S.hold) and the crash camera's fly-by (proc/rig.js's S.fly: an orbit's real s), from 0.1 s to 40 s (Tony at build 145:
+//   "The full sequence can never be greater than 40 seconds"). And the camera's in and out (proc/rig.js's S.zin and S.zout, shares of the following cam's distance), from 0.2 to 4. Both run evenly
+//   in their logarithm, as the time's pips do, and their pips never cross. Their starts come from proc/slowmo.js and proc/rig.js, so the game has them with no options too.
+// - Build 199 (Tony's call 1A, 2026-12-18: "put a scaler in the setting, we might 2x everything later when I test fly if it feels cramped"): the world's scale, one slider from 0.5 to 4
+//   (proc/world.js's VAL.SCALE), evenly in its logarithm, 1 at the start. It multiplies every size of the world (the valley and its places), and the plane keeps its own size. It acts at home
+//   (proc/main.js's scaleApply), since a new scale moves the valley under a flight.
+// The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.opts = (function () {
+  'use strict';
+  const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
+  const O = { top: FBF.TIME.scale, bottom: 0.15, fps: 0, slow: 0, fly: 0, zin: 0, zout: 0, world: 1, el: null, G: null }; // the defaults: the top at the game's 60% (build 94), the bottom at Tony's 15%; slow, fly, zin, zout from their modules (starts)
+  const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
+  const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
+    { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },
+    { lo: 'slow', hi: 'fly', min: 0.1, max: 40, txt: sec, ids: ['optImpLo', 'optImpHi', 'optImpLoTxt', 'optImpHiTxt', 'optImpFill'] }, // build 197: the impact time
+    { lo: 'zin', hi: 'zout', min: 0.2, max: 4, txt: times, ids: ['optCamLo', 'optCamHi', 'optCamLoTxt', 'optCamHiTxt', 'optCamFill'] }]; // build 197: the camera's in and out
+  const toPos = (P, v) => Math.round(STEPS * Math.log(v / P.min) / Math.log(P.max / P.min)), toVal = (P, p) => P.min * Math.pow(P.max / P.min, p / STEPS);
+  function starts() { if (!O.slow) { O.slow = FBF.slowmo.S.hold; O.fly = FBF.rig.S.fly; O.zin = FBF.rig.S.zin; O.zout = FBF.rig.S.zout; } } // build 197: the modules' own starts, the first time
+  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; } } catch (e) { /* the defaults */ } }
+  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world })); } catch (e) { /* kept for this page's life */ } }
+  function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
+  function show() { // the panel's numbers from O
+    const E = O.el; if (!E) return;
+    for (const P of PAIRS) { const e = E.pairs[P.lo]; if (!e) continue; const a = toPos(P, O[P.lo]), b = toPos(P, O[P.hi]); e.lo.value = String(a); e.hi.value = String(b); e.loTxt.textContent = P.txt(O[P.lo]); e.hiTxt.textContent = P.txt(O[P.hi]); e.fill.style.left = (100 * a / STEPS) + '%'; e.fill.style.width = (100 * (b - a) / STEPS) + '%'; }
+    for (const k of [0, 30, 60]) E.fps[k].setAttribute('aria-pressed', O.fps === k ? 'true' : 'false');
+    if (E.world) { const SC = FBF.world.VAL.SCALE; E.world.value = String(Math.round(STEPS * Math.log(O.world / SC[0]) / Math.log(SC[1] / SC[0]))); E.worldTxt.textContent = times(O.world) + (O.G && O.G.K[0] !== 0 && O.world !== FBF.world.VAL.scale ? ' (from home)' : ''); }
+  }
+  function attach(G, $) { // the options button and its panel (shell.html), for the page G
+    O.G = G; load(); apply();
+    const E = { btn: $('optBtn'), box: $('opts'), pairs: {}, fps: { 0: $('optAuto'), 30: $('opt30'), 60: $('opt60') }, done: $('optDone') };
+    if (!E.btn || !E.box) return; O.el = E;
+    for (const P of PAIRS) { const [lo, hi, loTxt, hiTxt, fill] = P.ids.map((k) => $(k)); if (!lo || !hi) continue; E.pairs[P.lo] = { lo: lo, hi: hi, loTxt: loTxt, hiTxt: hiTxt, fill: fill };
+      lo.oninput = function () { let v = toVal(P, +lo.value); if (v > O[P.hi]) v = O[P.hi]; O[P.lo] = v; apply(); show(); save(); }; // the pips never cross
+      hi.oninput = function () { let v = toVal(P, +hi.value); if (v < O[P.lo]) v = O[P.lo]; O[P.hi] = v; apply(); show(); save(); }; }
+    E.btn.onclick = function () { E.box.hidden = !E.box.hidden; show(); };
+    E.done.onclick = function () { E.box.hidden = true; };
+    for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; apply(); show(); save(); };
+    E.world = $('optWorld'); E.worldTxt = $('optWorldTxt'); // build 199: the world's scale
+    if (E.world) E.world.oninput = function () { const SC = FBF.world.VAL.SCALE; O.world = Math.round(100 * SC[0] * Math.pow(SC[1] / SC[0], +E.world.value / STEPS)) / 100; apply(); show(); save(); };
+    show();
+  }
+  return { attach: attach, apply: apply, starts: starts, O: O, MIN: MIN, MAX: MAX, PAIRS: PAIRS };
+})();

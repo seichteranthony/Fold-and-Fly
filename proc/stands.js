@@ -1,0 +1,45 @@
+// The plane as it stands (build 142; spec 5.4 and 14.4; Tony's call A at build 140): which joints the plane holds now, and their rest middle. The GPU is the authority on the pieces.
+// When a search for the pieces ends, the pieces' generation goes up by one (particle/frame.wgsl's pieE), and each step's summary carries it (word 24). The CPU reads the marks and the
+// pieces at a fixed step: the step that it records when that summary comes in (proc/main.js's watch), so every run reads at the same step. The read gives this module the plane as it stands.
+// The touch's handles, the double tap's place and the following cam's distance read it, so after a cut they find the plane where the frame shows it. Generation 0 is the plane whole:
+// home makes it so, and it needs no read. Build 144: a read gives a record (record: the marks and the pieces, copied), which the levels' job reads too (proc/lvjob.js), and Sx keeps the
+// step of its last read (last), so a snapshot holds the reads' schedule and a replay reads at the same steps. Build 145: the snapshot keeps that schedule in a part of its own (save, load).
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.stands = (function () {
+  'use strict';
+  function make(St) { // Sx: the plane as it stands. gen: the pieces' generation that it holds; want: the newest generation that a summary showed (-1: none, after a restore); step: the step of
+    // its read (-1: none); ver: one more at each change, for those who keep something made from it; on: 1 for each joint of the plane; c: their rest middle, from the design's balance point
+    // (the frame's rest places lie about it); M: their mass; nOn: their count; main: the plane's label; count: the pieces; mrk: the marks at the read (sticks, then paper squares); last: the step
+    // of the last read that watch asked for (-Infinity: none)
+    const Sx = { St: St, gen: 0, want: 0, step: -1, last: -Infinity, ver: 0, on: new Uint8Array(St.n), c: new Float64Array(3), M: 0, nOn: 0, main: 0, count: 1, mrk: new Uint32Array(St.nS + St.nQ), poff: new Uint8Array(St.nQ), pwant: 0, lab: new Uint32Array(St.n), gone: new Uint8Array(St.n), img: null }; // build 192: poff, each square's paper flag at the read (frame.wgsl's poffAt); pwant, their count that the newest read holds (the summary's word 35) // img (build 156): home's image (proc/grown.js's image), or none for the whole plane // lab, gone (build 152): each joint's piece, and 1 for a joint of a part that left the step, as the newest read held them
+    design(Sx);
+    return Sx;
+  }
+  function middle(Sx) { // the rest middle and the mass of the joints that Sx.on holds (build 170: each joint's mass from the parts that the read holds, proc/frame.js's masses)
+    const St = Sx.St, P = St.pos, m = FBF.frame.masses(St, Sx.mrk, St.jointMass.slice()); let M = 0, cx = 0, cy = 0, cz = 0, k = 0;
+    for (let i = 0; i < St.n; i++) if (Sx.on[i]) { const w = m[i]; M += w; cx += w * P[i * 4]; cy += w * P[i * 4 + 1]; cz += w * P[i * 4 + 2]; k++; }
+    Sx.M = M; Sx.nOn = k; Sx.c[0] = M > 0 ? cx / M : 0; Sx.c[1] = M > 0 ? cy / M : 0; Sx.c[2] = M > 0 ? cz / M : 0;
+  }
+  function design(Sx) { // the plane as home makes it: whole (every joint, no mark, one piece), or home's image (build 156: the growth's start plane)
+    if (Sx.img) { read(Sx, Sx.img); Sx.gen = 0; Sx.step = -1; return; }
+    Sx.on.fill(1); Sx.mrk.fill(0); Sx.poff.fill(0); Sx.lab.fill(0); Sx.gone.fill(0); Sx.main = 0; Sx.count = 1; Sx.gen = 0; middle(Sx); Sx.ver++;
+  }
+  function setHome(Sx, img) { Sx.img = img || null; } // build 156: home's image from now on, or none for the whole plane
+  function record(mrk, pcs, step, St, poff) { // a read's record: the marks and the pieces as the GPU held them after a step (u32 words: particle/frame.wgsl's mrk and pcs), copied. Build 192: poff, each square's paper flag (or none)
+    const n = St.n, H = 3 * n;
+    const G = H + 16 + Math.ceil(n / 64) + n; // build 152: after the masses, a word a joint: 1 for a joint of a part that left the step (particle/frame.wgsl's pcG). A table from before build 152 has none
+    return { step: step, gen: pcs[H + 7], main: pcs[H], count: pcs[H + 6], mrk: mrk.slice(0, St.nS + St.nQ), poff: poff ? Uint8Array.from(poff.subarray(0, St.nQ)) : new Uint8Array(St.nQ), lab: pcs.slice(0, n), gone: pcs.length >= G + n ? pcs.slice(G, G + n) : new Uint32Array(n) };
+  }
+  function read(Sx, rec) { // the plane as a read's record holds it
+    const n = Sx.St.n;
+    for (let i = 0; i < n; i++) { Sx.on[i] = rec.lab[i] === rec.main ? 1 : 0; Sx.lab[i] = rec.lab[i]; Sx.gone[i] = rec.gone && rec.gone[i] ? 1 : 0; }
+    Sx.mrk.set(rec.mrk); if (rec.poff) Sx.poff.set(rec.poff); else Sx.poff.fill(0); Sx.main = rec.main; Sx.count = rec.count; Sx.gen = rec.gen; Sx.step = rec.step; middle(Sx); Sx.ver++;
+  }
+  const NONE = 0xFFFFFFFF;
+  function save(Sx, out) { out[0] = Sx.want < 0 ? NONE : Sx.want; out[1] = Sx.last === -Infinity ? NONE : Sx.last; out[2] = Sx.pwant; out[3] = 0; } // build 192: and the paper's flags' count that the newest read holds // the snapshot's part: the newest generation that a summary showed, and the step of the last read
+  function load(Sx, part, newest) { // that part back, with the newest source that the levels hold (proc/lvjob.js's newest): the plane as that read held it, or whole
+    if (newest) read(Sx, newest); else design(Sx);
+    Sx.want = part[0] === NONE ? -1 : part[0]; Sx.last = part[1] === NONE ? -Infinity : part[1]; Sx.pwant = part[2];
+  }
+  return { make: make, design: design, setHome: setHome, record: record, read: read, save: save, load: load };
+})();
