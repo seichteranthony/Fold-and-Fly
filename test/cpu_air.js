@@ -19,7 +19,7 @@ FBF.cpuAir = (function () {
     for (let s = 0; s < St.nQ; s++) whole[s] = FBF.energy.share(St, none, St.nS + 2 * s) + FBF.energy.share(St, none, St.nS + 2 * s + 1); // a square's two ties' shares when whole: 2, and 1 for a strip with its free edge
     // Build 136, lost paper: fill0 each panel's fill by design; out: the panels that have left the solve, in order (one a call, as the GPU takes one a step); selfNow: the solved form's diagonal without them
     return { agv: new Float64Array(N), Gn: new Float64Array(N), Xc: new Float64Array(N), Xm: new Float64Array(3 * N), src: new Array(N).fill(null), Cw: new Float64Array(3 * N), Mw: new Float64Array(3 * N), // build 146
-      agr: new Uint32Array(2 * N + 2), pfW: new Float64Array(3 * N), ckN: new Float64Array(N), wsN: new Float64Array(N), St: St, L: L, n: n, N: N, P0: P0, self: self, inv: inv, whole: whole, fill0: Float64Array.from(m.panels.map((p) => p.fill)), out: [], dead: null, selfNow: Float64Array.from(self), fillNow: new Float64Array(N), off: new Uint8Array(N), mp: new Float64Array(n), pc: null, pcn: [0, 0, 0], F: new Float64Array(19), f: new Float64Array(3 * n), c: new Float64Array(6 * n), nw: new Float64Array(3 * N), fio: { N: m.panels.map(() => [0, 0, 1]), V: new Float64Array(3 * N), pf: new Float64Array(3 * N) }, vb: [0, 0, 0], wb: [0, 0, 0], R: new Float64Array(9), cm: [0, 0, 0], vcm: [0, 0, 0], om: [0, 0, 0], air: null };
+      agr: new Uint32Array(2 * N + 2), stall0: Float32Array.from(m.panels.map((p) => p.alphaS)), stall: Float32Array.from(m.panels.map((p) => p.alphaS)), pfW: new Float64Array(3 * N), ckN: new Float64Array(N), wsN: new Float64Array(N), St: St, L: L, n: n, N: N, P0: P0, self: self, inv: inv, whole: whole, fill0: Float64Array.from(m.panels.map((p) => p.fill)), out: [], dead: null, selfNow: Float64Array.from(self), fillNow: new Float64Array(N), off: new Uint8Array(N), mp: new Float64Array(n), pc: null, pcn: [0, 0, 0], F: new Float64Array(19), f: new Float64Array(3 * n), c: new Float64Array(6 * n), nw: new Float64Array(3 * N), fio: { N: m.panels.map(() => [0, 0, 1]), V: new Float64Array(3 * N), pf: new Float64Array(3 * N) }, vb: [0, 0, 0], wb: [0, 0, 0], R: new Float64Array(9), cm: [0, 0, 0], vcm: [0, 0, 0], om: [0, 0, 0], air: null };
   }
   function held(A, O, s) { return O.brk ? (FBF.energy.share(A.St, O.brk, A.St.nS + 2 * s) + FBF.energy.share(A.St, O.brk, A.St.nS + 2 * s + 1)) / A.whole[s] : 1; } // the share of square s's tension field that is still glued, against its share when whole (frame.wgsl's paperOn)
   const NONE = 0xFFFFFFFF;
@@ -34,9 +34,9 @@ FBF.cpuAir = (function () {
     return dead;
   }
   function act(A, La) { // build 145: the lattice that acts from now (proc/air.js's blocks, or the design's): its groups, and the panels that it leaves out, in their order
-    A.agr = Uint32Array.from(La.agr); const o = []; for (let k = 0; k < A.N; k++) if (La.ael[k]) o[La.ael[k] - 1] = k; A.out = o;
+    A.agr = Uint32Array.from(La.agr); A.stall.set(new Float32Array(A.agr.buffer, 4 * FBF.air.FS(A.N), A.N)); const o = []; for (let k = 0; k < A.N; k++) if (La.ael[k]) o[La.ael[k] - 1] = k; A.out = o;
   }
-  function reset(A) { A.out.length = 0; A.selfNow.set(A.self); A.agr.fill(0); } // home: every panel in the solve again, in the design's one group (the circulations stay, as the GPU's agv)
+  function reset(A) { A.out.length = 0; A.selfNow.set(A.self); A.agr.fill(0); A.stall.set(A.stall0); } // home: every panel in the solve again, in the design's one group (the circulations stay, as the GPU's agv)
   function frameOf(A, O, body, wind) { // body's frame (the plane's up to build 144): the turn that carries the design closest to its joints, about its balance point, and its rigid motion
     const n = A.n, x = O.x, v = O.v, ms = O.m, lab = O.pc.lab, mp = A.mp, F = A.F, R = new Float64Array(9);
     for (let i = 0; i < n; i++) mp[i] = lab[i] === body ? ms[i] : 0;
@@ -99,7 +99,7 @@ FBF.cpuAir = (function () {
         for (let e = 0; e < 4; e++) { const j = L.host[k * 4 + e], w = L.w[k * 12 + 8 + e], rx = x[j * 3] - cm[0], ry = x[j * 3 + 1] - cm[1], rz = x[j * 3 + 2] - cm[2]; fx += w * (v[j * 3] - vx - (om[1] * rz - om[2] * ry)); fy += w * (v[j * 3 + 1] - vy - (om[2] * rx - om[0] * rz)); fz += w * (v[j * 3 + 2] - vz - (om[0] * ry - om[1] * rx)); }
         const fb = fr.toB(fx, fy, fz); fio.V[k * 3] = fb[0]; fio.V[k * 3 + 1] = fb[1]; fio.V[k * 3 + 2] = fb[2];
       }
-      for (let k = 0; k < N; k++) m.panels[k].fill = agr[k] === g && !A.off[k] ? A.fillNow[k] : 0;
+      for (let k = 0; k < N; k++) { m.panels[k].fill = agr[k] === g && !A.off[k] ? A.fillNow[k] : 0; m.panels[k].alphaS = A.stall[k]; } // (build 205: each body's own stall onset)
       const dead = deadOf(A, live), pend = wait ? wait.filter((k) => agr[k] === g) : [];
       if (dead) { m.dk = dead.dk; m.dS = dead.dS; m.dLU = dead.dLU; m.dz = dead.dz; m.dz2 = dead.dz2; } m.pend = pend.length ? pend : null;
       const air = FBF.lattice.aero(m, fr.vb, fr.wb, fr.windB, null, null, fio);
@@ -166,7 +166,7 @@ FBF.cpuAir = (function () {
       const hs = held(A, O, s); // the square's paper that still holds: lost paper has no friction (build 136)
       for (const j of [j0, j1, j2, j3]) { f[j * 3] += hs * kk * tx; f[j * 3 + 1] += hs * kk * ty; f[j * 3 + 2] += hs * kk * tz; }
     }
-    for (let k = 0; k < N; k++) m.panels[k].fill = A.fill0[k];
+    for (let k = 0; k < N; k++) { m.panels[k].fill = A.fill0[k]; m.panels[k].alphaS = A.stall0[k]; }
     if (pull) { const on = St.props.map((fr, t) => !St.keels[t].some((k) => (O.brk[k] & 64) !== 0)); let lo = Infinity, hi = -Infinity; St.props.forEach((fr, t) => { if (on[t] && fr.length) { const x = Math.fround(St.propX[t]); lo = Math.min(lo, x); hi = Math.max(hi, x); } }); // build 166: a prop pulls once its band spar is built (proc/grown.js's pulls, frame.wgsl's spared). Build 167: the places of the props that pull, as the GPU reads them (f32)
       for (const [t, fr] of St.props.entries()) { if (!on[t]) continue; const pt = pull * FBF.grown.share(Math.fround(St.propX[t]), lo, hi, dif || 0); // build 167: each prop's share of the pull (proc/grown.js's share, frame.wgsl's share)
         for (const j of fr) { // build 156 (particle/frame.wgsl's airJ): each prop pulls its joint along the joint's own nose direction, the design's +y turned by the joint's turn

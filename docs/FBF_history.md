@@ -1943,3 +1943,51 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 - **Free parts.** "For now the bits are free and we're tuning the feel of it" (Tony, 2026-12-15) → the inventory (Tony, 2026-12-22, 08:22).
 - **The growth's pace.** As fast as she can build, to the whole size (builds 156 to 203) → a set at a time, with its parts and its bands (Tony, 2026-12-22, 08:22).
 - **A band's strength.** 0.5 J, an office band of 0.5 g (build 38's numbers on) → 3.25 J (Tony, 2026-12-22, 08:31).
+
+### Build 205: the plane's forms (2026-12-22)
+
+**Tony's call**
+
+- 11:40, on build 204's report and its question on the two-prop plane's shape: "If go one step further and split half the crew cab, so two props is an equal balanced plane, which is then modified back down when more engines are added.  This patern can return for 4 props as well. The cabin is meant to go on and off between each engine upgrade. Generally the cab is on, except when it's been taken down to build a new engine."
+
+**Claude's readings, told to Tony the same day, with the picture `docs/pictures/plane_forms_b205.png`**
+
+- Each form is the same on both sides to the last stick. With two engines the plane's middle lies between the two hulls, and each hull has a long nose, open seats and one half of the cabin. With three engines the right hull becomes a boom, and the whole cabin stands on the middle hull. Four engines repeat the two, and five the three.
+- The start plane with its one engine has no cabin.
+- The cabin comes down before each engine from the third on, and goes up after it. From the third engine on she waits for the parts of the engine and of its cabin together, so the cabin comes down only when it can go up again.
+- The wing is straight with raised, swept ends, because a wing that sweeps from the middle hull cannot be even about the middle between two hulls. The ends move out as the plane grows.
+
+**What the build holds**
+
+- The plane's forms, the split cabin, the straight wing with its moving ends, the fins of four rows, the modifications' pops both ways, and the form in the inventory's gates, the input log and the snapshots (9.1). Snapshot version 36 (16).
+- The strips of the wing's two halves part at the middle of the wing that stands (9.3), and the auto trim, the lean and the link work about it (9.4).
+- The stall onset of the plane as it stands, for each body (7).
+- Each engine's size from the count of engines, and a lever that moves with a motor change, so the plane feels no jolt (9.2).
+- A joint that goes with its last stick, a wider fit for a new stick between two joints that stand (6.4), and 8 free steps after a break in a speed build (9.1).
+- The accept test on the whole plane in a frame of its own, then on the game's plane, with a line for the time of the game's own frame (15.6).
+
+**Found on the way**
+
+- **The plane with two engines stalled unevenly.** The stall onset came from the smallest plane that holds a panel, so the older half of the wing stalled 3 degrees later. The even plane flew with 1.5 degrees of strips against each other. With one onset for each body as it stands, its strips are flat.
+- **The half cabins ask for more pull than one old engine had.** The two-engine plane with its cabin flies level on 314 mN, and an engine of build 204 gave at most some 200, so the rule of continuous flight had no answer. Each engine now follows the count of engines: with one idle, the others hold the plane with 10% to spare.
+- **Holes that nothing closed.** The plane bends in flight, so two joints that stand are 0.2 to 1 mm off a new stick's length. Build 189's rule (a damaged stick may be 0.2 mm off) kept those sticks out for good. One of them was in the right hull's keel, so the second engine never pulled, and the side wheels never left.
+- **A speed build lost its own frame.** Each part starts the pieces' search again, and in a speed build a part comes in every step, so no search ended. The old wing tip that she took off kept the plane's label and fell metres behind, and the plane's frame, its trim and its lean followed it. This fault is as old as the takes (build 158), and build 205 is the first with takes in its growth.
+- **The lean wound itself up on the ground.** A plane that stands on its wheels cannot roll to the trim's bank, so while one side grew ahead the lean walked to 5.5 degrees and would bank the even plane at its take-off. The walk follows the speed's square now, and it goes back to 0 at rest.
+
+**The growth in flight, on the CPU step** (`tools/fly_trim.js`, the pool of 40 bands, a study's manager that holds the lever at the least level pull)
+
+- From one engine to two at her own pace: 105 s from the start plane. The height holds within 0.1 m/s, the wings stay within 9 degrees of level, and one stick cracks. While the second hull goes up on one engine, the fins take up to 12 of their 20 degrees and the wing's strips 10. The second engine pulls 87 s after the start.
+- The two half cabins at her own pace: 6.5 s, with the wings level to 0.1 degree, no turn, and no drift to the side. The plane with two engines then flies level at 4.04 m/s with flat strips.
+- In a speed build, from the start plane to two engines with the cabin: 11 s. The plane banks up to 10 degrees and turns up to 58 degrees off its way, and it flies straight again 2 s after the last part.
+- From two engines to three in a speed build: the two halves of the cabin come down, the engine goes up on the left, and the whole cabin goes up on the middle hull, in 11 s. The plane banks up to 12 degrees meanwhile, no stick cracks, and then it flies level with flat strips.
+- The speed build to two engines with the cabin at rest on a flat floor (`FLOOR=1`): the plane stands on its gear the whole time within 0.2 degrees of level, and nothing breaks.
+- The take-off of the plane with two engines and its cabin from that floor, at full lever: it leaves the floor 2.5 s after the throttle, level to 0.1 degree, and flies on at 5.0 m/s just over it.
+
+**In the page's own loop** (`tools/page_forms.js`, the software GPU): a speed build with every part in the inventory brought the start plane to two engines with the cabin in 1100 steps, with each part where that form's image has it and no stick damaged. Home brought the start plane back, and in the next cruise she built the same size again in 1000 steps.
+
+**Checks here**: 138 of 138 unit tests. The growth's check on the GPU is right in every slot (within 0.16 um of the CPU step), the takes, the wing's split and a square that comes back among them. The short test passed in 1762 s, with lab flights beside it. The start line passed in 1292 s: the plane rolled 18.71 m, left the ground 3.87 s after the throttle at 3.92 m/s, and stood 2.96 m over the road at the end; a pickup of 3 bands took the pool from 4 to 7 bands and its charge from 30.11% to 69.96%, as due.
+
+**Calls that later calls replaced**
+
+- **The cabin of the plane with two engines.** One long hull with a boom beside it, and a cabin with five hulls alone (builds 169 to 204) → half a cabin on each of two equal hulls, and a cabin at every count from two on (Tony, 2026-12-22, 11:40).
+- **The growth's direction.** Parts only join, but for the side wheels and the web under the cabin (builds 158 to 204) → the plane "is then modified back down when more engines are added" (Tony, 2026-12-22, 11:40).

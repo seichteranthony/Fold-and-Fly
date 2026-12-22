@@ -13,19 +13,17 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.touch = (function () {
   'use strict';
   const FL = FBF.FLAP, TAP = FBF.TAP, D2R = Math.PI / 180, NP = 4; // NP: fingers at once
-  function make(St, Sx) { // Sx: the plane as it stands (proc/stands.js), or none for the whole design. The handles: the middle of each flap spar, from the balance point, with its surface (0 the wing left of
-    // the balance point, 1 the wing right of it, 2 the tail, 3 the fins). The frame's rest
-    // places lie about the balance point already (build 139: builds 132 to 138 took the design's balance point off them again, so each handle lay that far ahead of its strip: 14 cm on the big daddy)
-    const fl = St.flap, m = [], sf = [], aft = [0, 0, 0], hr = [], ht = [];
+  function make(St, Sx) { // Sx: the plane as it stands (proc/stands.js), or none for the whole design. The handles: the middle of each flap spar, with its surface (0 the wing, 2 the tail,
+    // 3 the fins) and its rib. Build 205: a wing's handle is its left half's or its right half's by the split of the wing that stands (down)
+    const fl = St.flap, m = [], sf = [], rb = [], aft = [0, 0, 0], hr = [], ht = [];
     for (let f = 0; f < fl.n; f++) {
       const r = fl.root[f], t = fl.tip[f], g = fl.g[f];
-      if (g < 2 || g === 4) for (let c = 0; c < 3; c++) aft[c] += St.pos[t * 4 + c] - St.pos[r * 4 + c]; // a wing's spars point aft
-      if (g > 3) continue; // the middle line's spar belongs to neither side
+      if (g < 2) for (let c = 0; c < 3; c++) aft[c] += St.pos[t * 4 + c] - St.pos[r * 4 + c]; // a wing's spars point aft
       for (let c = 0; c < 3; c++) m.push(0.5 * (St.pos[r * 4 + c] + St.pos[t * 4 + c]));
-      sf.push(g); hr.push(r); ht.push(t);
+      sf.push(g); rb.push(fl.rib[f]); hr.push(r); ht.push(t);
     }
     const al = Math.hypot(aft[0], aft[1], aft[2]) || 1, xs = Float64Array.from(Array.from(new Set(Array.from({ length: St.n }, (_, i) => Math.round(St.pos[i * 4] * 1e6)))).sort((a, b) => a - b), (v) => v * 1e-6); // xs: the joints' stations along the span, for the cut's plane
-    return { n: sf.length, m: Float64Array.from(m), sf: Int8Array.from(sf), aft: Float64Array.of(aft[0] / al, aft[1] / al, aft[2] / al), id: new Int32Array(NP).fill(-1), surf: new Int8Array(NP).fill(-1), x0: new Float64Array(NP), y0: new Float64Array(NP), dx: new Float64Array(NP), dy: new Float64Array(NP),
+    return { n: sf.length, m: Float64Array.from(m), sf: Int8Array.from(sf), rb: Int8Array.from(rb), St: St, aft: Float64Array.of(aft[0] / al, aft[1] / al, aft[2] / al), id: new Int32Array(NP).fill(-1), surf: new Int8Array(NP).fill(-1), x0: new Float64Array(NP), y0: new Float64Array(NP), dx: new Float64Array(NP), dy: new Float64Array(NP),
       pull: new Float64Array(4), held: new Uint8Array(4), dirty: new Uint8Array(4), best: new Float64Array(4), at: new Int32Array(4), w: new Float64Array(3), s: new Float64Array(3), o: -1, age: 0,
       P: St.pos, nj: St.n, xs: xs, tap: new Float64Array(8).fill(-1), hr: Int32Array.from(hr), ht: Int32Array.from(ht), Sx: Sx || null }; // hr, ht: each handle's spar's root and tip // P, nj: the joints' rest places about the balance point; tap: 0 the finger of the touch that may be a tap (-1: none), 1 its time (ms), 2-3 its place, 4 the time of the tap before (-1: none), 5-6 that tap's place
   }
@@ -49,12 +47,13 @@ FBF.touch = (function () {
     if (f[q] === 0 && f[q + 1] === 0 && f[q + 2] === 0 && f[q + 3] === 0) return false; // no body frame: the air does not act
     let p = -1; for (let i = 0; i < NP; i++) if (T.id[i] < 0) { p = i; break; }
     if (p < 0) return false;
-    T.best.fill(Infinity);
+    T.best.fill(Infinity); const rs = Sx ? Math.round(FBF.grown.split(T.St, Sx.on)) : 0;
     for (let i = 0; i < T.n; i++) { // each surface's nearest handle on the screen
+      const s = T.sf[i] ? T.sf[i] : T.rb[i] < rs ? 0 : T.rb[i] > rs ? 1 : -1; if (s < 0) continue; // (the spar at the split belongs to neither half)
       if (Sx && !(Sx.on[T.hr[i]] && Sx.on[T.ht[i]])) continue; // a handle on a part that left is not where the plane's picture puts it
       turn(T, f, q, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz); screen(T, vp, f[o + 1] + ax + T.w[0], f[o + 2] + ay + T.w[1], f[o + 3] + az + T.w[2], W, H);
       if (T.s[2] <= 1e-6) continue;
-      const d = (T.s[0] - x) * (T.s[0] - x) + (T.s[1] - y) * (T.s[1] - y), s = T.sf[i];
+      const d = (T.s[0] - x) * (T.s[0] - x) + (T.s[1] - y) * (T.s[1] - y);
       if (d < T.best[s]) { T.best[s] = d; T.at[s] = i; }
     }
     const R = FL.reach * Math.min(W, H); let s = -1;

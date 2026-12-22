@@ -1,9 +1,9 @@
 // The accept test's numbers for the CPU step (build 179): the first bend's ring (test/accept.js's ringSet: the wing's tips one up, the other down) and the spin, as the accept test's physics runs
 // them on the GPU (free flight from rest, no air, no gravity): the ring's frequency and its share of critical damping over 200 steps, and the share of the angular momentum about the balance point
-// that a 4 rad/s spin keeps after 120 steps. Usage: [STAGE='matchstick plane'] node tools/expect_study.js
+// that a 4 rad/s spin keeps after 120 steps. Usage: [STAGE='whole matchstick plane'] node tools/expect_study.js
 'use strict';
 const F = require('./lab_load.js')(undefined, ['proc/grown.js', 'test/accept.js']), A = F.accept;
-const STAGE = process.env.STAGE || 'matchstick plane', B = F.grow.plane(STAGE), St = F.frame.make(B), n = St.n, Lv = F.levels.make(St), t0 = Date.now();
+const STAGE = process.env.STAGE || F.grow.WHOLE, B = F.grow.plane(STAGE), St = F.frame.make(B), n = St.n, Lv = F.levels.make(St), t0 = Date.now();
 const set = (O, v0) => { for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { O.x[i * 3 + c] = St.pos[i * 4 + c]; O.v[i * 3 + c] = v0[i * 4 + c]; } A.setHistory(O); };
 { // the ring
   const T = A.ringSet(St), O = F.cpuStep.make(St, Lv), X = new Float64Array(3 * n), Fv = new Float64Array(19), z = [], RS = 200;

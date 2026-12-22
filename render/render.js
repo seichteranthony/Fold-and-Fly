@@ -153,7 +153,7 @@ FBF.render = (function () {
     const c = R.camData;
     for (let i = 0; i < 16; i++) c[i] = vp[i];
     c[16] = fn[FBF.FN.alpha]; c[17] = 2 * FBF.PHYS.build.glue.strength * FBF.PHYS.build.glue.t / (FBF.PHYS.build.glue.E * FBF.PHYS.build.stick.width); // the glue's break bend (0.043 rad) shows the full warm color
-    const At = FBF.engine.sqrAt(R.E.St); c[18] = At.flaps; c[19] = At.rows - At.flaps; FBF.FLAP.words(fn, FBF.FN.flap, c, 20); // where the flaps start in sqr, the vec4s from there to the spars' rows (the flap words, then the gear words), and the flaps as the newest step takes them
+    const At = FBF.engine.sqrAt(R.E.St); c[18] = At.flaps; c[19] = At.rows - At.flaps; c[30] = FBF.FLAP.words(fn, FBF.FN.flap, c, 20, fn[FBF.FN.split]); // where the flaps start in sqr, the vec4s from there to the spars' rows (the flap words, then the gear words), and the flaps as the newest step takes them
     c[31] = R.E.St.nS; // the paper (build 147): a square's marks follow the sticks' in mrk
     c[32] = fn[FBF.FN.eye]; c[33] = fn[FBF.FN.eye + 1]; c[34] = fn[FBF.FN.eye + 2]; c[35] = 0.5 * R.h / Math.tan(0.5 * fn[FBF.FN.eye + 3]); // the eye, and the pixels a meter takes at a meter from it
     const W = R.E.W, fl = W && W.glide && fn[FBF.FN.follow] > 0.5 && !R.valley; // in a cruise the floor's picture follows the plane, W.glide m under its smoothed height (proc/nav.js), and never under the ground itself: a plane that near sees the ground.

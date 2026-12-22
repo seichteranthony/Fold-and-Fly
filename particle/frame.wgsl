@@ -26,8 +26,8 @@ struct Step {
   pc: vec4<f32>,   // and its shift (m); w (build 158): the part that comes off the plane in this step, plus 1, or 0 (tpart)
   fa: vec4<f32>,   // the flaps (build 132), for each group of spars cos a - 1 and sin a of its angle a: the wing's left of the balance point, the wing's right
   fb: vec4<f32>,   // the tail, the fins
-  fm: vec4<f32>,   // the wing's spar on the balance point's line (xy); z: 1 when a cut acts in this step (build 141), w: the place of its plane along the design's span (m)
-  pr: vec4<f32>,   // build 167: x the trim's differential of the props' pull (-1 to 1: share), y z w 0
+  fm: vec4<f32>,   // the wing's spar at the split between its halves (xy); z: 1 when a cut acts in this step (build 141), w: the place of its plane along the design's span (m)
+  pr: vec4<f32>,   // build 167: x the trim's differential of the props' pull (-1 to 1: share); build 181: y the slow motion's least kind of slot; build 205: z the rib at the split between the wing's two halves (flapCS); w 0
 }
 struct World {
   cap: array<vec4<f32>, 16>, // up to 8 capsules: (a, r), (b, 0)
@@ -37,9 +37,9 @@ struct World {
   b: vec4<f32>,    // the glue's break bend (rad), the wood's moment at break (N m: rupture a^3 / 6), the glue's scatter (a share), a paper edge's grip as a peel energy (J/m^2: the glue's, proc/frame.js's peel)
   p: vec4<f32>,    // the glue's grip on a stick's end in pull (N: its strength times a^2 (4 + the end grain's share), Tony's call 1B at build 112), a broken end's tack (N), its fade (m), the glue's thickness (m: the tack's rise)
   q: vec4<f32>,    // build 148, for the paper's flaps: the paper's mass per area (kg/m^2), a stick's width (m); build 176: a wheel's rolling friction (PHYS.course.wheel); build 182: a paper seam's critical fail's share
-  s: vec4<f32>,    // build 186: the push along its length at which a stick or a wire snaps (N: PHYS.build.pushSnap, Tony's A of 2026-12-16); build 190: overspeed's speed (m/s) and its charge's full time (us: 1 / cap s), 0
+  s: vec4<f32>,    // build 186: the push along its length at which a stick or a wire snaps (N: PHYS.build.pushSnap, Tony's A of 2026-12-16); build 190: overspeed's speed (m/s) and its charge's full time (us: 1 / cap s); build 205: a new stick's fit, times the break bend (offs)
   m: vec4<f32>,    // build 198: the ground's mesh (proc/world.js's MESH): its corner (x, y), its cell (m), and a wheel's radius (m: a wheel touches at its rim)
-  mn: vec4<u32>,   // the mesh's cells a side, 1 when the world has the mesh, 1 when no ground lies outside it (build 199: the valley's), 0
+  mn: vec4<u32>,   // the mesh's cells a side, 1 when the world has the mesh, 1 when no ground lies outside it (build 199: the valley's); build 205: a new stick's fit, m of its length (f32 bits: offs)
   hm: array<vec4<f32>, MESHV>, // its heights over the ground's height (g.x) at the (cells + 1)^2 corners, row by row along y, 4 a vec4
 }
 const MESHV: u32 = 1057u; // build 198: (64 + 1)^2 heights, 4 a vec4 (particle/engine.js's worldData)
@@ -98,7 +98,7 @@ struct Disp {
 @group(0) @binding(40) var<storage, read_write> ael: array<u32>;        // each panel's place in the order in which the panels left the solved form (1 the first), and 0 while it is in it (build 136). A word of its own table
 @group(0) @binding(41) var<storage, read> amp: array<f32>;              // the design's solved form (row k, column j), for the way home
 @group(0) @binding(42) var<storage, read_write> pcs: array<u32>;        // the pieces (build 137; see pieA): each joint's piece, the search's two sets of labels, a header, a word a workgroup, a word a joint
-@group(0) @binding(43) var<storage, read> agr: array<u32>;              // build 145: the lattice that acts (proc/air.js's blocks): each panel's group (its body's least joint, or NONE), the act's plane, the count of the other groups, their labels
+@group(0) @binding(43) var<storage, read> agr: array<u32>;              // build 145: the lattice that acts (proc/air.js's blocks): each panel's group (its body's least joint, or NONE), the act's plane, the count of the other groups, their labels; build 205: then each panel's stall onset (f32 bits)
 @group(0) @binding(44) var<storage, read_write> agw: array<u32>;        // agr's buffer, for home (airH)
 @group(0) @binding(45) var<storage, read_write> agv: array<f32>;      // build 146: each panel's circulation in the last step with the air, for the next step's flow between the bodies (a part of the state)
 @group(0) @binding(46) var<storage, read_write> pap: array<vec4<f32>>; // build 148: each paper square's flap (papS), PPV vec4s a square: (the sheet's way from its hinge in the world, the square's kind), (its point's velocity, the cosine of its angle from its glued place), (its way a slot before, the sine of that angle), then a loose square's three rows (build 149, ploose). A part of the state
@@ -645,9 +645,11 @@ fn urowsAll(li: u32) -> u32 { if (li == 0u) { wflag = crowsAll(); } return workg
 fn flapWord(k: u32) -> u32 { return sqr[SQ * nQ() + (k >> 2u)][k & 3u]; } // stick k's flap word (build 132): 0, or for a spar its root end at bit 0 and its row in the table plus 1 above it. The words and the rows sit in sqr after the squares
 fn gearAt() -> u32 { return SQ * nQ() + (D.s.y + 3u) / 4u; } // build 176: the joints' gear words in sqr, after the flap words (particle/engine.js's sqrAt)
 fn gearOf(j: u32) -> u32 { return (sqr[gearAt() + (j >> 6u)][(j >> 4u) & 3u] >> (2u * (j & 15u))) & 3u; } // joint j's way on the ground (proc/frame.js's gearKind): 0 the frame, 1 a wheel, 2 the tail's pin; 2 bits a joint, 64 a vec4
-fn flapRow(w: u32) -> vec4<u32> { return sqr[gearAt() + (D.s.x + 63u) / 64u + (w >> 1u) - 1u]; } // a spar's row: its crease's axis (xyz, as f32) and its group (w), after the gear words
-fn flapCS(g: u32) -> vec2<f32> { // a group's cos a - 1 and sin a in this slot: the wing's left and right, the tail, the fins, and the wing's spar on the balance point's line
-  if (g == 0u) { return S.fa.xy; } if (g == 1u) { return S.fa.zw; } if (g == 2u) { return S.fb.xy; } if (g == 3u) { return S.fb.zw; } return S.fm.xy;
+fn flapRow(w: u32) -> vec4<u32> { return sqr[gearAt() + (D.s.x + 63u) / 64u + (w >> 1u) - 1u]; } // a spar's row: its crease's axis (xyz, as f32), and its surface with its rib (w), after the gear words
+fn flapCS(w: u32) -> vec2<f32> { // a spar's cos a - 1 and sin a in this slot, by its row's word: its surface in the low 3 bits (0 the wing, 2 the tail, 3 the fins), its rib plus 64 above them.
+  // Build 205 (FBF.FLAP.pair): a wing's spar left of the split takes the left half's angle, one right of it the right half's, and the one at the split its own
+  let g = w & 7u; if (g == 2u) { return S.fb.xy; } if (g == 3u) { return S.fb.zw; }
+  let r = f32(w >> 3u) - 64.0; if (r < S.pr.z) { return S.fa.xy; } if (r > S.pr.z) { return S.fa.zw; } return S.fm.xy;
 }
 fn flapEnds(k: u32, e0: vec3<f32>) -> array<vec3<f32>, 2> { // stick k's rest direction at each end in this slot (build 132, test/cpu_step.js's setFlap): its own, and at a flap spar's root end its own turned
   // about the crease by its group's angle, e0 + (cos a - 1) e0 + sin a (axis x e0): the crease is square to the spar
@@ -1432,7 +1434,8 @@ var<workgroup> wm: array<f32, 288>;
   if (m == 0u || gone(lk.x) || gone(lk.y)) { mrk[k] = m; return; }
   let e0 = lne[3u * k].xyz; let d = dif(xP(lk.y), xP(lk.x)); let b = bendsOf(d, trn[2u * lk.x], trn[2u * lk.y], e0, flapEnds(k, e0));
   let si = glueShare(k, 0u, mrk[cntAt(k)] + 1u); let sj = glueShare(k, 1u, mrk[cntAt(k)] + 1u); let bb = Wd.b.x; let f = lne[3u * k].w * (length(d) - bitcast<f32>(lk.z)); // build 190: si and sj, the dice of its next build
-  let off = length(b[0].xyz) >= bb * si || length(b[1].xyz) >= bb * sj || abs(b[0].w) >= bb * min(si, sj) || f >= Wd.p.x * min(si, sj) || -f >= Wd.s.x;
+  let fr = (m & B_GONE) != 0u; let u = select(1.0, Wd.s.w, fr); // build 205: a new stick may stand further off (PHYS.spider.fit): she pulls its two joints to it
+  let off = length(b[0].xyz) >= u * bb * si || length(b[1].xyz) >= u * bb * sj || abs(b[0].w) >= u * bb * min(si, sj) || select(f >= Wd.p.x * min(si, sj) || -f >= Wd.s.x, abs(length(d) - bitcast<f32>(lk.z)) >= bitcast<f32>(Wd.mn.w), fr);
   mrk[k] = select(m, m | B_OFF, off);
 }
 
@@ -1802,8 +1805,11 @@ fn pieDone() -> bool { // a search runs, and its last round changed no label: it
   // least joint: were that joint gone with the plane's label still on it, the plane's fit would run about a joint that stands still. Here the search gave it its own label, and the plane its
   // new one. A joint whose sticks all snapped keeps them (they are built, and they show), so it stays
   let j = gi.x; let n = D.s.x;
-  if (j >= n || !pieDone() || pcs[j] != j || gst(j) != 0u) { return; }
-  for (var e = inc[j]; e < inc[j + 1u]; e++) { let k = inc[e] >> 1u; if (k < D.s.y && (mrk[k] & B_GONE) == 0u) { return; } }
+  if (j >= n || !pieDone() || pcs[j] != j || gst(j) != 0u || !bare(j)) { return; }
+  goneJ(j);
+}
+fn bare(j: u32) -> bool { for (var e = inc[j]; e < inc[j + 1u]; e++) { let k = inc[e] >> 1u; if (k < D.s.y && (mrk[k] & B_GONE) == 0u) { return false; } } return true; } // joint j has no built stick
+fn goneJ(j: u32) { // joint j is gone from this step on: it stands where it is, with no motion and no history
   pcs[pcG() + j] = 1u;
   vel[j] = vec4<f32>(0.0, 0.0, 0.0, vel[j].w);
   old[3u * j] = vec4<f32>(pos[2u * j].xyz, 0.0); old[3u * j + 1u] = vec4<f32>(pos[2u * j + 1u].xyz, 0.0); old[3u * j + 2u] = vec4<f32>(0.0);
@@ -1894,8 +1900,8 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
   if (tk != 0u) { // build 158 (spec 5.4; test/cpu_step.js's takePart): the step takes a part off the plane, and it builds none. A stick of the plane, with both of its ends on the plane and
     // no paper on it, is not built from now on: the mark of a stick that a new joint's arrival leaves (B_SEV | B_GONE: it holds nothing and shows nothing). Paper lies on a stick where a
     // square's edge on it is not peeled, so the paper comes off first. A paper square that is there has no paper from now on (Q_NONE: papS gives it the kind of a square that left).
-    // The one thread of the part writes: a stick's thread looks at every square once. An end that has no built stick left stays in the step until the pieces' search ends, which starts
-    // again in this step (grwB): it is a piece of its own then, and pieG takes it out of the step
+    // The one thread of the part writes: a stick's thread looks at every square once. An end that has no built stick left goes in this step (grwB, build 205), or when the pieces' search
+    // ends, if the plane's label is its own: the search starts again in this step, the end is a piece of its own then, and pieG takes it out of the step
     if (tk <= nS) {
       let k = tk - 1u;
       if (i != k) { return; }
@@ -1946,6 +1952,12 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
   let j = gi.x; let n = D.s.x;
   if (bpart() == 0u && tpart() == 0u) { return; } // build 158: a take raises the generation and starts the search again too: a part that came off changes links as a part that is built does
   if (j < n && gst(j) == 2u) { pcs[pcG() + j] = 0u; pcs[j] = pcs[3u * n]; }
+  let tk = tpart();
+  if (tk != 0u && tk <= D.s.y && j < n) { // build 205 (test/cpu_step.js's takePart): an end of the stick that came off with no other built stick goes with it, unless the plane's label is its own. Builds 158 to 204 left each to
+    // the search's end (pieG). In a speed build a part comes off or joins in every step, so no search ended: the joints of a wing tip fell away with the plane's label on them, and the plane's fit and the air's frame took them for the plane
+    let l = lnk[tk - 1u]; let M = pcs[3u * n];
+    if ((mrk[tk - 1u] & B_GONE) != 0u && (l.x == j || l.y == j) && gst(j) == 0u && pcs[j] == M && M != j && bare(j)) { pcs[j] = j; goneJ(j); }
+  }
   if (j == 0u) { pcs[3u * n + 7u] = pcs[3u * n + 7u] + 1u; pcs[3u * n + 3u] = NONE; }
 }
 // ---- a joint's mass from its built parts (build 170; spec 5.1; proc/frame.js's masses is the reference). Tony, 2026-12-16, to "a joint's mass follows its built parts next": "A." A joint's
@@ -2213,7 +2225,7 @@ fn atanP(un: f32, ut: f32) -> f32 { // atan2(un, ut) for ut >= 0 (ut and un both
   if (au <= ut) { return select(0.0, atanA(un / ut), ut > 0.0); }
   return sign(un) * (1.5707964 - atanA(ut / au));
 }
-fn attached(un: f32, ut: f32, k: u32) -> f32 { return 1.0 / (1.0 + exp((abs(atanP(un, ut)) - apan(k, 7u).w) / apan(k, 8u).x)); } // a panel's attached share from its angle to its own air (the stall blend)
+fn attached(un: f32, ut: f32, k: u32) -> f32 { return 1.0 / (1.0 + exp((abs(atanP(un, ut)) - bitcast<f32>(agr[2u * D.a.x + 2u + k])) / apan(k, 8u).x)); } // a panel's attached share from its angle to its own air (the stall blend). Build 205: its stall onset is its body's own, with the lattice that acts (proc/air.js's onset)
 
 fn paperOn(s: u32) -> f32 { // the share of square s's tension field that is still glued, against its share when whole (build 136; glue0's shares of its two ties, added): 1 whole, 1/2 with one edge
   // loose, 1/4 with two edges loose that meet, and 0 with two loose edges that face each other. A strip has three glued edges and a free one: 1 whole, 1/2 with a spar's edge loose, 0 with its root's
@@ -2340,7 +2352,7 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
   let row = i * N;
   for (var k = 0u; k < N; k++) { let e = amw[row + k]; amw[row + k] = vec4<f32>(e.xyz, amp[row + k]); }
   let A = hmA(); // build 156: the lattice of home's image: amp holds its solved form, and the image its order and its groups (all zeros for the whole plane, as before)
-  ael[i] = hom[A + i]; agw[i] = hom[A + N + i]; agw[N + 2u + i] = hom[A + 2u * N + 2u + i]; // build 145: one group, the plane's (joint 0's), with every panel, and no other group in the list: the design's table, word for word
+  ael[i] = hom[A + i]; agw[i] = hom[A + N + i]; agw[N + 2u + i] = hom[A + 2u * N + 2u + i]; agw[2u * N + 2u + i] = hom[A + 3u * N + 2u + i]; // (build 205: the last, the panels' stall onsets) build 145: one group, the plane's (joint 0's), with every panel, and no other group in the list: the design's table, word for word
   if (i == 0u) { agw[N] = hom[A + 2u * N]; agw[N + 1u] = hom[A + 2u * N + 1u]; }
 }
 @compute @workgroup_size(64) fn airW(@builtin(global_invocation_id) gi: vec3<u32>) { // build 146: each lifting panel's horseshoe in the world, from the plane's least joint, by its body's frame, while the

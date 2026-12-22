@@ -62,18 +62,22 @@ FBF.frame = (function () {
     const tol = PHYS.build.joint, pts = [], grid = new Map(), cell = (v) => Math.floor(v / (4 * tol)) + 512, gk = (x, y, z) => (x & 1023) | ((y & 1023) << 10) | ((z & 1023) << 20);
     const find = (p) => { const cx = cell(p[0]), cy = cell(p[1]), cz = cell(p[2]); let best = -1; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) { const L = grid.get(gk(cx + a, cy + b, cz + c)); if (L) for (const i of L) { if (best >= 0 && i >= best) continue; const q = pts[i]; if (Math.abs(q[0] - p[0]) < tol && Math.abs(q[1] - p[1]) < tol && Math.abs(q[2] - p[2]) < tol) best = i; } } return best; };
     const at = (p) => { const i = find(p); if (i >= 0) return i; pts.push(p.slice()); const k = gk(cell(p[0]), cell(p[1]), cell(p[2])); if (!grid.has(k)) grid.set(k, []); grid.get(k).push(pts.length - 1); return pts.length - 1; };
+    if (B.forms > 1) { const all = (1 << B.forms) - 1; for (const s of B.sticks) if (s.fm === all) { at(s.a); at(s.b); } } // build 205, a plane of forms: the joints that every form has come first. A piece's label is its least joint, so the plane's label is a joint that no change of form takes off (test/cpu_step.js's takePart)
     const ends = B.sticks.map((s) => [at(s.a), at(s.b)]);
     return { pts: pts, ends: ends, find: find };
   }
 
   function make(B) { // the live structure of a build (call A): joints (rest place, mass), sticks (two joints, rest length, stiffness, rest direction), paper ties, and the glue's stiffness
+    // Build 205, a plane of forms (proc/grow.js): the frame holds the parts of every form. fmP: each part's forms as bits (a stick k at k, a paper square s at sticks + s), and fmJ: each joint's, those of its
+    // sticks. One bit (1) when the build has one form. The frame's mass and its balance point are the last form's, and its origin lies on the design's middle line
+    const NF = B.forms > 1 ? B.forms : 1, LB = 1 << (NF - 1), fmOf = (q) => (NF > 1 ? q.fm : 1);
     const C = PHYS.build, a = C.stick.width, J = joints(B), n = J.pts.length, mass = new Float64Array(n), S = [], T = [], Q = [], sOf = new Map(), idOf = new Map();
-    const lump = new Float64Array(n), shS = [], shQ = []; // build 170: each joint's own weights, and each stick's and each square's share of its mass at each of its ends or corners (masses below)
+    const lump = new Float64Array(n), shS = [], shQ = [], last = NF > 1 ? new Float64Array(n) : mass; // build 170: each joint's own weights, and each stick's and each square's share of its mass at each of its ends or corners (masses below). last (build 205): each joint's mass in the last form
     const dist = (i, j) => len(sub(J.pts[i], J.pts[j]));
     B.sticks.forEach((s, si) => { // a stick: half its mass on each end; a stiff link of wood in series with its glue blob
       const m = s.wire ? C.gear.wireMass * len(sub(s.b, s.a)) : C.stick.mass * len(sub(s.b, s.a)) / C.stick.length, e = J.ends[si]; // (build 165: a link of the gear's wire has the wire's mass)
       if (!idOf.has(s.id)) idOf.set(s.id, si);
-      mass[e[0]] += m / 2; mass[e[1]] += m / 2;
+      mass[e[0]] += m / 2; mass[e[1]] += m / 2; if (NF > 1 && (fmOf(s) & LB)) { last[e[0]] += m / 2; last[e[1]] += m / 2; }
       if (e[0] === e[1] || dist(e[0], e[1]) < 1e-6) { lump[e[0]] += m / 2; lump[e[1]] += m / 2; return; } // (build 170: a stick that is no link weighs on its joint as the joint's own)
       sOf.set(si, S.length); S.push([e[0], e[1], dist(e[0], e[1]) / (C.wood * a * a) + C.glue.t / (C.glue.E * a * a), si]); shS.push(m / 2);
     });
@@ -81,20 +85,22 @@ FBF.frame = (function () {
       const q = skinCorners(B, k); if (!q) return;
       const nd = q.map((p) => J.find(p)); if (nd.some((i) => i < 0)) return;
       const area = 0.5 * len(cross(sub(q[2], q[0]), sub(q[3], q[1])));
-      for (const i of nd) mass[i] += C.paper * area / 4;
+      for (const i of nd) mass[i] += C.paper * area / 4; if (NF > 1 && (fmOf(k) & LB)) for (const i of nd) last[i] += C.paper * area / 4;
       const own = () => { for (const i of nd) lump[i] += C.paper * area / 4; }; // (build 170: a square with no ties weighs on its corners as their own)
       if (dist(nd[0], nd[2]) <= 1e-6 || dist(nd[1], nd[3]) <= 1e-6) { own(); return; } // a square folded onto itself carries nothing
       const ed = [0, 1, 2, 3].map((e) => { const p = nd[e], r = nd[(e + 1) % 4]; for (const id of k.sticks) { const si = idOf.get(id), E2 = J.ends[si]; if (sOf.has(si) && ((E2[0] === p && E2[1] === r) || (E2[0] === r && E2[1] === p))) return sOf.get(si); } return -1; }); // edge e runs from corner e to corner e + 1
       if (ed.some((x, e) => x < 0 && !(k.free && e === 3))) { own(); return; } // every edge on its stick, but a strip's free edge (edge 3), which has none
       T.push([nd[0], nd[2], 1 / C.paperShear, ki], [nd[1], nd[3], 1 / C.paperShear, ki]); shQ.push(C.paper * area / 4); // its ties in a pair: a square's ties are links nS + 2 s and nS + 2 s + 1
-      Q.push({ c: nd, e: ed, free: !!k.free, part: k.part, out: !!k.out });
+      Q.push({ c: nd, e: ed, free: !!k.free, part: k.part, fm: fmOf(k) });
     });
-    const hulls = hullsOf(B), props = []; // props (build 156): each hull's front joints, left to right. A prop pulls there (proc/grown.js's pull, particle/frame.wgsl's airJ)
-    for (const h of hulls) { const fr = h.frontPts.map((p) => J.find(p)).filter((i) => i >= 0); props.push(fr); for (const i of fr) { mass[i] += (C.prop + C.wheel) / Math.max(1, fr.length); lump[i] += (C.prop + C.wheel) / Math.max(1, fr.length); } } // a prop and the hamster's wheel at each hull's front
-    const wheels = []; for (const l of B.lumps || []) { const i = J.find(l.at); if (i >= 0) { mass[i] += l.mass; lump[i] += l.mass; if (l.wheel) wheels.push(i); } } // build 165: the build's weights at their joints (the gear's wheels), and the wheels' joints
+    // props (build 156): each hull's front joints, left to right. A prop pulls there (proc/grown.js's pull, particle/frame.wgsl's airJ). Build 205: a build may name its props (proc/grow.js's props), each with
+    // its joint, its hull and its forms (propF): the right hull's prop stands at its long nose in some forms and at its hub in the others, and only one of the two joints is on the plane
+    const PL = B.props ? B.props.slice().sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]) : null, hulls = PL ? null : hullsOf(B), props = [], propF = PL ? PL.map(fmOf) : hulls.map(() => 1);
+    for (const h of PL || hulls) { const fr = (PL ? [h.at] : h.frontPts).map((p) => J.find(p)).filter((i) => i >= 0); props.push(fr); for (const i of fr) { const w = (C.prop + C.wheel) / Math.max(1, fr.length); mass[i] += w; lump[i] += w; if (NF > 1 && (fmOf(h) & LB)) last[i] += w; } } // a prop and the hamster's wheel at each hull's front
+    const wheels = []; for (const l of B.lumps || []) { const i = J.find(l.at); if (i >= 0) { mass[i] += l.mass; lump[i] += l.mass; if (NF > 1 && (fmOf(l) & LB)) last[i] += l.mass; if (l.wheel) wheels.push(i); } } // build 165: the build's weights at their joints (the gear's wheels), and the wheels' joints
     let M = 0, cx = 0, cy = 0, cz = 0;
-    for (let i = 0; i < n; i++) { M += mass[i]; cx += mass[i] * J.pts[i][0]; cy += mass[i] * J.pts[i][1]; cz += mass[i] * J.pts[i][2]; }
-    cx /= M; cy /= M; cz /= M;
+    for (let i = 0; i < n; i++) { M += last[i]; cx += last[i] * J.pts[i][0]; cy += last[i] * J.pts[i][1]; cz += last[i] * J.pts[i][2]; }
+    cx = NF > 1 ? 0 : cx / M; cy /= M; cz /= M;
     const nS = S.length, nT = T.length, nL = nS + nT, pos = new Float32Array(n * 4), vel = new Float32Array(n * 4);
     let xmin = Infinity; for (let i = 0; i < n; i++) xmin = Math.min(xmin, J.pts[i][0]);
     for (let i = 0; i < n; i++) { pos[i * 4] = J.pts[i][0] - cx; pos[i * 4 + 1] = J.pts[i][1] - cy; pos[i * 4 + 2] = J.pts[i][2] - cz; pos[i * 4 + 3] = 1 / mass[i]; vel[i * 4 + 3] = J.pts[i][0] < xmin + 0.03 ? 1 : 0; } // the rest places about the balance point, as the GPU holds them (f32); w marks the left wing tip, which a touch kicks (M1's stand-in input)
@@ -113,21 +119,16 @@ FBF.frame = (function () {
     // Build 166: each prop's band spar, the truss of its hull's chain: the chain's sticks and every stick of the chain's parts joined to them through each other (the matchstick plane: its hull's
     // whole keel; a boom's truss on the older stages). The band runs along it from the prop's hook at the front to the rear hook at the chain's back (spec 9.2: a longer hull section gives its
     // motor more torque), so a prop pulls once every stick of its spar is built (proc/grown.js's props, particle/frame.wgsl's airJ, test/cpu_air.js's forces)
-    const sIx = new Map(B.sticks.map((s, i) => [s, i])), keels = hulls.map((h) => {
+    // Build 205: a prop that its build names has the sticks of its hull's keel that stand in every one of its forms. So the right hull's prop at its long nose does not pull before the nose stands
+    const sIx = new Map(B.sticks.map((s, i) => [s, i])), keels = PL ? PL.map((q) => { const f = fmOf(q), out = []; for (let k = 0; k < nS; k++) { const s = B.sticks[S[k][3]]; if (s.part === 'keel' && s.of === q.of && (fmOf(s) & f) === f) out.push(k); } return Int32Array.from(out); }) : hulls.map((h) => {
       const parts = new Set(), seen = new Uint8Array(nS), q = [];
       for (const s of h.sticks) { const k = sOf.get(sIx.get(s)); if (k === undefined || seen[k]) continue; seen[k] = 1; q.push(k); parts.add(part[k]); }
       for (let a = 0; a < q.length; a++) for (const j of [lnk[q[a] * 4], lnk[q[a] * 4 + 1]]) for (let e = inc[j]; e < inc[j + 1]; e++) { const k = inc[e] >> 1; if (k < nS && !seen[k] && parts.has(part[k])) { seen[k] = 1; q.push(k); } }
       return Int32Array.from(q.sort((a, b) => a - b));
     });
-    // Build 169: the crew level (proc/grow.js's crew hull; spec 9.1). Build 174: the frame's levels, of which the crew level is the first. lvl, for each part (a stick k at k, a paper square s at
-    // sticks + s): L a part that comes with level L, -L a part that leaves at it, 0 the others. Level 1, the crew level: the box comes, and the first hull's web leaves (the box's walls push it
-    // out). Level 2, the second engine's wheels (Tony, 2026-12-16, 16:10): the first hull's wheel under its keel comes, and its two side wheels leave. levJ: L for each joint that only level L's
-    // coming sticks hold (it comes with that level), -L for each joint that only its leaving sticks hold (it leaves with them), 0 the others. crewJ: the crew level's joints (levJ 1)
-    const lvl = new Int8Array(nS + Q.length), levJ = new Int8Array(n), mixJ = new Uint8Array(n); let crew = 0;
-    for (let k = 0; k < nS; k++) { const sk = B.sticks[S[k][3]], L = part[k] === 'crew' ? 1 : sk.swapIn ? 2 : sk.swapOut ? -2 : 0; lvl[k] = L; if (L === 1) crew++; for (const e of [0, 1]) { const j = S[k][e]; if (L === 0) mixJ[j] = 1; else if (levJ[j] === 0) levJ[j] = L; else if (levJ[j] !== L) mixJ[j] = 1; } }
-    Q.forEach((q, s2) => { if (q.part === 'crew') { lvl[nS + s2] = 1; crew++; } else if (q.out) lvl[nS + s2] = -1; });
-    for (let j = 0; j < n; j++) if (mixJ[j]) levJ[j] = 0;
-    const crewJ = Uint8Array.from(levJ, (v) => (v === 1 ? 1 : 0));
+    const fmP = new Uint16Array(nS + Q.length), fmJ = new Uint16Array(n), wingJ = new Uint8Array(n); // build 205: the forms of each part and of each joint, and the joints of the wing's own sticks (proc/grown.js's split)
+    for (let k = 0; k < nS; k++) { const f = fmOf(B.sticks[S[k][3]]); fmP[k] = f; for (const e of [0, 1]) { fmJ[S[k][e]] |= f; if (part[k] === 'wing') wingJ[S[k][e]] = 1; } }
+    Q.forEach((q, s2) => { fmP[nS + s2] = q.fm; });
     const propOf = new Int32Array(n).fill(-1), propX = props.map((fr, t) => { let x = 0; for (const j of fr) { propOf[j] = t; x += pos[j * 4]; } return fr.length ? x / fr.length : 0; }); // build 167: each joint's prop (-1: none), and each prop's place along the span (the mean of its front joints' x): the share of the pull that the trim gives it lies on it (proc/grown.js's share)
     const kg = C.glue.E * Math.pow(a, 4) / 12 / C.glue.t; // the glue's bending stiffness at a butt joint (N m): build 94's frame model
     const nQ = Q.length, sq = new Uint32Array(nQ * 8), su = new Float64Array(nQ * 16), P3 = (i, c) => pos[i * 4 + c]; // a square: its corners and its edges' sticks (8 a square), and each edge's paper direction at rest and its side (16 a square)
@@ -144,36 +145,37 @@ FBF.frame = (function () {
       }
     });
     // The flaps' spars (build 132; spec 9.3): a strip's two spars carry it, and the crease is the strip's root, the trailing stick. A flap's angle turns each spar's rest direction at its root end
-    // about the crease: wing and tail strips trailing edge down for a positive angle, fin strips trailing edge toward -x. Each spar belongs to one group (FBF.FLAP.groups): the wing's left of
-    // the balance point, the wing's right, the tail, the fins, or the wing's spar on the balance point's line, which takes the mean of the two wing angles (so a roll's mirror leaves it flat:
-    // Tony's call 1A at build 131). The balance point is the frame's as it stands. flapWord holds a word for each stick: 0, or for a spar its root end at bit 0 and its place in the table, plus 1,
+    // about the crease: wing and tail strips trailing edge down for a positive angle, fin strips trailing edge toward -x. Each spar belongs to a surface (g: 0 the wing, 2 the tail, 3 the fins),
+    // and a wing's spar has its rib, its place along the span in bays from the design's middle line (rib). Build 205: the split between the wing's two halves (FBF.FLAP.split) gives each of them its angle, and
+    // the spar at the split takes an angle between the two (so a roll's mirror leaves it flat: Tony's call 1A at build 131). flapWord holds a word for each stick: 0, or for a spar its root end at bit 0 and its place in the table, plus 1,
     // from bit 1. Builds 132 and 133 kept these bits in the link's kind word, and on the phone's GPU the step then went wrong in every slot with contacts (spec 5.7): the kind word is plain again
-    const fl = { n: 0, stick: [], end: [], axis: [], g: [], tip: [], root: [] }, flapOf = new Int32Array(nS).fill(-1), PJ = (i) => [pos[i * 4], pos[i * 4 + 1], pos[i * 4 + 2]], unitV = (v) => mul(v, 1 / len(v));
+    const fl = { n: 0, stick: [], end: [], axis: [], g: [], rib: [], tip: [], root: [] }, flapOf = new Int32Array(nS).fill(-1), PJ = (i) => [pos[i * 4], pos[i * 4 + 1], pos[i * 4 + 2]], unitV = (v) => mul(v, 1 / len(v));
     Q.forEach((q) => {
       if (!q.free) return;
       let nr = unitV(cross(sub(PJ(q.c[2]), PJ(q.c[1])), sub(PJ(q.c[0]), PJ(q.c[1])))); if ((q.part === 'fin' ? nr[0] : nr[2]) < 0) nr = mul(nr, -1); // the strip's side: up, or +x on a fin
       for (const [e, root, tip] of [[0, q.c[1], q.c[0]], [2, q.c[2], q.c[3]]]) {
         const k = q.e[e], ax = unitV(cross(nr, unitV(sub(PJ(tip), PJ(root))))); let f = flapOf[k];
-        if (f < 0) { f = fl.n++; flapOf[k] = f; fl.stick.push(k); fl.end.push(lnk[k * 4] === root ? 0 : 1); fl.axis.push([0, 0, 0]); fl.tip.push(tip); fl.root.push(root); const x = pos[root * 4]; fl.g.push(q.part === 'wing' ? (x < -1e-4 ? 0 : x > 1e-4 ? 1 : 4) : q.part === 'tail' ? 2 : 3); } // x: from the balance point, where the rest places lie already (build 139: the line took cx off once more, which is 0 on every stage)
+        if (f < 0) { f = fl.n++; flapOf[k] = f; fl.stick.push(k); fl.end.push(lnk[k * 4] === root ? 0 : 1); fl.axis.push([0, 0, 0]); fl.tip.push(tip); fl.root.push(root); const x = pos[root * 4]; fl.g.push(q.part === 'wing' ? 0 : q.part === 'tail' ? 2 : 3); fl.rib.push(q.part !== 'wing' || Math.abs(x) <= 1e-4 ? 0 : Math.sign(x) * Math.max(1, Math.min(63, Math.round(Math.abs(x) / C.stick.length)))); } // x: from the design's middle line
         fl.axis[f] = add(fl.axis[f], ax);
       }
     });
     const flapWord = new Uint32Array(nS);
     for (let f = 0; f < fl.n; f++) { fl.axis[f] = unitV(fl.axis[f]); flapWord[fl.stick[f]] = ((f + 1) << 1) | fl.end[f]; }
     const pins = B.gear && B.gear.pins ? B.gear.pins.map((q) => J.find(q)) : [], gearKind = new Uint8Array(n); for (const j of wheels) gearKind[j] = 1; for (const j of pins) gearKind[j] = 2; // build 176: each joint's way on the ground, 1 a wheel (it rolls along its hull and grips across it), 2 the tail's pin (it drags), 0 the frame
-    return { n: n, nS: nS, nT: nT, nL: nL, nQ: nQ, sq: sq, su: su, side: out.n, sides: out.how, pos: pos, vel: vel, lnk: lnk, lne: lne, L64: L64, k64: k64, e64: e64, part: part, inc: inc, kg: kg, kt: kg / 2, mass: M, cg: [cx, cy, cz], hulls: hulls.length, props: props, keels: keels, propOf: propOf, propX: propX, wheels: wheels, pin: B.gear ? J.find(B.gear.pin) : -1, pins: pins, gearKind: gearKind, wheelR: B.gear ? B.gear.radius : 0, of: Int8Array.from(of), hullX: B.hulls ? B.hulls.slice() : [], band: B.reach || 0, pairs: !!B.pairs, jointMass: mass, lump: lump, mshare: mshare, from: all.map((l) => l[3]), flap: fl, flapOf: flapOf, flapWord: flapWord, start: B.start || 0, lvl: lvl, levJ: levJ, crewJ: crewJ, crew: crew }; // start (build 159): the start plane's half span (m) when the build names one (proc/grow.js's stage, proc/grown.js)
+    return { n: n, nS: nS, nT: nT, nL: nL, nQ: nQ, sq: sq, su: su, side: out.n, sides: out.how, pos: pos, vel: vel, lnk: lnk, lne: lne, L64: L64, k64: k64, e64: e64, part: part, inc: inc, kg: kg, kt: kg / 2, mass: M, cg: [cx, cy, cz], hulls: props.length, props: props, propF: propF, keels: keels, propOf: propOf, propX: propX, wheels: wheels, pin: B.gear ? J.find(B.gear.pin) : -1, pins: pins, gearKind: gearKind, wheelR: B.gear ? B.gear.radius : 0, of: Int8Array.from(of), hullX: B.hulls ? B.hulls.map((x) => x - cx) : [], band: B.reach || 0, pairs: !!B.pairs, jointMass: mass, lump: lump, mshare: mshare, from: all.map((l) => l[3]), flap: fl, flapOf: flapOf, flapWord: flapWord, start: B.start || 0, forms: NF, fmP: fmP, fmJ: fmJ, wingJ: wingJ }; // start (build 159): the start plane's half span (m) when the build names one (proc/grow.js's stage, proc/grown.js)
   }
   function outsides(Q, P3) { // each paper square's outside (Tony at build 111: "The squares cover the outside of any face they're pasted on."): the side where a line from the square's middle, square
     // to it, meets no other paper. A square open on both sides (a wing) or closed on both (a face inside) takes the side of the squares beside it in its surface (an edge's stick shared within 30
     // degrees), in rings from the squares the lines decide. The rest (a surface with no open side) face up when flat and away from the balance point when upright. n: each square's outside at rest
+    // Build 205: a square meets only the paper of the forms that it shares, since the frame holds the parts of every form
     const nQ = Q.length, X = (i) => [P3(i, 0), P3(i, 1), P3(i, 2)], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nn = (a) => mul(a, 1 / len(a)), O = new Float64Array(nQ * 3), how = { line: 0, surface: 0, rest: 0 };
     const G = Q.map((s) => { const c = s.c.map(X), m = mul(c.reduce(add, [0, 0, 0]), 0.25); return { c: c, m: m, n: nn(cross(sub(c[2], c[0]), sub(c[3], c[1]))), r: Math.max(...c.map((p) => len(sub(p, m)))) }; });
     const tri = (o, d, a, b, c) => { const e1 = sub(b, a), e2 = sub(c, a), p = cross(d, e2), det = dot(e1, p); if (Math.abs(det) < 1e-15) return -1; const t0 = sub(o, a), u = dot(t0, p) / det; if (u < 0 || u > 1) return -1; const q = cross(t0, e1), v = dot(d, q) / det; if (v < 0 || u + v > 1) return -1; return dot(e2, q) / det; }; // Moller and Trumbore: the distance along d, or -1
-    const meets = (s, d) => { const o = G[s].m; for (let t = 0; t < nQ; t++) { if (t === s) continue; const w = sub(G[t].m, o), al = dot(w, d); if (al < -G[t].r || dot(w, w) - al * al > G[t].r * G[t].r) continue; const c = G[t].c; if (tri(o, d, c[0], c[1], c[2]) > 1e-3 || tri(o, d, c[0], c[2], c[3]) > 1e-3) return true; } return false; };
+    const meets = (s, d) => { const o = G[s].m; for (let t = 0; t < nQ; t++) { if (t === s || (Q[s].fm & Q[t].fm) === 0) continue; const w = sub(G[t].m, o), al = dot(w, d); if (al < -G[t].r || dot(w, w) - al * al > G[t].r * G[t].r) continue; const c = G[t].c; if (tri(o, d, c[0], c[1], c[2]) > 1e-3 || tri(o, d, c[0], c[2], c[3]) > 1e-3) return true; } return false; };
     const set = new Uint8Array(nQ), put = (s, v) => { O[s * 3] = v[0]; O[s * 3 + 1] = v[1]; O[s * 3 + 2] = v[2]; set[s] = 1; };
     for (let s = 0; s < nQ; s++) { const up = meets(s, G[s].n), down = meets(s, mul(G[s].n, -1)); if (up !== down) { put(s, up ? mul(G[s].n, -1) : G[s].n); how.line++; } }
     const by = new Map(); Q.forEach((s, qi) => { for (const k of s.e) { if (k < 0) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(qi); } });
-    const nb = Q.map((s, qi) => { const out = []; for (const k of s.e) if (k >= 0) for (const t of by.get(k)) if (t !== qi && Math.abs(dot(G[qi].n, G[t].n)) >= Math.cos(Math.PI / 6) && out.indexOf(t) < 0) out.push(t); return out; });
+    const nb = Q.map((s, qi) => { const out = []; for (const k of s.e) if (k >= 0) for (const t of by.get(k)) if (t !== qi && (s.fm & Q[t].fm) !== 0 && Math.abs(dot(G[qi].n, G[t].n)) >= Math.cos(Math.PI / 6) && out.indexOf(t) < 0) out.push(t); return out; });
     let ring = []; for (let s = 0; s < nQ; s++) if (set[s]) ring.push(s);
     while (ring.length) { const next = []; for (const s of ring) for (const t of nb[s]) if (!set[t]) { put(t, dot([O[s * 3], O[s * 3 + 1], O[s * 3 + 2]], G[t].n) >= 0 ? G[t].n : mul(G[t].n, -1)); how.surface++; next.push(t); } ring = next; }
     for (let s = 0; s < nQ; s++) if (!set[s]) { const n = G[s].n, k = Math.abs(n[2]) > 0.7 ? n[2] : dot(G[s].m, n); put(s, k >= 0 ? n : mul(n, -1)); how.rest++; }

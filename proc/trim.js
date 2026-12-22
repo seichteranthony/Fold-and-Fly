@@ -46,20 +46,20 @@ FBF.trim = (function () {
     const L = Air.L, N = L.N, fl = St.flap, tipOf = new Int32Array(St.n).fill(-1), strip = [], nrm = L.model.panels.map((p) => p.n);
     for (let f = 0; f < fl.n; f++) tipOf[fl.tip[f]] = f;
     for (let k = 0; k < N; k++) { let any = false; for (let e = 0; e < 4; e++) if (tipOf[L.host[k * 4 + e]] >= 0) any = true; if (any) { strip.push(k); nrm[k] = [0, 0, 0]; } }
-    const Tr = { St: St, Air: Air, N: N, tipOf: tipOf, strip: strip, flat: strip.map(() => [0, 0, 0]), bent: strip.map(() => [0, 0, 0]), fio: { N: nrm, V: null, pf: new Float64Array(3 * N) }, Q: new Float64Array(12), ang: new Float64Array(4), vb: [0, 0, 0], aref: null, job: null, want: false, sent: new Float64Array(6), a: NaN, pull: NaN, last: null, n: 0, ms: 0, t0: 0 };
+    const Tr = { St: St, Air: Air, N: N, tipOf: tipOf, strip: strip, flat: strip.map(() => [0, 0, 0]), bent: strip.map(() => [0, 0, 0]), fio: { N: nrm, V: null, pf: new Float64Array(3 * N) }, Q: new Float64Array(12), ang: new Float64Array(5), vb: [0, 0, 0], aref: null, job: null, want: false, sent: new Float64Array(7), a: NaN, pull: NaN, last: null, n: 0, ms: 0, t0: 0 };
     Tr.ang.fill(0); corners(Tr, Tr.ang, Tr.flat); // each strip panel's normal from its square's corners with flat strips: bend turns the design's normal by the change from it
     bend(Tr, Tr.ang);
     return Tr;
   }
-  function corners(Tr, a, out) { // each strip panel's normal from its square's four joints, with each spar's tip turned about its root by its group's angle (proc/frame.js's flaps: a[0..3] the
-    // wing's left, its right, the tail, the fins, in rad; the wing's middle spar takes the mean of the wing's two), as the step turns the spar's rest direction
+  function corners(Tr, a, out) { // each strip panel's normal from its square's four joints, with each spar's tip turned about its root by its angle (proc/frame.js's flaps: a[0..3] the
+    // wing's left half, its right half, the tail, the fins, in rad; a[4], build 205, the split between the wing's halves: FBF.FLAP.angle), as the step turns the spar's rest direction
     const St = Tr.St, L = Tr.Air.L, P = St.pos, fl = St.flap, Q = Tr.Q;
     for (let t = 0; t < Tr.strip.length; t++) {
       const k = Tr.strip[t];
       for (let e = 0; e < 4; e++) {
         const j = L.host[k * 4 + e], f = Tr.tipOf[j]; let x = P[j * 4], y = P[j * 4 + 1], z = P[j * 4 + 2];
         if (f >= 0) {
-          const g = fl.g[f], an = g < 4 ? a[g] : 0.5 * (a[0] + a[1]), r = fl.root[f], ax = fl.axis[f], dx = x - P[r * 4], dy = y - P[r * 4 + 1], dz = z - P[r * 4 + 2], c = Math.cos(an), s = Math.sin(an);
+          const an = FL.angle(a, fl.g[f], fl.rib[f], a[4]), r = fl.root[f], ax = fl.axis[f], dx = x - P[r * 4], dy = y - P[r * 4 + 1], dz = z - P[r * 4 + 2], c = Math.cos(an), s = Math.sin(an);
           const along = ax[0] * dx + ax[1] * dy + ax[2] * dz, cx = ax[1] * dz - ax[2] * dy, cy = ax[2] * dx - ax[0] * dz, cz = ax[0] * dy - ax[1] * dx;
           x = P[r * 4] + dx * c + cx * s + ax[0] * along * (1 - c); y = P[r * 4 + 1] + dy * c + cy * s + ax[1] * along * (1 - c); z = P[r * 4 + 2] + dz * c + cz * s + ax[2] * along * (1 - c);
         }
@@ -100,7 +100,8 @@ FBF.trim = (function () {
     // strip angle against the free travel), end (how the search ended: level, edge, reach, rounds, or no balance), rn (what is left of the balance, of the weight), ok (it found a balance), its (the balances' rounds), outs (the attacks), calls
     const St = Tr.St, Air = Tr.Air, P = St.pos, W = sx.M * PHYS.g, cg = [sx.c[0], sx.c[1], sx.c[2]], R = ref(Tr);
     const m = FBF.air.view(Air, St, sx.on, sx.mrk).model, pj = FBF.grown.props(St, sx.on, sx.mrk); // build 166: the props that pull, by the read's marks (a prop pulls once its band spar is built)
-    const ang = Tr.ang, vb = Tr.vb, lim = 1.5 * FL.limit * D2R; let calls = 0, its = 0, ca = 1, sa = 0; // ca, sa: the attack of the balance that ev takes
+    const ang = Tr.ang, vb = Tr.vb, lim = 1.5 * FL.limit * D2R, sp = FBF.grown.split(St, sx.on); ang[4] = sp; // (sp, build 205: the split between the halves of the wing that stands)
+    let calls = 0, its = 0, ca = 1, sa = 0; // ca, sa: the attack of the balance that ev takes
     const px = pj.map((j) => St.propX[St.propOf[j]]); let plo = Infinity, phi = -Infinity; for (const v of px) { plo = Math.min(plo, v); phi = Math.max(phi, v); } // build 167: each pulling joint's prop place, and the span of the props that pull
     const multi = phi - plo > 1e-6, free = (1 - FREE) * FL.limit * D2R / COVER; // build 168: the yaw's number (x[5]) on a plane whose props pull at two places or more: the fins to the end of their free travel (free), and past it the props' differential (proc/grown.js's share), d = -(|x[5]| - free) / free with the sign that turns the nose the same way (fins toward -x turn the nose left, d < 0 lowers the left props, which turns it left too). One number, so the engines take only what passes the fins' free travel, and the fins come back when less will do
     const finsOf = (u) => multi ? Math.max(-free, Math.min(free, u)) : u, difOf = (u) => multi && Math.abs(u) > free ? -Math.sign(u) * (Math.abs(u) - free) / free : 0;
@@ -209,7 +210,7 @@ FBF.trim = (function () {
     if (best !== null) { for (let i = 0; i < 6; i++) x[i] = best.x[i]; a = best.a; nr = best.nr; }
     const cl = (v) => Math.max(-FL.limit * D2R, Math.min(FL.limit * D2R, COVER * v));
     const fins = finsOf(x[5]), dif = difOf(x[5]);
-    return { ok: best !== null, d: [cl(x[3]), cl(-x[3]), cl(x[4]), cl(fins)], raw: [x[3], -x[3], x[4], fins], dif: dif, V: x[0], beta: 0, bank: x[1], th: x[2], a: a, gam: x[2] - a, use: use(), end: end, rn: nr, its: its, outs: outsAll, calls: calls, props: pj.length, multi: multi };
+    return { ok: best !== null, d: [cl(x[3]), cl(-x[3]), cl(x[4]), cl(fins)], raw: [x[3], -x[3], x[4], fins], dif: dif, split: sp, V: x[0], beta: 0, bank: x[1], th: x[2], a: a, gam: x[2] - a, use: use(), end: end, rn: nr, its: its, outs: outsAll, calls: calls, props: pj.length, multi: multi };
   }
   function level(Tr, sx, pull) { // build 166: the plane sx in level flight. From the pull on each prop, the pull that holds its height, and the trim there: while the flight at the
     // pull sinks, the pull grows by the weight's part along the path (at the most three times), over the props that sx has. Returns { r: the trim's flight, pull }. A cruise of the
@@ -225,8 +226,8 @@ FBF.trim = (function () {
     return { v: [wx, vy * c - wz * s, vy * s + wz * c], q: [Math.sin(r.th / 2) * Math.cos(bk / 2), Math.cos(r.th / 2) * Math.sin(bk / 2), Math.sin(r.th / 2) * Math.sin(bk / 2), Math.cos(r.th / 2) * Math.cos(bk / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: r };
   }
   function ask(Tr) { Tr.want = true; } // the plane as it stands changed (a read of the structure)
-  function reset(Tr, sent, a, pull, bank, dif) { // (bank, build 166: the bank that acts with those angles; sent[4] holds it. dif, build 167: the props' differential that acts; sent[5] holds it)
-    Tr.job = null; Tr.want = false; Tr.a = Number.isFinite(a) ? a : NaN; Tr.pull = Number.isFinite(pull) ? pull : NaN; if (sent) for (let i = 0; i < 4; i++) Tr.sent[i] = sent[i]; else Tr.sent.fill(0); Tr.sent[4] = Number.isFinite(bank) ? bank : 0; Tr.sent[5] = Number.isFinite(dif) ? dif : 0; } // home, a new flight or a snapshot's way back: no solve runs, and the angles that act are sent's (the keeper's), or flat. a: the attack of those angles' flight when it is known (home's), where the next solve's search starts
+  function reset(Tr, sent, a, pull, bank, dif, sp) { // (sp, build 205: the wing's split that acts; sent[6] holds it. bank, build 166: the bank that acts with those angles; sent[4] holds it. dif, build 167: the props' differential that acts; sent[5] holds it)
+    Tr.job = null; Tr.want = false; Tr.a = Number.isFinite(a) ? a : NaN; Tr.pull = Number.isFinite(pull) ? pull : NaN; if (sent) for (let i = 0; i < 4; i++) Tr.sent[i] = sent[i]; else Tr.sent.fill(0); Tr.sent[4] = Number.isFinite(bank) ? bank : 0; Tr.sent[5] = Number.isFinite(dif) ? dif : 0; Tr.sent[6] = Number.isFinite(sp) ? sp : 0; } // home, a new flight or a snapshot's way back: no solve runs, and the angles that act are sent's (the keeper's), or flat. a: the attack of those angles' flight when it is known (home's), where the next solve's search starts
   function work(Tr, Sx, pull, ms) { // in flight, each refresh: slices of the solve for ms at the most (one at the least). Returns the new angles once, when a solve ends with angles that differ
     // from those that act, else null. A solve reads the plane as it stands at its own start; a read that comes while it runs asks for the next solve
     if (Tr.job === null) { if (!Tr.want) return null; Tr.want = false; Tr.job = job(Tr, { on: Uint8Array.from(Sx.on), c: [Sx.c[0], Sx.c[1], Sx.c[2]], M: Sx.M, mrk: Sx.mrk.slice() }, pull, Tr.a); Tr.t0 = 0; Tr.pull = pull; } // (pull: the pull of the solve that runs or ran last; the page asks again when the engine's pull moved from it)
@@ -237,9 +238,9 @@ FBF.trim = (function () {
     Tr.job = null; Tr.last = r.value; Tr.n++; Tr.ms = Tr.t0;
     if (!r.value.ok) return null; // no balance: the trim that acts stays
     Tr.a = r.value.a; // the next solve's search starts at this attack
-    let differ = Math.abs(r.value.bank - Tr.sent[4]) > EPS || Math.abs(r.value.dif - Tr.sent[5]) > DEPS; for (let i = 0; i < 4; i++) if (Math.abs(r.value.d[i] - Tr.sent[i]) > EPS) differ = true;
+    let differ = r.value.split !== Tr.sent[6] || Math.abs(r.value.bank - Tr.sent[4]) > EPS || Math.abs(r.value.dif - Tr.sent[5]) > DEPS; for (let i = 0; i < 4; i++) if (Math.abs(r.value.d[i] - Tr.sent[i]) > EPS) differ = true;
     if (!differ) return null;
-    for (let i = 0; i < 4; i++) Tr.sent[i] = r.value.d[i]; Tr.sent[4] = r.value.bank; Tr.sent[5] = r.value.dif; // (build 166: the fifth number is the bank at which the plane flies straight with these angles; build 167: the sixth is the props' differential)
+    for (let i = 0; i < 4; i++) Tr.sent[i] = r.value.d[i]; Tr.sent[4] = r.value.bank; Tr.sent[5] = r.value.dif; Tr.sent[6] = r.value.split; // (build 205: the seventh is the wing's split; build 166: the fifth number is the bank at which the plane flies straight with these angles; build 167: the sixth is the props' differential)
     return Tr.sent;
   }
   return { make: make, ref: ref, job: job, solve: solve, level: level, start: start, ask: ask, reset: reset, work: work, bend: bend, COVER: COVER, EPS: EPS, FREE: FREE, LIFT: LIFT };

@@ -1,17 +1,12 @@
-// a plane of hulls along its growth: at each ring the plane as it stands (rigid), its balance point, its props, and the auto trim's flight
-// node hulls_trim.js DESIGN_JSON [pull as a share of the whole design's level pull, 1] [rings: 'all' or a list '0,2,5']
+// The matchstick plane along its growth (builds 166 and 205), as a rigid plane: on the way to each form that brings an engine, at each ring of that engine's zone, and in each form whole: its weight, its balance
+// point, its props, the split between its wing's halves, and the auto trim's flight on the pull that holds its height.
+// node tools/hulls_trim.js [forms, '0,1,3,5,7'] [changes of proc/grown.js's PACE as JSON]
 const F = require('./lab_load.js')(undefined, ['proc/grown.js', 'proc/trim.js']);
-const D = JSON.parse(process.argv[2]), share = +(process.argv[3] || 1), B = F.grow.plane(D), St = F.frame.make(B), P = St.pos, g = F.PHYS.g, deg = (v) => (v * 180 / Math.PI).toFixed(1);
-if (process.env.PACE_NOSE) F.grown.PACE.nose = +process.env.PACE_NOSE; if (process.env.PACE_TAIL) F.grown.PACE.tail = +process.env.PACE_TAIL;
-const t0 = Date.now(), Air = F.air.make(B, St), Tr = F.trim.make(St, Air), start = F.grown.start(St), rk = F.grown.ranks(St, start), R = F.grown.rings(St), Z = F.grown.zones(St);
-const zs = []; for (const fr of St.props) for (const j of fr) zs.push(P[j * 4 + 2]);
-const lv = F.air.level(Air.L, St.mass * g, { cg: [0, 0, 0], zs: zs }), pull = lv.pull * share;
-console.log('whole: ' + St.n + ' joints, ' + (St.mass * 1000).toFixed(1) + ' g, margin ' + B.frameMargin.toFixed(3) + ', level at ' + lv.V.toFixed(2) + ' m/s, keel ' + deg(lv.a) + ' deg, ' + (lv.pull * 1000).toFixed(1) + ' mN a prop on ' + zs.length + ' props | rings ' + R + (Z ? ', zones: base ' + Array.from(Z.base) + ' rings ' + Array.from(Z.nR) : '') + ' | lattice ' + Air.L.model.N + ' panels (' + (Date.now() - t0) + ' ms)');
-const want = process.argv[4] && process.argv[4] !== 'all' ? process.argv[4].split(',').map(Number) : null;
-for (let r = 0; r <= R; r++) { if (want && want.indexOf(r) < 0) continue;
-  const b = new Uint8Array(St.n); let nb = 0; for (let i = 0; i < St.n; i++) { b[i] = start[i] || rk.joint[i] <= r ? 1 : 0; nb += b[i]; }
-  const img = F.grown.image(St, b), pj = F.grown.props(St, b), t1 = Date.now(), tr = F.trim.solve(Tr, { on: b, c: img.c, M: img.M, mrk: img.mrk }, pull);
-  let parts = 0; for (let q = 0; q < St.nS + St.nQ; q++) if (rk.ring[q] === r) parts++;
-  console.log('ring ' + String(r).padStart(2) + ': ' + String(parts).padStart(3) + ' parts, ' + nb + ' joints, ' + (img.M * 1000).toFixed(1) + ' g, cg x ' + (img.c[0] * 1000).toFixed(0) + ' y ' + (img.c[1] * 1000).toFixed(0) + ' mm, props ' + pj.length + ' | ' +
-    (tr.ok ? tr.end + ': keel ' + deg(tr.a) + ', ' + tr.V.toFixed(2) + ' m/s, path ' + deg(tr.gam) + ', ' + (tr.beta !== undefined ? 'slip ' + deg(tr.beta) : '') + (tr.bank !== undefined ? ' bank ' + deg(tr.bank) : '') + ' | wing ' + deg(tr.raw[0]) + ' tail ' + deg(tr.raw[2]) + ' fins ' + deg(tr.raw[3]) + ' | use ' + tr.use.toFixed(2) : 'NO BALANCE (' + tr.end + ', left ' + tr.rn.toExponential(1) + ')') + ' | ' + tr.calls + ' calls, ' + (Date.now() - t1) + ' ms');
-}
+const list = (process.argv[2] || '0,1,3,5,7').split(',').map(Number), deg = (v) => (v * 180 / Math.PI).toFixed(1); Object.assign(F.grown.PACE, process.argv[3] ? JSON.parse(process.argv[3]) : {});
+const B = F.grow.plane('matchstick plane'), St = F.frame.make(B), Air = F.air.make(B, St), Tr = F.trim.make(St, Air), rk = F.grown.ranks(St, F.grown.start(St)), Z = F.grown.zones(St), pull = F.air.design(Air, St).pull;
+console.log('PACE ' + JSON.stringify(F.grown.PACE) + ' | the design: ' + (St.mass * 1000).toFixed(1) + ' g, ' + (pull * 1000).toFixed(1) + ' mN a prop');
+for (const f of list) { const k = (f + 1) >> 1, r0 = f === 0 ? 0 : Z.base[k], r1 = f % 2 ? Z.base[k] + Z.nR[k] : f === 0 ? 2 : Z.crew;
+  for (let r = r0; r <= r1; r++) { if (f > 0 && f % 2 === 0 && r !== Z.crew) continue; const w = F.grown.whole(St, f), b = new Uint8Array(St.n); for (let i = 0; i < St.n; i++) b[i] = w[i] && rk.joint[i] <= r ? 1 : 0;
+    const im = F.grown.image(St, b, f), on = Uint8Array.from(im.built, (v, i) => (v && im.lab[i] === im.main ? 1 : 0)), img = F.grown.image(St, on, f), lv = F.trim.level(Tr, { on: on, c: img.c, M: img.M, mrk: img.mrk }, pull), t = lv.r; let parts = 0; for (let p = 0; p < rk.ring.length; p++) if (rk.ring[p] === r && ((St.fmP[p] >> f) & 1)) parts++;
+    console.log('to form ' + f + ', ring ' + String(r).padStart(2) + ': ' + String(parts).padStart(3) + ' parts, ' + String(img.joints).padStart(3) + ' joints, ' + (img.M * 1000).toFixed(1).padStart(5) + ' g, c x ' + (img.c[0] * 1000).toFixed(0).padStart(4) + ' y ' + (img.c[1] * 1000).toFixed(0).padStart(4) + ', split ' + F.grown.split(St, on).toFixed(1).padStart(4) + ', props ' + F.grown.props(St, on, img.mrk).length + ' | ' +
+      (t.ok ? t.end.padEnd(5) + ' keel ' + deg(t.a) + ' V ' + t.V.toFixed(2) + ' path ' + deg(t.gam) + ' bank ' + deg(t.bank) + ' | wing ' + deg(t.raw[0]) + ' tail ' + deg(t.raw[2]) + ' fins ' + deg(t.raw[3]) + ' dif ' + t.dif.toFixed(2) + ' | use ' + t.use.toFixed(2) + ', pull ' + (1000 * lv.pull).toFixed(0) : 'NO BALANCE (' + t.end + ')')); } }

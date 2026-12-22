@@ -8,7 +8,7 @@ FBF.accept = (function () {
   'use strict';
   function vis(t0) { const G = FBF.main.internals.G, L = G.hidLog || [], now = performance.now(); let h = 0; for (let i = 0; i < L.length; i++) { const e = L[i][1] < 0 ? now : L[i][1]; if (e > t0) h += e - Math.max(L[i][0], t0); } return now - t0 - h; } // build 203: the ms since t0 that the page showed: a check's limit counts no time that the phone hid the page (build 202's phone run hid it 40 minutes, and a 60 s limit stopped the levels' check before its step)
   const F = FBF, L = FBF.LAYOUT;
-  const EXPECT = { ringHz: 27.78, ringZeta: 0.362, spinKept: 0.9990, flown: { pull: 6, from: 120, to: 360, at: [360, 720] } }; // build 179: the matchstick plane's, whole, on the CPU step (tools/expect_study.js): its wing's first bend (ringSet) rings at 27.78 Hz with 0.362 of critical, too damped to time well (some three peaks), so the report shows it beside the GPU's and the test holds it to nothing; its spin keeps 99.896%. The flown glide's pull, as before (its roll and heading were the big daddy's CPU flight's, builds 132 to 178)
+  const EXPECT = { ringHz: 17.71, ringZeta: 0.274, spinKept: 0.9990, flown: { pull: 6, from: 120, to: 360, at: [360, 720] } }; // build 179: the matchstick plane's, whole, on the CPU step (tools/expect_study.js): its wing's first bend (ringSet) rings at 17.71 Hz with 0.274 of critical (build 205's straight wing; 27.78 Hz and 0.362 before), too damped to time well (some three peaks), so the report shows it beside the GPU's and the test holds it to nothing; its spin keeps 99.897%. The flown glide's pull, as before (its roll and heading were the big daddy's CPU flight's, builds 132 to 178)
   // the CPU step's numbers for these runs. Builds 130 to 178 held the big daddy's (its tail plane's swing at 2.487 Hz with 0.070 of critical, its spin 99.90%, and its flown glide's roll and heading)
   const BUMP = { amp: 0.015, seed: 198, fall: 8 * Math.PI / 180, speed: 1, secs: 3, sink: 0.001, read: 6 }; // build 198 (Tony, 2026-12-18: "The contact and draw rules have to match the physics (test a plane rolling slowly on
   // an uneven bumpy surface.)"), Claude's numbers: the mesh's bumps (up to 1.5 cm) on a fall of 8 degrees along the plane's course, so the slope's pull meets the wheels' and the pin's drag (g sin 8 = 1.37 m/s^2)
@@ -261,13 +261,12 @@ FBF.accept = (function () {
     det.push('the air: ' + setLine + ' | the air\'s chain on the GPU against the CPU\'s, in ' + slots + ' slots: the body frame within ' + dR.toExponential(1) + ', its velocity within ' + dv.toExponential(1) + ' m/s, its spin within ' + dw.toExponential(1) + ' rad/s, ' + forces + ' (' + cm.toExponential(2) + ' N s/m)' + (chain ? '' : ' (WRONG)') + ' | in slot 1 the joints\' forces add up to ' + ft.map((v) => v.toFixed(4)).join(', ') + ' N, and the weight is ' + (St.mass * g).toFixed(4) + ' N | the slot\'s objective on the GPU against the CPU step\'s: within ' + dGs.toExponential(1) + ' of the slot\'s largest value at the start\'s points, within ' + dGl.toExponential(1) + ' of it along the first coarse correction, and within ' + dGj.toExponential(1) + ' with every flap jumped to 20 degrees' + (obj ? '' : ' (WRONG)') + ' | the flaps bend ' + FR.join(', ') + ' degrees a slot (the wing\'s left, its right, the tail, the fins) | each GPU slot with gravity and the air against the CPU step with the same forces, from the CPU step\'s state at the glide\'s start with a spin: ' + rows.join(' | ') + ' | ' + lostLine);
     return { ok: ok, line: 'the air: ' + setLine + ' | ' + forces + ' | ' + slots + ' slots of a glide, the GPU against the CPU step: the farthest joint ' + (worst * 1e6).toFixed(3) + ' um, at most ' + farMax + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um (' + Math.max(1, Math.floor(FEW * n)) + ' may), its objective within ' + Math.max(dGs, dGl).toExponential(1) + ' of the CPU step\'s, the flaps bent in every slot (at 20 degrees the objective within ' + dGj.toExponential(1) + '), ' + paths + ' paths another way | GPU twice ' + (twice ? 'identical' : 'DIFFERENT') + ' | lost paper: ' + lp.gone.length + ' panels leave the solved form, one a run, each joint\'s force within ' + (lp.df * 1e6).toFixed(3) + ' uN of the exact solve without them, the solved form within ' + (lp.ds / Math.max(lp.sm, 1e-30)).toExponential(1) + ', home ' + (lp.home ? 'whole' : 'WRONG') + ', a snapshot\'s way back ' + (lp.back ? 'the same' : 'WRONG') + (ok ? ' (right)' : ' (WRONG)') };
   }
-  async function growCheck(G, det, tag) { // build 156: the plane that starts small, on the GPU against the CPU step (spec 5.4 and 9.1). An engine of its own with home's image of the start plane. Build 157: for the page's plane as it is planted,
-    // so the accept test runs it on the game's plane whole (build 179; before: the big daddy) and, at its end, on its start plane (tag: that line's name)
+  async function growCheck(G, det) { // build 156: the plane that starts small, on the GPU against the CPU step (spec 5.4 and 9.1). An engine of its own with home's image of the start plane, for the page's plane as it is planted (build 205: the game's plane, whose frame holds the parts of all its forms)
     // (proc/grown.js: particle/frame.wgsl's hom) and that plane's levels. Slot 1 is a cruise's set, as the keeper sends it: pre, pieH, airH and papS make the image, the air acts on the
     // start plane's lattice, and each prop pulls (airJ). Its marks, pieces, gone joints and paper stand against the image, word for word, and its places against the CPU step's home and
     // slot. Then slots from the CPU step's state: two of flight; one that builds a stick with its joint; one of flight with that joint, which has no cell in the levels and moves with the
     // row that the levels hold for it (proc/levels.js's att; prolong0 skips the joints that are still gone); and one that builds a paper square if one is ready
-    const St = G.St, n = St.n, nS = St.nS, g = F.PHYS.g, h = 1 / F.TIME.rate, dev = G.gpu.dev, U = GPUBufferUsage, Air = G.Air, Gr = G.Gr, img = Gr.img, gl = Gr.fly.glide, pull = Gr.fly.pull0, PPc = F.cpuStep.PP, H2 = 3 * n, Gq = H2 + 16 + Math.ceil(n / 64) + n;
+    const St = G.St, n = St.n, nS = St.nS, g = F.PHYS.g, h = 1 / F.TIME.rate, dev = G.gpu.dev, U = GPUBufferUsage, Air = G.Air, Gr = G.Gr, img = Gr.img, gl = Gr.fly.glideSky || Gr.fly.glide, pull = Gr.fly.pull0, /* (build 205: its level flight in the sky; build 202's cruise starts at rest on the road) */ PPc = F.cpuStep.PP, H2 = 3 * n, Gq = H2 + 16 + Math.ceil(n / 64) + n;
     const E = await made(G, St, G.Lv, null, Air); F.engine.setHome(E, img); F.engine.setLevels(E, Gr.lv.val.Lv, Gr.lv.val.Pk); F.engine.load(E, St);
     const O = F.cpuStep.make(St, G.Lv), A = F.cpuAir.make(St, Air.L); O.home = { img: img, Lv: Gr.lv.val.Lv };
     const read = async (b) => { await b.mapAsync(GPUMapMode.READ); const r = b.getMappedRange().slice(0); b.destroy(); return r; }, mk = (size) => dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }), zero = new Float64Array(20);
@@ -313,7 +312,7 @@ FBF.accept = (function () {
     if (pq >= 0) { upload(E, O); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O.pap)); const X = await slot(6, (P) => { P[7] = nS + pq + 1; }); cpu(X, { build: nS + pq }); against(X, 'a paper square'); }
     const back = gone0 - O.gone.reduce((c, v) => c + v, 0), okJoin = pj >= 0 && joined === 1 && back === 1 && !O.gone[came] && O.brk[pj] === 0; // the join's outcome, before the takes below change it
     // build 158: a part comes off (grwS and grwB against test/cpu_step.js's takePart, and pieG against its searchStep). A stick under paper stays. A paper square of the plane comes off. The
-    // stick that came with its joint comes off again. Its joint has no stick then: it goes when the pieces' search ends, in one of the three slots of flight after the take
+    // stick that came with its joint comes off again. Its joint has no stick then: it goes with the stick, in the take's own slot (build 205). Builds 158 to 204 left it to the end of the pieces' search
     const NONE = 0xFFFFFFFF, tk = { sq: -1, held: -2, off: -2, went: -2, lay: false };
     for (let q = 0; q < St.nQ && tk.sq < 0; q++) { if (O.brk[nS + q] !== 0) continue; let ok = true; for (let e = 0; e < 4 && ok; e++) ok = here(St.sq[q * 8 + e]) && St.sq[q * 8 + 4 + e] !== NONE && St.sq[q * 8 + 4 + e] !== pj; if (ok) tk.sq = q; } // a whole square of the plane on four sticks
     const up = () => { upload(E, O); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O.pap)); };
@@ -325,30 +324,32 @@ FBF.accept = (function () {
       if (pq >= 0) for (let e = 0; e < 4; e++) if (St.sq[pq * 8 + 4 + e] === pj) tk.lay = true; // the square of slot 6 lies on that stick, so it stays
       up(); const X = await slot(9, (P) => { P[27] = pj + 1; }), tr = cpu(X, { take: pj }); tk.went = tr.took; against(X, 'a stick that comes off');
     }
-    const SEARCH = 8; let sn = 10; // build 169: the flights after a take run until its joint goes, 3 at the least and SEARCH at the most. The pieces' search ends a slot later on a bigger frame (build 168's game's plane took 3 slots, build 169's with its seats 4)
-    tk.at = 0; for (let i = 1; i <= SEARCH; i++) { up(); const X = await slot(sn++); cpu(X); against(X, 'flight after it'); if (!tk.at && pj >= 0 && O.gone[came] === 1) tk.at = i; if (i >= 3 && (tk.at || pj < 0)) break; } // tk.at: the slots after the take in which the joint went
+    let sn = 10; tk.now = pj < 0 || tk.lay || O.gone[came] === 1; // build 205: its joint went in the take's own slot
+    for (let i = 1; i <= 3; i++) { up(); const X = await slot(sn++); cpu(X); against(X, 'flight after it'); }
     // build 168: a fin's spar comes back with its tip while the fins stand at 1 degree (particle/frame.wgsl's flapJoin in grwA against test/cpu_step.js's). Its strip's paper comes off, then
-    // the spar, and its tip goes with it when the search ends. The join brings the spar back along its root's rest as the slot's fins turn it, and its tip turns with it. A step from flat to
+    // the spar, and its tip goes with it. The join brings the spar back along its root's rest as the slot's fins turn it, and its tip turns with it. A step from flat to
     // 1 degree bends no glued end of the other spars past its break, so the slot's marks stand as they were
-    const fj = { k: -1, came: -1, joined: -2, mark: -1, sq: -1, at: 0 };
+    const fj = { k: -1, came: -1, joined: -2, mark: -1, sq: -1, now: false };
     for (let k = 0; k < nS && fj.k < 0; k++) { const f = St.flapOf[k]; if (f >= 0 && St.flap.g[f] === 3 && O.brk[k] === 0 && here(St.lnk[k * 4]) && here(St.lnk[k * 4 + 1])) fj.k = k; }
     if (fj.k >= 0) {
       fj.came = St.lnk[fj.k * 4 + 1 - St.flap.end[St.flapOf[fj.k]]]; for (let q = 0; q < St.nQ && fj.sq < 0; q++) for (let e = 0; e < 4; e++) if (St.sq[q * 8 + 4 + e] === fj.k) fj.sq = q;
       if (fj.sq >= 0 && O.brk[nS + fj.sq] === 0) { up(); const X = await slot(sn++, (P) => { P[27] = nS + fj.sq + 1; }); cpu(X, { take: nS + fj.sq }); against(X, 'a fin strip\'s paper that comes off'); }
-      up(); let X = await slot(sn++, (P) => { P[27] = fj.k + 1; }); cpu(X, { take: fj.k }); against(X, 'its spar that comes off');
-      for (let i = 1; i <= SEARCH; i++) { up(); X = await slot(sn++); cpu(X); against(X, 'flight after it'); if (!fj.at && O.gone[fj.came] === 1) fj.at = i; if (i >= 3 && fj.at) break; }
+      up(); let X = await slot(sn++, (P) => { P[27] = fj.k + 1; }); cpu(X, { take: fj.k }); against(X, 'its spar that comes off'); fj.now = O.gone[fj.came] === 1;
+      up(); X = await slot(sn++); cpu(X); against(X, 'flight after it');
       const fa = [0, 0, 0, F.D2R];
       if (O.gone[fj.came] === 1) { up(); X = await slot(sn++, (P) => { F.FLAP.words(fa, 0, P, 28); P[7] = fj.k + 1; }); const tr = cpu(X, { build: fj.k, flap: fa }); fj.joined = tr.joined; fj.mark = O.brk[fj.k]; against(X, 'the spar with its tip, the fins at 1 degree'); }
     }
-    const okFlap = fj.k < 0 || (fj.joined === 1 && fj.mark === 0 && O.gone[fj.came] === 0);
-    const okTake = (tk.sq < 0 || (tk.held === -1 && tk.heldMark === 0 && tk.off === 0 && O.brk[nS + tk.sq] === 255 && O.pap[tk.sq * PPc + 3] === 11)) && (pj < 0 || (tk.lay ? tk.went === -1 : tk.went === 0 && O.gone[came] === 1 && (O.brk[pj] & 64) !== 0 && O.pc.main !== came));
+    const sp = { at: 1.6, rib: 0 }; { up(); const fb = [F.D2R, -F.D2R, 0.5 * F.D2R, 0]; const X = await slot(sn++, (P) => { sp.rib = F.FLAP.words(fb, 0, P, 28, sp.at); P[42] = sp.rib; }); cpu(X, { flap: fb.concat([sp.at]) }); against(X, 'the wing\'s halves at 1 and -1 degrees, split ' + sp.at + ' bays right of the middle line'); } // build 205: the split of the wing's halves (particle/frame.wgsl's flapCS against test/cpu_step.js's setFlap): the ribs on each side take their half's angle, and the rib at the split an angle between
+    if (pq < 0 && tk.sq >= 0 && tk.off === 0) { up(); const X = await slot(sn++, (P) => { P[7] = nS + tk.sq + 1; }), tr = cpu(X, { build: nS + tk.sq }); tk.back = tr.joined; against(X, 'the square that came off, back again'); } // build 205: the join of a paper square, when the start plane has none ready
+    const okFlap = fj.k < 0 || (fj.now && fj.joined === 1 && fj.mark === 0 && O.gone[fj.came] === 0);
+    const okTake = (tk.sq < 0 || (tk.held === -1 && tk.heldMark === 0 && tk.off === 0 && (tk.back === undefined ? O.brk[nS + tk.sq] === 255 && O.pap[tk.sq * PPc + 3] === 11 : tk.back === 0 && O.brk[nS + tk.sq] === 0))) && tk.now && (pj < 0 || (tk.lay ? tk.went === -1 : tk.went === 0 && O.gone[came] === 1 && (O.brk[pj] & 64) !== 0 && O.pc.main !== came));
     freed(G, E);
     const okMass = R.mrel < 1e-5, okNear = R.far <= Math.max(1, Math.floor(FEW * n)) && R.bad === 0, okSame = R.mdiff === 0 && R.ldiff === 0 && R.gdiff === 0 && R.kdiff === 0, okCoarse = alNew !== undefined && alNew.split('/').some((v) => +v > 0), W = (ok) => (ok ? '' : ' (WRONG)');
-    const line = (tag || 'the growth (build 156)') + ': the start plane, ' + img.joints + ' of ' + n + ' joints and ' + (img.M * 1000).toFixed(1) + ' of ' + (St.mass * 1000).toFixed(1) + ' g, set at its trim (' + Math.hypot(gl.v[0], gl.v[1], gl.v[2]).toFixed(2) + ' m/s) with ' + (pull * 1000).toFixed(1) + ' mN of the lever\'s pull, on ' + pon + (pon === 1 ? ' prop' : ' props') + ' with the props\' differential at ' + DIF.toFixed(2) + ' (build 167: each prop\'s share) | after the set the GPU holds home\'s image: ' + im + ' marks, ' + il + ' pieces, ' + ig + ' gone joints and ' + ik + ' squares\' paper differ, its header ' + (head ? 'fits' : 'differs') + W(okImg)
+    const line = 'the growth (build 156), the ' + G.plane + ': the start plane, ' + img.joints + ' of ' + n + ' joints and ' + (img.M * 1000).toFixed(1) + ' of ' + (St.mass * 1000).toFixed(1) + ' g, set at its trim (' + Math.hypot(gl.v[0], gl.v[1], gl.v[2]).toFixed(2) + ' m/s) with ' + (pull * 1000).toFixed(1) + ' mN of the lever\'s pull, on ' + pon + (pon === 1 ? ' prop' : ' props') + ' with the props\' differential at ' + DIF.toFixed(2) + ' (build 167: each prop\'s share) | after the set the GPU holds home\'s image: ' + im + ' marks, ' + il + ' pieces, ' + ig + ' gone joints and ' + ik + ' squares\' paper differ, its header ' + (head ? 'fits' : 'differs') + W(okImg)
       + ' | each slot against the CPU step: ' + R.rows.join(', ') + '; each joint\'s mass within ' + R.mrel.toExponential(1) + ' of the CPU step\'s (build 170: the mass of its built parts' + (okMass ? '' : ', the farthest joint ' + R.mwho) + ')' + W(okMass) + '; at most ' + R.far + ' joints past ' + (NEAR * 1e6).toFixed(2) + ' um' + W(okNear) + (okNear ? '' : ' (among them ' + R.who.map((j) => 'joint ' + j + ' at ' + [0, 1, 2].map((c) => (St.pos[j * 4 + c] * 1000).toFixed(0)).join(',') + ' mm' + (O.gone[j] ? ' gone' : '')).join(', ') + ')') + ', and ' + R.mdiff + ' marks, ' + R.ldiff + ' pieces, ' + R.gdiff + ' gone joints and ' + R.kdiff + ' squares\' kinds differ' + W(okSame) + ' (' + R.paths + ' paths another way)'
       + ' | the join: ' + (pj >= 0 ? 'stick ' + pj + ' brought joint ' + came + (okJoin ? '' : ' (joined ' + joined + ', ' + back + ' back)') : 'no stick to build') + W(okJoin) + ', and in the slot after it the coarse correction took the lengths ' + alNew + W(okCoarse) + (pq >= 0 ? ' | a paper square: ' + pq : ' | no paper square was ready') + ' | the coarse lengths in every slot: ' + R.al.join(', ');
-    const line2 = line + ' | a part comes off (build 158): ' + (tk.sq >= 0 ? 'a stick under square ' + tk.sq + '\'s paper ' + (tk.held === -1 && tk.heldMark === 0 ? 'stays' : 'does not stay as the rule says') + ', and the square ' + (tk.off === 0 && O.brk[nS + tk.sq] === 255 ? 'comes off' : 'does not come off') : 'no whole square on the plane') + (pj >= 0 ? '; stick ' + pj + (tk.lay ? ' stays under the new square' : tk.went === 0 && O.gone[came] === 1 ? ' comes off, and joint ' + came + ' goes ' + tk.at + ' slots later, when the search ends (the plane is joint ' + O.pc.main + '\'s piece then)' : ' and joint ' + came + ' do not go as the rule says (' + tk.went + ', ' + O.gone[came] + ')') : '') + W(okTake);
-    const line3 = line2 + ' | a flap spar\'s join (build 168): ' + (fj.k < 0 ? 'no fin spar on the plane' : 'the fin\'s spar ' + fj.k + ' came off with joint ' + fj.came + (fj.at ? ' (gone ' + fj.at + ' slots later)' : ' (WRONG: its joint did not go)') + ', and came back with it while the fins stood at 1 degree: ' + (okFlap ? 'joined, no mark' : 'joined ' + fj.joined + ', mark ' + fj.mark)) + W(okFlap);
+    const line2 = line + ' | a part comes off (build 158): ' + (tk.sq >= 0 ? 'a stick under square ' + tk.sq + '\'s paper ' + (tk.held === -1 && tk.heldMark === 0 ? 'stays' : 'does not stay as the rule says') + ', and the square ' + (tk.off === 0 ? 'comes off' + (tk.back === undefined ? '' : tk.back === 0 && O.brk[nS + tk.sq] === 0 ? ' and goes back on' : ' and does not go back on (' + tk.back + ')') : 'does not come off') : 'no whole square on the plane') + (pj >= 0 ? '; stick ' + pj + (tk.lay ? ' stays under the new square' : tk.went === 0 && O.gone[came] === 1 ? ' comes off, and joint ' + came + (tk.now ? ' goes with it (build 205: in the same slot)' : ' does not go with it') + ' (the plane is joint ' + O.pc.main + '\'s piece then)' : ' and joint ' + came + ' do not go as the rule says (' + tk.went + ', ' + O.gone[came] + ')') : '') + W(okTake);
+    const line3 = line2 + ' | a flap spar\'s join (build 168): ' + (fj.k < 0 ? 'no fin spar on the plane' : 'the fin\'s spar ' + fj.k + ' came off with joint ' + fj.came + (fj.now ? ' in the same slot' : ' (WRONG: its joint did not go with it)') + ', and came back with it while the fins stood at 1 degree: ' + (okFlap ? 'joined, no mark' : 'joined ' + fj.joined + ', mark ' + fj.mark)) + W(okFlap);
     det.push(line3);
     return { ok: okImg && okMass && okNear && okSame && okJoin && okCoarse && okTake && okFlap, line: line3, worst: { tag: R.wtag, joints: R.wd || [] } };
   }
@@ -458,7 +459,7 @@ FBF.accept = (function () {
             for (let c = 0; c < 3; c++) { latt.dv = Math.max(latt.dv, Math.abs(gf[16 + c] - fr.vcm[c])); latt.dw = Math.max(latt.dw, Math.abs(gf[20 + c] - fr.om[c])); }
           }
           const sz2 = F.engine.stateSize(E), stC = dev.createBuffer({ size: sz2, usage: U.MAP_READ | U.COPY_DST }), e2 = dev.createCommandEncoder(); F.engine.copyState(E, e2, stC, 0); F.engine.recordList(E, e2, 0, [E.airHome, E.pieHome], 1, false); dev.queue.submit([e2.finish()]);
-          const stBytes2 = await read(stC), ah = new Uint32Array(await grab('agr', 0, E.agrBytes)); latt.home = ah.every((v) => v === 0);
+          const stBytes2 = await read(stC), ah = new Uint32Array(await grab('agr', 0, E.agrBytes)); latt.home = ah.every((v, i) => v === (i < Air.design.agr.length ? Air.design.agr[i] : 0));
           F.engine.restoreState(E, stBytes0, 0, La); chain(1); const gl2 = await grab('yb', ya, n * 48); latt.back = cmp(gl2, latt.run.gy.buffer).n === 0; // the way back to the state before the first run: the same forces
           F.engine.restoreState(E, stBytes, 0); // the state before this check for the checks after it: the design's lattice with the panels that had left it, and the pieces as they were
           latt.done = true;
@@ -988,7 +989,7 @@ FBF.accept = (function () {
   }
   function saveO(O) { return { x: O.x.slice(), v: O.v.slice(), xm: O.xm.slice(), vm: O.vm.slice(), q: O.q.slice(), w: O.w.slice(), brk: O.brk.slice(), cnt: O.cnt.slice(), over: O.over, poff: O.poff.slice(), poffN: O.poffN, gs: O.gs.slice(), gsm: O.gsm.slice(), dtp: O.dtp, kindp: O.kindp, ghNow: O.ghNow, caught: O.caught, pc: { lab: O.pc.lab.slice(), sa: O.pc.sa.slice(), main: O.pc.main, count: O.pc.count, cnt: O.pc.cnt.slice(), run: O.pc.run, gen: O.pc.gen }, gone: O.gone.slice(), pap: O.pap ? O.pap.slice() : null }; } // the CPU step's state, the pieces as it reads them (build 138), the glue's flow in it (build 121: a slot run again from its start takes the flow as it was)
   function loadO(O, S) { O.x.set(S.x); O.v.set(S.v); O.xm.set(S.xm); O.vm.set(S.vm); O.q.set(S.q); O.w.set(S.w); O.brk.set(S.brk); O.cnt.set(S.cnt); O.over = S.over; O.poff.set(S.poff); O.poffN = S.poffN; O.gs.set(S.gs); O.gsm.set(S.gsm); O.dtp = S.dtp; O.kindp = S.kindp; O.ghNow = S.ghNow; O.caught = S.caught; O.pc.lab.set(S.pc.lab); O.pc.sa.set(S.pc.sa); O.pc.main = S.pc.main; O.pc.count = S.pc.count; O.pc.cnt = S.pc.cnt.slice(); O.pc.run = S.pc.run; O.pc.gen = S.pc.gen; O.gone.set(S.gone); if (S.pap) O.pap.set(S.pap); } // build 152: the joints of a part that left, and the paper's flaps (a slot run again starts from them too)
-  function noFlaps(St) { return Object.assign({}, St, { flap: { n: 0, stick: [], end: [], axis: [], g: [], tip: [], root: [] }, flapWord: new Uint32Array(St.nS) }); } // the same frame with no spar marked as a flap: no stick takes the flaps' path in the step
+  function noFlaps(St) { return Object.assign({}, St, { flap: { n: 0, stick: [], end: [], axis: [], g: [], rib: [], tip: [], root: [] }, flapWord: new Uint32Array(St.nS) }); } // the same frame with no spar marked as a flap: no stick takes the flaps' path in the step
   function bumpWorld(Wn) { Wn.mesh = F.world.bumps(Wn.mesh, BUMP.amp, BUMP.seed, Math.tan(BUMP.fall)); return Wn; } // build 198: the roll's world: the floor alone, its mesh bumpy on its fall
   function bumpHome(O, St, Wn) { // build 198: the plane on its gear on the bumps, its keel at its stance on the fall (its nose down the fall's angle from its stance on a level floor), each point 0.5 mm or more over
     // the mesh (a wheel's rim, its radius under its joint), at BUMP.speed m/s down the fall. Returns its pitch
@@ -1399,12 +1400,12 @@ FBF.accept = (function () {
     let zl = 0, zr = 0; for (const i of T.Lt) zl += zb(i); for (const i of T.Rt) zr += zb(i);
     return zl / T.Lt.length - zr / T.Rt.length;
   }
-  function ringOf(z) { // the swing's frequency and its share of critical damping: its peaks between zero crossings while they stay above 10% of the first, the crossings that end them, and the peaks' decay (tools/frame_lab.py's damping_of). Below 10% the GPU's f32 drift (a few um a hundred steps) is a sizable share of a peak
+  function ringOf(z) { // the swing's frequency and its share of critical damping: its peaks between zero crossings while they stay above 3% of the first, the crossings that end them, and the peaks' decay (tools/frame_lab.py's damping_of). Build 205: 3% (some 14 um), from 10%: the straight wing's swing dies faster, within some 15 steps, and the GPU's f32 drift is a few um a hundred steps
     const cr = [], pk = [], h = 1 / F.TIME.rate; for (let i = 0; i + 1 < z.length; i++) if ((z[i] < 0) !== (z[i + 1] < 0)) cr.push(i + z[i] / (z[i] - z[i + 1]));
     for (let s = 0; s < cr.length; s++) { // the largest swing between each pair of crossings (the first from the start)
       const a = s === 0 ? 0 : cr[s - 1], ia = Math.ceil(a), ib = Math.floor(cr[s]); let bi = -1, bv = -1;
       for (let i = ia; i <= ib; i++) if (Math.abs(z[i]) > bv) { bv = Math.abs(z[i]); bi = i; }
-      if (bi < 0 || (pk.length && bv <= 0.1 * pk[0][1])) break;
+      if (bi < 0 || (pk.length && bv <= 0.03 * pk[0][1])) break;
       pk.push([bi, bv]);
     }
     const K = pk.length - 1;
@@ -1832,7 +1833,7 @@ FBF.accept = (function () {
     busy = true; runs++;
     const M = F.main.internals, G = M.G, T = F.TIME, quick = !!(opt && opt.quick), t0 = performance.now(), lostBefore = G.lostCount, hid0 = G.hides, hidMs0 = G.hidMs; G.hidFirst = -1; // build 147: the report says how often the phone hid the page in this run
     G.testing = true; G.C.real = 1; clearViews(G); // the page's own status line waits. Build 179: the test's flights at real time (proc/clock.js's real), but the flight at the game's pace
-    await M.plant(M.GAME); // build 179 (Tony, 2026-12-16: the big daddy is the outdated plane): the test's flights and its numbers are the game's own plane's, whole (regrow below); at the run's end the game's plane again, at home in its start plane. Builds 157 to 178 planted the big daddy
+    await M.plant(M.WHOLE); // build 179 (Tony, 2026-12-16: the big daddy is the outdated plane): the test's flights and its numbers are the game's own plane's, whole (regrow below). Build 205: the last of its forms, in a frame of its own; the frame of all the forms flies in the checks and the flights of the game's plane, from its plant below on
     const S1 = 360, S2 = quick ? 600 : 1080, pulses = [[120, 0.2, 0, 0.6], [400, -0.3, 0.1, 0.5], [700, 0, -0.2, 0.6], [900, 0.25, 0.2, -0.4]];
     const det = [], errs = [], sum = [], checks = { pace: false, cpu: false, contact: false, catch: false, physics: false, rest: false, repeat: false, finite: false, loss: false, storage: false };
     let pass = true;
@@ -1844,7 +1845,7 @@ FBF.accept = (function () {
     const where = 'page: ' + location.protocol + ' | accept run ' + runs + ' since the page opened | GPU resets on this page before this run: ' + lostBefore;
     det.push('ua: ' + navigator.userAgent);
     if (model) det.push('device: ' + model);
-    det.push('gpu: ' + G.gpu.name + ' | timestamps ' + yn(G.gpu.ts) + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(1) + ' Hz | the ' + G.plane + ', whole: ' + G.E.n + ' joints, ' + G.St.nS + ' sticks, ' + G.St.nT + ' paper ties | ' + G.E.everyStep + ' dispatches a step, a frame\'s steps in one compute pass | the levels made in ' + G.Lv.ms + ' ms: ' + G.Lv.sizes.join(' > '));
+    det.push('gpu: ' + G.gpu.name + ' | timestamps ' + yn(G.gpu.ts) + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(1) + ' Hz | the ' + G.plane + ': ' + G.E.n + ' joints, ' + G.St.nS + ' sticks, ' + G.St.nT + ' paper ties | ' + G.E.everyStep + ' dispatches a step, a frame\'s steps in one compute pass | the levels made in ' + G.Lv.ms + ' ms: ' + G.Lv.sizes.join(' > '));
 
     G.run = false; await M.idle(); // the checks below run alone on the GPU
     await M.regrow(false); // build 156: the test's own flights fly the whole plane, as before the growth: home makes the whole design until the test ends
@@ -1896,10 +1897,6 @@ FBF.accept = (function () {
     try { pieL = await pieceCheck(G, det); } catch (e) { fail('the pieces: ' + e.message); pieL.line = 'the pieces: ' + e.message; }
     checks.pieces = pieL.ok;
     if (!pieL.ok) fail('the pieces on the GPU part ways with the CPU\'s: ' + pieL.line);
-    say('the growth: the start plane on the GPU against the CPU step...');
-    let groL = { ok: false, line: 'the growth: not run' }; // build 156
-    try { groL = await growCheck(G, []); } catch (e) { groL = { ok: false, line: 'the growth: ' + e.message }; }
-    checks.grow = groL.ok; if (!groL.ok) fail('the growth: the start plane on the GPU parts ways with the CPU step\'s');
     say('the ring, the spin and the kick on the GPU...');
     let phys = { ok: false, line: 'physics: not run' };
     try { phys = await physics(G, TE, det); } catch (e) { fail('physics: ' + e.message); phys.line = 'physics: ' + e.message; }
@@ -2016,22 +2013,24 @@ FBF.accept = (function () {
 
     let throwLines = ['throws: skipped in the quick run'];
     if (!quick) { say('the three throws at the tree, the glide, the flown glide and the splat, in turn...'); try { throwLines = await throws(G, M, det, Math.max(prof.step, profG.step)); checks.stands = !!throwLines.stands; if (!checks.stands) fail('the plane as it stands on the CPU (the page loop\'s reads) differs from the GPU\'s pieces after a throw or a glide'); checks.paper = throwLines.paper !== false; if (!checks.paper) fail('the paper after a throw: a flap or a loose square holds a number that is no kind or not finite'); if (G.Wn.glide) { checks.flown = !!throwLines.flown; if (!checks.flown) fail('the flown glide: its flaps missed the pull, or it broke, or it did not stop'); } } catch (e) { throwLines = ['throws: ' + e.message]; fail('throws: ' + e.message); } }
-    let vaL = { ok: false, line: 'the valley: skipped in the quick run' }; // build 199: the game's plane down the valley into its ground
-    if (!quick) { say('the game\'s plane down the valley into its ground, live...'); try { vaL = await valleyFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { vaL = { ok: false, line: 'the valley: ' + e.message }; } checks.valley = vaL.ok; if (!vaL.ok) fail('the valley: ' + vaL.line); }
-    let swL = { ok: false, line: 'the super wind: skipped in the quick run' }; // build 200: the super wind's button, by the log, in a cruise of the game
-    if (!quick) { say('the super wind in a cruise, live...'); try { swL = await windFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { swL = { ok: false, line: 'the super wind: ' + e.message }; } checks.wind = swL.ok; }
-    let stL = { ok: false, line: 'the start: skipped in the quick run' }; // build 202: the start on the road under the tree
-    if (!quick) { say('the start on the road, live...'); try { stL = await startFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { stL = { ok: false, line: 'the start: ' + e.message }; } checks.start = stL.ok; }
     let lvF = { ok: false, line: 'the levels in the game: skipped in the quick run' };
     if (!quick) { say('the levels in the game: a cruise cut in half, a snapshot before its levels act, and a replay...'); try { lvF = await levelsFlight(G, M, Math.max(prof.step, profG.step)); } catch (e) { lvF = { ok: false, line: 'the levels in the game: ' + e.message }; } checks.levels = lvF.ok; if (!lvF.ok) fail('the levels in the game: ' + lvF.line); det.push(lvF.line); }
     let lfl = { ok: false, line: 'the leave off the screen in the game: skipped in the quick run' };
     if (!quick) { say('the leave off the screen: a cruise with three loose squares, a snapshot, and a replay...'); try { lfl = await leavesFlight(G, M, Math.max(prof.step, profG.step)); } catch (e) { lfl = { ok: false, line: 'the leave off the screen in the game: ' + e.message }; } checks.leaves = lfl.ok; if (!lfl.ok) fail('the leave off the screen in the game'); det.push(lfl.line); } // build 150
     let pfl = { ok: false, line: 'a part\'s leave in the game: skipped in the quick run' };
     if (!quick) { say('a part\'s leave: a cruise cut in half, the part\'s leave by the log, a snapshot, and a replay...'); try { pfl = await partFlight(G, M, Math.max(prof.step, profG.step)); } catch (e) { pfl = { ok: false, line: 'a part\'s leave in the game: ' + e.message }; } checks.part = pfl.ok; if (!pfl.ok) fail('a part\'s leave in the game'); det.push(pfl.line); } // build 152
-    G.run = false; await M.idle(); await M.plant(M.GAME); // build 157: the game's plane again, at home in its start plane (build 156: the big daddy's start plane)
-    let gamL; say('the game\'s plane on the GPU against the CPU step...'); // build 157: the game's own plane, which no build before ran on this GPU: its start plane's set, its flight, a stick with its joint and a paper square
-    try { gamL = await growCheck(G, [], 'the game\'s plane (build 157), the ' + G.plane); } catch (e) { gamL = { ok: false, line: 'the game\'s plane: ' + e.message }; }
-    checks.game = gamL.ok; if (!gamL.ok) fail('the game\'s plane on the GPU: ' + gamL.line); det.push(gamL.line);
+    G.run = false; await M.idle(); await M.plant(M.GAME); // build 157: the game's plane, at home in its start plane. Build 205: its frame holds the parts of its nine forms, and the checks above ran on its last form alone (M.WHOLE)
+    let frL = 'the game\'s own frame: not timed'; say('the step\'s GPU time on the game\'s own frame...'); // build 205: what a step costs on the frame that the game flies
+    try { const T2 = await made(G, G.St, G.Lv, null, G.Air); try { const p2 = await profile(G, T2, det); frL = 'the game\'s own frame (build 205: the parts of its nine forms, ' + G.St.n + ' joints, ' + G.St.nS + ' sticks and ' + G.St.nQ + ' squares): a step takes ' + p2.step.toFixed(2) + ' ms of GPU, and ' + prof.step.toFixed(2) + ' ms on the last form alone'; } finally { freed(G, T2); } } catch (e) { frL = 'the game\'s own frame: ' + e.message; }
+    let groL; say('the game\'s plane on the GPU against the CPU step...'); // build 156: the plane that starts small. Build 157: the game's own: its start plane's set, its flight, a stick with its joint and a paper square, a part that comes off, and (build 205) the wing's split
+    try { groL = await growCheck(G, []); } catch (e) { groL = { ok: false, line: 'the growth: ' + e.message }; }
+    checks.grow = groL.ok; if (!groL.ok) fail('the growth: the game\'s plane on the GPU parts ways with the CPU step\'s: ' + groL.line); det.push(groL.line);
+    let vaL = { ok: false, line: 'the valley: skipped in the quick run' }; // build 199: the game's plane down the valley into its ground
+    if (!quick) { say('the game\'s plane down the valley into its ground, live...'); try { vaL = await valleyFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { vaL = { ok: false, line: 'the valley: ' + e.message }; } checks.valley = vaL.ok; if (!vaL.ok) fail('the valley: ' + vaL.line); }
+    let swL = { ok: false, line: 'the super wind: skipped in the quick run' }; // build 200: the super wind's button, by the log, in a cruise of the game
+    if (!quick) { say('the super wind in a cruise, live...'); try { swL = await windFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { swL = { ok: false, line: 'the super wind: ' + e.message }; } checks.wind = swL.ok; }
+    let stL = { ok: false, line: 'the start: skipped in the quick run' }; // build 202: the start on the road under the tree
+    if (!quick) { say('the start on the road, live...'); try { stL = await startFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { stL = { ok: false, line: 'the start: ' + e.message }; } checks.start = stL.ok; }
     let whL; say('the game\'s plane on its wheels: GPU slots against the CPU step...'); // build 176: its wheels roll along its hulls and grip across them, its pins drag
     try { whL = await touchCheck(G, det, null, 'wheels'); } catch (e) { whL = { ok: false, line: 'wheels: ' + e.message }; }
     checks.wheels = whL.ok; if (!whL.ok) fail('the wheels on the GPU part ways with the CPU step: ' + whL.line);
@@ -2072,12 +2071,12 @@ FBF.accept = (function () {
     sum.push(airL.line);
     sum.push(pieL.line);
     sum.push(groL.line);
-    sum.push(gamL.line);
     sum.push(trL.line);
     sum.push(phys.line);
     sum.push(still.line);
     sum.push(prof.line);
     sum.push(profG.line);
+    sum.push(frL);
     sum.push(replayLine.replace('replay: ', 'repeat: '));
     sum.push('finite: ' + (bad ? bad + ' summaries with joints that are not finite, the first at step ' + firstBad : 'yes'));
     sum.push(lossLine);
@@ -2120,7 +2119,7 @@ FBF.accept = (function () {
     // (the free flight's 3 steps, a hit's 8 slots, the paper, the slack sticks, the tack's end, the catch), a few minutes there where the whole test takes half an hour. The phone runs the whole test
     const M = F.main.internals, G = M.G, t0 = performance.now(), det = [], lines = [], checks = {};
     G.testing = true; G.run = false; await M.idle();
-    await M.plant(M.GAME); await M.regrow(false); // build 179: the checks on the game's own plane, whole (runTest; builds 157 to 178: the big daddy)
+    await M.plant(M.WHOLE); await M.regrow(false); // build 179: the checks on the game's own plane, whole (runTest; builds 157 to 178: the big daddy)
     const TE = await made(G, G.St, G.Lv); // a test engine of its own on the same device, as runTest's
     const one = async (key, f) => { let r; try { r = await f(); } catch (e) { r = { ok: false, line: key + ': ' + e.message }; } checks[key] = !!r.ok; lines.push(r.line); };
     try {
@@ -2133,10 +2132,9 @@ FBF.accept = (function () {
       await one('catch', () => catchCheck(G, det));
       await one('air', () => airCheck(G, det));
       await one('pieces', () => pieceCheck(G, det));
-      await one('grow', () => growCheck(G, det)); // build 156
     } finally { freed(G, TE); }
-    await M.plant(M.GAME); // build 157: the game's plane again, and the growth's check on it
-    await one('game', () => growCheck(G, det, 'the game\'s plane (build 157), the ' + G.plane));
+    await M.plant(M.GAME); // build 157: the game's plane, and the growth's check on it
+    await one('grow', () => growCheck(G, det)); // build 156
     await one('wheels', () => touchCheck(G, det, null, 'wheels')); // build 176: the game's plane on its wheels
     await one('dive', () => touchCheck(G, det, null, 'dive')); // build 178: the game's plane nose first into the floor
     await one('debris', () => touchCheck(G, det, null, 'debris')); // build 187: the nosedive with its nose cut off, each piece's rigid correction

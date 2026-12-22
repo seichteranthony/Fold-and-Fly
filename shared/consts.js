@@ -17,7 +17,7 @@ FBF.PACE = {
 FBF.TIME.lag = Math.ceil(2 * FBF.TIME.rate * FBF.TIME.scale / Math.min(FBF.PACE.floor[0], FBF.PACE.floor[1]) - 1e-9); // the logic at step s reads the summary of step s - lag (Tony's call A at build 123): two frames
 // of steps at the slowest rate on the pacer's ladder (24 fps, 3 steps a frame at the game's 72 steps a second), so 6. A frame's summaries come back before the frame after next, so a frame at any rate on
 // the ladder can run all its steps. Before build 125: 4, from a probe at 60 fps, which held a frame at 30 fps to 2 of its 2.4 steps (83% of the game's pace) and one at 24 fps to 2 of 3 (67%)
-FBF.FN = { ts: 0, now: 1, dt: 2, alpha: 3, aspect: 4, gpuStep: 5, iv: 6, cpu: 7, ansMs: 8, ansGpu: 9, told: 10, ansStep: 11, follow: 12, flap: 13, ansDraw: 17, eye: 18, floor: 22, show: 25, age: 26, seen: 27, ansVis: 28, pace: 29, scale: 30, pull: 31, crash: 32, crashN: 33, ansPip: 34, n: 35 }; // the frame's numbers in one Float64Array (main.js's G.fn): on the frame path a number crosses a call in it, never as an argument or a return, so V8 boxes none, whatever it inlines (the perf spec: no allocation in the frame loop) flap: the four surfaces' angles as the newest step takes them (4 numbers); ansDraw: the draw's pass in an answer (ms); ansVis (build 150): the pass after it that says what shows (ms); ansPip (build 198): the bird camera's window's pass (ms); eye: the eye's place and the field of view (4 numbers); floor: in a cruise, the plane's place in whole meters (x, y) and its smoothed height (3 numbers), for the floor's picture; show: the game time that the frame shows (s); age: how old the newest summary is then (s of game time), for the view (build 139)
+FBF.FN = { ts: 0, now: 1, dt: 2, alpha: 3, aspect: 4, gpuStep: 5, iv: 6, cpu: 7, ansMs: 8, ansGpu: 9, told: 10, ansStep: 11, follow: 12, flap: 13, ansDraw: 17, eye: 18, floor: 22, show: 25, age: 26, seen: 27, ansVis: 28, pace: 29, scale: 30, pull: 31, crash: 32, crashN: 33, ansPip: 34, split: 35, n: 36 }; // the frame's numbers in one Float64Array (main.js's G.fn): on the frame path a number crosses a call in it, never as an argument or a return, so V8 boxes none, whatever it inlines (the perf spec: no allocation in the frame loop) flap: the four surfaces' angles as the newest step takes them (4 numbers); ansDraw: the draw's pass in an answer (ms); split (build 205): the place between the wing's two halves that the newest step takes (bays); ansVis (build 150): the pass after it that says what shows (ms); ansPip (build 198): the bird camera's window's pass (ms); eye: the eye's place and the field of view (4 numbers); floor: in a cruise, the plane's place in whole meters (x, y) and its smoothed height (3 numbers), for the floor's picture; show: the game time that the frame shows (s); age: how old the newest summary is then (s of game time), for the view (build 139)
 FBF.TAP = { // the double tap's cut (build 141; spec 9.3). Play-feel numbers, Claude's to choose until Tony uses them: the report of build 141 lists them
   hold: 0.3,     // s: a tap is a touch that lifts within this time
   travel: 0.03,  // of the screen's short side: and that moves less than this
@@ -26,19 +26,29 @@ FBF.TAP = { // the double tap's cut (build 141; spec 9.3). Play-feel numbers, Cl
   reach: 0.05    // of the screen's short side: the tap is on the plane when one of the plane's joints shows this near it
 };
 FBF.FLAP = { // the flaps' control (build 132; spec 9.3). Play-feel numbers, Claude's to choose until Tony flies them: the report of build 132 lists them
-  groups: 5,     // a spar's group: 0 the wing left of the balance point, 1 the wing right of it, 2 the tail, 3 the fins, 4 the wing's spar on the balance point's line (it takes the mean of 0 and 1)
+  groups: 5,     // the angles that a step gives its spars: 0 the wing's left half, 1 its right half, 2 the tail, 3 the fins, 4 the wing's spar at the place between its halves (it takes an angle between 0 and 1)
+  // Build 205 (Tony, 2026-12-22, 11:40: "two props is an equal balanced plane"): the wing's two halves are the halves of the wing that stands. Builds 132 to 204 parted them on the design's middle line, so on
+  // a plane with two engines, the middle hull and the right one, the right half was twice the left one. The split is that place, in bays from the design's middle line: half a wing span as it stands on each
+  // side (proc/grown.js's split). A spar left of it takes the left angle, and one right of it the right angle. The one spar within half a bay of it takes an angle between the two, by its way across the split
+  split: 3,      // bays a second of game time: how fast the split that acts moves to the split of the plane as it stands, so a spar that changes sides turns as smoothly as a pull does
   limit: 20,     // degrees: a surface's largest angle either way (the rudder's lean of spec 9.4)
   rate: 60,      // degrees a second of game time: how fast a surface's angle moves toward its pull, and back to the trim. At this rate the glue at a spar's root bends 5 mrad, of 29 at its break
   drag: 0.25,    // of the screen's short side: the finger's travel for the full angle. The angle grows with the square of the travel (proc/touch.js's move)
   reach: 0.12,   // of the screen's short side: how near a strip a touch must land to take its control
-  words: function (a, ao, P, o) { // a step's flap inputs (LAYOUT.step's words 28-37) from the four surfaces' angles at a[ao..] (rad): for each of the five groups cos a - 1 and sin a, into P at o. The wing's middle line takes the mean of the wing's two
-    for (let g = 0; g < 5; g++) { const x = g < 4 ? a[ao + g] : 0.5 * (a[ao] + a[ao + 1]), sh = Math.sin(0.5 * x); P[o + 2 * g] = -2 * sh * sh; P[o + 2 * g + 1] = Math.sin(x); }
-  }
+  words: function (a, ao, P, o, sp) { // a step's flap inputs (LAYOUT.step's words 28-37) from the four surfaces' angles at a[ao..] (rad) and the split sp (bays; none: 0): for each of the five groups cos a - 1 and sin a,
+    // into P at o. Returns the rib at the split (word 42), whose spar takes the fifth
+    const r = Math.round(sp || 0), t = 0.5 + r - (sp || 0);
+    for (let g = 0; g < 5; g++) { const x = g < 4 ? a[ao + g] : a[ao] + t * (a[ao + 1] - a[ao]), sh = Math.sin(0.5 * x); P[o + 2 * g] = -2 * sh * sh; P[o + 2 * g + 1] = Math.sin(x); }
+    return r;
+  },
+  pair: function (g, rib, r) { return g > 1 ? g : rib < r ? 0 : rib > r ? 1 : 4; }, // the group of a spar: g its surface (0 the wing, 2 the tail, 3 the fins), rib its place along the wing (proc/frame.js's flaps), r the rib at the split
+  angle: function (a, g, rib, sp) { const r = Math.round(sp || 0), k = g > 1 ? g : rib < r ? 0 : rib > r ? 1 : 4; return k < 4 ? a[k] : a[0] + (0.5 + r - (sp || 0)) * (a[1] - a[0]); } // and that spar's angle (rad), for the CPU's trim
 };
 FBF.LEVEL = { // the auto trim's hold on the bank (build 162; spec 9.4; Tony's call A at build 161). Play-feel numbers, Claude's to choose until Tony flies them: the report of build 162 lists them
   lean: 0.5,     // degrees of the wing's strips for a degree of bank: the strips lean against the bank at once
   walk: 0.5,     // degrees of strip for a degree of bank, a second of game time: the lean that stays walks at this rate, until the wings are level
-  band: 6        // degrees of bank: the walk reads no more bank than this, so a large bank (a turn, a roll) moves it no faster, and the wings come level without a swing past it
+  band: 6,       // degrees of bank: the walk reads no more bank than this, so a large bank (a turn, a roll) moves it no faster, and the wings come level without a swing past it
+  air: 3.4       // m/s along the nose (build 205): the strips have their full hold on the bank from this speed on (about the level flight of the small planes), and under it the walk's rate goes with the speed's square, as their force does. Under half of it the walk goes back to 0 in about a second: a plane that stands on its wheels cannot roll, and what walked there would bank it at its take-off
 };
 FBF.LEAVE = { // the leave off the screen (build 150; spec 5.4). Claude's numbers, and the report of build 150 lists them
   grace: 120,    // steps (1 s of game time): what did not show in any frame drawn in this time leaves the step

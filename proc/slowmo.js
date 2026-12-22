@@ -33,7 +33,7 @@ FBF.slowmo = (function () {
   function reset(M, C, s) { M.on = 0; M.until = 0; M.t = 0; M.breaks = -1; M.guess = 0; M.depth = 0; M.last = null; M.from = s || 0; if (C) C.goal = 0; } // home, a throw or a set (from step s): no hit holds the slow motion, and the clock eases back to the top pip
   function guess(M, ring, o, Sx, Wn) { // the fast solve of the one rank for the hit in the summary at o: the slow motion's depth. Sx: the plane as it stands (its joints and their rest middle)
     const St = M.St, P = St.pos, f = ring.f, j = ring.u[o + 25], va = f[o + 26]; if (j === NONE || j >= St.n) return 0;
-    let Mm = 0, I = 0; const c = Sx ? Sx.c : St.cg, jm = St.jointMass, on = (i) => !Sx || Sx.on[i] === 1;
+    let Mm = 0, I = 0; const c = Sx ? Sx.c : [0, 0, 0], jm = Sx ? Sx.m : St.jointMass, on = (i) => !Sx || Sx.on[i] === 1, built = (s) => !Sx || (Sx.mrk[s] & 100) === 0, paper = (s) => !Sx || Sx.mrk[St.nS + s] !== 255; // (build 205: only the parts that stand. The frame holds the parts of every form of the plane)
     for (let i = 0; i < St.n; i++) { if (!on(i)) continue; const w = jm[i], dx = P[i * 4] - c[0], dy = P[i * 4 + 1] - c[1], dz = P[i * 4 + 2] - c[2]; Mm += w; I += w * (dx * dx + dy * dy + dz * dz); }
     I *= 2 / 3; if (!(Mm > 0) || !(I > 0)) return 0; // the inertia about an axis through the middle, as a ball of the same spread (the plane's turn is not known here)
     const rx = f[o + 28] - f[o + 1], ry = f[o + 29] - f[o + 2], rz = f[o + 30] - f[o + 3], nx = f[o + 32], ny = f[o + 33], nz = f[o + 34]; // the contact from the balance point, and its plane's normal
@@ -48,8 +48,8 @@ FBF.slowmo = (function () {
     const sgn = xj > 0 ? 1 : -1, b = sgn > 0 ? lo : hi, Ls = C.stick.length;
     const side = mid ? (i) => Ls - ((P[i * 4] - P[j * 4]) * ux + (P[i * 4 + 1] - P[j * 4 + 1]) * uy + (P[i * 4 + 2] - P[j * 4 + 2]) * uz) : (i) => sgn * (P[i * 4] - b);
     let cross = 0, beyond = 0; const lnk = St.lnk;
-    for (let s = 0; s < St.nS; s++) { const a = lnk[s * 4], e = lnk[s * 4 + 1]; if (!on(a) || !on(e)) continue; const sa = side(a), se = side(e); if (sa * se < 0) cross++; else if (sa > 0 && se > 0) beyond++; }
-    for (let s = 0; s < St.nQ; s++) { let all = true; for (let t = 0; t < 4 && all; t++) { const a = St.sq[s * 8 + t]; if (!on(a) || !(side(a) > 0)) all = false; } if (all) beyond++; } // a paper square goes with the cut part when all its corners do
+    for (let s = 0; s < St.nS; s++) { const a = lnk[s * 4], e = lnk[s * 4 + 1]; if (!built(s) || !on(a) || !on(e)) continue; const sa = side(a), se = side(e); if (sa * se < 0) cross++; else if (sa > 0 && se > 0) beyond++; }
+    for (let s = 0; s < St.nQ; s++) { let all = paper(s); for (let t = 0; t < 4 && all; t++) { const a = St.sq[s * 8 + t]; if (!on(a) || !(side(a) > 0)) all = false; } if (all) beyond++; } // a paper square goes with the cut part when all its corners do
     const hold = cross * M.fEnd, cut = force > M.fEnd && force > hold; // the force that the sticks across the cut hold, each at a glued end's strength in pull, against the same spring's peak force
     const eHit = 0.5 * me * va * va, eCut = hold * hold / (2 * k); // J: the hit's energy, and the energy that the same spring holds at the cut's force (a peak force F stores F^2 / (2 k))
     const share = Math.min(1, beyond / PARTS), depth = force <= M.fEnd ? 0 : cut ? share : share * eHit / Math.max(eCut, 1e-12); // no glue breaks: none; a cut: the parts beyond it (15 for the bottom pip); a crumple: that share times the hit's energy over the cut's

@@ -16,6 +16,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.motor = (function () {
   'use strict';
   const PHYS = FBF.PHYS, MO = PHYS.motor, HP = PHYS.hamster, pr = MO.prop, RHO = PHYS.air.rho, X = 2 - Math.SQRT2; // X: the advance ratio of a matched prop's design point, as a share of J0
+  const HOLD = 1.1; // build 205: with one prop idle the others can pull this many times the pull of level flight. Claude's number
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const strandsOf = (o) => Math.max(1, Math.min(o.bands, o.strands || 1));
   const maxTurns = (o) => { const s = strandsOf(o); return Math.round(MO.turns * (1 + MO.windStep * (o.winds || 0)) * (o.bands / s) / Math.sqrt(s)); }; // a longer strand takes more turns, a thicker motor fewer
@@ -31,8 +32,12 @@ FBF.motor = (function () {
   function matchedPull(o, V) { const J = X * pr.J0, D = matchedD(o, V), n = V / (J * D); return pr.CT0 * (1 - J / pr.J0) * RHO * n * n * Math.pow(D, 4); } // N: what a matched prop pulls at its full speed, at the speed V
   function propDrag(n, V, D) { const J = V / Math.max(n * D, 1e-9); return pr.CQ0 * Math.max(0.05, 1 - (1 - pr.CQz) * (J / pr.J0) * (J / pr.J0)) * RHO * n * n * Math.pow(D, 5); } // N m that a two-blade prop takes to turn at n rev/s, at the speed V
   function propSpeed(Q, V, D) { let lo = 0, hi = 2000; if (propDrag(hi, V, D) - Q < 0) return hi; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (propDrag(mid, V, D) - Q > 0) hi = mid; else lo = mid; } return (lo + hi) / 2; } // rev/s where the prop's drag torque meets the torque Q at the speed V
-  function make(o) { // a plane's motor, one for each prop. o: bands (a prop), winds, blades, m (the whole plane's mass, kg), V and ld (its glide's speed and its glide ratio), props
-    const Dg = o.m * PHYS.g / Math.max(o.ld, 1), props = Math.max(1, o.props || 1), need = Math.max(MO.liftOff * Dg / props, props > 1 ? MO.oneDown * Dg / (props - 1) : 0); // the pull that a prop must have at full power
+  function needOf(q, n, Vd) { // build 205: the pull (N, at the speed Vd that the props are matched to) that each of n props must have at full power, on a plane whose level flight is q (its speed V, its pull in all): liftOff times its
+    // share, and with one prop idle to be wound the others hold the plane level at its own speed (build 82), with 10% to spare. A prop pulls less as the plane flies faster: at V the share (Vd / X - V) / (Vd / X - Vd) of its pull at Vd
+    const left = Math.max(0.1, (Vd / X - q.V) / (Vd / X - Vd)); return Math.max(MO.liftOff * q.pull / n, n > 1 ? HOLD * q.pull / (n - 1) / left : 0);
+  }
+  function make(o) { // a plane's motor, one for each prop. o: bands (a prop), winds, blades, m (the whole plane's mass, kg), V and ld (its glide's speed and its glide ratio), props; need (build 205: the pull that a prop must have at full power, for the plane as it stands; none: from the whole plane's glide)
+    const Dg = o.m * PHYS.g / Math.max(o.ld, 1), props = Math.max(1, o.props || 1), need = o.need || Math.max(MO.liftOff * Dg / props, props > 1 ? MO.oneDown * Dg / (props - 1) : 0); // the pull that a prop must have at full power
     const wants = Math.max(1, Math.ceil(need / Math.max(matchedPull({ bands: 1, winds: o.winds || 0, strands: 1 }, o.V), 1e-9) - 1e-9));
     const M = { bands: o.bands, winds: o.winds || 0, strands: Math.min(o.bands, wants), wants: wants, blades: o.blades || 2, need: need };
     M.maxTurns = maxTurns(M); M.D = matchedD(M, o.V); M.nMax = o.V / (X * pr.J0 * M.D); M.full = MO.snapFrom * M.maxTurns; M.Ef = energy(M, M.full); M.over = turnsAt(M, HP.over);
@@ -64,12 +69,12 @@ FBF.motor = (function () {
     for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (run(M, mid, 0, turns, Vax, out).T < pull) lo = mid; else hi = mid; }
     return (lo + hi) / 2;
   }
-  function carry(o, m, n) { // build 204 (Tony, 2026-12-22, 08:22: "She builds beyond 2 engines when there is enough capacity for continuous flight with the hamster charging one."): the least bands, over the whole
-    // plane, with which a plane of mass m (kg) on n engines flies on without end while the hamster winds one of them and the others hold it level. It is build 82's rule (build 94's bandsNeeded): at half
-    // charge, where he takes a prop, the engines that run can pull level flight's drag (the weight over the glide ratio), and he winds what all of them spend with a margin (keepUp). o: the whole plane's motor numbers, as make's
-    const act = Math.max(1, n - 1), T = m * PHYS.g / Math.max(o.ld, 1) / act, out = {};
-    const ok = (b) => { const M = make(Object.assign({}, o, { bands: b / n })), t = turnsAt(M, HP.windAt); if (run(M, 1, false, t, o.V, out).T < T) return false; run(M, leverFor(M, T, t, o.V), false, t, o.V, out); return HP.rate >= HP.keepUp * act * 60 * (charge(M, t) - charge(M, t - out.nb / 60)); };
+  function carry(o, q, n) { // build 204 (Tony, 2026-12-22, 08:22: "She builds beyond 2 engines when there is enough capacity for continuous flight with the hamster charging one."): the least bands, over the whole
+    // plane, with which a plane on n engines flies on without end while the hamster winds one of them and the others hold it level. It is build 82's rule (build 94's bandsNeeded): at half
+    // charge, where he takes a prop, the engines that run can pull level flight's drag, and he winds what all of them spend with a margin (keepUp). o: the whole plane's motor numbers, as make's. q: that plane's level flight: its speed V (m/s) and its pull in all (N) (build 205: proc/air.js's cruise; build 204 took the weight over the whole plane's glide ratio, a quarter too little for two engines with the cabin)
+    const act = Math.max(1, n - 1), T = q.pull / act, V = q.V, need = needOf(q, n, o.V), out = {};
+    const ok = (b) => { const M = make(Object.assign({}, o, { bands: b / n, need: need })), t = turnsAt(M, HP.windAt); if (run(M, 1, false, t, V, out).T < T) return false; run(M, leverFor(M, T, t, V), false, t, V, out); return HP.rate >= HP.keepUp * act * 60 * (charge(M, t) - charge(M, t - out.nb / 60)); };
     let lo = 0, hi = n; while (!ok(hi) && hi < 1e6) { lo = hi; hi *= 2; } while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ok(mid)) hi = mid; else lo = mid; } return hi;
   }
-  return { make: make, carry: carry, torque: torque, energy: energy, charge: charge, turnsAt: turnsAt, run: run, wind: wind, leverFor: leverFor, propDrag: propDrag, propSpeed: propSpeed, matchedPull: matchedPull };
+  return { make: make, needOf: needOf, carry: carry, torque: torque, energy: energy, charge: charge, turnsAt: turnsAt, run: run, wind: wind, leverFor: leverFor, propDrag: propDrag, propSpeed: propSpeed, matchedPull: matchedPull };
 })();

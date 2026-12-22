@@ -43,7 +43,7 @@ FBF.nav = (function () {
       if (Sx && !Sx.on[i]) continue; // build 142: a part that left is not the plane
       const px = P[i * 4] - cx, py = P[i * 4 + 1] - cy, pz = P[i * 4 + 2] - cz, x = px * cs - py * ss, z = cd * (px * ss + py * cs) - sd * pz;
       if (x / h - z > aR) aR = x / h - z;
-      I += (pl.m ? pl.m[i] : 0) * (px * px + py * py + pz * pz); // build 181: the plane's inertia about its rest middle
+      I += (Sx ? Sx.m[i] : pl.m ? pl.m[i] : 0) * (px * px + py * py + pz * pz); // build 181: the plane's inertia about its rest middle (build 205: from the parts that stand)
       if (-x / h - z > aL) aL = -x / h - z;
     }
     fit[0] = aspect; fit[1] = 0.5 * (aR + aL); fit[2] = 0.5 * h * (aR - aL); fit[3] = Sx ? Sx.ver : 0; pl.I = 2 / 3 * I;

@@ -166,14 +166,14 @@ FBF.cpuStep = (function () {
     out[6] = 2 * Math.atan2(rx * r0 + ry * r1 + rz * r2, rw);
   }
   function setFlap(O, a) { // the slot's flaps (build 132, particle/frame.wgsl's flapEnds): each stick end's rest direction is the stick's own, and a flap's spar takes its root end's turned about the
-    // crease by its group's angle. a: the four surfaces' angles (the wing's left, the wing's right, the tail's, the fins', in rad), or none for flat strips. As the step's inputs carry them:
+    // crease by its angle. a: the four surfaces' angles (the wing's left, the wing's right, the tail's, the fins', in rad) and (build 205) the split between the wing's halves (bays; none: 0), or none for flat strips. As the step's inputs carry them:
     // cos a - 1 and sin a in single precision for each of the five groups (FBF.FLAP.words)
     const St = O.St, er = O.er, e = St.e64, fl = St.flap;
     for (let k = 0; k < St.nS; k++) for (let c = 0; c < 3; c++) { er[k * 6 + c] = e[k * 3 + c]; er[k * 6 + 3 + c] = e[k * 3 + c]; }
     if (!a || !fl) return;
-    FBF.FLAP.words(a, 0, fw, 0);
+    const rib = FBF.FLAP.words(a, 0, fw, 0, a[4]);
     for (let f = 0; f < fl.n; f++) {
-      const k = fl.stick[f], g = fl.g[f], cm = fw[g * 2], sn = fw[g * 2 + 1], ax = fl.axis[f], o = k * 6 + fl.end[f] * 3, e0 = e[k * 3], e1 = e[k * 3 + 1], e2 = e[k * 3 + 2];
+      const k = fl.stick[f], g = FBF.FLAP.pair(fl.g[f], fl.rib[f], rib), cm = fw[g * 2], sn = fw[g * 2 + 1], ax = fl.axis[f], o = k * 6 + fl.end[f] * 3, e0 = e[k * 3], e1 = e[k * 3 + 1], e2 = e[k * 3 + 2];
       er[o] = e0 + e0 * cm + (ax[1] * e2 - ax[2] * e1) * sn; er[o + 1] = e1 + e1 * cm + (ax[2] * e0 - ax[0] * e2) * sn; er[o + 2] = e2 + e2 * cm + (ax[0] * e1 - ax[1] * e0) * sn; // the crease is square to the spar
     }
   }
@@ -184,8 +184,7 @@ FBF.cpuStep = (function () {
     // way from the end on the plane to the new joint and the turn from that end's joint to the new one (null: none). Build 167's growth flights: a new fin spar stood straight out from its
     // root while the fins stood at 10 degrees, so its root end started with a bend of 10 degrees and cracked at once (a glued end cracks at 1.6)
     const f = St.flapOf ? St.flapOf[k] : -1; if (f < 0 || !ang) return { r: r0, q: null };
-    FBF.FLAP.words(ang, 0, fw, 0);
-    const fl = St.flap, g = fl.g[f], cm = fw[g * 2], sn = fw[g * 2 + 1], ax = fl.axis[f], c2 = Math.sqrt(Math.max(0, 1 + 0.5 * cm)), sh = 0.5 * sn / Math.max(c2, 1e-6); // cos and sin of half the angle
+    const rib = FBF.FLAP.words(ang, 0, fw, 0, ang[4]), fl = St.flap, g = FBF.FLAP.pair(fl.g[f], fl.rib[f], rib), cm = fw[g * 2], sn = fw[g * 2 + 1], ax = fl.axis[f], c2 = Math.sqrt(Math.max(0, 1 + 0.5 * cm)), sh = 0.5 * sn / Math.max(c2, 1e-6); // cos and sin of half the angle
     if (fl.end[f] === oEnd) return { r: [r0[0] + cm * r0[0] + (ax[1] * r0[2] - ax[2] * r0[1]) * sn, r0[1] + cm * r0[1] + (ax[2] * r0[0] - ax[0] * r0[2]) * sn, r0[2] + cm * r0[2] + (ax[0] * r0[1] - ax[1] * r0[0]) * sn], q: [sh * ax[0], sh * ax[1], sh * ax[2], c2] };
     return { r: r0, q: [-sh * ax[0], -sh * ax[1], -sh * ax[2], c2] };
   }
@@ -736,7 +735,8 @@ FBF.cpuStep = (function () {
   function takePart(O, p) { // build 158 (spec 5.4; particle/frame.wgsl's grwS, grwB and pieG; Tony, 2026-12-15: "reconfigured one piece at a time after its been broken, then built again"). The
     // part p comes off the plane: a stick k as k, a paper square s as sticks + s. A stick of the plane with both of its ends on the plane and no paper on it is not built from now on (the
     // mark 96, as the sticks that a new joint's arrival leaves). Paper lies on a stick where a square's edge on it is not peeled, so the paper comes off first. An end with no built stick
-    // left stays in the step until the pieces' search ends: it is a piece of its own then, and the search's end takes it out of the step (searchStep; pieG). A paper square that is there
+    // left goes with it, as a piece of its own (build 205). An end that the plane's label names stays in the step until the pieces' search ends, which takes it out (searchStep; pieG): builds 158 to 204 left every
+    // such end to the search, and in a speed build, with a part in every step, no search ended. A paper square that is there
     // has no paper from now on (the mark 255: the paper's rule gives it the kind of a square that left). The generation goes up and the pieces' search starts again, as at a join.
     // Returns 0 when the part came off, or -1 when nothing came off
     const St = O.St, nS = St.nS, lnk = St.lnk, lab = O.pc.lab, main = O.pc.main, gone = O.gone, here = (j) => !gone[j] && lab[j] === main;
@@ -745,7 +745,9 @@ FBF.cpuStep = (function () {
       const a = lnk[p * 4], b = lnk[p * 4 + 1];
       let free = (O.brk[p] & 64) === 0 && here(a) && here(b);
       for (let s = 0; s < St.nQ && free; s++) { const m = O.brk[nS + s]; if (m !== 255) for (let e = 0; e < 4; e++) if (St.sq[s * 8 + 4 + e] === p && ((m >> e) & 1) === 0) free = false; }
-      if (free) { O.brk[p] = 32 | 64; out = 0; }
+      if (free) { O.brk[p] = 32 | 64; out = 0;
+        for (const j of [a, b]) { if (j === main) continue; let held = false; for (let e = St.inc[j]; e < St.inc[j + 1] && !held; e++) { const k = St.inc[e] >> 1; if (k < nS && (O.brk[k] & 64) === 0) held = true; } if (held) continue;
+          gone[j] = 1; lab[j] = j; for (let c = 0; c < 3; c++) { O.v[j * 3 + c] = 0; O.vm[j * 3 + c] = 0; O.xm[j * 3 + c] = O.x[j * 3 + c]; O.w[j * 3 + c] = 0; } } }
     } else if (p - nS < St.nQ && O.brk[p] !== 255) { O.brk[p] = 255; out = 0; }
     O.pc.gen++; O.pc.cnt = [-1, -1, -1];
     FBF.frame.masses(St, O.brk, O.m); // build 170 (masJ): a part that came off takes its mass with it. An end with no built part keeps its mass until the search takes it out
@@ -991,12 +993,13 @@ FBF.cpuStep = (function () {
     return best;
   }
   const OFF = 128, ob = new Float64Array(7);
-  function offTest(O, k, out) { // build 189 (Tony's A of 2026-12-17, 16:39; particle/frame.wgsl's offs): stick k glued now at its design's angles and length, as a mend or a join between two joints of the plane
+  function offTest(O, k, out, fresh) { // build 189 (Tony's A of 2026-12-17, 16:39; particle/frame.wgsl's offs): stick k glued now at its design's angles and length, as a mend or a join between two joints of the plane
     // glues it, against what its glue holds: out = [end i's bend less its break bend, end j's, its twist less the smaller of them, its pull less its grip, its push less the snap]. A test is past
     // when its number is 0 or more. The bends and the twist from its ends' turns now (bends with the slot's rest ways), its pull and push from its length now
     const St = O.St, C = FBF.PHYS.build, bb = 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width), grip = C.glue.strength * C.stick.width * C.stick.width * (4 + C.glue.endGrain), x = O.x;
     const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], si = FBF.frame.share(k, 0, O.cnt[k] + 1), sj = FBF.frame.share(k, 1, O.cnt[k] + 1), l = Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]), d = St.k64[k] * (l - St.L64[k]);
     bends(St, k, x, O.q, ob, O.er);
+    if (fresh) { const f = FBF.PHYS.spider.fit; out[0] = Math.hypot(ob[0], ob[1], ob[2]) - f.bend * bb * si; out[1] = Math.hypot(ob[3], ob[4], ob[5]) - f.bend * bb * sj; out[2] = Math.abs(ob[6]) - f.bend * bb * Math.min(si, sj); out[3] = l - St.L64[k] - f.gap; out[4] = St.L64[k] - l - f.gap; return out; } // build 205: a new stick (PHYS.spider.fit): she pulls its two joints to it, so it may stand further off than a damaged one. Its pull and its push are lengths here (m)
     out[0] = Math.hypot(ob[0], ob[1], ob[2]) - bb * si; out[1] = Math.hypot(ob[3], ob[4], ob[5]) - bb * sj; out[2] = Math.abs(ob[6]) - bb * Math.min(si, sj); out[3] = d - grip * Math.min(si, sj); out[4] = -d - C.pushSnap;
     return out;
   }
@@ -1007,7 +1010,7 @@ FBF.cpuStep = (function () {
     const St = O.St, b = O.brk;
     for (let k = 0; k < St.nS; k++) {
       const m = b[k] & ~OFF; if (m === 0 || O.gone[St.lnk[k * 4]] || O.gone[St.lnk[k * 4 + 1]]) { b[k] = m; continue; }
-      offTest(O, k, ot); b[k] = ot[0] >= 0 || ot[1] >= 0 || ot[2] >= 0 || ot[3] >= 0 || ot[4] >= 0 ? m | OFF : m;
+      offTest(O, k, ot, (m & 64) !== 0); b[k] = ot[0] >= 0 || ot[1] >= 0 || ot[2] >= 0 || ot[3] >= 0 || ot[4] >= 0 ? m | OFF : m;
     }
   }
   // ---- the paper's flaps (build 148; spec 5.4). Tony, 2026-12-12: "they can flap with one stuck edge or more." particle/frame.wgsl's papS is checked against paper(). ----

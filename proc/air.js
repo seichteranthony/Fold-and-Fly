@@ -12,26 +12,18 @@ FBF.air = (function () {
   'use strict';
   const PV = 10, V3 = FBF.vec, PHYS = FBF.PHYS;
   const PH = 3; // build 146: a panel's horseshoe in vec4s (particle/frame.wgsl's ahs), after the panels' own table: its legs' ways with its sheet's core and its chord, then its surface and its legs' sharers
-  function stallByZone(L, St) { // build 166, a plane of hulls (proc/grown.js's zones). The lattice takes a flat surface's stall onset from the aspect ratio of the design's whole wing
-    // (proc/lattice.js: "horizontal surfaces count as one wing"). A design that grows from one hull to several has a far wider wing than its first plane, so its first plane stalled
-    // at the wide wing's angle: 13.6 degrees for three hulls, where the one hull's own wing gives 18.0, and the start plane lost a tenth of its lift at its trim. Until the step takes
-    // the stall onset of the plane as it stands (that changes the data that its kernels read: rule 14.4), each flat panel keeps the stall onset of the plane that it comes to: the
-    // aspect ratio of the flat surfaces of its own zone, of the zone across the middle line from it, and of the zones nearer to the middle. So the first hull's plane flies as the
-    // one hull does, and each wider plane's new panels stall a little earlier. The inner panels of a grown plane then stall later than the whole wing's rule says
-    const Z = FBF.grown.zones(St); if (!Z) return;
-    const m = L.model, P = m.panels, N = P.length, K = Z.K, zone = new Int8Array(N).fill(-1), pl = PHYS.plate, x0 = new Float64Array(K).fill(Infinity), x1 = new Float64Array(K).fill(-Infinity), ar = new Float64Array(K), al = new Float64Array(K);
-    for (let k = 0; k < N; k++) { const p = P[k]; if (Math.abs(m.surfaces[p.surf].n[2]) < 0.7) continue;
-      let own = -1, wing = false, xm = 0; for (let c = 0; c < 4; c++) { const j = L.host[k * 4 + c], h = Z.own[j]; if (Z.wing[j]) wing = true; else if (h >= 0 && (own < 0 || Math.abs(St.hullX[h]) > Math.abs(St.hullX[own]))) own = h; xm += 0.25 * St.pos[j * 4]; }
-      zone[k] = wing || own < 0 ? Z.zoneOf(xm) : own; // a wing's panel by its place along the span, and a tail's panel with the outer of its corners' hulls: it comes with its last corner (build 171: the one tailplane's
-      // line between two hulls' parts comes with the inner hull, and a panel took the hull of its last corner in the square's order, so a panel and its mirror took different hulls)
-      for (const q of p.corners) { x0[zone[k]] = Math.min(x0[zone[k]], q[0]); x1[zone[k]] = Math.max(x1[zone[k]], q[0]); } ar[zone[k]] += p.area; }
-    const hx = St.hullX; for (let k = 0; k < K; k++) { let a = 0, lo = Infinity, hi = -Infinity; for (let t = 0; t < K; t++) if (Math.abs(hx[t]) <= Math.abs(hx[k]) + 1e-4) { a += ar[t]; lo = Math.min(lo, x0[t]); hi = Math.max(hi, x1[t]); } al[k] = (pl.stallBase + pl.stallLowAR * Math.exp(-(a > 0 ? (hi - lo) * (hi - lo) / a : 1) / pl.stallARScale)) * FBF.D2R; } // (a hull's zone and the zone across the middle line from it count as one plane: the whole plane stays the same on both sides)
-    for (let k = 0; k < N; k++) if (zone[k] >= 0) P[k].alphaS = al[zone[k]];
-    L.stall = Array.from(al);
+  function onset(L, P) { // build 205: the stall onset (rad) of a body's flat paper, from the aspect ratio of the flat panels that it has now (P: the panels of a body), all of them as one wing (build 94's rule,
+    // proc/lattice.js's model: "horizontal surfaces count as one wing"). NaN for a body with no flat panel. Builds 131 to 204 took each panel's onset from the design: from its whole wing, and on a plane of
+    // hulls (build 166) from the smallest plane that has the panel. So on a plane with two engines the older half of the wing stalled at a larger angle than the newer half, and a plane that is the same on
+    // both sides did not fly straight. Now the onset comes with each body's own lattice (blocks, view), so a plane that grows, and one that lost a part, stalls as the plane that it is
+    const m = L.model, pl = PHYS.plate; let x0 = Infinity, x1 = -Infinity, a = 0;
+    for (const k of P) { const p = m.panels[k]; if (Math.abs(m.surfaces[p.surf].n[2]) < 0.7) continue; a += p.area; for (const q of p.corners) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; } }
+    return a > 0 ? (pl.stallBase + pl.stallLowAR * Math.exp(-(x1 - x0) * (x1 - x0) / a / pl.stallARScale)) * FBF.D2R : NaN;
   }
+  const FS = (N) => 2 * N + 2; // where the panels' stall onsets start in agr (a panel a word, as f32 bits): after the groups, the act's plane, the count of the other groups and their labels
+  function onsets(L, P, F) { const v = onset(L, P); for (const k of P) if (Math.abs(L.model.surfaces[L.model.panels[k].surf].n[2]) >= 0.7) F[k] = v; } // a body's flat panels take its onset, into F (a number a panel). An upright panel keeps its own surface's, the design's
   function make(B, St) { // B: the build (proc/grow.js); St: its live structure (proc/frame.js)
     const L = FBF.lattice.make(B, St), m = L.model, N = L.N, P = m.panels, n = St.n, rho = PHYS.air.rho;
-    if (St.hullX && St.hullX.length > 1) stallByZone(L, St); // build 166: a plane of hulls
     const inv = new Float64Array(N * N), e = new Float64Array(N), col = new Float64Array(N), self = new Float64Array(N);
     for (let k = 0; k < N; k++) { e.fill(0); e[k] = 1; FBF.lattice.luSolve(m.lu, e, col); for (let i = 0; i < N; i++) inv[i * N + k] = col[i]; self[k] = col[k]; } // the solved form, a column a solve; self: its diagonal, a panel's circulation for a unit of its own normal wash
     const mx = new Float32Array(Math.max(4, N * N * 4)), inv32 = new Float32Array(Math.max(4, N * N)); // inv32: the design's solved form alone, for the way home (build 136: lost paper changes mx's)
@@ -51,7 +43,7 @@ FBF.air = (function () {
     for (let k = 0; k < N; k++) {
       const p = P[k], o = k * PV * 4, put = (i, a, b, c, d) => { f[o + i * 4] = a; f[o + i * 4 + 1] = b; f[o + i * 4 + 2] = c; f[o + i * 4 + 3] = d; };
       for (let c = 0; c < 4; c++) { u[o + c] = L.host[k * 4 + c]; f[o + 4 + c] = L.w[k * 12 + 8 + c]; f[o + 8 + c] = L.w[k * 12 + 4 + c]; } // its joints, its control point's weights (Pc), its bound vortex's middle's (M)
-      put(3, p.C[0], p.C[1], p.C[2], p.area); put(4, p.M[0], p.M[1], p.M[2], p.chord); put(5, p.Pc[0], p.Pc[1], p.Pc[2], p.cosL); put(6, p.l[0], p.l[1], p.l[2], p.fill); put(7, p.e1[0], p.e1[1], p.e1[2], p.alphaS);
+      put(3, p.C[0], p.C[1], p.C[2], p.area); put(4, p.M[0], p.M[1], p.M[2], p.chord); put(5, p.Pc[0], p.Pc[1], p.Pc[2], p.cosL); put(6, p.l[0], p.l[1], p.l[2], p.fill); put(7, p.e1[0], p.e1[1], p.e1[2], 0); // (up to build 204 its stall onset in w: agr has it now)
       put(8, p.alphaW, self[k], L.side[k], 0);
       if (p.front && first[p.gs] !== k) throw new Error('the air: a leading panel that is not its strip\'s first');
       if (p.control) throw new Error('the air: a panel with a control (the flaps are real paper now)');
@@ -71,7 +63,7 @@ FBF.air = (function () {
     { const at = []; let o = off.T + pj.length; for (const kl of ks) { at.push(o); for (const k of kl) u[(o++) * 4] = k; } pj.forEach((e, t) => { const q = (off.T + t) * 4; u[q] = e[0]; u[q + 1] = ks.length ? at[e[1]] : 0; u[q + 2] = ks.length ? ks[e[1]].length : 0; f[q + 3] = St.propX ? St.propX[e[1]] : 0; }); } // build 166: each prop's joint, and its band spar; build 167: w the prop's place along the span (m), for its share of the pull
     const none = new Uint32Array(St.nS + St.nQ), whole = new Float64Array(St.nQ); for (let q = 0; q < St.nQ; q++) whole[q] = FBF.energy.share(St, none, St.nS + 2 * q) + FBF.energy.share(St, none, St.nS + 2 * q + 1); // a square's two ties' shares whole
     const Air = { L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, inv64: inv, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
-    Air.design = { mx: mx, agr: new Uint32Array(2 * N + 2), ael: new Uint32Array(N), m: 0, groups: 1 }; // the design's lattice: one group (the plane's, label 0) with every panel, and no other
+    Air.design = { mx: mx, agr: new Uint32Array(3 * N + 2), ael: new Uint32Array(N), m: 0, groups: 1 }; new Float32Array(Air.design.agr.buffer).set(P.map((p) => p.alphaS), FS(N)); // the design's lattice: one group (the plane's, label 0) with every panel, and no other; and each panel's stall onset
     return Air;
   }
   const NONE = 0xFFFFFFFF;
@@ -80,18 +72,19 @@ FBF.air = (function () {
     // when its four joints lie on one piece that is still in the step (build 153) and its paper holds; any other panel is left out (NONE). A group's solved form is the inverse of the design's lattice matrix on its panels:
     // from the design's solved form S less the other panels R (S_PP - S_PR S_RR^-1 S_RP) where R is the smaller set, else from the lattice's matrix on the group (A_PP^-1). Both are exact, and
     // the set's sizes alone choose the way, so the same record gives the same numbers. Returns mx (the design's wash, and each group's solved form, 0 between two groups), agr (the GPU's
-    // table, particle/frame.wgsl's agr: each panel's group, the act's plane, the count of the other groups, and their labels), ael (the panels left out, in their order: places 1 to m, the
+    // table, particle/frame.wgsl's agr: each panel's group, the act's plane, the count of the other groups and their labels, and from build 205 each panel's stall onset), ael (the panels left out, in their order: places 1 to m, the
     // others 0), m, and the count of groups
     const N = Air.N, grp = groupsOf(Air, St, rec), by = new Map();
     for (let k = 0; k < N; k++) if (grp[k] !== NONE) { if (!by.has(grp[k])) by.set(grp[k], []); by.get(grp[k]).push(k); }
     const mx = Float32Array.from(Air.mx); noSolve(mx, N);
+    const agr = new Uint32Array(3 * N + 2), F = new Float32Array(agr.buffer, 4 * FS(N), N); F.set(Air.L.model.panels.map((p) => p.alphaS)); // each panel's stall onset: its body's (build 205)
     yield 'groups';
     for (const g of Array.from(by.keys()).sort((a, b) => a - b)) {
-      const P = by.get(g), R = others(N, P);
+      const P = by.get(g), R = others(N, P); onsets(Air.L, P, F);
       if (R.length < P.length) yield* schur(Air.inv64, N, P, R, mx); else yield* direct(Air.L.model.A, N, P, mx);
     }
     const ael = new Uint32Array(N); let m = 0; for (let k = 0; k < N; k++) if (grp[k] === NONE) ael[k] = ++m;
-    const agr = new Uint32Array(2 * N + 2), labs = Array.from(by.keys()).filter((g) => g !== rec.main).sort((a, b) => a - b); agr.set(grp); agr[N + 1] = labs.length; agr.set(labs, N + 2); // the groups other than the plane's, whose pieces need their own frames (airM)
+    const labs = Array.from(by.keys()).filter((g) => g !== rec.main).sort((a, b) => a - b); agr.set(grp); agr[N + 1] = labs.length; agr.set(labs, N + 2); // the groups other than the plane's, whose pieces need their own frames (airM)
     return { mx: mx, agr: agr, ael: ael, m: m, groups: by.size };
   }
   function groupsOf(Air, St, rec) { // each panel's group (its piece's label) or NONE, then the record's plane. Build 153: a panel of a part that left the step (the record's gone joints) has no group, so
@@ -126,6 +119,7 @@ FBF.air = (function () {
     // stands. A square whose paper holds nothing is out too, and one whose paper holds a share pushes with that share (held), as the step's air takes it
     const L = Air.L, m = L.model, N = L.N, panels = m.panels.map((p) => Object.assign({}, p)), cov = new Uint8Array(N); let out = 0;
     for (let k = 0; k < N; k++) { let on = true; for (let e = 0; e < 4; e++) if (!built[L.host[k * 4 + e]]) on = false; const hd = on && mrk ? held(Air, St, mrk, L.sq[k]) : 1; if (!on || hd === 0) { panels[k].fill = 0; cov[k] = 1; out++; } else if (hd < 1) panels[k].fill = Air.fill0[k] * hd; }
+    { const P = [], F = panels.map((p) => p.alphaS); for (let k = 0; k < N; k++) if (!cov[k]) P.push(k); onsets(L, P, F); for (let k = 0; k < N; k++) panels[k].alphaS = Math.fround(F[k]); } // build 205: the stall onset of the plane as it stands, as the step's lattice has it
     const v = Object.assign({}, m, { panels: panels, b: new Float64Array(N), G: new Float64Array(N), ws: new Float64Array(N), T: new Float64Array(m.nStrips), Ns: new Float64Array(m.nStrips), KJ: new Float64Array(3 * N), pn: new Float64Array(N), pf: new Float64Array(3 * N), nrm: panels.map((p) => p.n), Rmap: new Map(), dk: null });
     FBF.lattice.deadPanels({ model: v, fillCov: cov });
     const dead = new Array(m.sticks.length).fill(true); for (let k = 0; k < St.nS; k++) if (built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]]) dead[St.from[k]] = false; v.dead = dead;
@@ -161,20 +155,27 @@ FBF.air = (function () {
     const g = trim(L, W, o.model ? Object.assign({}, o, { pull: 0 }) : null), x = newton3(res, [g.a, g.V, W / (4 * Math.max(1, o.zs.length))], 1), r = res(x);
     return { a: x[0], V: x[1], pull: x[2], rn: Math.hypot(r[0], r[1], r[2]) };
   }
+  function last(Air, St) { // build 205: the plane in its last form, whole, as the rigid trim takes it (trim's o): the frame of a plane of forms holds the parts of every form, and only the last form's fly here. null
+    // for a frame of one form: its lattice is the plane's own
+    if (!(St.forms > 1)) return null; if (Air._last) return Air._last;
+    const im = FBF.grown.image(St, FBF.grown.whole(St)); return (Air._last = { model: view(Air, St, im.built, im.mrk).model, cg: im.c, zs: FBF.grown.props(St, null).map((j) => St.pos[j * 4 + 2]), M: im.M, pull: 0 });
+  }
+  function cruise(Air, St, f) { // build 205: the level flight of the plane in form f, whole: its speed V (m/s) and the pull of all its props (N), from one solve with flat strips at the design's own attack (the lift and the
+    // drag both grow with the speed squared). Within 3% of the rigid trims of the forms with their cabin (tools/forms_study.js). For the motor's size and its bands (proc/motor.js's needOf and carry), at the plant
+    const w = FBF.grown.whole(St, f), im = FBF.grown.image(St, w, f), d = design(Air, St), a = d.a, ca = Math.cos(a), sa = Math.sin(a), r = FBF.lattice.aero(view(Air, St, w, im.mrk).model, [0, d.V * ca, -d.V * sa], [0, 0, 0], [0, 0, 0], null);
+    const D = r.F[2] * sa - r.F[1] * ca, k = im.M * PHYS.g / (r.F[2] * ca + r.F[1] * sa + D * sa / ca); return { V: d.V * Math.sqrt(k), pull: k * D / ca }; // the pull lies along the nose, a up from the path
+  }
   function design(Air, St) { // build 169: the design's own level flight with flat strips, on every prop's pull (level), or its glide with no prop (trim): the one flight of the design, for the
-    // trim's reference (proc/trim.js's ref) and the props' match (proc/main.js's plant). A design with a crew level (proc/grown.js) flies it at that level, its last: the parts that leave at
-    // that level (the first hull's web) are not there. Build 168's whole plane at the crew level trimmed with its strips at 2.6e-4 rad, since the reference still flew the web
+    // trim's reference (proc/trim.js's ref) and the props' match (proc/main.js's plant). Build 205: a plane of forms flies it in its last form
     if (Air._design) return Air._design;
-    const zs = []; for (const fr of St.props || []) for (const j of fr) zs.push(St.pos[j * 4 + 2]);
-    let W = St.mass * PHYS.g, o = { cg: [0, 0, 0], zs: zs };
-    if (St.crew) { const b = FBF.grown.whole(St), im = FBF.grown.image(St, b); W = im.M * PHYS.g; o = { model: view(Air, St, im.built, im.mrk).model, cg: im.c, zs: zs }; } // (build 174: the view takes the image's own joints, so the parts that leave at a level fly no drag. With the whole frame's joints the first hull's side wheels' wires flew their drag in the reference, and the whole plane trimmed its strips at 3.0e-3 rad)
+    const o = last(Air, St) || { cg: [0, 0, 0], zs: FBF.grown.props(St, null).map((j) => St.pos[j * 4 + 2]), M: St.mass }, zs = o.zs, W = o.M * PHYS.g;
     const t = zs.length ? level(Air.L, W, o) : trim(Air.L, W, o);
     return (Air._design = zs.length ? { a: t.a, V: t.V, gam: 0, pull: t.pull } : { a: t.a, V: t.V, gam: t.gam, pull: 0 });
   }
   function start(A, St, Wd, o) { // a cruise's start (Tony's call A, 2026-12-11, and his note at build 132): the plane at its rigid trim, its balance point Wd.W.cruise m over the ground above home, along the throws'
-    // direction (+y). The shift is a single-precision number, as the step's inputs carry it, so the CPU and the GPU set the same places. o (build 156): the plane as built, with its mass o.M (trim's o)
-    const T = trim(A.L, (o ? o.M : St.mass) * PHYS.g, o || undefined), th = T.a + T.gam; // the pose: a turn about x by the attack and the path angle together
+    // direction (+y). The shift is a single-precision number, as the step's inputs carry it, so the CPU and the GPU set the same places. o (build 156): the plane as built, with its mass o.M (trim's o); none: the whole plane
+    const w = o || last(A, St), T = trim(A.L, (w ? w.M : St.mass) * PHYS.g, w || undefined), th = T.a + T.gam; // the pose: a turn about x by the attack and the path angle together
     return { v: [0, T.V * Math.cos(T.gam), T.V * Math.sin(T.gam)], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: T };
   }
-  return { make: make, trim: trim, level: level, design: design, view: view, start: start, bodyToWorld: bodyToWorld, blocks: blocks, groupsOf: groupsOf, held: held, PV: PV, PH: PH, NONE: NONE };
+  return { make: make, trim: trim, level: level, cruise: cruise, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, blocks: blocks, groupsOf: groupsOf, held: held, FS: FS, PV: PV, PH: PH, NONE: NONE };
 })();

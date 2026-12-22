@@ -14,7 +14,7 @@ struct Cam {
   a: vec4<f32>,   // the blend between the two newest steps, the glue's break bend (rad), where the flaps start in sqr (vec4s), and the vec4s from there to the spars' rows (particle/engine.js's sqrAt)
   fa: vec4<f32>,  // the newest step's flaps, as the step takes them (FBF.LAYOUT.step's words 28-37): cos a - 1 and sin a for the wing's left and its right
   fb: vec4<f32>,  // the tail, the fins
-  fm: vec4<f32>,  // the wing's middle line. Build 147, for the paper: w the count of sticks (a square's marks follow the sticks' in mrk)
+  fm: vec4<f32>,  // the wing's spar at the split between its halves, and (z, build 205) that split's rib. Build 147, for the paper: w the count of sticks (a square's marks follow the sticks' in mrk)
   eye: vec4<f32>, // the eye's place, and the pixels a meter takes at a meter from it
   floor: vec4<f32>, // the shift of the ground and its lines (build 135): none at home and in a throw. In a cruise the floor's picture follows the plane: whole meters along x and y, and a set depth under the plane's smoothed height. w: how far the lines reach each way from their middle (m)
   gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), 0, 0, 0
@@ -29,7 +29,7 @@ struct Cam {
 @group(0) @binding(5) var<storage, read> trn: array<vec4<f32>>; // 2 a joint: the turn, then its last step
 @group(0) @binding(6) var<storage, read> mrk: array<u32>;       // a stick's breaks since home (bit 0 its glued end i, bit 1 its end j, bit 2 snapped)
 @group(0) @binding(7) var<storage, read_write> ends: array<vec4<f32>>; // the accept test's copy of each stick's drawn points (endsC), 4 vec4s a stick
-@group(0) @binding(8) var<storage, read> sqr: array<vec4<u32>>; // the paper squares, then the flaps: a word for each stick (4 a vec4), the joints' gear words (build 176), then a row for each spar: its crease's axis (f32 bits) and its group
+@group(0) @binding(8) var<storage, read> sqr: array<vec4<u32>>; // the paper squares, then the flaps: a word for each stick (4 a vec4), the joints' gear words (build 176), then a row for each spar: its crease's axis (f32 bits), and its surface with its rib
 @group(0) @binding(9) var<storage, read> pap: array<vec4<f32>>;  // build 148: each paper square's flap (the particle engine's pap, 6 vec4s a square from build 149): (its sheet's way from its hinge in the world, its kind), (its point's velocity, a cosine), (its way a step before, a sine). A loose square (build 149): (its middle from its first corner's joint, its kind), (its velocity), (its middle a step before), E1, (its spin, the step's time), E2
 @group(0) @binding(10) var<storage, read> psd: array<f32>;      // build 147: a word a paper square, 1 or -1: its outside against the cross product of its diagonals (render.js's sides)
 @group(0) @binding(11) var<storage, read_write> pout: array<vec4<f32>>; // the accept test's copy of each square's picture (paperC), 5 vec4s a square: its four corners (the first's w: 1 while its paper shows; the second's: its kind), then its first triangle's outside
@@ -60,8 +60,8 @@ fn flapEnds(k: u32, e0: vec3<f32>) -> array<vec3<f32>, 2> { // stick k's rest di
   var er = array<vec3<f32>, 2>(e0, e0); let base = u32(cam.a.z); let w = sqr[base + (k >> 2u)][k & 3u];
   if (w != 0u) {
     let t = sqr[base + u32(cam.a.w) + (w >> 1u) - 1u]; let ax = bitcast<vec3<f32>>(t.xyz);
-    var cs = cam.fm.xy;
-    if (t.w == 0u) { cs = cam.fa.xy; } else if (t.w == 1u) { cs = cam.fa.zw; } else if (t.w == 2u) { cs = cam.fb.xy; } else if (t.w == 3u) { cs = cam.fb.zw; }
+    var cs = cam.fm.xy; let g = t.w & 7u; let r = f32(t.w >> 3u) - 64.0; // (build 205: its surface and its rib, as particle/frame.wgsl's flapCS)
+    if (g == 2u) { cs = cam.fb.xy; } else if (g == 3u) { cs = cam.fb.zw; } else if (r < cam.fm.z) { cs = cam.fa.xy; } else if (r > cam.fm.z) { cs = cam.fa.zw; }
     let v = e0 + cs.x * e0 + cs.y * cross(ax, e0);
     if ((w & 1u) != 0u) { er[1] = v; } else { er[0] = v; }
   }

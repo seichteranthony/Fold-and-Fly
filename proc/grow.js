@@ -7,6 +7,11 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.grow = (function () {
   'use strict';
   const PHYS = FBF.PHYS, D2R = FBF.D2R, len = FBF.vec.len, cross = FBF.vec.cross;
+  // Build 205, the forms of the matchstick plane (Tony, 2026-12-22, 11:40: "split half the crew cab, so two props is an equal balanced plane, which is then modified back down when more engines are
+  // added. This patern can return for 4 props as well. The cabin is meant to go on and off between each engine upgrade."). The design holds the parts of every form, and each part has the forms that
+  // hold it as bits (fm). Form 0: one engine. Then two forms for each further engine: the plane with that engine and no cabin, and the same plane with its cabin
+  const FORMS = 9, ALLF = 511, LASTF = 256, fromF = (f) => ALLF & ~((1 << f) - 1), EVEN = 102, ODD = 408, HALF = 68, FULL = 272; // the forms with an even count of engines (1, 2, 5, 6), those with an odd count from three on (3, 4, 7, 8), those with the cabin's two halves (2, 6), and with the whole cabin (4, 8)
+  const hullF = [ALLF, fromF(1), fromF(3), fromF(5), fromF(7)]; // each hull comes with its engine: the middle, the right, the left, the outer right, the outer left
   const HULL = { BW: 24, BH: 41 }; // mm: a hull's truss, a triangle at each station: its top chord on the props' line, its two lower chords BW to each side and BH under it (sides of 47.5 mm). Build 201: exported for the hamster's wheel that stands in its front rank's place
   const GROW = { inc: 1.5, margin: 0.12, chord: 4, boomX: 5, pairStep: 5, drop: 1, warren: 40, finBays: 2, flap: 0.5, flapGap: 2, // flap: a strip's depth in stick lengths (Tony: "Stretch trailing squares a half length of control surface"); flapGap: mm a strip's tip keeps from a break in its edge's line, so each side of the break bends on its own spar
     stages: [
@@ -23,16 +28,19 @@ FBF.grow = (function () {
       //   with the growth, the keel is a bay shorter (11 bays ahead of the wing), and the plane keeps one angle to the air, 4 degrees, from its start to its whole span
       // - the wing's angle to the keel (inc 4): the margin falls from 0.30 at the start to 0.18 on the whole plane, and the plane slows from 4.6 m/s to 3.6 m/s as it grows (the hull does not
       //   grow yet, so the small plane is nose-heavy). The whole wing meets the air at 8 degrees, well short of its stall
-      { name: 'matchstick plane', props: 1, single: true, hulls: [0, 6, -6, 12, -12], reach: 6, windows: 0, rows: 2, flat: 1, strutAt: 6, dih: [7, 7], sweep: 14, inc: 3, tailArm: 3, tailHalf: 3, tailChord: 2, finRows: 3, bands: 4, keel: 10, keelMin: 10, start: 4, zp: -39, boomAhead: 4, gear: { at: 1, brace: 2, track: 4, stance: 8.5, pin: 10, back: 24 }, crew: { seats: [1, 4], ahead: 5, windows: [1, 4] } }, // build 166, the game's plane: a plane of hulls. Build 171 (Tony, 2026-12-16, 12:09: "The whole should be more contiguous, it feels like a plane on a plane on a plane with a camper van strapped on. The tails should at least look connected", and at 13:16 his call A): one fuselage, four booms and one tailplane. boomAhead: the bays that each hull past the first reaches ahead of the wing's leading edge (build 94's booms: 3), so its prop stands on a short nose at the wing and the hull is a boom back to the tail; one tailplane across every hull's tail (see the tail); and the crew box tapers into the first hull at both ends (see the crew). inc 3 (from 4, the one hull's): the short noses took weight off the front, the balance point moved back (the margin 0.15, where it was 0.36), and with the wing at 4 degrees to the keels the whole plane flew level with flat strips at a keel attack of 7.0 degrees, past the front side's edge, and the trim found no balance at ring 7. At 3 degrees: level at 5.9 degrees, 3.43 m/s, and a balance at every size. boomAhead 4 (build 174, from 3): one wheel under each hull took more weight off the front (the margin 0.13, and the whole plane level with flat strips at 6.8 degrees, the front side's edge); a bay more on each boom's nose gives back the margin 0.148 and the level flight at 5.7 degrees, 3.44 m/s, with a balance at every size. Claude's numbers, from the rigid trims along the growth (spec 9.1) Build 168: five hulls (Tony, 2026-12-16: "the plane is meant to grow up to 5 props and the big fuselage"): the fourth under rib 12 on the right, the fifth under rib -12 on the left, each with 6 bays of wing past its rib, as the second and the third came
-      // (Tony, 2026-12-15: "I feel like we are forgetting the plane growing up", and his call A: the plane grows up next, first to the second prop. His words on the growth: "There is one
-      // matchstick plane stage, that grows smoothly from one prop to two props with an oddly big wing on one side, and then two props, and the trim accounts off-balance configuration so
-      // the plane remains mostly stable as it goes. And it grows on to 5 props and more, in one smooth grow", and "dual and more tail/fuselage is desirable"). hulls: the wing's rib under
-      // which each hull hangs, in the order in which the plane grows them: the first hull on the middle line, the second under the first plane's right tip, the third under its left
-      // tip. reach: the bays of wing past a hull's rib that come with that hull (the half span is the farthest rib plus the reach). Each hull is the one hull's own: its keel with its
-      // prop, its tail, its fin, its gear. props stays 1 here: it is build 94's switch for booms and nacelles, and this plane has neither (proc/frame.js counts the props from the hulls).
-      // zp: the props' line as the one hull has it, so the first hull's plane is the one hull's. The numbers that differ from the one hull's are Claude's, from the rigid trims along
-      // the growth and flights on the CPU step (spec 9.1): finRows 3 (a lopsided plane's pull and drag turn its nose, and a fin of one row held that turn only with its strip past
-      // its travel: no balance at 5 of 14 rings; three rows hold every ring within the strips' reach)
+      { name: 'matchstick plane', props: 1, single: true, forms: true, hulls: [0, 6, -6, 12, -12], reach: 6, windows: 0, rows: 2, flat: 99, strutAt: 99, dih: [0, 0], sweep: 0, tips: { bays: 3, rise: 15, sweep: 20 }, inc: 3.5, tailArm: 3, tailHalf: 3, tailChord: 2, finRows: 4, bands: 4, keel: 10, keelMin: 10, keelAhead: 10, start: 4, zp: -39, boomAhead: 7, gear: { at: 1, brace: 2, track: 4, stance: 8.5, pin: 10, back: 24 }, crew: { seats: [1, 4], ahead: 5, windows: [1, 4] } },
+      // The game's plane (build 166: a plane of hulls; build 168: five of them; build 169: the cabin; build 171: one fuselage, booms and one tailplane; build 205: its forms, above). Tony, 2026-12-15: "I
+      // feel like we are forgetting the plane growing up", and "There is one matchstick plane stage, that grows smoothly from one prop to two props with an oddly big wing on one side, and then two props, and
+      // the trim accounts off-balance configuration so the plane remains mostly stable as it goes. And it grows on to 5 props and more, in one smooth grow". 2026-12-16: "The whole should be more
+      // contiguous, it feels like a plane on a plane on a plane with a camper van strapped on. The tails should at least look connected". hulls: the wing's rib over each hull, in the order in which they
+      // come: the middle, the right, the left, the outer right, the outer left. reach: the bays of wing past the outermost hull (its last ones are the tip's: tips). boomAhead: the bays that a boom reaches
+      // ahead of the wing (the right hull's too, while the count of engines is odd). zp: the props' line as the one hull has it. props stays 1 here: it is build 94's switch for booms and nacelles.
+      // Claude's numbers, from the rigid study of each form (tools/forms_study.js, spec 9.1):
+      // - the straight wing's neutral point does not move back as the plane widens, as a swept wing's does. So the booms reach 7 bays ahead (build 174: 4), and each form has a margin of 0.1 to 0.4
+      // - inc 3.5 (from 3): the cabin's halves sit ahead of the balance point, so the two-prop plane is the nose-heavy one (its tail's strips 7 degrees up in level flight), and the planes with their cabin
+      //   down are the tail-heavy ones (5 degrees down). At 3.5 degrees the plane with five engines and its cabin flies level with flat strips, a little under the front side's edge (proc/trim.js)
+      // - finRows 4 (from 3): with one outer engine down the fins hold the nose at half of their travel at the most, in every form
+      // - tips: a rise of 15 degrees and a sweep of 20 over the last 3 bays bring a slip's roll back as the old wing's 7 and 14 degrees did over its whole span
       { name: 'one prop', props: 1, half: 11, windows: 0, rows: 2, flat: 6, strutAt: 8, dih: [15, 35], tailArm: 5, tailHalf: 9, tailChord: 2, finRows: 1, bands: 4, keel: 14 }, // tailHalf from 7 and the keel's reach from 12 (Tony's call 2A, 2026-12-11: the pitch margin on the true lattice)
       { name: 'little box', props: 2, half: 13, windows: 1, rows: 2, flat: 6, strutAt: 9, dih: [25, 45], tailArm: 11, tailHalf: 9, tailChord: 1, finRows: 3, bands: 4, nose: 4 }, // tailHalf from 7 and the nose's reach from 3 bays (the same call)
       { name: 'middle box', props: 3, half: 16, windows: 2, rows: 2, flat: 6, strutAt: 11, dih: [21, 41], tailArm: 10, tailHalf: 8, tailChord: 1, finRows: 3, bands: 15 }, // dih from [18, 38] at build 90: the deeper middle carries more of the lift on the flat, and the nose prop's twist banked it 1.8 deg at 80% levers
@@ -42,22 +50,23 @@ FBF.grow = (function () {
   /* The build from a stage and its placement (o.zp: the props' line; o.ahead, o.gapBays, o.noseBays, o.tailBays: the box's place;
      o.keelAhead: the one-prop keel's reach). Sticks are named by where they lie, so a stick keeps its name from one size to the next. */
   function growBuild(o) {
-    const sticks = [], skins = [], byKey = new Map(), skinKeys = new Set(), p = 48; let part = '';
+    const sticks = [], skins = [], byKey = new Map(), skinKeys = new Map(), p = 48; let part = '';
     const R = (v) => Math.round(v * 100), key = (q) => R(q[0]) + ',' + R(q[1]) + ',' + R(q[2]), m = (q) => [q[0] / 1000, q[1] / 1000, q[2] / 1000];
     const W8 = { m: 0, y: 0, z: 0 }, G8 = { box: { m: 0, y: 0 }, rest: { m: 0, y: 0 } }, PB = PHYS.build; let grp = 'rest'; // the weights as the plane is built, for the balance: all, and by group (the box's group moves with its place)
-    const wt = (mass, q) => { W8.m += mass; W8.y += mass * q[1]; W8.z += mass * q[2]; G8[grp].m += mass; G8[grp].y += mass * q[1]; };
+    let fm = ALLF; const wt = (mass, q) => { if (!(fm & LASTF)) return; W8.m += mass; W8.y += mass * q[1]; W8.z += mass * q[2]; G8[grp].m += mass; G8[grp].y += mass * q[1]; };
     const stick = (a, b, mark) => {
       const ka = key(a), kb = key(b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka;
       let s = byKey.get(k);
-      if (!s) { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); s = { id: 'g' + k, a: m(a), b: m(b), mirror: null, part: part, of: hullNo, _a: a, _b: b }; sticks.push(s); byKey.set(k, s); if (!(mark && mark.swapOut)) wt(mark && mark.wire ? PB.gear.wireMass * L / 1000 : PB.stick.mass * L / 48, [0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]); } // (build 165: a link of the gear's wire has the wire's own mass. Build 174: a wire that leaves when the second engine's wheels come is not on the whole plane, so it weighs nothing in the design's balance)
+      if (!s) { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); s = { id: 'g' + k, a: m(a), b: m(b), mirror: null, part: part, of: hullNo, _a: a, _b: b }; if (o.forms) s.fm = 0; sticks.push(s); byKey.set(k, s); wt(mark && mark.wire ? PB.gear.wireMass * L / 1000 : PB.stick.mass * L / 48, [0, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]); } // (build 165: a link of the gear's wire has the wire's own mass. The weights here are the last form's: wt)
       if (mark) for (const f in mark) if (mark[f]) s[f] = true;
+      if (o.forms) s.fm |= fm; // build 205: the forms of the plane that hold this stick
       return s.id;
     };
     const line = (a, b, mark) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.ceil(L / 47.9)), q = []; for (let i = 0; i <= n; i++) q.push([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, a[2] + (b[2] - a[2]) * i / n]); for (let i = 0; i < n; i++) stick(q[i], q[i + 1], mark); return q; };
-    const cell = (a, b, c, d, mark, sk) => { const ids = [stick(a, b, mark), stick(b, c, mark), stick(c, d, mark), stick(d, a, mark)], k = ids.slice().sort().join('&'); if (!skinKeys.has(k)) { skinKeys.add(k); skins.push(Object.assign({ id: 'k' + skins.length, sticks: ids, part: part }, sk || {})); const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]]; wt(PB.paper * 0.5e-6 * len(cross(u, v)), [0, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4]); } }; // sk (build 169): the skin's own flags (out: it leaves at the crew level)
+    const cell = (a, b, c, d, mark) => { const ids = [stick(a, b, mark), stick(b, c, mark), stick(c, d, mark), stick(d, a, mark)], k = ids.slice().sort().join('&'); if (skinKeys.has(k)) { if (o.forms) skinKeys.get(k).fm |= fm; } else { skins.push(Object.assign({ id: 'k' + skins.length, sticks: ids, part: part }, o.forms ? { fm: fm } : {})); skinKeys.set(k, skins[skins.length - 1]); const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]]; wt(PB.paper * 0.5e-6 * len(cross(u, v)), [0, (a[1] + b[1] + c[1] + d[1]) / 4, (a[2] + b[2] + c[2] + d[2]) / 4]); } };
     const fl = o.flap || 0, gap = GROW.flapGap, FL = { flap: true }; // the flaps' strips (o.flap: their depth in stick lengths; none in build 94's frames)
     const strip = (ra, rb, ta, tb) => { // a strip of paper from the trailing stick ra-rb back to the tips ta and tb, on a spar at each end; its far edge is free (a skin of three sticks: spar, root, spar)
-      skins.push({ id: 'k' + skins.length, sticks: [stick(ra, ta, FL), stick(ra, rb), stick(rb, tb, FL)], part: part, free: true }); // a strip stays in its surface's part (wing, tail or fin), so the cell tree keeps it with its neighbors; its spars carry the mark flap
+      skins.push({ id: 'k' + skins.length, sticks: [stick(ra, ta, FL), stick(ra, rb), stick(rb, tb, FL)], part: part, free: true, fm: o.forms ? fm : undefined }); // a strip stays in its surface's part (wing, tail or fin), so the cell tree keeps it with its neighbors; its spars carry the mark flap
       wt(PB.paper * 0.5e-6 * len(cross([tb[0] - ra[0], tb[1] - ra[1], tb[2] - ra[2]], [ta[0] - rb[0], ta[1] - rb[1], ta[2] - rb[2]])), [0, (ra[1] + rb[1] + ta[1] + tb[1]) / 4, (ra[2] + rb[2] + ta[2] + tb[2]) / 4]);
     };
     const toward = (a, b, d) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return [(b[0] - a[0]) * d / L, (b[1] - a[1]) * d / L, (b[2] - a[2]) * d / L]; }; // d mm from a toward b
@@ -76,8 +85,21 @@ FBF.grow = (function () {
     const W = (i, j) => { const q = out(Math.abs(i)); return [Math.sign(i) * q[0], -j * p - q[0] * ts, -j * p * ti + q[1]]; }, // (build 160: o.sweep, degrees. Each rib stands back by its way from the middle line times the sweep's tangent, so the wing's squares lean back and its edges stay straight on each side. Only a plane with one hull takes a sweep so far: the booms' posts and the box's stations still stand at the straight wing's ribs)
        xAt = (i) => Math.sign(i) * out(Math.abs(i))[0];
     part = 'wing';
-    if (!o.boxOnly) for (let i = -hs; i < hs; i++) for (let j = 0; j < chAt(i); j++) cell(W(i, j), W(i + 1, j), W(i + 1, j + 1), W(i, j + 1));
-    if (!o.boxOnly && fl) { // the wing's strips: one behind each column. Where the dihedral breaks (at o.flat and o.strutAt), each side's strip keeps its own spar, its tip a gap short of the break
+    // Build 205, a plane of forms: the wing is straight and level over its hulls, so it is the same on both sides of its middle in every form, whether that middle is a hull or lies between two. Its last bays on
+    // each side are the tip: turned up and swept back (o.tips: bays, rise and sweep in degrees), for the roll that a dihedral gives. When a hull comes under the tip's place, the tip comes off, the
+    // straight wing goes on, and a tip goes to the new end. So each end of a form has its own tip, as parts of its own. cols: each column of the wing: its ribs (from left to right), its forms
+    const cols = [];
+    if (o.forms && !o.boxOnly) {
+      const TI = o.tips, gt = TI.rise * D2R, tr = (e, sg, u) => (j) => { const d = u * p * Math.cos(gt); return [e * p + sg * d, -j * p - d * Math.tan(TI.sweep * D2R), -j * p * ti + u * p * Math.sin(gt)]; }, rib = (i) => (j) => W(i, j), n8 = TI.bays, q3 = o.hulls[1] - n8; // q3: the first tip's rib
+      for (let i = -(2 * o.hulls[1] + q3); i < 2 * o.hulls[1] + q3; i++) { const a = Math.abs(i + 0.5), r = i >= 0; cols.push({ a: rib(i), b: rib(i + 1), fm: a < q3 ? ALLF : a < o.hulls[1] + q3 ? fromF(r ? 1 : 3) : fromF(r ? 5 : 7), l: 's' + i, r: 's' + (i + 1) }); }
+      const tips = [[q3, 1, 1], [-q3, -1, 7], [o.hulls[1] + q3, 1, 30], [-o.hulls[1] - q3, -1, 120], [2 * o.hulls[1] + q3, 1, fromF(5)], [-2 * o.hulls[1] - q3, -1, fromF(7)]]; // each tip: its root's rib, its side, its forms (the right one while one engine; the left one to two engines; and so on)
+      tips.forEach(([e, sg, f], t) => { for (let u = 0; u < n8; u++) { const x = tr(e, sg, u), y = tr(e, sg, u + 1), nm = (v) => (v === 0 ? 's' + e : 't' + t + ',' + v); cols.push(sg > 0 ? { a: x, b: y, fm: f, l: nm(u), r: nm(u + 1), root: u === 0 ? 'a' : '' } : { a: y, b: x, fm: f, l: nm(u + 1), r: nm(u), root: u === 0 ? 'b' : '' }); } });
+      for (const c of cols) { fm = c.fm; for (let j = 0; j < ch; j++) cell(c.a(j), c.b(j), c.b(j + 1), c.a(j + 1));
+        if (fl) { const ra = c.a(ch), rb = c.b(ch), ta = c.a(ch + fl), tb = c.b(ch + fl), da = c.root === 'a' ? toward(ra, rb, gap) : [0, 0, 0], db = c.root === 'b' ? toward(rb, ra, gap) : [0, 0, 0]; strip(ra, rb, [ta[0] + da[0], ta[1] + da[1], ta[2] + da[2]], [tb[0] + db[0], tb[1] + db[1], tb[2] + db[2]]); } } // (a tip's strip has its own spar at its root: the edge's line breaks there)
+      fm = ALLF;
+    }
+    if (!o.boxOnly && !o.forms) for (let i = -hs; i < hs; i++) for (let j = 0; j < chAt(i); j++) cell(W(i, j), W(i + 1, j), W(i + 1, j + 1), W(i, j + 1));
+    if (!o.boxOnly && !o.forms && fl) { // the wing's strips: one behind each column. Where the dihedral breaks (at o.flat and o.strutAt), each side's strip keeps its own spar, its tip a gap short of the break
       const brkAt = (k) => Math.abs(k) === o.flat || Math.abs(k) === o.strutAt;
       for (let i = -hs; i < hs; i++) { const c = chAt(i), ra = W(i, c), rb = W(i + 1, c), ta = W(i, c + fl), tb = W(i + 1, c + fl), da = brkAt(i) ? toward(ra, rb, gap) : [0, 0, 0], db = brkAt(i + 1) ? toward(rb, ra, gap) : [0, 0, 0]; strip(ra, rb, [ta[0] + da[0], ta[1] + da[1], ta[2] + da[2]], [tb[0] + db[0], tb[1] + db[1], tb[2] + db[2]]); }
     }
@@ -97,14 +119,14 @@ FBF.grow = (function () {
       part = label; const sw = -Math.abs(x) * ts; // build 166: a hull under a swept wing's rib stands back with that rib (0 on the middle line, and on a wing with no sweep)
       const pts = []; for (let y = y0; y >= y1 - 1e-6; y -= p) pts.push([x, y + sw, bz(y)]);
       truss(pts, hull ? H : T);
-      if (hull) prop(pts[0]);
+      if (hull && !(o.forms && hullNo > 0)) { prop(pts[0]); propAt.push({ at: m(pts[0]), of: hullNo, fm: fm }); }
       const tops = []; for (let j = 0; j <= chRib(i); j++) tops.push(W(i, j)); // a post at every joint of the wing's rib, as deep as the deeper side
       const nPost = Math.max(1, ...tops.map((t) => Math.ceil(Math.abs(t[2] - zp) / 47.9))), post = (t, y) => { const q = []; for (let r = 0; r <= nPost; r++) q.push([x, y, t[2] + (zp - t[2]) * r / nPost]); for (let r = 0; r < nPost; r++) stick(q[r], q[r + 1], T); return q; };
       const P2 = tops.map((t, j) => post(t, -j * p + sw));
-      const webOut = o.crew && hullNo === 0 ? { out: true } : null; // build 169: the crew hull pushes the first hull's web out to its own walls, so the web's paper leaves at the crew level
-      for (let j = 0; j + 1 < tops.length; j++) { stick(tops[j], tops[j + 1], T); for (let r = 0; r < nPost; r++) cell(P2[j][r], P2[j + 1][r], P2[j + 1][r + 1], P2[j][r + 1], T, webOut); }
+      for (let j = 0; j + 1 < tops.length; j++) { stick(tops[j], tops[j + 1], T); const fw = fm; if (o.forms && hullNo === 0) fm = fw & ~FULL; for (let r = 0; r < nPost; r++) cell(P2[j][r], P2[j + 1][r], P2[j + 1][r + 1], P2[j][r + 1], T); fm = fw; } // (build 169: the whole cabin pushes the middle hull's web out to its own walls, so the web's paper is not there in those forms)
       return pts;
     };
+    const propAt = []; // build 205: each prop's place, its hull and its forms
     let tailTip = null, strutRoot = null;
     grp = 'box';
     if (o.windows) {
@@ -150,7 +172,12 @@ FBF.grow = (function () {
     } else {
       // one prop: its band spar is the keel, from the prop ahead of the wing back past the wing, with the crew's seats on it where the
       // box's first windows will be
-      if (single) { for (let h = 0; h < hullAt.length; h++) { hullNo = h; spar(xAt(hullAt[h]), hullAt[h], (h > 0 && o.boomAhead ? o.boomAhead : (o.keelAhead || 5)) * p, yT1, true, 'keel'); } hullNo = -1; } // (build 171: a hull past the first is a boom from a short nose, o.boomAhead) // build 159: on a plane with one hull the keel runs back to the tail's last edge, and it carries the tail. Build 166: each hull's keel, under its own rib
+      if (single) { for (let h = 0; h < hullAt.length; h++) { hullNo = h; if (o.forms) fm = hullF[h]; spar(xAt(hullAt[h]), hullAt[h], (h > 0 && o.boomAhead ? o.boomAhead : (o.keelAhead || 5)) * p, yT1, true, 'keel');
+        if (o.forms && h > 0) { // build 205: a boom's prop stands on a hub, half a stick ahead of its short nose. The right hull has the middle hull's long nose while the count of engines is even, with its prop at that nose's
+          // front, and its hub while the count is odd: so one hull has two places for its prop, and each place is a joint of its own
+          const x = xAt(hullAt[h]), sw = -Math.abs(x) * ts, n0 = o.boomAhead, n1 = o.keelAhead, hub = [x, (n0 + 0.5) * p + sw, zp], F0 = fm; if (h === 1) { const q = []; for (let k = n1; k >= n0; k--) q.push([x, k * p + sw, zp]); fm = EVEN; truss(q, H); prop(q[0]); propAt.push({ at: m(q[0]), of: h, fm: EVEN }); fm = F0 & ODD; }
+          stick([x, n0 * p + sw, zp], hub, H); prop(hub); propAt.push({ at: m(hub), of: h, fm: fm }); }
+        } hullNo = -1; fm = ALLF; } // (build 171: a hull past the first is a boom from a short nose, o.boomAhead) // build 159: on a plane with one hull the keel runs back to the tail's last edge, and it carries the tail. Build 166: each hull's keel, under its own rib
       else spar(0, 0, (o.keelAhead || 5) * p, -(chIn + 2) * p, true, 'keel');
       if (!single) { // the seats come with the crew (Tony, build 81: "critters and seats come later"); the one hull has none yet
         part = 'seats';
@@ -171,8 +198,13 @@ FBF.grow = (function () {
     const under = (c, jj) => { const a = W(c, jj), b = W(c + 1, jj), sg = Math.sign(a[0] + b[0]) || 1, [qi, qo] = Math.abs(a[0]) < Math.abs(b[0]) ? [a, b] : [b, a], g = Math.atan2(qo[2] - qi[2], Math.abs(qo[0] - qi[0])); return [(a[0] + b[0]) / 2 + sg * SD * Math.sin(g), (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - SD * Math.cos(g)]; }; // under the middle of cell c, square to its panel (g: the panel's rise going outward, on either side)
     const cells = []; for (let c = -hs; c < hs; c++) if (!o.windows || c >= 1 || c <= -2) cells.push(c);
     const rowsJ = [...new Set([].concat(...cells.map(sparsAt)))].sort((a, b) => a - b), has = (c, jj) => cells.indexOf(c) >= 0 && sparsAt(c).indexOf(jj) >= 0;
-    for (const jj of rowsJ) for (const c of cells) { if (!has(c, jj)) continue; const mid = under(c, jj); stick(W(c, jj), mid, BR); stick(mid, W(c + 1, jj), BR); if (has(c + 1, jj)) stick(mid, under(c + 1, jj), BR); }
-    if (single) { for (let h = 0; h < hullAt.length; h++) { const hi = hullAt[h], xk = xAt(hi), sw = -Math.abs(xk) * ts; hullNo = h; for (const jj of sparsAt(hi)) for (const sx of [-1, 1]) line(under(sx > 0 ? hi : hi - 1, jj), lo([xk, -jj * p + sw, zp], sx), BR); } hullNo = -1; } // build 162 (Tony, 2026-12-15: "Consider adding a little bracing for rigidity where appropriate"): on a plane with one hull, each spar's lower chord is tied to the keel's lower chord beside the middle line, four short sticks in all. Without them the wing sat on the keel's top line alone, each spar rocked on its one joint there, and the wing's two halves twisted against each other under their strips' load
+    const mids = new Map(), umid = (c, jj) => { const a = c.a(jj), b = c.b(jj), sg = Math.sign(a[0] + b[0]) || 1, [qi, qo] = Math.abs(a[0]) < Math.abs(b[0]) ? [a, b] : [b, a], g = Math.atan2(qo[2] - qi[2], Math.abs(qo[0] - qi[0])); return [(a[0] + b[0]) / 2 + sg * SD * Math.sin(g), (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - SD * Math.cos(g)]; };
+    if (o.forms) for (const jj of [1, 3]) { // build 205: the same Warren under each column, and a link between two columns that share a rib, in the forms that hold both
+      for (const c of cols) { fm = c.fm; const mid = umid(c, jj); stick(c.a(jj), mid, BR); stick(mid, c.b(jj), BR); }
+      for (const c of cols) for (const d of cols) if (c.r === d.l && (c.fm & d.fm)) { fm = c.fm & d.fm; stick(umid(c, jj), umid(d, jj), BR); }
+      fm = ALLF; }
+    else for (const jj of rowsJ) for (const c of cells) { if (!has(c, jj)) continue; const mid = under(c, jj); stick(W(c, jj), mid, BR); stick(mid, W(c + 1, jj), BR); if (has(c + 1, jj)) stick(mid, under(c + 1, jj), BR); }
+    if (single) { for (let h = 0; h < hullAt.length; h++) { const hi = hullAt[h], xk = xAt(hi), sw = -Math.abs(xk) * ts; hullNo = h; if (o.forms) fm = hullF[h]; for (const jj of sparsAt(hi)) for (const sx of [-1, 1]) line(under(sx > 0 ? hi : hi - 1, jj), lo([xk, -jj * p + sw, zp], sx), BR); } hullNo = -1; fm = ALLF; } // build 162 (Tony, 2026-12-15: "Consider adding a little bracing for rigidity where appropriate"): on a plane with one hull, each spar's lower chord is tied to the keel's lower chord beside the middle line, four short sticks in all. Without them the wing sat on the keel's top line alone, each spar rocked on its one joint there, and the wing's two halves twisted against each other under their strips' load
     if (o.windows) {
       const zm = -p; for (const jj of sparsAt(0)) for (const sx of [-1, 1]) { const yy = -jj * p; stick([sx * p, yy, zm], under(sx > 0 ? 1 : -2, jj), BR); stick([0, yy, zm], [sx * p, yy, zm], T); } // the tie through the box at each spar
       part = 'strut';
@@ -200,13 +232,13 @@ FBF.grow = (function () {
       const order = []; for (let c = 0; c + 1 < lines.length; c++) order.push(c); order.sort((a, b) => colHull(a) - colHull(b) || a - b); // the sections in the order of the hulls, so a shared line comes with the first hull
       part = 'tail';
       for (const c of order) {
-        const xa = lines[c], xb = lines[c + 1]; hullNo = colHull(c);
+        const xa = lines[c], xb = lines[c + 1]; hullNo = colHull(c); if (o.forms) fm = hullF[hullNo];
         for (let j = 0; j < tc; j++) cell(TP(xa, j), TP(xb, j), TP(xb, j + 1), TP(xa, j + 1));
         if (fl) strip(TP(xa, tc), TP(xb, tc), TP(xa, tc + fl), TP(xb, tc + fl)); // the tailplane's strips: one run across the whole tail
       }
       const mid = (c, j) => { const xa = lines[c], xb = lines[c + 1], ka = keelAt(xa), kb = keelAt(xb); return ka >= 0 ? lo(TP(xa, j), 1) : kb >= 0 ? lo(TP(xb, j), -1) : [(xa + xb) / 2, (ty(xa, j) + ty(xb, j)) / 2, zt - TSD]; }; // a column beside a keel holds on its lower chord
-      for (const c of order) for (const j of [0, tc]) { hullNo = colHull(c); const m2 = mid(c, j); stick(TP(lines[c], j), m2, BR); stick(m2, TP(lines[c + 1], j), BR); if (c + 2 < lines.length) { hullNo = Math.max(colHull(c), colHull(c + 1)); stick(m2, mid(c + 1, j), BR); } } // (the spar's link into the next section comes with the later of the two hulls)
-      hullNo = -1;
+      for (const c of order) for (const j of [0, tc]) { hullNo = colHull(c); if (o.forms) fm = hullF[hullNo]; const m2 = mid(c, j); stick(TP(lines[c], j), m2, BR); stick(m2, TP(lines[c + 1], j), BR); if (c + 2 < lines.length) { hullNo = Math.max(colHull(c), colHull(c + 1)); if (o.forms) fm = hullF[hullNo]; stick(m2, mid(c + 1, j), BR); } } // (the spar's link into the next section comes with the later of the two hulls)
+      hullNo = -1; fm = ALLF;
     } else
     for (let h = 0; h < Math.max(1, hullAt.length); h++) { // build 166: a tailplane on each hull of a plane of hulls, each across its own keel's end
       const xk = hullAt.length ? xAt(hullAt[h]) : 0, sw = -Math.abs(xk) * ts, TP = (i, j) => [xk + i * p, yT0 + sw - j * p, zt]; hullNo = hullAt.length ? h : -1; part = 'tail';
@@ -221,7 +253,7 @@ FBF.grow = (function () {
     part = 'fin';
     const fin = (x, nr, sw) => { for (let r = 0; r < nr; r++) for (let b = 0; b < GROW.finBays; b++) { const ya = yT1 + (b + 1) * p, yb = yT1 + b * p; cell([x, ya + sw, bz(ya) + r * p], [x, yb + sw, bz(yb) + r * p], [x, yb + sw, bz(yb) + (r + 1) * p], [x, ya + sw, bz(ya) + (r + 1) * p]); }
       if (fl) for (let r = 0; r < nr; r++) strip([x, yT1 + sw, bz(yT1) + r * p], [x, yT1 + sw, bz(yT1) + (r + 1) * p], [x, yT1 + sw - fl * p, bz(yT1) + r * p + (r === 0 ? gap : 0)], [x, yT1 + sw - fl * p, bz(yT1) + (r + 1) * p]); }; // a fin's strips: one run up its trailing edge; its lowest tip a gap over the tailplane's strip, so the two bend apart // the fins stand on the booms' last two bays, whatever the tailplane's depth
-    if (single) { for (let h = 0; h < hullAt.length; h++) { const xk = xAt(hullAt[h]); hullNo = h; fin(xk, o.finRows, -Math.abs(xk) * ts); } hullNo = -1; } else for (const sx of [-1, 1]) fin(xAt(sx * ib), o.finRows, 0); // one fin on the keel (build 166: on each hull's), or a fin on each boom
+    if (single) { for (let h = 0; h < hullAt.length; h++) { const xk = xAt(hullAt[h]); hullNo = h; if (o.forms) fm = hullF[h]; fin(xk, o.finRows, -Math.abs(xk) * ts); } hullNo = -1; fm = ALLF; } else for (const sx of [-1, 1]) fin(xAt(sx * ib), o.finRows, 0); // one fin on the keel (build 166: on each hull's), or a fin on each boom
     if (o.props >= 5 && tailTip) { grp = 'box'; part = 'pylon'; const a = tailTip, b = [0, yT0, zt], L = Math.hypot(b[1] - a[1], b[2] - a[2]), n = Math.ceil(L / 47.9), pts = []; for (let k = 0; k <= n; k++) pts.push([0, a[1] + (b[1] - a[1]) * k / n, a[2] + (b[2] - a[2]) * k / n]); truss(pts, T); grp = 'rest'; part = 'fin'; fin(0, o.pylonFin || 1, 0); }
     const lumps = []; let gearOut = null;
     if (o.gear) { // build 165: the landing gear (Tony's call B, 2026-12-15: "a wire and wheel gear first, and then the ground". Build 57: wheels under the engines, "a bent metal pin as tail-drag gear".
@@ -238,62 +270,44 @@ FBF.grow = (function () {
       // its two outer hulls' gear alone, with every other wheel and pin over the floor. Now each hull's wheels and pin reach the floor of the hindmost hull's gear: one plane at the gear's own pitch
       // Build 174 (Tony, 2026-12-16, 16:10: "Double wheels is only necessary with a single engine. After that they should be single wheels below each engine rather than to the side."): a plane of
       // hulls has its two wheels to the sides under the first hull while it has one engine, as the one hull has. With the second hull's wheel each hull stands on one wheel under its keel, in line
-      // with its prop: the first hull's wheel under its keel comes with that ring (level 2's coming parts), and its two side wheels leave (level 2's leaving parts: the spider takes them off)
+      // with its prop: the first hull's wheel under its keel comes with the right hull's wheel, and then its two side wheels leave (build 205: the parts of the first form alone)
       for (let h = 0; h < Math.max(1, hullAt.length); h++) { // build 166: a gear under each hull of a plane of hulls (build 57: "wheels under the engines")
-        const xk = hullAt.length ? xAt(hullAt[h]) : 0, sw = -Math.abs(xk) * ts; hullNo = hullAt.length ? h : -1;
+        const xk = hullAt.length ? xAt(hullAt[h]) : 0, sw = -Math.abs(xk) * ts; hullNo = hullAt.length ? h : -1; const F0 = o.forms ? hullF[h] : ALLF; fm = F0;
         const ym = g.at * p + sw, A = low(xk + 24, ym), Bf = low(xk + 24, ym + g.brace * p), ya = yT1 + sw, C = low(xk + 24, ya), E = low(xk, ya);
         const slope = -Math.tan(g.stance * D2R), zw = C[2] - g.pin + slope * (ym - (ya - g.back)) + 1000 * PB.gear.radius / Math.cos(g.stance * D2R), down = (sw - swMin) * slope; // build 198 (the handoff of build 197: "count the stance at the rims"): each axle hangs a wheel's radius (mm here) over the floor, square to it, so its rim stands on the floor // the floor's rise toward the nose (negative), the axles' height on it at their bay (build 177: from the stance; Tony's A of 19:25), and how far this hull's gear reaches under the design's (down < 0: lower)
-        const pair = (mk) => { for (const sd of [-1, 1]) { const W = [xk + sd * g.track * p / 2, ym, zw + down]; stick(W, [xk + sd * 24, ym, A[2]], mk); stick(W, [xk - sd * 24, ym, A[2]], mk); stick(W, [xk + sd * 24, ym + g.brace * p, Bf[2]], mk); if (!mk.swapOut) wt(PB.gear.wheel, W); lumps.push({ at: m(W), mass: PB.gear.wheel, wheel: true }); wheels.push(m(W)); } }; // two wheels out to the sides, each on three wires
-        const one = (mk) => { const W = [xk, ym, zw + down]; for (const sd of [-1, 1]) { stick(W, [xk + sd * 24, ym, A[2]], mk); stick(W, [xk + sd * 24, ym + g.brace * p, Bf[2]], mk); } wt(PB.gear.wheel, W); lumps.push({ at: m(W), mass: PB.gear.wheel, wheel: true }); wheels.push(m(W)); }; // one wheel under the keel, on four wires from its lower chords: a V across the hull at the wheel's bay and a V from the brace's bay
-        if (hullAt.length < 2) pair(WR); else if (h === 0) { pair({ wire: true, swapOut: true }); one({ wire: true, swapIn: true }); } else one(WR); // build 174: a plane of hulls stands on its first hull's two wheels while it has one engine, and on one wheel under each hull once the second hull's wheel comes (proc/frame.js's level 2)
+        const pair = (mk) => { for (const sd of [-1, 1]) { const W = [xk + sd * g.track * p / 2, ym, zw + down]; stick(W, [xk + sd * 24, ym, A[2]], mk); stick(W, [xk - sd * 24, ym, A[2]], mk); stick(W, [xk + sd * 24, ym + g.brace * p, Bf[2]], mk); wt(PB.gear.wheel, W); lumps.push({ at: m(W), mass: PB.gear.wheel, wheel: true, fm: fm }); wheels.push(m(W)); } }; // two wheels out to the sides, each on three wires
+        const one = (mk) => { const W = [xk, ym, zw + down]; for (const sd of [-1, 1]) { stick(W, [xk + sd * 24, ym, A[2]], mk); stick(W, [xk + sd * 24, ym + g.brace * p, Bf[2]], mk); } wt(PB.gear.wheel, W); lumps.push({ at: m(W), mass: PB.gear.wheel, wheel: true, fm: fm }); wheels.push(m(W)); }; // one wheel under the keel, on four wires from its lower chords: a V across the hull at the wheel's bay and a V from the brace's bay
+        if (hullAt.length < 2) pair(WR); else if (h === 0) { fm = 1; pair(WR); fm = fromF(1); one(WR); fm = F0; } else one(WR); // build 174: a plane of hulls stands on its first hull's two wheels while it has one engine, and on one wheel under each hull from two engines on
         const tip = [xk, ya - g.back, C[2] - g.pin + down]; stick(tip, [xk + 24, ya, C[2]], WR); stick(tip, [xk - 24, ya, C[2]], WR); stick(tip, E, WR); pins.push(m(tip)); // the hull's last frame: its last lower chord joints and its top joint
       }
-      hullNo = -1; gearOut = { wheels: wheels, pin: pins[0], pins: pins, radius: PB.gear.radius };
+      hullNo = -1; fm = ALLF; gearOut = { wheels: wheels, pin: pins[0], pins: pins, radius: PB.gear.radius };
     }
-    if (o.crew && single && hullAt.length) { // build 169 (Tony, 2026-12-16): the crew hull. "The small fuselage is meant to build smoothly into the large fuselage, as though the small fuselage
-      // were incomplete, the character seats sit exposed, and as the plane builds up the main fuselage should be extended and modified to become a proper crew compartment with windows."
-      // His call A (build 168): the box grows around the first hull, its keel the box's spine, and the hull's prop stays at the front. And: "We stay growing the one frame, we just need a
-      // modified state for the crew hull completion level." So the design holds the small plane's seats and the crew level's box, and the first hull's web leaves at that level (spar).
-      // The seats (build 94's one-prop plane, Tony at build 81: seats "placed where the windows will be"): a deck on each side of the keel's top chord from bay line seats[0] to seats[1]
-      // ahead of the wing, a cell wide, each line braced from the keel's lower chord. They are the start plane's. The box (the crew level): walls a cell out on each side, from a floor
-      // at the keel's lower chords up to the roof (the wing's leading edge's level ahead of the wing, as build 94's box, and the wing itself under it), the decks' level a rail along each
-      // wall, the box's bay lines swept with the wing (a joint a cell out stands back as the wing's first rib does). Ahead of the wing it reaches to bay line ahead, with a front wall; under
-      // the wing it reaches to the trailing edge, with a back wall. The windows (Tony, 2026-12-15: "The windows open to the top (remove 6 paper squares and support per window)", and "Frame
-      // as needed for strength otherwise open"): over the seats from bay line windows[0] to windows[1], the side's upper cells and the roof's cells over them hold no paper (3 and 3 on each
-      // side), and the side's posts between the window's ends go. Claude's numbers, from the study of the crew level (spec 9.1)
-      const cr = o.crew, zk = zp - BH, J = (x, ym, z) => [x, ym - Math.abs(x) * ts, z], k0 = -chIn, kA = cr.ahead, s0 = cr.seats[0], s1 = cr.seats[1], w0 = cr.windows[0], w1 = cr.windows[1];
-      const A = (k) => [0, k * p, zp], L = (k, sx) => [sx * BW, k * p, zk], F = (k, sx) => J(sx * p, k * p, zk), M = (k, sx) => J(sx * p, k * p, zp), Tp = (k, x) => (k > 0 ? J(x, k * p, 0) : W(Math.round(x / p), -k)); // the keel's apex and lower chord, the floor's edge, the rail, the top
-      const inWin = (k) => k > w0 && k < w1, winBay = (k) => k >= w0 && k < w1; // a window's inner bay line, and a window's bay (k to k + 1)
-      hullNo = 0; part = 'seats';
-      for (let k = s0; k <= s1; k++) for (const sx of [-1, 1]) { stick(A(k), M(k, sx), T); stick(L(k, sx), M(k, sx), BR); }
-      for (let k = s0; k < s1; k++) for (const sx of [-1, 1]) cell(A(k), M(k, sx), M(k + 1, sx), A(k + 1), T);
+    if (o.crew) { // build 169 (Tony, 2026-12-16): "The small fuselage is meant to build smoothly into the large fuselage, as though the small fuselage were incomplete, the character seats sit exposed, and as
+      // the plane builds up the main fuselage should be extended and modified to become a proper crew compartment with windows." Build 205 (Tony, 2026-12-22, 11:40: "split half the crew cab, so two props is an equal balanced plane"): the cabin of a plane of forms, by halves. A half is one side of
+      // build 169's box about its hull's keel: a wall a cell out from the floor at the keel's lower chords up to the roof (the wing's leading edge's level ahead of the wing, and the wing itself
+      // under it), with the seats' deck as its rail, its window open to the side and to the top (Tony, 2026-12-15), and half a cone at each end (build 171), ahead to the hull's nose and behind to the
+      // tailplane's station. With an odd count of engines the middle hull has both halves. With an even count each of the two middle hulls has its outer half, closed on its inner side by a wall over the keel,
+      // so the plane is the same on both sides. So the right half goes from the right hull to the middle hull and back as the engines come. The seats are the start plane's, and the right hull has them with its long nose
+      const cr = o.crew, zk = zp - BH, k0 = -ch, kA = cr.ahead, s0 = cr.seats[0], s1 = cr.seats[1], w0 = cr.windows[0], w1 = cr.windows[1], inWin = (k) => k > w0 && k < w1, winBay = (k) => k >= w0 && k < w1, IN = { truss: true, brace: true };
+      for (const h of [0, 1]) { const x = xAt(hullAt[h]); hullNo = h; part = 'seats'; fm = h ? EVEN : ALLF; // the seats: a deck on each side of the keel's top chord, each line braced from the keel's lower chord
+        for (let k = s0; k <= s1; k++) for (const sx of [-1, 1]) { stick([x, k * p, zp], [x + sx * p, k * p, zp], T); stick([x + sx * BW, k * p, zk], [x + sx * p, k * p, zp], BR); }
+        for (let k = s0; k < s1; k++) for (const sx of [-1, 1]) cell([x, k * p, zp], [x + sx * p, k * p, zp], [x + sx * p, (k + 1) * p, zp], [x, (k + 1) * p, zp], T); }
       part = 'crew';
-      for (let k = k0; k <= kA; k++) for (const sx of [-1, 1]) { // each bay line's frame across the box
-        stick(L(k, sx), F(k, sx), T); stick(F(k, sx), M(k, sx), T); stick(A(k), M(k, sx), T);
-        if (!inWin(k)) stick(M(k, sx), Tp(k, sx * p), T);
-        if (k > 0) { stick(A(k), Tp(k, 0), T); stick(Tp(k, 0), Tp(k, sx * p), T); }
-      }
-      for (let k = k0; k < kA; k++) for (const sx of [-1, 1]) { // each bay: the floor, the walls, the roof ahead of the wing
-        stick(F(k, sx), F(k + 1, sx), T); stick(M(k, sx), M(k + 1, sx), T); if (k >= 0) { stick(Tp(k, sx * p), Tp(k + 1, sx * p), T); stick(Tp(k, 0), Tp(k + 1, 0), T); }
-        cell(L(k, sx), F(k, sx), F(k + 1, sx), L(k + 1, sx), T); cell(F(k, sx), F(k + 1, sx), M(k + 1, sx), M(k, sx), T);
-        if (!winBay(k)) { cell(M(k, sx), M(k + 1, sx), Tp(k + 1, sx * p), Tp(k, sx * p), T); if (k >= 0) cell(Tp(k, 0), Tp(k, sx * p), Tp(k + 1, sx * p), Tp(k + 1, 0), T); }
-      }
-      // Build 171 (Tony's call A, 2026-12-16: the box tapers into the first hull at both ends, so it is the fuselage's cabin, not "a camper van strapped on"). In place of the front wall and
-      // the back wall, a cone at each end: the box's ring (the floor's edges, the rails, the top) closes onto the keel, the floor's edges onto its lower chords and the rest onto its top
-      // chord, by even steps from bay line to bay line. Ahead it reaches the keel's nose, where the prop stands; behind, the keel's station where it meets the tailplane. Each ring between
-      // carries paper on all its faces; the last step to the keel is sticks alone, as build 94's cones end at their tips
-      const ring = (k) => [L(k, -1), F(k, -1), M(k, -1), Tp(k, -p), Tp(k, 0), Tp(k, p), M(k, 1), F(k, 1), L(k, 1)];
-      const cone = (kb, kt) => { // from the box's ring at bay line kb to the keel's station at bay line kt
-        const R0 = ring(kb), yk = kt * p, zA = bz(yk), A2 = [0, yk, zA], Lm = [-BW, yk, zA - BH], Lp = [BW, yk, zA - BH], tg = [Lm, Lm, A2, A2, A2, A2, A2, Lp, Lp], n = Math.abs(kt - kb), lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-        let prev = R0;
-        for (let s = 1; s < n; s++) { const R = R0.map((q, i) => lerp(q, tg[i], s / n)); for (let i = 0; i + 1 < R.length; i++) cell(prev[i], prev[i + 1], R[i + 1], R[i], T); prev = R; }
-        for (let i = 0; i < prev.length; i++) stick(prev[i], tg[i], T);
-      };
-      cone(kA, o.keelAhead || 5); cone(k0, -(chIn + o.tailArm));
-      hullNo = -1;
+      const half = (h, sx, f) => { const x = xAt(hullAt[h]), A = (k) => [x, k * p, zp], L = (k) => [x + sx * BW, k * p, zk], F = (k) => [x + sx * p, k * p, zk], M = (k) => [x + sx * p, k * p, zp], Tp = (k, c) => [x + c * sx * p, k * p, k > 0 ? 0 : k * p * ti], inner = f & HALF; hullNo = h; fm = f;
+        for (let k = k0; k <= kA; k++) { stick(L(k), F(k), T); stick(F(k), M(k), T); stick(A(k), M(k), IN); if (!inWin(k)) stick(M(k), Tp(k, 1), T); if (k > 0) { stick(A(k), Tp(k, 0), IN); stick(Tp(k, 0), Tp(k, 1), T); } } // each bay line's frame across the half. IN: a rail or a post inside the cabin's paper is a brace: it takes the faired drag, not a bare stick's
+        for (let k = k0; k < kA; k++) { // each bay: the floor, the wall, the roof ahead of the wing, and the inner wall
+          stick(F(k), F(k + 1), T); stick(M(k), M(k + 1), T); if (k >= 0) { stick(Tp(k, 1), Tp(k + 1, 1), T); stick(Tp(k, 0), Tp(k + 1, 0), T); }
+          cell(L(k), F(k), F(k + 1), L(k + 1), T); cell(F(k), F(k + 1), M(k + 1), M(k), T);
+          if (!winBay(k)) { cell(M(k), M(k + 1), Tp(k + 1, 1), Tp(k, 1), T); if (k >= 0) cell(Tp(k, 0), Tp(k, 1), Tp(k + 1, 1), Tp(k + 1, 0), T); }
+          if (k >= 0) { fm = inner; cell(A(k), A(k + 1), Tp(k + 1, 0), Tp(k, 0), T); fm = f; } }
+        const cone = (kb, kt) => { const yk = kt * p, zA = bz(yk), A2 = [x, yk, zA], Lm = [x + sx * BW, yk, zA - BH], R0 = [L(kb), F(kb), M(kb), Tp(kb, 1), Tp(kb, 0)], tg = [Lm, Lm, A2, A2, A2], n = Math.abs(kt - kb), dk = Math.sign(kt - kb), lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], Ak = (k) => [x, k * p, bz(k * p)]; let prev = R0;
+          for (let i8 = 1; i8 < n; i8++) { const R = R0.map((q, i) => lerp(q, tg[i], i8 / n)); for (let i = 0; i + 1 < R.length; i++) cell(prev[i], prev[i + 1], R[i + 1], R[i], T); fm = inner; cell(Ak(kb + dk * (i8 - 1)), Ak(kb + dk * i8), R[4], prev[4], T); fm = f; prev = R; } // (the last cell: the inner wall of a half that stands alone)
+          for (let i = 0; i < prev.length; i++) stick(prev[i], tg[i], T); };
+        cone(kA, o.keelAhead); cone(k0, -(ch + o.tailArm)); };
+      half(0, -1, HALF | FULL); half(0, 1, FULL); half(1, 1, HALF); hullNo = -1; fm = ALLF;
     }
     for (const s of sticks) { const ma = [-s._a[0], s._a[1], s._a[2]], mb = [-s._b[0], s._b[1], s._b[2]], ka = key(ma), kb2 = key(mb), t = byKey.get(ka < kb2 ? ka + '|' + kb2 : kb2 + '|' + ka); if (t && t !== s) s.mirror = t.id; }
-    return { sticks: sticks.map((s) => { const c = Object.assign({}, s); delete c._a; delete c._b; return c; }), skins: skins, bands: o.bands || 1, blades: 2, lumps: lumps, gear: gearOut, hulls: hullAt.map((hi) => xAt(hi) / 1000), reach: (o.reach || 0) * p / 1000, pairs: !!o.pairs, grown: o.name || null, _cg: [0, W8.y / W8.m / 1000, W8.z / W8.m / 1000], _rest: G8.rest };
+    return { sticks: sticks.map((s) => { const c = Object.assign({}, s); delete c._a; delete c._b; return c; }), skins: skins, bands: o.bands || 1, blades: 2, lumps: lumps, gear: gearOut, hulls: hullAt.map((hi) => xAt(hi) / 1000), reach: (o.reach || 0) * p / 1000, forms: o.forms ? FORMS : 1, props: o.forms ? propAt : undefined, pairs: !!o.pairs, grown: o.name || null, _cg: [0, W8.y / W8.m / 1000, W8.z / W8.m / 1000], _rest: G8.rest };
   }
   /* A grown plane (build 94's growPlane, on the air's lattice): its props on the balance point's line, then the box's place (or the keel's reach) for the least margin at or above
      GROW.margin. The neutral point comes from the plane's own lattice once (the box carries no lifting paper), by build 94's rule (frameGlide: the moment's slope over the lift's
@@ -307,7 +321,13 @@ FBF.grow = (function () {
     let area = 0, x0 = Infinity, x1 = -Infinity; for (const s of flat) if (s.y1 >= main.y0 - 0.005 && s.y0 <= main.y1 + 0.005) { area += s.area; for (const c of s.cells) for (const q of c.Q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); } }
     return { np: (a2.M - a1.M) / (a2.L - a1.L), mac: area / Math.max(x1 - x0, 1e-3), panels: m.N };
   }
+  function form(B, f) { // build 205: the plane of form f alone, as a build of its own (its parts, their weights, its hulls and its props), for the rigid studies and for the accept test's plane
+    if (!(B.forms > 1)) return B; const b = 1 << f, st = B.sticks.filter((q) => q.fm & b), ids = new Set(st.map((q) => q.id)), hs = B.hulls.filter((x, h) => hullF[h] & b);
+    return Object.assign({}, B, { sticks: st.map((q) => Object.assign({}, q, { fm: undefined })), skins: B.skins.filter((q) => q.fm & b && q.sticks.every((i) => ids.has(i))).map((q) => Object.assign({}, q, { fm: undefined })), lumps: B.lumps.filter((q) => q.fm & b), props: B.props.filter((q) => q.fm & b).map((q) => Object.assign({}, q, { fm: undefined })), forms: 1, hulls: hs, form: f });
+  }
+  const WHOLE = 'whole matchstick plane'; // build 205: the game's plane in its last form alone (five engines and its cabin), a build of its own: the accept test's plane for the checks of a whole plane
   function plane(stage) {
+    if (stage === WHOLE) return form(plane('matchstick plane'), FORMS - 1);
     const o = Object.assign({ flap: GROW.flap }, typeof stage === 'string' ? GROW.stages.find((s) => s.name === stage) : stage), first = { ahead: 0, noseBays: 0, keelAhead: 5 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
     if (o.zp === undefined) { o.zp = -24; o.zp = clamp(Math.round(growBuild(Object.assign({}, first, o))._cg[2] * 1000), -96, -24); } // the props' line at the balance point's height, at least half a cell under the wing (build 166: a stage may name its own, so that a plane of hulls keeps the one hull's)
     const base = growBuild(Object.assign({}, first, o)), N = neutral(base, base._cg), npY = base._cg[1] + N.np, cands = [];
@@ -318,5 +338,6 @@ FBF.grow = (function () {
     const B = growBuild(Object.assign({}, o, best.c)); B.frameMargin = best.sm; B.place = Object.assign({ zp: o.zp }, best.c); B.start = (o.start || 0) * 0.048; delete B._cg; delete B._rest; // B.start (build 159): the start plane's half span (m), or 0 for the growth's own
     return B;
   }
-  return { GROW: GROW, HULL: HULL, growBuild: growBuild, plane: plane, neutral: neutral };
+  const engines = (f) => ((f + 1) >> 1) + 1; // the engines of form f
+  return { GROW: GROW, HULL: HULL, FORMS: FORMS, WHOLE: WHOLE, hullF: hullF, engines: engines, growBuild: growBuild, plane: plane, form: form, neutral: neutral };
 })();

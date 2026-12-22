@@ -10,13 +10,13 @@ FBF.stands = (function () {
   function make(St) { // Sx: the plane as it stands. gen: the pieces' generation that it holds; want: the newest generation that a summary showed (-1: none, after a restore); step: the step of
     // its read (-1: none); ver: one more at each change, for those who keep something made from it; on: 1 for each joint of the plane; c: their rest middle, from the design's balance point
     // (the frame's rest places lie about it); M: their mass; nOn: their count; main: the plane's label; count: the pieces; mrk: the marks at the read (sticks, then paper squares); last: the step
-    // of the last read that watch asked for (-Infinity: none)
-    const Sx = { St: St, gen: 0, want: 0, step: -1, last: -Infinity, ver: 0, on: new Uint8Array(St.n), c: new Float64Array(3), M: 0, nOn: 0, main: 0, count: 1, mrk: new Uint32Array(St.nS + St.nQ), poff: new Uint8Array(St.nQ), pwant: 0, lab: new Uint32Array(St.n), gone: new Uint8Array(St.n), img: null }; // build 192: poff, each square's paper flag at the read (frame.wgsl's poffAt); pwant, their count that the newest read holds (the summary's word 35) // img (build 156): home's image (proc/grown.js's image), or none for the whole plane // lab, gone (build 152): each joint's piece, and 1 for a joint of a part that left the step, as the newest read held them
+    // of the last read that watch asked for (-Infinity: none). m (build 205): each joint's mass from the parts that the read holds, for those who weigh the plane as it stands (proc/slowmo.js, proc/nav.js)
+    const Sx = { St: St, gen: 0, want: 0, step: -1, last: -Infinity, ver: 0, on: new Uint8Array(St.n), c: new Float64Array(3), M: 0, nOn: 0, main: 0, count: 1, mrk: new Uint32Array(St.nS + St.nQ), poff: new Uint8Array(St.nQ), pwant: 0, lab: new Uint32Array(St.n), gone: new Uint8Array(St.n), m: null, img: null }; // build 192: poff, each square's paper flag at the read (frame.wgsl's poffAt); pwant, their count that the newest read holds (the summary's word 35) // img (build 156): home's image (proc/grown.js's image), or none for the whole plane // lab, gone (build 152): each joint's piece, and 1 for a joint of a part that left the step, as the newest read held them
     design(Sx);
     return Sx;
   }
   function middle(Sx) { // the rest middle and the mass of the joints that Sx.on holds (build 170: each joint's mass from the parts that the read holds, proc/frame.js's masses)
-    const St = Sx.St, P = St.pos, m = FBF.frame.masses(St, Sx.mrk, St.jointMass.slice()); let M = 0, cx = 0, cy = 0, cz = 0, k = 0;
+    const St = Sx.St, P = St.pos, m = FBF.frame.masses(St, Sx.mrk, St.jointMass.slice()); let M = 0, cx = 0, cy = 0, cz = 0, k = 0; Sx.m = m;
     for (let i = 0; i < St.n; i++) if (Sx.on[i]) { const w = m[i]; M += w; cx += w * P[i * 4]; cy += w * P[i * 4 + 1]; cz += w * P[i * 4 + 2]; k++; }
     Sx.M = M; Sx.nOn = k; Sx.c[0] = M > 0 ? cx / M : 0; Sx.c[1] = M > 0 ? cy / M : 0; Sx.c[2] = M > 0 ? cz / M : 0;
   }

@@ -24,22 +24,23 @@ FBF.keeper = (function () {
   // K: 0 the phase (0 home, 1 thrown, 2 stopped), 1 the next throw (0 barely, 1 solid, 2 fast, 3 the glide, 4 the accept test's splat: build 179), 2 the game time slower than the stop speed (s),
   // 3 the step of the throw, 4 the step it stopped, 5 the newest summary read, 6 the breaks when it stopped (the broken glued ends, plus 4096 for each snapped stick), 7 the peeled paper edges then,
   // 8 the paper squares with a peeled edge then, 9 the glued ends that let go in pull then, 10 1 when the catch held it (before the ground),
-  // 11-14 each surface's angle as the steps take it (rad; 0 the wing left of the balance point, 1 the wing right of it, 2 the tail, 3 the fins; a wing's or the tail's trailing edge down is positive,
+  // 11-14 each surface's angle as the steps take it (rad; 0 the wing's left half, 1 its right half, 2 the tail, 3 the fins; a wing's or the tail's trailing edge down is positive,
   // a fin's toward -x), 15-18 the finger's pull on each (rad), 19 the surfaces a finger holds (bits), 20-23 (build 161) each surface's trim angle (rad): its angle with no finger on it,
   // 24 (build 162) the wing's lean against the bank (rad: the right strips take it, and the left strips its opposite), 25 the part of it that walked, 26 the bank that the newest summary read
   // shows (rad, the right wing down positive, times the cosine of the pitch), 27 1 while the lean acts (a cruise of the game)
   const L = FBF.LAYOUT;
   const FL = FBF.FLAP, LV = FBF.LEVEL, D2R = Math.PI / 180;
-  function make() { return new Float64Array(40); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds)
+  function make() { return new Float64Array(42); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
   function flaps(K, c, live) { // one step of the flaps' control: the step's control inputs (proc/inputs.js's c), then each surface's angle a step nearer its target
     if (c) for (let i = 0; i < 4; i++) if (c[8] & (1 << i)) { const held = c[4 + i] > 0.5; K[15 + i] = held ? Math.max(-FL.limit * D2R, Math.min(FL.limit * D2R, c[i])) : 0; K[19] = held ? K[19] | (1 << i) : K[19] & ~(1 << i); }
     if (c && c[17]) for (let i = 0; i < 4; i++) if (c[17] & (1 << i)) K[20 + i] = Math.max(-FL.limit * D2R, Math.min(FL.limit * D2R, c[20 + i])); // build 161: the auto trim's angles for the plane as it stands (inputs of kind 9)
     if (c && (c[17] & 32)) K[37] = Math.max(-1, Math.min(1, c[27])); // build 167: the trim's differential of the props' pull (proc/grown.js's share: d > 0 lowers the right props), which the step takes as word 40
     if (c && (c[17] & 16)) K[36] = Math.max(-FL.limit * D2R, Math.min(FL.limit * D2R, c[26])); // build 166: the bank at which that plane flies straight with no slip (the trim's own; a lopsided plane's is a few degrees). The lean holds this bank, where it held level wings
-    if (!live) { K[15] = 0; K[16] = 0; K[17] = 0; K[18] = 0; K[19] = 0; K[20] = 0; K[21] = 0; K[22] = 0; K[23] = 0; K[36] = 0; K[37] = 0; } // a pull and a trim count only while the air acts
+    if (c && (c[17] & 64)) K[40] = c[37]; { const sm = FL.split / T.rate, sd = K[40] - K[41]; K[41] += sd > sm ? sm : sd < -sm ? -sm : sd; } // build 205: the split between the wing's halves, which moves to the plane as it stands
+    if (!live) { K[40] = 0; K[41] = 0; K[15] = 0; K[16] = 0; K[17] = 0; K[18] = 0; K[19] = 0; K[20] = 0; K[21] = 0; K[22] = 0; K[23] = 0; K[36] = 0; K[37] = 0; } // a pull and a trim count only while the air acts
     const h = K[19], dm = FL.rate * D2R / T.rate, lim = FL.limit * D2R;
     if (!live || K[27] !== 1) { K[24] = 0; K[25] = 0; } // build 162: the wing's lean against the bank, in a cruise of the game
-    else if ((h & 3) === 0) { const bd = LV.band * D2R, off = K[26] - K[36]; K[25] = Math.max(-lim, Math.min(lim, K[25] + LV.walk * Math.max(-bd, Math.min(bd, off)) / T.rate)); K[24] = Math.max(-lim, Math.min(lim, LV.lean * off + K[25])); } // (off: the bank past the bank that the trim holds, build 166) // (while a finger holds the wing, the lean waits as it stands)
+    else if ((h & 3) === 0) { const bd = LV.band * D2R, off = K[26] - K[36], sp = Math.max(0, Math.min(1, K[34] / LV.air)); K[25] = Math.max(-lim, Math.min(lim, K[25] + (LV.walk * Math.max(-bd, Math.min(bd, off)) * sp * sp - (sp < 0.5 ? K[25] : 0)) / T.rate)); K[24] = Math.max(-lim, Math.min(lim, LV.lean * off + K[25])); } // (off: the bank past the bank that the trim holds, build 166) // (while a finger holds the wing, the lean waits as it stands)
     for (let i = 0; i < 4; i++) {
       const o = i ^ 1, pl = (h >> i) & 1 ? K[15 + i] : i < 2 && (h >> o) & 1 ? -K[15 + o] : 0, t = Math.max(-lim, Math.min(lim, K[20 + i] + pl + (i === 0 ? -K[24] : i === 1 ? K[24] : 0))), d = t - K[11 + i]; // a wing side with no finger mirrors the other side's pull. The pull adds to the trim (build 161)
       K[11 + i] += d > dm ? dm : d < -dm ? -dm : d;
@@ -63,18 +64,20 @@ FBF.keeper = (function () {
     if (K[39] === 1) { const cw = FBF.motor.charge(M, K[30]) + SW.rate * h; if (cw >= P_.hamster.over) { K[30] = Math.max(K[30], M.over); K[39] = 0; } else K[30] = FBF.motor.turnsAt(M, cw); } // the super wind's share of this step, up to the band's top
     K[32] = EO.T; K[33] = EO.n;
   }
-  function motorOf(Wn) { const pk = Wn.pk, a = Wn.grow.margs; return FBF.motor.make({ bands: pk.bands / Math.max(1, pk.eng), winds: a.winds, blades: a.blades, m: a.m, V: a.V, ld: a.ld, props: a.props }); } // build 203: each engine's motor, on its share of the pool
+  function motorOf(Wn) { const pk = Wn.pk, a = Wn.grow.margs, nd = a.needs; return FBF.motor.make({ bands: pk.bands / Math.max(1, pk.eng), winds: a.winds, blades: a.blades, m: a.m, V: a.V, ld: a.ld, props: a.props, need: nd ? nd[Math.max(1, Math.min(nd.length, pk.eng)) - 1] : 0 }); } // build 203: each engine's motor, on its share of the pool. Build 205: with the pull that a plane with so many engines needs from each (needs: proc/motor.js's needOf)
   function pool(K, Wn, c) { // build 203 (Tony, 2026-12-18, 19:56: "Bands are distributed evenly between engines alternating sides and recalculated on new engine or engine lost or bands gained.
     // losing the charge energy of the lost engine. Band pickups arrive with full energy and 10% of total capacity per pickup"): the plane's bands are a pool, split evenly between the engines
     // that pull. All engines take one lever, so they hold one charge (K[30]: each engine's turns; the odd band's side waits for the engine step's band for each engine). A new engine splits the
     // pool again, and the charge stays; a lost engine takes its share of the charge with it, and its bands stay in the pool; a band pickup's bands join wound, with 10% of the pool's capacity
     // more, up to full (proc/pickups.js's gain). The motor follows the share of each engine (a band's energy grows with its count, so the charge is the pool's too)
-    const pk = Wn.pk, G = Wn.grow; if (!G || !G.margs) return; let share = -1;
-    if (c[34] > 0 && c[34] - 1 !== pk.eng) { const n = c[34] - 1; share = FBF.motor.charge(G.motor, K[30]); if (n < pk.eng) share *= n / pk.eng; pk.eng = n; }
+    // Build 205: the plane does not feel a motor change: the lever moves to where the new motor pulls as the old one did (at standby and at full it stays), and a new engine shares the pull of the engines before it
+    const pk = Wn.pk, G = Wn.grow; if (!G || !G.margs) return; let share = -1, part = 1; // part: each engine's pull after, as a share of its pull before
+    if (c[34] > 0 && c[34] - 1 !== pk.eng) { const n = c[34] - 1; share = FBF.motor.charge(G.motor, K[30]); if (n < pk.eng) share *= n / pk.eng; else part = Math.max(1, pk.eng) / n; pk.eng = n; }
     for (let i = 0; i < c[29]; i++) { const cell = c[30 + i]; if (!FBF.pickups.take(pk, cell)) continue; const k = FBF.pickups.size(Wn.Wd.valley, cell), what = FBF.pickups.kind(Wn.Wd.valley, cell); if (what === 1) { pk.sticks += k; continue; } if (what === 2) { pk.paper += k; continue; } if (share < 0) share = FBF.motor.charge(G.motor, K[30]); share = FBF.pickups.gain(share, pk.bands, k); pk.bands += k; } // build 204: sticks and paper go into the inventory
-    if (share >= 0) { G.motor = motorOf(Wn); K[30] = FBF.motor.turnsAt(G.motor, share); }
+    if (share >= 0) { const M0 = G.motor, t0 = K[30], M = motorOf(Wn), t = FBF.motor.turnsAt(M, share), V = K[34]; G.motor = M; K[30] = t;
+      for (const i of [28, 31]) if (K[i] > 0 && K[i] < 1) { const T0 = FBF.motor.run(M0, K[i], false, t0, V, EO).T; if (T0 > 1e-4) K[i] = FBF.motor.leverFor(M, T0 * part, t, V); } }
   }
-  function home(K, P, Wn) { P[8] = 0; P[9] = 0; P[10] = 0; P[11] = 3; K[0] = 0; K[1] = Wn.glide ? Math.min(3, K[1] + 1) : (K[1] + 1) % 3; K.fill(0, 11, 40); } // the way home, and the next flight
+  function home(K, P, Wn) { P[8] = 0; P[9] = 0; P[10] = 0; P[11] = 3; K[0] = 0; K[1] = Wn.glide ? Math.min(3, K[1] + 1) : (K[1] + 1) % 3; K.fill(0, 11); } // the way home, and the next flight
   function step(K, s, P, ring, touches, Wn, ctl) { // the logic for step s (s >= 1): the step's pull (P[4..6]), its input (P[8..11]: a throw or the way home) from the touches at s, and its flaps from the controls at s (ctl)
     const q = Math.max(0, s - T.lag), f = ring.f, gv = Wn && K[1] === 3 ? (Wn.grow ? Wn.grow.glide : Wn.glide) : null, rests = !!(gv && gv.valley); // build 200: a cruise in the valley rests
     // on its ground as a part of the flight (Tony's A, 2026-12-18, 15:56: "A(with reset)"): its stop does not end it. The air, the engine and the spider go on, and Home (or the restart button) ends it
@@ -88,10 +91,10 @@ FBF.keeper = (function () {
         if (K[1] === 3) { const g = Wn.grow ? Wn.grow.glide : Wn.glide; P[8] = g.v[0]; P[9] = g.v[1]; P[10] = g.v[2]; P[11] = 4; P[20] = g.q[0]; P[21] = g.q[1]; P[22] = g.q[2]; P[23] = g.q[3]; P[24] = g.c[0]; P[25] = g.c[1]; P[26] = g.c[2]; } // the glide: a set at the trim's pose and velocity
         else if (K[1] === 4) { const g = Wn.splat; P[8] = g.v[0]; P[9] = g.v[1]; P[10] = g.v[2]; P[11] = 4; P[20] = g.q[0]; P[21] = g.q[1]; P[22] = g.q[2]; P[23] = g.q[3]; P[24] = g.c[0]; P[25] = g.c[1]; P[26] = g.c[2]; } // build 179: the accept test's splat, a set at its pose and velocity (Wn.splat)
         else { const v = FBF.world.throwVelocity(Wn.Wd, Wn.Wd.speeds[K[1]]); P[8] = v[0]; P[9] = v[1]; P[10] = v[2]; P[11] = 2; }
-        K[0] = 1; K[3] = s; K[2] = 0; K[5] = s; K[10] = 0; K.fill(0, 11, 40); // a throw and a glide start with flat strips
+        K[0] = 1; K[3] = s; K[2] = 0; K[5] = s; K[10] = 0; K.fill(0, 11); // a throw and a glide start with flat strips
         if (K[1] === 3 && Wn.pk) { FBF.pickups.clear(Wn.pk); FBF.pickups.hand(Wn.pk); if (Wn.grow && Wn.grow.margs) { Wn.pk.bands = Math.max(Wn.pk.bands, Wn.grow.bands0); Wn.pk.eng = Wn.grow.eng0; Wn.grow.motor = motorOf(Wn); } } // build 203: a cruise starts with every band pickup in its place, and with its pool on the start plane's engines: the bands that the last cruise ended with (Home keeps them, as it keeps the plane's last size), at least the start plane's. Build 204: and with the inventory that the last cruise ended with, at least a handful
         if (K[1] === 3 && Wn.grow && Wn.grow.motor) { const rd = !!Wn.grow.glide.road; K[28] = rd ? 0 : Wn.grow.lever0; K[31] = K[28]; K[30] = Wn.grow.motor.full; K[34] = rd ? 0 : Wn.grow.glide.trim.V; } // build 164: a cruise starts with a full band, and with the lever at which the prop holds the whole plane level. Build 202: a start on the road (at rest) starts at standby, and the player's throttle takes it off
-        if (K[1] === 3 && Wn.grow && Wn.grow.trim) { for (let i = 0; i < 4; i++) K[20 + i] = Wn.grow.trim[i]; K[36] = Wn.grow.bank || 0; K[37] = Wn.grow.dif || 0; } // build 161: a cruise starts with home's plane's trim, and the strips move there at their rate
+        if (K[1] === 3 && Wn.grow && Wn.grow.trim) { for (let i = 0; i < 4; i++) K[20 + i] = Wn.grow.trim[i]; K[36] = Wn.grow.bank || 0; K[37] = Wn.grow.dif || 0; K[40] = Wn.grow.split || 0; K[41] = K[40]; } // build 161: a cruise starts with home's plane's trim, and the strips move there at their rate
       }
       else if (K[0] === 2) home(K, P, Wn); // home: whole again, its strips flat. With a glide in the world the three throws come once, and after a glide home offers the glide again (Tony's call A at build 132)
     }
@@ -99,7 +102,7 @@ FBF.keeper = (function () {
     P[1] = Wn && K[0] === 1 && K[1] === 3 ? 1 : 0; // the air acts in the glide, from its start until it stops (the throws have none yet)
     K[26] = 0; K[27] = P[1] === 1 && Wn.grow ? 1 : 0; // build 162: the bank for the wing's lean, from the newest summary that this step may read (after the cruise's set)
     if (K[27] === 1 && q > K[3] && FBF.ring.has(ring, q)) { const o = FBF.ring.at(ring, q), qx = f[o + 20], qy = f[o + 21], qz = f[o + 22], qw = f[o + 23], sx = 2 * (qx * qz - qw * qy), up = 1 - 2 * (qx * qx + qy * qy); K[26] = Math.atan2(-sx, up) * Math.min(1, Math.hypot(sx, up)); } // (sx, up: how far the span's axis and the plane's own up point up. With the nose straight up or down the bank has no meaning, and both go to 0: the bank counts by the cosine of the pitch)
-    flaps(K, ctl || null, P[1] === 1); FL.words(K, 11, P, 28);
+    flaps(K, ctl || null, P[1] === 1); const rib = FL.words(K, 11, P, 28, K[41]);
     const cut = ctl && ctl[10] > 0 && P[1] === 1; P[38] = cut ? 1 : 0; P[39] = cut ? ctl[11] : 0; // a cut, while the air acts: one a step (the last of the step's)
     P[2] = ctl && ctl[12] > 0 && K[0] !== 0 ? ctl[13] + 1 : 0; // a leave (build 150), in any flight: one a step (the last of the step's), as its number plus 1
     P[16] = 0; P[17] = 0; P[18] = 0; P[19] = 0; K[35] = P[1] === 1 && Wn.grow && Wn.grow.motor ? 1 : 0; // the wind: none yet. Word 19 (build 156): each prop's pull (N) while the air acts, with the growth on. Build 164: the engine's pull (the prop's motor, its lever and its band)
@@ -109,8 +112,8 @@ FBF.keeper = (function () {
       if (ctl && Wn.pk) pool(K, Wn, ctl); // build 203: the pool's changes in this step (its engines, its pickups)
       engine(K, Wn.grow.motor, ctl || null, ground); P[19] = K[32];
     }
-    if (ctl && Wn && Wn.pk && P[1] === 1) FBF.pickups.spend(Wn.pk, ctl); // build 204: the part that the spider builds or takes off in this step, in the inventory
-    P[40] = K[35] === 1 ? K[37] : 0; P[41] = 0; P[42] = 0; P[43] = 0; // build 167: the trim's differential of the props' pull, while an engine acts
+    if (ctl && Wn && Wn.pk && P[1] === 1) { FBF.pickups.spend(Wn.pk, ctl); if (ctl[38] > 0) Wn.pk.form = ctl[38] - 1; } // build 204: the part that the spider builds or takes off in this step, in the inventory. Build 205: and the form that she works toward
+    P[40] = K[35] === 1 ? K[37] : 0; P[41] = 0; P[42] = rib; P[43] = 0; // (build 205: 42 the rib at the wing's split) build 167: the trim's differential of the props' pull, while an engine acts
     P[3] = Wn && K[0] !== 0 && K[1] !== 4 && !(gv && gv.valley) ? 1 : 0; // the catch, on from the throw until home. Build 179: a splat has none, for its hit is the ground's. Build 199: a cruise in the valley has none
     // (Tony's call 2B at build 163: "the endless flight has a ground, and the plane crashes on it")
     P[4] = 0; P[5] = 0; P[6] = K[0] === 0 ? 0 : -P_.g; P[7] = ctl && ctl[15] > 0 && P[1] === 1 ? ctl[15] : 0; P[27] = ctl && ctl[16] > 0 && P[1] === 1 ? ctl[16] : 0; // word 27 (build 158): a take, the number of the part that comes off plus 1, while the air acts // held at home without gravity; gravity once thrown. Word 7 (builds 154 and 155): a join, the number of the part to build plus 1, while the air acts (a cruise: no part is built in a throw's crash)

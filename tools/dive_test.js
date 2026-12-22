@@ -2,16 +2,14 @@
 // CPU step with its contacts, with gravity, no catch and no tree, and with the air when AIR=1. Its keel lies along its path, DIVE degrees under the horizon, at V m/s, and its lowest built joint
 // starts GAP over the floor. Each size prints the hit (the first slot that touches, the impact's substeps, how deep a joint went under the floor, the largest push along a stick), the breaks by
 // part, the pieces at the end, the energy (strain, motion, height and the floor's springs: its largest rise in one step's slot), and how it lies at the end: the parts on the floor, the fastest joint.
-// Usage: [STAGE='matchstick plane'] [RINGS='0,31', or all] [V=5 m/s] [DIVE=45 degrees] [GAP=0.005 m] [AIR=1] [TRACE=0.1 the energy every 0.1 s] [JS=2 the slow motion's least kind, h / 2^JS, build 182] node tools/dive_test.js [seconds of game time, 3]
+// Usage: [STAGE='matchstick plane'] [SIZES='0:0,2,8', or all (build 205: a form, or a form and a ring; tools/lab_load.js's sizes)] [V=5 m/s] [DIVE=45 degrees] [GAP=0.005 m] [AIR=1] [TRACE=0.1 the energy every 0.1 s] [JS=2 the slow motion's least kind, h / 2^JS, build 182] node tools/dive_test.js [seconds of game time, 3]
 const F = require('./lab_load.js')(undefined, ['proc/grown.js']), g = F.PHYS.g, h = 1 / F.TIME.rate, D = F.D2R;
 const SECS = +(process.argv[2] || 3), STAGE = process.env.STAGE || 'matchstick plane', V = +(process.env.V || 5), DIVE = +(process.env.DIVE || 45) * D, GAP = +(process.env.GAP || 0.005), AIR = !!process.env.AIR, JS = +(process.env.JS || 0);
-const B = F.grow.plane(STAGE), St = F.frame.make(B), Air = F.air.make(B, St), n = St.n, nS = St.nS, P = St.pos, Lv0 = F.levels.make(St), b0 = F.grown.start(St), rk = F.grown.ranks(St, b0), last = F.grown.rings(St);
-const rings = !process.env.RINGS ? [0] : process.env.RINGS === 'all' ? Array.from({ length: last + 1 }, (v, r) => r) : process.env.RINGS.split(',').map(Number);
+const B = F.grow.plane(STAGE), St = F.frame.make(B), Air = F.air.make(B, St), n = St.n, nS = St.nS, P = St.pos, Lv0 = F.levels.make(St), sizes = F.lab.sizes(St, process.env.SIZES || (St.forms > 1 ? '0:0' : '0'));
 const run = (gn) => { let r; do r = gn.next(); while (!r.done); return r.value; }, t0 = Date.now();
 console.log(STAGE + ': ' + n + ' joints, ' + nS + ' sticks, ' + (St.mass * 1000).toFixed(1) + ' g whole; nose first at ' + V + ' m/s, ' + (DIVE / D).toFixed(0) + ' degrees down, the lowest joint ' + (GAP * 1000).toFixed(1) + ' mm over the floor; ' + SECS + ' s of game time, ' + (AIR ? 'with the air' : 'no air'));
-for (const ring of rings) {
-  const built = new Uint8Array(n); for (let i = 0; i < n; i++) built[i] = b0[i] || rk.joint[i] <= ring ? 1 : 0;
-  const img = F.grown.image(St, built), Wn = F.world.numbers(St); Wn.caps = []; Wn.ground = 0; // the floor alone
+for (const z of sizes) {
+  const ring = z.name, img = F.grown.image(St, z.built, z.form), Wn = F.world.numbers(St); Wn.caps = []; Wn.ground = 0; // the floor alone
   const LvI = F.levels.make(St, { brk: img.mrk, lab: img.lab, gone: img.gone, whisk: Lv0.whisk }), O = F.cpuStep.make(St, Lv0, Wn); O.home = { img: img, Lv: LvI };
   const on = (i) => !img.gone[i] && img.lab[i] === img.main, th = -DIVE, q = [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], zr = (i) => P[i * 4 + 1] * Math.sin(th) + P[i * 4 + 2] * Math.cos(th); // the keel along the path, nose down
   const low = F.world.sit(St, on, th).low; // build 198: a wheel's rim counts
@@ -40,7 +38,7 @@ for (const ring of rings) {
   const pieces = [...pm.values()].sort((a, b) => b - a), E1 = Et(), lies = new Map(); // what touches the floor at the end, by part, and the share of the weight on it
   if (O.ct) for (let r = 0; r < O.ct.nj; r++) { const J = O.ct.jj[r], sg = O.ct.jn[r * 3] * O.x[J * 3] + O.ct.jn[r * 3 + 1] * O.x[J * 3 + 1] + O.ct.jn[r * 3 + 2] * O.x[J * 3 + 2] - O.ct.jc[r]; if (sg < 0 && on(J)) { const k = partOfJoint(J); lies.set(k, (lies.get(k) || 0) + O.ct.jk[r] * -sg); } }
   const bl = (o) => Object.keys(o).sort((a, b) => o[b] - o[a]).map((pt) => pt + ' ' + o[pt]).join(', ') || 'none';
-  console.log('ring ' + ring + ': ' + (M * 1000).toFixed(1) + ' g, ' + (E0.K * 1000).toFixed(1) + ' mJ of motion | the first touch at ' + (first * 1000).toFixed(1) + ' ms, ' + calls + ' calls of the step (' + sub + ' an impact\'s substeps), at most ' + maxC + ' contacts, the deepest joint ' + (deep * 1000).toFixed(2) + ' mm under the floor (' + partOfJoint(deepAt) + '), the largest push along a stick ' + push.f.toFixed(1) + ' N (' + (push.k >= 0 ? St.part[push.k] + ', at ' + (push.t * 1000).toFixed(1) + ' ms' : '-') + ')' +
+  console.log(ring + ': ' + (M * 1000).toFixed(1) + ' g, ' + (E0.K * 1000).toFixed(1) + ' mJ of motion | the first touch at ' + (first * 1000).toFixed(1) + ' ms, ' + calls + ' calls of the step (' + sub + ' an impact\'s substeps), at most ' + maxC + ' contacts, the deepest joint ' + (deep * 1000).toFixed(2) + ' mm under the floor (' + partOfJoint(deepAt) + '), the largest push along a stick ' + push.f.toFixed(1) + ' N (' + (push.k >= 0 ? St.part[push.k] + ', at ' + (push.t * 1000).toFixed(1) + ' ms' : '-') + ')' +
     ' | glued ends broken ' + nEnds + ' (' + bl(newB) + '), sticks snapped ' + nSnap + ' (' + bl(snap) + '), severed ' + nSev + ', paper squares peeled ' + peels +
     ' | ' + pieces.length + ' pieces: ' + pieces.slice(0, 6).map((m) => (m * 1000).toFixed(1)).join(', ') + (pieces.length > 6 ? ', ...' : '') + ' g' +
     ' | energy ' + (E0.all * 1000).toFixed(1) + ' to ' + (E1.all * 1000).toFixed(1) + ' mJ, its largest rise in a call ' + (rise * 1000).toFixed(3) + ' mJ (at ' + (riseAt * 1000).toFixed(1) + ' ms)' +
