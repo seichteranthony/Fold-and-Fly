@@ -55,6 +55,7 @@ FBF.spider = (function () {
   const QN = 256; // the parts that she sent and no read shows yet, at the most: in a super build a part a step, over the steps between two reads
   const GAP = 8; // build 205: the steps with no part of hers after a stick snaps or severs: the pieces' search ends within them (test/cpu_step.js's searchStep: four rounds a step, and each part starts it again). In a speed build, with a part in every step, a part that broke off would keep the plane's label until the run ends. Claude's number
   const POP = 5; // build 169: the parts of a pop (Tony: "it's more like 5 repairs really fast")
+  const inv = (S) => (S.all ? null : S.pk); // the inventory that her parts come from, or null for free parts: with none (the lab, the tests), or (build 206, Tony, 2026-12-22, 16:10: "Put a setting in to toggle part count limits") with the part limits off (S.all)
   const engines = FBF.grow.engines; // build 205: the engines of form f
   function make(St, rk, built) { // rk: the growth's ranks (proc/grown.js); built: the joints of home's image (or none for the whole plane), for her seat
     const n = St.n, m = St.nS + St.nQ, P = St.pos, eng = []; for (const fr of St.props || []) for (const j of fr) eng.push(j);
@@ -62,7 +63,7 @@ FBF.spider = (function () {
     const alts = []; for (let p = 0; p < m; p++) if (rk.alt && rk.alt[p]) alts.push(p); alts.sort((a, b) => rk.away[b] - rk.away[a] || a - b);
     return { St: St, rk: rk, eng: eng, seat: Math.max(0, seat), at: new Float64Array(3), mid: new Float64Array(3), free: 0, sticks: 0, paper: 0, mrk: new Uint32Array(m), poff: new Uint8Array(St.nQ), gone: new Uint8Array(n), on: new Uint8Array(n), ver: -1,
       qs: new Int32Array(QN), qp: new Int32Array(QN), qn: 0, tries: new Uint8Array(m), cc: new Uint8Array(m), hold: 0, charge: 1, until: -1, built: 0, loads: 0, lack: false, left: 0, owed: new Int32Array(OW), ow: 0, pay: false, now: 0, reach: new Uint8Array(m), back: false, pop: 0, took: 0, pk: null, carry: null, av: [0, 0], open: new Uint8Array(rk.sets || 1), set: 0, up: 0, need: [0, 0, 0], lackS: false, lackP: false,
-      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, next: -1, alts: alts, off: false, gap: false, miss: new Int32Array(258) };
+      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, next: -1, alts: alts, off: false, gap: false, all: false, miss: new Int32Array(258) };
   } // free: the step at which her last part was done. qs, qp: the parts that she sent (step, part; build 169: a take as -1 - part), until a read shows them. pop: the parts left in her pop (build 169), and off (build 205) true while that pop takes parts off. took: her takes. hold: no part of hers joins the log before this step (a test's).
   // charge, until: the super build's charge (0 to 1; build 163, Tony: "start it full", so a new spider has 1) and the step at which its run ends. left: the parts that she could build at her newest look. now: 1 a walk for a load, 2 at work, 0 at rest.
   // Build 204: pk: the player's inventory (null: free parts). carry: the bands that each set needs (0: none). av: the sticks and the squares in the inventory that no sent part takes, her load among them. open: 1 for each
@@ -72,7 +73,7 @@ FBF.spider = (function () {
   function reset(S, k, mode) { if (mode === 3) S.back = true; else if (!mode) S.back = false; const P = S.St.pos, j = S.seat; // mode (build 158): the step's own (3 home: she builds back to the last size from here; 2 a throw and 4 a set leave that as it is), or none for a new flight and for a flight that went back to a snapshot
     S.form = S.form0 > 0 ? S.form0 : S.pk ? Math.min(S.pk.form, S.St.forms - 1) : mode ? S.form : 0; S.next = -1; S.off = false; // build 205: the form that she worked toward stays through Home
     S.at[0] = P[j * 4]; S.at[1] = P[j * 4 + 1]; S.at[2] = P[j * 4 + 2]; S.free = k; S.open.fill(0); S.set = 0; S.up = 0; S.av[0] = S.pk ? S.pk.sticks : 0; S.av[1] = S.pk ? S.pk.paper : 0; load(S); S.ver = -1; S.qn = 0; S.tries.fill(0); S.ow = 0; S.pay = false; S.until = -1; S.built = 0; S.loads = 0; S.left = 0; S.now = 0; S.pop = 0; S.took = 0; } // a new flight, or a flight that went back to a snapshot: at her seat, with a full load. The charge stays
-  function load(S) { S.sticks = S.pk ? Math.max(0, Math.min(SP.load.sticks, S.av[0])) : SP.load.sticks; S.paper = S.pk ? Math.max(0, Math.min(SP.load.paper, S.av[1])) : SP.load.paper; } // a full load; build 204: as the inventory allows
+  function load(S) { S.sticks = inv(S) ? Math.max(0, Math.min(SP.load.sticks, S.av[0])) : SP.load.sticks; S.paper = inv(S) ? Math.max(0, Math.min(SP.load.paper, S.av[1])) : SP.load.paper; } // a full load; build 204: as the inventory allows
   function avail(S, I) { // build 204: what the inventory holds past the parts that she sent and no step has taken yet (the log's entries that the steps have not read; build 205: with the parts that come back to it), and her load within it
     const P = S.pk; let a = P.sticks, b = P.paper; for (let i = I.read; i < I.n; i++) { const kd = I.v[i * 4], y = I.v[i * 4 + 2], d = kd === 7 ? -1 : kd === 8 ? 1 : 0; if (y === 1) a += d; else if (y === 2) b += d; }
     S.av[0] = a; S.av[1] = b; if (S.sticks > a) S.sticks = Math.max(0, a); if (S.paper > b) S.paper = Math.max(0, b);
@@ -82,7 +83,7 @@ FBF.spider = (function () {
   function stands(S, p) { const St = S.St; return p < St.nS ? (S.mrk[p] & 100) === 0 && !offJ(S, St.lnk[p * 4]) && !offJ(S, St.lnk[p * 4 + 1]) : S.mrk[p] === 0; } // part p needs no stick and no square (a cracked end takes her glue alone; a stick of a part that broke off is lost, whole or not)
   const ND = new Int32Array(64), FD = new Int32Array(4); // for each set (4 numbers): the sticks and the squares that her form lacks, its joints that are not on the plane, and all of its joints. FD: the sticks and the squares that the next form costs, and the form after it
   function gates(S) { // build 204: the sets that she may put up, and (build 205) the form that she should work toward (S.next), from her copy of the plane and the inventory
-    const rk = S.rk, St = S.St, nS = St.nS, pk = S.pk, F = St.forms, f0 = S.form, m = S.mrk.length, LOAD = SP.load.sticks; S.set = 0; S.up = 0; S.next = -1; if (!(rk.sets > 1)) return;
+    const rk = S.rk, St = S.St, nS = St.nS, pk = inv(S), F = St.forms, f0 = S.form, m = S.mrk.length, LOAD = SP.load.sticks; S.set = 0; S.up = 0; S.next = -1; if (!(rk.sets > 1)) return;
     ND.fill(0); FD.fill(0); let gs = 0, gp = 0, go = 0, todo = false; // gs, gp: what she gets back from the parts on the plane that her form does not have; go: those parts; todo: a part of her form is not built that she could build now
     for (let p = 0; p < m; p++) { const fm = St.fmP[p], st = stands(S, p), k = p < nS ? 0 : 1; if ((fm >> f0) & 1) { if (!st) { ND[rk.setOf[rk.ring[p]] * 4 + k]++; if (!todo && (k ? S.mrk[p] === 255 : (S.mrk[p] & 64) !== 0) && can(S, p) !== 0) todo = true; } } else if (rk.alt[p] && there(S, p)) { go++; if (S.mrk[p] === 0) { if (k) gp++; else gs++; } }
       for (let a = 0; a < 2 && f0 + 1 + a < F; a++) if ((fm >> (f0 + 1 + a)) & 1) { if (!st) FD[a * 2 + k]++; } else if (st && S.mrk[p] === 0) FD[a * 2 + k]--; }
@@ -100,7 +101,7 @@ FBF.spider = (function () {
     const e = eng, b = f0 > 0 && f0 + 2 < F ? 2 : 0, c = S.carry ? S.carry[e] : 0, w0 = Math.max(FD[0], FD[b]), w1 = Math.max(FD[1], FD[b + 1]); // the next engine's set, and what it costs with its cabin (the second engine: alone)
     if (!pk || (w0 <= S.av[0] && w1 <= S.av[1] && pk.bands >= c)) { S.next = f0 + 1; S.up = e; } else { S.set = e; S.need[0] = w0; S.need[1] = w1; S.need[2] = c; }
   }
-  const lacks = (S, c, p, fast) => (c !== 1 && c !== 2 ? false : S.pk && !S.back ? (fast || credit(S, p) ? S.av[c - 1] : c === 1 ? S.sticks : S.paper) <= 0 : !fast && !credit(S, p) && (c === 1 ? S.sticks : S.paper) <= 0); // is there no stick or no square for part p: in her load, or (build 204) in the inventory for a fast part or a modification. On the way back to the last size parts are free
+  const lacks = (S, c, p, fast) => (c !== 1 && c !== 2 ? false : inv(S) && !S.back ? (fast || credit(S, p) ? S.av[c - 1] : c === 1 ? S.sticks : S.paper) <= 0 : !fast && !credit(S, p) && (c === 1 ? S.sticks : S.paper) <= 0); // is there no stick or no square for part p: in her load, or (build 204) in the inventory for a fast part or a modification. On the way back to the last size parts are free
   function midOf(S, p) { // part p's middle at rest, into S.mid
     const St = S.St, P = St.pos, nS = St.nS, o = S.mid;
     if (p < nS) { const a = St.lnk[p * 4], b = St.lnk[p * 4 + 1]; o[0] = 0.5 * (P[a * 4] + P[b * 4]); o[1] = 0.5 * (P[a * 4 + 1] + P[b * 4 + 1]); o[2] = 0.5 * (P[a * 4 + 2] + P[b * 4 + 2]); return; }
@@ -187,7 +188,7 @@ FBF.spider = (function () {
   function plan(S, Sx, I, k, flying) { // once for each drawn frame's answer. k: the newest step that the CPU recorded. She sends the parts whose work ends within the next AHEAD steps, each at its own step
     sync(S, Sx);
     if (!flying || !I.live || k + 1 < S.hold) { if (S.free < k) S.free = k; S.now = 0; if (S.pk && S.form0 === 0) S.form = Math.min(S.pk.form, S.St.forms - 1); return; } // only in a cruise (no part is built in a throw's crash), and never in a replay: the log holds her parts
-    if (S.pk) avail(S, I); // build 204
+    if (inv(S)) avail(S, I); // build 204
     const sup = k < S.until, St = S.St, nS = St.nS, P = St.pos;
     if (S.now === 0 && S.free < k) S.free = k; // she was at rest: a part that she begins now takes its time from now. At work or on a way, her time runs from the end of her last part
     if (S.gap) { S.free = Math.max(S.free, k) + GAP; S.gap = false; } // build 205: something broke since her last read (sync)
@@ -201,14 +202,14 @@ FBF.spider = (function () {
       if (q >= 0) { // build 205: a part that her form does not have, in pops
         midOf(S, q); const inPop = S.off && S.pop > 0, s = Math.max(S.free + stepsOf(Math.hypot(S.mid[0] - S.at[0], S.mid[1] - S.at[1], S.mid[2] - S.at[2]) / (fast0 || inPop ? SP.superBuild.speed : SP.speed) + SP.superBuild.fix), k + 1);
         if (s > k + AHEAD) { S.now = 2; return; }
-        const y = S.pk && !S.back && S.mrk[q] === 0 ? (q < nS ? 1 : 2) : 0; if (!FBF.inputs.insert(I, s, 8, q, y, 0)) return; // (build 204: a whole part goes back into the inventory; build 205: not on the way back to the last size, whose parts are free)
+        const y = inv(S) && !S.back && S.mrk[q] === 0 ? (q < nS ? 1 : 2) : 0; if (!FBF.inputs.insert(I, s, 8, q, y, 0)) return; // (build 204: a whole part goes back into the inventory; build 205: not on the way back to the last size, whose parts are free)
         if (y) S.av[y - 1]++; if (S.qn < QN) { S.qs[S.qn] = s; S.qp[S.qn] = -1 - q; S.qn++; }
         takeOff(S, q); S.free = s; S.at[0] = S.mid[0]; S.at[1] = S.mid[1]; S.at[2] = S.mid[2]; S.took++; S.now = 2; S.pop = inPop ? S.pop - 1 : POP - 1; S.off = true; continue;
       }
       if (S.off) { S.off = false; S.pop = 0; }
       if (S.back && p < 0) { S.back = false; continue; } // the plane has its last size again: the next part comes at her own pace, from her load
       if (p < 0) {
-        if (!S.lack || (S.pk && !(S.lackS && S.av[0] > 0) && !(S.lackP && S.av[1] > 0))) { S.now = 0; return; } // nothing to do, or (build 204) nothing in the inventory for it
+        if (!S.lack || (inv(S) && !(S.lackS && S.av[0] > 0) && !(S.lackP && S.av[1] > 0))) { S.now = 0; return; } // nothing to do, or (build 204) nothing in the inventory for it
         let e = -1, ed = Infinity; for (const j of S.eng) if (S.on[j] === 1 && S.gone[j] === 0) { const d = Math.hypot(P[j * 4] - S.at[0], P[j * 4 + 1] - S.at[1], P[j * 4 + 2] - S.at[2]); if (d < ed) { ed = d; e = j; } }
         if (e < 0) { S.now = 0; return; } // no engine on the plane: no new load
         const s = S.free + stepsOf(ed / SP.speed); if (s > k + AHEAD) { S.now = 1; return; } // on her way to the nearest engine
@@ -232,7 +233,7 @@ FBF.spider = (function () {
       const c = can(S, p), walk = Math.hypot(S.mid[0] - S.at[0], S.mid[1] - S.at[1], S.mid[2] - S.at[2]) / (fast ? SP.superBuild.speed : SP.speed), fix = fast || pop ? SP.superBuild.fix : p < nS ? SP.stick : SP.patch;
       const s = Math.max(S.free + stepsOf(walk + fix), k + 1);
       if (s > k + AHEAD) { S.now = 2; return; } // at work on it: it joins the log in a later frame
-      const y = S.pk && !S.back && c < 3 ? c : 0; // build 204: what the part takes out of the inventory
+      const y = inv(S) && !S.back && c < 3 ? c : 0; // build 204: what the part takes out of the inventory
       if (!FBF.inputs.insert(I, s, 7, p, y, 0)) return; // the part, at the step where her work on it ends
       if (y) S.av[y - 1]--;
       if (S.qn < QN) { S.qs[S.qn] = s; S.qp[S.qn] = p; S.qn++; }
@@ -252,7 +253,7 @@ FBF.spider = (function () {
   }
   function say(S, k) { // her line for the status: what she does, her load and the parts that wait
     const what = k < S.until ? 'super builds' : S.back ? 'builds back to the last size' : S.now === 2 ? (S.off ? 'takes parts off' : S.pop > 0 ? 'pops parts on' : 'builds') : S.now === 1 ? 'fetches a load' : 'rests';
-    return 'The spider ' + what + ': ' + S.built + ' parts built, ' + S.left + ' in reach, ' + S.sticks + ' sticks and ' + S.paper + ' paper on her.' + (S.pk ? waits(S) : '');
+    return 'The spider ' + what + ': ' + S.built + ' parts built, ' + S.left + ' in reach, ' + S.sticks + ' sticks and ' + S.paper + ' paper on her.' + (inv(S) || (S.pk && S.up) ? waits(S) : '');
   }
   return { GAP: GAP, make: make, reset: reset, plan: plan, pick: pick, can: can, apply: apply, sync: sync, charge: charge, superBuild: superBuild, say: say, midOf: midOf, held: held, AHEAD: AHEAD, sent: sent, toTake: toTake, POP: POP, gates: gates, setName: setName, engines: engines };
 })();

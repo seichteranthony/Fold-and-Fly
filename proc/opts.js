@@ -10,12 +10,15 @@
 // - Build 199 (Tony's call 1A, 2026-12-18: "put a scaler in the setting, we might 2x everything later when I test fly if it feels cramped"): the world's scale, one slider from 0.5 to 4
 //   (proc/world.js's VAL.SCALE), evenly in its logarithm, 1 at the start. It multiplies every size of the world (the valley and its places), and the plane keeps its own size. It acts at home
 //   (proc/main.js's scaleApply), since a new scale moves the valley under a flight.
+// - Build 206 (Tony, 2026-12-22, 16:10: "Put a setting in to toggle part count limits. It's a pain to actually collect them for testing."): the part limits, on or off (O.limits). Off: the spider's
+//   sticks and paper are free and she waits for no bands (proc/spider.js's S.all), and the pool never holds fewer bands than endless flight takes at its count of engines (proc/main.js's pickWatch).
+//   The accept test runs with the limits on.
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
   'use strict';
   const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
-  const O = { top: FBF.TIME.scale, bottom: 0.15, fps: 0, slow: 0, fly: 0, zin: 0, zout: 0, world: 1, el: null, G: null }; // the defaults: the top at the game's 60% (build 94), the bottom at Tony's 15%; slow, fly, zin, zout from their modules (starts)
+  const O = { top: FBF.TIME.scale, bottom: 0.15, fps: 0, slow: 0, fly: 0, zin: 0, zout: 0, world: 1, limits: true, el: null, G: null }; // the defaults: the top at the game's 60% (build 94), the bottom at Tony's 15%; slow, fly, zin, zout from their modules (starts)
   const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
   const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
     { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },
@@ -23,13 +26,14 @@ FBF.opts = (function () {
     { lo: 'zin', hi: 'zout', min: 0.2, max: 4, txt: times, ids: ['optCamLo', 'optCamHi', 'optCamLoTxt', 'optCamHiTxt', 'optCamFill'] }]; // build 197: the camera's in and out
   const toPos = (P, v) => Math.round(STEPS * Math.log(v / P.min) / Math.log(P.max / P.min)), toVal = (P, p) => P.min * Math.pow(P.max / P.min, p / STEPS);
   function starts() { if (!O.slow) { O.slow = FBF.slowmo.S.hold; O.fly = FBF.rig.S.fly; O.zin = FBF.rig.S.zin; O.zout = FBF.rig.S.zout; } } // build 197: the modules' own starts, the first time
-  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; } } catch (e) { /* the defaults */ } }
-  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world })); } catch (e) { /* kept for this page's life */ } }
+  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; } } catch (e) { /* the defaults */ } }
+  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits })); } catch (e) { /* kept for this page's life */ } }
   function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
   function show() { // the panel's numbers from O
     const E = O.el; if (!E) return;
     for (const P of PAIRS) { const e = E.pairs[P.lo]; if (!e) continue; const a = toPos(P, O[P.lo]), b = toPos(P, O[P.hi]); e.lo.value = String(a); e.hi.value = String(b); e.loTxt.textContent = P.txt(O[P.lo]); e.hiTxt.textContent = P.txt(O[P.hi]); e.fill.style.left = (100 * a / STEPS) + '%'; e.fill.style.width = (100 * (b - a) / STEPS) + '%'; }
     for (const k of [0, 30, 60]) E.fps[k].setAttribute('aria-pressed', O.fps === k ? 'true' : 'false');
+    if (E.limOn) { E.limOn.setAttribute('aria-pressed', O.limits ? 'true' : 'false'); E.limOff.setAttribute('aria-pressed', O.limits ? 'false' : 'true'); }
     if (E.world) { const SC = FBF.world.VAL.SCALE; E.world.value = String(Math.round(STEPS * Math.log(O.world / SC[0]) / Math.log(SC[1] / SC[0]))); E.worldTxt.textContent = times(O.world) + (O.G && O.G.K[0] !== 0 && O.world !== FBF.world.VAL.scale ? ' (from home)' : ''); }
   }
   function attach(G, $) { // the options button and its panel (shell.html), for the page G
@@ -42,6 +46,8 @@ FBF.opts = (function () {
     E.btn.onclick = function () { E.box.hidden = !E.box.hidden; show(); };
     E.done.onclick = function () { E.box.hidden = true; };
     for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; apply(); show(); save(); };
+    E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
+    if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };
     E.world = $('optWorld'); E.worldTxt = $('optWorldTxt'); // build 199: the world's scale
     if (E.world) E.world.oninput = function () { const SC = FBF.world.VAL.SCALE; O.world = Math.round(100 * SC[0] * Math.pow(SC[1] / SC[0], +E.world.value / STEPS)) / 100; apply(); show(); save(); };
     show();

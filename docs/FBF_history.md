@@ -1991,3 +1991,16 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 
 - **The cabin of the plane with two engines.** One long hull with a boom beside it, and a cabin with five hulls alone (builds 169 to 204) → half a cabin on each of two equal hulls, and a cabin at every count from two on (Tony, 2026-12-22, 11:40).
 - **The growth's direction.** Parts only join, but for the side wheels and the web under the cabin (builds 158 to 204) → the plane "is then modified back down when more engines are added" (Tony, 2026-12-22, 11:40).
+
+### Build 206: the part limits' setting (2026-12-22)
+
+**Tony's words**
+
+- 16:07, after he flew build 205: "I've just got damaged under the 2 engine threshold.  There is nothing to repair the tail with. Take the engine down when it can't be repaired fully with what's on board." And: "You about nailed pace and band power. Good job."
+- 16:10: "Put a setting in to toggle part count limits. It's a pain to actually collect them for testing."
+
+**Claude's reading, told to Tony the same day**: the setting comes first, and the rule for the damaged plane is the next build. With the limits off, sticks and paper are free, the spider waits for no bands, and each new engine brings the bands that endless flight takes. With the limits on again his own counts come back, and the bands stay.
+
+**What the build holds**: `O.limits` in `proc/opts.js` (On and Off in the options panel, which scrolls on a low screen), `S.all` in `proc/spider.js` (free parts), and the least bands of the pool in the engines' input (kind 14's y, `c[39]`; `proc/keeper.js`'s `pool`; `endless` in `proc/main.js`). The inputs' controls hold 40 words. No kernel changed.
+
+**Checks here**: 139 of 139 unit tests, and the setting in the page: off, the counters show ∞ and the pool goes from 4 to 54 bands on one engine; on again, the inventory stands at 20 and 20 as before.

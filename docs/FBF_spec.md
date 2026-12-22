@@ -1,6 +1,6 @@
 # Fold & Fly: the game spec, version 2
 
-Written 2026-12-20 at build 202, and brought to build 205 on 2026-12-22. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Fold & Fly is the game's name. Its former name was FOLD → BUILD → FLY. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
+Written 2026-12-20 at build 202, and brought to build 206 on 2026-12-22. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Fold & Fly is the game's name. Its former name was FOLD → BUILD → FLY. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
 
 Tony, 2026-12-19: "The spec keeps the current and future dev." So for each system this spec says how it works now at build 205, in short, and then what is still to build. The record of each build left this spec. `FBF_history.md` holds it word for word, with version 1's amendment notes and its list of the calls that later calls replaced. From build 203 on, each build adds its own record there.
 
@@ -258,6 +258,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 - **Impact time:** one track from 0.1 s to 40 s of real time (Tony after build 145: "The full sequence can never be greater than 40 seconds"). The low pip ("Slow motion") is how long the slow motion holds its depth after a hit's last impact or break (8.2). The high pip ("Fly-by") is how long the crash camera's orbit takes (9.5). They start at 0.8 s and 14 s (Tony: "the slow mo fly by should be twice as long", from 7 s).
 - **Camera in and out:** one track from 0.2 to 4 times the following cam's distance. The low pip ("Nearest") is how near a crash's zoom brings the camera at full depth. The high pip ("Farthest") is the farthest that the view of the debris takes it once the plane has stopped. They start at 0.45 and 2 (Tony: "The max zoom out is just twice as far from center").
 - **World scale:** one slider from 0.5 to 4, at 1 to start (5.2).
+- **Part limits** [b206, Tony, 2026-12-22, 16:10: "Put a setting in to toggle part count limits. It's a pain to actually collect them for testing."]: on at the start. Off, for tests: sticks and paper are free (the counters show ∞), the spider waits for no bands, and the pool holds at the least the bands that endless flight takes at its count of engines (54 bands on one engine, then 108, 168, 280 and 353) [Claude's reading, told to Tony the same day]. With the limits on again the player's own sticks and paper count as before, and the bands stay. The accept test runs with the limits on.
 - **Frame rate:** Auto (the ladder, 15.2), a fixed 30 fps, or a fixed 60 fps.
 - Each track runs evenly in its logarithm [Claude], and its pips never cross. The starts live in the modules (`proc/slowmo.js`, `proc/rig.js`), so the game holds them with no options too. The options live in the browser's storage (`fbf2.opts`).
 

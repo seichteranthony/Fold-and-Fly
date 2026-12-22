@@ -77,7 +77,7 @@ button:disabled { opacity: 0.55; }
 #lever .head { left: 21px; top: 49px; width: 22px; height: 22px; border-radius: 52% 48% 50% 50%; background: #7a3b22; box-shadow: inset -2px -3px 0 rgba(29, 27, 24, 0.35); will-change: transform; }
 #lever.off .head { background: transparent; box-shadow: inset 0 0 0 3px #7a3b22; }
 #leverPc { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font: 600 13px Georgia, 'Times New Roman', serif; pointer-events: none; }
-#opts { position: absolute; z-index: 10; right: 6px; top: calc(52px + env(safe-area-inset-top, 0px)); width: min(320px, calc(100vw - 12px)); box-sizing: border-box; pointer-events: auto; background: rgba(247, 244, 236, 0.96); color: #1f2d27; border-radius: 9px; padding: 10px 12px; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); }
+#opts { position: absolute; z-index: 10; right: 6px; top: calc(52px + env(safe-area-inset-top, 0px)); width: min(320px, calc(100vw - 12px)); box-sizing: border-box; pointer-events: auto; background: rgba(247, 244, 236, 0.96); color: #1f2d27; border-radius: 9px; padding: 10px 12px; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); max-height: calc(100vh - 64px); overflow-y: auto; }
 #opts[hidden] { display: none; }
 #opts h3 { margin: 0 0 6px; font: 600 14px system-ui, sans-serif; }
 #opts .nums { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 2px; }
@@ -115,6 +115,8 @@ button:disabled { opacity: 0.55; }
     <h3>World scale</h3>
     <div class="nums"><span>The valley and its places <b id="optWorldTxt"></b></span></div>
     <div class="pips"><div class="track"></div><input id="optWorld" class="one" type="range" min="0" max="1000" step="1" aria-label="World scale"></div>
+    <h3>Part limits</h3>
+    <div class="seg"><button id="optLimOn" aria-pressed="true">On</button><button id="optLimOff" aria-pressed="false">Off: free parts</button></div>
     <h3>Frame rate</h3>
     <div class="seg"><button id="optAuto" aria-pressed="true">Auto</button><button id="opt30" aria-pressed="false">30 fps</button><button id="opt60" aria-pressed="false">60 fps</button></div>
     <div class="end"><button id="optDone">Done</button></div>
