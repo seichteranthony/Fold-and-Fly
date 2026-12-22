@@ -154,6 +154,10 @@ Tony answered the six questions of this rewrite on 2026-12-21, at 07:56 and 08:0
 
 **Growth against bands** [asked with build 203]: answered on 2026-12-22, 08:22, and built at b204 (9.1): "She builds beyond 2 engines when there is enough capacity for continuous flight with the hamster charging one. She builds the second engine right away, but never leaves it half finished, she waits till the parts are in inventory to put it up smoothly." And at 08:31, on the counts of bands that this rule gave (680 for three engines, 1760 for five): "We need to make the bands stronger individually. That's ridiculous numbers." (9.2)
 
+**The two-prop plane's shape** [asked with build 204, the picture `docs/pictures/two_prop_plane_shapes.png`]. Today its left hull has the long nose with the seats, and its right hull is a short boom, as on the grown plane (Tony's A of 2026-12-16, 13:16).
+- A: keep that shape.
+- B [Claude's pick]: two equal noses while the plane has two engines. When the third engine goes up, the spider shortens the right nose, and its parts go back into the inventory. It takes 36 more sticks and weighs 4 g more.
+
 The crew phase's weapons (13). Tony answered eleven weapon questions on 2026-12-21 at 07:17, the lamp at 07:21 and Sister's frying pan at 07:24. Section 13 holds his answers, and no weapon question is open.
 
 ### 2.5 Tony's specs still to come

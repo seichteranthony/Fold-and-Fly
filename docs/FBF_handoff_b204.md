@@ -5,7 +5,7 @@ Written 2026-12-22 by Claude with build 204. This file holds the code's side of 
 - The newest build is 204: `fold-build-fly_b204.html` and `fbf_sources_b204.zip`.
 - `docs/FBF_history.md` holds spec version 1 whole, and in its Part 3 the records of builds 203 and 204. The handoffs of builds 197 to 203 are in `docs/record/`, with the history of builds 174 to 197 (`docs/record/FBF_history_b174_b197.md`).
 - The numbers of spec sections in this file are the new spec's. A comment in the code from build 202 or before names spec version 1's sections (`FBF_history.md`).
-- The repository `seichteranthony/Fold-and-Fly` (public, branch `main`) holds this tree and the built page as `index.html` at its root, from build 203 on (Tony, 2026-12-22, 08:22: "we're meant to start using that repo and deploying the build as index.html so my tester can get it off github.io easy"). `.nojekyll` tells GitHub Pages to serve the files as they are. The page's address: `https://seichteranthony.github.io/Fold-and-Fly/`, once Tony turns GitHub Pages on (Settings, Pages, from the branch `main` and its root). Claude's connection may push, but it may not change that setting.
+- The repository `seichteranthony/Fold-and-Fly` (public, branch `main`) holds this tree and the built page as `index.html` at its root, from build 203 on (Tony, 2026-12-22, 08:22: "we're meant to start using that repo and deploying the build as index.html so my tester can get it off github.io easy"). `.nojekyll` tells GitHub Pages to serve the files as they are. The page's address: `https://seichteranthony.github.io/Fold-and-Fly/`. Tony turned GitHub Pages on the same day, and a push to `main` is live there about a minute later. `gh api repos/seichteranthony/Fold-and-Fly/deployments` shows the deployment, and curl reads the page from here. Claude's connection may push, but it may not change the Pages setting.
 
 ## What this is
 
@@ -41,6 +41,7 @@ Tony, 2026-12-18, 07:45: "The game feels smooth. Switch our fail to a warn on th
   - `proc/spider.js`: `S.pk` (the inventory; null gives free parts, as the lab and the older tests have them) and `S.carry` (each set's bands), which `proc/main.js`'s `setGrow` sets, `avail` (the inventory less the parts sent ahead), `gates` (which sets are open), `lacks`, `load`, and `waits` (her line).
   - `proc/main.js`: the plant's `fly.carry`, `KINDS` (the marks' classes), and `stockShow` (`shell.html`'s `#stock`). `proc/snapshot.js`: version 35.
   - `test/accept.js`'s start line: a pickup of each kind in one step, and the inventory against the parts that she built. `test/unit.js`: 132 tests. `assets/icons/stick_mark_96.png` and `paper_mark_96.png`.
+  - `tools/draw_twin.js` draws the two-prop plane from above and from behind (an SVG).
   - `tools/lab_load.js` loads the valley and the pickups (since build 202 each lab flight stopped at its start), and `tools/pool_study.js`, `page_play.js` and `page_take.js` know the inventory.
 - Build 203:
   - `proc/pickups.js`: `PICK` (Claude's numbers), `at` and `size` (each cell's pickup from the seed), `make`, `clear`, `reset`, `take`, `taken`, `save` and `load` (a flight's takes and its pool, `Wn.pk`, words 15 to 26 of a snapshot's header), `gain` (the pool's charge after a pickup), `cells`, and `chase` (the magnet).
