@@ -74,7 +74,7 @@ FBF.PHYS = (function () {
       paperShear: 2e4                 // N/m: the covering paper's shear stiffness (shear modulus times thickness)
     },
     motor: {                           // the rubber motor and its prop (spec 5.4, 9.4)
-      energy: 1000, bandMass: 0.0005,  // J/kg: what an office rubber band stores at full winds, and the rubber in one band (for its energy only: in the game a band adds no weight)
+      energy: 1000, bandMass: 0.00325, // J/kg: what an office rubber band stores at full winds, and the rubber in one band (for its energy only: in the game a band adds no weight). Build 204 (Tony, 2026-12-22, 08:31: "We need to make the bands stronger individually. That's ridiculous numbers."): 3.25 g, a wide band, 6.5 times build 203's 0.5 g. So the two-prop plane flies on without end, the hamster on one engine, with about 26 bands an engine, Tony's goal of build 71 (carry, proc/motor.js: it took 171)
       turns: 400,                      // full winds for one band; bands side by side take fewer (turns ~ 1/sqrt(bands))
       idlePull: 0.01,                 // standby: a prop turns just fast enough to pull 1% of its full pull
       liftOff: 2,                     // at full power the props pull this many times the drag of the glide (raised from 1.25 at build 74: the cap came before counter-rotating props and the throttle trim)

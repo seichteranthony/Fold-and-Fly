@@ -1,15 +1,15 @@
 # Fold & Fly: the game spec, version 2
 
-Written 2026-12-20 at build 202, and brought to build 203 on 2026-12-22. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Fold & Fly is the game's name. Its former name was FOLD → BUILD → FLY. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
+Written 2026-12-20 at build 202, and brought to build 204 on 2026-12-22. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Fold & Fly is the game's name. Its former name was FOLD → BUILD → FLY. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
 
-Tony, 2026-12-19: "The spec keeps the current and future dev." So for each system this spec says how it works now at build 203, in short, and then what is still to build. The record of each build left this spec. `FBF_history.md` holds it word for word, with version 1's amendment notes and its list of the calls that later calls replaced. From build 203 on, each build adds its own record there.
+Tony, 2026-12-19: "The spec keeps the current and future dev." So for each system this spec says how it works now at build 204, in short, and then what is still to build. The record of each build left this spec. `FBF_history.md` holds it word for word, with version 1's amendment notes and its list of the calls that later calls replaced. From build 203 on, each build adds its own record there.
 
 ## 0. How to read this spec
 
 - Tony makes every design call. Each line here is his call, or a reading of his calls that he can correct. His own words stand in quotes, with the date.
 - Read section 1 (his rules) and section 2 (where we stand, and what comes next) first. Then read the sections that the next step names.
 - Tags on a heading or a line:
-  - **[built]**: the new code has it at build 203.
+  - **[built]**: the new code has it at build 204.
   - **[b94]**: build 94 has it (`port/b94/`), and the new code does not have it yet. Port the behavior, its tests and its tuned numbers.
   - **[new]**: Tony called it, and no build has it yet.
   - **[later]**: Tony called it for a time after the core.
@@ -19,7 +19,7 @@ Tony, 2026-12-19: "The spec keeps the current and future dev." So for each syste
 - The documents:
   - This spec wins over every older document.
   - `FBF_history.md` holds spec version 1 whole, in its own order: its amendment notes, each build's record, the phone's runs, and its Appendix A, the calls that later calls replaced. Its Part 3 holds the record of each build from build 203 on. Read it to trace a call, not to plan.
-  - The newest handoff (`FBF_handoff_b203.md` today) holds the code's side of a build: where things are, how to check a build, and the build's known limits. `docs/record/` holds the older handoffs.
+  - The newest handoff (`FBF_handoff_b204.md` today) holds the code's side of a build: where things are, how to check a build, and the build's known limits. `docs/record/` holds the older handoffs.
   - Tony's two side documents stay as he wrote them: the SKY RATS doc (`sky_rats_bird_enemies_combat.md`) for the birds and the crew phase's combat, and his perf spec (`Airship_Perf_Spec_v1_0.md`). Sections 12 and 15 hold the parts still in force, each with its source.
   - The weapons doc (the Doc "Mice vs birds: weapons and progression" in the main channel, 2026-12-19) holds the crew phase's weapons as of that day. Section 13 holds its parts in force, with Tony's calls of 2026-12-21 in place of its slots and mounts.
 - Words that this spec uses in one sense:
@@ -70,27 +70,27 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 203 against the game
+### 2.1 Build 204 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 203):
+**Built** (the new code, builds 95 to 204):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
-- The matchstick plane that grows (9.1): from one prop to five props and the crew hull, at the spider's pace, with Home, the speed build, the takes, the mends, and new dice for each build.
-- Power, in part (9.2): build 94's rubber motor with one lever and one charge for every prop, the plane's bands as a pool that its engines share, band pickups with the magnet, the super wind, and the hamster's fast wind under 1 m with his gray wheels.
-- Controls, in part (9.3): the strips by touch, the double tap's cut, one throttle, the tap on a band pickup, and the bands' circle.
+- The matchstick plane that grows (9.1): from one prop to five props and the crew hull, at the spider's pace, with Home, the speed build, the takes, the mends, and new dice for each build. Its parts come from the player's inventory, and each engine goes up whole once its parts and its bands are there (b204).
+- Power, in part (9.2): build 94's rubber motor with one lever and one charge for every prop, the plane's bands as a pool that its engines share, pickups of bands, sticks and paper with the magnet, the super wind, and the hamster's fast wind under 1 m with his gray wheels.
+- Controls, in part (9.3): the strips by touch, the double tap's cut, one throttle, the tap on a pickup, the bands' circle, and the inventory's counters beside it.
 - Trims, in part (9.4): the auto trim, the wing's lean against the bank, and the props' differential.
 - The cameras (9.5): the following cam, the crash camera, and the bird camera's window, which orbits the plane while no bird exists.
 - The ground (9.6): the gear, wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and the Restart button.
-- The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the band pickups along the road. Its picture is Claude's stand-in: tiles colored by kind, and a fog.
+- The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. Its picture is Claude's stand-in: tiles colored by kind, and a fog.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
 - The paper phase (10): the fold round, the slingshot, the dart, its controls and its camera, and the falcon.
 - The engines: a band for each engine, the auto manager, and the hamster himself (his picture, his weight, his walk). Tony, 2026-12-18, 15:25: "There are engine examples that are good prototypes with some issues to smooth out in build 94, and a working auto manager."
-- The stick, paper and blade pickups (5.6), the birds (12), the crow (11.3), and the spider's catch, her pilot and her feathers (11.2).
+- The blade pickups (5.6), the birds (12), the crow (11.3), and the spider's catch, her pilot and her feathers (11.2).
 - The other trims (9.4): the reactive trim, the throttle trim, the rudder linkage, the loose-part trim, the autopilot and the manager.
 - The view that the player turns (one finger, a pinch, the globe), the instruments, the trim boxes, and a lever for each prop (9.3, 9.5).
 - The run's loop: the waiting plane, the stock, the game over, and the save of the stock (4, 16).
@@ -109,15 +109,18 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 
 ### 2.2 Next, in order
 
-Tony's order after build 200 (2026-12-18, 15:56): "A(with reset) CB". Build 201 was A with the restart. Build 202 was C without its tunnels. Build 203 was B, the band pickups (Tony, 2026-12-18, 19:42: "B."), and the tunnels come after it (Tony, 2026-12-21, 08:01: "203 is already pickups. It delivers Tuesday.").
+Tony's order after build 200 (2026-12-18, 15:56): "A(with reset) CB". Build 201 was A with the restart. Build 202 was C without its tunnels. Build 203 was B, the band pickups. Build 204 is his answer on the growth (2026-12-22, 08:22 and 08:31): the inventory, the stronger bands, and each engine put up whole.
 
-1. **The tunnels** (the rest of C, 5.3): where the floor has no room, the road runs in a tunnel beside the stream, in place of build 202's shelf. A plane can fly through a tunnel, so the step needs the inside of a tube as a shape (a capsule that holds the plane inside it), on the GPU and on the CPU step, and the mesh needs a hole or the tube's floor. The road's plan (`lay` in `proc/valley.js`) marks the stretches: where the road's edge stands past the floor's edge (about a quarter of the valley's length today: the canyons and the crevasses).
-2. **The rim wind** (5.2): above the valley's edge, more than 5 m over the ground, the wind blows a plane back to the valley.
-3. **The engine step** (9.2, Tony, 2026-12-18, 15:25 to 16:36): a band for each engine, the hamster (his picture, his weight, his run up the wing, across it and down to the cabin) and the auto manager, ported from build 94 with their rough spots smoothed, and the counter-rotating props drawn. The fast charge winds every engine's band at once. The hamster joins as 11.1 says (Tony, 2026-12-21).
+1. **The two-prop plane's polish, with the engine step** [Claude's order, told to Tony on 2026-12-22] (9.2). Tony, 2026-12-22, 08:22: "The pulsing growth and flyability management interactions are a bit tricky.  The two prop plane will be a long stage, so it needs polish."
+   - A band for each engine. The hamster winds one engine while the other pulls, with build 94's auto manager, its rough spots smoothed.
+   - Bigger fins. With one engine down for the hamster, the two-prop plane's fins need 12 degrees (the right engine down) and 17 degrees (the middle engine down) of their 20 to hold level flight on the rigid trim. With both engines they need 2. While she puts up the second engine, the worst size (its prop not yet at work) needs 17. Tony said it of build 94's planes too (builds 68 to 70): the fix is bigger tails.
+   - The hamster himself (his picture, his weight, his run up the wing, across it and down to the cabin), and the counter-rotating props drawn. The fast charge winds every engine's band at once. The hamster joins as 11.1 says (Tony, 2026-12-21).
+2. **The tunnels** (the rest of C, 5.3): where the floor has no room, the road runs in a tunnel beside the stream, in place of build 202's shelf. A plane can fly through a tunnel, so the step needs the inside of a tube as a shape (a capsule that holds the plane inside it), on the GPU and on the CPU step, and the mesh needs a hole or the tube's floor. The road's plan (`lay` in `proc/valley.js`) marks the stretches: where the road's edge stands past the floor's edge (about a quarter of the valley's length today: the canyons and the crevasses).
+3. **The rim wind** (5.2): above the valley's edge, more than 5 m over the ground, the wind blows a plane back to the valley.
 4. **The woods** (5.4), the minimum playable game's last piece, as Tony's painting: far trees as standard sprites, near trees as their own skeletons of 1/3 m lines that the brush paints, and in the flight's path only the limbs that the plane may meet in the next 1 to 2 s go to the GPU, as lines and diameters. The world holds 8 capsules today, so the woods need the scene near the plane in a window that moves with the plane, as the ground mesh does.
 5. **The UI workover** (9.3): the big matchstick (Tony's call 1 A), the margins' two bars, dark mode, and the sun and moon icon with its compass. The big matchstick replaces the autopilot's button, and the globe stays under the icon (Tony, 2026-12-21).
 6. Then [Claude's order]: the stall onset of the plane as it stands (7), the prop drawn as a part of its own (9.2), the spider equalizes first after a loss, with a trim that knows her next part (11.2), the birds (12, and the bird camera's window then follows its bird), a rollback (Tony offered it beside the restart, 2026-12-18, 15:56: "I need a way to restart. Or a way to roll back."), and the tuning that waits (9.4).
-7. Later [Claude's order]: one generator with a size (9.1), the frame that grows in flight, the stock with its stick, paper and blade pickups and the bands that a player owns (4.3, 5.6), paper that still flies after its square is mended, paper's glue strings (6.2), the levels' matrices with the growth's newest parts (6.7), the final look (5.1 and 5.4), and the phases that wait for Tony's specs.
+7. Later [Claude's order]: one generator with a size (9.1), the frame that grows in flight, the stock across runs, with the blade pickups and the bands that a player owns (4.3, 5.6), paper that still flies after its square is mended, paper's glue strings (6.2), the levels' matrices with the growth's newest parts (6.7), the final look (5.1 and 5.4), and the phases that wait for Tony's specs.
 8. After that, the rest of the game [the milestones of spec version 1, where they still stand]:
    - the live dart and the paper phase (10)
    - the growth's design page, shrinkage, storage and materials (9.1)
@@ -130,7 +133,7 @@ Tony's order after build 200 (2026-12-18, 15:56): "A(with reset) CB". Build 201 
 1. **The spider equalizes first after a loss**, and then builds the plane that the parts at hand allow (11.2). Tony, 2026-12-15: "That's why the spider has to equalize first though, later we will have limited pieces so losing a wing, we have to make the plane we can make right now, quickly."
 2. **The UI workover** (9.3): the big matchstick that commands the path (1 A) and replaces the autopilot's button, the margins' two bars, dark mode, and the icon with its compass, with the globe under it (2026-12-21).
 3. **The engine step's parts** (9.2): a band for each engine, the hamster's wheels and his run, "Fast charge charges all props", and the counter-rotating props, "up to double 8 per prop, added as pairs are collected".
-4. **The peel-down** (9.1, 2026-12-16, 11:12): the crew level is peeled down when the plane needs parts for a repair or to extend a wing, the box's covering first. It comes with the count of parts, since parts are free today.
+4. **The peel-down** (9.1, 2026-12-16, 11:12): the crew level is peeled down when the plane needs parts for a repair or to extend a wing, the box's covering first. The inventory that it needs is there since build 204.
 5. **The big daddy's windows** open to the top ("Frame as needed for strength otherwise open"). The matchstick plane's crew box has its windows since build 169. The big daddy is a lab design now.
 6. **Turrets on the windows**, "when we get there": the crew phase, whose weapons Tony called on 2026-12-19 and 2026-12-21 (13). Build nothing of it before Tony calls for its build.
 7. **The pins** stay as they are (his A of 2026-12-16, 16:10). A landing with speed tests them again (9.6).
@@ -143,15 +146,13 @@ Tony's order after build 200 (2026-12-18, 15:56): "A(with reset) CB". Build 201 
 14. **The hamster's rest place** (11.1, 2026-12-18, 16:27): a kitchen and dining place at the back of the cabin, "The kitchen is later."
 15. **The pool's odd band** (9.2, 2026-12-18, 19:56): "Bands are distributed evenly between engines alternating sides". The odd bands go to one side and then the other with the engine step's band for each engine.
 16. **The props' strokes** (9.2, 2026-12-18, 19:45): an S in a circle for a prop that spins, and a swept stroke across the hub for each pair of blades of a stopped prop. With the engine step and the brush.
-17. **The stick, paper and blade pickups** (5.6, 2026-12-18, 19:56 and 20:10): their sizes and his icons. With the stock.
+17. **The blade pickups** (5.6, 2026-12-18, 19:56): up to 16 blades. With the engine step's props.
 
 ### 2.4 Questions for Tony
 
 Tony answered the six questions of this rewrite on 2026-12-21, at 07:56 and 08:01, and which way birds leave at 08:03. The sections that they name hold his answers.
 
-**Growth against bands** [asked with build 203]. The parts are free today and the bands are not, so a plane that grows faster than the player collects bands loses its flight time (9.2's table).
-- A [Claude's pick]: the spider waits with each new engine until a full pool can hold the bigger plane level as long as the start plane flies on its 26 bands (15 s). That takes 47, 64, 81 and 99 bands for two to five engines, about 13 pickups in all. It is Tony's rule of 2026-12-02 for the waiting plane (9.1), in flight.
-- B: she builds on, as today, and the player must keep up.
+**Growth against bands** [asked with build 203]: answered on 2026-12-22, 08:22, and built at b204 (9.1): "She builds beyond 2 engines when there is enough capacity for continuous flight with the hamster charging one. She builds the second engine right away, but never leaves it half finished, she waits till the parts are in inventory to put it up smoothly." And at 08:31, on the counts of bands that this rule gave (680 for three engines, 1760 for five): "We need to make the bands stronger individually. That's ridiculous numbers." (9.2)
 
 The crew phase's weapons (13). Tony answered eleven weapon questions on 2026-12-21 at 07:17, the lamp at 07:21 and Sister's frying pan at 07:24. Section 13 holds his answers, and no weapon question is open.
 
@@ -290,7 +291,7 @@ Tony, 2026-12-18: "The valley was prototypical, it's meant to be like the grand 
 
 - **One great valley** [built: the valley and its rims. new: the forest], carved down through a desert, with flats on both sides that a plane can travel. The forest lies in the valley. No trees stand on the desert.
 - **An infinite valley** [built]: "It's an infinite valley, we just keep going." It slowly grows broader with distance.
-- **The rim wind** [new: 2.2, item 2]: "Wind above the valley edge blows you back to the valley beyond 5m above the ground."
+- **The rim wind** [new: 2.2, item 3]: "Wind above the valley edge blows you back to the valley beyond 5m above the ground."
 - **Places that change the wall** [built: four kinds of place]: "there will be locations that change how the generator generates the wall. Things like a narrow crevasse might shrink to just the straight narrow river, while some areas have wide river deltas carving a whole canyon over the aeons and a winding stream." And: "Sometimes the valley should ve terraced on one side, like believable hill terrace farm. We will put farmhouse locations there."
 - **The equation** [built at b199, `proc/valley.js`, Tony: "We don't need to sim geology I just want an equation with bits that express geologically believable river valley."]. The valley is a row of slices across its axis, one every 2 m, made 128 at a time (256 m) as a flight needs them, from a seed. Each slice has a floor, a stream on it, and a wall on each side. The bits come from the geology that Claude read:
   - The wall is a stack of layers. A hard layer stands as a cliff, and a soft layer lies as a slope or a bench, as in the Grand Canyon's walls.
@@ -322,7 +323,7 @@ How it works now [Claude's numbers: `ROAD`, `SITE` and `TREE`]:
 - **The start's tree**: three capsules in the step: a trunk beside the road (0.18 m in radius, 4.2 m tall), a limb to 3.4 m over the road's middle, and its tip. With the fork's 5 at home, the world holds 8 capsules, the most that its uniform holds. They follow the world's scale.
 - **The start.** A flight of the game starts at rest on the road under the limb, its nose down the road, on its gear, with its band full and its throttle at standby (`roadStart`). The player pushes the throttle up to roll along the road and take off (9.6). On the software GPU the start plane rolled 19.1 m and left the ground 3.9 s after the throttle, at 4.1 m/s.
 
-Still to build: the tunnels (2.2, item 1). The road is a stand-in in the picture until the brush.
+Still to build: the tunnels (2.2, item 2). The road is a stand-in in the picture until the brush.
 
 ### 5.4 The world appears as a painting [new, with its first parts built]
 
@@ -353,7 +354,7 @@ Tony, 2026-12-18:
 - **The rim wind**: 5.2.
 - **The floor's slope while the dart flies** [b94]: it falls 5% steeper than the reference dart's glide over the ground in the canopy headwind. The thermals carry the run, because the moves to collect parts cost speed and height. Steeper runs and flat meadows with thermals take turns. The floor never rises. (Tony's "A, ish": in the paper phase the floor falls at the glide rate.)
 
-### 5.6 Pickups [band pickups built at b203, the rest b94 and new]
+### 5.6 Pickups [bands built at b203, sticks and paper at b204, the rest b94 and new]
 
 - Pickups sit around the trees, most of them in the branch holes, and some on open ground. In build 94 there were plenty to build with by the second garage, at 7200 m.
 - The plane can do little about its height, so a tap collects a pickup in range, and its symbol pops. A pickup that the dart flies through counts 25 times [b71].
@@ -361,16 +362,17 @@ Tony, 2026-12-18:
 - Blades collected in flight go onto the props first, then into the stock (9.2).
 - **Their sizes** [Tony, 2026-12-18, 19:56]: "Pickup sizes may vary up to 10. Stick pickups go up to 50. Paper pickups go up to 75.  Prop pickups go up to 16, one full prop." So a band pickup holds up to 10 bands, a stick pickup up to 50 matchsticks, a paper pickup up to 75 squares, and a prop pickup up to 16 blades (8 on each rotor).
 - **Their icons** [Tony, 2026-12-18, 20:10, with his sheet of 16 brush icons]: "2,2 rubber bands 3,1 matchsticks 4,3 paper squares". By row and column of his sheet: a gold band in a figure eight, a match with a red head, and a square with a torn edge. Claude cut the three from the sheet and made its paper clear: `assets/icons/`.
-- **The magnet** [built for bands, Tony, 2026-12-18, 20:10]: "And let's have a little magnet power on by default, coming near they will chase you accelerating." A pickup within 3 m of the plane's middle chases it from rest at 8 m/s2, and the plane takes it when it arrives [Claude's numbers]. So a flight catches a pickup in one way, in place of build 94's grab (a joint of the plane within 0.35 m).
+- **The magnet** [built, Tony, 2026-12-18, 20:10]: "And let's have a little magnet power on by default, coming near they will chase you accelerating." A pickup within 3 m of the plane's middle chases it from rest at 8 m/s2, and the plane takes it when it arrives [Claude's numbers]. So a flight catches a pickup in one way, in place of build 94's grab (a joint of the plane within 0.35 m).
 
-**Band pickups, how they work now** [built at b203, `proc/pickups.js`, the numbers are Claude's where his words give none]:
+**How they work now** [built at b203 and b204, `proc/pickups.js`, the numbers are Claude's where his words give none]:
 - One sits in each 10 m of the valley's way, from 40 m past the start. It hangs up to 6 m to either side of the road's middle and 1 to 4 m over the ground. These sizes follow the world's scale.
-- Each holds 1 to 10 bands, each count as likely. The seed and the place decide, so a valley always has the same pickups.
+- In each 50 m, one of the five holds bands, three hold sticks and one holds paper. The seed and the place decide, so a valley always has the same pickups.
+- A band pickup holds 1 to 10 bands, a stick pickup 5 to 50 sticks and a paper pickup 5 to 75 squares, sticks and paper in fives, each count as likely.
 - A tap takes one that lies within 60 m of the plane, up to 44 px from its mark (build 94's reach). The magnet takes one that the plane comes near.
-- Its mark is Tony's band with its count beside it. It shows within 60 m and grows as it nears. A take pops it, and it stays gone for that flight.
-- What a take gives: 9.2's pool.
+- Its mark is Tony's band, his match or his paper square, with its count beside it. It shows within 60 m and grows as it nears. A take pops it, and it stays gone for that flight.
+- Bands join the pool (9.2). Sticks and paper join the inventory (9.1).
 
-Still to build: the stick, paper and blade pickups with the stock (4.3), the pickups in the trees with the woods (5.4), and the dart's.
+Still to build: the blade pickups, the pickups in the trees with the woods (5.4), and the dart's.
 
 ### 5.7 Later [later]
 
@@ -578,12 +580,19 @@ Still to build:
 - **Her order**: the lowest ring with a part that she can build. In a ring: the paper, then the damaged sticks, then the new sticks (Tony, 2026-12-15: "Papering damaged spars before straightening them is good gameplay. Building crooked is not."). Of the new sticks, first a stick between two joints of the plane, then one from a joint that two glued sticks hold, then one from a joint that one stick holds [b168]. The crew level waits while a ring under it has a part to build [b171]. She skips flagged paper (6.2) and removes a stick that stands too far off its design (6.4).
 - **The speed build** [Tony, 2026-12-14 and 15: "I need a slow charging super heal power that cuts the fix times to 0.01s and gives the spider infinite parts for a bit", "Super heal should be super build", 'For super build the spider "teleports" with an extreme travel speed', and "Make speed build a gear that spins when it's ready. And start it full."]. A gear button that spins when its charge is full and fast while its run lasts. In its run a part takes 0.01 s (Tony's number), her load has no end, and she travels at 4500 m/s, so she builds a part a step. Its charge takes 60 s of cruise and its run lasts 8 s of game time [Claude]. A new spider starts with a full charge.
 - **Home** (Tony, 2026-12-15: "oh, so like quit to menu and restart? A but fast build speed back to last size."): Home makes the start plane again, and in the next cruise the spider rebuilds at a part a step to the plane's last size. The plane's bands stay too (9.2) [b203].
-- Parts are free today ("For now the bits are free"). The plane grows to its whole size from any start.
+- **The inventory** [b204, Tony, 2026-12-22, 08:22: "she waits till the parts are in inventory"]: the sticks and the squares that the player owns and that are not on the plane, her load among them. Pickups fill it (5.6). A part that joins takes a stick or a square out of it, for the growth and for a mend alike. A cracked end takes her glue alone. A whole part that she takes off goes back in. A flight starts with a handful at least: 20 sticks and 20 squares, one load of hers (Tony, 2026-12-15: "They start with a handful of sticks and paper"). Home and Restart keep it.
+- **The sets** [b204, Tony, 2026-12-22, 08:22: "She builds beyond 2 engines when there is enough capacity for continuous flight with the hamster charging one. She builds the second engine right away, but never leaves it half finished, she waits till the parts are in inventory to put it up smoothly."]. The growth goes in sets (`setOf` in `proc/grown.js`, `gates` in `proc/spider.js`):
+  - The first hull's own wing (64 sticks, 20 squares): she builds it as the parts come.
+  - An engine with its hull, its wing and its tail (290 to 301 sticks, 104 to 108 squares): she adds no joint of it until the inventory holds all the parts that it takes and the sets under it stand whole. Then she puts it up in one go: 77 s of game time for the second engine at her own pace, a few seconds in a speed build.
+  - From the third engine on, the pool must also carry the plane with that engine in continuous flight: 115 bands for three engines, 194 for four, 296 for five, and 333 for the cabin (9.2).
+  - The cabin (232 sticks, 100 squares) comes last.
+  - After a crash: a set of which half its joints still stand is mended as the parts come. An engine that is gone waits for all of its parts again.
+- [Claude's readings, told to Tony with build 204] The rule for a further engine looks at the plane with that engine. A speed build takes its parts from the inventory too, with no walks for loads (in his words of 2026-12-14 it "gives the spider infinite parts for a bit", when the bits were free). The way back to the last size after Home stays free.
 
 Still to build:
 - **One generator with a size** [new, Tony: "procedurally growing and shifting plane", "at least one plane design phase"]: a plane from one prop to past the big daddy, in place of the one fixed design, with its size limited by the phone's speed ("a performance based max size").
 - **The frame that grows in flight**: the plane as it stands, together with the next size's parts, made in the background and taken at a step.
-- **The waiting plane never grows larger than its bands can keep in flight**: level flight from 50% charge, build 82's rule (`bandsNeeded` in build 94). Parts past that size wait in the stock. [Tony, 2026-12-02]
+- **The waiting plane never grows larger than its bands can keep in flight**: level flight from 50% charge, build 82's rule. Parts past that size wait in the stock. [Tony, 2026-12-02. The matchstick phase has it since b204: the sets]
 - **The peel-down** (2.3, item 4).
 - **The design page** [new: Tony, 2026-12-02, builds 71 and 80]: a button that appears once the player has found the matchstick plane. It works in flight or on the ground, and the spider then grows the plane toward the new design, one part at a time. Anchor points cast rays at chosen angles, and the builder fills between them. The player sets the wing sweep, the prop spacing and place, the band spar's length, a few driving numbers, body features and the crew's posts. The page computes its numbers once per 20 s, or on a change of view. Later [later]: it drags whole structures (the tail, or a wing by its tip to set its lean).
 - **A new engine as a level up** [Tony, 2026-12-02]: a prop goes on when the body can support it. It plays out in view: the spider builds the new engine's hull and wing stub from the decoration (railings, antennas, a flag, hull paper the frame does not need, the crew box), attaches a prop, and the hamster winds it.
@@ -598,6 +607,7 @@ Still to build:
 - A motor is strands side by side, each a chain of bands. A plane gets as many strands as it needs to leave the ground at full power. Bands past that add length: a longer run, not more pull.
 - A governor holds each prop at its matched speed, through a gear that slows the band. A prop's top speed has a cap, so the winds last.
 - The band goal: the fewest bands that let the hamster's wind keep the thrust in the range of level flight. With too few, the plane glides and must land to wind. No count is too many, because the outputs have caps. A plane needs the bands to sustain flight from 50% charge.
+- **A strong band** [b204, Tony, 2026-12-22, 08:31]: "We need to make the bands stronger individually. That's ridiculous numbers." Each band holds 6.5 times what an office band of 0.5 g held (3.25 J), so the two-prop plane flies on without end with about 26 bands an engine, his goal of build 71 ("about 26 bands a prop" for the twin, and up to 100 for a five-prop plane) [the factor is Claude's].
 - **The pool** [built at b203, Tony, 2026-12-18, 19:56]: "Bands are distributed evenly between engines alternating sides and recalculated on new engine or engine lost or bands gained.  losing the charge energy of the lost engine. Band pickups arrive with full energy and 10% of total capacity per pickup." It takes the place of 10% of a full band to every prop (build 38).
 - Prop blades: each prop shows its count. Collected blades go onto the props first, then into the stock.
 - A longer hull section gives its motor more torque from nearly empty bands, and needs fewer winds to fill. [new: b39]
@@ -611,7 +621,7 @@ Still to build:
   - The engines that pull (the band spar whole, the prop on the plane) share the plane's bands evenly. A new engine, a lost engine or a pickup splits the pool again in the same step.
   - All engines take one lever, so they hold one charge. A new engine leaves the charge as it is: the same energy, in more and smaller shares. A lost engine takes its share of the charge with it.
   - A band pickup's bands join wound, and the pickup winds the pool by 10% of its capacity, up to full. A pool past full takes the new bands wound, and no 10%.
-  - The first flight starts with the design's 26 bands for the start plane's one engine. Home and Restart keep the bands that the player collected, as they keep the plane's last size (Tony, 2026-12-15: "Rubber bands are generally not lost"). A page that loads with no saved flight starts at 26 again, until the stock (4.3).
+  - The first flight starts with the design's 4 bands for the start plane's one engine (26 before b204's stronger bands: the same energy). Home and Restart keep the bands that the player collected, as they keep the plane's last size (Tony, 2026-12-15: "Rubber bands are generally not lost"). A page that loads with no saved flight starts at 4 again, until the stock (4.3).
   - The bands' circle shows the pool (9.3).
 - **One lever and one charge for every prop** [a limit of this build]: the lever's pull is each prop's top, and the trim's differential lowers the props on one side (9.4). The spend does not follow the differential.
 - The lever acts slowly up (0.67 of its travel a second) and fast down (4 a second). A tap at standby turns the prop off.
@@ -619,18 +629,19 @@ Still to build:
 - **The hamster's wind** [b201]: 2% of a full band a second in the air, and 10% while the plane's middle stands under 1 m over the ground (Tony, 2026-12-18, 16:03: "Whole the plane is under 1m the hamster winds at 10/s. There is a good prototype on build 94 but it's height was a little too low. It needs like a shaking hamster wheel when it's active. But just enough to grab attention not like breaking the plane."), on a prop that is off or at standby. His gray wheel at each prop shakes while the fast wind acts (Tony, 16:27: "Each prop will get a permanent wheel slightly larger than the fuselage rank it replaces (visual only), in grey hues."). The hamster himself is not drawn, and he has no weight in the step yet.
 - **The super wind** [b200, Tony, 2026-12-18, 15:17: "D. A super wind button that gives 20% charge a second every 60 seconds", and 15:22: "No it goes to 200%"]: a coil button beside the speed build's gear. A press winds the band at 20% of a full band a second, whatever the lever, up to 200%, and the button is ready again 60 s of game time after the press. Each cruise starts with it ready.
 - **The numbers it gives**: at the cruise's lever the start plane spends about 9% of its band a second, so a full band gives some 11 s of level flight, and one press of the super wind a minute gives some 22 s more. That is Tony's early game ("to begin we don't have enough bands for safe flight").
-- **A bigger plane needs more bands** [b203, `tools/pool_study.js`, on the CPU]. How long a full pool holds the plane level, at the pull that its weight needs:
+- **A bigger plane needs more bands** [b204, `tools/pool_study.js`, on the CPU]. How long a full pool holds the plane level, at the pull that its weight needs:
 
 | Bands | 1 engine (44 g) | 2 (82 g) | 3 (115 g) | 4 (149 g) | 5 (183 g) |
 | --- | --- | --- | --- | --- | --- |
-| 26 | 15.5 s | 8.5 s | 5.3 s | 3.4 s | 2.3 s |
-| 52 | 31 s | 17 s | 12 s | 10 s | 7.5 s |
-| 130 | 78 s | 42 s | 31 s | 24 s | 20 s |
-| 260 | 155 s | 85 s | 62 s | 48 s | 40 s |
+| 4 | 16 s | 6 s | - | - | - |
+| 8 | 33 s | 18 s | 11 s | 7 s | 5 s |
+| 20 | 82 s | 45 s | 32 s | 25 s | 21 s |
+| 57 | 234 s | 127 s | 92 s | 72 s | 59 s |
+| 115 | 473 s | 257 s | 187 s | 145 s | 119 s |
 
-  The question on growth against bands: 2.4.
+- **The bands of continuous flight** [b204, `carry` in `proc/motor.js`, build 82's rule]: the least pool with which the plane holds level while the hamster winds one engine and the others pull. At half charge the engines that run can pull the level drag, and he winds what they spend with a margin of 1.2. Two engines take 57 bands, three 115, four 194, five 296, and the plane with its cabin 333. The spider's sets use the counts from three engines on (9.1). In play this flight comes with the engine step: today all engines share one lever, so he winds them only when none of them pulls.
 
-Still to build (the engine step, 2.2, item 3):
+Still to build (the engine step, 2.2, item 1):
 - A band and a lever for each engine, with the spend of each prop's own pull.
 - The hamster himself: his picture, his weight, and his run up the wing, across it and down to the cabin (11.1).
 - The auto manager (9.4), from build 94.
@@ -651,6 +662,8 @@ Still to build (the engine step, 2.2, item 3):
 **The throttle** [built for one engine, b164]: a matchstick poked into the paper, seen from above, in HTML and CSS. Its base is the origin, a dark dot in the middle of its way. The head stands low on the screen at standby, over the base at half, and high on the screen at full. A drag of the whole screen's height is the full travel for a slow finger, and the travel grows with the finger's speed, so a flick sends it to an end [Claude's numbers, `LEVER`]. A tap at standby clicks the prop off, and a tap clicks it on again. The band's charge stands under it.
 
 **The bands' circle** [built at b203, Tony, 2026-12-18, 19:56]: "Rubber bands is a major ui element. Make a nice wobbly tan circle and put a total number inside /  built engines engines. Show both figures. Html/css." A tan rubber band beside the throttle wobbles slowly in a cruise. Inside it stand the pool's bands and "/ N engines". It stretches and springs back when bands join.
+
+**The inventory's counters** [b204, Claude's stand-in until the UI workover]: beside the circle, Tony's match and his paper square, each with the count at hand over the count that the next set takes ("57 / 294"), and under them what they are for: "for engine 2", "for engine 3, at 115 bands", or "engine 2 goes up" while she builds it.
 
 **The new UI** [new: the UI workover, 2.2 item 5]. Tony, 2026-12-15, 18:58, whole:
 
@@ -832,7 +845,7 @@ Tony writes the characters, and he has more to send (2026-12-19: "I've got more 
 ### 11.2 The spider [b94 unless tagged]
 
 - She weighs a quarter gram. She works where her job is, even out of view, and her shadow shows through one layer of paper.
-- **Built**: she grows and mends the plane (9.1: her pace, her load, her order, the speed build and Home), she takes parts off (6.4), and a dot on the screen marks her place. Her look, her catch and her pilot are not built.
+- **Built**: she grows and mends the plane from the player's inventory (9.1: her pace, her load, her order, the sets, the speed build and Home), she takes parts off (6.4), and a dot on the screen marks her place. Her look, her catch and her pilot are not built.
 - **Her place in the game** (Tony, after build 145): "Both but largest corrections should be attended by a small spider climbing around the plane and web swinging occasionally. This is the busy focus darting about the plane at quick but not too fast speed, guiding the eye to building actions and damage and trimming flight. Damage emergency catch repairs and physically building balance, then large trim actions then non critical repairs, then building up, then small trims. That's the priority chain for the spider." And: "When damaged it should equalize taking parts off before building back up."
 - **She equalizes first** [new: 2.3, item 1]. After a loss her order follows Tony's chain: emergency catches and repairs, with the control surfaces first and the tail above all (b46, since his plane lost its tail again and again), and the balance by parts taken off. Then large trims. Then repairs that are not critical. Then the growth. Then small trims. Today she builds by rings (9.1). A gun that she is building comes before a mend: she finishes it first (13.3).
 - **Repairs**: one part at a time, from her load. During a fight she works at a quarter of her pace.
@@ -1208,7 +1221,7 @@ These rules came from faults that the builds found. Keep them.
 ### 15.6 The accept test and the checks [built]
 
 - **The accept test** (`test/accept.js`, the page's Accept test button) runs on Tony's phone. Each check stands the GPU's step against the CPU step on the same state, and each shows on the screen as it runs (Tony's rule 16). It flies the game's matchstick plane, and it plants the big daddy for the checks that read its numbers.
-- **Its lines today**: free flight, the contacts at the tree, the three throws, the pieces with their flaps and loose squares, the levels and the leaves in the game's loop, a cut part's leave, the growth, the wheels, the nosedive, the debris, the splat, overspeed, the bumps and the live roll, the valley (the rest, the wind, the take-off, the restart), the super wind, the start on the road with a band pickup, the pace in a cruise, the profile, and the rest line. The pace and the rest line's drift warn. Every other line must pass. A line's time limit counts only the time that the page shows [b203], since the phone stops a hidden page.
+- **Its lines today**: free flight, the contacts at the tree, the three throws, the pieces with their flaps and loose squares, the levels and the leaves in the game's loop, a cut part's leave, the growth, the wheels, the nosedive, the debris, the splat, overspeed, the bumps and the live roll, the valley (the rest, the wind, the take-off, the restart), the super wind, the start on the road with a pickup of each kind and the inventory's count, the pace in a cruise, the profile, and the rest line. The pace and the rest line's drift warn. Every other line must pass. A line's time limit counts only the time that the page shows [b203], since the phone stops a hidden page.
 - **The benches** (perf 14, as spec version 1 set them): S1 steady flight of the whole plane with no damage, S2 a micro break (3 to 7 edge sticks), S3 a tree strike at the left engine (about 120 sticks), S4 a tree fork (both wings and the outer engines cut), S5 a battle of 10 minutes, and S6 the live dart through the canopy with a hard hit on a tree. Each passes with no hitch, with the clocks of 15.3, and with the first response on the impact's frame. [new: the benches as a harness]
 - **Claude's own checks** before a build ships: the parse check, the unit tests in node, the short browser test on the software GPU, and the tools for the step that changed. The handoff's "How to check a build" lists them with their times.
 
@@ -1223,6 +1236,6 @@ These rules came from faults that the builds found. Keep them.
 
 - **The flight's save** [built]. A snapshot copies the GPU's state and the CPU's state at one step, every 2 s of real time, and the newest snapshot goes to storage every 10 s (Tony, 2026-12-02: a closed app keeps the run). A load, or a lost GPU device, resumes the flight from it, paused until a touch.
 - The save lives in localStorage (`fbf2.`), because IndexedDB does not open on Tony's phone page (a `content:` page in Chrome). It writes in chunks of 64 KB, one a frame, into the slot that the newest save does not use. The header goes last, with a checksum, so a save cut short leaves the one before it whole.
-- A snapshot has a version (34 at build 203: its header holds the flight's pickups and its pool of bands). A snapshot of an older version does not fit, and a new flight starts.
+- A snapshot has a version (35 at build 204: its header holds the flight's pickups, its pool of bands and its inventory). A snapshot of an older version does not fit, and a new flight starts.
 - The options live apart (`fbf2.opts`, 4.5).
 - **The run's save** [b94 in part, new with the run's loop]: the stock, the waiting plane, the critters' levels and skills, the player's design and the best distances. One save with a version, and each step of migration lifts an older save one version, so a new part never breaks an old save.

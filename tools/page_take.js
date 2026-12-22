@@ -34,7 +34,7 @@ async function main() {
   console.log('the page started in ' + secs() + ': ' + await P.evaluate(() => document.getElementById('status').textContent.slice(0, 90)));
   await P.evaluate(() => { const G = window.__fbf.G; G.C.paused = false; FBF.inputs.push(G.I, 2, 0, 0, 0, performance.now()); }); // the touch that starts the cruise
   await until(() => window.__fbf.G.C.k >= 20);
-  await P.evaluate(() => { const G = window.__fbf.G; G.Sp.charge = 1; FBF.spider.superBuild(G.Sp, G.C.k); });
+  await P.evaluate(() => { const G = window.__fbf.G, pk = G.Wn.pk; pk.sticks = 5000; pk.paper = 5000; pk.bands = Math.max(pk.bands, 5000); G.Sp.charge = 1; FBF.spider.superBuild(G.Sp, G.C.k); }); // (build 204: the inventory holds every part, and the bands carry the whole plane)
   await until(() => { const G = window.__fbf.G, m = G.Sx.mrk; let open = 0; for (let p = 0; p < m.length; p++) if (m[p] !== 0) open++; return open === 0 && G.Sp.left === 0; }); // whole, as the newest read shows it
   const whole = await look('whole', 'take_1_whole');
   const sent = await P.evaluate((K) => { // her last K parts come off again, one a step, the newest first

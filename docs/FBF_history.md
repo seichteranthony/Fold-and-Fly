@@ -1904,3 +1904,42 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 - **A band pickup.** 10% of a full band to every prop (Tony, build 38) → 1 to 10 bands that join the pool wound, and 10% of the pool's capacity more, up to full (Tony, 2026-12-18, 19:56).
 - **A lost engine's bands.** Half of them lost (Tony, build 57 and 2026-12-15) → its charge lost, its bands kept in the pool (Tony, 2026-12-18, 19:56, as Claude read it).
 - **A pickup by flight.** A joint of the plane within 0.35 m of it (build 94's grab) → the magnet: one within 3 m chases the plane (Tony, 2026-12-18, 20:10).
+
+### Build 204: the inventory, the stronger bands and the sets of the growth (2026-12-22)
+
+**Tony's calls**
+
+- 08:22, on the question of build 203's report (growth against bands) and on the push: "She builds beyond 2 engines when there is enough capacity for continuous flight with the hamster charging one. She builds the second engine right away, but never leaves it half finished, she waits till the parts are in inventory to put it up smoothly. The pulsing growth and flyability management interactions are a bit tricky.  The two prop plane will be a long stage, so it needs polish." And: "Yes we're meant to start using that repo and deploying the build as index.html so my tester can get it off github.io easy."
+- 08:31, on Claude's reading with its numbers (680 bands for three engines, 1160 for four, 1760 for five, by build 82's rule and the hamster's 2% a second): "We need to make the bands stronger individually. That's ridiculous numbers."
+
+**Claude's readings, told to Tony the same day**
+
+- The rule for a further engine looks at the plane with that engine: she starts engine 3 when the bands carry three engines, the hamster on one of them.
+- Parts count from now on. Sticks and paper come from pickups with his icons and sizes, and she builds and mends from them. A flight starts with a handful of each (his words of 2026-12-15).
+- A band is 6.5 times as strong. The factor puts the two-prop plane's continuous flight at about 26 bands an engine, his goal of build 71. The first plane starts with 4 bands, which hold the energy of the old 26. One pickup in five holds bands, since each is worth more.
+- The two-prop plane's polish is a build of its own, the next one, with the engine step's parts: on the rigid trim its fins need 12 and 17 degrees of their 20 with one engine down.
+
+**Build 203 on the phone** (his run of 2026-12-22T14:27:04Z, 258 s): PASS, no errors, and the known warning on the rest line's drift. The start line's pickup of 3 bands took the pool from 26 to 29 bands and its charge from 41.33% to 57.31% (57.32% due). The pace: 30 fps, no late frames in 525, 100% of game time, 12.25 ms of GPU a frame.
+
+**What the build holds**
+
+- The pickups of three kinds (5.6), the inventory and the sets (9.1), the stronger bands and the bands of continuous flight (9.2), the inventory's counters (9.3), snapshot version 35 (16), and the start line's three pickups (15.6). No kernel changed, and the frame is the same.
+- The repository gets each build from build 203 on, with the page as `index.html` (rule 18).
+
+**Found on the way**
+
+- The lab's loader (`tools/lab_load.js`) had no valley since build 202, so every lab flight stopped at its start. It loads the valley now.
+- The first form of the sets held a set open once she had begun it. After a crash that tore the new engine off, she then built it again in bits as parts came. Now a set counts as begun when half its joints stand, and below that it waits for its parts.
+
+**Checks here**: 132 of 132 unit tests. The start line on the software GPU: the plane held still for 1 s, rolled 19.56 m and left the ground 3.68 s after the throttle at 4.09 m/s. The spider built 26 parts from the handful, and then a pickup of 3 bands and one of 20 sticks came in one step: the pool from 4 to 7 bands and its charge from 30.75% to 70.35%, as due, and the inventory from 0 to 20 sticks. The short test passed in 851 s, with a lab flight beside it.
+
+**The second engine in flight, on the CPU step** (`tools/fly_trim.js`, 20 bands an engine, a study's pilot that holds the height with the lever):
+
+- At her own pace it takes 77 s. The wings stay within 7 degrees of level and nothing breaks. One engine carries 50 to 80 g meanwhile, with the lever near full from 45 s on, so the 20 bands are empty after about 70 s with no pickup.
+- In a speed build it takes 3.4 s. The trim follows about a second late, so the plane banks up to 21 degrees and swings up to 90 degrees off its way. It flies straight again 2 s after the last part, on the old heading.
+
+**Calls that later calls replaced**
+
+- **Free parts.** "For now the bits are free and we're tuning the feel of it" (Tony, 2026-12-15) → the inventory (Tony, 2026-12-22, 08:22).
+- **The growth's pace.** As fast as she can build, to the whole size (builds 156 to 203) → a set at a time, with its parts and its bands (Tony, 2026-12-22, 08:22).
+- **A band's strength.** 0.5 J, an office band of 0.5 g (build 38's numbers on) → 3.25 J (Tony, 2026-12-22, 08:31).

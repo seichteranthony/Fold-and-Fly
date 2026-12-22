@@ -64,5 +64,12 @@ FBF.motor = (function () {
     for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (run(M, mid, 0, turns, Vax, out).T < pull) lo = mid; else hi = mid; }
     return (lo + hi) / 2;
   }
-  return { make: make, torque: torque, energy: energy, charge: charge, turnsAt: turnsAt, run: run, wind: wind, leverFor: leverFor, propDrag: propDrag, propSpeed: propSpeed, matchedPull: matchedPull };
+  function carry(o, m, n) { // build 204 (Tony, 2026-12-22, 08:22: "She builds beyond 2 engines when there is enough capacity for continuous flight with the hamster charging one."): the least bands, over the whole
+    // plane, with which a plane of mass m (kg) on n engines flies on without end while the hamster winds one of them and the others hold it level. It is build 82's rule (build 94's bandsNeeded): at half
+    // charge, where he takes a prop, the engines that run can pull level flight's drag (the weight over the glide ratio), and he winds what all of them spend with a margin (keepUp). o: the whole plane's motor numbers, as make's
+    const act = Math.max(1, n - 1), T = m * PHYS.g / Math.max(o.ld, 1) / act, out = {};
+    const ok = (b) => { const M = make(Object.assign({}, o, { bands: b / n })), t = turnsAt(M, HP.windAt); if (run(M, 1, false, t, o.V, out).T < T) return false; run(M, leverFor(M, T, t, o.V), false, t, o.V, out); return HP.rate >= HP.keepUp * act * 60 * (charge(M, t) - charge(M, t - out.nb / 60)); };
+    let lo = 0, hi = n; while (!ok(hi) && hi < 1e6) { lo = hi; hi *= 2; } while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ok(mid)) hi = mid; else lo = mid; } return hi;
+  }
+  return { make: make, carry: carry, torque: torque, energy: energy, charge: charge, turnsAt: turnsAt, run: run, wind: wind, leverFor: leverFor, propDrag: propDrag, propSpeed: propSpeed, matchedPull: matchedPull };
 })();

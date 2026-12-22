@@ -6,10 +6,16 @@
 // 10% of total capacity per pickup. Pickup sizes may vary up to 10." So a pickup holds 1 to 10 bands (Claude's: as likely each). They join the plane's pool fully wound, and the pickup winds
 // the pool by 10% of its capacity, up to full (proc/keeper.js's pool). A flight keeps the cells it took in a window of 256 cells (Wn.pk, which a snapshot's header holds): the cells before the
 // window are gone, and a take past the window moves it on, so that the take stands 64 cells into it. Wn.pk also holds the pool: its bands and the engines that it is split between.
+// Build 204 (Tony, 2026-12-22, 08:22: "she waits till the parts are in inventory to put it up smoothly"): the pickups are of three kinds, bands, matchsticks and paper squares, with his icons and sizes
+// (2026-12-18, 19:56: "Pickup sizes may vary up to 10. Stick pickups go up to 50. Paper pickups go up to 75.", and 20:10: "2,2 rubber bands 3,1 matchsticks 4,3 paper squares"). Each group of five
+// cells (50 m) holds one band pickup, one of paper and three of sticks, their places in the group from the seed (Claude's shares: a band is worth 6.5 of build 203's, so one band pickup in five
+// cells brings the same flight, and an engine takes about three sticks for each square). Sticks and paper come in fives (Claude's). They go into the inventory (Wn.pk's sticks and paper: the parts
+// that the player owns and that are not on the plane, with the spider's load among them), and each part that she builds takes one out (spend: proc/keeper.js). A flight starts with a handful of
+// each at least (Tony, 2026-12-15: "They start with a handful of sticks and paper"): one load of hers
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.pickups = (function () {
   'use strict';
-  const PICK = { cell: 10, from: 40, side: 6, lo: 1, hi: 4, reach: 60, mag: 3, magAcc: 8, band: 0.1, most: 10, win: 256, back: 64, words: 12 }; // m, m, m, m, m (the valley's own); m, m, m/s2 (the plane's); the pool's share; bands; cells; the header's words
+  const PICK = { cell: 10, from: 40, side: 6, lo: 1, hi: 4, reach: 60, mag: 3, magAcc: 8, band: 0.1, win: 256, back: 64, words: 14, group: 5, most: [10, 50, 75], by: [1, 5, 5], hand: [20, 20] }; // m, m, m, m, m (the valley's own); m, m, m/s2 (the plane's); the pool's share; cells; the header's words; build 204: the cells of a group, the most that a pickup of each kind holds and the step of its counts (bands, sticks, paper), and the handful of sticks and paper that a flight starts with
   const HZ = { z: 0, kind: 0, slope: 0 }, MEMO = new WeakMap();
   function at(V, c, out) { // the pickup in cell c (0 the first): its world point (m) into out, and true; false for no cell. Each valley keeps the points it made (up to 4096 cells)
     if (!(c >= 0)) return false;
@@ -18,11 +24,16 @@ FBF.pickups = (function () {
     const R = Vy.road(V, Vy.SITE.s + PICK.from + (c + r1) * PICK.cell), u = S * PICK.side * (2 * r2 - 1), x = R.x - u * Math.cos(R.th), y = R.y + u * Math.sin(R.th); // across the road, as the road's own u
     out[0] = x; out[1] = y; out[2] = Vy.height(V, x, y, HZ).z + S * (PICK.lo + (PICK.hi - PICK.lo) * r3); m.set(c, Float64Array.of(out[0], out[1], out[2])); return true;
   }
-  function size(V, c) { return 1 + Math.min(PICK.most - 1, Math.floor(PICK.most * FBF.valley.hash2(c, 41, V.seed))); } // the bands that the pickup in cell c holds: 1 to 10
+  function kind(V, c) { // build 204: what the pickup in cell c holds: 0 bands, 1 sticks, 2 paper. In each group of five cells one holds bands, another paper, and the other three sticks
+    const n = PICK.group, g = Math.floor(c / n), Vy = FBF.valley, a = Math.min(n - 1, Math.floor(n * Vy.hash2(g, 53, V.seed))); let b = Math.min(n - 2, Math.floor((n - 1) * Vy.hash2(g, 59, V.seed))); if (b >= a) b++;
+    const i = c - g * n; return i === a ? 0 : i === b ? 2 : 1;
+  }
+  function size(V, c) { const k = kind(V, c), by = PICK.by[k], n = Math.round(PICK.most[k] / by); return by * (1 + Math.min(n - 1, Math.floor(n * FBF.valley.hash2(c, 41, V.seed)))); } // how many it holds: 1 to 10 bands, 5 to 50 sticks, 5 to 75 squares, each count as likely
   function cellOf(s) { return Math.floor((s - FBF.valley.SITE.s - PICK.from) / PICK.cell); } // the cell at station s (m of the valley's own)
-  function make() { return { base: 0, bits: new Uint32Array(PICK.win / 32), n: 0, bands: 0, eng: 1 }; } // a flight's takes (the window's first cell, its bits, the count), and its pool: the bands and the engines
-  function clear(P) { P.base = 0; P.bits.fill(0); P.n = 0; } // a new cruise: every pickup in its place. The pool's bands stay (Tony, 2026-12-15: "Rubber bands are generally not lost")
-  function reset(P) { clear(P); P.bands = 0; P.eng = 1; } // a fresh state: no bands yet (a cruise's start gives the start plane's)
+  function make() { return { base: 0, bits: new Uint32Array(PICK.win / 32), n: 0, bands: 0, eng: 1, sticks: 0, paper: 0 }; } // a flight's takes (the window's first cell, its bits, the count), its pool (the bands and the engines), and (build 204) its inventory: the sticks and the squares that are not on the plane
+  function clear(P) { P.base = 0; P.bits.fill(0); P.n = 0; } // a new cruise: every pickup in its place. The pool's bands stay (Tony, 2026-12-15: "Rubber bands are generally not lost"), and so does the inventory (build 204)
+  function reset(P) { clear(P); P.bands = 0; P.eng = 1; P.sticks = 0; P.paper = 0; } // a fresh state: no bands yet (a cruise's start gives the start plane's), and no parts
+  function hand(P) { P.sticks = Math.max(P.sticks, PICK.hand[0]); P.paper = Math.max(P.paper, PICK.hand[1]); } // build 204: a cruise's start: a handful of sticks and paper at least
   function taken(P, c) { if (c < P.base) return true; const k = c - P.base; return k < PICK.win && (P.bits[k >> 5] & (1 << (k & 31))) !== 0; }
   function take(P, c) { // the flight takes the pickup in cell c: true when it was there to take
     if (!(c >= P.base) || c !== Math.floor(c)) return false;
@@ -32,8 +43,12 @@ FBF.pickups = (function () {
     const k = c - P.base; if (P.bits[k >> 5] & (1 << (k & 31))) return false;
     P.bits[k >> 5] |= 1 << (k & 31); P.n++; return true;
   }
-  function save(P, u, o) { const m = P.bits.length; u[o] = P.base; for (let i = 0; i < m; i++) u[o + 1 + i] = P.bits[i]; u[o + 1 + m] = P.n; u[o + 2 + m] = P.bands; u[o + 3 + m] = P.eng; } // into a snapshot's header, PICK.words from word o
-  function load(P, u, o) { const m = P.bits.length; P.base = u[o]; for (let i = 0; i < m; i++) P.bits[i] = u[o + 1 + i]; P.n = u[o + 1 + m]; P.bands = u[o + 2 + m]; P.eng = u[o + 3 + m]; }
+  function save(P, u, o) { const m = P.bits.length; u[o] = P.base; for (let i = 0; i < m; i++) u[o + 1 + i] = P.bits[i]; u[o + 1 + m] = P.n; u[o + 2 + m] = P.bands; u[o + 3 + m] = P.eng; u[o + 4 + m] = P.sticks; u[o + 5 + m] = P.paper; } // into a snapshot's header, PICK.words from word o
+  function load(P, u, o) { const m = P.bits.length; P.base = u[o]; for (let i = 0; i < m; i++) P.bits[i] = u[o + 1 + i]; P.n = u[o + 1 + m]; P.bands = u[o + 2 + m]; P.eng = u[o + 3 + m]; P.sticks = u[o + 4 + m]; P.paper = u[o + 5 + m]; }
+  function spend(P, c) { // build 204: a step's part, from the step's controls (proc/inputs.js): the part that the spider builds takes a stick or a square out of the inventory (c[35]: 1 a stick, 2 a square, 0 free), and a whole part that she takes off the plane goes back in (c[36])
+    if (c[15] > 0) { if (c[35] === 1) P.sticks = Math.max(0, P.sticks - 1); else if (c[35] === 2) P.paper = Math.max(0, P.paper - 1); }
+    if (c[16] > 0) { if (c[36] === 1) P.sticks++; else if (c[36] === 2) P.paper++; }
+  }
   function gain(share, bands, k) { const s = (share * bands + k) / (bands + k); return s < 1 ? Math.min(1, s + PICK.band) : s; } // the pool's charge after a pickup of k bands: they join wound, and 10% of the capacity more, up to full
   function cells(V, x, y, R, out) { // the cells whose pickups may lie within R (m, the world's) of the world's point (x, y): out[0] the first, out[1] the last
     const s = FBF.valley.station(V, x, y), r = R / V.S; out[0] = Math.max(0, cellOf(s - r) - 1); out[1] = cellOf(s + r) + 1; return out;
@@ -43,5 +58,5 @@ FBF.pickups = (function () {
     if (m >= d) { o.x = tx; o.y = ty; o.z = tz; return true; }
     o.x += dx * m / d; o.y += dy * m / d; o.z += dz * m / d; return false;
   }
-  return { PICK: PICK, at: at, size: size, cellOf: cellOf, make: make, clear: clear, reset: reset, taken: taken, take: take, save: save, load: load, gain: gain, cells: cells, chase: chase };
+  return { PICK: PICK, at: at, kind: kind, size: size, hand: hand, spend: spend, cellOf: cellOf, make: make, clear: clear, reset: reset, taken: taken, take: take, save: save, load: load, gain: gain, cells: cells, chase: chase };
 })();

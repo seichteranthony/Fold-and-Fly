@@ -107,7 +107,9 @@ FBF.grown = (function () {
     for (let s = 0; s < St.nQ; s++) { const c = [jm[St.sq[s * 8]], jm[St.sq[s * 8 + 1]], jm[St.sq[s * 8 + 2]], jm[St.sq[s * 8 + 3]]]; if (c.every((j) => j >= 0)) { const t = qk.get(four(c)); if (t !== undefined && t !== s) mirror[nS + s] = nS + t; } }
     for (let q = 0; q < nS + St.nQ; q++) if (mirror[q] >= 0 && ring[mirror[q]] !== ring[q]) mirror[q] = -1; // build 166: a twin counts only in the part's own ring. On a plane of hulls a zone on one side has no twin: the plane is lopsided while a hull grows
     const out = new Uint8Array(nS + St.nQ); if (St.lvl) for (let q = 0; q < nS + St.nQ; q++) if (St.lvl[q] === -1 && CR) out[q] = CR; else if (St.lvl[q] === -2 && R2) out[q] = R2; // build 169: the ring at which each part leaves the plane (0: never): the first hull's web, at the crew level. Build 174: the first hull's side wheels, at the second engine's wheels
-    return { ring: ring, side: side, mirror: mirror, joint: rj, last: RINGS, crew: CR, swap: R2, out: out };
+    const setOf = new Uint8Array(RINGS + 1); let sets = 1; // build 204: the sets of the growth, which the spider puts up whole (proc/spider.js's gates): 0 the start plane and the first hull's own wing, then a set for each further hull (its zone: an engine with its wing and its tail), and last the crew level. setOf: each ring's set
+    if (Z) { for (let k = 1; k < Z.K; k++) for (let r = Z.base[k] + 1; r <= Z.base[k] + Z.nR[k]; r++) setOf[r] = k; sets = Z.K; } if (CR) setOf[CR] = sets++;
+    return { ring: ring, side: side, mirror: mirror, joint: rj, last: RINGS, crew: CR, swap: R2, out: out, setOf: setOf, sets: sets };
   }
   function pulls(St, t, built, mrk) { // build 166: prop t pulls once its band spar is built (proc/frame.js's keels: the band runs along it from the prop's hook to the rear hook), from a record's marks
     // (a stick that is not built has GONE) or else from the built joints (a stick with both ends built is built, as image makes it). Build 166's growth flight found why: the second hull's prop pulled
