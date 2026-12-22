@@ -6,7 +6,7 @@ import sys, os, json, hashlib, subprocess
 ORDER = [  # the modules, in the order in which the page runs them; a .wgsl file goes in as a string, under its key in FBF.wgsl
     ('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''),
     ('particle/frame.wgsl', 'frame'), ('render/draw.wgsl', 'draw'),
-    ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', ''), ('proc/world.js', ''), ('proc/energy.js', ''), ('proc/levels.js', ''),
+    ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', ''), ('proc/world.js', ''), ('proc/pickups.js', ''), ('proc/energy.js', ''), ('proc/levels.js', ''),
     ('particle/engine.js', ''), ('render/render.js', ''), ('proc/gpu.js', ''), ('proc/rng.js', ''), ('proc/clock.js', ''), ('proc/inputs.js', ''), ('proc/ring.js', ''), ('proc/slowmo.js', ''), ('proc/opts.js', ''),
     ('proc/motor.js', ''), ('proc/keeper.js', ''), ('proc/grown.js', ''), ('proc/spider.js', ''), ('proc/trim.js', ''), ('proc/leave.js', ''), ('proc/stands.js', ''), ('proc/lvjob.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''), ('proc/pip.js', ''), ('proc/touch.js', ''),
     ('proc/snapshot.js', ''), ('proc/store.js', ''), ('proc/pacer.js', ''), ('proc/perf.js', ''),

@@ -238,6 +238,7 @@ FBF.valley = (function () {
     const dth = Math.atan2(Cb.ru[jb] - Ca.ru[ja], (i + 2 - Math.max(0, i - 2)) * DS);
     return { x: V.ox + S * (C.ax[j] + C.ru[j] * nx), y: V.oy + S * (C.ay[j] + C.ru[j] * ny), z: V.base + S * C.rz[j], th: th - dth, w: S * ROAD.w, kind: C.rk[j], u: S * C.ru[j], side: C.rs[j], cc: S * C.cc[j] };
   }
+  function station(V, x, y) { return nearest(V, (x - V.ox) / V.S, (y - V.oy) / V.S) * DS; } // build 203: the station (m of the valley's own) of the slice nearest the world's point (x, y)
   function floorZ(V, s) { const i = Math.floor(s / DS), C = slice(V, i), j = i - C.i0; return C.z0[j]; } // the floor's own height (unscaled) at station s
   function height(V, x, y, out) { // the world's height (m) at the world's point (x, y), its kind and its slope (degrees): the valley's own at the world's scale. out: { z, kind, slope } (V.out when none)
     const o = out || V.out, S = V.S; heightU(V, (x - V.ox) / S, (y - V.oy) / S, o); o.z = V.base + S * o.z; return o;
@@ -247,5 +248,5 @@ FBF.valley = (function () {
     return { x: V.ox + S * C.ax[j], y: V.oy + S * C.ay[j], th: C.th[j], z: V.base + S * C.z0[j], cc: S * C.cc[j], w: S * C.w[j], Wl: S * C.Wl[j], Wr: S * C.Wr[j], D: S * C.D[j], name: placeAt(V, s).name };
   }
   function placeAt(V, s) { let k = 0; while (place(V, k).b <= s) k++; return place(V, k); }
-  return { make: make, height: height, axis: axis, placeAt: placeAt, road: road, site: site, point: point, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
+  return { make: make, height: height, axis: axis, placeAt: placeAt, road: road, site: site, point: point, station: station, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
 })();

@@ -122,6 +122,7 @@ FBF.grown = (function () {
     if (!(hi - lo > 1e-6)) return 1;
     return d > 0 ? 1 - d * (x - lo) / (hi - lo) : 1 + d * (hi - x) / (hi - lo);
   }
+  function engines(St, on, mrk) { let n = 0; St.props.forEach((fr, t) => { if (fr.length && on[fr[0]] && pulls(St, t, on, mrk)) n++; }); return n; } // build 203: the engines on the plane that pull: a prop whose joint is on the plane and whose band spar is built (by a read's marks, or else by the built joints)
   function props(St, built, mrk) { const out = []; St.props.forEach((fr, t) => { if ((built || mrk) && !pulls(St, t, built, mrk)) return; for (const j of fr) if (!built || built[j]) out.push(j); }); return out; } // the joints where a prop pulls: every prop's (no built and no marks), or those of the props that pull on a plane (built: its joints; mrk: a record's marks)
-  return { start: start, whole: whole, image: image, ranks: ranks, rings: rings, props: props, pulls: pulls, share: share, zones: zones, PACE: PACE, X0: X0, Q_NONE: Q_NONE };
+  return { start: start, whole: whole, image: image, ranks: ranks, rings: rings, props: props, pulls: pulls, engines: engines, share: share, zones: zones, PACE: PACE, X0: X0, Q_NONE: Q_NONE };
 })();

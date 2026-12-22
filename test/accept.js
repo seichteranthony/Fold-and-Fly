@@ -6,6 +6,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.accept = (function () {
   'use strict';
+  function vis(t0) { const G = FBF.main.internals.G, L = G.hidLog || [], now = performance.now(); let h = 0; for (let i = 0; i < L.length; i++) { const e = L[i][1] < 0 ? now : L[i][1]; if (e > t0) h += e - Math.max(L[i][0], t0); } return now - t0 - h; } // build 203: the ms since t0 that the page showed: a check's limit counts no time that the phone hid the page (build 202's phone run hid it 40 minutes, and a 60 s limit stopped the levels' check before its step)
   const F = FBF, L = FBF.LAYOUT;
   const EXPECT = { ringHz: 27.78, ringZeta: 0.362, spinKept: 0.9990, flown: { pull: 6, from: 120, to: 360, at: [360, 720] } }; // build 179: the matchstick plane's, whole, on the CPU step (tools/expect_study.js): its wing's first bend (ringSet) rings at 27.78 Hz with 0.362 of critical, too damped to time well (some three peaks), so the report shows it beside the GPU's and the test holds it to nothing; its spin keeps 99.896%. The flown glide's pull, as before (its roll and heading were the big daddy's CPU flight's, builds 132 to 178)
   // the CPU step's numbers for these runs. Builds 130 to 178 held the big daddy's (its tail plane's swing at 2.487 Hz with 0.070 of critical, its spin 99.90%, and its flown glide's roll and heading)
@@ -1022,9 +1023,9 @@ FBF.accept = (function () {
     const near = (s) => { for (let k = s; k > s - 200; k--) if (sums.has(k)) return sums.get(k); return null; }; // the newest answered slot at or before step s
     try {
       G.run = true; await sleep(300); from = G.C.k; const w0 = performance.now(), need = VL.slots + (VL.rest + VL.go) * R; let limit = Math.max(VL.limit * 1000, 3 * need * stepMs);
-      const wait = async (done) => { while (!done() && performance.now() - w0 < limit) { await sleep(50); if (slots >= 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / slots); } }; // the limit follows the step time it measures
+      const wait = async (done) => { while (!done() && vis(w0) < limit) { await sleep(50); if (slots >= 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / slots); } }; // the limit follows the step time it measures
       F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); // the cruise's touch
-      while (G.K[0] !== 1 && performance.now() - w0 < 20000) await sleep(5);
+      while (G.K[0] !== 1 && vis(w0) < 20000) await sleep(5);
       if (G.K[0] === 1) F.inputs.insert(G.I, G.K[3] + 1, 10, 1, 1, 0); // the engine's off switch (kind 10, x 1), at the cruise's next step: a glide down
       await wait(() => F.keeper.resting(G.K, Wn) || (G.K[0] === 1 && G.C.k - G.K[3] > VL.slots));
       const rested = F.keeper.resting(G.K, Wn), sr = G.C.k, goes = rested && G.K[0] === 1 && G.K[35] === 1, restT = (sr - G.K[3]) / R; // sr: the newest step that the logic recorded at the rest
@@ -1045,7 +1046,7 @@ FBF.accept = (function () {
       for (let i = 0; i < n; i++) { if (G.Sx && G.Sx.gone && G.Sx.gone[i]) continue; const x = place(st, i, 0), y = place(st, i, 1), z = place(st, i, 2); if (!(isFinite(x) && isFinite(y) && isFinite(z))) { bad++; continue; } const gz = F.world.stepZ(Wn, x, y); if (gz === -Infinity) { off++; continue; } deep = Math.max(deep, gz - z); }
       let moves = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 11) moves++;
       const mode1 = Wn.mesh.mode === 1; // build 202: the mesh before the restart (build 201's run read it after the restart had moved it home, and the line failed)
-      if (rested) { const sh = G.C.k + 1; F.inputs.insert(G.I, sh, 4, 0, 0, 0); G.run = true; const t1 = performance.now(); while (G.K[0] !== 0 && performance.now() - t1 < 20000) await sleep(20); if (G.K[0] === 0) homeIn = 0; G.run = false; await M.idle(); } // the restart: Home's input (kind 4), as the button sends it
+      if (rested) { const sh = G.C.k + 1; F.inputs.insert(G.I, sh, 4, 0, 0, 0); G.run = true; const t1 = performance.now(); while (G.K[0] !== 0 && vis(t1) < 20000) await sleep(20); if (G.K[0] === 0) homeIn = 0; G.run = false; await M.idle(); } // the restart: Home's input (kind 4), as the button sends it
       const windOk = Math.abs(windRate - windDue) < 0.003, ok = rested && goes && firstTouch > 0 && moves > 0 && bad === 0 && mode1 && deep < 0.02 && windOk && rolled >= 1 && homeIn === 0;
       const pc = (v) => (100 * v).toFixed(1) + '%';
       const line = 'the valley (builds 199 and 201): the game\'s start plane from ' + H + ' m over the valley\'s floor at its start, down the valley with its engine off and no catch, in the game\'s own loop on the screen, the ground mesh following it: ' + (rested ? 'it came to rest ' + restT.toFixed(1) + ' s after its start' : 'it did NOT come to rest') + ' (' + slots + ' slots in ' + wall.toFixed(1) + ' s of real time, ' + subs + ' of them substeps; its first contact ' + (firstTouch > 0 ? (firstTouch - from) + ' slots after the start' : 'none') + '), and its flight ' + (goes ? 'went on' : 'did NOT go on') + ' (the engine acts at rest), breaks ' + br.join(', ') + ' (glued ends, of them in pull, sticks snapped, paper edges)' +
@@ -1069,10 +1070,10 @@ FBF.accept = (function () {
     try {
       G.run = true; await sleep(300); const w0 = performance.now(), limit = Math.max(90000, 3 * W.end * stepMs);
       F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); // the cruise's touch
-      while (G.K[0] !== 1 && performance.now() - w0 < 20000) await sleep(5);
+      while (G.K[0] !== 1 && vis(w0) < 20000) await sleep(5);
       if (G.K[0] !== 1) return { ok: false, line: 'the super wind: the cruise did not start' };
       const s0 = G.K[3], sp = s0 + W.press, sa = s0 + W.again, se = s0 + W.end; F.inputs.insert(G.I, sp, 12, 0, 0, 0); F.inputs.insert(G.I, sa, 12, 0, 0, 0);
-      while (G.C.k < se && performance.now() - w0 < limit) await sleep(50);
+      while (G.C.k < se && vis(w0) < limit) await sleep(50);
       G.run = false; await M.idle();
       const at = (s) => rec.get(s), ch = (s) => at(s) ? F.motor.charge(mo, at(s)[0]) : NaN;
       if (!at(se) || !at(sp) || !at(sp - 1) || !at(sa)) return { ok: false, line: 'the super wind: the flight did not reach step ' + (se - s0) + ' after the cruise\'s start in ' + ((performance.now() - w0) / 1000).toFixed(0) + ' s' };
@@ -1100,18 +1101,26 @@ FBF.accept = (function () {
       G.run = true; const w0 = performance.now(), need = (START.rest + START.go) * R + 60; let limit = Math.max(60000, 3 * need * stepMs);
       for (let t = 0; t < 40 && G.Wn.mesh.mode !== 1; t++) await sleep(50); // the mesh waits under the start at home (proc/main.js's patchFollow)
       from = G.C.k; F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); // the start's touch
-      while (G.K[0] !== 1 && performance.now() - w0 < 20000) await sleep(5);
+      while (G.K[0] !== 1 && vis(w0) < 20000) await sleep(5);
       if (G.K[0] !== 1) return { ok: false, line: 'the start: the cruise did not start' };
       const s0 = G.K[3], sThr = s0 + Math.round(START.rest * R), sEnd = sThr + Math.round(START.go * R); F.inputs.insert(G.I, sThr, 10, 0, 1, 0); // the lever full, 1 s after the start
-      while (G.C.k < sEnd && performance.now() - w0 < limit) { await sleep(50); const k = G.C.k - s0; if (k > 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / k); }
-      G.run = false; await M.idle();
+      while (G.C.k < sEnd && vis(w0) < limit) { await sleep(50); const k = G.C.k - s0; if (k > 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / k); }
       const near = (s) => { for (let k = s; k > s - 200; k--) if (sums.has(k)) return sums.get(k); return null; }, p0 = near(sThr), pe = near(sEnd), road = gs.at;
+      // build 203: then a band pickup, as a tap takes one: the nearest that the flight has not taken, within 60 m of the plane as the newest summary has it, sent as the page sends a tap's take
+      const V = Wn.Wd.valley, pk = Wn.pk, PI = F.pickups.PICK, pt = new Float64Array(3), pn = near(G.C.k), cr = pn ? F.pickups.cells(V, pn[0], pn[1], PI.reach, new Int32Array(2)) : [0, -1]; let cell = -1, dTake = PI.reach;
+      for (let c = cr[0]; c <= cr[1]; c++) { if (F.pickups.taken(pk, c) || !F.pickups.at(V, c, pt)) continue; const d = Math.hypot(pt[0] - pn[0], pt[1] - pn[1], pt[2] - pn[2]); if (d < dTake) { dTake = d; cell = c; } }
+      const tk = new Map(); G.onStep = (s) => { tk.set(s, [F.motor.charge(G.Wn.grow.motor, G.K[30]), pk.bands, cell >= 0 && F.pickups.taken(pk, cell), pk.eng]); };
+      let sTake = -1; if (cell >= 0) { const w2 = performance.now(); while (tk.size < 3 && vis(w2) < 20000) await sleep(20); F.inputs.push(G.I, 13, cell, 0, 0, performance.now()); const w1 = performance.now(); while (vis(w1) < 20000) { await sleep(20); for (const [s, r] of tk) if (r[2] && (sTake < 0 || s < sTake)) sTake = s; if (sTake >= 0 && G.C.k >= sTake + 3) break; } } // (the steps before the take first: its check reads the step before it)
+      G.run = false; await M.idle(); G.onStep = null;
+      const kz = cell >= 0 ? F.pickups.size(V, cell) : 0, ra = tk.get(sTake - 2), rb = tk.get(sTake - 1), rt = tk.get(sTake), due = rb ? F.pickups.gain(rb[0], rb[1], kz) + (ra ? rb[0] - ra[0] : 0) : NaN; // due: the pickup's gain on the step before, less that step's spend
+      const took = sTake > 0 && !!rb && !!rt && rt[1] === rb[1] + kz && Math.abs(rt[0] - due) < 0.003;
+      const takeLine = ' | then a band pickup, as a tap takes one (the nearest within ' + PI.reach + ' m: ' + (cell >= 0 ? kz + (kz === 1 ? ' band, ' : ' bands, ') + dTake.toFixed(1) + ' m away' : 'NONE') + '): ' + (sTake > 0 && rb && rt ? 'the pool went from ' + rb[1] + ' to ' + rt[1] + ' bands on ' + rt[3] + (rt[3] === 1 ? ' engine' : ' engines') + ', its charge from ' + (100 * rb[0]).toFixed(2) + '% to ' + (100 * rt[0]).toFixed(2) + '% (' + (100 * due).toFixed(2) + '% due: the bands wound, and 10% of the capacity more, up to full, less the step\'s spend)' : 'NOT taken');
       if (!p0 || !pe) return { ok: false, line: 'the start: the flight did not reach step ' + (sEnd - s0) + ' after the start in ' + ((performance.now() - w0) / 1000).toFixed(0) + ' s' };
       let rolled = 0, vTop = 0, air = 0, liftS = -1, vLift = 0; for (let s = sThr + 1; s <= sEnd; s++) { const q = sums.get(s); if (!q) continue; rolled = Math.max(rolled, Math.hypot(q[0] - p0[0], q[1] - p0[1])); const v = Math.hypot(q[3], q[4], q[5]); vTop = Math.max(vTop, v); air = q[6] ? 0 : air + 1; if (air === 30 && liftS < 0) { liftS = s - 29; const ql = sums.get(liftS); vLift = ql ? Math.hypot(ql[3], ql[4], ql[5]) : v; } }
       const rest0 = p0[2] - road.z, clear = pe[2] - F.world.heightAt(Wn, pe[0], pe[1]), br = [pe[7], pe[8], pe[9], pe[10]], caps = Wn.Wd.caps.length - Wn.Wd.nFork, still = Math.hypot(p0[3], p0[4], p0[5]);
       const tr = Wn.Wd.caps[Wn.Wd.nFork], dTree = tr ? Math.hypot(p0[0] - tr.a[0], p0[1] - tr.a[1]) : NaN;
-      const ok = caps === 3 && still < 0.05 && rest0 > 0 && rest0 < 0.4 && rolled >= 1 && liftS > 0 && br[0] + br[2] === 0 && dTree < START.R;
-      const line = 'the start (build 202): the game\'s start plane at rest on the road under the start\'s tree (its trunk and limb, ' + caps + ' capsules in the step after the fork\'s ' + Wn.Wd.nFork + '; the plane ' + dTree.toFixed(2) + ' m from the trunk\'s foot), in the game\'s own loop on the screen: after 1 s at standby its middle ' + rest0.toFixed(3) + ' m over the road, at ' + still.toFixed(3) + ' m/s | then the lever full: it rolled ' + rolled.toFixed(2) + ' m down the road, at up to ' + vTop.toFixed(2) + ' m/s, and ' + (liftS > 0 ? 'left the ground ' + ((liftS - sThr) / R).toFixed(2) + ' s after the throttle at ' + vLift.toFixed(2) + ' m/s' : 'did NOT leave the ground') + ' in ' + START.go + ' s; its middle ' + clear.toFixed(2) + ' m over the ground at the end | breaks ' + br.join(', ') + ' (glued ends, of them in pull, sticks snapped, paper edges)' + (ok ? ' (right)' : ' (WRONG)');
+      const ok = caps === 3 && still < 0.05 && rest0 > 0 && rest0 < 0.4 && rolled >= 1 && liftS > 0 && br[0] + br[2] === 0 && dTree < START.R && took;
+      const line = 'the start (builds 202 and 203): the game\'s start plane at rest on the road under the start\'s tree (its trunk and limb, ' + caps + ' capsules in the step after the fork\'s ' + Wn.Wd.nFork + '; the plane ' + dTree.toFixed(2) + ' m from the trunk\'s foot), in the game\'s own loop on the screen: after 1 s at standby its middle ' + rest0.toFixed(3) + ' m over the road, at ' + still.toFixed(3) + ' m/s | then the lever full: it rolled ' + rolled.toFixed(2) + ' m down the road, at up to ' + vTop.toFixed(2) + ' m/s, and ' + (liftS > 0 ? 'left the ground ' + ((liftS - sThr) / R).toFixed(2) + ' s after the throttle at ' + vLift.toFixed(2) + ' m/s' : 'did NOT leave the ground') + ' in ' + START.go + ' s; its middle ' + clear.toFixed(2) + ' m over the ground at the end | breaks ' + br.join(', ') + ' (glued ends, of them in pull, sticks snapped, paper edges)' + takeLine + (ok ? ' (right)' : ' (WRONG)');
       det.push(line); return { ok: ok, line: line };
     } finally { G.onAnswer = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
   }
@@ -1602,11 +1611,11 @@ FBF.accept = (function () {
       F.perf.record(G.P, 40000); // the frames of the throw: their intervals and their slots
       F.inputs.push(G.I, 2, 0, 0, 0, performance.now());
       if (i === 4) { // the pull, into the input log at its own steps, as a finger's control (kind 3): the wing's left edge down, then its release. The keeper mirrors the right edge and moves the flaps at its rate
-        while (G.K[0] !== 1 && performance.now() - w0 < 10000) await sleep(5);
+        while (G.K[0] !== 1 && vis(w0) < 10000) await sleep(5);
         if (G.K[0] === 1) { F.inputs.insert(G.I, G.K[3] + FLY.from, 3, 0, FLY.pull * D2R, 1); F.inputs.insert(G.I, G.K[3] + FLY.to, 3, 0, 0, 0); }
       }
       let minScale = Infinity, guess0 = null; if (G.Sm) G.Sm.last = null; // build 181: the hit's slow motion (the throw's own step resets it: main.js's fill)
-      while (G.K[0] !== 2 && performance.now() - w0 < limit) { if (i === 4) { fly.up = Math.max(fly.up, G.K[11]); fly.dn = Math.min(fly.dn, G.K[12]); } if (G.fn[F.FN.scale] > 0) minScale = Math.min(minScale, G.fn[F.FN.scale]); if (G.Sm && G.Sm.last && !guess0) guess0 = G.Sm.last; await sleep(50); }
+      while (G.K[0] !== 2 && vis(w0) < limit) { if (i === 4) { fly.up = Math.max(fly.up, G.K[11]); fly.dn = Math.min(fly.dn, G.K[12]); } if (G.fn[F.FN.scale] > 0) minScale = Math.min(minScale, G.fn[F.FN.scale]); if (G.Sm && G.Sm.last && !guess0) guess0 = G.Sm.last; await sleep(50); }
       const slowLine = slowOf(guess0, minScale, G.C);
       const stopped = G.K[0] === 2, k1 = G.C.k, rate = (G.C.target - c0.target) / Math.max(1e-9, G.C.ideal - c0.ideal), wall = (performance.now() - w0) / 1000, rec = G.P.rec, sx = await standsCheck(G, M); out.stands = (out.stands === undefined || out.stands) && sx.ok; // build 142: the plane as it stands, once it is held // the slots from the keeper's own steps: the throw's (K[3]) to the stop's (K[4]), fixed by the summaries' gate (k1 - k0 counts until this loop saw it)
       G.P.rec = null; let ivMax = 0, kMax = 0;
@@ -1629,7 +1638,7 @@ FBF.accept = (function () {
       out.push('throw ' + (i + 1) + ', ' + names[i] + ' at ' + Wn.Wd.speeds[i] + ' m/s: ' + (stopped ? (G.K[10] ? 'caught before the ground after ' : 'stopped after ') + (G.K[4] - G.K[3]) : 'NOT STOPPED in ' + (limit / 1000) + ' s, after ' + (k1 - k0)) + ' slots (' + subs + ' shorter than h: substeps and the slow motion\'s), the first contact ' + (firstTouch > 0 ? (firstTouch - G.K[3]) + ' slots after the throw' : 'none') + ' | ' + F.keeper.breaks(G.K[6], G.K[7], G.K[8], G.K[9]) + ' | ' + pl.line + ' | ' + (await crumple(G, M)) + ' | ' + sx.line + ' | ' + pace); }
       if (!stopped) G.K[0] = 2; // a throw that did not stop: the keeper's phase set to stopped, so the touch below brings the plane home and the next throw starts from there
       F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); // home
-      const w1 = performance.now(); while (G.K[0] !== 0 && performance.now() - w1 < 10000) await sleep(50);
+      const w1 = performance.now(); while (G.K[0] !== 0 && vis(w1) < 10000) await sleep(50);
     }
     } finally { if (Wn.glide) Wn.glide.c[2] = cruiseZ; } // the game's cruise takes its own height again, also after an error in a throw
     G.run = false; await M.idle(); G.onAnswer = null; G.I.live = false;
@@ -1649,7 +1658,7 @@ FBF.accept = (function () {
     G.onSnap = (S) => { if (S.head[2] === S1 && !snapS1) snapS1 = S.buf.slice(0); };
     G.snapAt = S1; G.stopAt = S2; let log0 = G.J.logN; const la0 = G.La.logN, w0 = performance.now(); // la0: the lattice's log (build 145). Build 155: counts of the entries ever, since a log keeps its newest 64 (the phone's second run at build 154 found no entry past the length that the test took)
     G.run = true;
-    while (G.C.k < S2 && performance.now() - w0 < limit) await sleep(50);
+    while (G.C.k < S2 && vis(w0) < limit) await sleep(50);
     G.run = false; await M.idle();
     const runMs = performance.now() - w0, X = await M.readState(), acts = F.lvjob.since(G.J, log0).filter((e) => !e.design), a = acts[0] || null, Lv = G.E.Lv, key = (l) => l.map((e) => e.read + '>' + e.at).join(' ');
     const took = !!a && acts.every((e, i) => e.at === e.read + D || (i > 0 && e.at === acts[i - 1].at + D)) && a.read > CUT && a.read < S1 && Lv === G.J.act.val.Lv && G.J.act.src !== null && Lv.Ls[Lv.Ls.length - 1].A.nr === G.J.act.src.count; // each read's levels act D steps on; the engine holds the newest, a top for each piece
@@ -1684,11 +1693,11 @@ FBF.accept = (function () {
     G.onAnswer = (s) => { if (s > S1 && s <= CAP) { const o = F.ring.at(G.ring, s); into.set(G.ring.f.subarray(o, o + L.sum), (s - S1 - 1) * L.sum); } };
     G.onSnap = (S) => { if (S.head[2] === S1 && !snapS1) snapS1 = S.buf.slice(0); };
     const w0 = performance.now(); G.stopAt = PEEL; G.run = true;
-    while (G.C.k < PEEL && performance.now() - w0 < limit) await sleep(20);
+    while (G.C.k < PEEL && vis(w0) < limit) await sleep(20);
     G.run = false; await M.idle();
     for (const s of picks) dev.queue.writeBuffer(G.E.buf.mrk, (nS + s) * 4, new Uint32Array([15])); // by hand, between two steps: every edge of these squares peeled
     G.snapAt = S1; G.stopAt = CAP; G.run = true;
-    while (G.C.k < G.stopAt && performance.now() - w0 < limit) {
+    while (G.C.k < G.stopAt && vis(w0) < limit) {
       await sleep(50);
       if (G.stopAt === CAP) { let c = 0, last = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 6) { c++; last = G.I.step[i]; } if (c >= N) G.stopAt = Math.min(CAP, Math.max(G.C.k, last) + 24); } // every square's leave is in the log: 24 steps more, so that the step acts and a drawn frame answers
     }
@@ -1726,7 +1735,7 @@ FBF.accept = (function () {
     G.onAnswer = (s) => { if (into === A1 && s <= TOP) tm[s] = performance.now(); if (s > S1 && s <= TOP) { const q = F.ring.at(G.ring, s); into.set(G.ring.f.subarray(q, q + L.sum), (s - S1 - 1) * L.sum); } };
     G.onSnap = (S) => { if (S.head[2] === S1 && !snapS1) snapS1 = S.buf.slice(0); };
     const w0 = performance.now(), la0 = G.La.logN; G.stopAt = STOP; G.run = true;
-    while (G.C.k < STOP && performance.now() - w0 < limit) await sleep(20);
+    while (G.C.k < STOP && vis(w0) < limit) await sleep(20);
     G.run = false; await M.idle();
     const Sx = G.Sx, cnt = new Map(); for (let i = 0; i < n; i++) if (!Sx.on[i]) cnt.set(Sx.lab[i], (cnt.get(Sx.lab[i]) || 0) + 1);
     let r = -1, big = 0; for (const [l, c] of cnt) if (c > big) { big = c; r = l; } // the part: the piece with the most joints that is not the plane, by the CPU's read
@@ -1755,7 +1764,7 @@ FBF.accept = (function () {
     const sent = [], seenAt = new Map(); let S2 = CAP, act = null; // the leaves in the log, each part's last shown step as its answer said, and the lattice's act after the part's leave
     const leaves = () => { sent.length = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 6) sent.push({ step: G.I.step[i], num: G.I.v[i * 4 + 1] }); };
     G.snapAt = S1; G.stopAt = CAP; G.run = true;
-    while (G.C.k < G.stopAt && performance.now() - w0 < limit) {
+    while (G.C.k < G.stopAt && vis(w0) < limit) {
       await sleep(40); leaves();
       if (G.V.parts > seenAt.size && G.V.part >= 0 && !seenAt.has(G.V.part)) seenAt.set(G.V.part, G.V.seen); // the answer that sent the newest part's leave
       const mine = sent.find((e) => e.num === r);
@@ -1785,7 +1794,7 @@ FBF.accept = (function () {
     { const pulsesNow = () => { pulses.length = 0; built.length = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 7) { pulses.push(G.I.step[i]); built.push(G.I.v[i * 4 + 1]); } }, CAP3 = Math.min(TOP, S2 + GROW);
       G.Sp.hold = 0; G.stopAt = CAP3; G.run = true;
       const backAt = () => { for (let i = 0; i < built.length; i++) { const q = built[i]; if (q < nS && (pcs[Gq + St.lnk[q * 4]] !== 0 || pcs[Gq + St.lnk[q * 4 + 1]] !== 0)) return pulses[i]; } return -1; }; // build 180: the step of the first part that brings a joint that was gone at S2
-      while (G.C.k < G.stopAt && performance.now() - w0 < limit) { await sleep(40); pulsesNow(); const b = backAt(); if (pulses.length >= NP && b >= 0 && G.stopAt === CAP3) G.stopAt = Math.min(CAP3, Math.max(G.C.k, pulses[NP - 1], b) + 24); } // 24 steps after part NP and after the first part that brings a lost joint back (build 180: the spider mends the cracked sticks first, so on the matchstick plane her first 6 parts brought none)
+      while (G.C.k < G.stopAt && vis(w0) < limit) { await sleep(40); pulsesNow(); const b = backAt(); if (pulses.length >= NP && b >= 0 && G.stopAt === CAP3) G.stopAt = Math.min(CAP3, Math.max(G.C.k, pulses[NP - 1], b) + 24); } // 24 steps after part NP and after the first part that brings a lost joint back (build 180: the spider mends the cracked sticks first, so on the matchstick plane her first 6 parts brought none)
       G.run = false; await M.idle(); pulsesNow(); S3 = G.C.k; }
     const X3 = await M.readState(), pcs3 = new Uint32Array(X3.slice(0), F.engine.stateAt(G.E, 'pcs'), G.E.pcsBytes / 4), mrk3 = new Uint32Array(X3.slice(0), F.engine.stateAt(G.E, 'mrk'), G.E.m); let gone3 = 0, miss3 = 0, hid3 = 0, held3 = 0, cr3 = 0;
     for (let i = 0; i < n; i++) if (pcs3[Gq + i]) gone3++;

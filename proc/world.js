@@ -173,7 +173,7 @@ FBF.world = (function () {
   function numbers(St) { // the world's numbers for the step (the particle engine and test/cpu_step.js): the capsules and the ground, wood on bark as stiff as a stick along its length (E a^2 / L), the ground
     // softer by the square of the contact times, the friction, the contact rules (FBF.SOLVE.touch), the stop speed, and the finest slot of an impact (h / 2^fine)
     const Wd = make(St), C = FBF.PHYS.build, P = FBF.PHYS, T = FBF.SOLVE.touch, kw = C.wood * C.stick.width * C.stick.width / C.stick.length; Wd.nFork = Wd.caps.length; valleyOf(Wd); // build 202: and the start's tree (valleyOf puts it in)
-    return { caps: Wd.caps, ground: Wd.ground, mesh: Wd.mesh, wheel: C.gear.radius, kw: kw, kgd: kw * (C.contactTime / C.groundTime) * (C.contactTime / C.groundTime), mu: P.course.friction, roll: P.course.wheel, g: P.g, margin: T.margin, K: T.planes, slide: T.slide, cap: T.cap, stop: P.course.stopSpeed, fine: T.fine, Wd: Wd }; // build 198: the mesh, and a wheel's radius (its rim touches)
+    return { caps: Wd.caps, ground: Wd.ground, mesh: Wd.mesh, wheel: C.gear.radius, kw: kw, kgd: kw * (C.contactTime / C.groundTime) * (C.contactTime / C.groundTime), mu: P.course.friction, roll: P.course.wheel, g: P.g, margin: T.margin, K: T.planes, slide: T.slide, cap: T.cap, stop: P.course.stopSpeed, fine: T.fine, Wd: Wd, pk: FBF.pickups ? FBF.pickups.make() : null }; // build 203: pk, a flight's band pickups (proc/pickups.js) // build 198: the mesh, and a wheel's radius (its rim touches)
   }
   const GP = new Float64Array(4);
   function gap(Wd, x, y, z) { // build 181: from the point (x, y, z) to the scene's nearest surface (m): the ground (build 198: its mesh), or a capsule's wood

@@ -63,6 +63,17 @@ FBF.keeper = (function () {
     if (K[39] === 1) { const cw = FBF.motor.charge(M, K[30]) + SW.rate * h; if (cw >= P_.hamster.over) { K[30] = Math.max(K[30], M.over); K[39] = 0; } else K[30] = FBF.motor.turnsAt(M, cw); } // the super wind's share of this step, up to the band's top
     K[32] = EO.T; K[33] = EO.n;
   }
+  function motorOf(Wn) { const pk = Wn.pk, a = Wn.grow.margs; return FBF.motor.make({ bands: pk.bands / Math.max(1, pk.eng), winds: a.winds, blades: a.blades, m: a.m, V: a.V, ld: a.ld, props: a.props }); } // build 203: each engine's motor, on its share of the pool
+  function pool(K, Wn, c) { // build 203 (Tony, 2026-12-18, 19:56: "Bands are distributed evenly between engines alternating sides and recalculated on new engine or engine lost or bands gained.
+    // losing the charge energy of the lost engine. Band pickups arrive with full energy and 10% of total capacity per pickup"): the plane's bands are a pool, split evenly between the engines
+    // that pull. All engines take one lever, so they hold one charge (K[30]: each engine's turns; the odd band's side waits for the engine step's band for each engine). A new engine splits the
+    // pool again, and the charge stays; a lost engine takes its share of the charge with it, and its bands stay in the pool; a band pickup's bands join wound, with 10% of the pool's capacity
+    // more, up to full (proc/pickups.js's gain). The motor follows the share of each engine (a band's energy grows with its count, so the charge is the pool's too)
+    const pk = Wn.pk, G = Wn.grow; if (!G || !G.margs) return; let share = -1;
+    if (c[34] > 0 && c[34] - 1 !== pk.eng) { const n = c[34] - 1; share = FBF.motor.charge(G.motor, K[30]); if (n < pk.eng) share *= n / pk.eng; pk.eng = n; }
+    for (let i = 0; i < c[29]; i++) { const cell = c[30 + i]; if (!FBF.pickups.take(pk, cell)) continue; if (share < 0) share = FBF.motor.charge(G.motor, K[30]); const k = FBF.pickups.size(Wn.Wd.valley, cell); share = FBF.pickups.gain(share, pk.bands, k); pk.bands += k; }
+    if (share >= 0) { G.motor = motorOf(Wn); K[30] = FBF.motor.turnsAt(G.motor, share); }
+  }
   function home(K, P, Wn) { P[8] = 0; P[9] = 0; P[10] = 0; P[11] = 3; K[0] = 0; K[1] = Wn.glide ? Math.min(3, K[1] + 1) : (K[1] + 1) % 3; K.fill(0, 11, 40); } // the way home, and the next flight
   function step(K, s, P, ring, touches, Wn, ctl) { // the logic for step s (s >= 1): the step's pull (P[4..6]), its input (P[8..11]: a throw or the way home) from the touches at s, and its flaps from the controls at s (ctl)
     const q = Math.max(0, s - T.lag), f = ring.f, gv = Wn && K[1] === 3 ? (Wn.grow ? Wn.grow.glide : Wn.glide) : null, rests = !!(gv && gv.valley); // build 200: a cruise in the valley rests
@@ -78,6 +89,7 @@ FBF.keeper = (function () {
         else if (K[1] === 4) { const g = Wn.splat; P[8] = g.v[0]; P[9] = g.v[1]; P[10] = g.v[2]; P[11] = 4; P[20] = g.q[0]; P[21] = g.q[1]; P[22] = g.q[2]; P[23] = g.q[3]; P[24] = g.c[0]; P[25] = g.c[1]; P[26] = g.c[2]; } // build 179: the accept test's splat, a set at its pose and velocity (Wn.splat)
         else { const v = FBF.world.throwVelocity(Wn.Wd, Wn.Wd.speeds[K[1]]); P[8] = v[0]; P[9] = v[1]; P[10] = v[2]; P[11] = 2; }
         K[0] = 1; K[3] = s; K[2] = 0; K[5] = s; K[10] = 0; K.fill(0, 11, 40); // a throw and a glide start with flat strips
+        if (K[1] === 3 && Wn.pk) { FBF.pickups.clear(Wn.pk); if (Wn.grow && Wn.grow.margs) { Wn.pk.bands = Math.max(Wn.pk.bands, Wn.grow.bands0); Wn.pk.eng = Wn.grow.eng0; Wn.grow.motor = motorOf(Wn); } } // build 203: a cruise starts with every band pickup in its place, and with its pool on the start plane's engines: the bands that the last cruise ended with (Home keeps them, as it keeps the plane's last size), at least the start plane's
         if (K[1] === 3 && Wn.grow && Wn.grow.motor) { const rd = !!Wn.grow.glide.road; K[28] = rd ? 0 : Wn.grow.lever0; K[31] = K[28]; K[30] = Wn.grow.motor.full; K[34] = rd ? 0 : Wn.grow.glide.trim.V; } // build 164: a cruise starts with a full band, and with the lever at which the prop holds the whole plane level. Build 202: a start on the road (at rest) starts at standby, and the player's throttle takes it off
         if (K[1] === 3 && Wn.grow && Wn.grow.trim) { for (let i = 0; i < 4; i++) K[20 + i] = Wn.grow.trim[i]; K[36] = Wn.grow.bank || 0; K[37] = Wn.grow.dif || 0; } // build 161: a cruise starts with home's plane's trim, and the strips move there at their rate
       }
@@ -94,6 +106,7 @@ FBF.keeper = (function () {
     if (K[35] === 1) { // the plane's speed along its nose, from the newest summary that this step may read (the band's spend and the prop's pull hang on it)
       let ground = false; // build 201: the hamster's wind near the ground (low)
       if (q > K[3] && FBF.ring.has(ring, q)) { const o = FBF.ring.at(ring, q), qx = f[o + 20], qy = f[o + 21], qz = f[o + 22], qw = f[o + 23]; K[34] = f[o + 4] * 2 * (qx * qy - qw * qz) + f[o + 5] * (1 - 2 * (qx * qx + qz * qz)) + f[o + 6] * 2 * (qy * qz + qw * qx); ground = low(Wn, ring, q); }
+      if (ctl && Wn.pk) pool(K, Wn, ctl); // build 203: the pool's changes in this step (its engines, its pickups)
       engine(K, Wn.grow.motor, ctl || null, ground); P[19] = K[32];
     }
     P[40] = K[35] === 1 ? K[37] : 0; P[41] = 0; P[42] = 0; P[43] = 0; // build 167: the trim's differential of the props' pull, while an engine acts
@@ -104,7 +117,7 @@ FBF.keeper = (function () {
   const NAMES = ['barely', 'solid', 'fast', 'glide', 'splat'];
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many), deg = (d) => (d > 0 ? '+' : '') + d + '\u00b0';
   function breaks(m, pe, pq, pp) { const e = m % 4096, s = Math.floor(m / 4096); return plural(e, 'glued end', 'glued ends') + ' broken (' + pp + ' in pull), ' + plural(s, 'stick', 'sticks') + ' snapped, ' + plural(pe, 'paper edge', 'paper edges') + ' peeled on ' + plural(pq, 'square', 'squares'); } // a summary's breaks (the broken glued ends, plus 4096 for each snapped stick), its peeled paper edges, the squares with one, and the glued ends that let go in pull
-  const shown = new Float64Array(14), cur = new Float64Array(14); let said = '', saidWn = null, saidG = null; // the line as last made, and the numbers it shows (the phase, the throw, the four counts, the catch, a glide's four angles in whole degrees, a cruise's speed and sink in tenths of a m/s): a frame makes the line again only when one changes
+  const shown = new Float64Array(15), cur = new Float64Array(15); let said = '', saidWn = null, saidG = null; // the line as last made, and the numbers it shows (the phase, the throw, the four counts, the catch, a glide's four angles in whole degrees, a cruise's speed and sink in tenths of a m/s): a frame makes the line again only when one changes
   const band = (v, was) => Math.abs(v * 10 - was) < 0.75 ? was : Math.round(v * 10); // tenths, held until the number moves three quarters of a tenth, so a number on a tenth's edge does not flicker
   function low(Wn, ring, q) { // build 201 (Tony, 2026-12-18, 16:03: "While the plane is under 1m the hamster winds at 10/s"): the plane's middle in step q's summary stands within the hamster's
     // groundH (1 m) of the ground under it, build 94's rule (its 0.25 m was "a little too low")
@@ -115,6 +128,7 @@ FBF.keeper = (function () {
   function resting(K, Wn) { // build 200: a cruise in the valley at rest on its ground (slower than the stop speed for the stop time): its flight goes on, and the page offers the restart
     const g = Wn && K[1] === 3 ? (Wn.grow ? Wn.grow.glide : Wn.glide) : null; return K[0] === 1 && !!(g && g.valley) && K[2] >= P_.course.stopTime - 1e-9;
   }
+  function picked(n) { return n > 0 ? ' ' + n + (n === 1 ? ' band pickup' : ' band pickups') + ' so far.' : ''; } // build 203
   function say(K, Wn, ring) { // the status line for the phase
     if (!Wn) return '';
     cur[0] = K[0]; cur[1] = K[1] | 0; cur[2] = 0; cur[3] = 0; cur[4] = 0; cur[5] = 0; cur[6] = K[10];
@@ -122,19 +136,20 @@ FBF.keeper = (function () {
     else if (K[0] === 2) { cur[2] = K[6]; cur[3] = K[7]; cur[4] = K[8]; cur[5] = K[9]; } // stopped: the counts at the stop
     for (let j = 0; j < 4; j++) cur[7 + j] = K[0] === 1 && K[1] === 3 ? Math.round(K[11 + j] / D2R) : 0;
     const mo = Wn.grow ? Wn.grow.motor : null; cur[11] = 0; cur[12] = 0; cur[13] = !resting(K, Wn) ? 0 : !mo ? 2 : winds(K, mo) ? 1 : K[30] >= (K[29] === 1 ? mo.over : mo.full) ? 3 : 2; // build 201: at rest on the valley's ground: 1 the hamster winds, 2 the lever is up, 3 the band at his top
+    cur[14] = Wn.pk && K[0] === 1 && K[1] === 3 ? Wn.pk.n : 0; // build 203: the band pickups that the cruise took
     if (K[0] === 1 && K[1] === 3 && ring.newest >= 0) { const o = FBF.ring.at(ring, ring.newest), f = ring.f; cur[11] = band(Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]), shown[11]); cur[12] = band(-f[o + 6], shown[12]); } // a cruise: the newest summary's speed, and its sink
-    let same = Wn === saidWn && (Wn.grow || null) === saidG; for (let j = 0; j < 14 && same; j++) same = cur[j] === shown[j];
+    let same = Wn === saidWn && (Wn.grow || null) === saidG; for (let j = 0; j < 15 && same; j++) same = cur[j] === shown[j];
     if (same) return said;
     shown.set(cur); saidWn = Wn; saidG = Wn.grow || null;
     const sp = Wn.Wd.speeds, i = K[1] | 0, n = Wn.glide ? 4 : 3, gl = Wn.grow ? Wn.grow.glide : Wn.glide;
-    if (i === 3) said = K[0] === 0 && gl.road ? 'Touch to start: the ' + (Wn.grow ? Wn.grow.name + '\'s ' : '') + 'start plane at rest on the road, under the tree by the house. Push the throttle up to take off down the road. In the air, pull a trailing edge to bend it, or tap the plane twice to cut it there.' + (Wn.grow ? ' The spider builds the rest of the plane.' : '') : K[0] === 0 ? 'Touch to cruise: ' + (Wn.grow ? 'the ' + Wn.grow.name + '\'s start plane, on its ' + (Wn.grow.props === 1 ? 'prop' : Wn.grow.props + ' props') + ', ' : '') + (gl.valley ? 'from ' + Math.round(FBF.world.VAL.h0 * FBF.world.VAL.scale) + ' m over the valley\'s floor' : 'from ' + Wn.Wd.W.cruise + ' m') + ', at its trim, ' + Math.hypot(gl.v[0], gl.v[1], gl.v[2]).toFixed(1) + ' m/s' + (gl.valley ? ', down the valley.' : ', with no ground in reach.') + ' In the air, pull a trailing edge to bend it, or tap the plane twice to cut it there.' + (Wn.grow ? ' The spider builds the rest of the plane.' : '') :
-      K[0] === 1 && cur[13] ? 'At rest on the ground: ' + (cur[13] === 1 ? 'the hamster winds the band, 10% a second. Push the throttle up to take off' : cur[13] === 3 ? 'the band is wound. Push the throttle up to take off' : 'pull the throttle to standby or off, and the hamster winds the band, 10% a second') + ', or press Restart at the top left. ' + breaks(cur[2], cur[3], cur[4], cur[5]) + ' so far.' :
-      K[0] === 1 ? 'The cruise: ' + (cur[11] / 10).toFixed(1) + ' m/s, sink ' + (cur[12] / 10).toFixed(1) + ' m/s. Pull a trailing edge to bend it. Tap the plane twice to cut it there. Flaps (edge down +): wing ' + deg(cur[7]) + ' and ' + deg(cur[8]) + ', tail ' + deg(cur[9]) + ', fins ' + deg(cur[10]) + '. ' + breaks(cur[2], cur[3], cur[4], cur[5]) + ' so far. The Home button brings it back.' :
+    if (i === 3) said = K[0] === 0 && gl.road ? 'Touch to start: the ' + (Wn.grow ? Wn.grow.name + '\'s ' : '') + 'start plane at rest on the road, under the tree by the house. Push the throttle up to take off down the road. Tap a band pickup within 60 m of the plane, or fly near it and it chases you: its bands join yours wound, and it winds them 10%. In the air, pull a trailing edge to bend it, or tap the plane twice to cut it there.' + (Wn.grow ? ' The spider builds the rest of the plane.' : '') : K[0] === 0 ? 'Touch to cruise: ' + (Wn.grow ? 'the ' + Wn.grow.name + '\'s start plane, on its ' + (Wn.grow.props === 1 ? 'prop' : Wn.grow.props + ' props') + ', ' : '') + (gl.valley ? 'from ' + Math.round(FBF.world.VAL.h0 * FBF.world.VAL.scale) + ' m over the valley\'s floor' : 'from ' + Wn.Wd.W.cruise + ' m') + ', at its trim, ' + Math.hypot(gl.v[0], gl.v[1], gl.v[2]).toFixed(1) + ' m/s' + (gl.valley ? ', down the valley.' : ', with no ground in reach.') + ' In the air, pull a trailing edge to bend it, or tap the plane twice to cut it there.' + (Wn.grow ? ' The spider builds the rest of the plane.' : '') :
+      K[0] === 1 && cur[13] ? 'At rest on the ground: ' + (cur[13] === 1 ? 'the hamster winds the band, 10% a second. Push the throttle up to take off' : cur[13] === 3 ? 'the band is wound. Push the throttle up to take off' : 'pull the throttle to standby or off, and the hamster winds the band, 10% a second') + ', or press Restart at the top left. ' + breaks(cur[2], cur[3], cur[4], cur[5]) + ' so far.' + picked(cur[14]) :
+      K[0] === 1 ? 'The cruise: ' + (cur[11] / 10).toFixed(1) + ' m/s, sink ' + (cur[12] / 10).toFixed(1) + ' m/s. Pull a trailing edge to bend it. Tap the plane twice to cut it there. Flaps (edge down +): wing ' + deg(cur[7]) + ' and ' + deg(cur[8]) + ', tail ' + deg(cur[9]) + ', fins ' + deg(cur[10]) + '. ' + breaks(cur[2], cur[3], cur[4], cur[5]) + ' so far.' + picked(cur[14]) + ' The Home button brings it back.' :
       (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     else if (K[0] === 0) said = 'Touch to throw: ' + NAMES[i] + ', ' + sp[i] + ' m/s (throw ' + (i + 1) + ' of 3' + (n === 4 ? ', then the cruise).' : ', in turn).');
     else if (K[0] === 1) said = 'The ' + NAMES[i] + ' throw, ' + sp[i] + ' m/s: ' + breaks(cur[2], cur[3], cur[4], cur[5]) + ' so far.';
     else said = (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     return said;
   }
-  return { make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, resting: resting, low: low, winds: winds, windsLow: windsLow };
+  return { make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
 })();

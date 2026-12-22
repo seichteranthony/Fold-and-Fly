@@ -5,7 +5,8 @@ On 2026-12-20 Claude moved this record here from `docs/FBF_spec.md` (spec versio
 - This file drops nothing and rewrites nothing. It holds all of spec version 1, in its own order and under its own headings: first its amendment notes, then each section, then its two appendices.
 - Where a file in `docs/record/` already holds a passage word for word, this file names that file and the passage's first words in place of the text. Every such passage stands in `docs/record/FBF_handoff_b156_cut.md`, which is spec version 1 as it stood at build 155. The line numbers are spec version 1's own (`fbf_sources_b202.zip`, `docs/FBF_spec.md`).
 - The new spec (`FBF_spec.md`) restates what still holds, in short. So a passage here may also stand, shorter, in the new spec. Where the two differ, the new spec holds.
-- Section numbers in this file are spec version 1's. The new spec numbers its sections anew.
+- Section numbers in Parts 1 and 2 are spec version 1's. The new spec numbers its sections anew.
+- Part 3 (from build 203 on) is new. Each build adds its record there, and its section numbers are the new spec's.
 
 ## Part 1. The amendment notes of spec version 1
 
@@ -1858,3 +1859,48 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 - the castle
 
 - [Word for word in `docs/record/FBF_handoff_b156_cut.md`: spec v1's line 2673, "the birds of tiers 3 and 4"]
+
+## Part 3. The record of each build from build 203 on
+
+### Build 203: band pickups and the pool of bands (2026-12-18 to 2026-12-22)
+
+**Tony's words**
+
+- 2026-12-18, 19:42, to build 202's question (A: the tunnels next, B: band pickups first): "B."
+- 19:45: "When spinning the props are simplest with a slowly rotating S inscribed in a circle as one smooth brushstroke. When stooped the prop should be swept across brushstrokes per prop pair"
+- 19:56, with build 202's phone log: "Rubber bands is a major ui element. Make a nice wobbly tan circle and put a total number inside /  built engines engines. Show both figures. Html/css. Bands are distributed evenly between engines alternating sides and recalculated on new engine or engine lost or bands gained.  losing the charge energy of the lost engine. Band pickups arrive with full energy and 10% of total capacity per pickup. Pickup sizes may vary up to 10. Stick pickups go up to 50. Paper pickups go up to 75.  Prop pickups go up to 16, one full prop. It looks like I forgot the test. Here."
+- 20:10, with a sheet of 16 brush icons: "2,2 rubber bands 3,1 matchsticks 4,3 paper squares. And let's have a little magnet power on by default, coming near they will chase you accelerating."
+- 2026-12-21, 08:01, in another session: "203 is already pickups. It delivers Tuesday."
+
+**Claude's readings, sent to Tony the same evening, to correct**
+
+- The props' strokes wait for the engine step and the brush. "Stooped" reads as stopped.
+- The bands are one pool. The engines share one lever, so they share one charge. A new engine splits the bands again and leaves the charge as it is. A lost engine takes its share of the charge, and its bands stay in the pool, since the new words lose only the charge. The odd band's side waits for the engine step.
+- The band pickups wear his gold band with their count. The magnet takes the place of the grab in flight.
+- The stick, paper and prop pickups wait for the stock.
+
+**Build 202 on the phone** (his run of 2026-12-19T01:37:53Z, 2712 s)
+
+- FAIL on the levels in the game alone. The phone hid the page 6 times, 2414.9 s in all. That check runs its cruise until step 510 or 60 s, and its clock counted the hidden time, so it stopped at step 397, before its levels act at step 429. No levels acted, and the replay from the snapshot differed from that flight.
+- The start line was right: at rest 2.50 m from the trunk's foot, its middle 0.157 m over the road at 0.000 m/s, then a roll of 19.06 m, off the ground 4.34 s after the throttle at 4.07 m/s, 1.12 m up at the end, no breaks. The valley line passed. The pace ran at 30 frames a second and 62.7% of game time, with the page hidden in it (the warning).
+- The mend: every limit in the accept test counts only the time that the page shows (`vis`, from the page's log of each time hidden).
+
+**What the build holds**
+
+- The band pickups (5.6), the pool and the table of its level flight (9.2), the bands' circle (9.3), snapshot version 34 (16), and the start line's pickup (15.6). No kernel changed.
+
+**Found on the way**
+
+- The first pool started each cruise at 26 bands, while Home brings the plane back to its last size within seconds. On five engines a full pool of 26 bands holds level flight for 2.3 s, so a restart after a crash had no chance. Now Home and Restart keep the bands (Tony, 2026-12-15: "Rubber bands are generally not lost").
+- The accept test's first take came before its step hook held a step to compare with, so the line said "NOT taken". It now waits for three steps first.
+- The circle's first wobble moved its border's shape, and each mark had a CSS shadow: both draw on the page's thread. The wobble is transforms alone now, and the mark's dark edge is in its picture (15.4, the DOM HUD's rules).
+
+**Checks here**: 125 of 125 unit tests. The start line on the software GPU (668 s): the plane held still for 1 s, rolled 19.07 m and left the ground 3.88 s after the throttle at 4.09 m/s, and a pickup of 3 bands took the pool from 26 to 29 bands and its charge from 41.42% to 57.39%, as due. The short test passed in 725 s.
+
+**What the phone decides at build 203**: the start line goes on after its take-off and takes the nearest band pickup within 60 m as a tap does. The pool must gain its bands wound and 10% of its capacity in that step. The magnet and the engines' count send inputs in any cruise, so the pace's replay holds them too.
+
+**Calls that later calls replaced**
+
+- **A band pickup.** 10% of a full band to every prop (Tony, build 38) → 1 to 10 bands that join the pool wound, and 10% of the pool's capacity more, up to full (Tony, 2026-12-18, 19:56).
+- **A lost engine's bands.** Half of them lost (Tony, build 57 and 2026-12-15) → its charge lost, its bands kept in the pool (Tony, 2026-12-18, 19:56, as Claude read it).
+- **A pickup by flight.** A joint of the plane within 0.35 m of it (build 94's grab) → the magnet: one within 3 m chases the plane (Tony, 2026-12-18, 20:10).
