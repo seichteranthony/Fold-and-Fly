@@ -19,7 +19,7 @@ Tony, 2026-12-19: "The spec keeps the current and future dev." So for each syste
 - The documents:
   - This spec wins over every older document.
   - `FBF_history.md` holds spec version 1 whole, in its own order: its amendment notes, each build's record, the phone's runs, and its Appendix A, the calls that later calls replaced. Its Part 3 holds the record of each build from build 203 on. Read it to trace a call, not to plan.
-  - The newest handoff (`FBF_handoff_b207.md` today) holds the code's side of a build: where things are, how to check a build, and the build's known limits. `docs/record/` holds the older handoffs.
+  - The newest handoff (`FBF_handoff_b208.md` today) holds the code's side of a build: where things are, how to check a build, and the build's known limits. `docs/record/` holds the older handoffs.
   - Tony's two side documents stay as he wrote them: the SKY RATS doc (`sky_rats_bird_enemies_combat.md`) for the birds and the crew phase's combat, and his perf spec (`Airship_Perf_Spec_v1_0.md`). Sections 12 and 15 hold the parts still in force, each with its source.
   - The weapons doc (the Doc "Mice vs birds: weapons and progression" in the main channel, 2026-12-19) holds the crew phase's weapons as of that day. Section 13 holds its parts in force, with Tony's calls of 2026-12-21 in place of its slots and mounts.
 - Words that this spec uses in one sense:
@@ -70,11 +70,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 207 against the game
+### 2.1 Build 208 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 207):
+**Built** (the new code, builds 95 to 208):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -82,7 +82,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - Power, in part (9.2): build 94's rubber motor with one lever and one charge for every prop, the plane's bands as a pool that its engines share, pickups of bands, sticks and paper with the magnet, the super wind, and the hamster's fast wind under 1 m with his gray wheels.
 - Controls, in part (9.3): the strips by touch, the double tap's cut, one throttle, the tap on a pickup, the bands' circle, and the inventory's counters beside it.
 - Trims, in part (9.4): the auto trim, the wing's lean against the bank, the props' differential, and the split of the wing's two halves at the middle of the wing that stands (b205).
-- The cameras (9.5): the following cam, the crash camera, and the bird camera's window, which orbits the plane while no bird exists.
+- The cameras (9.5): the following cam, the crash camera, and the bird camera's window, which orbits the plane while no bird exists. The GPU holds the view on the plane that the frame draws (b208).
 - The ground (9.6): the gear, wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and the Restart button.
 - The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. Its picture is Claude's stand-in: tiles colored by kind, and a fog.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
@@ -111,21 +111,33 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 
 Tony's order after build 200 (2026-12-18, 15:56): "A(with reset) CB". Build 201 was A with the restart. Build 202 was C without its tunnels. Build 203 was B, the band pickups. Build 204 is his answer on the growth (2026-12-22, 08:22 and 08:31): the inventory, the stronger bands, and each engine put up whole. Build 205 is his answer on the two-prop plane's shape (11:40): the plane's forms. After he flew it (16:07: "You about nailed pace and band power. Good job."), build 206 is the part limits' setting (16:10), and build 207 the repairs with what is on board (16:07).
 
-1. **A damaged plane that lies on the ground** [found with build 207, Claude's order]: three faults of the solve break it while the spider repairs it (the history's record of build 207), and a wheel that she builds under the ground throws it into the air. On the CPU step in the lab the mends hold: the plane stands still while a lost wing's end falls beside it, and a new leg comes up through the ground at 0.1 m/s and lifts the plane level.
-2. **The engine step** [Claude's order, told to Tony on 2026-12-22] (9.2), the two-prop plane's polish in flight. Tony, 2026-12-22, 08:22: "The pulsing growth and flyability management interactions are a bit tricky.  The two prop plane will be a long stage, so it needs polish."
+Build 208 is the view in a crash (18:57), with the solve's mends that build 207 found. The steps 1 to 5 come from his messages of 2026-12-22, 18:57 to 22:26 (the history's record of build 208 has them whole).
+
+1. **The new fuselages and tail** [Tony, 2026-12-22, 21:04 to 22:26]. His words: "Is there a good reason the plane needs this whole split fuselage? Can't the tail pylons come out of the back of the wing? Then we can put wheels on just the fuselages, two split on one fuselage." Then: "the two and four split fuselages are fuselages with wheels. The other parts move the tail up. The actual tail rudder part carry the tail elevators to their current heigth and the gear pins to those tail keels." On Claude's picture of it: "Basically turn the tail upside down. The rear elevator stays tge same size and position. The rudder will need to shore up sticks to brace out the load.", "Yeah the illustration is coresct. I liked the pushed back tail with a little sweep on the wing.", and "The props tucked against the wing was desirable. The prop boom extends through the wing and back to the rudder." So:
+   - **The fuselages**: with two and with four engines two of them in the middle, each with its half of the cabin, its engine at its nose and one wheel. With one, three and five engines one fuselage in the middle, with the whole cabin and the two wheels on it. A fuselage ends at the wing's back edge.
+   - **The engines on the wing** have no fuselage and no wheels. The prop sits close in front of the wing, and its boom is one straight line, from the prop through the wing and back to the rudder. (Near a fuselage's nose a prop close to the wing would hit that nose, so a fuselage's engine stays at its front.) [Claude, told to Tony at 22:28]
+   - **The tail pylon**: behind the wing, every hull has the boom alone, which comes out of the wing's back at the wing's height.
+   - **The tail upside down**: the rudder part hangs from the pylon and also stands above it. It carries the elevators at the height that they have now, at the same size, with sticks that brace the load out to them. Its lower end is a tail keel that holds the pin.
+   - **The look that he liked**: the tail stands back, and the wing's ends sweep back a little. (The wing's inner part has to be straight: each form is the same on both sides, and the middle moves by half a hull's way with each engine.) With short noses the balance moves back, so the tail goes farther back until the margin is right [Claude].
+   - The colors of the picture were the drawing's own. The game's look stays the spec's (5.1).
+2. **The float** (9.6), and **the springy wire legs** (6.1, 9.6).
+3. **A new engine is the player's decision**, and the super build (9.1).
+4. **The coarse correction on the GPU** (6.7), in the scope that Tony agreed to on 2026-12-22, 21:04: fixed blocks, whose stiffness the GPU adds up from the parts that are on, inside the step that it already runs. The CPU's job goes. The joints, sticks, glue, breaks, paper, contacts, air and the time step stay. The proof on the small plane comes first: the same crash must break about the same parts as today. If it does not, Claude stops and shows Tony. First step, already measured: the steps of h / 32 and shorter need no coarse correction.
+5. **Two checks in the lab** [Tony, 21:04]: the auto trim at speed while the body flexes ("I bet the body is flexing"), and the damping in a crash ("In crashes the damping is probably still too high, there is no wiggle and come to rest.").
+6. **The engine step** [Claude's order, told to Tony on 2026-12-22] (9.2), the two-prop plane's polish in flight. Tony, 2026-12-22, 08:22: "The pulsing growth and flyability management interactions are a bit tricky.  The two prop plane will be a long stage, so it needs polish."
    - A band and a lever for each engine. The hamster winds one engine while the others pull, with build 94's auto manager, its rough spots smoothed.
    - The levers' part of the growth. The lab's flights of build 205 show what the manager must do: with the lever at the least pull that holds the plane level, the plane grows from one engine to two in 105 s with its wings within 9 degrees of level and no loss of height. With the lever higher, the trim flies faster to stay level, so the nose goes down first, and a pilot who answers with more lever dives.
    - The cap of the throttle trim (9.4): one engine alone at full pull is past what the fins can hold.
-   - A climb at full lever: today the auto trim turns more pull into more speed, so a plane that left the ground flies on just over the road until the player pulls the tail up. Build 94: full levers give a slight rise, and any lever past the trim's and short of full gives level flight.
+   - The collective throttle [Tony, 2026-12-22, 21:04: "The current visible throttle is the collective throttle. It's center detent, yes. It's meant to hold enough thrust/speed for stable level flight. Higher trends us up. Lower trends us down.  It should work together with the auto trim, not against."]. Its center detent holds level flight, higher climbs and lower sinks. Today the auto trim turns more pull into more speed, so a plane that left the ground flies on just over the road until the player pulls the tail up.
    - The hamster himself (his picture, his weight, his run up the wing, across it and down to the cabin), and the counter-rotating props drawn. The fast charge winds every engine's band at once. The hamster joins as 11.1 says (Tony, 2026-12-21).
    - The props' size, when they are drawn: the hulls stand 0.29 m apart, and the motor's matched two-blade prop is 0.35 m wide, 0.5 m on two engines. More blades make a smaller prop for the same pull.
-3. **The tunnels** (the rest of C, 5.3): where the floor has no room, the road runs in a tunnel beside the stream, in place of build 202's shelf. A plane can fly through a tunnel, so the step needs the inside of a tube as a shape (a capsule that holds the plane inside it), on the GPU and on the CPU step, and the mesh needs a hole or the tube's floor. The road's plan (`lay` in `proc/valley.js`) marks the stretches: where the road's edge stands past the floor's edge (about a quarter of the valley's length today: the canyons and the crevasses).
-4. **The rim wind** (5.2): above the valley's edge, more than 5 m over the ground, the wind blows a plane back to the valley.
-5. **The woods** (5.4), the minimum playable game's last piece, as Tony's painting: far trees as standard sprites, near trees as their own skeletons of 1/3 m lines that the brush paints, and in the flight's path only the limbs that the plane may meet in the next 1 to 2 s go to the GPU, as lines and diameters. The world holds 8 capsules today, so the woods need the scene near the plane in a window that moves with the plane, as the ground mesh does.
-6. **The UI workover** (9.3): the big matchstick (Tony's call 1 A), the margins' two bars, dark mode, and the sun and moon icon with its compass. The big matchstick replaces the autopilot's button, and the globe stays under the icon (Tony, 2026-12-21).
-7. Then [Claude's order]: the prop drawn as a part of its own (9.2), the spider equalizes first after a loss, with a trim that knows her next part (11.2), the birds (12, and the bird camera's window then follows its bird), a rollback (Tony offered it beside the restart, 2026-12-18, 15:56: "I need a way to restart. Or a way to roll back."), and the tuning that waits (9.4).
-8. Later [Claude's order]: one generator with a size (9.1), the frame that grows in flight, the stock across runs, with the blade pickups and the bands that a player owns (4.3, 5.6), paper that still flies after its square is mended, paper's glue strings (6.2), the levels' matrices with the growth's newest parts (6.7), the final look (5.1 and 5.4), and the phases that wait for Tony's specs.
-9. After that, the rest of the game [the milestones of spec version 1, where they still stand]:
+7. **The tunnels** (the rest of C, 5.3): where the floor has no room, the road runs in a tunnel beside the stream, in place of build 202's shelf. A plane can fly through a tunnel, so the step needs the inside of a tube as a shape (a capsule that holds the plane inside it), on the GPU and on the CPU step, and the mesh needs a hole or the tube's floor. The road's plan (`lay` in `proc/valley.js`) marks the stretches: where the road's edge stands past the floor's edge (about a quarter of the valley's length today: the canyons and the crevasses).
+8. **The rim wind** (5.2): above the valley's edge, more than 5 m over the ground, the wind blows a plane back to the valley.
+9. **The woods** (5.4), the minimum playable game's last piece, as Tony's painting: far trees as standard sprites, near trees as their own skeletons of 1/3 m lines that the brush paints, and in the flight's path only the limbs that the plane may meet in the next 1 to 2 s go to the GPU, as lines and diameters. The world holds 8 capsules today, so the woods need the scene near the plane in a window that moves with the plane, as the ground mesh does.
+10. **The UI workover** (9.3): the big matchstick (Tony's call 1 A), the margins' two bars, dark mode, and the sun and moon icon with its compass. The big matchstick replaces the autopilot's button, and the globe stays under the icon (Tony, 2026-12-21).
+11. Then [Claude's order]: the prop drawn as a part of its own (9.2), the spider equalizes first after a loss, with a trim that knows her next part (11.2), the birds (12, and the bird camera's window then follows its bird), a rollback (Tony offered it beside the restart, 2026-12-18, 15:56: "I need a way to restart. Or a way to roll back."), and the tuning that waits (9.4).
+12. Later [Claude's order]: one generator with a size (9.1), the frame that grows in flight, the stock across runs, with the blade pickups and the bands that a player owns (4.3, 5.6), paper that still flies after its square is mended, paper's glue strings (6.2), the levels' matrices with the growth's newest parts (6.7), the final look (5.1 and 5.4), and the phases that wait for Tony's specs.
+13. After that, the rest of the game [the milestones of spec version 1, where they still stand]:
    - the live dart and the paper phase (10)
    - the growth's design page, shrinkage, storage and materials (9.1)
    - the run: the waiting plane, the stock, the crow's trades, the save of the stock, and the game over (4)
@@ -151,6 +163,7 @@ Tony's order after build 200 (2026-12-18, 15:56): "A(with reset) CB". Build 201 
 15. **The pool's odd band** (9.2, 2026-12-18, 19:56): "Bands are distributed evenly between engines alternating sides". The odd bands go to one side and then the other with the engine step's band for each engine.
 16. **The props' strokes** (9.2, 2026-12-18, 19:45): an S in a circle for a prop that spins, and a swept stroke across the hub for each pair of blades of a stopped prop. With the engine step and the brush.
 17. **The blade pickups** (5.6, 2026-12-18, 19:56): up to 16 blades. With the engine step's props.
+18. **The crane** (9.6, 2026-12-22, 21:04): a plane on its back or its nose is lifted and winched over by a crane that the spider builds.
 
 ### 2.4 Questions for Tony
 
@@ -159,6 +172,8 @@ Tony answered the six questions of this rewrite on 2026-12-21, at 07:56 and 08:0
 **Growth against bands** [asked with build 203]: answered on 2026-12-22, 08:22, and built at b204 (9.1): "She builds beyond 2 engines when there is enough capacity for continuous flight with the hamster charging one. She builds the second engine right away, but never leaves it half finished, she waits till the parts are in inventory to put it up smoothly." And at 08:31, on the counts of bands that this rule gave (680 for three engines, 1760 for five): "We need to make the bands stronger individually. That's ridiculous numbers." (9.2)
 
 **The two-prop plane's shape** [asked with build 204]: answered on 2026-12-22, 11:40, and built at b205 (9.1): "If go one step further and split half the crew cab, so two props is an equal balanced plane, which is then modified back down when more engines are added.  This patern can return for 4 props as well. The cabin is meant to go on and off between each engine upgrade. Generally the cab is on, except when it's been taken down to build a new engine."
+
+**The new fuselages** [asked on 2026-12-22, 21:56]: answered at 22:24: the rudder part hangs down to the tail keel and also stands above the pylon ("A. Basically turn the tail upside down."). He did not answer what comes first after build 208, so Claude's order stands: the new fuselages, then the float and the springy legs on them (2.2).
 
 The crew phase's weapons (13). Tony answered eleven weapon questions on 2026-12-21 at 07:17, the lamp at 07:21 and Sister's frying pan at 07:24. Section 13 holds his answers, and no weapon question is open.
 
@@ -298,7 +313,7 @@ Tony, 2026-12-18: "The valley was prototypical, it's meant to be like the grand 
 
 - **One great valley** [built: the valley and its rims. new: the forest], carved down through a desert, with flats on both sides that a plane can travel. The forest lies in the valley. No trees stand on the desert.
 - **An infinite valley** [built]: "It's an infinite valley, we just keep going." It slowly grows broader with distance.
-- **The rim wind** [new: 2.2, item 4]: "Wind above the valley edge blows you back to the valley beyond 5m above the ground."
+- **The rim wind** [new: 2.2, item 8]: "Wind above the valley edge blows you back to the valley beyond 5m above the ground."
 - **Places that change the wall** [built: four kinds of place]: "there will be locations that change how the generator generates the wall. Things like a narrow crevasse might shrink to just the straight narrow river, while some areas have wide river deltas carving a whole canyon over the aeons and a winding stream." And: "Sometimes the valley should ve terraced on one side, like believable hill terrace farm. We will put farmhouse locations there."
 - **The equation** [built at b199, `proc/valley.js`, Tony: "We don't need to sim geology I just want an equation with bits that express geologically believable river valley."]. The valley is a row of slices across its axis, one every 2 m, made 128 at a time (256 m) as a flight needs them, from a seed. Each slice has a floor, a stream on it, and a wall on each side. The bits come from the geology that Claude read:
   - The wall is a stack of layers. A hard layer stands as a cliff, and a soft layer lies as a slope or a bench, as in the Grand Canyon's walls.
@@ -330,7 +345,7 @@ How it works now [Claude's numbers: `ROAD`, `SITE` and `TREE`]:
 - **The start's tree**: three capsules in the step: a trunk beside the road (0.18 m in radius, 4.2 m tall), a limb to 3.4 m over the road's middle, and its tip. With the fork's 5 at home, the world holds 8 capsules, the most that its uniform holds. They follow the world's scale.
 - **The start.** A flight of the game starts at rest on the road under the limb, its nose down the road, on its gear, with its band full and its throttle at standby (`roadStart`). The player pushes the throttle up to roll along the road and take off (9.6). On the software GPU the start plane rolled 19.1 m and left the ground 3.9 s after the throttle, at 4.1 m/s.
 
-Still to build: the tunnels (2.2, item 3). The road is a stand-in in the picture until the brush.
+Still to build: the tunnels (2.2, item 7). The road is a stand-in in the picture until the brush.
 
 ### 5.4 The world appears as a painting [new, with its first parts built]
 
@@ -347,7 +362,7 @@ Tony, 2026-12-18:
 - **The mesh follows the plane** [b199]. In the valley its middle stays within 4 m of the plane's middle, and its corner moves in steps of 4 m. Each move is an input in the log, so a replay moves it at the same steps, and a snapshot holds it. Its heights come from the valley every meter. In the valley no ground lies outside the mesh in the step: a part flung more than about 5 m from the plane falls through and leaves the screen.
 - **The picture's stand-in** [b199]: tiles of 64 m at 4 m a cell around the eye (576 m), at most 2 new tiles a frame, colored by the valley's kind and lit by their faces, with a fog from 180 m to 290 m. The mesh draws the step's own ground over its square.
 
-**Still to build**: the far line and the slice lines out to the visible limit, the detail passes near the flight path, the trees as lines of 1/3 m segments (far sprites, near skeletons, limbs in the path to the GPU), bark panels and roots in the step, trees that break, and the brush (5.1). The woods are the next big step (2.2, item 5).
+**Still to build**: the far line and the slice lines out to the visible limit, the detail passes near the flight path, the trees as lines of 1/3 m segments (far sprites, near skeletons, limbs in the path to the GPU), bark panels and roots in the step, trees that break, and the brush (5.1). The woods are the next big step after the engine step (2.2, item 9).
 
 ### 5.5 The forest, the wind and the air [b94 and new]
 
@@ -400,7 +415,7 @@ Tony's target at build 117: "Let's take it to the target design: The plane is me
 - **Stick:** a stiff link between two joints. It stretches and compresses a little, and it snaps past its strength.
 - **Glue joint:** the glue holds the angles between the sticks that meet at a joint. Each stick end bends against its joint's turn, and each stick twists between the turns of its two joints (call A at build 96). It bends a little, and it breaks past its strength.
 - **Paper square:** paper on four joints. Its two diagonal ties carry shear in pull only. The square is also a lift surface (7).
-- **Wire:** steel of 0.6 mm in the gear (9.6). A wire link keeps a stick's stiffness and strength until a hard landing shows what its own must be.
+- **Wire:** steel of 0.6 mm in the gear (9.6). Today a wire link has a stick's stiffness and strength. To build [Tony, 2026-12-22, 20:11 and 21:04: "Those legs are made of springy wire. So is the tail pin. It's meant to have that little bounce.", "And the wire is glued with all the segments through the line it's connected."]: a wire bends and springs back, it does not snap, and it is glued along its whole line on the hull.
 - **Crease:** on the dart, a hinge in the folded sheet (10.2).
 - **Piece:** a set of joints still linked together. The plane is one piece until a break cuts it.
 - **Cell:** a group of joints and links, such as one bay of a wing. Cells nest in a tree. The solver's levels use the tree (6.7).
@@ -475,10 +490,12 @@ Still to build:
 ### 6.5 Contacts [built]
 
 - **The ground** is the mesh in the step (5.4). A wheel touches at its rim, a radius out from its joint [b198].
+- **A lost part** touches the ground and the trees with its own speed, and it sets a short step only by that speed [b208]. A part that left the step touches nothing.
+- **Under the ground**: the ground lets a joint that the spider built under it pass, until the plane has carried it out [b208; before, it was thrown out at 16 m/s].
 - **Trees** are capsules: the fork's 5 at home and the start's tree's 3. A tree can hit a stick between its joints.
 - **A contact** is a stiff spring on one side of a surface. Each joint keeps its 3 nearest surfaces, and each stick keeps one point between its joints. The stiffness comes from the materials with no new number: wood on bark 827 kN/m (a matchstick along its length), the ground 33 kN/m. No restitution sets the bounce: the bounce comes from the springs and the frame (Tony's call 2A at build 104).
 - **Friction**: Coulomb's, at build 94's 0.5. A wheel rolls along its hull at 0.08 and grips across it at 0.5, and the tail's pin drags at half the frame's friction [b176]. No wheel brakes (Tony's A, 2026-12-16, 20:26).
-- **Where contacts come from**: each slot finds them on its free move, with a margin of 2 mm, and searches again after each round of the solve [b180]. The contacts' solver numbers stay as Tony took them at build 104: the margin 2 mm, 3 surfaces a joint, a slide of 0.01 m/s, and 16 contacts in the coarse correction.
+- **Where contacts come from**: each slot finds them on its free move, with a margin of 2 mm, and searches again after each round of the solve [b180]. The contacts' solver numbers stay as Tony took them at build 104: the margin 2 mm, 3 surfaces a joint, a slide of 0.01 m/s, and 16 contacts in the coarse correction, the plane's own first [b208].
 - **Heights** come from a place's high and low parts, so a contact's push matches the CPU step's [b183, b184].
 - **A crash comes to rest** [b183 to b188, Tony's "A" of 2026-12-17, 07:55: "every crash comes to rest"]: the end's rigid correction for each piece (6.7) puts the crumpled plane's whole weight on its springs, so its friction holds.
 
@@ -496,13 +513,14 @@ Still to build: the woods' trees (5.4), the birds' talons, beaks, rocks and bite
 - **The effort follows the slow motion alone**, never the device's speed, so every device flies the same plane.
 - **The objective**: each slot lowers the step's objective, the energy plus the inertia's pull toward the predicted places. The start takes the point of least objective on the line from the shape carried rigidly toward the predicted places to the predicted places, so a solve adds no strain.
 - **The solve**: two rounds of a sweep (each joint's own Newton step on its place and its turn, by colors, and each step lowers the objective) and a coarse correction (one cycle down the cell tree's levels, turned with each cell), then a final sweep, then the end's rigid correction (each piece of two joints or more moved as one rigid body to its least objective, with its contacts and friction). Each piece takes its own length on each line.
+- **After a break**, a part that came off takes no part in the coarse correction while the levels that act still hold it with the plane, and it has a start point of its own [b208]. So the plane keeps its stiffness over long distances in that time. Before, its own correction was refused once the lost part had moved some 40 mm away, for up to 3 s.
 - **The coarse correction** joins the contacts' springs and each friction with its stiffness to its cycle exactly (Woodbury), for the first 16 contacts.
 - **The time step**: variable-step BDF2 in every slot (Tony's call B at build 118), but a slot of h whose move touches the ground runs by implicit Euler (Tony's "A. But consider takeoff." at build 175), so a plane that sits, rolls or lands slowly comes to rest. A hit's substeps keep BDF2 and their crunch (Tony at build 117: "I think euller is right out").
 - **A hit's substeps** [Tony's call 1A at build 121 and "1. A." at build 122]: a slot near a contact is h / 2^j, the longest in which each approaching contact moves at most one margin (2 mm), to h / 128. After a hit a slot's time regrows at most twofold a slot.
 - **Hot glue as a standard solid** [b121, b124, Tony's target at build 117]: the glue's own spring stands beside four relaxations at 1, 10, 100 and 1000 Hz, set so the loss tangent at 1 Hz is EVA hot melt's 0.2. A glued end breaks when its bend passes its break bend.
 - **The levels follow the structure** [b140, b144, Tony's call A at build 140: "the CPU reads the marks and the pieces when they change, and the new levels act a fixed time later"]. Each read of the structure asks for the levels of the structure as it stands, a set for each piece. A job on the page's thread makes them in slices, and they act 360 steps (3 s of game time) after the read [Claude's number]. Each read also asks for its lattice, which acts 48 steps after the read (7).
 
-Still to build: the levels' matrices with the growth's newest parts (2.2, item 8). The handoff's known limits list the solver's open faults (the contact's change as two f32 totals, a toppling piece's f32 spread, the first slot of a tree hit on the phone).
+Still to build: the coarse correction on the GPU (2.2, item 4), whose blocks then hold the growth's newest parts too. The handoff's known limits list the solver's open faults (the contact's change as two f32 totals, a toppling piece's f32 spread, the first slot of a tree hit on the phone).
 
 ## 7. The air [built]
 
@@ -534,11 +552,11 @@ Still to build:
 
 Tony, 2026-12-17, 01:40: "Bring back cinematic eased slomo for the impact. On first contact, calculate if 10 sticks will break. If yes, reduce the timestep of the sim to slow time during impact. Ease the timestep smoothly in and out, as the plane crashes through the gap." At 01:57: "Do a fast approx solve of the one rank and decide the slowmo factor down to 15% time if we may lose 15 parts." At 02:00: "this time we are doing the slowmo by changing the timestep". And after build 145: "Extra time dilation is encouraged to show all the bits flying off."
 
-- **The trigger**: a hit's first slot, where the summary's fastest contact comes in faster than the stop speed (0.4 m/s), after slots with no hit.
+- **The trigger**: a hit's first slot, where the fastest contact of the plane's own comes in faster than the stop speed (0.4 m/s), after slots with no hit. A lost part's hits start no slow motion and turn no camera [b208].
 - **The cut's guess** [Tony's "B." at build 181]. A spring of the wood's or the ground's stiffness in series with a stick's gives the hit's peak force. The cut lies on the rank's side toward the middle on a wing, or one stick length in on the middle line (a nose or a tail). When the peak passes the hold of the sticks across the cut (37.9 N a glued end in pull), the depth is the parts beyond the cut over 15 (Tony's number), at most 1. Short of it, the hit is a crumple, and its depth is that share times the hit's energy over the energy that the spring holds at the cut's force, so a crumple is always lighter than a cut.
 - **The scale**: depth 1 is the bottom pip, and the scale is top x (bottom / top)^depth, even in its logarithm.
 - **The ease**: the depth rides a critically damped spring in real time, 12 rad/s into a hit and 3 rad/s out of it [Claude].
-- **The hold**: the depth holds while the hit's slots still hit or break glue, and for the impact time's low pip after the last of them (4.5: 0.8 s of real time to start).
+- **The hold**: the depth holds while the plane's own hits and breaks go on, and for the impact time's low pip after the last of them (4.5: 0.8 s of real time to start).
 - **The time step**: the slots take the least kind of slot for the scale (a step of h / 2^j), so a frame keeps about the slots of normal play, and the slow motion costs the GPU no more than normal play. A hit's own substeps still come where its contacts need them (6.7). A slot of h that rests on a contact with no impact stays at h [b182].
 
 Still to build:
@@ -568,6 +586,9 @@ Still to build:
 - 2026-12-16, 12:09 and 13:16, on its look: "The whole should be more contiguous, it feels like a plane on a plane on a plane with a camper van strapped on. The tails should at least look connected." Then "A.": one fuselage with the cabin in it, four booms from short noses at the wing, and one tailplane.
 - 2026-12-16, 16:10: "Double wheels is only necessary with a single engine. After that they should be single wheels below each engine rather than to the side." (9.6)
 - 2026-12-22, 11:40, on the two-prop plane's shape: "If go one step further and split half the crew cab, so two props is an equal balanced plane, which is then modified back down when more engines are added.  This patern can return for 4 props as well. The cabin is meant to go on and off between each engine upgrade. Generally the cab is on, except when it's been taken down to build a new engine."
+
+- 2026-12-22, 21:04, on a new engine and the super build: "Also. When the engine is ready, it should be a player decision to build it unless super build is activated, then it builds to extents it activates till lost. That makes the repair a super heal that grows us larger and forces the spider to work the plane back smoothly because the spider doesn't get new parts from inventory when oversize. It must scavenge the plane down as bits go, and stow sticks that can't be papered."
+- 2026-12-22, 21:04 to 22:26, on the fuselages and the tail: 2.2, item 1, holds his words and the reading that he confirmed.
 
 **The plane as built** [b205; the design `matchstick plane` in `proc/grow.js`, its growth in `proc/grown.js`, the numbers are Claude's; the picture `docs/pictures/plane_forms_b205.png`]:
 - **The forms.** The plane goes from form to form. A form is a count of engines, without the cabin or with it. With one engine the plane has no cabin. For each further engine the cabin comes down, the engine goes up with its hull, its wing and its tail, and then the cabin goes up in its new form. Each form is the same on both sides, part by part (a unit test holds that).
@@ -618,6 +639,9 @@ Still to build:
 - [Claude's readings, told to Tony with build 204] The rule for a further engine looks at the plane with that engine. A speed build takes its parts from the inventory too, with no walks for loads (in his words of 2026-12-14 it "gives the spider infinite parts for a bit", when the bits were free). The way back to the last size after Home stays free.
 
 Still to build:
+- **The new fuselages, the tail pylons and the tail that hangs from them** (2.2, item 1).
+- **A new engine is the player's decision** [Tony, 2026-12-22, 21:04, above]: when an engine's parts and its bands are on board, the player starts it. Today the spider starts it by herself.
+- **The super build** [Tony, the same words]: while it runs, she builds the plane out to its full extents, whatever the inventory and the bands allow, and that size stays until it is lost. While the plane is larger than it could be by the rules, she gets no new parts from the inventory: she takes parts from the plane's extents for the repairs as bits go, and she stows the sticks that she cannot paper. So the plane shrinks back smoothly.
 - **One generator with a size** [new, Tony: "procedurally growing and shifting plane", "at least one plane design phase"]: a plane from one prop to past the big daddy, in place of the one fixed design, with its size limited by the phone's speed ("a performance based max size").
 - **The frame that grows in flight**: the plane as it stands, together with the next size's parts, made in the background and taken at a step.
 - **The waiting plane never grows larger than its bands can keep in flight**: level flight from 50% charge, build 82's rule. Parts past that size wait in the stock. [Tony, 2026-12-02. The matchstick phase has it since b204: the sets]
@@ -671,7 +695,7 @@ Still to build:
 
 - **The bands of continuous flight** [`carry` in `proc/motor.js`, build 82's rule]: the least pool with which the plane holds level while the hamster winds one engine and the others pull. At half charge the engines that run can pull the level drag, and he winds what they spend with a margin of 1.2. With their cabins, two engines take 108 bands, three 168, four 280 and five 353 [b205]. (Build 204's plane had no cabin until its end: 57, 115, 194 and 296, and 333 with it.) The spider's sets use the counts from three engines on (9.1). In play this flight comes with the engine step: today all engines share one lever, so he winds them only when none of them pulls.
 
-Still to build (the engine step, 2.2, item 2):
+Still to build (the engine step, 2.2, item 6):
 - A band and a lever for each engine, with the spend of each prop's own pull.
 - The hamster himself: his picture, his weight, and his run up the wing, across it and down to the cabin (11.1).
 - The auto manager (9.4), from build 94.
@@ -689,13 +713,13 @@ Still to build (the engine step, 2.2, item 2):
 - A released surface goes back to its trim (9.4).
 - **The double tap** [built, Tony, 2026-12-11: "So a double tap on the plane should cut that cell rank through the chord", and his "A" at builds 133 and 141]: two quick taps cut the plane where the finger lands. Every stick that crosses the chordwise plane through the tapped place snaps, through the wing, the body and the tail alike, so the part beyond separates as one piece. It is a tool of the tuning flights: "I want to tune the baked in trim and breakage reaction and repairs and spider repairs mechanics some while we cruise with no ground to hit."
 
-**The throttle** [built for one engine, b164]: a matchstick poked into the paper, seen from above, in HTML and CSS. Its base is the origin, a dark dot in the middle of its way. The head stands low on the screen at standby, over the base at half, and high on the screen at full. A drag of the whole screen's height is the full travel for a slow finger, and the travel grows with the finger's speed, so a flick sends it to an end [Claude's numbers, `LEVER`]. A tap at standby clicks the prop off, and a tap clicks it on again. The band's charge stands under it.
+**The throttle** [built for one engine, b164]: a matchstick poked into the paper, seen from above, in HTML and CSS. Its base is the origin, a dark dot in the middle of its way. The head stands low on the screen at standby, over the base at half, and high on the screen at full. A drag of the whole screen's height is the full travel for a slow finger, and the travel grows with the finger's speed, so a flick sends it to an end [Claude's numbers, `LEVER`]. A tap at standby clicks the prop off, and a tap clicks it on again. The band's charge stands under it. To build [Tony, 2026-12-22, 21:04]: this throttle is the collective one. Its middle is a center detent that holds level flight, higher climbs, and lower sinks (2.2, item 6).
 
 **The bands' circle** [built at b203, Tony, 2026-12-18, 19:56]: "Rubber bands is a major ui element. Make a nice wobbly tan circle and put a total number inside /  built engines engines. Show both figures. Html/css." A tan rubber band beside the throttle wobbles slowly in a cruise. Inside it stand the pool's bands and "/ N engines". It stretches and springs back when bands join.
 
 **The inventory's counters** [b204, Claude's stand-in until the UI workover]: beside the circle, Tony's match and his paper square, each with the count at hand over the count that the next set takes ("57 / 294"), and under them what they are for: "for engine 2", "for engine 3, at 115 bands", or "engine 2 goes up" while she builds it. A damaged plane that waits for parts shows what it still takes, "for a whole plane" (b207). While parts of the plane go into a repair, the text is "the cabin gives parts", "the wing's ends give parts" or "engine 2 comes down" (b207). With the part limits off, both counts show ∞ (b206).
 
-**The new UI** [new: the UI workover, 2.2 item 6]. Tony, 2026-12-15, 18:58, whole:
+**The new UI** [new: the UI workover, 2.2 item 10]. Tony, 2026-12-15, 18:58, whole:
 
 > Also, really soon I want this to land in an infinite flight and get a ui workover.
 > We will do pure html/css throttles. The build 94 throttles are flawed: the origin should be the middle, such that we are looking down onto a matchstick poked into paper that the rest of the game is drawn on.
@@ -763,13 +787,13 @@ Still to build: build 94's trims and the manager (with the engine step), the tri
 **The following cam** [built, Tony, 2026-12-11: "The camera should ride with 5% width sky on each side of the wingtips in following cam.", and "Behind and like 5 degrees turned but also looking forward and down slightly. Off center just enough to see the rudders.", 2026-12-18, 07:45: "The camera plane overall needs to rotate about the COG slightly higher", and "Both, and use 22.5 degrees"]:
 - The eye stands behind the plane's course and 5 degrees to its left, and looks down 22.5 degrees at a pivot over the balance point (0.05 of the following cam's distance up [Claude]).
 - Its distance keeps 5% of the screen's width free on each side of the plane as it stands, so it follows the plane's shape and the screen's shape.
-- The point that it looks at and its heading follow their goals on critically damped springs, so the anchors never shake (Tony, 2026-12-17, 00:19: "The camera anchors should be eased so they can never do that."). The view moves the newest summary on by its age, so it shows the plane where the frame draws it (the judder's mend at build 181).
+- The point that it looks at and its heading follow their goals on critically damped springs, so the anchors never shake (Tony, 2026-12-17, 00:19: "The camera anchors should be eased so they can never do that."). The GPU puts the view on the plane that the frame draws [b208, Tony, 2026-12-22, 18:57: "like the viewport moves on then the plane catches up or similar judder"]: the balance point of the two steps that the frame blends, on a spring of 24 rad/s of game time [Claude]. So after a sudden stop at 5 m/s the view runs 0.08 m past the plane at the most, and it comes back with no swing. The page's own guess serves the touches and the marks on the page.
 
 **The crash camera** [built, Tony, 2026-12-17, 01:40: "Zoom across points of damage anchored around the center of gravity, but never pass through the plane, extend the rod so the camera passes wide past surfaces", 03:34: "It should smoothly swoop and look toward action as it passes. It went below the ground. It went too far back ... The rota triggers too easy. Cinematic like a game trailer. A smooth spline with camera turns looking where the damage will be"]. A drone path that each crash plans (`proc/rig.js`):
 - **The trigger**: a new crash from the slow motion's guess, or the props' cut from near the flight's highest pull (Tony: "Shutting off all props at the same time from full should do it too").
 - **An orbit** (a deep crash, and the props' cut): it wobbles toward the hit's side first ("hit left start left"), then sweeps once round the way the plane turns, and ends behind the motion. It takes the impact time's high pip (4.5): 14 s at the start.
 - **A swoop** (a light crash): the eye swings toward the hit's side and returns.
-- **The zoom and the dip**: the pole shortens toward the near pip at full depth, and the eye dips toward a level look over a ground hit, under level at a wood hit. The look eases toward where the damage will be.
+- **The zoom and the dip**: the pole shortens toward the near pip at full depth, and the eye dips toward a level look over a ground hit, under level at a wood hit. The look eases toward where the damage will be, and it leaves the hit's place as the plane flies on from it [b208].
 - It never goes under the ground, never inside the plane's reach, and keeps the debris in view, out to the far pip, only once the plane has stopped.
 
 **The bird camera's window** [built at b198, Tony, 2026-12-18: "We want that second view window from 94 too", and "We should do it now, so that it's in for performance metrics"]. Build 94's window (Tony, build 67): a small window at the top right that follows the bird the pilot should know about, from behind it and a little above. With no bird it orbits the plane slowly. A tap on it changes its zoom. Its frame flashes a warning while the bird shows a tell, and a tail on its edge points the bird's way. Today it orbits the plane, with its own pass and its own GPU timestamps. The bird's parts come with the birds.
@@ -794,13 +818,20 @@ Still to build: the crash camera in combat (2.3, item 11), the window's bird, th
 - **The rest is a part of the flight** [b201, Tony, 2026-12-18, 15:56: "I need a way to restart. Or a way to roll back. The problem is many crashes leave you kinda stuck. After time stopped on the ground, put a restart button at the top left."]. In a cruise in the valley the plane's stop no longer ends the flight: the air, the engine, the spider and the super wind continue at rest, the hamster winds fast (9.2), and the plane can take off from where it rests. A Restart button stands at the top left while it rests, and it does what Home does: the start plane again, with the last size and the bands to come back to (9.1, 9.2).
 - **The start on the road** [b202]: each flight of the game starts at rest on the road (5.3), so the take-off from the rest begins it.
 
+**The float** [new, to build: Tony, 2026-12-22, 20:11: "I think the correct solve for the ground is to "float" the plane when it's mostly stopped and engines below takeoff threshold. Those legs are made of springy wire. So is the tail pin. It's meant to have that little bounce. Just float me up on the landing gear ghosts when they're missing so things can build clean from stopped. Moving, the air does it naturally.", and 21:04: "The plane on its belly will lift when you turn all the engines off."]:
+- When the plane has mostly stopped and all engines are off, it floats up to its stance, from its belly too. A leg or a pin that is missing shows as a pale ghost.
+- The float carries every part of the plane, not the legs alone (his "2.A."), so nothing bends or cracks while the spider works.
+- When she is done, the weight comes slowly onto the real legs, with their little bounce.
+- When the throttle passes the takeoff threshold (its center detent), the ghosts go.
+- **On its back or its nose** [his "3. C."]: "The spider builds a crane nearby, lifts and winches it over, then it floats after settling and repairs begin."
+
 Build 94's rules on the ground [b94]:
 - Landing is hard but possible. Hop-and-recharge is a strategy: land, wind, and leave the ground again.
 - An emergency landing is a valid strategy after damage. A sign says when there is enough plane to fly again.
 - A stopped plane is alive while any band holds turns.
 - The big planes with several hulls exist for this: enough plane is left to wind and leave the ground while the spider still rebuilds, so the player does not wait about 5 minutes for the full rebuild (b44).
 
-Still to build: the sign of enough plane to fly, the landing with speed that tests the pins, a rollback, and a way out for a plane that lies on its back, wedged or in the stream (today the Restart button).
+Still to build: the sign of enough plane to fly, the landing with speed that tests the pins, a rollback, the float and the crane (above), and a way out for a plane that lies wedged or in the stream (today the Restart button).
 
 ## 10. The paper phase [b94 and new]
 

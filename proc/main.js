@@ -69,7 +69,7 @@ FBF.main = (function () {
     const dv = new DataView(st.buf.getMappedRange());
     for (let i = 0; i < st.k; i++) {
       const s = st.first + i, o = i * L.sum * 4;
-      F.ring.put(G.ring, s, dv, o); G.fn[F.FN.told] = dv.getFloat32(o + 48, true); const fl = dv.getUint32(o + 56, true); G.C.flat = (fl & L.flag.touch) && !(fl & L.flag.hold) && !(dv.getFloat32(o + 104, true) > F.PHYS.course.stopSpeed) ? 1 : 0; F.clock.learn(G.C, s, G.fn); if (G.Sm) F.slowmo.look(G.Sm, G.ring, s, G.C, G.Sx, G.Wn); // build 181: a hit's slow motion, from its first slot's summary
+      F.ring.put(G.ring, s, dv, o); G.fn[F.FN.told] = dv.getFloat32(o + 48, true); const fl = dv.getUint32(o + 56, true); G.C.flat = (fl & L.flag.touch) && !(fl & (L.flag.hold | L.flag.hit)) ? 1 : 0; F.clock.learn(G.C, s, G.fn); if (G.Sm) F.slowmo.look(G.Sm, G.ring, s, G.C, G.Sx, G.Wn); // build 181: a hit's slow motion, from its first slot's summary
       if (dv.getUint32(o + 32, true) !== s) G.badStamps++;
       if (dv.getFloat32(o + 28, true) > 0) G.nonFinite++;
       if (G.onAnswer) G.onAnswer(s);
@@ -189,7 +189,7 @@ FBF.main = (function () {
       if (G.C.k === G.snapAt) G.snapAt = -1;
     }
     const ts = draw && G.gpu.ts;
-    if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; F.render.draw(G.R, enc, F.nav.frame(fn, G.ring), fn, G.rpTs); } // the view follows the plane in a glide
+    if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; F.render.draw(G.R, enc, F.nav.frame(fn, G.ring), fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
     const win = draw && pipShow(fn[F.FN.follow] > 0.5) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
     if (win) { const at = F.nav.at, rc = G.pipRect; F.render.window(G.R, enc, F.pip.frame(at, fn[F.FN.dt], F.render.floorAt(G.R, fn, at[0], at[1]), rc.w / rc.h), F.pip.eye, fn, rc, ts ? G.wpTs : undefined); }
     const shows = draw && F.render.shows(G.R, enc, G.C.k, ts ? G.vsTs : undefined, F.leave.turn(G.V, G.Sx)); if (shows) enc.copyBufferToBuffer(G.R.vout, 0, st.buf, L.shows, 32); // build 150: what shows in this frame, with the frame's own view, into the frame's answer. Build 153: the frame also looks at one piece, in turn

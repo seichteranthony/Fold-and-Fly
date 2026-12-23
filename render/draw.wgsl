@@ -49,6 +49,30 @@ struct Shows { // build 150: the numbers of the kernels that say what shows (vis
 @group(0) @binding(15) var<storage, read_write> vout: array<u32>; // build 150: the draw's answer for the page (LAYOUT.shows), 4 words: the first loose square that did not show for the grace, plus 1 (0: none), the loose squares, those that did not show for the grace, the frame's step. Build 153, 4 words more, for the piece that the frame looks at (visP): its label plus 1 when it is a part that did not show for the grace (0: no leave), the newest step at which one of its joints showed, its joints (0: it is no part that can leave), and the label plus 1 that the frame looked at
 @group(0) @binding(16) var<storage, read_write> visj: array<u32>; // build 153: a word a joint: the step of the newest drawn frame in which the joint showed (0: none yet)
 @group(0) @binding(17) var<storage, read> pcs: array<u32>;        // build 153: the particle engine's pieces (particle/frame.wgsl's pcs): each joint's piece (its least joint), and after 3 words a joint the plane's label. vu.gone: where its word a joint for a part that left starts
+struct Aim { // build 208: the numbers of the camera's aim (aimC)
+  k: vec4<u32>, // the newest step that the frame draws, the steps since the draw before, 1 where the anchor starts anew, the summaries that the particle engine keeps (FBF.LAYOUT.sumSlots)
+  at: vec4<f32>, // the plane's place that the page made this frame's view for (proc/nav.js's at), and the anchor's spring (rad/s of game time)
+}
+@group(0) @binding(18) var<uniform> aim: Aim;
+@group(0) @binding(19) var<storage, read> sums: array<vec4<f32>>; // the particle engine's summaries: 9 vec4s a step, with the plane's balance point in words 1 to 3, its velocity in 4 to 6 and the step's time in 12
+@group(0) @binding(20) var<storage, read_write> anc: array<vec4<f32>>; // the anchor, 3 vec4s: its place, and the game time from the drawn moment to the newest step's end; its velocity; the plane's place at the draw before
+@group(0) @binding(21) var<storage, read_write> camw: Cam; // the camera's numbers, as the page wrote them
+
+const AIM_CUT = 2.0; // m: a move of the plane that only a set makes (proc/nav.js's CUT)
+@compute @workgroup_size(1) fn aimC() { // build 208: the view follows the plane where this frame draws it. The plane's balance point blends between the two newest steps as its joints do, an anchor follows it on a critically damped spring in game time
+  // (the exact step of proc/nav.js's ease), and the view moves by the way from the page's own guess to that anchor. The GPU alone knows how long the newest steps were: in a hit they are up to 32 times shorter than the page counts
+  let N = aim.k.w; let o1 = 9u * (aim.k.x % N); let o0 = 9u * ((aim.k.x + N - 1u) % N); let al = camw.a.x; let w = aim.at.w;
+  let b1 = sums[o1].yzw; let v1 = sums[o1 + 1u].xyz; let d1 = sums[o1 + 3u].x; var b0 = sums[o0].yzw;
+  if (aim.k.x == 0u || distance(b0, b1) > AIM_CUT) { b0 = b1 - d1 * v1; } // a set: the plane had no step before it
+  let g = mix(b0, b1, al); var dt = anc[0].w - (1.0 - al) * d1; // the game time since the draw before: from its moment to its newest step's end, the steps since, less the way back from the newest step's end to this moment
+  for (var i = 0u; i < min(aim.k.y, N - 2u); i++) { dt += sums[9u * ((aim.k.x - i) % N) + 3u].x; }
+  var x = anc[0].xyz; var v = anc[1].xyz; let g0 = anc[2].xyz;
+  if (aim.k.z == 1u || distance(g, g0) > AIM_CUT) { v = v1; x = g - (2.0 / w) * v1; }
+  else if (dt > 0.0) { let sl = (g - g0) / dt; let ex = exp(-w * dt); let y = x - g0 + (2.0 / w) * sl; let z = v - sl; let t = dt * (z + w * y); x = g - (2.0 / w) * sl + ex * (y + t); v = sl + ex * (z - w * t); }
+  anc[0] = vec4<f32>(x, (1.0 - al) * d1); anc[1] = vec4<f32>(v, 0.0); anc[2] = vec4<f32>(g, 0.0);
+  let d = x + (2.0 / w) * v - aim.at.xyz;
+  camw.vp[3] = camw.vp * vec4<f32>(-d, 1.0); camw.eye = vec4<f32>(camw.eye.xyz + d, camw.eye.w);
+}
 
 struct VOut {
   @builtin(position) p: vec4<f32>,

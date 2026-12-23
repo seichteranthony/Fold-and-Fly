@@ -58,7 +58,7 @@ FBF.slowmo = (function () {
   }
   function look(M, ring, s, C, Sx, Wn) { // step s's summary, in order (main.js's answer): a hit's first slot sets the depth that the clock eases to, and its last lets it go
     if (s < M.from) return; // a summary from before the reset
-    const o = FBF.ring.at(ring, s), f = ring.f, u = ring.u, fl = u[o + 14], hold = (fl & FBF.LAYOUT.flag.hold) !== 0, br = f[o + 15]; // br: the breaks' count (a number: the broken glued ends, plus 4096 for each snapped stick)
+    const o = FBF.ring.at(ring, s), f = ring.f, u = ring.u, fl = u[o + 14], hold = (fl & FBF.LAYOUT.flag.hold) !== 0, br = u[o + 13] >>> 8; // br: the breaks' count of the plane's own (the broken glued ends, plus 4096 for each snapped stick). Build 208: up to 207 it was the count of all, and a lost part that broke up on the ground held the slow motion while the plane flew on
     M.t += f[o + 12];
     const hit = u[o + 25] !== NONE && f[o + 26] > FBF.PHYS.course.stopSpeed && !hold, broke = M.breaks >= 0 && br !== M.breaks; M.breaks = br;
     if (hit && !M.on) { const d = guess(M, ring, o, Sx, Wn); M.guess = d; if (d > 0) { M.on = 1; M.depth = d; M.until = M.t + S.hold * FBF.clock.scaleAt(C, d); M.crashes++; if (d > C.goal) C.goal = d; } } // M.crashes: one more crash, for the camera (proc/rig.js)

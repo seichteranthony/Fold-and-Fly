@@ -234,7 +234,9 @@ FBF.levels = (function () {
     }
     levelStart.push(nn);
     const jleaf = new Uint32Array(n); for (let i = 0; i < n; i++) { const A = T.agg[i] >= 0 ? T.agg[i] : T.att[i]; jleaf[i] = A < 0 ? at[rootOf.get(lab ? lab[i] : 0)] : at[T.leaf[T.used[A]] + nR]; } // each joint turns with its leaf (a joint with no leaf: with its piece's root; build 156: a joint that is not built yet with the leaf that it will hold to)
-    return { nn: nn, info: info, c0: c0, ent: ent, levelStart: levelStart, jleaf: jleaf, ord: ord };
+    const own = new Uint32Array(n); if (lab) for (let i = 0; i < n; i++) { const A = T.agg[i] >= 0 ? T.agg[i] : T.att[i]; own[i] = A < 0 ? lab[i] : T.pieceOf(T.leaf[T.used[A]]); } // build 208: the piece, at the read, of the leaf that each joint turns with (0 for the whole design)
+    const jlw = new Uint32Array(n); for (let i = 0; i < n; i++) jlw[i] = (jleaf[i] | (own[i] << 16)) >>> 0; // the two in a word, for the GPU (particle/frame.wgsl's leafOf and apart)
+    return { nn: nn, info: info, c0: c0, ent: ent, levelStart: levelStart, jleaf: jleaf, own: own, jlw: jlw, ord: ord };
   }
 
   function massNow(St, now) { return now && now.brk ? FBF.frame.masses(St, now.brk, St.jointMass.slice()) : St.jointMass; } // build 170: each joint's mass from the parts of the structure as it stands (proc/frame.js's masses), or the design's

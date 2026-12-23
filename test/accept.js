@@ -96,7 +96,7 @@ FBF.accept = (function () {
     const n = E.n, St = E.St, pos = new Float32Array(n * 8), vel = new Float32Array(n * 4), OL = L.old, old = new Float32Array(n * OL.joint + OL.last + St.nS * OL.stick), trn = new Float32Array(n * 8), q = E.dev.queue;
     for (let i = 0; i < n; i++) {
       for (let c = 0; c < 3; c++) { const x = O.x[i * 3 + c], xm = O.xm[i * 3 + c]; pos[i * 8 + c] = Math.fround(x); pos[i * 8 + 4 + c] = Math.fround(x - pos[i * 8 + c]); old[i * 12 + c] = Math.fround(xm); old[i * 12 + 4 + c] = Math.fround(xm - old[i * 12 + c]); vel[i * 4 + c] = O.v[i * 3 + c]; old[i * 12 + 8 + c] = O.vm[i * 3 + c]; trn[i * 8 + 4 + c] = O.w[i * 3 + c]; }
-      pos[i * 8 + 3] = 1 / O.m[i]; vel[i * 4 + 3] = St.vel[i * 4 + 3]; for (let c = 0; c < 4; c++) trn[i * 8 + c] = O.q[i * 4 + c];
+      pos[i * 8 + 3] = 1 / O.m[i]; vel[i * 4 + 3] = St.vel[i * 4 + 3]; for (let c = 0; c < 4; c++) trn[i * 8 + c] = O.q[i * 4 + c]; trn[i * 8 + 7] = O.gone[i] ? 2 : O.und[i]; // build 208: the joint's way with the ground
     }
     old[n * 12] = O.dtp; old[n * 12 + 1] = O.kindp; old[n * 12 + 2] = O.ghNow ? 1 : 0; old[n * 12 + 3] = O.caught ? 1 : 0; // the last slot's time and its kind (build 175: j for BDF2 at h / 2^j, fine + 1 for implicit Euler at h; before, its j), 1 when the glue's flow is the bends now, and 1 when the catch holds the plane
     const NA = F.frame.loss.arms.length; // the glue's flow and its flow a slot before in each relaxation (build 124): each end's (and the twist's after end i's), as frame.wgsl's bendsOf
@@ -194,8 +194,8 @@ FBF.accept = (function () {
           loadO(O, snapJ); break;
         }
         const g0 = await piece(s, cutS, ['ctl']), g1 = await piece(s, cutL, ['ctl', 'xc', 'qc', 'dz']); // the GPU's slot to the start's choice, and to its first coarse step's
-        upload(E, O); const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST });
-        F.engine.recordSteps(E, enc, s, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+        upload(E, O); const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: F.engine.CTL, usage: U.MAP_READ | U.COPY_DST });
+        F.engine.recordSteps(E, enc, s, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, F.engine.CTL); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
         const gp = new Float32Array(await read(bp)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), x0 = O.x.slice(), snap = saveO(O), inp = { acc: [0, 0, -g], kick: null, air: { f: gf, c: gk }, flap: fa }; // the CPU step with the GPU's own forces and blocks, and the slot's flaps
         if (s === 1) { // the same slot again: the air's kernels repeat bit for bit
           upload(E, O); const e2 = dev.createCommandEncoder(), b2 = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }); F.engine.recordSteps(E, e2, s, 1, null); e2.copyBufferToBuffer(E.buf.pos, 0, b2, 0, n * 32); dev.queue.submit([e2.finish()]);
@@ -274,8 +274,8 @@ FBF.accept = (function () {
     const inputs = (s, P) => { const Uu = E.slotU[s % L.slots]; P.fill(0); P[0] = h; P[1] = 1; P[6] = -g; P[19] = pull; P[40] = DIF; F.FLAP.words(zero, 11, P, 28); Uu[12] = n; Uu[13] = E.m; Uu[14] = s; Uu[15] = s % L.sumSlots; };
     const slot = async (s, more) => { // one GPU slot, and its places, marks, pieces, the solve's choices and the paper
       const P = E.slotF[s % L.slots]; inputs(s, P); if (more) more(P); F.engine.writeInputs(E, s, 1);
-      const enc = dev.createCommandEncoder(), bp = mk(n * 32), bm = mk(E.m * 4), bq = mk(E.pcsBytes), bc = mk(256), ba = mk(E.papBytes);
-      F.engine.recordSteps(E, enc, s, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); enc.copyBufferToBuffer(E.buf.pap, 0, ba, 0, E.papBytes); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+      const enc = dev.createCommandEncoder(), bp = mk(n * 32), bm = mk(E.m * 4), bq = mk(E.pcsBytes), bc = mk(F.engine.CTL), ba = mk(E.papBytes);
+      F.engine.recordSteps(E, enc, s, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, F.engine.CTL); enc.copyBufferToBuffer(E.buf.pap, 0, ba, 0, E.papBytes); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
       return { p: new Float32Array(await read(bp)), m: new Uint32Array(await read(bm)), q: new Uint32Array(await read(bq)), c: new Float32Array(await read(bc)), a: new Float32Array(await read(ba)), g: new Float32Array(await read(bg)) };
     };
     const R = { worst: 0, far: 0, bad: 0, mdiff: 0, ldiff: 0, gdiff: 0, kdiff: 0, paths: 0, al: [], rows: [], who: [], mrel: 0, mwho: -1 }; // mrel (build 170): each joint's mass on the GPU (1 / its place's w, masJ) against the CPU step's, the largest part of it // who (build 166): the first joints that ended past NEAR, for the line
@@ -468,8 +468,8 @@ FBF.accept = (function () {
         // by the contact check's rule. The step's start and end carry each piece by its own fit
         for (let t = 1; t <= 3; t++) {
           upload(E, O); const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; F.engine.writeInputs(E, t, 1);
-          const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST });
-          F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+          const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: F.engine.CTL, usage: U.MAP_READ | U.COPY_DST });
+          F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, F.engine.CTL); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
           const gp = new Float32Array(await read(bp)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), snap = saveO(O), inp = { acc: [0, 0, -g], kick: null };
           let tr = F.cpuStep.step(O, inp); const pgp = pathOf(gc, gG);
           if (!samePath(pgp, tr)) { own.paths++; loadO(O, snap); tr = F.cpuStep.step(O, Object.assign({}, inp, { path: pgp })); } // the GPU's own choices, as the other checks take them
@@ -513,8 +513,8 @@ FBF.accept = (function () {
           const Lv2 = F.cpuStep.levelsNow(O3); F.engine.setLevels(E, Lv2); lev.sizes = Lv2.sizes.join(' '); lev.ms = Lv2.ms; lev.tops = Lv2.Ls[Lv2.Ls.length - 1].A.nr;
           for (let t = 1; t <= 3; t++) {
             upload(E, O3); const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; F.engine.writeInputs(E, t, 1);
-            const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST });
-            F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+            const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: F.engine.CTL, usage: U.MAP_READ | U.COPY_DST });
+            F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, F.engine.CTL); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
             const gp = new Float32Array(await read(bp)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), snap = saveO(O3);
             let tr = F.cpuStep.step(O3, inp); const pgp = pathOf(gc, gG); for (const a of tr.al) lev.fresh.push(a);
             if (!samePath(pgp, tr)) { lev.paths++; loadO(O3, snap); tr = F.cpuStep.step(O3, Object.assign({}, inp, { path: pgp })); } // the GPU's own choices, as the other checks take them
@@ -531,8 +531,8 @@ FBF.accept = (function () {
             for (let t = 4; t <= 7; t++) {
               upload(E, O3); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O3.pap)); // the flaps as the CPU step holds them (upload leaves them as they are)
               const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; if (t === 4) P2[2] = r + 1; F.engine.writeInputs(E, t, 1);
-              const enc = dev.createCommandEncoder(), mk = (size) => dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }), bp = mk(n * 32), bv = mk(n * 16), bm = mk(E.m * 4), bq = mk(E.pcsBytes), bc = mk(256), ba = mk(E.papBytes);
-              F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.vel, 0, bv, 0, n * 16); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); enc.copyBufferToBuffer(E.buf.pap, 0, ba, 0, E.papBytes); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); P2[2] = 0; // bg (build 188): each piece's lengths
+              const enc = dev.createCommandEncoder(), mk = (size) => dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }), bp = mk(n * 32), bv = mk(n * 16), bm = mk(E.m * 4), bq = mk(E.pcsBytes), bc = mk(F.engine.CTL), ba = mk(E.papBytes);
+              F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.vel, 0, bv, 0, n * 16); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, F.engine.CTL); enc.copyBufferToBuffer(E.buf.pap, 0, ba, 0, E.papBytes); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); P2[2] = 0; // bg (build 188): each piece's lengths
               const gp = new Float32Array(await read(bp)), gv = new Float32Array(await read(bv)), gm = new Uint32Array(await read(bm)), gq = new Uint32Array(await read(bq)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), ga = new Float32Array(await read(ba)), snap = saveO(O3), lv = t === 4 ? { leave: r } : {};
               let tr = F.cpuStep.step(O3, Object.assign({}, inp, lv)); const pgp = pathOf(gc, gG);
               if (!samePath(pgp, tr)) { lvp.paths++; loadO(O3, snap); tr = F.cpuStep.step(O3, Object.assign({}, inp, lv, { path: pgp })); } // the GPU's own choices, as the other checks take them
@@ -582,8 +582,8 @@ FBF.accept = (function () {
                 const mended = w === 'm';
                 upload(E, O3); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O3.pap));
                 const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; P2[7] = pj + 1; F.engine.writeInputs(E, t, 1);
-                const enc = dev.createCommandEncoder(), mk = (size) => dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }), bp = mk(n * 32), bm = mk(E.m * 4), bq = mk(E.pcsBytes), bc = mk(256), ba = mk(E.papBytes);
-                F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); enc.copyBufferToBuffer(E.buf.pap, 0, ba, 0, E.papBytes); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); P2[7] = 0; // bg (build 188): each piece's lengths
+                const enc = dev.createCommandEncoder(), mk = (size) => dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }), bp = mk(n * 32), bm = mk(E.m * 4), bq = mk(E.pcsBytes), bc = mk(F.engine.CTL), ba = mk(E.papBytes);
+                F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, F.engine.CTL); enc.copyBufferToBuffer(E.buf.pap, 0, ba, 0, E.papBytes); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); P2[7] = 0; // bg (build 188): each piece's lengths
                 const gp = new Float32Array(await read(bp)), gm = new Uint32Array(await read(bm)), gq = new Uint32Array(await read(bq)), gc = new Float32Array(await read(bc)), gPf = new Float32Array(await read(bg)), ga = new Float32Array(await read(ba)), snap = saveO(O3), g0 = O3.gone.reduce((c, v) => c + v, 0), bld = { build: pj };
                 let tr = F.cpuStep.step(O3, Object.assign({}, inp, bld)); const pgp = pathOf(gc, gPf);
                 if (!samePath(pgp, tr)) { jn.paths++; loadO(O3, snap); tr = F.cpuStep.step(O3, Object.assign({}, inp, bld, { path: pgp })); } // the GPU's own choices, as the other checks take them
@@ -605,8 +605,8 @@ FBF.accept = (function () {
             grow.over = Object.keys(room0).filter((k) => E.room[k] > room0[k]).map((k) => k + ' ' + (100 * E.room[k] / 1.5 / room0[k]).toFixed(0) + '%').join(', ');
             for (let t = 1; t <= 3; t++) {
               upload(E, O5); const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; F.engine.writeInputs(E, t, 1);
-              const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST });
-              F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+              const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: F.engine.CTL, usage: U.MAP_READ | U.COPY_DST });
+              F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, F.engine.CTL); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
               const gp = new Float32Array(await read(bp)), gc = new Float32Array(await read(bc)), gG = new Float32Array(await read(bg)), snap = saveO(O5);
               let tr = F.cpuStep.step(O5, inp); const pgp = pathOf(gc, gG);
               if (!samePath(pgp, tr)) { grow.paths++; loadO(O5, snap); tr = F.cpuStep.step(O5, Object.assign({}, inp, { path: pgp })); } // the GPU's own choices, as the other checks take them
@@ -651,8 +651,8 @@ FBF.accept = (function () {
           for (let k = 0; k < nS; k++) { const a = St.pos[St.lnk[k * 4] * 4] - Math.fround(cutp.x0), b = St.pos[St.lnk[k * 4 + 1] * 4] - Math.fround(cutp.x0); if (a * b < 0) cutp.want++; } // the sticks that cross the plane
           const stepGPU = async (t, xc, lv) => { // one step on the GPU, with a cut at xc or none, and (build 150) with the leave of lv or none: its places, its marks, its pieces and its path
             const P2 = E.slotF[t % L.slots]; inputs(t, P2); P2[6] = -g; if (xc !== null) { P2[38] = 1; P2[39] = xc; } if (lv !== undefined) P2[2] = lv + 1; F.engine.writeInputs(E, t, 1);
-            const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bm = dev.createBuffer({ size: E.m * 4, usage: U.MAP_READ | U.COPY_DST }), bq = dev.createBuffer({ size: E.pcsBytes, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST }), bs = dev.createBuffer({ size: L.sum * 4, usage: U.MAP_READ | U.COPY_DST });
-            F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, 256); enc.copyBufferToBuffer(E.buf.sum, (t % L.sumSlots) * L.sum * 4, bs, 0, L.sum * 4); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
+            const enc = dev.createCommandEncoder(), bp = dev.createBuffer({ size: n * 32, usage: U.MAP_READ | U.COPY_DST }), bm = dev.createBuffer({ size: E.m * 4, usage: U.MAP_READ | U.COPY_DST }), bq = dev.createBuffer({ size: E.pcsBytes, usage: U.MAP_READ | U.COPY_DST }), bc = dev.createBuffer({ size: F.engine.CTL, usage: U.MAP_READ | U.COPY_DST }), bs = dev.createBuffer({ size: L.sum * 4, usage: U.MAP_READ | U.COPY_DST });
+            F.engine.recordSteps(E, enc, t, 1, null); enc.copyBufferToBuffer(E.buf.pos, 0, bp, 0, n * 32); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.pcs, 0, bq, 0, E.pcsBytes); enc.copyBufferToBuffer(E.buf.ctl, 0, bc, 0, F.engine.CTL); enc.copyBufferToBuffer(E.buf.sum, (t % L.sumSlots) * L.sum * 4, bs, 0, L.sum * 4); const bg = pfGbuf(E, enc); dev.queue.submit([enc.finish()]); // bg (build 188): each piece's lengths
             const o = { p: new Float32Array(await read(bp)), m: new Uint32Array(await read(bm)), q: new Uint32Array(await read(bq)), c: new Float32Array(await read(bc)), g: new Float32Array(await read(bg)), s: new Uint32Array(await read(bs)) }; P2[38] = 0; P2[39] = 0; P2[2] = 0; return o;
           };
           const g1 = await stepGPU(1, cutp.x0), s4 = saveO(O4); let tr = F.cpuStep.step(O4, Object.assign({ cut: cutp.x0 }, inp)); const pgp = pathOf(g1.c, g1.g);
@@ -772,7 +772,7 @@ FBF.accept = (function () {
       sumOk = r.sumM < 1e-5 && r.sumC < 1e-3 && r.sumV < 1e-4 && r.moved > 5e-3; // the summary reads only the high part of a place: 0.24 mm at 3000 m
     const cutOk = cutp.done && cutp.cut > 0 && cutp.cut === cutp.want && cutp.mdiff === 0 && cutp.far <= Math.max(1, Math.floor(FEW * n)) && cutp.run && cutp.gEnd > 0 && cutp.gEnd === cutp.cEnd && cutp.same && cutp.count >= 2 && cutp.more === 0 && cutp.gen === 1 && cutp.cgen === 1 && cutp.sgen === 1 && cutp.end2 > 0 && cutp.end2 === cutp.cend2 && cutp.same2 && cutp.left2 && cutp.top2 > cutp.M2 && cutp.gen2 === 2 && cutp.pw === St.nQ && cutp.holes === 0 && cutp.bands > 0 && cutp.pdiff === 0 && cutp.nd < 1e-3 && cutp.cd <= cutp.ctol; // the cut snaps the sticks that cross its plane, as the CPU step, and the search finds the same pieces in the same steps
     const flpOk = flp.done && flp.md === 0 && flp.added === 9 && flp.peeled > 0 && flp.peeled === flp.bands && flp.count === 25 && flp.ccount === 25 && flp.loose === 3 && flp.ploose === 3 && flp.fromFlap === 1 && flp.swing > 0.05 && flp.ld < 1e-4 && flp.lv < 1e-2 && flp.lw < 1e-1 && flp.far > 0.01 && flp.flaps === flp.peeled + 2 && flp.folds === 4 && flp.kd === 0 && flp.bad === 0 && flp.dd < 1e-4 && flp.da < 1e-4 && flp.dv < 1e-2 && flp.moved > 0 && flp.pdiff === 0 && flp.pflaps === flp.flaps && flp.pfolds === flp.folds && flp.cd <= flp.ctol && flp.nd <= flp.ntol && flp.back === 0 && flp.went > 0 && !!flp.sh && flp.sh.ok; // build 150: and the draw says what shows as the CPU's rule does, and the step takes the leave as the CPU step does. Build 148: each stretched band lets one edge go as on the CPU step and is a flap, one step of the GPU's flaps stands on the CPU's, and so does the picture
-    const levOk = lev.done && lev.far <= Math.max(1, Math.floor(FEW * n)) && lev.fresh.length === 6 && lev.fresh.every((a) => a === 1) && Math.abs(lev.zg - lev.zf) <= 0.02 * Math.abs(lev.zf) && Math.abs(lev.zs - lev.zf) >= 0.2 * Math.abs(lev.zf); // the structure's levels: the correction takes its whole length, the GPU's bend stands within 2% of the CPU step's, and the whole plane's levels leave it 20% off or more
+    const levOk = lev.done && lev.far <= Math.max(1, Math.floor(FEW * n)) && lev.fresh.length === 6 && lev.fresh.every((a) => a === 1) && lev.stale.length === 6 && lev.stale.every((a) => a === 1) && Math.abs(lev.zg - lev.zf) <= 0.02 * Math.abs(lev.zf) && Math.abs(lev.zs - lev.zf) <= 0.3 * Math.abs(lev.zf); // the structure's levels: the correction takes its whole length, and the GPU's bend stands within 2% of the CPU step's. Build 208: on the whole plane's levels, which act until the structure's come, the plane's correction takes its whole length too, because the parts that broke off take none (up to build 207 it was refused, and the bend stood 20% off or more), and the bend stands within 30%
     const lvpOk = lvp.done && lvp.far <= Math.max(1, Math.floor(FEW * n)) && lvp.gdiff === 0 && lvp.mdiff === 0 && lvp.kdiff === 0 && lvp.gone === lvp.joints && lvp.joints > 0 && lvp.marked === lvp.want && lvp.k11 === lvp.sq && lvp.gen.every((v) => v.split(':')[0] === v.split(':')[1]) && lvp.vPart < 0.05 && !!lvp.pic && lvp.pic.diff === 0 && lvp.pic.left === lvp.sq && lvp.moveG < 1e-3 && lvp.vG < 0.01 && Math.abs(lvp.dz - lvp.dzC) < 1e-4 && lvp.dz < -0.01 && lvp.bad === 0;
     const jn = lvp.jn || null, jnOk = !!jn && jn.joined.length >= 3 && jn.none === 0 && jn.kinds.indexOf('x') < 0 && jn.kinds.indexOf('J') >= 0 && jn.kinds.indexOf('s') >= 0 && jn.kinds.indexOf('P') >= 0 && jn.joined.every((v, i) => v === (jn.cj[i] === 1 ? 1 : 0)) && jn.far <= Math.max(1, Math.floor(FEW * n)) && jn.gdiff === 0 && jn.mdiff === 0 && jn.kdiff === 0 && jn.ldiff === 0 && jn.bad === 0 && jn.gen.every((v) => v.split(':')[0] === v.split(':')[1]); // builds 154 and 155: the join, one part a slot
     const growOk = grow.done && grow.grew > 0 && grow.bad === 0 && grow.far <= Math.max(1, Math.floor(FEW * n)); // build 144: the grown buffers serve the step as the room did
@@ -974,21 +974,44 @@ FBF.accept = (function () {
     det.push('the slack sticks on the GPU: each joint moved up to 3 mm, marks on every 47th stick: ' + cnt.slack + ' with one cracked end went slack and lie at their own length from their glued end, ' + cnt.push + ' push between their joints, ' + cnt.both + ' with both ends cracked lie in the middle, ' + cnt.snapped + ' snapped, ' + cnt.whole + ' whole | the GPU against the rule: ' + bad + ' sticks apart by 10 um or more, at most ' + (worst * 1e6).toFixed(3) + ' um');
     return { ok: ok, line: 'the slack sticks: the page draws a stick with one cracked end at its own length from its glued end (' + cnt.slack + ' slack, ' + cnt.push + ' that push), and one with both ends cracked in the middle (' + cnt.both + '), as the rule says: ' + yn(ok) + ', at most ' + (worst * 1e6).toFixed(3) + ' um apart' + (ok ? ' (right)' : ' (WRONG)') };
   }
+  async function aimCheck(G, det) { // build 208: the camera's aim on the GPU (render/draw.wgsl's aimC) against the same spring in f64 (proc/nav.js's ease). A made-up flight at 5 m/s, 200 m from the world's middle: whole steps, a hit whose steps are
+    // h / 32 and that stops the plane, then whole steps at rest. Each draw takes 0 to 4 new steps and its own blend, and its page guess is up to 0.2 m off. The GPU's anchor and the middle of its view stand where the spring has them
+    const dev = G.gpu.dev, U = GPUBufferUsage, SN = L.sumSlots, h = 1 / F.TIME.rate, W = F.nav.aim.w, CF = F.render.CAMF, ND = 48, RS = 64 + 48, f = Math.fround, mod = dev.createShaderModule({ code: F.wgsl.draw }), A = (b, type) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: type } });
+    const bgl = dev.createBindGroupLayout({ entries: [A(18, 'uniform'), A(19, 'read-only-storage'), A(20, 'storage'), A(21, 'storage')] }), pipe = await dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [bgl] }), compute: { module: mod, entryPoint: 'aimC' } });
+    const au = dev.createBuffer({ size: 32, usage: U.UNIFORM | U.COPY_DST }), sb = dev.createBuffer({ size: SN * L.sum * 4, usage: U.STORAGE | U.COPY_DST }), an = dev.createBuffer({ size: 48, usage: U.STORAGE | U.COPY_SRC }), cam = dev.createBuffer({ size: CF * 4, usage: U.STORAGE | U.COPY_SRC | U.COPY_DST }), rb = dev.createBuffer({ size: ND * RS, usage: U.MAP_READ | U.COPY_DST });
+    const bg = dev.createBindGroup({ layout: bgl, entries: [[18, au], [19, sb], [20, an], [21, cam]].map((e) => ({ binding: e[0], resource: { buffer: e[1] } })) }), S = [{ p: [100, 200, 30], v: [1, 5, -0.5], dt: h }], put = (k) => { const w = new Float32Array(L.sum); w[0] = 0.05; w.set(S[k].p, 1); w.set(S[k].v, 4); w[12] = S[k].dt; dev.queue.writeBuffer(sb, (k % SN) * L.sum * 4, w); };
+    const step = () => { const a = S[S.length - 1], k = S.length, hit = k > 40 && k <= 90, v = hit ? a.v.map((u) => u * 0.9) : k > 90 ? [0, 0, 0] : a.v, dt = hit ? h / 32 : h; S.push({ p: a.p.map((u, c) => u + dt * v[c]), v: v, dt: dt }); put(k); };
+    put(0); let k = 0, kp = 0, ref = null, rem = 0; const want = [], V = new Float32Array(16), Pm = new Float32Array(16), vp = new Float32Array(16), e = [0, 0, 0, 0, 0, 0, 1, 0.55], u32 = new Uint32Array(8), f32 = new Float32Array(u32.buffer), lerp = (a, b, t) => a.map((u, c) => f(u) + t * (f(b[c]) - f(u)));
+    for (let d = 0; d < ND; d++) {
+      const n = d ? [1, 2, 4, 0, 3][d % 5] : 1; for (let i = 0; i < n; i++) { step(); k++; }
+      const al = f([1, 0.3, 0.75, 0.9][d % 4]), g = lerp(S[k - 1].p, S[k].p, al), at = g.map((u, c) => f(u + [0.05, 0.2, -0.03][c] * Math.sin(d + c))); let dt = rem - (1 - al) * f(S[k].dt); for (let i = 0; i < k - kp; i++) dt += f(S[k - i].dt); rem = (1 - al) * f(S[k].dt);
+      if (!ref) ref = { x: g.map((u, c) => u - 2 / W * f(S[k].v[c])), v: S[k].v.map(f), g: g };
+      else { if (dt > 0) for (let c = 0; c < 3; c++) { const sl = (g[c] - ref.g[c]) / dt, ex = Math.exp(-W * dt), y = ref.x[c] - ref.g[c] + 2 * sl / W, z = ref.v[c] - sl, t = (z + W * y) * dt; ref.x[c] = g[c] - 2 * sl / W + (y + t) * ex; ref.v[c] = sl + (z - W * t) * ex; } ref.g = g; }
+      const a = ref.x.map((u, c) => u + 2 / W * ref.v[c]); e[0] = at[0] - 0.4; e[1] = at[1] - 2; e[2] = at[2] + 0.8; e[3] = at[0]; e[4] = at[1]; e[5] = at[2]; F.nav.lookAt(V, e); F.nav.perspective(Pm, e, 0.05, 4000); F.nav.mul(vp, Pm, V); want.push({ a: a, eye: [e[0], e[1], e[2]].map((u, c) => u + a[c] - at[c]) });
+      const cd = new Float32Array(CF); cd.set(vp); cd[16] = al; cd[32] = e[0]; cd[33] = e[1]; cd[34] = e[2]; dev.queue.writeBuffer(cam, 0, cd); u32[0] = k; u32[1] = k - kp; u32[2] = d ? 0 : 1; u32[3] = SN; f32.set(at, 4); f32[7] = W; dev.queue.writeBuffer(au, 0, u32); kp = k;
+      const enc = dev.createCommandEncoder(), cp = enc.beginComputePass(); cp.setPipeline(pipe); cp.setBindGroup(0, bg); cp.dispatchWorkgroups(1); cp.end(); enc.copyBufferToBuffer(an, 0, rb, d * RS, 48); enc.copyBufferToBuffer(cam, 0, rb, d * RS + 48, 64); dev.queue.submit([enc.finish()]);
+    }
+    await rb.mapAsync(GPUMapMode.READ); const r = new Float32Array(rb.getMappedRange().slice(0)); for (const b of [rb, au, sb, an, cam]) b.destroy(); let wa = 0, wv = 0;
+    for (let d = 0; d < ND; d++) { const o = d * RS / 4, w = want[d], m = r.subarray(o + 12, o + 28), a = w.a, q = (i) => m[i] * a[0] + m[i + 4] * a[1] + m[i + 8] * a[2] + m[i + 12]; for (let c = 0; c < 3; c++) wa = Math.max(wa, Math.abs(r[o + c] + 2 / W * r[o + 4 + c] - a[c])); wv = Math.max(wv, Math.abs(q(0) / q(3)), Math.abs(q(1) / q(3))); }
+    const ok = wa < 2e-4 && wv < 5e-4, px = wv * 0.5 * G.canvas.height;
+    det.push('the camera\'s aim on the GPU: ' + ND + ' draws over ' + k + ' steps, 50 of them h / 32 in a hit, 200 m from the world\'s middle | the anchor at most ' + (wa * 1e6).toFixed(1) + ' um from the spring in f64, the view\'s middle at most ' + px.toFixed(3) + ' px from it');
+    return { ok: ok, line: 'the camera\'s aim: the GPU holds the view on the plane that the frame draws, within ' + (wa * 1000).toFixed(3) + ' mm of the spring in f64 through a hit: ' + yn(ok) + (ok ? ' (right)' : ' (WRONG)') };
+  }
   function sameMark(nS, k, a, b) { return k < nS ? (a & ~128) === (b & ~128) : a === b; } // build 189: two marks the same, a stick's B_OFF aside (the touch check holds it to its own tests at their edges)
   function pfGbuf(E, enc) { // build 188: a copy of pcf's pieces' part after a step (frame.wgsl's pfG: 3 vec4s a label, the lengths in the third), recorded into enc
     const n = E.n, b = E.dev.createBuffer({ size: 48 * n, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); enc.copyBufferToBuffer(E.buf.pcf, (9 * n + 2 * E.St.nL) * 16, b, 0, 48 * n); return b;
   }
   function pathOf(c, gG) { // build 188: the GPU's choices in a slot from its ctl (c) and pfGbuf's copy (gG): the start's point, each round's length of the plane, and of each piece by its label (z round 1's, y round 2's)
     const n = gG.length / 12, r1 = new Float64Array(n), r2 = new Float64Array(n); for (let j = 0; j < n; j++) { r1[j] = gG[j * 12 + 10]; r2[j] = gG[j * 12 + 9]; }
-    return { b: c[12], al: [c[14], c[13]], als: [r1, r2] };
+    return { b: c[12], bo: c[69], al: [c[14], c[13]], als: [r1, r2] }; // bo (build 208): the start's point of what broke off
   }
   function samePath(pg, tr) { // build 188: the GPU's choices (pathOf) against the CPU step's: the start's point, and each round's length of the plane and of each piece that the step took (its labels: not NaN)
-    if (pg.b !== tr.b || pg.al[0] !== tr.al[0] || pg.al[1] !== tr.al[1]) return false;
+    if (pg.b !== tr.b || (tr.Go.length > 0 && pg.bo !== tr.bo) || pg.al[0] !== tr.al[0] || pg.al[1] !== tr.al[1]) return false;
     for (let r = 0; r < 2; r++) { const A = pg.als[r], B = tr.als ? tr.als[r] : null; if (!B) continue; for (let i = 0; i < B.length; i++) if (!Number.isNaN(B[i]) && A[i] !== B[i]) return false; }
     return true;
   }
-  function saveO(O) { return { x: O.x.slice(), v: O.v.slice(), xm: O.xm.slice(), vm: O.vm.slice(), q: O.q.slice(), w: O.w.slice(), brk: O.brk.slice(), cnt: O.cnt.slice(), over: O.over, poff: O.poff.slice(), poffN: O.poffN, gs: O.gs.slice(), gsm: O.gsm.slice(), dtp: O.dtp, kindp: O.kindp, ghNow: O.ghNow, caught: O.caught, pc: { lab: O.pc.lab.slice(), sa: O.pc.sa.slice(), main: O.pc.main, count: O.pc.count, cnt: O.pc.cnt.slice(), run: O.pc.run, gen: O.pc.gen }, gone: O.gone.slice(), pap: O.pap ? O.pap.slice() : null }; } // the CPU step's state, the pieces as it reads them (build 138), the glue's flow in it (build 121: a slot run again from its start takes the flow as it was)
-  function loadO(O, S) { O.x.set(S.x); O.v.set(S.v); O.xm.set(S.xm); O.vm.set(S.vm); O.q.set(S.q); O.w.set(S.w); O.brk.set(S.brk); O.cnt.set(S.cnt); O.over = S.over; O.poff.set(S.poff); O.poffN = S.poffN; O.gs.set(S.gs); O.gsm.set(S.gsm); O.dtp = S.dtp; O.kindp = S.kindp; O.ghNow = S.ghNow; O.caught = S.caught; O.pc.lab.set(S.pc.lab); O.pc.sa.set(S.pc.sa); O.pc.main = S.pc.main; O.pc.count = S.pc.count; O.pc.cnt = S.pc.cnt.slice(); O.pc.run = S.pc.run; O.pc.gen = S.pc.gen; O.gone.set(S.gone); if (S.pap) O.pap.set(S.pap); } // build 152: the joints of a part that left, and the paper's flaps (a slot run again starts from them too)
+  function saveO(O) { return { x: O.x.slice(), v: O.v.slice(), xm: O.xm.slice(), vm: O.vm.slice(), q: O.q.slice(), w: O.w.slice(), brk: O.brk.slice(), cnt: O.cnt.slice(), over: O.over, poff: O.poff.slice(), poffN: O.poffN, gs: O.gs.slice(), gsm: O.gsm.slice(), dtp: O.dtp, kindp: O.kindp, ghNow: O.ghNow, caught: O.caught, pc: { lab: O.pc.lab.slice(), sa: O.pc.sa.slice(), main: O.pc.main, count: O.pc.count, cnt: O.pc.cnt.slice(), run: O.pc.run, gen: O.pc.gen }, gone: O.gone.slice(), und: O.und.slice(), pap: O.pap ? O.pap.slice() : null }; } // the CPU step's state, the pieces as it reads them (build 138), the glue's flow in it (build 121: a slot run again from its start takes the flow as it was)
+  function loadO(O, S) { O.x.set(S.x); O.v.set(S.v); O.xm.set(S.xm); O.vm.set(S.vm); O.q.set(S.q); O.w.set(S.w); O.brk.set(S.brk); O.cnt.set(S.cnt); O.over = S.over; O.poff.set(S.poff); O.poffN = S.poffN; O.gs.set(S.gs); O.gsm.set(S.gsm); O.dtp = S.dtp; O.kindp = S.kindp; O.ghNow = S.ghNow; O.caught = S.caught; O.pc.lab.set(S.pc.lab); O.pc.sa.set(S.pc.sa); O.pc.main = S.pc.main; O.pc.count = S.pc.count; O.pc.cnt = S.pc.cnt.slice(); O.pc.run = S.pc.run; O.pc.gen = S.pc.gen; O.gone.set(S.gone); O.und.set(S.und); if (S.pap) O.pap.set(S.pap); } // build 152: the joints of a part that left, and the paper's flaps (a slot run again starts from them too)
   function noFlaps(St) { return Object.assign({}, St, { flap: { n: 0, stick: [], end: [], axis: [], g: [], rib: [], tip: [], root: [] }, flapWord: new Uint32Array(St.nS) }); } // the same frame with no spar marked as a flap: no stick takes the flaps' path in the step
   function bumpWorld(Wn) { Wn.mesh = F.world.bumps(Wn.mesh, BUMP.amp, BUMP.seed, Math.tan(BUMP.fall)); return Wn; } // build 198: the roll's world: the floor alone, its mesh bumpy on its fall
   function bumpHome(O, St, Wn) { // build 198: the plane on its gear on the bumps, its keel at its stance on the fall (its nose down the fall's angle from its stance on a level floor), each point 0.5 mm or more over
@@ -1018,7 +1041,7 @@ FBF.accept = (function () {
     const V = F.world.valleyOf(Wn.Wd), z0 = F.valley.height(V, ga.c[0], ga.c[1], { z: 0, kind: 0, slope: 0 }).z, H = h || VL.h, g = Object.assign({}, ga, { c: [ga.c[0], ga.c[1], Math.fround(z0 + H * V.S)] }); // build 202: from the game's start in the air (glideAir), as the game's own start is on the road
     G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; F.inputs.clear(G.I); G.I.live = true; G.snapEvery = false; G.K[1] = 3; Wn.grow.glide = g;
     const U32 = new Uint32Array(G.ring.f.buffer), f = G.ring.f, sums = new Map(), rec = new Map(); let firstTouch = -1, slots = 0, subs = 0, from = Infinity;
-    G.onAnswer = (s) => { if (s <= from) return; const o = F.ring.at(G.ring, s); slots++; if (U32[o + 14] & 2) subs++; if (firstTouch < 0 && U32[o + 13] > 0) firstTouch = s;
+    G.onAnswer = (s) => { if (s <= from) return; const o = F.ring.at(G.ring, s); slots++; if (U32[o + 14] & 2) subs++; if (firstTouch < 0 && (U32[o + 13] & 255) > 0) firstTouch = s;
       sums.set(s, [f[o + 1], f[o + 2], f[o + 3], f[o + 4], f[o + 5], f[o + 6], (U32[o + 14] & L.flag.touch) !== 0, f[o + 15], f[o + 16], f[o + 17], f[o + 18]]); };
     G.onStep = (s) => { rec.set(s, [G.K[0], G.K[30], G.K[35], G.K[29]]); };
     const near = (s) => { for (let k = s; k > s - 200; k--) if (sums.has(k)) return sums.get(k); return null; }; // the newest answered slot at or before step s
@@ -1177,7 +1200,7 @@ FBF.accept = (function () {
     const gpu = async (s, upto, want) => { // the GPU from the CPU step's state: its dispatches to upto (or the whole slot), then the buffers wanted
       upload(E, O); setIn(s); const enc = dev.createCommandEncoder(), out = {}, bufs = [];
       if (upto < 0) F.engine.recordSteps(E, enc, s, 1, null); else F.engine.recordList(E, enc, s, E.list.slice(0, upto + 1), 1, false);
-      for (const name of want) { const size = { pos: n * 32, vel: n * 16, old: n * 48 + 16, xc: n * 32, qc: n * 16, dz: n * 32, trn: n * 32, ctl: 256, mrk: E.m * 4, sum: L.sum * 4, pap: E.papBytes, pcs: n * 4, pcf: (12 * n + 2 * St.nL) * 16 }[name], b = dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }); if (name === 'sum') F.engine.copySummaries(E, enc, s, 1, b, 0); else enc.copyBufferToBuffer(E.buf[name], 0, b, 0, size); bufs.push([name, b]); }
+      for (const name of want) { const size = { pos: n * 32, vel: n * 16, old: n * 48 + 16, xc: n * 32, qc: n * 16, dz: n * 32, trn: n * 32, ctl: F.engine.CTL, mrk: E.m * 4, sum: L.sum * 4, pap: E.papBytes, pcs: n * 4, pcf: (12 * n + 2 * St.nL) * 16 }[name], b = dev.createBuffer({ size: size, usage: U.MAP_READ | U.COPY_DST }); if (name === 'sum') F.engine.copySummaries(E, enc, s, 1, b, 0); else enc.copyBufferToBuffer(E.buf[name], 0, b, 0, size); bufs.push([name, b]); }
       dev.queue.submit([enc.finish()]);
       for (const [name, b] of bufs) { await b.mapAsync(GPUMapMode.READ); out[name] = name === 'mrk' || name === 'sum' ? b.getMappedRange().slice(0) : new Float32Array(b.getMappedRange().slice(0)); b.destroy(); }
       return out;
@@ -1223,8 +1246,8 @@ FBF.accept = (function () {
       const gF = await gpu(s, -1, ['pos', 'vel', 'old', 'trn', 'ctl', 'mrk', 'sum', 'pcf']), gB = await gpu(s, cut.press - 1, ['pos', 'vel', 'old']), g4 = await gpu(s, cut.rdz, ['xc', 'qc', 'dz']); // gB: the slot's end before the pressed points stop; g4 (build 183): the end's rigid correction
       const Ls = F.cpuStep.rigidPieces(O), Lc = F.cpuStep.piecesOf(O, 1), pfG = (L) => (9 * n + 2 * St.nL + 3 * L) * 4, lens = (pf, Lz) => { const r = new Float64Array(n).fill(NaN); for (const L of Lz) r[L] = pf[pfG(L) + 8]; return r; }, rls = lens(gF.pcf, Ls); // build 187: each piece's length (pickP's), by its label
       const als = [lens(g2.pcf, Lc), lens(g2b.pcf, Lc)]; // build 188: each piece's own length of each round's coarse correction (every piece, a lone joint too)
-      const ref = F.cpuStep.step(O, inp), after = saveO(O), pg = { b: gF.ctl[12], al: [gF.ctl[14], gF.ctl[13]], als: als, rl: gF.ctl[15], rls: rls }, gdt = new Float32Array(gF.sum)[12], grows = new Uint32Array(gF.sum)[13], gm = new Uint32Array(gF.mrk);
-      let cmp = ref, cx = after; const sameP = pg.b === ref.b && pg.al.every((a, r) => a === ref.al[r]) && pg.rl === ref.rl && (!ref.rls || Ls.every((L) => pg.rls[L] === ref.rls[L])) && pg.als.every((A, r) => Lc.every((L) => A[L] === (ref.als[r] || [])[L]));
+      const ref = F.cpuStep.step(O, inp), after = saveO(O), pg = { b: gF.ctl[12], bo: gF.ctl[69], al: [gF.ctl[14], gF.ctl[13]], als: als, rl: gF.ctl[15], rls: rls }, gdt = new Float32Array(gF.sum)[12], grows = new Uint32Array(gF.sum)[13] & 255, gm = new Uint32Array(gF.mrk);
+      let cmp = ref, cx = after; const sameP = pg.b === ref.b && (ref.Go.length === 0 || pg.bo === ref.bo) && pg.al.every((a, r) => a === ref.al[r]) && pg.rl === ref.rl && (!ref.rls || Ls.every((L) => pg.rls[L] === ref.rls[L])) && pg.als.every((A, r) => Lc.every((L) => A[L] === (ref.als[r] || [])[L]));
       if (!sameP) { loadO(O, snap); cmp = F.cpuStep.step(O, Object.assign({}, inp, { path: pg })); cx = saveO(O); }
       const pr = pressGap(gB, gF); worstV = Math.max(worstV, pr.dv, pr.dh); worstM = Math.max(worstM, pr.dx); const okR = pr.dv <= pr.vb && pr.dh <= pr.vb && pr.dx <= 1e-8; // f32's rounding of the speeds that the stop handles (build 179: builds 119 to 178 held 1e-5 m/s, a few m/s's, and the matchstick plane's tree hit stops a joint from 5 m/s within 1.2e-5), and of a move of a few mm
       O.brk.set(snap.brk); O.pc.lab.set(snap.pc.lab); O.pc.main = snap.pc.main; O.gone.set(snap.gone); // build 187: and the pieces as the slot's step had them (the search runs after the slot's breaks)
@@ -1597,7 +1620,7 @@ FBF.accept = (function () {
       for (let s = 0; s < nQ; s++) { const K = pap[s * PP + 3]; if (K >= 1 && K <= 4) fp++; else if (K >= 5 && K <= 8) fo++; else if (K === 9) air++; else if (K === 10) rest++; else if (K === 11) gone++; else if (K !== 0) bad++; if (K !== 0) for (let t = 0; t < PP; t++) if (!isFinite(pap[s * PP + t])) bad++; }
       return { ok: bad === 0, line: 'the paper at the stop: ' + fp + ' flaps, ' + fo + ' folds, ' + air + ' loose squares in the air and ' + rest + ' at rest on the ground' + (gone ? ', ' + gone + ' that left the step' : '') + (bad ? ' (WRONG: ' + bad + ' numbers that are no kind or not finite)' : '') };
     };
-    G.onAnswer = (s) => { if (s <= from) return; const o = F.ring.at(G.ring, s), f = G.ring.f; slots++; if (U32[o + 14] & 2) subs++; if (firstTouch < 0 && U32[o + 13] > 0) firstTouch = s; if (G.P.gn) gmax = Math.max(gmax, G.P.gpu[(G.P.gi + G.P.gpu.length - 1) % G.P.gpu.length]); // gmax: the GPU's longest frame (the frame before each answer)
+    G.onAnswer = (s) => { if (s <= from) return; const o = F.ring.at(G.ring, s), f = G.ring.f; slots++; if (U32[o + 14] & 2) subs++; if (firstTouch < 0 && (U32[o + 13] & 255) > 0) firstTouch = s; if (G.P.gn) gmax = Math.max(gmax, G.P.gpu[(G.P.gi + G.P.gpu.length - 1) % G.P.gpu.length]); // gmax: the GPU's longest frame (the frame before each answer)
       if (G.K[0] === 1 && G.K[1] === 3 && G.K[3] > from && s >= G.K[3] && !(U32[o + 14] & L.flag.hold)) { // the glide's free slots: where it started, where it was after its first 2 s, and its last place and velocity
         fl.t += f[o + 12]; if (fl.n++ === 0) for (let c = 0; c < 3; c++) fl.p0[c] = f[o + 1 + c];
         if (!fl.a && fl.t >= 2) { fl.a = 1; fl.ta = fl.t; for (let c = 0; c < 3; c++) fl.pa[c] = f[o + 1 + c]; }
@@ -1872,6 +1895,9 @@ FBF.accept = (function () {
     try { slackL = await slackCheck(G, det); } catch (e) { fail('the slack sticks: ' + e.message); slackL.line = 'the slack sticks: ' + e.message; }
     checks.slack = slackL.ok;
     if (!slackL.ok) fail('the slack sticks are drawn against the rule: ' + slackL.line);
+    let aimL = { ok: false, line: 'the camera\'s aim: not run' }; // build 208
+    try { aimL = await aimCheck(G, det); } catch (e) { fail('the camera\'s aim: ' + e.message); aimL.line = 'the camera\'s aim: ' + e.message; }
+    checks.aim = aimL.ok; if (!aimL.ok) fail('the camera\'s aim is off: ' + aimL.line);
     say('the tack\'s end on the GPU...');
     let sevL = { ok: false, line: 'the tack: not run' };
     try { sevL = await severCheck(G, det); } catch (e) { fail('the tack: ' + e.message); sevL.line = 'the tack: ' + e.message; }
@@ -2064,7 +2090,7 @@ FBF.accept = (function () {
     sum.push(swL.line); // build 200
     sum.push(stL.line); // build 202
     sum.push(peelL.line);
-    sum.push(slackL.line);
+    sum.push(slackL.line); sum.push(aimL.line);
     sum.push(sevL.line);
     sum.push(overL.line); // build 190
     sum.push(catchL.line);
@@ -2127,6 +2153,7 @@ FBF.accept = (function () {
       await one('contact', () => touchCheck(G, det));
       await one('peel', () => peelCheck(G, det));
       await one('slack', () => slackCheck(G, det));
+      await one('aim', () => aimCheck(G, det)); // build 208
       await one('sever', () => severCheck(G, det));
       await one('over', () => overCheck(G, det)); // build 190
       await one('catch', () => catchCheck(G, det));
@@ -2154,5 +2181,5 @@ FBF.accept = (function () {
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => M.status('Copied: ' + head), sel); else sel();
   }
-  return { run: runTest, short: shortRun, growCheck: growCheck, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight } }; // parts: for a quick check of one build
+  return { run: runTest, short: shortRun, growCheck: growCheck, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight } }; // parts: for a quick check of one build
 })();

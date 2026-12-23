@@ -12,7 +12,7 @@
 //   props' cut sweeps the way the plane turns with no wobble. A lighter crash swoops: the eye swings out toward the hit's side, up to SWOOP at ORB, and back. Each offset runs on smootherstep or on a sin^2 bump, so the eye's speed and its change start and end at the rest's own. Over the move the pole shortens toward ZOOM of its length (by
 //   the depth) and the eye dips toward a level look (LOW where the hit is on the ground, the nosedive's look along the impact; DIP under level at a wood hit), at the move's middle.
 // - The look: the point the eye looks at eases toward where the damage will be (the newest hit's place, led by the plane's motion over LEAD of game time), weighted up early in the move and down
-//   toward its end, on a critically damped spring. The orbit's middle eases FOCUS of the way toward the hit.
+//   toward its end, on a critically damped spring. The orbit's middle eases FOCUS of the way toward the hit. Build 208: both leave the hit's place as the plane flies on from it.
 // - Never under the ground (the eye EYE over it), never inside the plane's reach (CLEAR past it, from the focus).
 // Build 197 (Tony, 2026-12-18, 07:45: "The camera plane overall needs to rotate about the COG slightly higher, and the slow mo fly by should be twice as long. Add a slider for impact time. The max zoom
 // out is just twice as far from center. Add a min max silder for the camera in out travel extents"; his answers: the pivot above the COG and the eye at 22.5 degrees, both, and the impact time's
@@ -74,7 +74,8 @@ FBF.rig = (function () {
       if (M.on) {
         M.t += dt; const u = Math.min(1, M.t / M.T), s5 = S5(u), b = BUMP(u);
         R.dAz = M.d0 * (1 - s5) + (M.orbit ? M.r * 2 * Math.PI * S5((u - U0) / (1 - U0)) + M.s * M.W * BUMP(0.5 * u / U0) : M.s * M.A * b); R.dEl = M.e0 * (1 - s5) + M.e * b; R.dL = M.l0 * (1 - s5) - (1 - S.zin) * M.z * L0 * b; // an orbit: the wobble out and back by 2 U0, the sweep from U0
-        lw = M.look * S5(u / 0.15) * (1 - S5((u - 0.7) / 0.3));
+        const hx = R.ap[0] - P[0], hy = R.ap[1] - P[1], hz = R.ap[2] - P[2], away = Math.sqrt(hx * hx + hy * hy + hz * hz) / Math.max(reach, 1e-3); // build 208: the hit's place from the plane's middle, in the plane's own reach
+        lw = M.look * S5(u / 0.15) * (1 - S5((u - 0.7) / 0.3)) * (1 - S5(away - 1)); // build 208: the look holds the hit while the plane is at it, and it is back on the plane once the plane is twice its reach away. Before, the view stayed on the hit's place for up to 10 s, and a plane that flew on left it
         if (u >= 1) { M.on = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; } // a whole turn is the rest's own place
       }
       for (let c = 0; c < 3; c++) { // the look toward where the damage will be, and the orbit's middle toward the hit, on their springs

@@ -17,7 +17,7 @@ FBF.render = (function () {
   function create(gpu, E, base) { // base (build 179): a renderer whose shaders and pipelines this one shares, for a view of a test's own engine (the accept test's checks on the screen): it makes only
     // its own buffers and bind groups, and no record of what shows (shows takes no such view)
     const dev = gpu.dev, U = GPUBufferUsage;
-    const R = { dev: dev, ctx: gpu.ctx, fmt: gpu.fmt, E: E, cam: dev.createBuffer({ size: CAMF * 4, usage: U.UNIFORM | U.COPY_DST }), camData: new Float32Array(CAMF), depth: null, w: 0, h: 0, paper: true, nq: 0, psd: null, base: base || null, win: null };
+    const R = { dev: dev, ctx: gpu.ctx, fmt: gpu.fmt, E: E, cam: dev.createBuffer({ size: CAMF * 4, usage: U.UNIFORM | U.STORAGE | U.COPY_SRC | U.COPY_DST }), camData: new Float32Array(CAMF), depth: null, w: 0, h: 0, paper: true, nq: 0, psd: null, base: base || null, win: null };
     const B = (b, type) => ({ binding: b, visibility: GPUShaderStage.VERTEX, buffer: { type: type } });
     R.bgl = base ? base.bgl : dev.createBindGroupLayout({ entries: [B(0, 'uniform'), B(1, 'read-only-storage'), B(2, 'read-only-storage'), B(3, 'read-only-storage'), B(4, 'read-only-storage'), B(5, 'read-only-storage'), B(6, 'read-only-storage'), B(8, 'read-only-storage')] });
     R.bg = dev.createBindGroup({ layout: R.bgl, entries: [{ binding: 0, resource: { buffer: R.cam } }].concat(['pos', 'old', 'lnk', 'lne', 'trn', 'mrk'].map((k, i) => ({ binding: i + 1, resource: { buffer: E.buf[k] } }))).concat([{ binding: 8, resource: { buffer: E.buf.sqr } }]) }); // sqr: the flaps' table after the squares
@@ -64,12 +64,18 @@ FBF.render = (function () {
       R.ppipePromise = pp('back', -1); R.ppipeInPromise = pp('front', 1); // the paper's outside (its front faces) with a depth bias toward the eye, its inside with one away from it. A line a pixel wide takes its depth on the stick, up to half a pixel
       // from the pixel's middle, where the paper takes its own. On paper seen at a low angle that is millimeters of depth, so the bias follows the paper's slope (2 pixels of it, and never more than 1e-4 of the depth's range)
     }
+    { // build 208: the camera's aim on the GPU (draw.wgsl's aimC): its numbers (aimu), the anchor (anc), and the camera's buffer as aimC writes it
+      const A = (b, type) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: type } }), bgl = dev.createBindGroupLayout({ entries: [A(18, 'uniform'), A(19, 'read-only-storage'), A(20, 'storage'), A(21, 'storage')] });
+      R.aimu = dev.createBuffer({ size: 32, usage: U.UNIFORM | U.COPY_DST }); R.anc = dev.createBuffer({ size: 48, usage: U.STORAGE | U.COPY_SRC | U.COPY_DST }); R.aimF = new Float32Array(8); R.aimU = new Uint32Array(R.aimF.buffer); R.aimK = 0; // aimK: the newest step of the draw before
+      R.abg = dev.createBindGroup({ layout: bgl, entries: [[18, R.aimu], [19, E.buf.sum], [20, R.anc], [21, R.cam]].map((e) => ({ binding: e[0], resource: { buffer: e[1] } })) });
+      R.aimPromise = dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [bgl] }), compute: { module: R.mod, entryPoint: 'aimC' } });
+    }
     R.color = { view: null, clearValue: { r: 0.95, g: 0.9, b: 0.84, a: 1 }, loadOp: 'clear', storeOp: 'store' }; // a pastel sky for now
     R.depthAtt = { view: null, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' };
     R.desc = { colorAttachments: [R.color], depthStencilAttachment: R.depthAtt, timestampWrites: undefined };
     return R;
   }
-  async function ready(R) { R.pipe = await R.pipePromise; R.wpipe = await R.wpipePromise; R.tpipe = await R.tpipePromise; R.lpipe = await R.lpipePromise; if (R.nq) { R.ppipe = await R.ppipePromise; R.ppipeIn = await R.ppipeInPromise; if (!R.base) { R.vsPipe = await R.vsPromise; R.vrPipe = await R.vrPromise; R.vjPipe = await R.vjPromise; R.vpPipe = await R.vpPromise; } } return R; }
+  async function ready(R) { R.pipe = await R.pipePromise; R.wpipe = await R.wpipePromise; R.tpipe = await R.tpipePromise; R.lpipe = await R.lpipePromise; if (!R.base) R.aimPipe = await R.aimPromise; if (R.nq) { R.ppipe = await R.ppipePromise; R.ppipeIn = await R.ppipeInPromise; if (!R.base) { R.vsPipe = await R.vsPromise; R.vrPipe = await R.vrPromise; R.vjPipe = await R.vjPromise; R.vpPipe = await R.vpPromise; } } return R; }
   const CAMF = 52; // the camera's uniform in floats (render/draw.wgsl's Cam: 208 bytes; build 198 adds gnd, build 199 pat and fog)
   function worldMesh(W) { // the ground (its mesh, then the field around it) and each capsule as a tube of 16 sides with a cap of 16 fans at each end. Its gn: the ground's vertices at its start
     const v = [];
@@ -149,7 +155,11 @@ FBF.render = (function () {
     R.depth = R.dev.createTexture({ size: [w, h], format: 'depth24plus', usage: GPUTextureUsage.RENDER_ATTACHMENT });
     R.depthAtt.view = R.depth.createView(); R.w = w; R.h = h;
   }
-  function draw(R, enc, vp, fn, ts) { // one render pass: the sticks, blended at fn[FBF.FN.alpha] between the two newest steps
+  function aimAt(R, enc, aim, k) { // build 208: before the draw, the GPU moves the view onto the plane as this frame draws it (draw.wgsl's aimC). aim: proc/nav.js's; k: the newest step
+    const u = R.aimU, f = R.aimF; u[0] = k; u[1] = Math.max(0, k - R.aimK); u[2] = aim.cut || k < R.aimK || k - R.aimK > FBF.LAYOUT.sumSlots - 2 ? 1 : 0; u[3] = FBF.LAYOUT.sumSlots; f[4] = aim.at[0]; f[5] = aim.at[1]; f[6] = aim.at[2]; f[7] = aim.w; R.aimK = k;
+    R.dev.queue.writeBuffer(R.aimu, 0, f); const cp = enc.beginComputePass(); cp.setPipeline(R.aimPipe); cp.setBindGroup(0, R.abg); cp.dispatchWorkgroups(1); cp.end();
+  }
+  function draw(R, enc, vp, fn, ts, aim) { // one render pass: the sticks, blended at fn[FBF.FN.alpha] between the two newest steps. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none
     const c = R.camData;
     for (let i = 0; i < 16; i++) c[i] = vp[i];
     c[16] = fn[FBF.FN.alpha]; c[17] = 2 * FBF.PHYS.build.glue.strength * FBF.PHYS.build.glue.t / (FBF.PHYS.build.glue.E * FBF.PHYS.build.stick.width); // the glue's break bend (0.043 rad) shows the full warm color
@@ -164,6 +174,7 @@ FBF.render = (function () {
     const M = W && W.mesh; // build 199: in the valley, the mesh's square, where the terrain draws nothing (draw.wgsl's fsT), and the terrain's fog; elsewhere a square that holds nothing
     if (R.valley && M) { c[44] = M.x0; c[45] = M.y0; c[46] = M.x0 + M.N * M.dg; c[47] = M.y0 + M.N * M.dg; } else { c[44] = 1; c[45] = 1; c[46] = -1; c[47] = -1; } c[48] = TT.fog[0]; c[49] = TT.fog[1];
     R.dev.queue.writeBuffer(R.cam, 0, c);
+    if (aim && aim.on) aimAt(R, enc, aim, fn[FBF.FN.step]);
     R.tex = R.ctx.getCurrentTexture(); R.color.view = R.tex.createView();
     R.desc.timestampWrites = ts;
     paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg);
@@ -250,6 +261,6 @@ FBF.render = (function () {
     if (!R.nq || R.base) return;
     R.dev.queue.writeBuffer(R.vis, 0, R.zero, 0, 2 * R.nq); R.dev.queue.writeBuffer(R.visj, 0, R.zero, 0, Math.ceil(R.E.n / 4) * 4);
   }
-  function destroy(R) { if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
+  function destroy(R) { if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
   return { create: create, ready: ready, resize: resize, draw: draw, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();
