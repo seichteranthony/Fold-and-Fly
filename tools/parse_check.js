@@ -2,6 +2,7 @@
 // 1. Each script of the built page must parse (acorn, as a classic script).
 // 2. With a tree: each .js file of the tree must parse, and no comment in a .js or .wgsl file may hide code. A `//` comment that ends in `;`, `{` or `}`, or (build 185) that holds a key with a list, a list's end or a dispatch, is flagged: twice in builds 1 to 94
 //    a `//` in the middle of a line hid the code after it. Comments sit at the ends of lines only.
+// 3. No scope may declare two functions with one name (build 212): the later one wins with no error, and at build 212 a new function took the place of an older one, so the page did not start.
 // Written again at build 156 (the first form was lost with build 155's source archive).
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -10,10 +11,16 @@ for (const p of ['acorn', '/opt/npm-tools/node_modules/acorn']) { try { acorn = 
 if (!acorn) { console.log('parse check: acorn is not here'); process.exit(2); }
 
 function hides(text) { const t = text.trim(); return /[;{}]$/.test(t) || /\w+: \['|'\w*'\],|go\('/.test(t); } // a comment that may hide code: it ends as a statement or a block does, or (build 185) it holds a key with a list, a list's end or a dispatch, as when a comment set in a line's middle swallowed a kernel's entry (builds 182, 183 and 185)
+function twice(node, name, bad) { // two functions with one name in one block
+  if (!node || typeof node !== 'object') return; if (Array.isArray(node)) { for (const q of node) twice(q, name, bad); return; } if (typeof node.type !== 'string') return;
+  if (node.type === 'Program' || node.type === 'BlockStatement') { const seen = new Set(); for (const q of node.body) if (q.type === 'FunctionDeclaration') { if (seen.has(q.id.name)) bad.push(name + ': two functions with the name ' + q.id.name); seen.add(q.id.name); } }
+  for (const k in node) if (k !== 'type' && k !== 'start' && k !== 'end') twice(node[k], name, bad);
+}
 function parseJs(src, name, bad, flags) {
-  const comments = [];
-  try { acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script', onComment: (block, text, start) => { if (!block) comments.push({ text: text, start: start }); } }); }
+  const comments = []; let ast = null;
+  try { ast = acorn.parse(src, { ecmaVersion: 'latest', sourceType: 'script', onComment: (block, text, start) => { if (!block) comments.push({ text: text, start: start }); } }); }
   catch (e) { bad.push(name + ': ' + e.message); return; }
+  if (flags) twice(ast, name, bad);
   if (flags) for (const c of comments) if (hides(c.text)) { const line = src.slice(0, c.start).split('\n').length; flags.push(name + ':' + line + ': //' + c.text.slice(0, 70)); }
 }
 function walk(dir, out) {

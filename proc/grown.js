@@ -55,7 +55,7 @@ FBF.grown = (function () {
     const ringOf = (i) => { // the ring of a joint
       if (crewJ[i]) return crew; const k = zone[i];
       if (!wing[i] && own[i] === 0 && k > 0) return ringOf(wheel2); // the middle hull's wheel under its keel comes with the right hull's wheel (build 174)
-      if (!wing[i] && k > 0) { if (gearJ[i]) { let r = 0; for (const j of gearNb[i]) r = Math.max(r, ringOf(j)); return r; } // a wheel and the pin (build 173, the sit test): with the last joint that their wires hold on to, so the hull stands on its gear once its keel can carry it
+      if (!wing[i] && k > 0) { if (gearJ[i]) { let r = 0; for (const j of gearNb[i]) r = Math.max(r, ringOf(j)); return St.gearKind[i] === 1 ? Math.min(r + 1, base[k] + nR[k] - 1) : r; } // a wheel and the pin (build 173, the sit test): with the last joint that their wires hold on to, so the hull stands on its gear once its keel can carry it. Build 212: a wheel one ring later, once the keel's bays from the wing to its wires are whole. On springy legs each wheel takes its share of the weight at once, and a half-built keel broke under it
         const y = P[i * 4 + 1], f = (y > mid[k] ? (y - mid[k]) / Math.max(1e-9, y1[k] - mid[k]) : (mid[k] - y) / Math.max(1e-9, mid[k] - y0[k])) * (keelJ[i] ? (y > mid[k] ? PACE.keel : PACE.aft) : y > mid[k] ? PACE.rest : PACE.tail); return inZone(k, PACE.from + Math.min(1, f) * (nR[k] - PACE.from)); }
       return inZone(k, (Math.abs(P[i * 4]) - z0(k)) / BAY - 0.1); // (the wing by its bays: a rib's joint with the bay inside it)
     };

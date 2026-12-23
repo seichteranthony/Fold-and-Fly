@@ -54,7 +54,7 @@ FBF.engine = (function () {
     if (!W) return f;
     if (W.caps.length > 8) throw new Error('the world has ' + W.caps.length + ' capsules, and the step holds 8');
     W.caps.forEach((c, i) => { f.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); });
-    f[64] = W.ground; f[65] = W.kw; f[66] = W.kgd; f[67] = W.mu; f[86] = W.roll; u[72] = W.caps.length; u[73] = 1; f[7] = T.under; // build 208: the first capsule's free word (frame.wgsl's World)
+    f[64] = W.ground; f[65] = W.kw; f[66] = W.kgd; f[67] = W.mu; f[86] = W.roll; u[72] = W.caps.length; u[73] = 1; f[7] = T.under; f[15] = W.leg; f[23] = W.legBack; f[31] = W.legRise; // build 208: the first capsule's free word (frame.wgsl's World). Build 212: the next three's, a leg's stiffness, the speed at which it gives nothing back, and 1 / the time in which a new leg takes its whole share of the weight
     f[95] = W.wheel || 0; const M = W.mesh; // build 198: a wheel's radius (its rim touches), and the ground's mesh (frame.wgsl's meshPl)
     if (M) meshData(M, f, u);
     return f;
@@ -67,7 +67,7 @@ FBF.engine = (function () {
   const CD = new Float32Array(64), CU = new Uint32Array(1);
   function setCaps(E) { // build 202: the world's capsules again (the start's tree moves with the world's scale: proc/world.js's treeCaps), before the next submit's steps: floats 0 to 63, and their count (u32 72)
     const W = E.W; if (!W) return; if (W.caps.length > 8) throw new Error('the world has ' + W.caps.length + ' capsules, and the step holds 8');
-    CD.fill(0); W.caps.forEach((c, i) => { CD.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); }); CD[7] = SV.touch.under; CU[0] = W.caps.length;
+    CD.fill(0); W.caps.forEach((c, i) => { CD.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); }); CD[7] = SV.touch.under; CD[15] = W.leg; CD[23] = W.legBack; CD[31] = W.legRise; CU[0] = W.caps.length;
     E.dev.queue.writeBuffer(E.buf.wld, 0, CD); E.dev.queue.writeBuffer(E.buf.wld, 72 * 4, CU);
   }
   function setMesh(E, M) { // build 199: the ground mesh moves (proc/main.js's patch): its part of the world's uniform again, before the next submit's steps. The wheel's radius stays (float 95)

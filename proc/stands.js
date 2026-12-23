@@ -35,11 +35,15 @@ FBF.stands = (function () {
     for (let i = 0; i < n; i++) { Sx.on[i] = rec.lab[i] === rec.main ? 1 : 0; Sx.lab[i] = rec.lab[i]; Sx.gone[i] = rec.gone && rec.gone[i] ? 1 : 0; }
     Sx.mrk.set(rec.mrk); if (rec.poff) Sx.poff.set(rec.poff); else Sx.poff.fill(0); Sx.main = rec.main; Sx.count = rec.count; Sx.gen = rec.gen; Sx.step = rec.step; middle(Sx); Sx.ver++;
   }
+  function look(Sx, rec) { // build 212: a look at the marks alone, of the same generation: the structure is as the last read has it, and so are the levels, the lattice and the trim. It shows the spider which new sticks fit now (the step's mark 128)
+    if (rec.gen !== Sx.gen || rec.step <= Sx.step) return false;
+    Sx.mrk.set(rec.mrk); if (rec.poff) Sx.poff.set(rec.poff); Sx.step = rec.step; Sx.ver++; return true;
+  }
   const NONE = 0xFFFFFFFF;
   function save(Sx, out) { out[0] = Sx.want < 0 ? NONE : Sx.want; out[1] = Sx.last === -Infinity ? NONE : Sx.last; out[2] = Sx.pwant; out[3] = 0; } // build 192: and the paper's flags' count that the newest read holds // the snapshot's part: the newest generation that a summary showed, and the step of the last read
   function load(Sx, part, newest) { // that part back, with the newest source that the levels hold (proc/lvjob.js's newest): the plane as that read held it, or whole
     if (newest) read(Sx, newest); else design(Sx);
     Sx.want = part[0] === NONE ? -1 : part[0]; Sx.last = part[1] === NONE ? -Infinity : part[1]; Sx.pwant = part[2];
   }
-  return { make: make, design: design, setHome: setHome, record: record, read: read, save: save, load: load };
+  return { make: make, design: design, setHome: setHome, record: record, read: read, look: look, save: save, load: load };
 })();

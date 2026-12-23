@@ -68,7 +68,7 @@ FBF.spider = (function () {
     const alts = []; for (let p = 0; p < m; p++) if (rk.alt && rk.alt[p]) alts.push(p); alts.sort((a, b) => rk.away[b] - rk.away[a] || a - b);
     return { St: St, rk: rk, eng: eng, seat: Math.max(0, seat), at: new Float64Array(3), mid: new Float64Array(3), free: 0, sticks: 0, paper: 0, mrk: new Uint32Array(m), poff: new Uint8Array(St.nQ), gone: new Uint8Array(n), on: new Uint8Array(n), ver: -1,
       qs: new Int32Array(QN), qp: new Int32Array(QN), qn: 0, tries: new Uint8Array(m), cc: new Uint8Array(m), hold: 0, charge: 1, until: -1, built: 0, loads: 0, lack: false, left: 0, owed: new Int32Array(OW), ow: 0, pay: false, now: 0, reach: new Uint8Array(m), back: false, pop: 0, took: 0, pk: null, carry: null, av: [0, 0], open: new Uint8Array(rk.sets || 1), set: 0, up: 0, need: [0, 0, 0], lackS: false, lackP: false,
-      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, next: -1, alts: alts, off: false, gap: false, all: false, k: 0, cls: new Uint8Array(m), clsForm: -1, wait: new Uint8Array(2), core: new Int32Array(2), short: 0, top: 0, since: -1, down: false, ground: false, from: 0, haul: false, block: -1, blockP: 0, wreck: -1, lost: new Int32Array(n).fill(-1), swap: -1, swapAt: 0,
+      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, next: -1, alts: alts, off: false, gap: false, all: false, k: 0, cls: new Uint8Array(m), clsForm: -1, wait: new Uint8Array(2), core: new Int32Array(2), short: 0, top: 0, since: -1, down: false, ground: false, from: 0, haul: false, block: -1, blockP: 0, wreck: -1, lost: new Int32Array(n).fill(-1), swap: -1, swapAt: 0, unfit: 0,
       far: new Float32Array(m), farVer: -1, farForm: -1, dR: new Int16Array(n), dD: new Int16Array(n), dU: new Int16Array(n), dB: Array.from({ length: (rk.last || 0) + 3 }, () => []), lastL: false, src: 0, miss: new Int32Array(258) };
   } // free: the step at which her last part was done. qs, qp: the parts that she sent (step, part; build 169: a take as -1 - part), until a read shows them. pop: the parts left in her pop (build 169), and off (build 205) true while that pop takes parts off. took: her takes. hold: no part of hers joins the log before this step (a test's).
   // charge, until: the super build's charge (0 to 1; build 163, Tony: "start it full", so a new spider has 1) and the step at which its run ends. left: the parts that she could build at her newest look. now: 1 a walk for a load, 2 at work, 0 at rest.
@@ -178,11 +178,12 @@ FBF.spider = (function () {
   }
   function pick(S, sup, only) { // the next part, or -1. S.lack: a part waits that her load has no stick or no paper for. S.left: the parts that she could build now. only (build 158): she looks at these parts alone (1 for each), or at all
     const St = S.St, rk = S.rk, m = St.nS + St.nQ, nS = St.nS, at = S.at, o = S.mid, cc = S.cc, shut = !only && rk.sets > 1; if (shut) gates(S); else S.next = -1; S.lackS = false; S.lackP = false;
-    let low = 1e9, lowAll = 1e9, lowPop = 1e9, left = 0, bl = 1e9, work = false; S.lack = false; S.miss.fill(0); S.wait[0] = 0; S.wait[1] = 0; S.block = -1; // lowAll (build 171): the lowest ring of what she can build at all, her load or not. lowPop (build 205): the lowest ring of a modification's parts. bl (build 207): the lowest ring of a part whose place a lost part still holds
+    let low = 1e9, lowAll = 1e9, lowPop = 1e9, left = 0, bl = 1e9, work = false; S.lack = false; S.miss.fill(0); S.wait[0] = 0; S.wait[1] = 0; S.block = -1; S.unfit = 0; // unfit (build 212): the new sticks that wait because their two joints stood too far off them at the read (looks). lowAll (build 171): the lowest ring of what she can build at all, her load or not. lowPop (build 205): the lowest ring of a modification's parts. bl (build 207): the lowest ring of a part whose place a lost part still holds
     for (let p = 0; p < m; p++) { // what she can build
       if (fits(S, p) && !stands(S, p) && !(only && only[p] === 0)) { S.miss[rk.ring[p] + 2]++; if (p < nS && rk.ring[p] < bl) { const a = St.lnk[p * 4], b = St.lnk[p * 4 + 1], wa = S.on[a] !== 1 && S.gone[a] === 0, wb = S.on[b] !== 1 && S.gone[b] === 0; if (wa !== wb && !offJ(S, wa ? b : a)) { bl = rk.ring[p]; S.block = wa ? a : b; S.blockP = p; } } }
       let c = only && only[p] === 0 ? 0 : can(S, p); if (shut && S.cls[p] === 2 && !S.open[rk.sets - 1]) c = 0; cc[p] = c; // (build 204: nothing of a cabin that waits for its parts)
       if (c > 0 && S.cls[p] === 0) work = true;
+      if (c === 0 && p < nS && (S.mrk[p] & (64 | OFF)) === (64 | OFF) && fits(S, p) && !(only && only[p] === 0) && S.on[St.lnk[p * 4]] === 1 && S.on[St.lnk[p * 4 + 1]] === 1) S.unfit++;
     }
     const few = shut && inv(S) !== null; if (few && work && S.since < 0) for (let i = 0; i < 2; i++) S.wait[i] = S.core[i] > S.av[i] ? 1 : 0; // build 207: the repair of the core waits for sticks (0) or squares (1) that the inventory does not have: she takes them off the plane (nextOff). Not while an engine is about to come down
     for (let p = 0; p < m; p++) { // the lowest ring of what her load allows
@@ -254,7 +255,7 @@ FBF.spider = (function () {
   const stepsOf = (sec) => Math.max(1, Math.round(sec * T.rate));
   function plan(S, Sx, I, k, flying) { // once for each drawn frame's answer. k: the newest step that the CPU recorded. She sends the parts whose work ends within the next AHEAD steps, each at its own step
     sync(S, Sx);
-    if (!flying || !I.live || k + 1 < S.hold) { if (S.free < k) S.free = k; S.now = 0; if (S.pk && S.form0 === 0) S.form = Math.min(S.pk.form, S.St.forms - 1); return; } // only in a cruise (no part is built in a throw's crash), and never in a replay: the log holds her parts
+    if (!flying || !I.live || k + 1 < S.hold) { if (S.free < k) S.free = k; S.now = 0; S.unfit = 0; if (S.pk && S.form0 === 0) S.form = Math.min(S.pk.form, S.St.forms - 1); return; } // only in a cruise (no part is built in a throw's crash), and never in a replay: the log holds her parts
     if (inv(S)) avail(S, I); // build 204
     S.k = k; S.wreck = -1;
     const sup = k < S.until, St = S.St, nS = St.nS, P = St.pos;
@@ -313,6 +314,10 @@ FBF.spider = (function () {
       if (!fast && !pop) { if (c === 1) S.sticks--; else if (c === 2) S.paper--; }
     }
   }
+  function looks(S, k) { // build 212: she rests, and only a fresh look at the marks can show her more work at step k: a new stick waits for its two joints to come near enough, or no read shows her last part yet. A stick that comes to fit
+    // starts no read of its own, so up to build 211 her copy kept the old mark, and the tail behind a new engine kept a hole for the rest of the flight (proc/main.js's spiderLook)
+    return S.now === 0 && (S.unfit > 0 || (S.qn > 0 && S.qs[S.qn - 1] <= k));
+  }
   function charge(S, dt, flying) { if (flying && S.charge < 1) S.charge = Math.min(1, S.charge + dt / SP.superBuild.charge); } // the super build charges in a cruise, by the flight's own time
   function superBuild(S, k) { if (S.charge < 1) return false; S.charge = 0; S.until = k + Math.round(SP.superBuild.run * T.rate); return true; } // the super build: from step k its run
   const setName = (S, e) => (e < 0 ? 'a whole plane' : e === S.rk.sets - 1 ? 'the cabin' : 'engine ' + (e + 1));
@@ -328,5 +333,5 @@ FBF.spider = (function () {
     const what = k < S.until ? 'super builds' : S.back ? 'builds back to the last size' : S.now === 2 ? (S.off ? 'takes parts off' : S.pop > 0 ? 'pops parts on' : 'builds') : S.now === 1 ? 'fetches a load' : 'rests';
     return 'The spider ' + what + ': ' + S.built + ' parts built, ' + S.left + ' in reach, ' + S.sticks + ' sticks and ' + S.paper + ' paper on her.' + (S.pk && (inv(S) || S.up || S.down) ? waits(S) : '');
   }
-  return { GAP: GAP, make: make, reset: reset, plan: plan, pick: pick, can: can, apply: apply, sync: sync, charge: charge, superBuild: superBuild, say: say, midOf: midOf, held: held, AHEAD: AHEAD, sent: sent, toTake: toTake, nextOff: nextOff, POP: POP, WAIT: WAIT, WRECK: WRECK, gates: gates, doing: doing, setName: setName, engines: engines };
+  return { GAP: GAP, make: make, reset: reset, plan: plan, pick: pick, can: can, apply: apply, sync: sync, charge: charge, superBuild: superBuild, say: say, midOf: midOf, held: held, AHEAD: AHEAD, sent: sent, toTake: toTake, nextOff: nextOff, POP: POP, WAIT: WAIT, WRECK: WRECK, gates: gates, doing: doing, setName: setName, engines: engines, looks: looks };
 })();

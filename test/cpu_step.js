@@ -15,7 +15,7 @@ FBF.cpuStep = (function () {
     O.poff = new Uint8Array(St.nQ); O.poffN = 0; // build 192: each square's paper flag (over), and their count
     O.cnt = new Uint32Array(St.nS + St.nQ); O.over = 0; // build 190: each part's count of builds (particle/frame.wgsl's mrk after the marks), whose dice it rolls (Tony, 2026-12-16, 21:41), and the overspeed's charge in us (pcs's header + 8). Home keeps the counts
     O.gone = new Uint8Array(n); // build 152: 1 for each joint of a part that left the step (particle/frame.wgsl's pieL, and pcs's last region). The step holds it where it is
-    O.und = new Uint8Array(n); O.unN = new Uint8Array(n); // build 208: 1 for a joint that the spider built and that still stands under the ground, as the slot starts and as its contacts found it (trn's w on the GPU)
+    O.und = new Float64Array(n); O.unN = new Uint8Array(n); O.sink = new Float64Array(n); // sink (build 212): how far the ground bends each leg at the slot's end (m, straight up): the draw lifts its wheel or pin by it. Build 208: 1 for a joint that the spider built and that still stands under the ground, as the slot starts and as its contacts found it (trn's w on the GPU)
     const mm = new Float64Array(n); O.pc = { lab: new Uint32Array(n), main: 0, count: 1, cnt: [0, 0, 0], run: false, gen: 0, sa: new Uint32Array(n), sb: new Uint32Array(n), mass: new Float64Array(n), of: new Uint8Array(n), mm: mm, mo: { n: n, m: mm } }; // the pieces as the step reads them (build 138): each joint's piece as the last finished search left it, the plane, the count,
     // the breaks' counts when the search last started, the search's two sets of labels, each piece's mass, and one piece's masses for its fit. Lv0: the design's levels, and Lv: the levels that the step runs on (build 140)
     reset(O);
@@ -239,19 +239,21 @@ FBF.cpuStep = (function () {
     out[0] = a[0] + t * d0; out[1] = a[1] + t * d1; out[2] = a[2] + t * d2;
   }
   const MP = new Float64Array(4);
+  function legK(W, v, i, c) { const up = v[i * 3] * c[0] + v[i * 3 + 1] * c[1] + v[i * 3 + 2] * c[2]; return Math.min(1, Math.max(0.05, 1 - up / W.legBack)); } // build 212 (particle/frame.wgsl's legK): the share of its stiffness that a leg gives in this slot. It gives back less the faster it springs out (its joint's velocity at the slot's start), so a hard landing does not throw the plane
   function touch(O, x, y, dt, z) { // the slot's contacts on the move from x (now) to y: each joint's planes (the ground's and the capsules', its K nearest), and each stick's point on the nearest capsule that
     // (build 180) z, when given: the solve's places so far, a second move from x that the search covers too (the floor's reach: a joint that bounces up finds no floor on its free move, and the solve drove one 37 mm into it)
     // meets it between its joints (5 samples of the move); each normal faces where the point is now; lambda: the push at the slot's start, for friction; eps: the slide speed times the slot's time. null when nothing touches
-    O.unN.fill(0); const W = O.W, St = O.St, n = O.n, caps = W.caps, mg = W.margin, pa = new Float64Array(3), J = { jj: [], jn: [], jc: [], jk: [], jx0: [], jl: [], jfr: [], es: [], et: [], en: [], ec: [], ek: [], ex0: [], el: [] }, cand = [];
+    O.unN.fill(0); const W = O.W, St = O.St, n = O.n, caps = W.caps, mg = W.margin, pa = new Float64Array(3), J = { jj: [], jn: [], jc: [], jk: [], jx0: [], jl: [], jfr: [], leg: [], es: [], et: [], en: [], ec: [], ek: [], ex0: [], el: [] }, cand = [];
     for (let i = 0; i < n; i++) {
       if (O.gone[i]) continue; // build 208: a joint that is not in the step touches nothing. Before, a part that had left on the ground still touched it, and kept the plane's slots on the ground's way while it lay in the ground's mesh
       const x0 = x[i * 3], x1 = x[i * 3 + 1], x2 = x[i * 3 + 2], y0 = y[i * 3], y1 = y[i * 3 + 1], y2 = y[i * 3 + 2]; cand.length = 0;
-      const rw = St.gearKind && St.gearKind[i] === 1 ? (W.wheel || 0) : 0; // build 198: a wheel touches at its rim, its radius out from its joint (the handoff of build 197: "count the stance at the rims")
+      const gk = St.gearKind ? St.gearKind[i] : 0, kg = gk ? W.leg : W.kgd, rw = gk === 1 ? (W.wheel || 0) : 0; // build 212: the ground pushes a wheel or a pin through its leg's spring (kg). build 198: a wheel touches at its rim, its radius out from its joint (the handoff of build 197: "count the stance at the rims")
       const mp = W.mesh ? FBF.world.meshPlane(W.mesh, x0, x1, x2 - W.ground, rw, MP) : false; // build 198: the ground's mesh (proc/world.js: its rise over the ground's height), or the flat ground outside it
       const h0 = mp ? mp[3] : x2 - W.ground - rw; // build 208 (particle/frame.wgsl's touchJ): the ground lets a joint that the spider built under it (O.und) pass, until the plane has carried it out. Before, the ground pushed it out at once: a wheel built 30 mm deep left at 16 m/s and threw the plane into the air
-      if (O.und[i] && (mp || !W.mesh || W.mesh.mode !== 1) && h0 < -SV.touch.under) O.unN[i] = 1;
-      else if (mp) { const m0 = mp[0], m1 = mp[1], m2 = mp[2], h = mp[3], gap = h + Math.min(0, m0 * (y0 - x0) + m1 * (y1 - x1) + m2 * (y2 - x2), z ? m0 * (z[i * 3] - x0) + m1 * (z[i * 3 + 1] - x1) + m2 * (z[i * 3 + 2] - x2) : Infinity); if (gap < mg) cand.push([m0, m1, m2, m0 * x0 + m1 * x1 + m2 * x2 - h, W.kgd, gap, 1]); } // its plane lies h under the joint along its normal
-      else if (!W.mesh || W.mesh.mode !== 1) { const gap = Math.min(x2, y2, z ? z[i * 3 + 2] : Infinity) - W.ground - rw; if (gap < mg) cand.push([0, 0, 1, W.ground + rw, W.kgd, gap, 1]); } // 1: the ground's plane (build 199: in the valley no ground lies outside the mesh)
+      let kn = kg; if (O.und[i] && (mp || !W.mesh || W.mesh.mode !== 1) && h0 < -SV.touch.under) { O.unN[i] = 1; const r = gk ? 1 - O.und[i] : 0; kn = r < 0.05 ? 0 : kg * r * r; } // build 212: a new leg takes the weight slowly (O.und falls from 1 to 0 in PHYS.build.gear.rise, step), so it lifts the plane onto it
+      if (kn === 0) { /* it passes */ }
+      else if (mp) { const m0 = mp[0], m1 = mp[1], m2 = mp[2], h = mp[3], gap = h + Math.min(0, m0 * (y0 - x0) + m1 * (y1 - x1) + m2 * (y2 - x2), z ? m0 * (z[i * 3] - x0) + m1 * (z[i * 3 + 1] - x1) + m2 * (z[i * 3 + 2] - x2) : Infinity); if (gap < mg) cand.push([m0, m1, m2, m0 * x0 + m1 * x1 + m2 * x2 - h, kn, gap, 1]); } // its plane lies h under the joint along its normal
+      else if (!W.mesh || W.mesh.mode !== 1) { const gap = Math.min(x2, y2, z ? z[i * 3 + 2] : Infinity) - W.ground - rw; if (gap < mg) cand.push([0, 0, 1, W.ground + rw, kn, gap, 1]); } // 1: the ground's plane (build 199: in the valley no ground lies outside the mesh)
       for (const cp of caps) {
         const d = Math.min(segSeg(x0, x1, x2, y0, y1, y2, cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2])[2], z ? segSeg(x0, x1, x2, z[i * 3], z[i * 3 + 1], z[i * 3 + 2], cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2])[2] : Infinity);
         if (!(d < cp.r + rw + mg)) continue;
@@ -261,7 +263,7 @@ FBF.cpuStep = (function () {
       }
       if (!cand.length) continue;
       const order = cand.map((c, k) => k).sort((a, b) => cand[a][5] - cand[b][5] || a - b); // nearest first, ties in the found order (the lab's stable sort)
-      for (let r = 0; r < Math.min(W.K, order.length); r++) { const c = cand[order[r]]; if (c[6]) J.ground = true; J.jj.push(i); J.jn.push(c[0], c[1], c[2]); J.jc.push(c[3]); J.jk.push(c[4]); J.jx0.push(x0, x1, x2); J.jl.push(c[4] * Math.max(0, -(c[0] * x0 + c[1] * x1 + c[2] * x2 - c[3]))); frOf(O, i, c[0], c[1], c[2], J.jfr); }
+      for (let r = 0; r < Math.min(W.K, order.length); r++) { const c = cand[order[r]]; if (c[6]) J.ground = true; J.jj.push(i); J.jn.push(c[0], c[1], c[2]); J.jc.push(c[3]); J.jk.push(c[4] * (gk && c[6] ? legK(W, O.v, i, c) : 1)); c[4] = J.jk[J.jk.length - 1]; J.jx0.push(x0, x1, x2); J.leg.push(gk && c[6] ? 1 : 0); J.jl.push(c[4] * Math.max(0, -(c[0] * x0 + c[1] * x1 + c[2] * x2 - c[3]))); frOf(O, i, c[0], c[1], c[2], J.jfr); }
     }
     const best = new Map();
     for (let ci = 0; ci < caps.length; ci++) {
@@ -284,7 +286,7 @@ FBF.cpuStep = (function () {
       J.es.push(k); J.et.push(t); J.en.push(n0, n1, n2); J.ec.push(c); J.ek.push(W.kw); J.ex0.push(p0, p1, p2); J.el.push(W.kw * Math.max(0, -(n0 * p0 + n1 * p1 + n2 * p2 - c)));
     }
     if (!J.jj.length && !J.es.length) return null;
-    const ct = { ground: !!J.ground, nj: J.jj.length, ne: J.es.length, jj: Int32Array.from(J.jj), jn: Float64Array.from(J.jn), jc: Float64Array.from(J.jc), jk: Float64Array.from(J.jk), jx0: Float64Array.from(J.jx0), jl: Float64Array.from(J.jl), jfr: Float64Array.from(J.jfr), es: Int32Array.from(J.es), et: Float64Array.from(J.et), en: Float64Array.from(J.en), ec: Float64Array.from(J.ec), ek: Float64Array.from(J.ek), ex0: Float64Array.from(J.ex0), el: Float64Array.from(J.el), eps: W.slide * dt, mu: W.mu, pfr: Float64Array.of(W.mu, W.mu, 0, 0), first: new Int32Array(n + 1), srow: new Int32Array(St.nS).fill(-1) };
+    const ct = { ground: !!J.ground, nj: J.jj.length, ne: J.es.length, jj: Int32Array.from(J.jj), jn: Float64Array.from(J.jn), jc: Float64Array.from(J.jc), jk: Float64Array.from(J.jk), jx0: Float64Array.from(J.jx0), jl: Float64Array.from(J.jl), leg: Uint8Array.from(J.leg), jfr: Float64Array.from(J.jfr), es: Int32Array.from(J.es), et: Float64Array.from(J.et), en: Float64Array.from(J.en), ec: Float64Array.from(J.ec), ek: Float64Array.from(J.ek), ex0: Float64Array.from(J.ex0), el: Float64Array.from(J.el), eps: W.slide * dt, mu: W.mu, pfr: Float64Array.of(W.mu, W.mu, 0, 0), first: new Int32Array(n + 1), srow: new Int32Array(St.nS).fill(-1) };
     for (let r = 0; r < ct.nj; r++) ct.first[ct.jj[r] + 1]++; for (let i = 0; i < n; i++) ct.first[i + 1] += ct.first[i]; // each joint's planes: rows first[i] .. first[i + 1] - 1
     for (let r = 0; r < ct.ne; r++) ct.srow[ct.es[r]] = r;
     return ct;
@@ -793,14 +795,14 @@ FBF.cpuStep = (function () {
         // part's contact took the plane's speed too: a square that only lay on the ground made every slot an impact's while the plane flew on
         let fast = -Infinity, M = 0; const vm = [0, 0, 0]; // each contact's approach: the faster of its point's speed into its plane and the plane's middle's
         for (let i = 0; i < n; i++) { if (!mine(i)) continue; M += O.m[i]; for (let c = 0; c < 3; c++) vm[c] += O.m[i] * v[i * 3 + c]; } for (let c = 0; c < 3; c++) vm[c] /= M;
-        for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); fast = Math.max(fast, -(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), mid(J, nv)); }
+        for (let r = 0; r < ct.nj; r++) { if (ct.leg[r]) continue; const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); fast = Math.max(fast, -(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), mid(J, nv)); }
         for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let a = 0; for (let c = 0; c < 3; c++) a -= nv[c] * ((1 - t) * v[i * 3 + c] + t * v[j * 3 + c]); fast = Math.max(fast, a, mid(i, nv)); }
         impact = fast > W.stop && !hold;
         if (impact) { // an impact (build 122): the slot is h / 2^j, the longest in which each approaching contact moves at most its height over its plane at the slot's start, or one
           // margin once it is within the margin: dt <= max(s0, margin) / v, v its approach. The hit's solve keeps up with the hit only while it moves that little in a slot: with h / 5 its 2 rounds
           // ended 3 to 10 mm from the converged solve (Newton's), with h / 40 at 5 m/s within 0.3 mm
           let dmax = Infinity;
-          for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); const va = Math.max(-(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), mid(J, nv)); if (va > 0) dmax = Math.min(dmax, Math.max(nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r], W.margin) / va); }
+          for (let r = 0; r < ct.nj; r++) { if (ct.leg[r]) continue; const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); const va = Math.max(-(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), mid(J, nv)); if (va > 0) dmax = Math.min(dmax, Math.max(nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r], W.margin) / va); }
           for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let a = 0, s0 = -ct.ec[e]; for (let c = 0; c < 3; c++) { a -= nv[c] * ((1 - t) * v[i * 3 + c] + t * v[j * 3 + c]); s0 += nv[c] * ((1 - t) * x[i * 3 + c] + t * x[j * 3 + c]); } const va = Math.max(a, mid(i, nv)); if (va > 0) dmax = Math.min(dmax, Math.max(s0, W.margin) / va); }
           jImp = FBF.world.slotOf(h, dmax);
         }
@@ -859,8 +861,8 @@ FBF.cpuStep = (function () {
     if (O.ct) { O.xt.set(O.xc); O.qt.set(O.qc); } else fitCarry(O, O.xc, O.qc, y, O.xt, O.qt); // without contacts the solve's forces are internal: each piece's shape goes where it best fits y
     for (let i = 0; i < n * 3; i++) { const vn = hold ? 0 : (B.a0 * O.xt[i] + B.a1 * x[i] + B.a2 * O.xm[i]) / dt; O.xm[i] = x[i]; O.vm[i] = hold ? 0 : v[i]; x[i] = O.xt[i]; v[i] = vn; }
     for (let i = 0; i < n; i++) { if (hold) { O.w[i * 3] = 0; O.w[i * 3 + 1] = 0; O.w[i * 3 + 2] = 0; } else qlog(O.qt, i * 4, O.q, i * 4, O.w, i * 3); for (let c = 0; c < 4; c++) O.q[i * 4 + c] = O.qt[i * 4 + c]; }
-    if (W) O.und.set(O.unN); else O.und.fill(0); // build 208: a joint out of the ground touches it as every joint does
-    if (O.ct && !hold) tr.pressed = restart(O); // a pressed point stops along its plane's normal, now and in the history
+    if (W) for (let i = 0; i < n; i++) O.und[i] = !O.unN[i] ? 0 : St.gearKind && St.gearKind[i] ? Math.max(0, O.und[i] - dt * W.legRise) : 1; else O.und.fill(0); // build 208: a joint out of the ground touches it as every joint does. Build 212: a new leg's share of the weight grows
+    O.sink.fill(0); if (O.ct && !hold) tr.pressed = restart(O); // a pressed point stops along its plane's normal, now and in the history
     flow(O, hh); // the glue's flows at the slot's end, before the breaks (the bend test does not read them, but the next slot's guess does)
     O.dtp = dt; O.kindp = kind; O.caught = hold;
     tr.breaks = O.brk ? breaks(O) : 0; // O.brk null: a check against the lab, which has no breaks
@@ -877,7 +879,7 @@ FBF.cpuStep = (function () {
     // the velocity now, the velocity in the history and the move over the slot. One pass in order: the joints' planes in the joints' order, then the sticks' points in the sticks' order, the first
     // PRESS of them (particle/frame.wgsl's press). Points that share a joint are each exact in their turn
     const ct = O.ct, St = O.St, x = O.x, m = O.m, R = [];
-    for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); if (nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r] < 0) R.push([J, J, 1, 0, nv]); }
+    for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3), s = nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r]; if (s < 0) { if (ct.leg[r]) O.sink[J] = -s / nv[2]; else R.push([J, J, 1, 0, nv]); } }
     for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let s = -ct.ec[e]; for (let c = 0; c < 3; c++) s += nv[c] * ((1 - t) * x[i * 3 + c] + t * x[j * 3 + c]); if (s < 0) R.push([i, j, 1 - t, t, nv]); }
     const N = Math.min(R.length, PRESS), d = O.dm;
     for (let a = 0; a < 3 * O.n; a++) d[a] = x[a] - O.xm[a]; // the move over the slot
@@ -966,8 +968,9 @@ FBF.cpuStep = (function () {
       const nc = (m & 1) + ((m >> 1) & 1);
       if (nc) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], l = Math.hypot(O.x[j * 3] - O.x[i * 3], O.x[j * 3 + 1] - O.x[i * 3 + 1], O.x[j * 3 + 2] - O.x[i * 3 + 2]); if (l - St.L64[k] >= nc * FBF.PHYS.build.glue.fade) { O.brk[k] = m | 32; nb++; continue; } } // the tack fades to nothing at the fade's stretch on each cracked end, and the link severs (bit 5, build 128)
       brkOf(O, k, bt);
-      for (let end = 0; end < 2; end++) if (bt[end] >= 0) m |= 1 << end;
-      if (!(m & 3) && bt[5] >= 0) m |= bt[6] === 0 ? 1 | 8 : 2 | 16; // the pull, while both ends are still glued: bit 3 (or 4) marks an end that let go in pull, for the counts
+      const w = St.wire[k]; // build 212: a wire of the gear is glued along the frame's sticks, so its ends hold. A push of 60 N along it still folds it
+      for (let end = 0; end < 2; end++) if (bt[end] >= 0 && !w) m |= 1 << end;
+      if (!(m & 3) && bt[5] >= 0 && !w) m |= bt[6] === 0 ? 1 | 8 : 2 | 16; // the pull, while both ends are still glued: bit 3 (or 4) marks an end that let go in pull, for the counts
       if (bt[2] >= 0 || bt[7] >= 0) m |= 4; // a snap: its contact bends it past the wood's strength, or (build 186) its push along its length passes 60 N
       if (m !== O.brk[k]) { nb++; O.brk[k] = m; }
     }

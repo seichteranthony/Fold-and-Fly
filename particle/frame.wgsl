@@ -394,6 +394,7 @@ fn slides(dP: vec3<f32>, n: vec3<f32>, fr: vec4<f32>) -> bool { // build 186 (te
 }
 fn nplanes(j: u32) -> u32 { if (!TOUCH) { return 0u; } return bitcast<u32>(yb[yp(j)].x) & 7u; }
 fn deep(j: u32) -> bool { return (bitcast<u32>(yb[yp(j)].x) & 8u) != 0u; } // build 208: touchJ found joint j, which the spider built, still under the ground
+fn onLeg(j: u32, p: u32) -> bool { return (bitcast<u32>(yb[yp(j)].x) & 16u) != 0u && yb[yp(j) + 2u + 2u * p].x > 0.5; } // build 212: joint j is a wheel or a pin, and its plane p is the ground's, so its leg's spring stands between the ground and the frame
 fn planeFr(j: u32, p: u32) -> vec4<f32> { let c = yb[yp(j)]; let b = yb[yp(j) + 2u + 2u * p]; return vec4<f32>(c.y, c.z, b.y, b.z); } // build 176: joint j's friction on its plane p (touchJ's)
 var<private> coarseG: bool = false; // build 185: true in the round's gradient for the coarse correction (grad at D.a.x 1): a friction that has no columns there (wtan's mark) stays out
 fn planeT(j: u32, p: u32, dP: vec3<f32>) -> TT { let a = yb[yp(j) + 1u + 2u * p]; let b = yb[yp(j) + 2u + 2u * p]; let out = coarseG && ((u32(yb[yp(j)].w) >> p) & 1u) == 1u; return tterm(dP, a.xyz, a.w, b.w, select(planeFr(j, p), vec4<f32>(0.0), out)); }
@@ -517,8 +518,8 @@ fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (
     if (c == 0u) { // the ground: its mesh (build 198), or the flat ground outside it. pl: (normal, the joint's height over the plane at the slot's start)
       let mp = meshPl(vec3<f32>((xp.h.x - Wd.m.x) + xp.l.x, (xp.h.y - Wd.m.y) + xp.l.y, sG), rw); // sG: the joint's height over the ground's height (build 183)
       if (mp.w < 1e29) { g = mp.w + min(0.0, min(dot(mp.xyz, mv), dot(mp.xyz, xs - xa))); pl = mp; } else if (Wd.mn.z == 0u) { g = min(min(xa.z, ya.z), xs.z) - Wd.g.x - rw; pl = vec4<f32>(0.0, 0.0, 1.0, sG - rw); } // build 199: no ground outside the valley's mesh
-      kk = Wd.g.z;
-      if (g < 1e29 && trn[2u * j + 1u].w == 1.0 && pl.w < -Wd.cap[1].w) { g = 1e30; dp = 8u; } // build 208 (test/cpu_step.js's touch): the ground lets a joint that the spider built under it pass, until the plane has carried it out. Before, the ground pushed it out at once: a wheel built 30 mm deep left at 16 m/s and threw the plane into the air
+      kk = select(Wd.g.z, legK(pl.xyz, vel[j].xyz), gk != 0u); // build 212: the ground pushes a wheel or a pin through its leg's spring
+      let way = trn[2u * j + 1u].w; if (g < 1e29 && way > 0.0 && way < 1.5 && pl.w < -Wd.cap[1].w) { dp = 8u; let r = 1.0 - way; if (gk != 0u && r >= 0.05) { kk = kk * r * r; } else { g = 1e30; } } // build 208 (test/cpu_step.js's touch): the ground lets a joint that the spider built under it pass, until the plane has carried it out. Before, the ground pushed it out at once: a wheel built 30 mm deep left at 16 m/s and threw the plane into the air. Build 212: a new leg takes the weight slowly (way falls from 1 to 0 in PHYS.build.gear.rise, commit), so it lifts the plane onto it
     }
     else { let cc = c - 1u; let r = Wd.cap[2u * cc].w + rw; var d = segSeg(xa, ya, Wd.cap[2u * cc].xyz, Wd.cap[2u * cc + 1u].xyz).z; if (re) { d = min(d, segSeg(xa, xs, Wd.cap[2u * cc].xyz, Wd.cap[2u * cc + 1u].xyz).z); } if (d < r + mg) { let rel = capRel(fromCap(xp, cc), cc); let nv = faceOut(rel, mv); g = d - r; pl = vec4<f32>(nv, dot(nv, rel) - r); kk = Wd.g.y; } }
     if (!(g < mg)) { continue; }
@@ -530,11 +531,12 @@ fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (
   let mu = Wd.g.w; let mc = select(mu, 0.5 * mu, gk == 2u); let ma = select(mc, Wd.q.z, gk == 1u); let tq = trn[2u * j]; // build 176 (test/cpu_step.js's frOf): a wheel rolls along its way with the rolling friction and
   // grips across it with the frame's; the tail's pin drags at half the frame's friction (build 94); every other joint grips with the frame's
   let d0 = select(vec2<f32>(0.0), rollWay(tq, p0.xyz), gk == 1u && g0 < 1e29); let d1 = select(vec2<f32>(0.0), rollWay(tq, p1.xyz), gk == 1u && g1 < 1e29); let d2 = select(vec2<f32>(0.0), rollWay(tq, p2.xyz), gk == 1u && g2 < 1e29);
-  yb[o] = vec4<f32>(bitcast<f32>(cnt | dp), ma, mc, 0.0); // the joint's planes, the friction along a wheel's rolling way and across it; each plane as (normal, the joint's height over it at the slot's start), (1 for the ground's plane, the rolling way in
+  yb[o] = vec4<f32>(bitcast<f32>(cnt | dp | select(0u, 16u, gk != 0u)), ma, mc, 0.0); // the joint's planes, the friction along a wheel's rolling way and across it; each plane as (normal, the joint's height over it at the slot's start), (1 for the ground's plane, the rolling way in
   // the plane's tangents, stiffness)
   yb[o + 1u] = p0; yb[o + 2u] = vec4<f32>(q0, d0, k0); yb[o + 3u] = p1; yb[o + 4u] = vec4<f32>(q1, d1, k1);
   yb[o + 5u] = p2; yb[o + 6u] = vec4<f32>(q2, d2, k2);
 }
+fn legK(n: vec3<f32>, v: vec3<f32>) -> f32 { return Wd.cap[3].w * clamp(1.0 - dot(n, v) / Wd.cap[5].w, 0.05, 1.0); } // build 212 (test/cpu_step.js's legK): a leg's stiffness in this slot (N/m). It gives back less the faster it springs out (v, its joint's velocity at the slot's start), so a hard landing does not throw the plane
 fn rollWay(q: vec4<f32>, n: vec3<f32>) -> vec2<f32> { // build 176 (test/cpu_step.js's frOf): a wheel's rolling way on a plane of normal n, in the plane's tangents: n x its axle, the design's span way turned as its joint (q, at the slot's
   // start) and laid on the plane; (0, 0) when its axle stands square to the plane, so that it grips as the frame
   var a = qrot(q, vec3<f32>(1.0, 0.0, 0.0)); a -= dot(a, n) * n; let al = length(a); if (!(al > 1e-6)) { return vec2<f32>(0.0); }
@@ -590,6 +592,7 @@ fn urowsAll(li: u32) -> u32 { if (li == 0u) { wflag = crowsAll(); } return workg
       let np = nplanes(e); cnt += np; if (np == 0u) { continue; }
       let mine = onPlane(e); if (!apart(e)) { if (mine) { ca += np; } else { cb += np; } }
       for (var p = 0u; p < np; p++) {
+        if (onLeg(e, p)) { gnd = 1.0; continue; } // build 212: a leg takes the ground softly, so its contact is no hit and its slot stays whole
         let a = yb[yp(e) + 1u + 2u * p]; var va = -dot(a.xyz, vel[e].xyz); if (mine) { va = max(va, -dot(a.xyz, vm)); } // build 208: the plane's middle's speed counts for the plane's own contacts alone. Before, a square that only lay on the ground took the plane's speed, and it made every slot an impact's while the plane flew on
         if (mine && va > fo) { fo = va; bj = e; bx = ab(xP(e)); bn = a.xyz; }
         fast = max(fast, va); gnd = max(gnd, yb[yp(e) + 2u + 2u * p].x); if (va > 0.0) { dm = min(dm, max(a.w, Wd.t.x) / va); }
@@ -661,6 +664,7 @@ fn urowsAll(li: u32) -> u32 { if (li == 0u) { wflag = crowsAll(); } return workg
 fn flapWord(k: u32) -> u32 { return sqr[SQ * nQ() + (k >> 2u)][k & 3u]; } // stick k's flap word (build 132): 0, or for a spar its root end at bit 0 and its row in the table plus 1 above it. The words and the rows sit in sqr after the squares
 fn gearAt() -> u32 { return SQ * nQ() + (D.s.y + 3u) / 4u; } // build 176: the joints' gear words in sqr, after the flap words (particle/engine.js's sqrAt)
 fn gearOf(j: u32) -> u32 { return (sqr[gearAt() + (j >> 6u)][(j >> 4u) & 3u] >> (2u * (j & 15u))) & 3u; } // joint j's way on the ground (proc/frame.js's gearKind): 0 the frame, 1 a wheel, 2 the tail's pin; 2 bits a joint, 64 a vec4
+fn wireOf(k: u32) -> bool { let lk = lnk[k]; return gearOf(lk.x) != 0u || gearOf(lk.y) != 0u; } // build 212: stick k is a wire of the gear (proc/frame.js's wire): every stick at a wheel or a pin is one, and no other
 fn flapRow(w: u32) -> vec4<u32> { return sqr[gearAt() + (D.s.x + 63u) / 64u + (w >> 1u) - 1u]; } // a spar's row: its crease's axis (xyz, as f32), and its surface with its rib (w), after the gear words
 fn flapCS(w: u32) -> vec2<f32> { // a spar's cos a - 1 and sin a in this slot, by its row's word: its surface in the low 3 bits (0 the wing, 2 the tail, 3 the fins), its rib plus 64 above them.
   // Build 205 (FBF.FLAP.pair): a wing's spar left of the split takes the left half's angle, one right of it the right half's, and the one at the split its own
@@ -1426,9 +1430,10 @@ var<workgroup> wm: array<f32, 288>;
   let nc = countOneBits(m & (B_I | B_J));
   if (nc > 0u && length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z) >= f32(nc) * Wd.p.z) { mrk[k] = m | B_SEV; return; } // the tack fades to nothing at the fade's stretch on each cracked end (6 cm), and the link severs (build 128)
   let cn = mrk[cntAt(k)]; // build 190: the stick's count of builds, for its dice
-  if ((m & B_I) == 0u && length(b[0].xyz) >= Wd.b.x * glueShare(k, 0u, cn)) { m = m | B_I; } // the bend test (Tony's call 3A at build 121): a glued end breaks at the same bend at any rate (test/cpu_step.js's brkOf)
-  if ((m & B_J) == 0u && length(b[1].xyz) >= Wd.b.x * glueShare(k, 1u, cn)) { m = m | B_J; }
-  if ((m & (B_I | B_J)) == 0u) { // both ends still glued: the pull lets go of the weaker end past its grip (Tony's call 1B at build 112: the glue wraps each end one stick width deep), each end's own (the glue's scatter)
+  let wire = wireOf(k); // build 212: a wire of the gear is glued along the frame's sticks, so its ends hold
+  if (!wire && (m & B_I) == 0u && length(b[0].xyz) >= Wd.b.x * glueShare(k, 0u, cn)) { m = m | B_I; } // the bend test (Tony's call 3A at build 121): a glued end breaks at the same bend at any rate (test/cpu_step.js's brkOf)
+  if (!wire && (m & B_J) == 0u && length(b[1].xyz) >= Wd.b.x * glueShare(k, 1u, cn)) { m = m | B_J; }
+  if (!wire && (m & (B_I | B_J)) == 0u) { // both ends still glued: the pull lets go of the weaker end past its grip (Tony's call 1B at build 112: the glue wraps each end one stick width deep), each end's own (the glue's scatter)
     let si = glueShare(k, 0u, cn); let sj = glueShare(k, 1u, cn);
     if (lne[3u * k].w * (length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z)) >= Wd.p.x * min(si, sj)) { m = m | select(B_J | B_PJ, B_I | B_PI, si <= sj); }
   }
@@ -1656,9 +1661,9 @@ fn wsumL(li: u32, L: u32, a: vec3<f32>, b: vec3<f32>) -> array<vec3<f32>, 2> { /
   if ((fl & F_TOUCH) == 0u) { let cr = yb[ycar(j)]; let own = cr.w > 0.5; xn = mov(c, select(carried(c), cr.xyz, own)); qn = normalize(qmul(select(ctl[2], yb[ycar(j) + 1u], own), qc[j])); } // without contacts the solve's forces are internal: each piece's shape goes where it best fits y (build 138: a part by its own fit)
   let b = bw(); let hold = (fl & F_HOLD) != 0u; let vn = select((b.x * dif(xn, x) - b.z * dif(x, xM(j))) / slotDt(), vec3<f32>(0.0), hold); // BDF2: (a0 x+ + a1 x + a2 x-) / dt (implicit Euler: (x+ - x) / dt); held, no motion
   if (j == 0u) { old[3u * D.s.x] = vec4<f32>(slotDt(), f32((fl >> F_J) & 15u), 0.0, select(0.0, 1.0, hold)); } // the slot's time and its kind (build 175: its step's way with its time), for the next slot (z 0: the glue keeps its own history now; w 1: the catch holds the plane)
-  old[3u * j] = vec4<f32>(x.h, 0.0); old[3u * j + 1u] = vec4<f32>(x.l, 0.0); old[3u * j + 2u] = vec4<f32>(select(V.xyz, vec3<f32>(0.0), hold), 0.0);
+  old[3u * j] = vec4<f32>(x.h, 0.0); old[3u * j + 1u] = vec4<f32>(x.l, pos[2u * j + 1u].w); old[3u * j + 2u] = vec4<f32>(select(V.xyz, vec3<f32>(0.0), hold), 0.0); // build 212: w beside a place's low part, how far the ground bends the joint's leg (press), for the draw
   pos[2u * j] = vec4<f32>(xn.h, invm); pos[2u * j + 1u] = vec4<f32>(xn.l, 0.0); vel[j] = vec4<f32>(vn, V.w);
-  let way = trn[2u * j + 1u].w; trn[2u * j] = qn; trn[2u * j + 1u] = vec4<f32>(select(qlog(qn, q), vec3<f32>(0.0), hold), select(select(0.0, 1.0, deep(j)), 2.0, way > 1.5)); // build 208: w, a joint out of the ground touches it as every joint does
+  let way = trn[2u * j + 1u].w; trn[2u * j] = qn; trn[2u * j + 1u] = vec4<f32>(select(qlog(qn, q), vec3<f32>(0.0), hold), select(select(0.0, select(1.0, max(0.0, way - slotDt() * Wd.cap[7].w), (bitcast<u32>(yb[yp(j)].x) & 16u) != 0u), deep(j)), 2.0, way > 1.5)); // build 208: w, a joint out of the ground touches it as every joint does. Build 212: a new leg's share of the weight grows
 }
 
 var<workgroup> wpl: array<u32, 256>; // the pressed points in order (press): bit 31 a stick's point (else a joint's plane), bits 28-29 the plane, the rest the joint or the stick
@@ -1697,7 +1702,9 @@ fn stopAlong(i: u32, j: u32, wi: f32, wj: f32, nv: vec3<f32>) { // one pressed p
   var total = 0u; for (var l = 0u; l < 64u; l++) { total += wu[l]; }
   for (var t = 0u; t < min(total, 256u); t++) { // in order, each in its turn
     let c = wpl[t];
-    if ((c & 0x80000000u) == 0u) { let j = c & 0x0fffffffu; let p = (c >> 28u) & 3u; stopAlong(j, j, 1.0, 0.0, yb[yp(j) + 1u + 2u * p].xyz); }
+    if ((c & 0x80000000u) == 0u) { let j = c & 0x0fffffffu; let p = (c >> 28u) & 3u; let a = yb[yp(j) + 1u + 2u * p];
+      if (onLeg(j, p)) { let l = pos[2u * j + 1u]; pos[2u * j + 1u] = vec4<f32>(l.xyz, -(a.w + dot(a.xyz, dif(xP(j), xM(j)))) / a.z); } // build 212: a leg does not stop at the ground. How far the ground bends it (m, straight up), by which the draw lifts its wheel or pin
+      else { stopAlong(j, j, 1.0, 0.0, a.xyz); } }
     else { let k = c & 0x7fffffffu; let lk = lnk[k]; let tt = yb[ys(k) + 2u].x; stopAlong(lk.x, lk.y, 1.0 - tt, tt, yb[ys(k)].xyz); }
   }
 }

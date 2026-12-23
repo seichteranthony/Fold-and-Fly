@@ -2160,3 +2160,48 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 
 - **A prop of 2 g** (Claude, build 209) → 5 g, and clay of 3 g in the hub of each engine on the wing (Claude, at this build).
 - **A fuselage's nose of 10 bays** (Claude, build 209) → 8 bays (Claude, at this build).
+
+### Build 212: the springy legs (2026-12-23)
+
+**Tony's phone log of build 211** (12:28, no words): the accept test failed by one check, "a part's leave in the game": 3 of 845 joints differed from the rule on what shows in the frame. Everything else was right. The flown glide of the wide plane, which build 211 mends, held a steady turn: banked 25.0 degrees at 3 s and 18.6 at 6 s.
+
+- **The fault was the check's own**, since build 208. The page's last frame of the flight marks each joint in view with the step's number, and since build 208 the GPU moves that frame's view onto the plane. The check then ran the same kernel by hand with the same number and with the page's guess of the view. A joint between the two views kept the frame's mark, so it counted as wrong. The check takes the next step's number now. On the software GPU 1 joint differs with the old number at step 100, and none with the new one.
+
+**The springy legs** [Tony, 2026-12-22, 20:11: "Those legs are made of springy wire. So is the tail pin. It's meant to have that little bounce.", and 21:04: "And the wire is glued with all the segments through the line it's connected."]. What the build holds (spec 6.1, 6.5, 6.7, 8.2, 9.6):
+
+- **A spring under each wheel and each pin**: 80 N/m. The wheel's or the pin's joint holds to the frame by its stiff wires. The ground pushes that joint with the leg's stiffness in place of the ground's own (33 kN/m), so the joint sinks under the ground by the wire's bend, and the draw lifts the wheel or the pin by that bend. So on the picture the wheel stands on the ground while the plane sinks onto it.
+- **A leg gives back less the faster it springs out**: its stiffness times 1 - v / (1 m/s), with v the joint's speed off the ground, down to a twentieth. Without this a landing at 5 m/s threw the plane 41 to 53 cm up. With it, 12 to 15 cm.
+- **A landing on the legs is no hit**: no short steps, and no slow motion.
+- **The wires hold at their glued ends** (his words above), with no crack there. A push of 60 N along a wire still snaps it.
+- **The pin hangs 30 mm under the tail keel** (10 mm before), so the tail has a way to go. At the same stance of 8.5 degrees the axles stand 20 mm lower, and the props' tips clear the floor by 37 to 46 mm with the plane's weight on its legs. At build 211 a prop of 410 mm on the wing would have cut the floor by 8 mm.
+- **A new leg takes the weight slowly**, from none to its whole share in 1.5 s, so a leg that the spider builds under the ground lifts the plane onto it. Before (build 208), the ground let such a leg pass until the plane had carried it out, so a plane that lay on its side stayed there. On springy legs that rule alone would let the plane sink through each new leg, because a plane at rest stands a few mm lower than its design.
+- **A new engine's wheel comes one ring later**, once the keel's bays from the wing to its wires are whole. On springy legs each wheel takes its share of the weight at once, and in the lab a half-built keel broke under its wheel.
+- Claude's numbers: the 80 N/m, the 1 m/s, the 30 mm and the 1.5 s.
+
+**The first version, and why it is not in** (it ran in the lab only): each wire was a soft link with soft ends, and then stiff arms with soft springs. The coarse correction works with the shape of the plane at rest, so it refuses parts that swing 10 to 20 degrees on stiff links: it took a quarter to an eighth of its length, and the plane hung low for 0.4 s after a landing. Side wires splayed out and their friction ate the bounce, and a pin on three soft wires folded flat. With the spring under the wheel the frame's links keep their stiffness, and the correction takes its whole length.
+
+**Found on the way: the growth stopped at two engines.** In the lab's speed build of build 211 the last 10 parts of the new engine's tail never came, so its cabin and every further engine never came either. A new stick between two joints that stand waits until they stand near enough to it (build 205's 1 mm). The spider learned that from her last read, when the tail still swung, and a stick that comes to fit starts no new read. Now she looks at the marks again every quarter second while she rests and such a stick waits, or while no read shows her last part (`spiderLook` in `proc/main.js`, `looks` in `proc/spider.js`, `look` in `proc/stands.js`). The look takes no part in the reads' schedule, so a replay needs none. In the lab the tail is whole after two looks, and the cabin follows.
+
+**The accept test**: each leg's bend on the GPU stands against the CPU step's. The live roll begins with a landing from 5 cm, so Tony sees the legs bend and spring back on his phone. The ring's expected number is 25.56 Hz (25.60 before) on the longer legs.
+
+**The parse check** also refuses two functions with one name in one scope. A new `look` in `proc/main.js` took the place of an older one, and the page did not start.
+
+**The lab's flights** (the CPU step), against build 211:
+
+- A level landing at 1 m/s cracks nothing with one to five engines. At 1.4 m/s it cracks nothing with one to four engines, and 19 ends with five (1, 4, 26 and 41 with one, two, three and five at build 211). Those 19 sit in the front spar beside the fuselage: the wing itself takes 4 to 5 g.
+- In that landing the plane sinks 17 to 31 mm onto its legs, and the plane with one engine springs back 9 mm over its first touch. It rests after about a second. At rest the legs are bent by 2 mm (the start plane) to 7 mm (five engines).
+- Nose first at 4 m/s and 30 degrees down: 1 end on the start plane, 1, 8 and 29 with one, two and three engines (9, 19 and 28 on the start plane and with one and two engines at build 211).
+- With speed, at 1 m/s of sink and with one wheel first (12 degrees of bank): 4 and 6 ends with one and two engines (6 and 11 at build 211). The plane rocks over to the other wheel and back, and rolls on.
+- Set sliding sideways, the wheels stop, and the plane rocks on its legs for about a second.
+- A plane at rest on its belly whose legs are all new stands on them after 1.5 s. It rises at 0.33 m/s at the most, and nothing cracks.
+- A leg snaps at rest: the plane falls onto its side at 32 degrees, the spider rebuilds the leg 5 s later, and the plane stands level again after 1.5 s more. At build 211 it stayed at 31 degrees.
+- On the ground, in a speed build at rest: from one engine to two with the cabin, and from three to four, with no broken end. The plane leans by 6 degrees at the most while one side is ahead, and stands level at the end. At build 211 the plane with one engine tipped onto its right wing at 24 degrees there. (Since build 209 the wheels stand under the middle fuselages alone, and no check flew this case.)
+- In the page's own loop on the software GPU the start plane rests on the road with its legs bent by 2 mm, rolls 19 m and leaves the ground 2.5 s after the throttle.
+
+**Checks here**: 154 of 154 unit tests, five of them new (the wires, the springy legs, the props' height over the floor, the new legs that lift the plane, and the spider's look), and five older ones follow the new legs. The whole short test passed on the software GPU in 938 s with no page error: each leg's bend within 0.05 um of the CPU step's and each new leg's time within a ten-millionth. The start on the road passed alone (1515 s, before the new legs' slow push). Pictures in the game's own view, with legs made six times softer, show the wheels at their wires' ends on the ground.
+
+**Calls that later calls replaced**
+
+- **The pin 10 mm under the tail keel** (Claude, build 209) → 30 mm (Claude, at this build).
+- **A wire breaks as a stick does** (Claude, build 165) → its glued ends hold (Tony, 2026-12-22, 21:04).
+- **"Nothing breaks a wire"** in Claude's plan of build 212 → a push of 60 N along it still snaps it, so a crash can still take a leg (Claude, at this build).

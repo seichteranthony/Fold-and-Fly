@@ -91,10 +91,11 @@ fn flapEnds(k: u32, e0: vec3<f32>) -> array<vec3<f32>, 2> { // stick k's rest di
   }
   return er;
 }
+fn legUp(j: u32) -> vec3<f32> { return vec3<f32>(0.0, 0.0, mix(old[3u * j + 1u].w, pos[2u * j + 1u].w, cam.a.x)); } // build 212: how far the ground bends joint j's leg (particle/frame.wgsl's press): its wheel or pin stands on the ground while the plane sinks on its springy wires. 0 for every other joint
 fn stickEnds(k: u32) -> array<vec3<f32>, 4> { // stick k as the page draws it: (end i, the middle of i's half, the middle of j's half, end j), its joints blended between the two newest steps
   let lk = lnk[k]; let m = mrk[k]; let L = bitcast<f32>(lk.z);
-  let pa = mix(old[3u * lk.x].xyz, pos[2u * lk.x].xyz, cam.a.x);
-  let pb = mix(old[3u * lk.y].xyz, pos[2u * lk.y].xyz, cam.a.x);
+  let pa = mix(old[3u * lk.x].xyz, pos[2u * lk.x].xyz, cam.a.x) + legUp(lk.x);
+  let pb = mix(old[3u * lk.y].xyz, pos[2u * lk.y].xyz, cam.a.x) + legUp(lk.y);
   if ((m & 4u) != 0u) { let er = flapEnds(k, lne[3u * k].xyz); let hl = 0.5 * L; return array<vec3<f32>, 4>(pa, pa + hl * qrot(trn[2u * lk.x], er[0]), pb - hl * qrot(trn[2u * lk.y], er[1]), pb); } // a snapped stick: each half along its joint's turn
   var qa = pa; var qb = pb;
   if ((m & 3u) != 0u) { // a cracked end: the stick's own length at most, from its glued end toward the joint it left, or in the middle with both ends cracked

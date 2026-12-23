@@ -16,8 +16,9 @@ FBF.main = (function () {
   const TRIM_MS = 1; // build 161: ms of a refresh, at the most, for the auto trim's solve (one call of the lattice's air at the least). Claude's number
   const GAP = 24; // build 142: steps (0.2 s of game time) at least between two reads of the structure as it stands. In a crash a search for the pieces ends every few steps, and a read a step would
   // keep both read stages busy and hold the steps back. So a read waits GAP steps after the one before, and then it takes the newest pieces. Claude's number
+  const AGAIN = 30; // build 212: steps (0.25 s of game time) from a read or a look to the next look for the spider (look). Claude's number
   const G = {
-    canvas: null, gpu: null, E: null, R: null, St: null, Lv: null, Wn: null, Air: null, T: null, gen: 0, said: '', awayShown: false, Sx: null, Sm: null, reads: [], readAt: -1, J: null, La: null, jobs: null, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; J: the levels' job (build 144)
+    canvas: null, gpu: null, E: null, R: null, St: null, Lv: null, Wn: null, Air: null, T: null, gen: 0, said: '', awayShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readLook: false, lookAt: -Infinity, J: null, La: null, jobs: null, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; J: the levels' job (build 144)
     fn: new Float64Array(F.FN.n), C: F.clock.make(), K: F.keeper.make(), rng: F.rng.make(KP.seed), I: F.inputs.make(4096), ring: F.ring.make(), Q: F.pacer.make(), P: F.perf.make(),
     stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
@@ -43,7 +44,7 @@ FBF.main = (function () {
     G.inFlight = 0; G.Q.credit = 0; G.Q.timed = !!G.gpu.ts; // build 182: the pacer's credit starts empty, and it reads the GPU's timestamps where the device has them
     G.snapStage = dev.createBuffer({ size: F.snapshot.stageSize(G.E), usage: U.MAP_READ | U.COPY_DST }); G.snapBusy = false;
     G.snapDoneFn = function () { snapDone(gen); };
-    G.reads = []; G.readAt = -1; // build 142: two stages for the reads of the structure as it stands (the marks, then the pieces)
+    G.reads = []; G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; // build 142: two stages for the reads of the structure as it stands (the marks, then the pieces)
     for (let i = 0; i < 2; i++) { const rs = { buf: dev.createBuffer({ size: G.E.m * 4 + G.E.pcsBytes + (G.E.m - G.E.nS) * 4, usage: U.MAP_READ | U.COPY_DST }), busy: false, step: -1, gen: gen }; rs.done = function () { readDone(rs); }; rs.fail = function () { if (rs.gen === G.gen) rs.busy = false; }; G.reads.push(rs); }
     G.snapFailFn = function () { if (gen === G.gen) G.snapBusy = false; };
     if (G.gpu.ts) {
@@ -98,16 +99,22 @@ FBF.main = (function () {
     // asks for a read of the marks and the pieces right after step s, GAP steps or more after the read before, so every run reads at the same steps. Generation 0 is the plane whole, with no
     // read. Returns 1 for a read after step s, 2 when no read stage is free (step s waits, as it waits for a late summary), and 0 for nothing to read
     const q = s - T.lag, at = F.ring.at(G.ring, q <= 0 ? 0 : q), g = G.ring.u[at + 24], pc = G.ring.u[at + 35]; // build 192: pc, the paper's flags' count (the summary's word 35): a change asks for a read too, so the spider sees the paper that the plane's speed lets her patch again
-    if (g === G.Sx.want && pc === G.Sx.pwant) return 0;
+    if (g === G.Sx.want && pc === G.Sx.pwant) return spiderLook(s);
     if (g === 0 && pc === 0) { G.Sx.want = 0; G.Sx.pwant = 0; return 0; } // the plane as home made it. Build 158: the step that takes the plane home gives the CPU home's plane itself (fill), so nothing is made here. Up to build 157 this line made it again some steps after that step, and with it the parts that the spider sent in those steps left her copy of the plane: she sent them a second time
     if (s < G.Sx.last + GAP) return 0;
     for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { G.Sx.want = g; G.Sx.pwant = pc; G.readAt = s; G.Sx.last = s; F.lvjob.read(G.La, s); F.lvjob.read(G.J, s); return 1; } // build 144: the read asks for its levels, D steps on, and (build 145) its lattice, DL steps on
     return 2;
   }
+  function spiderLook(s) { // build 212: a look at the marks right after step s, for a spider at rest that waits for a new stick's two joints to come near enough, or whose last part no read shows yet (proc/spider.js's looks): such a stick
+    // starts no read of its own. A look changes nothing but her copy of the marks (proc/stands.js), and it takes no part in the reads' schedule, so a replay needs none. 1: a look after step s, 0: none
+    if (!G.Sp || !G.I.live || s < G.Sx.last + AGAIN || s < G.lookAt + AGAIN || !F.spider.looks(G.Sp, s)) return 0;
+    for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { G.lookAt = s; G.readAt = s; G.readLook = true; return 1; }
+    return 0;
+  }
   function readDone(rs) { // a read of the structure is back: the marks and the pieces after step rs.step. An older read than the plane as it stands holds changes nothing
     if (rs.gen !== G.gen) return;
     const u = new Uint32Array(rs.buf.getMappedRange()), m = G.E.m, pw = G.E.pcsBytes / 4, rec = F.stands.record(u.subarray(0, m), u.subarray(m, m + pw), rs.step, G.St, u.subarray(m + pw)); // build 192: the marks, the pieces, and each square's paper flag
-    rs.buf.unmap(); rs.busy = false;
+    rs.buf.unmap(); rs.busy = false; if (rs.look) { F.stands.look(G.Sx, rec); return; } // build 212
     if (rs.step > G.Sx.step) { F.stands.read(G.Sx, rec); F.trim.ask(G.Tr); } // build 161: and the auto trim solves for the plane as it stands now (trimWork)
     F.lvjob.landed(G.La, rec); F.lvjob.landed(G.J, rec); // build 144: the asks of this read, if they still wait, take its source
     const S = G.snapPending; if (S && G.snapBusy && (S.lvWait === rs.step || S.laWait === rs.step)) { // and a snapshot that waits for this read takes its record
@@ -180,7 +187,7 @@ FBF.main = (function () {
     for (let i = 0; i < G.stages.length; i++) if (!G.stages[i].busy) { st = G.stages[i]; break; }
     if (k > 0) F.engine.copySummaries(G.E, enc, first, k, st.buf, 0);
     let rs = null; // build 142: the structure as it stands after this step, in a free read stage (watch kept one free)
-    if (k > 0 && G.readAt === G.C.k) { for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { rs = G.reads[i]; break; } enc.copyBufferToBuffer(G.E.buf.mrk, 0, rs.buf, 0, G.E.m * 4); enc.copyBufferToBuffer(G.E.buf.pcs, 0, rs.buf, G.E.m * 4, G.E.pcsBytes); enc.copyBufferToBuffer(G.E.buf.mrk, 8 * G.E.m, rs.buf, G.E.m * 4 + G.E.pcsBytes, (G.E.m - G.E.nS) * 4); rs.step = G.C.k; rs.busy = true; G.readAt = -1; }
+    if (k > 0 && G.readAt === G.C.k) { for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { rs = G.reads[i]; break; } enc.copyBufferToBuffer(G.E.buf.mrk, 0, rs.buf, 0, G.E.m * 4); enc.copyBufferToBuffer(G.E.buf.pcs, 0, rs.buf, G.E.m * 4, G.E.pcsBytes); enc.copyBufferToBuffer(G.E.buf.mrk, 8 * G.E.m, rs.buf, G.E.m * 4 + G.E.pcsBytes, (G.E.m - G.E.nS) * 4); rs.step = G.C.k; rs.busy = true; rs.look = G.readLook; G.readLook = false; G.readAt = -1; }
     if (snap) {
       const S = G.snaps[G.snaps[0] === G.snapNewest ? 1 : 0], f0 = F.snapshot.record(G.E, enc, G.C.k, G.snapStage);
       F.snapshot.capture(S, G.E, G.C.k, f0, G.K, G.rng, G.Wn.mesh, G.Wn.pk);
@@ -277,17 +284,18 @@ FBF.main = (function () {
     if (!el.wh) return; while (el.whBox && el.wh.length < (St && St.wheels ? St.wheels.length : 0)) { const e = document.createElement('div'); e.className = 'wheel'; e.hidden = true; el.whBox.insertBefore(e, el.wh[el.wh.length - 1].nextSibling); el.wh.push(e); } // (build 166: a mark for each wheel of the frame; a plane of hulls has two a hull)
     let o = -1, W = 0, Hh = 0; if (on) { F.touch.seen(Tt, G.ring, G.fn); o = Tt.o; W = G.canvas.clientWidth; Hh = G.canvas.clientHeight; }
     for (let w = 0; w < el.wh.length; w++) { const e = el.wh[w]; let shown = false;
-      if (on && o >= 0 && w < St.wheels.length && G.Sx.on[St.wheels[w]]) { const j = St.wheels[w] * 4, P = St.pos, c = G.Sx.c; DU[0] = 0; DU[1] = St.wheelR; DU[2] = 0; DV[0] = 0; DV[1] = 0; DV[2] = St.wheelR; DA[0] = F.PHYS.build.gear.width / 2; DA[1] = 0; DA[2] = 0; shown = discAt(e, P[j] - c[0], P[j + 1] - c[1], P[j + 2] - c[2], DU, DV, DA, o, W, Hh); } // its axis across the span
+      if (on && o >= 0 && w < St.wheels.length && G.Sx.on[St.wheels[w]]) { const j = St.wheels[w] * 4, P = St.pos, c = G.Sx.c; DU[0] = 0; DU[1] = St.wheelR; DU[2] = 0; DV[0] = 0; DV[1] = 0; DV[2] = St.wheelR; DA[0] = F.PHYS.build.gear.width / 2; DA[1] = 0; DA[2] = 0; shown = discAt(e, P[j] - c[0], P[j + 1] - c[1], P[j + 2] - c[2], DU, DV, DA, o, W, Hh, St.wheelR); } // its axis across the span
       if (e.hidden === shown) e.hidden = !shown; }
   }
   const WQ = new Float64Array(12);
   const DU = new Float64Array(3), DV = new Float64Array(3), DA = new Float64Array(3); // a disc's three half sizes
-  function discAt(e, x, y, z, U, V, A, o, W, Hh) { // build 201 (build 165's wheel, as one function for the gear's wheels and the hamster's): a disc on the screen at (x, y, z) in the design's
+  function discAt(e, x, y, z, U, V, A, o, W, Hh, r) { // build 201 (build 165's wheel, as one function for the gear's wheels and the hamster's): a disc on the screen at (x, y, z) in the design's
     // frame about the plane's rest middle, U and V its two radii and A half its width along its axis. Its middle and the ends of its three half sizes go to the screen as the spider's marker
     // does, and the disc takes the ellipse of those three: with u, v and a their vectors on the screen, the ellipse of S = uu' + vv' + aa', so its matrix is S's square root,
     // (S + sqrt(det S) I) / sqrt(trace S + 2 sqrt(det S)). Seen along its axis it is a circle, and from the side a bar as wide as the disc. The element is a 100 px box about its middle
-    const Tt = G.T, f = G.ring.f, bx = f[o + 1] + Tt.age * f[o + 4], by = f[o + 2] + Tt.age * f[o + 5], bz = f[o + 3] + Tt.age * f[o + 6], q = WQ;
-    for (let t = 0; t < 4; t++) { const d = t === 1 ? U : t === 2 ? V : t === 3 ? A : null; F.touch.turn(Tt, f, o + 20, x + (d ? d[0] : 0), y + (d ? d[1] : 0), z + (d ? d[2] : 0)); F.touch.screen(Tt, F.nav.vp, bx + Tt.w[0], by + Tt.w[1], bz + Tt.w[2], W, Hh); q[t * 3] = Tt.s[0]; q[t * 3 + 1] = Tt.s[1]; q[t * 3 + 2] = Tt.s[2]; }
+    // r (build 212): the radius of a gear's wheel. Such a wheel stands on the ground while the plane sinks on its springy legs, so it goes up by as much as its place in the plane lies too low
+    const Tt = G.T, f = G.ring.f, bx = f[o + 1] + Tt.age * f[o + 4], by = f[o + 2] + Tt.age * f[o + 5], q = WQ; let bz = f[o + 3] + Tt.age * f[o + 6];
+    for (let t = 0; t < 4; t++) { const d = t === 1 ? U : t === 2 ? V : t === 3 ? A : null; F.touch.turn(Tt, f, o + 20, x + (d ? d[0] : 0), y + (d ? d[1] : 0), z + (d ? d[2] : 0)); if (t === 0 && r > 0 && G.Wn) bz += Math.max(0, F.world.heightAt(G.Wn, bx + Tt.w[0], by + Tt.w[1]) + r - bz - Tt.w[2]); F.touch.screen(Tt, F.nav.vp, bx + Tt.w[0], by + Tt.w[1], bz + Tt.w[2], W, Hh); q[t * 3] = Tt.s[0]; q[t * 3 + 1] = Tt.s[1]; q[t * 3 + 2] = Tt.s[2]; }
     if (!(q[2] > 1e-6 && q[5] > 1e-6 && q[8] > 1e-6 && q[11] > 1e-6)) return false;
     let sp = 0, sq = 0, sr = 0; for (let t = 1; t < 4; t++) { const dx = q[t * 3] - q[0], dy = q[t * 3 + 1] - q[1]; sp += dx * dx; sq += dx * dy; sr += dy * dy; }
     const rt = Math.sqrt(Math.max(0, sp * sr - sq * sq)), dn = 50 * Math.sqrt(sp + sr + 2 * rt); if (!(dn > 0)) return false;
@@ -412,7 +420,7 @@ FBF.main = (function () {
   function fresh() { // the flight's first state, on the CPU and the GPU
     patchApply(-2, -2, 0); G.patchSent = null; // build 199: home's flat ground mesh
     F.engine.load(G.E, G.St); F.clock.reset(G.C, 0); if (G.Sm) F.slowmo.reset(G.Sm); G.K.fill(0); G.rng[0] = KP.seed; F.ring.clear(G.ring); F.inputs.seek(G.I, 1); F.nav.reset();
-    F.stands.design(G.Sx); G.Sx.want = 0; G.Sx.pwant = 0; G.Sx.step = -1; G.Sx.last = -Infinity; G.readAt = -1; // the plane whole
+    F.stands.design(G.Sx); G.Sx.want = 0; G.Sx.pwant = 0; G.Sx.step = -1; G.Sx.last = -Infinity; G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; // the plane whole
     F.lvjob.reset(G.J); if (G.E.Lv !== G.J.act.val.Lv) F.engine.setLevels(G.E, G.J.act.val.Lv, G.J.act.val.Pk); // and the design's levels (build 144)
     F.lvjob.reset(G.La); // and the design's lattice (build 145: the engine's load wrote it)
     if (G.Wn.pk) F.pickups.reset(G.Wn.pk); pickForget(); // build 203: and no pickup taken, and no pool yet
@@ -444,7 +452,7 @@ FBF.main = (function () {
     if (G.Wn.pk) { F.snapshot.picks(buf, G.Wn.pk); if (G.Gr && G.Gr.fly.margs && G.Wn.pk.bands > 0) G.Gr.fly.motor = F.keeper.motorOf({ pk: G.Wn.pk, grow: G.Gr.fly }); } pickForget(); // build 203: the flight's band pickups, and the motor on its pool's share; the page's chases and its engines' count start again
     { const pt = F.snapshot.patch(buf), V = F.world.VAL; if (pt.scale !== V.scale) { V.scale = pt.scale; V.want = pt.scale; G.Wn.Wd.valley = null; valleyStarts(); } patchApply(pt.ix, pt.iy, pt.mode); G.patchSent = null; } // build 199: the ground mesh and the world's scale at that step
     F.clock.reset(G.C, k); if (G.Sm) F.slowmo.reset(G.Sm); F.inputs.seek(G.I, k + 1); F.nav.reset(); G.C.paused = true;
-    G.readAt = -1; F.lvjob.load(G.J, F.snapshot.part(buf, 'levels')); F.stands.load(G.Sx, F.snapshot.part(buf, 'stands'), F.lvjob.newest(G.J)); // build 144: the levels that acted at step k, the asks that waited, and the reads' schedule
+    G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; F.lvjob.load(G.J, F.snapshot.part(buf, 'levels')); F.stands.load(G.Sx, F.snapshot.part(buf, 'stands'), F.lvjob.newest(G.J)); // build 144: the levels that acted at step k, the asks that waited, and the reads' schedule
     if (G.E.Lv !== G.J.act.val.Lv) F.engine.setLevels(G.E, G.J.act.val.Lv, G.J.act.val.Pk);
     F.leave.reset(G.V); F.render.forget(G.R); // build 150: the sender starts again. Build 153: and the view's history, at any step that the flight goes to (build 150 left that to the draw's kernel, which saw only a way back to an older step)
     if (G.Sp) F.spider.reset(G.Sp, k); // build 156: and the spider, at her seat with a full load (her state is not in the snapshot; the log holds the parts that she sent)
