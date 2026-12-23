@@ -118,6 +118,15 @@ FBF.grown = (function () {
       for (let p = 0; p < m; p++) if (alt[p]) away[p] = p < nS ? Math.max(0, dep[St.lnk[p * 4]]) + Math.max(0, dep[St.lnk[p * 4 + 1]]) : 1000 + four(p - nS).reduce((a, j) => a + Math.max(0, dep[j]), 0); }
     return { ring: ring, side: side, mirror: mirror, mirror2: mirror2, joint: rj, last: RINGS, crew: Z ? Z.crew : 0, setOf: setOf, sets: sets, alt: alt, away: away, after: after };
   }
+  function outer(St, f) { // build 207: what each part of form f is to the plane, for a repair that lacks parts (proc/spider.js): 2 a part of its cabin (what the form with the cabin has and the form before it does not have), 1 a part of one
+    // of the wing's two ends (its last bays past the outermost hulls' own wing), 0 every other part: the plane's core. A plane of one form has its core alone
+    const m = St.nS + St.nQ, all = St._outer || (St._outer = []); if (all[f]) return all[f]; const c = new Uint8Array(m), hx = St.hullX || []; if (!(St.forms > 1) || hx.length < 2) return (all[f] = c);
+    const HB = 0.5 * Math.abs(hx[1]), on = Array.from(hx).slice(0, FBF.grow.engines(f)), hi = Math.max(...on) + HB, lo = Math.min(...on) - HB, js = [], wing = new Uint8Array(St.n).fill(1); for (let k = 0; k < St.nS; k++) if (St.of[k] >= 0) { wing[St.lnk[k * 4]] = 0; wing[St.lnk[k * 4 + 1]] = 0; } // wing: a joint that no hull's stick holds (the wing with its spar; the tailplane is its hulls')
+    for (let p = 0; p < m; p++) { if (!((St.fmP[p] >> f) & 1)) continue; if (f > 0 && f % 2 === 0 && !((St.fmP[p] >> (f - 1)) & 1)) { c[p] = 2; continue; }
+      js.length = 0; if (p < St.nS) js.push(St.lnk[p * 4], St.lnk[p * 4 + 1]); else for (let e = 0; e < 4; e++) js.push(St.sq[(p - St.nS) * 8 + e]); let a = Infinity, b = -Infinity, w = true; for (const j of js) { if (!wing[j]) w = false; const x = St.pos[j * 4]; if (x < a) a = x; if (x > b) b = x; }
+      if (w && ((a >= hi - 1e-4 && b > hi + 1e-3) || (b <= lo + 1e-4 && a < lo - 1e-3))) c[p] = 1; }
+    return (all[f] = c);
+  }
   function split(St, on) { // build 205: the place between the wing's two halves on the plane as it stands (bays from the design's middle line: FBF.FLAP.split): the middle of its wing's span, or 0 with no wing
     let lo = Infinity, hi = -Infinity; for (let i = 0; i < St.n; i++) if (St.wingJ[i] && on[i]) { const x = St.pos[i * 4]; if (x < lo) lo = x; if (x > hi) hi = x; }
     return lo <= hi ? Math.round(500 * (lo + hi) / FBF.PHYS.build.stick.length) / 1000 : 0;
@@ -137,5 +146,5 @@ FBF.grown = (function () {
   }
   function engines(St, on, mrk) { let n = 0; St.props.forEach((fr, t) => { if (fr.length && on[fr[0]] && pulls(St, t, on, mrk)) n++; }); return n; } // build 203: the engines on the plane that pull: a prop whose joint is on the plane and whose band spar is built (by a read's marks, or else by the built joints)
   function props(St, built, mrk) { const out = [], fb = bitOf(St); St.props.forEach((fr, t) => { if ((built || mrk) ? !pulls(St, t, built, mrk) : !(St.propF[t] & fb)) return; for (const j of fr) if (!built || built[j]) out.push(j); }); return out; } // the joints where a prop pulls: every prop's of the last form (no built and no marks), or those of the props that pull on a plane (built: its joints; mrk: a record's marks)
-  return { start: start, whole: whole, image: image, ranks: ranks, rings: rings, split: split, props: props, pulls: pulls, engines: engines, share: share, zones: zones, PACE: PACE, X0: X0, Q_NONE: Q_NONE };
+  return { start: start, whole: whole, image: image, ranks: ranks, rings: rings, outer: outer, split: split, props: props, pulls: pulls, engines: engines, share: share, zones: zones, PACE: PACE, X0: X0, Q_NONE: Q_NONE };
 })();

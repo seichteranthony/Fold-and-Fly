@@ -2004,3 +2004,40 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 **What the build holds**: `O.limits` in `proc/opts.js` (On and Off in the options panel, which scrolls on a low screen), `S.all` in `proc/spider.js` (free parts), and the least bands of the pool in the engines' input (kind 14's y, `c[39]`; `proc/keeper.js`'s `pool`; `endless` in `proc/main.js`). The inputs' controls hold 40 words. No kernel changed.
 
 **Checks here**: 139 of 139 unit tests, and the setting in the page: off, the counters show ∞ and the pool goes from 4 to 54 bands on one engine; on again, the inventory stands at 20 and 20 as before.
+
+### Build 207: repairs with what is on board (2026-12-22)
+
+**Tony's call**: 16:07, after he flew build 205 (whole in build 206's record): "There is nothing to repair the tail with. Take the engine down when it can't be repaired fully with what's on board."
+
+**Claude's reading, sent to Tony before the work**: the rule of build 205 was too narrow. It looked at the second engine alone, and she stepped back only when that engine was gone. His rule looks at the whole plane. When a repair needs parts that are not on board, the cabin gives them first, its paper before its sticks (his call of 2026-12-16). When the cabin does not have enough, the last engine comes down, and its parts repair the rest. The engine goes up again when all of its parts are on board.
+
+**Added to the reading while building** [Claude, from his words of 2026-12-16: "before the other wing is shortened"]: after the cabin and before the engine, the wing's two ends give their parts, the same on both sides. Without that step a plane with no cabin would lose its engine over a few broken sticks. The one-engine plane has the same help: its wing's ends repair its tail.
+
+**What the build holds**: the rule in the spider's gates and the order in which she takes parts off (9.1), and a lost part in view that leaves for a repair (6.4). No kernel changed.
+
+**Found on the way**
+
+- A lost tail that lies in view kept its places for good (a limit since build 153), so no repair of it could begin on the ground, with parts or without. It disappears now when a repair needs its places, 5 s after it broke off.
+- The squares of a lost part counted as whole, so the count of the paper that a repair needs was too small.
+- The first form of the rule moved single parts to and fro: with one stick at hand she put a square back on the wing's end, and took it off again for the next stick. The core has the first claim now, and the ends and the cabin get only what it does not need.
+- With nothing in the inventory she took a hull bay's bent long sticks off one after the other, with no stick to put back, and the plane's nose with its prop fell off (the start plane at rest on the floor, its wing cut at 0.17 m). Now each bent stick comes off when the stick for its place is at hand, and its place gets that stick before the next one comes off.
+
+**Found in the solve, for the next build**: three faults that break a plane which already lies damaged on the ground. They are older than this build.
+
+- After a break the solve's correction for long shapes (its coarse levels) still joins the lost part to the plane, until the new levels act 3 s later. When the lost part has fallen some 40 mm, the plane's own correction is refused at every length. The standing plane then sags, and its legs crack.
+- The coarse correction takes 16 contacts at the most, in the joints' order. A lost part that lies on the ground can fill all 16, so the plane's own wheels get none.
+- A joint that she builds under the ground is pushed out at 16 m/s. A plane that leaned on a broken leg flew off the floor at 3.5 m/s when its wheel came back.
+
+**The repairs in the lab**, on the CPU step with an empty inventory:
+
+- The tail's end of both hulls breaks off on the floor, with two engines and no cabin: the engine comes down, and the plane with one engine stands whole and level on its gear, with nothing new broken. At her own pace it takes 36 s in her plan, with 229 sticks and 81 squares over.
+- The same loss with the cabin up: the cabin gives 109 sticks and 46 squares, and both engines stay.
+- The right wing's end cut off in flight, with no cabin: both engines stay. The left end gives 30 parts, the wing's strips go from 17 degrees to 8 while she repairs, and the plane keeps its height.
+
+**In the page's own loop** (the software GPU, the start plane at rest on the road with its parts built, the right wing cut off at 0.17 m, nothing in the inventory): the wing's left end gave its parts, the counter named it, the lost part left 5 s after its loss, and no error came. But the plane broke up while she worked, by the first two faults of the solve above: 201 joints after the cut, 152 four seconds later.
+
+**Checks here**: 143 of 143 unit tests. No kernel changed, so the GPU's short test did not run again.
+
+**Calls that later calls replaced**
+
+- **An engine that is damaged.** One that stands by half is mended as the parts come (Claude, build 204) → the whole plane is repaired with what is on board, or the engine comes down (Tony, 2026-12-22, 16:07).

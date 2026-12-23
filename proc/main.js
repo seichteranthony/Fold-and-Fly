@@ -74,7 +74,7 @@ FBF.main = (function () {
       if (dv.getFloat32(o + 28, true) > 0) G.nonFinite++;
       if (G.onAnswer) G.onAnswer(s);
     }
-    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, flying() && !G.C.paused); } // (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
+    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, flying() && !G.C.paused); if (G.Sp.wreck >= 0) F.leave.part(G.V, G.Sp.wreck, G.I, G.C.k, G.fn); } // (build 207: a lost part gives its place up to a repair) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
     if (st.shows) F.leave.answer(G.V, dv, L.shows, G.I, G.E.n, G.fn, G.C.k); // build 150: what the drawn frame showed. A loose square that did not show for the grace leaves, as an input. Build 153: and a cut part
     let gpuMs = -1, stepMs = -1; // the steps' passes, the draw's pass and the pass that says what shows, and for the pacer the frame's GPU time over its steps
     let drawMs = -1, visMs = -1;
@@ -359,7 +359,7 @@ FBF.main = (function () {
     // takes until it stands, and that set's name with the bands that it waits for, or the set that she puts up now (proc/spider.js's gates)
     const el = G.el, S = G.Sp, pk = G.Wn ? G.Wn.pk : null, on = !!el.stock && !G.testing && !!S && !!S.pk && G.grow && pickOn(); if (!el.stock) return;
     if (el.stock.hidden === on) el.stock.hidden = !on; if (!on) return;
-    const w = S.back || S.up || S.all ? 0 : S.set, t = [S.all ? '\u221e' : String(pk.sticks), w ? ' / ' + S.need[0] : '', S.all ? '\u221e' : String(pk.paper), w ? ' / ' + S.need[1] : '', S.back ? 'back to its last size' : S.up ? F.spider.setName(S, S.up) + ' goes up' : w ? 'for ' + F.spider.setName(S, w) + (S.need[2] > pk.bands ? ', at ' + S.need[2] + ' bands' : '') : ''];
+    const d = F.spider.doing(S), w = d || S.all ? 0 : S.set, t = [S.all ? '\u221e' : String(pk.sticks), w ? ' / ' + S.need[0] : '', S.all ? '\u221e' : String(pk.paper), w ? ' / ' + S.need[1] : '', d ? d : w ? 'for ' + F.spider.setName(S, w) + (S.need[2] > pk.bands ? ', at ' + S.need[2] + ' bands' : '') : ''];
     for (let i = 0; i < 5; i++) if (el.stockT[i].textContent !== t[i]) el.stockT[i].textContent = t[i];
   }
   function pickTap(x, y) { let best = -1, bd = PKR.tap * PKR.tap; for (let i = 0; i < PKR.n; i++) { const dx = PKR.x[i] - x, dy = PKR.y[i] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = PKR.c[i]; } } return best; } // build 203: the marker nearest a tap, within 44 px (its cell, or -1)

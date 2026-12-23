@@ -45,5 +45,10 @@ FBF.leave = (function () {
     if (p !== 0) { V.parts++; FBF.inputs.pushFrom(I, 6, p - 1, V.zero, 0, 0, fn); } // a part: its number is its label
     else FBF.inputs.pushFrom(I, 6, n + c - 1, V.zero, 0, 0, fn); // a paper square s: joints + s
   }
-  return { make: make, reset: reset, turn: turn, answer: answer };
+  function part(V, r, I, k, fn) { // build 207: the lost part with the label r leaves although it shows, because the spider repairs what it held (proc/spider.js's wreck). Its paper and its sticks leave the step as those of a part off the screen do, with the same
+    // gap between two leaves (Tony, 2026-12-13: "disappear the debris" where a repair needs its place)
+    const at = k + 1, last = V.at > I.c[14] ? V.at : I.c[14]; if (!I.live || at - last < FBF.LEAVE.gap) return;
+    V.at = at; V.sent++; V.parts++; FBF.inputs.pushFrom(I, 6, r, V.zero, 0, 0, fn);
+  }
+  return { make: make, reset: reset, turn: turn, answer: answer, part: part };
 })();
