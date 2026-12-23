@@ -61,7 +61,7 @@ FBF.PHYS = (function () {
     build: {                           // the matchstick plane (spec section 5)
       stick: { length: 0.048, mass: 0.00009, width: 0.0021, cd: 1.08, cdEdge: 0.27 }, // a wooden matchstick: 48 mm, 0.09 g, 2.1 mm square; drag coefficient bare, and along a paper edge
       paper: 0.0225,                   // kg/m^2: thin covering paper
-      prop: 0.0005, wheel: 0.0015,      // kg: a prop at each hull's nose, and the hamster's wheel behind it (as heavy as the hamster); bands weigh nothing, so capacity can grow wild
+      prop: 0.0005, wheel: 0.0015,      // kg: a prop at each hull's nose (build 94's number; build 209: the game's plane names its own, 2 g: proc/grow.js's propMass), and the hamster's wheel behind it (as heavy as the hamster); bands weigh nothing, so capacity can grow wild
       gear: { wire: 0.0006, wireMass: 0.00222, wheel: 0.0003, radius: 0.012, width: 0.004 }, // the landing gear (build 165; Tony's wire and wheel gear): steel wire of 0.6 mm (m) and its mass (kg/m: 7850 kg/m^3), a light wheel of 24 mm (kg), its radius (m) and its width (m; main.js draws the wheel with it). Such a wire is about as stiff along its length as a matchstick (5.7e4 N against 4.0e4 N), so a wire link keeps a stick's stiffness in the frame
       joint: 0.0015,                   // m: stick ends this close form a joint
       rupture: 55e6,                   // Pa: bending strength of aspen and poplar, the woods of matchsticks

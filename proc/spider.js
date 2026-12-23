@@ -93,19 +93,27 @@ FBF.spider = (function () {
   const stands = (S, p) => (p < S.St.nS ? (S.mrk[p] & 100) === 0 : S.mrk[p] === 0) && there(S, p); // part p needs no stick and no square (a cracked end takes her glue alone; a part of what broke off is lost, whole or not)
   const returns = (S, p) => (p < S.St.nS ? (S.mrk[p] & 100) === 0 : (S.mrk[p] & 15) !== 15); // build 207: part p on the plane goes back into the inventory when she takes it off: a stick that did not snap (its glue may be cracked), a square that still holds on
   const WAIT = 240; // build 207: steps (2 s of game time) that a lack lasts before an engine comes down, so a crash comes to its end first. Claude's number
-  const FD = new Int32Array(4), LK = new Int32Array(6); // FD: the sticks and the squares that the next form costs, and the form after it. LK (build 207): the sticks and the squares that her form lacks, for the core, the wing's ends and the cabin
+  const LK = new Int32Array(6); // build 207: the sticks and the squares that her form lacks, for the core, the wing's ends and the cabin
+  const RN = new Int32Array(512), RB = new Int32Array(512), PR = new Int32Array(4); // build 209, price's own: the sticks and the squares that each ring needs, what comes back once a ring stands, and its answer
+  function price(S, f, from) { // build 209: what the change to form f takes out of the inventory, into PR: the most sticks and squares that are out at one time, and what is out at the end. From the plane as it stands (from -1), or
+    // from the whole plane of a form. She builds ring by ring, and a part comes back once what takes its place stands (proc/grown.js's after). So on the way she needs more than the change costs in the end:
+    // the whole cabin stands before the right hull's fuselage gives its parts back
+    const St = S.St, rk = S.rk, nS = St.nS; RN.fill(0); RB.fill(0);
+    for (let p = 0; p < S.mrk.length; p++) { const fm = St.fmP[p], k = p < nS ? 0 : 1, was = from < 0 ? stands(S, p) : ((fm >> from) & 1) !== 0;
+      if ((fm >> f) & 1) { if (!was) RN[rk.ring[p] * 2 + k]++; } else if (from < 0 ? there(S, p) && returns(S, p) : was) RB[rk.after[p] * 2 + k]++; }
+    for (let k = 0; k < 2; k++) { let out = -RB[FBF.grown.NOW * 2 + k], top = out; for (let r = 0; r <= rk.last; r++) { out += RN[r * 2 + k]; if (out > top) top = out; out -= RB[r * 2 + k]; } PR[k] = Math.max(0, top); PR[2 + k] = out; }
+  }
   function gates(S) { // build 204: what she may put up, and (build 205) the form that she should work toward (S.next), from her copy of the plane and the inventory. Build 207 (Tony, 2026-12-22, 16:07: "There is nothing
     // to repair the tail with. Take the engine down when it can't be repaired fully with what's on board."): one rule for every damage, on the whole plane. On board are the inventory and every part on the plane that
     // comes back whole. The cabin gives its parts to a repair first (Tony, 2026-12-16: "The covering of the crew box is the lowest priority parts, they are removed first to repair a wing"), then the wing's two ends,
     // and when that is not enough for the core (proc/grown.js's outer) for WAIT steps, she works toward the largest form that the parts on board make whole, so an engine comes down
     const rk = S.rk, St = S.St, nS = St.nS, pk = inv(S), F = St.forms, f0 = S.form, m = S.mrk.length, cab = rk.sets - 1; S.set = 0; S.up = 0; S.next = -1; if (!(rk.sets > 1)) return;
-    if (S.clsForm !== f0) { S.cls = FBF.grown.outer(St, f0); S.clsForm = f0; } const cl = S.cls;
-    FD.fill(0); LK.fill(0); let gs = 0, gp = 0, go = 0, whole = 0, xs = 0, xp = 0, top = 0, todo = false; // top: the highest ring of the parts that her form does not have. gs, gp: what comes back from the parts on the plane that her form does not have; go: those parts; whole: those of them that no later form takes off (an engine's own). xs, xp: what comes back from the cabin and the wing's ends. todo: a part of her form is not built that she could build now
+    if (S.clsForm !== f0) { S.cls = FBF.grown.outer(St, f0); S.clsForm = f0; } const cl = S.cls, cj = FBF.grown.cabJ(St, f0);
+    LK.fill(0); let gs = 0, gp = 0, go = 0, whole = 0, xs = 0, xp = 0, top = 0, todo = false; // top: the highest ring of the parts that her form does not have. gs, gp: what comes back from the parts on the plane that her form does not have (build 209: not from those that wait for the cabin); go: those parts; whole: those of them that no later form takes off (an engine's own). xs, xp: what comes back from the cabin and the wing's ends. todo: a part of her form is not built that she could build now
     for (let p = 0; p < m; p++) { const fm = St.fmP[p], st = stands(S, p), on = st || there(S, p), k = p < nS ? 0 : 1, rt = on && returns(S, p);
       if ((fm >> f0) & 1) { if (!st) { LK[cl[p] * 2 + k]++; if (!todo && (k ? S.mrk[p] === 255 : (S.mrk[p] & 64) !== 0) && can(S, p) !== 0) todo = true; } else if (cl[p]) { if (k) xp++; else xs++; } }
-      else if (on) { go++; if (rk.ring[p] > top) top = rk.ring[p]; if (!rk.alt[p]) whole++; if (rt) { if (k) gp++; else gs++; } }
-      for (let a = 0; a < 2 && f0 + 1 + a < F; a++) if ((fm >> (f0 + 1 + a)) & 1) { if (!st) FD[a * 2 + k]++; } else if (rt) FD[a * 2 + k]--; }
-    let gone = 0, gCab = 0, aCab = 0; for (let j = 0; j < St.n; j++) if ((St.fmJ[j] >> f0) & 1) { const c = rk.setOf[rk.joint[j]] === cab ? 1 : 0; aCab += c; if (offJ(S, j)) { if (c) gCab++; else gone++; } }
+      else if (on) { go++; if (rk.ring[p] > top) top = rk.ring[p]; if (!rk.alt[p]) whole++; if (rt && rk.after[p] !== rk.crew) { if (k) gp++; else gs++; } } }
+    let gone = 0, gCab = 0, aCab = 0; for (let j = 0; j < St.n; j++) if ((St.fmJ[j] >> f0) & 1) { const c = cj[j]; aCab += c; if (offJ(S, j)) { if (c) gCab++; else gone++; } }
     S.core[0] = LK[0]; S.core[1] = LK[1]; S.down = whole > 0 || (S.down && go > 0); if (!S.down) S.from = 0; S.top = top; // on the way down: parts of an engine stand that her form does not have
     const a0 = pk ? S.av[0] + gs : Infinity, a1 = pk ? S.av[1] + gp : Infinity, eng = engines(f0); S.open.fill(1);
     S.short = Math.max(0, LK[0] - a0 - xs, LK[1] - a1 - xp); if (S.short === 0 || f0 === 0) S.since = -1; else if (S.since < 0) S.since = S.k; else if (S.k - S.since >= WAIT) { const f = lower(S); if (f >= 0) { S.next = f; S.from = eng; S.since = -1; return; } }
@@ -114,8 +122,8 @@ FBF.spider = (function () {
     if (S.set === 0 && (LK[0] + LK[2] > a0 || LK[1] + LK[3] > a1)) { S.set = -1; S.need[0] = LK[0] + LK[2] - gs; S.need[1] = LK[1] + LK[3] - gp; S.need[2] = 0; } // build 207: what the plane itself still waits for
     if (S.down) return; if (f0 % 2) S.up = eng - 1; // on the way to a form of an odd number she puts its engine up
     if (gone > 0 || gCab > 0 || go > 0 || todo || f0 >= F - 1) return; // the plane stands whole in her form (a damaged part does not hold the next form up)
-    if (f0 % 2) { S.next = f0 + 1; return; } // the engine stands: now its cabin
-    const e = eng, b = f0 > 0 && f0 + 2 < F ? 2 : 0, c = S.carry ? S.carry[e] : 0, w0 = Math.max(FD[0], FD[b]), w1 = Math.max(FD[1], FD[b + 1]); // the next engine's set, and what it costs with its cabin (the second engine: alone)
+    if (f0 % 2) { price(S, f0 + 1, -1); if (!pk || (PR[0] <= S.av[0] && PR[1] <= S.av[1])) S.next = f0 + 1; else { S.up = 0; S.set = cab; S.need[0] = PR[0]; S.need[1] = PR[1]; S.need[2] = 0; } return; } // the engine stands: now its cabin, once its parts are there
+    const e = eng, c = S.carry ? S.carry[e] : 0; price(S, f0 + 1, -1); let w0 = PR[0], w1 = PR[1]; if (f0 > 0 && f0 + 2 < F) { const a = PR[2], b = PR[3]; price(S, f0 + 2, f0 + 1); w0 = Math.max(w0, a + PR[0]); w1 = Math.max(w1, b + PR[1]); } // the next engine's set, and what it costs with its cabin (the second engine: alone)
     if (!pk || (w0 <= S.av[0] && w1 <= S.av[1] && pk.bands >= c)) { S.next = f0 + 1; S.up = e; } else { S.set = e; S.need[0] = w0; S.need[1] = w1; S.need[2] = c; }
   }
   function lower(S) { // build 207: the largest form under hers that the parts on board make whole, or the plane with one engine if they make none; -1 when less than half of that form's joints stand (a plane that lost its middle waits for parts, or for the player's restart)
@@ -173,12 +181,12 @@ FBF.spider = (function () {
     let low = 1e9, lowAll = 1e9, lowPop = 1e9, left = 0, bl = 1e9, work = false; S.lack = false; S.miss.fill(0); S.wait[0] = 0; S.wait[1] = 0; S.block = -1; // lowAll (build 171): the lowest ring of what she can build at all, her load or not. lowPop (build 205): the lowest ring of a modification's parts. bl (build 207): the lowest ring of a part whose place a lost part still holds
     for (let p = 0; p < m; p++) { // what she can build
       if (fits(S, p) && !stands(S, p) && !(only && only[p] === 0)) { S.miss[rk.ring[p] + 2]++; if (p < nS && rk.ring[p] < bl) { const a = St.lnk[p * 4], b = St.lnk[p * 4 + 1], wa = S.on[a] !== 1 && S.gone[a] === 0, wb = S.on[b] !== 1 && S.gone[b] === 0; if (wa !== wb && !offJ(S, wa ? b : a)) { bl = rk.ring[p]; S.block = wa ? a : b; S.blockP = p; } } }
-      let c = only && only[p] === 0 ? 0 : can(S, p); if (shut && c === 1 && (S.mrk[p] & 64) !== 0 && (S.gone[St.lnk[p * 4]] !== 0 || S.gone[St.lnk[p * 4 + 1]] !== 0)) { const e = rk.setOf[rk.ring[p]]; if (e > 0 && !S.open[e]) c = 0; } cc[p] = c; // (build 204: no new joint on a set that is shut)
+      let c = only && only[p] === 0 ? 0 : can(S, p); if (shut && S.cls[p] === 2 && !S.open[rk.sets - 1]) c = 0; cc[p] = c; // (build 204: nothing of a cabin that waits for its parts)
       if (c > 0 && S.cls[p] === 0) work = true;
     }
     const few = shut && inv(S) !== null; if (few && work && S.since < 0) for (let i = 0; i < 2; i++) S.wait[i] = S.core[i] > S.av[i] ? 1 : 0; // build 207: the repair of the core waits for sticks (0) or squares (1) that the inventory does not have: she takes them off the plane (nextOff). Not while an engine is about to come down
     for (let p = 0; p < m; p++) { // the lowest ring of what her load allows
-      if (cc[p] === 4 && S.swap >= 0) cc[p] = 0; if (few && S.cls[p] > 0 && (cc[p] === 1 || cc[p] === 2) && S.av[cc[p] - 1] <= S.core[cc[p] - 1]) cc[p] = 0; if (S.down && !only && cc[p] !== 0 && (S.cls[p] === 2 || (S.cls[p] === 1 && rk.after[p] > 0 && S.top > rk.after[p]) || (!S.ground && p < nS && St.part[p] === 'gear'))) cc[p] = 0; const c = cc[p]; if (c === 0) continue; // (on the way down an engine's parts come off before a wing's end goes back to its old place and before the cabin, and in the air before the wheels) build 207: the core first: the wing's ends and the cabin get what it does not need
+      if (cc[p] === 4 && S.swap >= 0) cc[p] = 0; if (few && S.cls[p] > 0 && (cc[p] === 1 || cc[p] === 2) && S.av[cc[p] - 1] <= S.core[cc[p] - 1]) cc[p] = 0; if (S.down && !only && cc[p] !== 0 && (S.cls[p] === 2 || (S.cls[p] === 1 && rk.after[p] !== FBF.grown.NOW && S.top > rk.after[p]) || (!S.ground && p < nS && St.part[p] === 'gear'))) cc[p] = 0; const c = cc[p]; if (c === 0) continue; // (on the way down an engine's parts come off before a wing's end goes back to its old place and before the cabin, and in the air before the wheels) build 207: the core first: the wing's ends and the cabin get what it does not need
       left++;
       const r = rk.ring[p] + (p < nS && (S.mrk[p] & 64) === 0 ? S.tries[p] : 0); if (r < lowAll) lowAll = r;
       if (lacks(S, c, p, sup)) { S.lack = true; if (c === 2) S.lackP = true; else S.lackS = true; continue; }
@@ -205,7 +213,7 @@ FBF.spider = (function () {
   function toTake(S) { // build 205: the next part to take off, or -1: a part on the plane that her form does not have, once what takes its place stands (proc/grown.js's after: the three rings up to it have every
     // part of her form), from the outside in (away). Of parts as far out she takes the nearest
     const rk = S.rk, at = S.at, o = S.mid; let best = -1, bd = Infinity, aw = -1;
-    for (let i = 0; i < S.alts.length; i++) { const p = S.alts[i]; if (best >= 0 && rk.away[p] < aw) break; if (fits(S, p) || !there(S, p)) continue; const a = rk.after[p]; if (a > 0 && S.miss[a + 2] + S.miss[a + 1] + S.miss[a] > 0) continue;
+    for (let i = 0; i < S.alts.length; i++) { const p = S.alts[i]; if (best >= 0 && rk.away[p] < aw) break; if (fits(S, p) || !there(S, p)) continue; const a = rk.after[p]; if (a !== FBF.grown.NOW && S.miss[a + 2] + S.miss[a + 1] + S.miss[a] > 0) continue;
       midOf(S, p); const d = (o[0] - at[0]) * (o[0] - at[0]) + (o[1] - at[1]) * (o[1] - at[1]) + (o[2] - at[2]) * (o[2] - at[2]); if (d < bd) { bd = d; best = p; aw = rk.away[p]; } }
     return best;
   }

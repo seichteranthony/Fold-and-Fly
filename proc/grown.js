@@ -10,6 +10,8 @@
 // Build 205 (Tony, 2026-12-22, 11:40: "split half the crew cab, so two props is an equal balanced plane, which is then modified back down when more engines are added ... The cabin is meant to go on and off
 // between each engine upgrade."): the game's plane goes from form to form (proc/grow.js's forms). The frame holds the parts of every form, and each part and joint has the forms that hold it (proc/frame.js's
 // fmP and fmJ). An image is a plane in one form: the parts of the other forms are not built. Builds 169 to 204 had two levels in their place (the cabin, and the second engine's wheels).
+// Build 209 (Tony, 2026-12-22, 21:04: "Can't the tail pylons come out of the back of the wing? Then we can put wheels on just the fuselages, two split on one fuselage"): the right hull changes with the
+// forms. It is a fuselage while the plane has two fuselages, and an engine on the wing while the plane has the whole cabin. What takes a part's place stands before the part comes off (after below).
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.grown = (function () {
   'use strict';
@@ -23,7 +25,8 @@ FBF.grown = (function () {
   const STATION = 0.043; // the span that a ring of the growth takes (m): about one station of the wing. Claude's number. Build 157: the count of rings comes from the plane's own span (rings), since the
   // page's plane is a stage of the family: 16 rings on the big daddy (build 156's number), 5 on the one prop
   const MID = 0.005; // a part within MID (m) of the middle line is on neither side
-  const Q_NONE = 255, GONE = 64, SEV = 32;
+  const Q_NONE = 255, GONE = 64, SEV = 32, NOW = 255; // NOW: a part that comes off at once (ranks's after)
+  const cabin = (St, p) => (p < St.nS ? St.part[p] === 'crew' : (St.fmP[p] & 0xAAAB) === 0); // is part p one of the cabin's: a stick of its frame, or a square that only forms with a cabin have (not the start's form 0, and not the forms of an odd number)
   const bitOf = (St, f) => (St.forms > 1 ? 1 << (f === undefined ? St.forms - 1 : f) : 1); // build 205: the bit of form f (none given: the last one)
   function whole(St, f) { const b = bitOf(St, f), o = new Uint8Array(St.n); for (let i = 0; i < St.n; i++) o[i] = St.fmJ[i] & b ? 1 : 0; return o; } // the joints of the plane in form f, whole (none given: the last form)
   function x0(St) { return St.start > 0 ? St.start : X0; } // build 159: the start plane's half span (m). A stage may name its own (proc/grow.js: the one hull's 0.192 m); the others keep X0
@@ -34,16 +37,16 @@ FBF.grown = (function () {
   // zone's: the straight wing from half a hull's way before its rib to half a way past it, a tip past that, and its keel, its tail, its fin and its gear. So a part's zone comes from the first form that
   // holds it. A zone's rings go outward along the span, a bay of the wing a ring. The hull's own joints begin once the wing reaches its rib, by their way along the keel from the middle of the wing's
   // chord, forward and back, the keel before the rest (PACE). So the hull's weight comes on as the wing beyond it grows. The last ring holds the cabin's halves
-  const PACE = { from: 3, keel: 0.6, aft: 0.6, rest: 1, tail: 0.7 }; // the ring of a zone at which its hull begins (the wing reaches the hull's rib there), and the shares of the rings after it in which its keel is whole ahead of the wing and behind it (aft), and the rest of it: its seats and its nose's gear ahead, its tail and its fin behind. Claude's numbers, from the rigid trims along the growth (tools/hulls_trim.js): a prop pulls once its whole keel stands, so the keel comes first, and the plane does not drag a dead engine for long
+  const PACE = { from: 3, keel: 0.6, aft: 0.7, rest: 1, tail: 0.85 }; // the ring of a zone at which its hull begins (the wing reaches the hull's rib there), and the shares of the rings after it in which its keel (a fuselage, or a boom with its pylon) is whole ahead of the wing and behind it (aft), and the rest of it: ahead, and its tail and its fin behind. Claude's numbers, from the rigid trims along the growth (tools/hulls_trim.js): a prop pulls once its whole keel stands, so the keel comes first, and the plane does not drag a dead engine for long. Build 209 (aft 0.6 and tail 0.7 before): the right fuselage comes in pops, so the second engine pulls 20 s sooner. With its tail one ring later its weight and its drag stand on the right for less time without the engine, and the trim needs its whole reach for 2.5 s (build 208: 9 s)
   function firstForm(m) { let f = 0; while (f < 16 && !((m >> f) & 1)) f++; return f; }
   const zoneOfForm = (f) => (f + 1) >> 1; // the hull that comes with form f: the forms 1, 3, 5 and 7 bring the hulls 1 to 4
   function zones(St) {
     const hx = St.hullX || [], K = hx.length; if (K < 2 || !(St.forms > 1)) return null;
     if (St._zones) return St._zones;
     const n = St.n, nS = St.nS, P = St.pos, BAY = FBF.PHYS.build.stick.length, X = x0(St), HB = 0.5 * Math.abs(hx[1]); // HB: half a hull's way along the span
-    const nR = new Int32Array(K), base = new Int32Array(K), tip = new Float64Array(K), wing = new Uint8Array(n), own = new Int8Array(n).fill(-1), zone = new Int8Array(n), gearJ = new Uint8Array(n).fill(1), crewJ = new Uint8Array(n), keelJ = new Uint8Array(n);
-    for (let k = 0; k < nS; k++) { const a = St.lnk[k * 4], b = St.lnk[k * 4 + 1], h = St.of[k]; if (St.part[k] !== 'gear') { gearJ[a] = 0; gearJ[b] = 0; } if (St.part[k] === 'keel') { keelJ[a] = 1; keelJ[b] = 1; } if (h < 0) { wing[a] = 1; wing[b] = 1; } else { if (own[a] < 0) own[a] = h; if (own[b] < 0) own[b] = h; } } // gearJ: a joint that only the gear's wires hold (a wheel's, a pin's tip)
-    for (let i = 0; i < n; i++) { const f = firstForm(St.fmJ[i]); if (f > 0 && f % 2 === 0) crewJ[i] = 1; else { zone[i] = !wing[i] && own[i] > 0 ? own[i] : zoneOfForm(f); if (wing[i]) tip[zone[i]] = Math.max(tip[zone[i]], Math.abs(P[i * 4])); } } // the cabin's joints come with the forms of an even number; a hull's own joint has its hull's zone, whatever its forms (the right hull's hub comes with the third engine)
+    const nR = new Int32Array(K), base = new Int32Array(K), tip = new Float64Array(K), wing = new Uint8Array(n), own = new Int8Array(n).fill(-1), zone = new Int8Array(n), gearJ = new Uint8Array(n).fill(1), crewJ = new Uint8Array(n).fill(1), keelJ = new Uint8Array(n);
+    for (let k = 0; k < nS; k++) { const a = St.lnk[k * 4], b = St.lnk[k * 4 + 1], h = St.of[k]; if (St.part[k] !== 'gear') { gearJ[a] = 0; gearJ[b] = 0; } if (St.part[k] !== 'crew') { crewJ[a] = 0; crewJ[b] = 0; } if (St.part[k] === 'keel' || St.part[k] === 'pylon') { keelJ[a] = 1; keelJ[b] = 1; } if (h < 0) { wing[a] = 1; wing[b] = 1; } else { if (own[a] < 0) own[a] = h; if (own[b] < 0) own[b] = h; } } // gearJ: a joint that only the gear's wires hold (a wheel's, a pin's tip). crewJ: one that only the cabin's sticks hold
+    for (let i = 0; i < n; i++) { if (crewJ[i]) continue; zone[i] = !wing[i] && own[i] > 0 ? own[i] : zoneOfForm(firstForm(St.fmJ[i])); if (wing[i]) tip[zone[i]] = Math.max(tip[zone[i]], Math.abs(P[i * 4])); } // a hull's own joint has its hull's zone, whatever its forms (build 209: the right hull's fuselage and its engine on the wing)
     const z0 = (k) => (k ? Math.abs(hx[k]) - HB : X); let total = 0; for (let k = 0; k < K; k++) { nR[k] = Math.max(1, Math.round((tip[k] - z0(k)) / BAY + 0.1)); base[k] = total; total += nR[k]; } const crew = total + 1; // (a tip's bay is a little shorter along the span than the straight wing's)
     const mid = new Float64Array(K), y1 = new Float64Array(K).fill(-Infinity), y0 = new Float64Array(K).fill(Infinity); { let le = -Infinity, te = Infinity; for (let i = 0; i < n; i++) if (St.wingJ[i] && Math.abs(P[i * 4]) < 1e-4) { le = Math.max(le, P[i * 4 + 1]); te = Math.min(te, P[i * 4 + 1]); } mid.fill(0.5 * (le + te)); }
     for (let i = 0; i < n; i++) if (!wing[i] && !crewJ[i] && own[i] >= 0) { y1[own[i]] = Math.max(y1[own[i]], P[i * 4 + 1]); y0[own[i]] = Math.min(y0[own[i]], P[i * 4 + 1]); } // each hull's two ends along y
@@ -90,8 +93,8 @@ FBF.grown = (function () {
     const n = St.n, nS = St.nS, m = nS + St.nQ, P = St.pos, rj = new Uint8Array(n), ring = new Uint8Array(m), side = new Int8Array(m), xs = reach(St), RINGS = rings(St), X = x0(St), Z = zones(St), four = (s) => [St.sq[s * 8], St.sq[s * 8 + 1], St.sq[s * 8 + 2], St.sq[s * 8 + 3]];
     for (let i = 0; i < n; i++) if (!built[i]) rj[i] = Z ? Z.ringOf(i) : Math.max(1, Math.min(RINGS, Math.ceil((xs > X ? Math.max(0, (Math.abs(P[i * 4]) - X) / (xs - X)) : 0) * RINGS - 1e-9)));
     const sd = (x) => (x > MID ? 1 : x < -MID ? -1 : 0);
-    for (let k = 0; k < nS; k++) { const a = St.lnk[k * 4], b = St.lnk[k * 4 + 1]; ring[k] = Math.max(rj[a], rj[b]); side[k] = sd(0.5 * (P[a * 4] + P[b * 4])); }
-    for (let s = 0; s < St.nQ; s++) { const c = four(s); ring[nS + s] = Math.max(rj[c[0]], rj[c[1]], rj[c[2]], rj[c[3]]); side[nS + s] = sd(0.25 * (P[c[0] * 4] + P[c[1] * 4] + P[c[2] * 4] + P[c[3] * 4])); }
+    for (let k = 0; k < nS; k++) { const a = St.lnk[k * 4], b = St.lnk[k * 4 + 1]; ring[k] = Z && St.part[k] === 'crew' ? Z.crew : Math.max(rj[a], rj[b]); side[k] = sd(0.5 * (P[a * 4] + P[b * 4])); }
+    for (let s = 0; s < St.nQ; s++) { const c = four(s); ring[nS + s] = Z && cabin(St, nS + s) ? Z.crew : Math.max(rj[c[0]], rj[c[1]], rj[c[2]], rj[c[3]]); side[nS + s] = sd(0.25 * (P[c[0] * 4] + P[c[1] * 4] + P[c[2] * 4] + P[c[3] * 4])); }
     // twins: each part's mirror image about a line along y at x = c, or -1. The spider builds a part and then its twin, so no weight, no lift and no prop stands on one side alone for long. Build 205: a plane with
     // an even count of engines has its middle half a hull's way right of the design's line, so its cabin's two halves are twins about that line. A twin counts only in the part's own ring, and in a form that
     // both share: on a plane of hulls a zone on one side has no twin, and the plane is lopsided while a hull grows
@@ -105,27 +108,33 @@ FBF.grown = (function () {
     const mirror = twins(0), mirror2 = Z ? twins(0.5 * St.hullX[1]) : mirror; // for a plane with an odd count of engines, and for one with an even count
     const setOf = new Uint8Array(RINGS + 1); let sets = 1; // build 204: the sets of the growth, which the spider puts up whole (proc/spider.js's gates): 0 the start plane and the first hull's own wing, then a set for each further hull (its zone: an engine with its wing and its tail), and last the cabin. setOf: each ring's set
     if (Z) { for (let k = 1; k < Z.K; k++) for (let r = Z.base[k] + 1; r <= Z.base[k] + Z.nR[k]; r++) setOf[r] = k; sets = Z.K; setOf[Z.crew] = sets++; }
-    // build 205: a modification (alt) is a part that some later form takes off again: a tip, the right hull's long nose and its hub, a half of the cabin, the middle hull's web and its two side wheels. The spider
-    // builds these in pops, and takes them off in the order of away, from the outside in: each joint's way from the parts that stay (depth, in sticks), a stick by its two joints' ways, and the paper first
-    // after: the ring whose parts stand before she takes a part off (0: at once). A tip leaves once the straight wing stands under it, so the lift stays even, the two side wheels once the wheels that take their
-    // place stand, and the middle hull's web once the cabin's walls stand (build 169)
-    const alt = new Uint8Array(m), away = new Int16Array(m), after = new Uint8Array(m); if (St.forms > 1) {
+    // build 205: a modification (alt) is a part that some later form takes off again: a tip, a half of the cabin, and (build 209) the right hull's fuselage, its nose as an engine on the wing, and the wheels. The
+    // spider builds these in pops, and takes them off in the order of away, from the outside in: each joint's way from the parts that stay (depth, in sticks), a stick by its two joints' ways, and the paper first
+    // after: the ring whose parts stand before she takes a part off (NOW: at once). A tip leaves once the straight wing stands under it, so the lift stays even. Build 209, one rule for the rest: what leaves for
+    // the next engine (the whole cabin, the pair of wheels, the right hull's nose on the wing) waits until the right hull's fuselage stands with its wheel, and what leaves for the whole cabin (that fuselage, the
+    // single wheels, the web under the cabin) waits until the cabin stands. So the plane keeps its balance, its stance and its engines
+    const alt = new Uint8Array(m), away = new Int16Array(m), after = new Uint8Array(m).fill(NOW); if (St.forms > 1) {
       const all = (1 << St.forms) - 1, keep = (f) => f === (all & ~((1 << firstForm(f)) - 1)), dep = new Int16Array(n).fill(-1), Q = []; for (let p = 0; p < m; p++) alt[p] = keep(St.fmP[p]) ? 0 : 1;
       for (let k = 0; k < nS; k++) if (!alt[k]) for (const j of [St.lnk[k * 4], St.lnk[k * 4 + 1]]) if (dep[j] < 0) { dep[j] = 0; Q.push(j); }
       for (let h = 0; h < Q.length; h++) for (let e = St.inc[Q[h]]; e < St.inc[Q[h] + 1]; e++) { const k = St.inc[e] >> 1; if (k >= nS) continue; const j = St.lnk[k * 4 + 1 - (St.inc[e] & 1)]; if (dep[j] < 0) { dep[j] = dep[Q[h]] + 1; Q.push(j); } }
-      const lastForm = (f) => { let t = St.forms - 1; while (!((f >> t) & 1)) t--; return t; }, tipOf = (p) => { const f = lastForm(St.fmP[p]) + 1, k = zoneOfForm(f); return f < St.forms && f % 2 ? Z.base[k] + PACE.from : 0; }, wheel2 = St.wheels.find((j) => Z.own[j] === 1);
-      for (let p = 0; p < m; p++) if (alt[p]) { const j = p < nS ? [St.lnk[p * 4], St.lnk[p * 4 + 1]] : four(p - nS); after[p] = p < nS && St.part[p] === 'gear' ? rj[wheel2] : j.every((i) => Z.wing[i]) ? tipOf(p) : p >= nS && ring[p] === 0 && St.fmP[p] !== 1 ? Z.crew : 0; }
+      const leaves = (f) => { let t = firstForm(f); while ((f >> t) & 1) t++; return t; }, fus = firstForm(St.fmJ[St.wheels.find((j) => Z.own[j] === 1)]); let fuse = 0; // leaves: the first form without a part that the form before it has. fuse: the last ring of the right hull's fuselage
+      for (let k = 0; k < nS; k++) if (alt[k] && St.of[k] === 1 && St.part[k] === 'keel' && firstForm(St.fmP[k]) === fus) fuse = Math.max(fuse, ring[k]);
+      for (let p = 0; p < m; p++) if (alt[p]) { const j = p < nS ? [St.lnk[p * 4], St.lnk[p * 4 + 1]] : four(p - nS), f = leaves(St.fmP[p]), tip = j.every((i) => Z.wing[i]); after[p] = f >= St.forms ? NOW : tip ? (f % 2 ? Z.base[zoneOfForm(f)] + PACE.from : NOW) : f % 2 ? fuse : Z.crew; }
       for (let p = 0; p < m; p++) if (alt[p]) away[p] = p < nS ? Math.max(0, dep[St.lnk[p * 4]]) + Math.max(0, dep[St.lnk[p * 4 + 1]]) : 1000 + four(p - nS).reduce((a, j) => a + Math.max(0, dep[j]), 0); }
     return { ring: ring, side: side, mirror: mirror, mirror2: mirror2, joint: rj, last: RINGS, crew: Z ? Z.crew : 0, setOf: setOf, sets: sets, alt: alt, away: away, after: after };
   }
-  function outer(St, f) { // build 207: what each part of form f is to the plane, for a repair that lacks parts (proc/spider.js): 2 a part of its cabin (what the form with the cabin has and the form before it does not have), 1 a part of one
+  function outer(St, f) { // build 207: what each part of form f is to the plane, for a repair that lacks parts (proc/spider.js): 2 a part of its cabin, 1 a part of one
     // of the wing's two ends (its last bays past the outermost hulls' own wing), 0 every other part: the plane's core. A plane of one form has its core alone
     const m = St.nS + St.nQ, all = St._outer || (St._outer = []); if (all[f]) return all[f]; const c = new Uint8Array(m), hx = St.hullX || []; if (!(St.forms > 1) || hx.length < 2) return (all[f] = c);
     const HB = 0.5 * Math.abs(hx[1]), on = Array.from(hx).slice(0, FBF.grow.engines(f)), hi = Math.max(...on) + HB, lo = Math.min(...on) - HB, js = [], wing = new Uint8Array(St.n).fill(1); for (let k = 0; k < St.nS; k++) if (St.of[k] >= 0) { wing[St.lnk[k * 4]] = 0; wing[St.lnk[k * 4 + 1]] = 0; } // wing: a joint that no hull's stick holds (the wing with its spar; the tailplane is its hulls')
-    for (let p = 0; p < m; p++) { if (!((St.fmP[p] >> f) & 1)) continue; if (f > 0 && f % 2 === 0 && !((St.fmP[p] >> (f - 1)) & 1)) { c[p] = 2; continue; }
+    for (let p = 0; p < m; p++) { if (!((St.fmP[p] >> f) & 1)) continue; if (cabin(St, p)) { c[p] = 2; continue; }
       js.length = 0; if (p < St.nS) js.push(St.lnk[p * 4], St.lnk[p * 4 + 1]); else for (let e = 0; e < 4; e++) js.push(St.sq[(p - St.nS) * 8 + e]); let a = Infinity, b = -Infinity, w = true; for (const j of js) { if (!wing[j]) w = false; const x = St.pos[j * 4]; if (x < a) a = x; if (x > b) b = x; }
       if (w && ((a >= hi - 1e-4 && b > hi + 1e-3) || (b <= lo + 1e-4 && a < lo - 1e-3))) c[p] = 1; }
     return (all[f] = c);
+  }
+  function cabJ(St, f) { // build 209: 1 for each joint of form f that the cabin alone holds: no other part of that form is on it
+    const all = St._cabJ || (St._cabJ = []); if (all[f]) return all[f]; const b = 1 << f, c = new Uint8Array(St.n); for (let i = 0; i < St.n; i++) c[i] = f > 0 && (St.fmJ[i] & b) ? 1 : 0;
+    for (let k = 0; k < St.nS; k++) if ((St.fmP[k] & b) && !cabin(St, k)) { c[St.lnk[k * 4]] = 0; c[St.lnk[k * 4 + 1]] = 0; } return (all[f] = c);
   }
   function split(St, on) { // build 205: the place between the wing's two halves on the plane as it stands (bays from the design's middle line: FBF.FLAP.split): the middle of its wing's span, or 0 with no wing
     let lo = Infinity, hi = -Infinity; for (let i = 0; i < St.n; i++) if (St.wingJ[i] && on[i]) { const x = St.pos[i * 4]; if (x < lo) lo = x; if (x > hi) hi = x; }
@@ -134,8 +143,14 @@ FBF.grown = (function () {
   function pulls(St, t, built, mrk) { // build 166: prop t pulls once its band spar is built (proc/frame.js's keels: the band runs along it from the prop's hook to the rear hook), from a record's marks
     // (a stick that is not built has GONE) or else from the built joints (a stick with both ends built is built, as image makes it). Build 166's growth flight found why: the second hull's prop pulled
     // as soon as the spider glued the first stick to its joint, on a nose of a few sticks, and cracked 40 glued ends of it in 5 s
-    for (const k of St.keels[t]) if (mrk ? (mrk[k] & GONE) !== 0 : !(built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]])) return false;
-    return true;
+    // Build 209: the right hull has two places for its one engine, at its fuselage's nose and at its hub on the wing, and while she changes one for the other both can stand. Then the fuselage's engine pulls
+    // (St.propTwin: for the hub, the fuselage's prop). So the hull's engine goes over from one to the other with the first stick that comes off, and it does not stop
+    return spar(St, t, built, mrk) && !(St.propTwin[t] >= 0 && spar(St, St.propTwin[t], built, mrk));
+  }
+  function spar(St, t, built, mrk) { for (const k of St.keels[t]) if (mrk ? (mrk[k] & GONE) !== 0 : !(built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]])) return false; return true; } // is prop t's band spar whole
+  function wheelAt(St, t, on, mrk) { // build 209: does prop t's place hold its hull's one engine now, for the hamster's wheel there: its joint is on the plane, and of a hull's two places the hub has it once it pulls
+    const at = (i) => St.props[i].length > 0 && on[St.props[i][0]] === 1; if (!at(t)) return false; const hub = St.propTwin[t] >= 0 ? t : St.propTwin.indexOf(t);
+    return hub < 0 || !at(hub) || !at(St.propTwin[hub]) || pulls(St, hub, on, mrk) === (t === hub);
   }
   function share(x, lo, hi, d) { // build 167: a prop's share of the lever's pull, from the trim's differential d (-1 to 1) and the place x of the prop along the span among the props that pull
     // (lo, hi: the leftmost and the rightmost). The lever sets the top pull of every prop, and the trim lowers the pull of the props on one side to hold the yaw: d > 0 lowers the right
@@ -146,5 +161,5 @@ FBF.grown = (function () {
   }
   function engines(St, on, mrk) { let n = 0; St.props.forEach((fr, t) => { if (fr.length && on[fr[0]] && pulls(St, t, on, mrk)) n++; }); return n; } // build 203: the engines on the plane that pull: a prop whose joint is on the plane and whose band spar is built (by a read's marks, or else by the built joints)
   function props(St, built, mrk) { const out = [], fb = bitOf(St); St.props.forEach((fr, t) => { if ((built || mrk) ? !pulls(St, t, built, mrk) : !(St.propF[t] & fb)) return; for (const j of fr) if (!built || built[j]) out.push(j); }); return out; } // the joints where a prop pulls: every prop's of the last form (no built and no marks), or those of the props that pull on a plane (built: its joints; mrk: a record's marks)
-  return { start: start, whole: whole, image: image, ranks: ranks, rings: rings, outer: outer, split: split, props: props, pulls: pulls, engines: engines, share: share, zones: zones, PACE: PACE, X0: X0, Q_NONE: Q_NONE };
+  return { start: start, whole: whole, image: image, ranks: ranks, rings: rings, outer: outer, cabin: cabin, cabJ: cabJ, split: split, spar: spar, NOW: NOW, props: props, pulls: pulls, wheelAt: wheelAt, engines: engines, share: share, zones: zones, PACE: PACE, X0: X0, Q_NONE: Q_NONE };
 })();

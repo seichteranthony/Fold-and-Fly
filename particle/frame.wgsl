@@ -2478,6 +2478,7 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
   adn[adyn(k, 6u)] = vec4<f32>(frR(b) * (fill * (Fn + ff * t)), ck);
 }
 var<workgroup> pgone: array<atomic<u32>, 64>; // build 168: a prop's band spar has a stick that is not built (airR)
+fn propOn(t: u32) -> bool { if (atomicLoad(&pgone[t]) != 0u) { return false; } let w = bitcast<vec4<u32>>(ast[D.u.x + t]).z >> 16u; return w == 0u || atomicLoad(&pgone[w - 1u]) != 0u; } // prop t pulls: its spar is whole, and (build 209) that of the prop that goes before it on the same hull is not (proc/grown.js's pulls)
 @compute @workgroup_size(64) fn airR(@builtin(local_invocation_id) li: vec3<u32>) { // build 168: the props' pull, after airJ, in one workgroup. A prop pulls its joint along the joint's own nose
   // direction once its band spar is built (build 166: every stick of the spar without the mark GONE; proc/grown.js's pulls), with its share of the lever's pull S.wind.w by the trim's
   // differential S.pr.x among the props that pull (build 167: proc/grown.js's share). The workgroup reads the spars' sticks together, so no thread reads more than a few: build 167 read
@@ -2486,11 +2487,11 @@ var<workgroup> pgone: array<atomic<u32>, 64>; // build 168: a prop's band spar h
   let i = li.x; let np = min(D.u.y, 64u);
   atomicStore(&pgone[i], 0u);
   workgroupBarrier();
-  for (var t = 0u; t < np; t++) { let pe = bitcast<vec4<u32>>(ast[D.u.x + t]); for (var s = i; s < pe.z; s += 64u) { if ((mrk[bitcast<u32>(ast[pe.y + s].x)] & B_GONE) != 0u) { atomicOr(&pgone[t], 1u); } } }
+  for (var t = 0u; t < np; t++) { let pe = bitcast<vec4<u32>>(ast[D.u.x + t]); for (var s = i; s < (pe.z & 0xffffu); s += 64u) { if ((mrk[bitcast<u32>(ast[pe.y + s].x)] & B_GONE) != 0u) { atomicOr(&pgone[t], 1u); } } }
   workgroupBarrier();
-  if (i >= np || atomicLoad(&pgone[i]) != 0u) { return; }
+  if (i >= np || !propOn(i)) { return; }
   var lo = 3.0e38; var hi = -3.0e38;
-  for (var t = 0u; t < np; t++) { if (atomicLoad(&pgone[t]) == 0u) { let px = ast[D.u.x + t].w; lo = min(lo, px); hi = max(hi, px); } } // the places of the props that pull
+  for (var t = 0u; t < np; t++) { if (propOn(t)) { let px = ast[D.u.x + t].w; lo = min(lo, px); hi = max(hi, px); } } // the places of the props that pull
   let pe = bitcast<vec4<u32>>(ast[D.u.x + i]); let j = pe.x; let x = ast[D.u.x + i].w; let d = S.pr.x;
   var sh = 1.0; if (hi - lo > 1e-6) { if (d > 0.0) { sh = 1.0 - d * (x - lo) / (hi - lo); } else { sh = 1.0 + d * (hi - x) / (hi - lo); } } // d > 0 lowers the right props, d < 0 the left
   let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + S.wind.w * sh * qrot(trn[2u * j], vec3<f32>(0.0, 1.0, 0.0)), y.w);

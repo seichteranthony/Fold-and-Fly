@@ -34,7 +34,7 @@ FBF.trim = (function () {
   const GOOD = 1e-4;  // of the weight: a solve that leaves more than this found no balance (a plane that no strips can hold), and its angles do not act
   const TOLG = 1e-7;  // rad: a path this near to level is level (build 163: the search for the attack)
   const LEVELTOL = 0.001; // rad: a path this near to level counts as level for a cruise's start (level)
-  const LIFT = 0.3;   // rad a rad: the plane's front side is where a degree more attack lifts its path by this much of a degree at the least. The trim keeps the plane there, so a pull on the tail still lifts it; the front side's edge lies a degree or two under the attack of the flattest path. Claude's number (build 163)
+  const LIFT = FBF.air.LIFT; // rad a rad: the plane's front side is where a degree more attack lifts its path by this much of a degree at the least. The trim keeps the plane there, so a pull on the tail still lifts it; the front side's edge lies a degree or two under the attack of the flattest path. Claude's number (build 163; build 209: it stands in proc/air.js, whose design flight lies at that edge too)
   const STOL = 0.002; // rad a rad: a path's slope with the attack this near to LIFT is at the front side's edge (the attack within a hundredth of a degree of it)
   const STEP = 2 * D2R, OUTS = 20, REACH = 0.1 * D2R, UTOL = 0.005; // the search's longest step in the attack, its most attacks, and how near it comes to the end of the strips' travel (in the attack, and in the travel's share)
   const FREE = 0.5;   // the share of each surface's travel that the trim keeps free when it takes the attack over the design's: for the lean, for a finger, and for what the live wing's twist takes of the strips' power (build 161). Claude's number
@@ -225,6 +225,11 @@ FBF.trim = (function () {
     const vy = r.V * Math.cos(r.a), vz = -r.V * Math.sin(r.a), c = Math.cos(r.th), s = Math.sin(r.th), bk = r.bank || 0, cr = Math.cos(bk), sr = Math.sin(bk), wx = vz * sr, wz = vz * cr; // build 166: with the trim's bank (the right wing down), about the nose, and then the pitch. The velocity lies in the plane's own plane of symmetry: no slip
     return { v: [wx, vy * c - wz * s, vy * s + wz * c], q: [Math.sin(r.th / 2) * Math.cos(bk / 2), Math.cos(r.th / 2) * Math.sin(bk / 2), Math.sin(r.th / 2) * Math.sin(bk / 2), Math.cos(r.th / 2) * Math.cos(bk / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: r };
   }
+  function glide(Tr, Wd) { // build 209: the whole plane's glide with its props still, for the accept test and the motor's numbers: { v, q, c, trim } as proc/air.js's start gives it. A plane of hulls glides at its auto trim, and strips holds
+    // its strips' angles, which the keeper takes at the glide's start: with flat strips build 209's plane flies near its stall and swings up and down more and more. Another plane glides with flat strips (build 131)
+    const St = Tr.St; if (St.hullX && St.hullX.length > 1) { const im = FBF.grown.image(St, FBF.grown.whole(St)), r = solve(Tr, { on: im.built, c: im.c, M: im.M, mrk: im.mrk }, 0); if (r.ok) return Object.assign(start(r, Wd), { strips: r.d, split: r.split }); }
+    return FBF.air.start(Tr.Air, St, Wd);
+  }
   function ask(Tr) { Tr.want = true; } // the plane as it stands changed (a read of the structure)
   function reset(Tr, sent, a, pull, bank, dif, sp) { // (sp, build 205: the wing's split that acts; sent[6] holds it. bank, build 166: the bank that acts with those angles; sent[4] holds it. dif, build 167: the props' differential that acts; sent[5] holds it)
     Tr.job = null; Tr.want = false; Tr.a = Number.isFinite(a) ? a : NaN; Tr.pull = Number.isFinite(pull) ? pull : NaN; if (sent) for (let i = 0; i < 4; i++) Tr.sent[i] = sent[i]; else Tr.sent.fill(0); Tr.sent[4] = Number.isFinite(bank) ? bank : 0; Tr.sent[5] = Number.isFinite(dif) ? dif : 0; Tr.sent[6] = Number.isFinite(sp) ? sp : 0; } // home, a new flight or a snapshot's way back: no solve runs, and the angles that act are sent's (the keeper's), or flat. a: the attack of those angles' flight when it is known (home's), where the next solve's search starts
@@ -243,5 +248,5 @@ FBF.trim = (function () {
     for (let i = 0; i < 4; i++) Tr.sent[i] = r.value.d[i]; Tr.sent[4] = r.value.bank; Tr.sent[5] = r.value.dif; Tr.sent[6] = r.value.split; // (build 205: the seventh is the wing's split; build 166: the fifth number is the bank at which the plane flies straight with these angles; build 167: the sixth is the props' differential)
     return Tr.sent;
   }
-  return { make: make, ref: ref, job: job, solve: solve, level: level, start: start, ask: ask, reset: reset, work: work, bend: bend, COVER: COVER, EPS: EPS, FREE: FREE, LIFT: LIFT };
+  return { make: make, ref: ref, job: job, solve: solve, level: level, start: start, glide: glide, ask: ask, reset: reset, work: work, bend: bend, COVER: COVER, EPS: EPS, FREE: FREE, LIFT: LIFT };
 })();

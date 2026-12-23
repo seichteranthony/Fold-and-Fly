@@ -2079,3 +2079,53 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 - **A wire that snaps at 60 N as a stick does** (Tony, 2026-12-16, 22:54: "A. 60N", for sticks and wires alike) → springy wire that bends and springs back (Tony, 2026-12-22, 20:11).
 - **Each hull a whole fuselage with its gear** (builds 166 to 208) → fuselages with wheels in the middle, and engines on the wing with a pylon behind them (Tony, 2026-12-22, 21:04 to 22:26).
 - **A new engine goes up by itself when its parts and its bands are on board** (Tony, 2026-12-22, 08:22) → the player decides (Tony, 2026-12-22, 21:04).
+
+### Build 209: the new fuselages, the booms and the tail (2026-12-23)
+
+**Tony's calls**: his words of 2026-12-22, 21:04 to 22:26, are in build 208's record. With them:
+
+- 22:33, on the seats beside the keel in Claude's picture: "Oh lose the seats or whatever. The characters will sit in tge lower covered fuselage squares. The bits inside tge middle breaking the inside line there are not needed."
+
+**The reading that he confirmed** (22:24 to 22:26), with the picture `docs/pictures/new_layout_draft.png`: with two and with four engines two fuselages stand in the middle, each with its half cabin, its engine at its nose and one wheel. With one, three and five engines one fuselage has the whole cabin and both wheels. A fuselage ends at the wing's back edge. An engine on the wing has no fuselage and no wheel: its prop stands close to the wing, and one straight boom goes from it through the wing and back to the rudder. The tail is upside down: the rudder part hangs from the boom to a tail keel, and the tail keel carries the elevators, where they were, and the pin.
+
+**What the build holds**
+
+- The nine forms with the new parts (9.1, the picture `docs/pictures/plane_forms_b209.png`, drawn from the game's own frame). The frame has 1064 joints, 2320 sticks and 810 squares (1074, 2257 and 852 at build 208). The last form weighs 203 g.
+- The place to the right of the middle changes between a fuselage and an engine on the wing. One rule says when a part comes off: what takes its place stands first. So no engine stops in a change, and two wheels or more stand at every moment. The spider's price of an engine is the most that is out of the inventory at one time.
+- The motors are matched to each count of engines (9.2), and the design's own flight is the level flight at the front side's edge of the lattice's lift (9.4).
+- Claude's new numbers: a prop weighs 2 g (0.5 g before), the wing stands at 3 degrees to the keels, a boom's prop stands 2 bays and a hub ahead of the wing, the rudder part stands two rows over its boom, and the growth's pace for the parts behind the wing (`PACE`: 0.7 for the booms, 0.85 for the tails).
+
+**Found on the way**
+
+- **The tail's weight.** Behind each engine on the wing hang a rudder, a tail keel and a share of the tailplane, and ahead of the wing stands only a short nose. With a prop of 0.5 g the wide planes had their balance point too far back. A real balsa prop of 0.35 m weighs about 2 g, and with that weight, a short nose and the cabin ahead of the wing the margins of all nine forms lie between 0.05 and 0.33.
+- **The trim needed more than its reach.** With the old order of the parts the long tail came before the wing around it, and on the way to the second engine the trim needed 1.5 times its reach. With the new pace it needs 1.02 times, for 2.5 s, and the second engine pulls 20 s sooner.
+- **The design's own flight stood near the stall.** The whole plane with flat strips flies at 11 degrees and swings up and down there. The trim took this attack as its goal, so a lopsided plane flew too slow, with its strips past their free travel. The goal is the front side's edge now (7 degrees), and the accept test's glides start with the trim's strips.
+- **A landing cracked the pin's three wires at once**, because all three held on to one line. The third wire goes up to the elevators' back spar now, and a touch at 1 m/s cracks nothing.
+- **A hard nose-first landing cracked the ties between the wing's back spar and the pylon** (32 ends). With a square on each side of the fuselage's last bay the start plane cracks 15 ends, 14 of them in the tail keel, by the tail's slap on its stiff pin. Build 208's plane cracked 2, because its papered keel ran through to the tail. The two-engine plane with its cabin cracks 53 (6 before). Whole cross sticks in the tail keel did not help, so they are not in. The springy wire of the next build is meant to take the slap.
+
+**The lab's flights** (the CPU step)
+
+- From the start plane to two engines at her own pace: 92 s, with the wings within 6 degrees of level, a loss of height of about 1 m, and no broken end (105 s, 9 degrees and one end at build 205).
+- A speed build in flight from two engines with the cabin to three, four and five: no broken end, and at most 5 degrees of roll.
+- Full pulls on the tail and on the fins of the two-engine plane, with a dive to 8.2 m/s and out of it: no broken end.
+- One engine of two stopped, the cabin up, at full lever on half a charge: the plane holds its way within 2 degrees with its wings 4.5 degrees down to one side, and it sinks 0.42 m/s (build 208's plane turned 7 degrees a second and sank 0.49 m/s).
+- At rest on the floor in a speed build from three engines to five: the wheels change places with no broken end. At the end the second fuselage's wheel stands a hair over the floor, which is the float's work.
+
+**Checks here**: 148 of 148 unit tests, two of them new (the change of the right place, and the price of an engine). The short test on the software GPU ran in 1505 s, with a lab flight beside it: every slot of the GPU within 0.6 um of the CPU step, and no page error. Three of its checks failed on their own rules: the pieces (the levels' bend measured against a bend near 0), the bumps (the f32 of a wheel's place over an edge of the mesh) and the trim (it asked for flat strips on the whole plane). With those rules mended each of the three is right, run alone. The accept test's glide of the whole plane on the GPU, from 10 m with the trim's strips: 3.25 m/s, 1 in 4.99, no swing and nothing broken (the rigid trim says 3.28 m/s and 1 in 4.94). In the page's own loop (`tools/page_forms.js`, the software GPU), a speed build with every part in the inventory brought the start plane by two engines to three with the whole cabin in 2680 steps, each part where that form's image has it and no stick damaged.
+
+**What the numbers say about the engines**: three to five engines need 8 to 17% less power for level flight than build 208's planes, because the long noses are gone. The two-engine plane with its cabin needs 6% more pull (6 g heavier at the same glide).
+
+**Calls that later calls replaced**
+
+- **Each hull a whole fuselage with its gear and its long nose** (builds 166 to 208) → one or two fuselages in the middle, and the other engines on the wing (Tony, 2026-12-22, 21:04 to 22:26).
+- **A keel that runs through to the tail, with the fin on top** (builds 159 to 208) → a boom, and a rudder part that hangs from it to the tail keel (Tony, 2026-12-22, 22:24).
+- **Open seats beside the keel, in the cabin's place** (Tony, 2026-12-16: "the charachter seats sit exposed") → no seats: the crew sits in the covered squares (Tony, 2026-12-22, 22:33).
+- **A prop of 0.5 g** (build 94's number) → 2 g for the game's plane (Claude, at this build).
+
+### Build 210: the tail's paper on top (2026-12-23)
+
+**Found by Claude** in the picture of that last run: the tailplane showed its bare sticks from above. The rule that picks each square's outside (build 111: the side where a line from the square meets no other paper) saw the pylon's paper over the tailplane, so it took the tail's underside for the outside. On build 208's plane the closed keel lay under the tailplane, and the same rule gave the top.
+
+**What the build holds**: the tailplane's design names its paper's side, the top, as on the wing (9.1). Nothing else changed. Build 209 went to Tony as a page alone, and its sources and its push come with this build.
+
+**Checks here**: 148 of 148 unit tests (two of their rules follow the new plane: two pops of the cabin run together where the walk between them is shorter than a step, and the cabin gives a repair at most all of its squares and the sticks that it needs). The whole short test passed on the software GPU in 1255 s, with no page error. Pictures of the forms with one, two, three and five engines in the game's own view show the paper on top. The hard landings crack the same count of ends with the paper on either side.

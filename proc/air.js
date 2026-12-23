@@ -60,7 +60,7 @@ FBF.air = (function () {
       for (const q of l.c) { u[en * 4] = q; en++; }
     }
     covers.forEach((c, t) => { const o = (off.C + 2 * t) * 4; for (let i = 0; i < 4; i++) u[o + i] = c.j[i]; f[o + 4] = c.area; f[o + 5] = c.chord; u[o + 6] = c.s; }); // and its square (build 136)
-    { const at = []; let o = off.T + pj.length; for (const kl of ks) { at.push(o); for (const k of kl) u[(o++) * 4] = k; } pj.forEach((e, t) => { const q = (off.T + t) * 4; u[q] = e[0]; u[q + 1] = ks.length ? at[e[1]] : 0; u[q + 2] = ks.length ? ks[e[1]].length : 0; f[q + 3] = St.propX ? St.propX[e[1]] : 0; }); } // build 166: each prop's joint, and its band spar; build 167: w the prop's place along the span (m), for its share of the pull
+    { const at = []; let o = off.T + pj.length; for (const kl of ks) { at.push(o); for (const k of kl) u[(o++) * 4] = k; } pj.forEach((e, t) => { const q = (off.T + t) * 4; u[q] = e[0]; u[q + 1] = ks.length ? at[e[1]] : 0; u[q + 2] = ks.length ? ks[e[1]].length | (St.propTwin ? pj.findIndex((r) => r[1] === St.propTwin[e[1]]) + 1 : 0) << 16 : 0; f[q + 3] = St.propX ? St.propX[e[1]] : 0; }); } // build 166: each prop's joint, and its band spar (build 209: and in the count's high half the table's entry, plus one, of the prop that goes before it, proc/frame.js's propTwin); build 167: w the prop's place along the span (m), for its share of the pull
     const none = new Uint32Array(St.nS + St.nQ), whole = new Float64Array(St.nQ); for (let q = 0; q < St.nQ; q++) whole[q] = FBF.energy.share(St, none, St.nS + 2 * q) + FBF.energy.share(St, none, St.nS + 2 * q + 1); // a square's two ties' shares whole
     const Air = { L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, inv64: inv, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
     Air.design = { mx: mx, agr: new Uint32Array(3 * N + 2), ael: new Uint32Array(N), m: 0, groups: 1 }; new Float32Array(Air.design.agr.buffer).set(P.map((p) => p.alphaS), FS(N)); // the design's lattice: one group (the plane's, label 0) with every panel, and no other; and each panel's stall onset
@@ -165,10 +165,19 @@ FBF.air = (function () {
     const w = FBF.grown.whole(St, f), im = FBF.grown.image(St, w, f), d = design(Air, St), a = d.a, ca = Math.cos(a), sa = Math.sin(a), r = FBF.lattice.aero(view(Air, St, w, im.mrk).model, [0, d.V * ca, -d.V * sa], [0, 0, 0], [0, 0, 0], null);
     const D = r.F[2] * sa - r.F[1] * ca, k = im.M * PHYS.g / (r.F[2] * ca + r.F[1] * sa + D * sa / ca); return { V: d.V * Math.sqrt(k), pull: k * D / ca }; // the pull lies along the nose, a up from the path
   }
+  const LIFT = 0.3; // rad a rad: the plane's front side is where a degree more attack lifts its path by this much of a degree at the least (proc/trim.js, whose number it was). Claude's number (build 163)
+  function front(m, W) { // build 209: the level flight of the lattice m under the weight W at its front side's edge, with flat strips: the attack at which a degree more attack saves LIFT of a degree of path, so LIFT times the weight (a
+    // rad) of the pull. The strips hold the pitch there, so its moment does not count. The lift and the drag grow with the speed squared, so one solve gives an attack's level flight. Returns the attack, the speed and the whole pull
+    const at = (a) => { const V = 3.5, ca = Math.cos(a), sa = Math.sin(a), r = FBF.lattice.aero(m, [0, V * ca, -V * sa], [0, 0, 0], [0, 0, 0], null), D = r.F[2] * sa - r.F[1] * ca, k = W / (r.F[2] * ca + r.F[1] * sa + D * sa / ca); return { a: a, V: V * Math.sqrt(k), pull: k * D / ca }; };
+    const h = 0.25 * FBF.D2R; let lo = 2 * FBF.D2R, hi = 12 * FBF.D2R; for (let i = 0; i < 7; i++) { const a = 0.5 * (lo + hi); if (at(a + h).pull - at(a - h).pull < -LIFT * W * 2 * h) lo = a; else hi = a; }
+    return at(0.5 * (lo + hi));
+  }
   function design(Air, St) { // build 169: the design's own level flight with flat strips, on every prop's pull (level), or its glide with no prop (trim): the one flight of the design, for the
-    // trim's reference (proc/trim.js's ref) and the props' match (proc/main.js's plant). Build 205: a plane of forms flies it in its last form
+    // trim's reference (proc/trim.js's ref) and the props' match (proc/main.js's plant). Build 205: a plane of forms flies it in its last form. Build 209: a plane of hulls flies it at its front side's edge (front). Its flat strips alone
+    // would hold it at 10.6 degrees, near its stall, since its balance point lies far back, and a trim that reads its attack from there lets a lopsided plane fly slow, with its strips past their free travel
     if (Air._design) return Air._design;
     const o = last(Air, St) || { cg: [0, 0, 0], zs: FBF.grown.props(St, null).map((j) => St.pos[j * 4 + 2]), M: St.mass }, zs = o.zs, W = o.M * PHYS.g;
+    if (St.hullX && St.hullX.length > 1) { const t = front(o.model || Air.L.model, W); return (Air._design = { a: t.a, V: t.V, gam: 0, pull: t.pull / Math.max(1, zs.length) }); }
     const t = zs.length ? level(Air.L, W, o) : trim(Air.L, W, o);
     return (Air._design = zs.length ? { a: t.a, V: t.V, gam: 0, pull: t.pull } : { a: t.a, V: t.V, gam: t.gam, pull: 0 });
   }
@@ -177,5 +186,5 @@ FBF.air = (function () {
     const w = o || last(A, St), T = trim(A.L, (w ? w.M : St.mass) * PHYS.g, w || undefined), th = T.a + T.gam; // the pose: a turn about x by the attack and the path angle together
     return { v: [0, T.V * Math.cos(T.gam), T.V * Math.sin(T.gam)], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: T };
   }
-  return { make: make, trim: trim, level: level, cruise: cruise, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, blocks: blocks, groupsOf: groupsOf, held: held, FS: FS, PV: PV, PH: PH, NONE: NONE };
+  return { make: make, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, blocks: blocks, groupsOf: groupsOf, held: held, FS: FS, PV: PV, PH: PH, NONE: NONE };
 })();
