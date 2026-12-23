@@ -29,7 +29,7 @@ FBF.grow = (function () {
       //   with the growth, the keel is a bay shorter (11 bays ahead of the wing), and the plane keeps one angle to the air, 4 degrees, from its start to its whole span
       // - the wing's angle to the keel (inc 4): the margin falls from 0.30 at the start to 0.18 on the whole plane, and the plane slows from 4.6 m/s to 3.6 m/s as it grows (the hull does not
       //   grow yet, so the small plane is nose-heavy). The whole wing meets the air at 8 degrees, well short of its stall
-      { name: 'matchstick plane', props: 1, single: true, forms: true, hulls: [0, 6, -6, 12, -12], reach: 6, windows: 0, rows: 2, flat: 99, strutAt: 99, dih: [0, 0], sweep: 0, tips: { bays: 3, rise: 15, sweep: 20 }, inc: 3, tailArm: 3, tailHalf: 3, tailChord: 2, finUp: 2, bands: 4, keel: 10, keelMin: 10, keelAhead: 10, start: 4, zp: -39, boomNose: 2, propMass: 0.002, gear: { at: 1, brace: 2, track: 4, stance: 8.5, pin: 10, back: 24 }, crew: { ahead: 5, windows: [1, 4] } },
+      { name: 'matchstick plane', props: 1, single: true, forms: true, hulls: [0, 6, -6, 12, -12], reach: 6, windows: 0, rows: 2, flat: 99, strutAt: 99, dih: [0, 0], sweep: 0, tips: { bays: 3, rise: 15, sweep: 20 }, inc: 3, tailArm: 3, tailHalf: 3, tailChord: 2, finUp: 2, bands: 4, keel: 8, keelMin: 8, keelAhead: 8, start: 4, zp: -39, boomNose: 2, propMass: 0.005, hubMass: 0.003, gear: { at: 1, brace: 2, track: 4, stance: 8.5, pin: 10, back: 24 }, crew: { ahead: 5, windows: [1, 4] } },
       // The game's plane (build 166: a plane of hulls; build 168: five of them; build 169: the cabin; build 171: one fuselage, booms and one tailplane; build 205: its forms, above). Tony, 2026-12-15: "I
       // feel like we are forgetting the plane growing up", and "There is one matchstick plane stage, that grows smoothly from one prop to two props with an oddly big wing on one side, and then two props, and
       // the trim accounts off-balance configuration so the plane remains mostly stable as it goes. And it grows on to 5 props and more, in one smooth grow". 2026-12-16: "The whole should be more
@@ -42,9 +42,13 @@ FBF.grow = (function () {
       // form. The right hull is one in the forms with two fuselages (TWIN): with two and with four engines, and while the plane goes on from there to the next engine, until the whole cabin stands on the
       // middle hull. Every other hull is an engine on the wing: a boom. boomNose: the bays that a boom reaches ahead of the wing. finUp: the rudder part's rows over the boom.
       // Claude's numbers, from the rigid study of each form (tools/forms_study.js, spec 9.1):
-      // - a wing's engine has a tail that weighs more than its bays of wing, so its short nose leaves it tail-heavy. The fuselages' long noses, props of 2 g (propMass, kg: about what a balsa prop 0.35 m wide weighs; build 94's number, 0.5 g, before) and the second fuselage that stands until
-      //   the cabin is whole give each form a margin of 0.06 to 0.33 (builds 205 to 208: noses of 7 bays on every boom, 0.1 to 0.37)
-      // - inc 3 (3.5 before): the two-prop plane with its cabin is the nose-heavy one, and the wide planes are the tail-heavy ones (their tail's strips stand 7 to 8 degrees down in level flight)
+      // - a wing's engine has a tail that weighs more than its bays of wing, so each one draws the balance point back. Build 211: a ball of clay in its hub (hubMass, kg: 3 g) balances it, as on a model plane, and a prop with its shaft weighs 5 g (propMass; the hamster's wheel's 1.5 g come
+      //   besides: PHYS.build.wheel). With the fuselages' noses of 8 bays, and the second fuselage that stands until the cabin is whole, each form has a margin of 0.06 to 0.35 of the chord at 0 degrees of attack (builds 205 to 208: 0.07 to 0.44)
+      // - A design's margin is read at 0 degrees of attack from now on (test/unit.js), and each form flies out of a speed two thirds over its trim (tools/dive_out.js), the spec's rule since build 159. Builds 209 and 210 had props of 2 g, noses of 10 bays and no clay, and Claude read their margins at
+      //   the slow flight's attack of 7 degrees alone (0.06 to 0.33). There the wing is near its stall, so its lift grows less than the tail's. At a lower attack, as in a dive, the forms of four and five engines had no margin at all (-0.12 to -0.07), and the strips that held their tails up pushed
+      //   their noses farther down: they did not come out of a dive. Tony's phone showed it (the accept test's flown glide of 2026-12-23)
+      // - The nose stays short and the prop light for the start plane's sake: with a margin of 0.2 it goes from stall to dive and back for more than 9 s after such a speed
+      // - inc 3 (3.5 before): the two-prop plane with its cabin is the nose-heavy one (its tail's strips stand 8 degrees up in level flight), and the plane of five engines without its cabin is the tail-heavy one (3 degrees down)
       // - finUp 2: with one outer engine down the fins hold the nose at half of their travel, in every form
       // - tips: a rise of 15 degrees and a sweep of 20 over the last 3 bays bring a slip's roll back as the old wing's 7 and 14 degrees did over its whole span
       { name: 'one prop', props: 1, half: 11, windows: 0, rows: 2, flat: 6, strutAt: 8, dih: [15, 35], tailArm: 5, tailHalf: 9, tailChord: 2, finRows: 1, bands: 4, keel: 14 }, // tailHalf from 7 and the keel's reach from 12 (Tony's call 2A, 2026-12-11: the pitch margin on the true lattice)
@@ -76,7 +80,7 @@ FBF.grow = (function () {
       wt(PB.paper * 0.5e-6 * len(cross([tb[0] - ra[0], tb[1] - ra[1], tb[2] - ra[2]], [ta[0] - rb[0], ta[1] - rb[1], ta[2] - rb[2]])), [0, (ra[1] + rb[1] + ta[1] + tb[1]) / 4, (ra[2] + rb[2] + ta[2] + tb[2]) / 4]);
     };
     const toward = (a, b, d) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return [(b[0] - a[0]) * d / L, (b[1] - a[1]) * d / L, (b[2] - a[2]) * d / L]; }; // d mm from a toward b
-    const propMass = o.propMass || PB.prop, prop = (q) => wt(propMass + PB.wheel, [0, q[1] + 5, q[2]]); // a prop and the hamster's wheel at a band spar's front
+    const lumps = [], propMass = o.propMass || PB.prop, prop = (q) => wt(propMass + PB.wheel, [0, q[1] + 5, q[2]]); // a prop and the hamster's wheel at a band spar's front
     const T = { truss: true }, H = { hull: true }, TH = { truss: true, hull: true }, BR = { brace: true };
     const ch = GROW.chord, hs = o.hulls ? Math.max(...o.hulls.map(Math.abs)) + o.reach : o.half, ib = GROW.boomX, ti = Math.tan((o.inc || GROW.inc) * D2R), ts = Math.tan((o.sweep || 0) * D2R), zp = o.zp, zt = zp - GROW.drop * p, dw = GROW.warren, tc = o.tailChord || 2, rows = o.rows || 2;
     const single = !!o.single; // build 159: one hull (Tony, 2026-12-15: "You can start with 1 tail"). The keel carries the prop at its front and the tail with one fin at its back, and the plane has no booms
@@ -144,7 +148,8 @@ FBF.grow = (function () {
       fm = F0 & fuse; if (fm) for (const sd of [-1, 1]) { stick(bL(x, -ch, sd), [x, -ch * p, zp], IN); stick(bL(x, -ch, sd), [x + sd * BW, -ch * p, zp - BH], IN);
         cell(bL(x, 1 - ch, sd), bL(x, -ch, sd), [x + sd * BW, -ch * p, zp - BH], [x + sd * BW, (1 - ch) * p, zp - BH], IN); } // the fuselage ends under the wing's back edge, and its last frame holds on to the pylon. The square on each side of its last bay takes the push of the pylon's lower chord into the fuselage's own: without it the chord ends at the wing's rear spar, and in a hard landing the tail's swing cracked the ties there
       fm = F0 & ~fuse; if (fm) { part = 'keel'; for (let k = a; k > -ch; k--) frame(k); for (let k = a; k > 1 - ch; k--) bay(k, H);
-        const hub = [x, (a + 0.5) * p, -27]; stick(bT(x, a), hub, { truss: true, brace: true, hull: true }); for (const sd of [-1, 1]) stick(bL(x, a, sd), hub, IN); prop(hub); propAt.push({ at: m(hub), of: h, fm: fm }); }
+        const hub = [x, (a + 0.5) * p, -27]; stick(bT(x, a), hub, { truss: true, brace: true, hull: true }); for (const sd of [-1, 1]) stick(bL(x, a, sd), hub, IN); prop(hub); propAt.push({ at: m(hub), of: h, fm: fm });
+        if (o.hubMass) { wt(o.hubMass, hub); lumps.push({ at: m(hub), mass: o.hubMass, fm: fm }); } } // build 211: a ball of clay in the hub balances the tail behind it, as on a model plane
       // the tail, upside down: under the pylon hangs the tail keel, a triangle as the fuselage's (the tailplane's spars and the pin hold on to it), and braces from the pylon's lower chords carry the rudder's and the tailplane's load
       fm = F0; part = 'tail'; const K = (k, sd) => [x + sd * BW, k * p, zt - BH], K0 = (k) => [x, k * p, zt - BH], Z = (k, i) => [x + i * p, k * p, zt];
       for (let k = kT; k >= kE; k--) for (const sd of [-1, 1]) { stick(Z(k, 0), K(k, sd), IN); stick(K(k, sd), K0(k), IN); if (k > kE) stick(K(k, sd), K(k - 1, sd), IN); stick(bL(x, k, sd), Z(k, 0), IN); if (k === kT || k === kE) stick(bL(x, k, sd), Z(k, sd), IN); }
@@ -281,7 +286,7 @@ FBF.grow = (function () {
         if (fl) strip(at(tc, r), at(tc, r + 1), [x, (kE - fl) * p, zs[r] + (r === 1 ? gap : 0)], [x, (kE - fl) * p, zs[r + 1] - (r === 0 ? gap : 0)]); } }; // (the two strips beside the tailplane keep a gap off it, so each bends on its own spar)
     if (single) { for (let h = 0; h < hullAt.length; h++) { const xk = xAt(hullAt[h]); hullNo = h; if (o.forms) { fm = hullF[h]; rudder(xk); } else fin(xk, o.finRows, -Math.abs(xk) * ts); } hullNo = -1; fm = ALLF; } else for (const sx of [-1, 1]) fin(xAt(sx * ib), o.finRows, 0); // one fin on the keel (build 166: on each hull's), or a fin on each boom
     if (o.props >= 5 && tailTip) { grp = 'box'; part = 'pylon'; const a = tailTip, b = [0, yT0, zt], L = Math.hypot(b[1] - a[1], b[2] - a[2]), n = Math.ceil(L / 47.9), pts = []; for (let k = 0; k <= n; k++) pts.push([0, a[1] + (b[1] - a[1]) * k / n, a[2] + (b[2] - a[2]) * k / n]); truss(pts, T); grp = 'rest'; part = 'fin'; fin(0, o.pylonFin || 1, 0); }
-    const lumps = []; let gearOut = null;
+    let gearOut = null;
     if (o.gear) { // build 165: the landing gear (Tony's call B, 2026-12-15: "a wire and wheel gear first, and then the ground". Build 57: wheels under the engines, "a bent metal pin as tail-drag gear".
       // Build 71: "classic wire-and-wheel landing gear on the center engine, spread wide"). Two main wheels on wire, ahead of the wing under the hull, and a wire pin under the tail. Each wheel
       // hangs on three wires from the hull's lower chords: one from its own side and one from the other side at its own bay (a triangle across the hull), and one from its own side some bays

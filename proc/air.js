@@ -160,10 +160,16 @@ FBF.air = (function () {
     if (!(St.forms > 1)) return null; if (Air._last) return Air._last;
     const im = FBF.grown.image(St, FBF.grown.whole(St)); return (Air._last = { model: view(Air, St, im.built, im.mrk).model, cg: im.c, zs: FBF.grown.props(St, null).map((j) => St.pos[j * 4 + 2]), M: im.M, pull: 0 });
   }
-  function cruise(Air, St, f) { // build 205: the level flight of the plane in form f, whole: its speed V (m/s) and the pull of all its props (N), from one solve with flat strips at the design's own attack (the lift and the
-    // drag both grow with the speed squared). Within 3% of the rigid trims of the forms with their cabin (tools/forms_study.js). For the motor's size and its bands (proc/motor.js's needOf and carry), at the plant
-    const w = FBF.grown.whole(St, f), im = FBF.grown.image(St, w, f), d = design(Air, St), a = d.a, ca = Math.cos(a), sa = Math.sin(a), r = FBF.lattice.aero(view(Air, St, w, im.mrk).model, [0, d.V * ca, -d.V * sa], [0, 0, 0], [0, 0, 0], null);
-    const D = r.F[2] * sa - r.F[1] * ca, k = im.M * PHYS.g / (r.F[2] * ca + r.F[1] * sa + D * sa / ca); return { V: d.V * Math.sqrt(k), pull: k * D / ca }; // the pull lies along the nose, a up from the path
+  function cruise(Air, St, f) { // build 205: the level flight of the plane in form f, whole: its speed V (m/s) and the pull of all its props (N). For the motor's size and its bands (proc/motor.js's needOf and carry), at the plant. (The lift and the drag both grow
+    // with the speed squared, so one solve gives an attack's level flight.) Build 211: as the auto trim flies it (proc/trim.js). At an attack one solve with flat strips and one with the tail's strips up by TB give the angle that balances the moment about the balance point, and a third gives the
+    // flight there. Three attacks a degree apart, about the design's own, give the front side's edge by their parabola. Within 2% of the trims' pull in the forms with their cabin. Builds 205 to 210 took flat strips and the design's attack: 7% too little on the two-engine plane, whose balance point lies far ahead
+    const w = FBF.grown.whole(St, f), im = FBF.grown.image(St, w, f), d = design(Air, St), W = im.M * PHYS.g, m = view(Air, St, w, im.mrk).model, Tr = Air._strips || (Air._strips = FBF.trim.make(St, Air)), c = im.c, TB = 5 * FBF.D2R, dg = FBF.D2R;
+    const pj = FBF.grown.props(St, w, im.mrk), up = pj.reduce((v, j) => v + St.pos[j * 4 + 2] - c[2], 0) / Math.max(1, pj.length), sp = FBF.grown.split(St, w); // up: how far the props' line lies over the balance point
+    const fly = (a, t) => { const ca = Math.cos(a), sa = Math.sin(a); Tr.ang.fill(0); Tr.ang[2] = t; Tr.ang[4] = sp; FBF.trim.bend(Tr, Tr.ang); const r = FBF.lattice.aero(m, [0, d.V * ca, -d.V * sa], [0, 0, 0], [0, 0, 0], null, null, Tr.fio), D = r.F[2] * sa - r.F[1] * ca;
+      return { k: W / (r.F[2] * ca + r.F[1] * sa + D * sa / ca), T: D / ca, M: r.M[0] - (c[1] * r.F[2] - c[2] * r.F[1]) - up * D / ca }; }; // T: the pull (it lies along the nose, a up from the path), k: the speed squared, of the design's, that carries the weight
+    const at = (a) => { const q0 = fly(a, 0), q1 = fly(a, -TB), q = fly(a, -TB * Math.max(-3, Math.min(3, q0.M / (q0.M - q1.M)))); return { V: d.V * Math.sqrt(q.k), pull: q.k * q.T }; };
+    const Q = [at(d.a - dg), at(d.a), at(d.a + dg)], c1 = (v) => (v(Q[2]) - v(Q[0])) / 2, c2 = (v) => (v(Q[2]) + v(Q[0])) / 2 - v(Q[1]), P = (q) => q.pull, V = (q) => q.V, u = c2(P) > 0 ? Math.max(-2, Math.min(2, (-LIFT * W * dg - c1(P)) / (2 * c2(P)))) : 0;
+    return { V: Q[1].V + c1(V) * u + c2(V) * u * u, pull: Q[1].pull + c1(P) * u + c2(P) * u * u, a: d.a + u * dg };
   }
   const LIFT = 0.3; // rad a rad: the plane's front side is where a degree more attack lifts its path by this much of a degree at the least (proc/trim.js, whose number it was). Claude's number (build 163)
   function front(m, W) { // build 209: the level flight of the lattice m under the weight W at its front side's edge, with flat strips: the attack at which a degree more attack saves LIFT of a degree of path, so LIFT times the weight (a

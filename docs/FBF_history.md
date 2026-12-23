@@ -2129,3 +2129,34 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 **What the build holds**: the tailplane's design names its paper's side, the top, as on the wing (9.1). Nothing else changed. Build 209 went to Tony as a page alone, and its sources and its push come with this build.
 
 **Checks here**: 148 of 148 unit tests (two of their rules follow the new plane: two pops of the cabin run together where the walk between them is shorter than a step, and the cabin gives a repair at most all of its squares and the sticks that it needs). The whole short test passed on the software GPU in 1255 s, with no page error. Pictures of the forms with one, two, three and five engines in the game's own view show the paper on top. The hard landings crack the same count of ends with the paper on either side.
+
+### Build 211: the balance of the wide planes (2026-12-23)
+
+**Found by Claude in Tony's phone log of build 210** (07:55, no words, the accept test passed). The line of the flown glide gave no number for its reading at 6 s, because the flight was over: the plane met the ground after 5.78 s. The test pulls 6 degrees of strip on the left wing for 2 s. The plane banked 22 degrees, then its nose went down, and it did not come up again. Four edges of paper peeled in the fast fall. The test called the glide right all the same.
+
+**The fault** is Claude's, of build 209. The new wide planes were tail-heavy. A wing engine's boom, rudder and tail keel weigh more than its short nose, and the balance point of the whole part lies 70 mm behind the point where its air pushes. Claude read each form's margin at the slow flight's attack of 7 degrees alone. There the wing is near its stall, so its lift grows less than the tail's, and the margin reads 0.05 to 0.33. At 0 degrees, where a dive flies, the forms with four and five engines had margins of -0.07, 0.13, -0.12 and -0.09. The spec's own rule (build 159: each size flies out of a speed two thirds over its trim) finds this, and Claude did not run it on the new forms.
+
+**What the build holds**
+
+- The game's props weigh 5 g with their shaft (2 g before). Each engine on the wing has a ball of clay of 3 g in its hub, as a model plane has. The fuselages' noses reach 8 bays ahead of the wing (10 before), so the two-engine plane with its cabin is less nose-heavy. The other props stay close to the wing, as Tony wants them.
+- The margins at 0 degrees are 0.08, 0.19, 0.35, 0.12, 0.13, 0.09, 0.20, 0.06 and 0.08 for forms 0 to 8. Each form comes out of a speed two thirds over its trim by itself.
+- `cruise` in `proc/air.js` reads each count's level flight with the tail's strips as the trim holds them (flat strips read 6.5% too little pull for the two-engine plane with its cabin). So the prices, the pool's times and the bands of continuous flight are new (9.1, 9.2).
+- The growth builds the parts behind the wing a little sooner (`PACE`: 0.8 for the tails), so the trim needs 1.12 times its free travel at the most, for 6 s, on the way to the second engine.
+- The accept test's flown glide is right only when the plane still flies 3 s after the pull ends, banked less than 45 degrees. A new unit test holds the rule for all nine forms, and `tools/dive_out.js` flies it.
+- The ground profile's line counts contacts again. It read a word that holds two counts since build 208, so it said 496 million.
+
+**Found on the way**: the first try had props of 7 g and no clay. The wide planes were good, but the start plane then went from stall to dive for more than 9 s after a fast start, because its margin was too large. So the weight belongs on the engines on the wing.
+
+**The lab's flights** (the CPU step)
+
+- The accept test's glide of the widest plane with the pull on its wing: it banks 25 degrees, dips to 4.6 m/s, and settles in a steady turn at 17 degrees and 3.8 m/s. Nothing breaks.
+- A start two thirds over the trim's speed: settled after 7 s (one engine), 10 s (three), 4 s (four), 9 s (five with the cabin). Build 207's planes took 6 to 9 s. Build 210's widest plane does not come back.
+- From the start plane to two engines at her own pace: 91 s, with no broken end, the wings within 9 degrees of level, and a loss of height of about 2 m. Half of that loss comes in the second in which the new prop and its wheel (6.5 g) go on at the nose, before the trim has the new balance.
+- Landings: a level drop of 0.05 m (1 m/s) cracks nothing with one and with two engines. A drop of 0.1 m cracks 1, 4, 26 and 41 ends with one, two, three and five engines and their cabins (2, 2, 17 and 40 at build 210). Nose first at 4 m/s and 30 degrees down, 9 ends crack on the start plane and 28 on the two-engine plane with its cabin (15 and 53 at build 210).
+
+**Checks here**: 149 of 149 unit tests, one of them new. The whole short test passed on the software GPU in 1773 s, with lab flights beside it and no page error.
+
+**Calls that later calls replaced**
+
+- **A prop of 2 g** (Claude, build 209) → 5 g, and clay of 3 g in the hub of each engine on the wing (Claude, at this build).
+- **A fuselage's nose of 10 bays** (Claude, build 209) → 8 bays (Claude, at this build).
