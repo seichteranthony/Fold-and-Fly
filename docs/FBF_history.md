@@ -2205,3 +2205,37 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 - **The pin 10 mm under the tail keel** (Claude, build 209) → 30 mm (Claude, at this build).
 - **A wire breaks as a stick does** (Claude, build 165) → its glued ends hold (Tony, 2026-12-22, 21:04).
 - **"Nothing breaks a wire"** in Claude's plan of build 212 → a push of 60 N along it still snaps it, so a crash can still take a leg (Claude, at this build).
+
+### Build 213: the float (2026-12-23)
+
+**Tony's phone log of build 212** (17:03, no words): the accept test failed by one check, "the debris", in slot 6 of its 8: "it passed over the start 1, at the least within the bands". Everything else was right, among it the check that failed on build 211 (a part's leave in the game: 0 joints differ from the rule) and the springy legs: the live landing bent them by 21.86 mm at the most, the valley's landing cracked nothing in no short step, and from the road the start plane rolled 19.2 m and left the ground 2.5 s after the throttle.
+
+- **The fault was the check's own rule.** In that slot the plane's pieces fall with no load, and the five starts of the solve have the same exact energy, to a part in 10^15. The GPU works in f32, so its five numbers differ by its own rounding (up to 3e-10 J), and it takes the first one within its band of the least. The check asked more: that no start before the picked one lies within the bands. The CPU step's band is far narrower there, so the rounding alone could fail the check. Any start within the bands of the least is as good as another one there. The check now asks that alone, with the exact energy.
+
+**The float** [Tony, 2026-12-22, 20:11: "I think the correct solve for the ground is to "float" the plane when it's mostly stopped and engines below takeoff threshold. ... Just float me up on the landing gear ghosts when they're missing so things can build clean from stopped. Moving, the air does it naturally.", and 21:04: "The plane on its belly will lift when you turn all the engines off." and "2.A.": the float carries every part of the plane]. What the build holds (spec 9.6):
+
+- **One push for every gram.** Each joint of the plane takes its own mass times one field: gravity's opposite, and the push and the turn that bring the plane's frame to its goal. A field that is the same for each gram bends no stick, whatever hangs on the plane. The GPU works it out in the step itself, from the body frame of that step, so no answer from the page is late (`airL` in `particle/frame.wgsl`).
+- **The stance** comes from the ground's heights under every wheel and every pin of the form that the spider works toward, the missing ones too: the pitch and the roll by least squares, then up until every wheel and pin clears the ground by half a millimeter and no joint lies in it. A plane that lies tilted by more than 2 degrees comes level over its stance first, by as much as its legs and its wing need on the way, and then down to it. (The first version turned it at the stance's own height: a new wheel under the low side touched the ground, its friction held the turn, and the plane hung at 17 degrees for a second and more.) The page works it out and logs it as an input, so a replay holds it.
+- **When**: the plane rests, the throttle stands at its center or under it (or the props are off), and she has work, or a leg is missing, or the plane does not stand as its design does. Once she is done and every leg stands, the weight comes onto the springy legs in 1.5 s. The throttle past its center lets the plane go in half a second.
+- **The props pull no plane that floats.** With the throttle just under its center they would push it 2 cm off its place and tilt it by 2 degrees.
+- **The ghosts**: a pale line for each wire of a leg that does not stand whole, and a pale disc for each missing wheel. The wheels stay on the ground while the plane comes up over them, so the legs seem to unfold under it.
+- **A plane on its back, its side or its nose** (its own up less than 15 degrees over the level) gets no float. The status line says so. The crane comes for it.
+- Claude's numbers (`PHYS.float`): 0.08 m/s and 20 degrees a second at the most, the share of the weight in 0.5 s and out in 1.5 s, 0.5 s when the throttle lets go, 0.75 s of her rest before the set-down.
+
+**The lab's flights** (the CPU step, a flat floor):
+
+- The start plane loses every leg at rest: it falls on its belly (one glued end of the fin cracks), floats up from 65 to 164 mm over the ground in 2 s, the spider mends the fin and rebuilds the legs once the lost ones give up their places (5 s after the loss), and it stands on its own legs again with no glued end broken.
+- The same with three engines and the cabin (151 g): level after 2 s on five ghost legs, and whole again 8 s after the loss.
+- The legs' wires come off one after another, so the plane falls on its left wing (27 degrees of roll): it stands level 2.5 s after the float begins, and whole on its own legs again 7.3 s after the loss.
+- One wheel's leg lost, with no stick on board: the plane lies on its wing at 34 degrees, comes level on the ghost in 2.2 s, and stays up there. The throttle past its center lets it fall on that wing again.
+- In a speed build at rest, from one engine to two with the cabin: the plane stands at 8.5 degrees of pitch with 0.0 of roll the whole time (6 degrees of lean at build 212), all 883 parts fit at once, and no glued end cracks. From three engines to four it stands within 0.1 degrees of level the whole time, with no crack either.
+
+**In the game's own loop on the software GPU** (the accept test's new live line): the start plane at rest on the road, its middle 156.5 mm over it. Its 9 leg wires come off, and it lies on its belly at 14.9 degrees of roll. The float begins 1.1 s later, the spider is done 3.2 s after that, and 1.5 s later the plane stands on its own legs at 156.5 mm and 8.42 degrees again, with nothing broken.
+
+**The accept test**: the new live line, two slots of the float in the growth's check (the GPU within 0.08 um of the CPU step), and the debris check's rule.
+
+**Checks here**: 162 of 162 unit tests, eight of them new (the stance on a level floor and on a slope, the way that the plane takes while it turns, the keeper's share, the push as one field, a plane that comes to its goal with no stick strained, and when the float acts). The whole short test passed on the software GPU (1150 s, with another run beside it) with no page error. The float's live line passed alone (944 s), and so did the start on the road (835 s: it rolls 19.22 m and leaves the ground 2.53 s after the throttle, as at build 212) and the valley's flight (685 s). Pictures from the side show the pale legs with their wheels on the ground.
+
+**Calls that later calls replaced**
+
+- **A new leg lifts the plane onto it** (Claude, build 212) holds today only with the throttle over its center. Under it the float carries the plane, and its legs clear the ground.

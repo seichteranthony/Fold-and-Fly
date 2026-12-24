@@ -104,7 +104,10 @@ FBF.PHYS = (function () {
       stopSpeed: 0.4, stopTime: 0.6,   // m/s and s: slower than this for this long, the plane has stopped
       runway: { length: 25, halfWidth: 4 }, // m: a garage's strip
       garage: { first: 1800, every: 5400, drop: 50 } // m: the paper run's first garage (3:00 at 10 m/s, Tony), the next ones after it, and the cliff below each strip
-    }
+    },
+    float: { lever: 0.5, tilt: 15, speed: 0.08, turn: 0.35, near: 4, grip: 48, on: 0.5, off: 1.5, go: 0.5, rest: 0.75, gap: 0.0005 } // build 213 (Tony, 2026-12-22, 20:11: "I think the correct solve for the ground is to "float" the plane when it's mostly stopped and engines below takeoff threshold ... Just float me up on the landing gear ghosts when they're missing so things can build clean from stopped", and 21:04: "The plane on its belly will lift when you turn all the engines off."). Claude's numbers:
+      // the throttle under which it acts (its center); deg: the plane's own up must point this far over the level, or it waits for the crane; m/s and rad/s: how fast it carries and turns the plane; 1/s: how it slows near the stance, and its grip on that speed; s: its share of the weight comes (on), goes when the spider is
+      // done (off), and goes when the throttle passes its center (go); s that she must rest before it sets the plane down; m that the wheels and the pins stand over the ground at the stance that it aims for, so no leg takes weight or grips while the plane floats
   };
   return PHYS;
 })();

@@ -25,7 +25,7 @@ FBF.engine = (function () {
     press: ['pos', 'vel', 'old', 'lnk', 'yb'], over: ['vel', 'sqr', 'mrk', 'pcs', 'yb', 'sum'], // over (build 190): overspeed, one workgroup after press. Build 192: the paper's flags, and their count in the summary's word 35
     papS: ['pos', 'old', 'trn', 'lnk', 'mrk', 'sqr', 'pcs', 'pap'], // papS (build 148): the paper's flaps, after the slot's end. Its 8 buffers are all that a kernel may bind
     sum1: ['pos', 'vel', 'trn', 'part', 'mrk', 'pcs', 'sum', 'lnk'], sum2: ['part', 'sum', 'yb', 'adn'],
-    airA: ['pos', 'vel', 'rst', 'part', 'pcs'], airB: ['part', 'adn', 'vel', 'pcs'], airM: ['agr', 'pcs', 'pos', 'vel', 'rst', 'adn'], airP: ['pos', 'vel', 'ast', 'adn', 'mrk', 'sqr', 'pcs', 'agr'], airW: ['adn', 'ast', 'pcs', 'pos', 'agr'], airN: ['adn', 'ast', 'agr', 'agv'], airG: ['amx', 'ast', 'adn', 'agv'], airV: ['adn', 'ast', 'agr'], airK: ['amx', 'ast', 'adn', 'agr'], airF: ['ast', 'adn', 'amx', 'agr'], airJ: ['pos', 'vel', 'mrk', 'ast', 'adn', 'yb', 'sqr', 'trn'], airR: ['mrk', 'ast', 'yb', 'trn'], // the air (build 131), in a step whose input says it acts; airM (build 145): each other body's own frame; airW, airN and airV (build 146): the flow between the bodies
+    airA: ['pos', 'vel', 'rst', 'part', 'pcs'], airB: ['part', 'adn', 'vel', 'pcs'], airM: ['agr', 'pcs', 'pos', 'vel', 'rst', 'adn'], airP: ['pos', 'vel', 'ast', 'adn', 'mrk', 'sqr', 'pcs', 'agr'], airW: ['adn', 'ast', 'pcs', 'pos', 'agr'], airN: ['adn', 'ast', 'agr', 'agv'], airG: ['amx', 'ast', 'adn', 'agv'], airV: ['adn', 'ast', 'agr'], airK: ['amx', 'ast', 'adn', 'agr'], airF: ['ast', 'adn', 'amx', 'agr'], airJ: ['pos', 'vel', 'mrk', 'ast', 'adn', 'yb', 'sqr', 'trn'], airR: ['mrk', 'ast', 'yb', 'trn'], airL: ['pos', 'pcs', 'adn', 'yb'], // the air (build 131), in a step whose input says it acts; airM (build 145): each other body's own frame; airW, airN and airV (build 146): the flow between the bodies
     airQ: ['adn', 'ael'], airX: ['amx', 'adn'], airY: ['amw', 'adn', 'ael'], airH: ['amw', 'amp', 'ael', 'agw', 'hom'], // lost paper leaves the lattice (build 136): the panel that leaves the solved form in a step, its column and row, the solved form without it; and the design's solved form again at home
     cutS: ['lnk', 'rst', 'mrk', 'pcs'], // the double tap's cut (build 141): in a step whose input says so
     pieL: ['pcs', 'pos', 'vel', 'old', 'trn', 'lnk', 'mrk'], // a part's leave (build 152): in a step whose input names a piece. predict reads the pieces from this build on: a gone joint is held
@@ -200,6 +200,7 @@ FBF.engine = (function () {
       go('airQ', S.air, 1, null, 'air'); go('airX', S.air, gp, null, 'air'); go('airY', S.air, gp, null, 'air'); // lost paper leaves the lattice (build 136): at most one panel a step, before the step's solve
       go('airW', S.air, gp, null, 'air'); go('airN', S.air, Air.N, null, 'air'); // build 146: the horseshoes in the world, and each right side with the other bodies' wash
       go('airG', S.air, Air.N, null, 'air'); go('airV', S.air, Air.N, null, 'air'); go('airK', S.air, Air.N, null, 'air'); go('airF', S.air, gp, null, 'air'); go('airJ', S.air, gj, null, 'air'); go('airR', S.air, 1, null, 'air'); // airR (build 168): the props' pull, one workgroup. airN and airV (build 146): a workgroup a panel, and airG and airK too from build 195
+      E.list = []; go('airL', S.air, gj, null, 'air'); E.airLift = E.list[0]; // build 213: the float, after the air's chain, in a step whose input gives it a share of the weight
       E.list = []; go('airH', S.air, gp, null, 'air'); E.airHome = E.list[0]; // the design's solved form again, in a step that takes the plane home
       E.list = []; go('airQ', S.airBack, 1, null, 'air'); go('airX', S.airBack, gp, null, 'air'); go('airY', S.airBack, gp, null, 'air'); E.airBack = E.list;
       E.list = all;
@@ -319,10 +320,12 @@ FBF.engine = (function () {
       const build = E.slotF[s % L.slots][7] > 0.5 || E.slotF[s % L.slots][27] > 0.5; // the step's input: a join (build 154) or a take (build 158), after a leave of the same step and before the air and the step's glue read the marks
       if (build) for (let k = 0; k < E.grw.length; k++) put(E, ps, E.grw[k]);
       if (home || leave || build) put(E, ps, E.masJ); // build 170: the masses of the parts that are there, before the air and the step read them
+      const lift = air && E.slotF[s % L.slots][47] !== 0; // the step's input: the float (build 213)
       if (air) for (let k = 0; k < E.airList.length; k++) put(E, ps, E.airList[k]);
+      if (lift) put(E, ps, E.airLift);
       for (let k = 1; k < E.perStep; k++) put(E, ps, E.list[k]);
       for (let k = 0; k < E.pieList.length; k++) put(E, ps, E.pieList[k]); // the pieces, after the step's summary
-      E.dispatches += E.everyStep + (air ? E.airList.length : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build ? 1 : 0);
+      E.dispatches += E.everyStep + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build ? 1 : 0);
     }
     ps.end();
   }

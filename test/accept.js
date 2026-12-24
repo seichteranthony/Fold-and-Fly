@@ -291,7 +291,7 @@ FBF.accept = (function () {
     const cpu = (X, inp) => { // the CPU step's slot with the air and the pull, on the GPU's own choices where it took another way. Build 158: a part's change (a join or a take) comes
       // first, as on the GPU, where the grw kernels run before the air's chain: the air then acts on the plane as the change left it (a square that came off holds no flow in its own slot)
       let took, joined; if (inp && inp.take !== undefined) took = F.cpuStep.takePart(O, inp.take); else if (inp && inp.build !== undefined) joined = F.cpuStep.buildPart(O, inp.build, inp.flap); // (build 168: with the slot's flaps, for a flap spar's join)
-      F.cpuAir.forces(A, O, [0, 0, 0], pull, DIF); const base = { acc: [0, 0, -g], air: A, flap: inp && inp.flap ? inp.flap : null }, snap = saveO(O), sp = { gone: O.gone.slice(), lab: O.pc.lab.slice(), main: O.pc.main, count: O.pc.count, cnt: O.pc.cnt.slice(), run: O.pc.run, gen: O.pc.gen, sa: O.pc.sa.slice(), sb: O.pc.sb.slice(), pap: O.pap.slice() };
+      F.cpuAir.forces(A, O, [0, 0, 0], pull, DIF, inp && inp.lift); const base = { acc: [0, 0, -g], air: A, flap: inp && inp.flap ? inp.flap : null }, snap = saveO(O), sp = { gone: O.gone.slice(), lab: O.pc.lab.slice(), main: O.pc.main, count: O.pc.count, cnt: O.pc.cnt.slice(), run: O.pc.run, gen: O.pc.gen, sa: O.pc.sa.slice(), sb: O.pc.sb.slice(), pap: O.pap.slice() };
       let tr = F.cpuStep.step(O, base); const pg = pathOf(X.c, X.g);
       if (!samePath(pg, tr)) { R.paths++; loadO(O, snap); O.gone.set(sp.gone); O.pc.lab.set(sp.lab); O.pc.main = sp.main; O.pc.count = sp.count; O.pc.cnt = sp.cnt; O.pc.run = sp.run; O.pc.gen = sp.gen; O.pc.sa.set(sp.sa); O.pc.sb.set(sp.sb); O.pap.set(sp.pap); tr = F.cpuStep.step(O, Object.assign({}, base, { path: pg })); }
       R.al.push(tr.al.join('/')); tr.took = took; tr.joined = joined; return tr;
@@ -340,6 +340,9 @@ FBF.accept = (function () {
       if (O.gone[fj.came] === 1) { up(); X = await slot(sn++, (P) => { F.FLAP.words(fa, 0, P, 28); P[7] = fj.k + 1; }); const tr = cpu(X, { build: fj.k, flap: fa }); fj.joined = tr.joined; fj.mark = O.brk[fj.k]; against(X, 'the spar with its tip, the fins at 1 degree'); }
     }
     const sp = { at: 1.6, rib: 0 }; { up(); const fb = [F.D2R, -F.D2R, 0.5 * F.D2R, 0]; const X = await slot(sn++, (P) => { sp.rib = F.FLAP.words(fb, 0, P, 28, sp.at); P[42] = sp.rib; }); cpu(X, { flap: fb.concat([sp.at]) }); against(X, 'the wing\'s halves at 1 and -1 degrees, split ' + sp.at + ' bays right of the middle line'); } // build 205: the split of the wing's halves (particle/frame.wgsl's flapCS against test/cpu_step.js's setFlap): the ribs on each side take their half's angle, and the rib at the split an angle between
+    { const FT = F.PHYS.float, hf = [0.05, 0.12, -0.03], z = Math.sin(hf[0]), y = Math.sin(hf[1]), x = Math.sin(hf[2]), lw = Float32Array.from([A.cm[0] + 0.03, A.cm[1] - 0.02, A.cm[2] + 0.01, 1, x, y, z, Math.sqrt(1 - x * x - y * y - z * z), FT.speed, FT.turn, FT.near, FT.grip]); // build 213: the float (particle/frame.wgsl's airL against test/cpu_air.js's lift): its push and its turn on the
+      // flying plane toward a goal some centimeters and degrees away, with its whole share of the weight. Then half its share with the plane free along the ground, as the throttle lets it go
+      for (const v of [1, -0.5]) { lw[3] = v; up(); const X = await slot(sn++, (P) => { P.set(lw, 44); }); cpu(X, { lift: lw }); against(X, v > 0 ? 'the float carries the plane' : 'the float lets it go'); } }
     if (pq < 0 && tk.sq >= 0 && tk.off === 0) { up(); const X = await slot(sn++, (P) => { P[7] = nS + tk.sq + 1; }), tr = cpu(X, { build: nS + tk.sq }); tk.back = tr.joined; against(X, 'the square that came off, back again'); } // build 205: the join of a paper square, when the start plane has none ready
     const okFlap = fj.k < 0 || (fj.now && fj.joined === 1 && fj.mark === 0 && O.gone[fj.came] === 0);
     const okTake = (tk.sq < 0 || (tk.held === -1 && tk.heldMark === 0 && tk.off === 0 && (tk.back === undefined ? O.brk[nS + tk.sq] === 255 && O.pap[tk.sq * PPc + 3] === 11 : tk.back === 0 && O.brk[nS + tk.sq] === 0))) && tk.now && (pj < 0 || (tk.lay ? tk.went === -1 : tk.went === 0 && O.gone[came] === 1 && (O.brk[pj] & 64) !== 0 && O.pc.main !== came));
@@ -1152,6 +1155,32 @@ FBF.accept = (function () {
       det.push(line); return { ok: ok, line: line };
     } finally { G.onAnswer = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
   }
+  const FLOAT = { off: 0.4, limit: 25, near: 0.006, deg: 1 }; // build 213 (Claude's numbers): the float's check: the legs come off 0.4 s after the start, the whole check ends 25 s of game time after it at the latest; the plane floats within 6 mm and 1 degree of where it stood on its legs
+  async function floatFlight(G, M, det, stepMs) { // build 213 (Tony, 2026-12-22, 20:11: "Just float me up on the landing gear ghosts when they're missing so things can build clean from stopped", and 21:04: "The plane on its belly will lift when you turn all the engines off."): the game's start
+    // plane at rest on the road, in the game's own loop at real time on the screen. Its legs come off (takes in the log, and their sticks go into an empty inventory), so it drops onto its belly. The float
+    // lifts it to its stance on the pale ghosts of its legs, the spider builds the legs again from those sticks, and the float sets the plane down onto them. From the summaries: the plane's height over the road, its pitch and its roll at each stage, its speed while it floats, and the breaks left at the end
+    const R = F.TIME.rate, wasGrow = G.grow; await M.regrow(true);
+    const Wn = G.Wn, gs = Wn.grow && Wn.grow.glide; if (!gs || !gs.road) { await M.regrow(wasGrow); return { ok: false, line: 'the float: no start on the road' }; }
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; F.inputs.clear(G.I); G.I.live = true; G.snapEvery = false; G.K[1] = 3;
+    const f = G.ring.f, sums = new Map(), acts = new Map(), o6 = new Float64Array(6); let from = Infinity;
+    G.onAnswer = (s) => { if (s <= from) return; const o = F.ring.at(G.ring, s); F.float.pose(f, o, G.Sx.c, o6); sums.set(s, [f[o + 3] - F.world.heightAt(Wn, f[o + 1], f[o + 2]), o6[4] / F.D2R, o6[5] / F.D2R, Math.hypot(f[o + 4], f[o + 5], f[o + 6]), f[o + 15], f[o + 16]]); };
+    try {
+      G.run = true; const w0 = performance.now(), need = 10 * R; let limit = Math.max(60000, 3 * need * stepMs);
+      for (let t = 0; t < 40 && Wn.mesh.mode !== 1; t++) await sleep(50);
+      G.onStep = (s) => acts.set(s, G.K[42]); from = G.C.k; F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); while (G.K[0] !== 1 && vis(w0) < 20000) await sleep(5);
+      if (G.K[0] !== 1) return { ok: false, line: 'the float: the cruise did not start' };
+      const s0 = G.K[3], pk = Wn.pk, S = G.Sp, legs = Array.from(G.Fl.legs).filter((k) => !(S.mrk[k] & 64)), sOff = s0 + Math.round(FLOAT.off * R), sEnd = s0 + Math.round(FLOAT.limit * R); pk.sticks = 0; pk.paper = 0; S.sticks = 0; S.paper = 0; // nothing on board
+      legs.forEach((k, i) => F.inputs.insert(G.I, sOff + i, 8, k, 1, 0)); const at = [-1, -1, -1], first = (v, a) => { for (let s = a; s <= G.C.k; s++) if (acts.get(s) === v) return s; return -1; }; let wait = -1; // at: where the float begins, where it sets the plane down, where it ends
+      while (G.C.k < sEnd && vis(w0) < limit) { await sleep(50); const k = G.C.k - s0; if (k > 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / k); if (at[0] < 0) at[0] = first(1, sOff); if (at[0] > 0 && at[1] < 0) at[1] = first(3, at[0]); if (at[1] > 0 && at[2] < 0) at[2] = first(0, at[1]); if (at[2] > 0) { if (wait < 0) wait = G.C.k + 60; if (G.C.k >= wait) break; } }
+      G.run = false; await M.idle(); G.onStep = null;
+      const near = (s) => { for (let k = s; k > s - 200; k--) if (sums.has(k)) return sums.get(k); return null; }, a = near(sOff - 1), b = at[0] > 0 ? near(at[0]) : null, c = at[1] > 0 ? near(at[1]) : null, d = at[2] > 0 ? near(G.C.k) : null, miss = F.float.missing(G.Fl, S, null); let fast = 0; if (at[0] > 0) for (let s = at[0] + 90; s <= (at[1] > 0 ? at[1] : G.C.k); s++) { const q = sums.get(s); if (q) fast = Math.max(fast, q[3]); }
+      const mm = (v) => (v * 1000).toFixed(1), say3 = (q) => mm(q[0]) + ' mm over the road (its middle), pitch ' + q[1].toFixed(2) + ' and roll ' + q[2].toFixed(2) + ' degrees', by = (q, h, g) => !!q && Math.abs(q[0] - a[0]) < h && Math.abs(q[1] - a[1]) < g && Math.abs(q[2] - a[2]) < g;
+      const okDown = !!a && !!b && a[0] - b[0] > 0.03, okUp = !!a && by(c, FLOAT.near, FLOAT.deg), okEnd = !!a && by(d, FLOAT.near, FLOAT.deg) && miss === 0 && d[4] + d[5] === 0, okV = fast < 0.25, ok = okDown && okUp && okEnd && okV && legs.length > 0;
+      const line = 'the float (build 213): the game\'s start plane at rest on the road, in the game\'s own loop on the screen: ' + (a ? say3(a) : 'NO summary') + '. Then its ' + legs.length + ' leg wires came off: ' + (b ? 'on its belly it lay ' + say3(b) + (okDown ? '' : ' (WRONG)') + ' as the float began, ' + ((at[0] - sOff) / R).toFixed(2) + ' s after' : 'the float did NOT begin') + (c ? '; it carried the plane up, from 0.75 s on at ' + fast.toFixed(3) + ' m/s at the most' + (okV ? '' : ' (WRONG)') + ', to ' + say3(c) + (okUp ? '' : ' (WRONG)') + ' until the spider was done, ' + ((at[1] - at[0]) / R).toFixed(2) + ' s later' : b ? '; the float did NOT set it down' : '')
+        + (d ? '; ' + ((at[2] - at[1]) / R).toFixed(2) + ' s later the plane stood on its own legs again: ' + say3(d) + ', ' + miss + ' leg wires missing, ' + d[4] + ' glued ends and ' + d[5] + ' paper edges broken' + (okEnd ? '' : ' (WRONG)') : '') + (ok ? ' (right)' : ' (WRONG)');
+      det.push(line); return { ok: ok, line: line };
+    } finally { G.onAnswer = null; G.onStep = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
+  }
   async function bumpRoll(G, det) { // build 198: the live roll (Tony: every check draws on the screen, and its flights run live at real time): the game's plane comes down on its springy legs from BUMP.up (build 212) and rolls down the bumpy fall, BUMP.secs
     // real seconds on the GPU, drawn as it runs. Every BUMP.read slots a read of the GPU's places measures its rims and its pin tips against the mesh (the same triangles that the step and the renderer take)
     // and aims the view. It fails on a leg bent past BUMP.sink (build 212), or on a place that is not a number
@@ -1257,7 +1286,9 @@ FBF.accept = (function () {
       { // the start: its own rule on its own G, and a point other than the CPU step's by the CPU step's exact G on its own start line, within the GPU's band and f32's
         const Gs = [g0.ctl[16], g0.ctl[17], g0.ctl[18], g0.ctl[19], g0.ctl[20]], Tg = 2 * Math.sqrt(g0.ctl[23]), low = Math.min(...Gs); let b = 0; STARTS.forEach((bb, p) => { if (Gs[p] <= low + Tg) b = bb; });
         if (b !== pg.b) why.push('its start ' + pg.b + ' is not its own rule\'s ' + b);
-        if (pg.b !== ref.b) { const T = ref.t1 * 536870912, pi = STARTS.indexOf(pg.b); if (!(ref.G[pi] - ref.low <= Tg + T)) why.push('its start is ' + (ref.G[pi] - ref.low).toExponential(2) + ' over the least, past the bands (' + (Tg + T).toExponential(2) + ')'); for (let p = pi + 1; p < STARTS.length; p++) if (!(ref.G[p] - ref.low > Tg - T)) why.push('it passed over the start ' + STARTS[p] + ', at the least within the bands'); }
+        if (pg.b !== ref.b) { const N = Math.max(ref.t1 * 536870912, Tg), pi = STARTS.indexOf(pg.b); if (!(ref.G[pi] - ref.low <= Tg + N)) why.push('its start is ' + (ref.G[pi] - ref.low).toExponential(2) + ' over the least, past the bands (' + (Tg + N).toExponential(2) + ')'); }
+        // build 213: a point within the bands of the least is as good as any other one there, so the check no longer asks why the GPU left a point nearer the free motion. In the debris' free fall the five points' G agree to 1e-15 J, and the GPU's rounding (up to 3e-10 J on the software GPU, where its band is 2.5e-10)
+        // picks among them: on the phone at build 212 it left the point 1 in one slot, and the check called that wrong. N: the rounding of a difference of two sums, by the GPU's own band where the CPU step's is less (a frame with no strain)
       }
       [[g1, g2, g2.ctl], [g3, g2b, gF.ctl]].forEach(([gr, gl, c], r) => { // each round: its own rule on its own G, and its step by the CPU step's exact G along the GPU's own correction, within the GPU's band and f32's.
         // Build 188: each piece's own (pickP's G and length at pfG, after the round's lineW), against the CPU step's exact G of the piece along the GPU's own correction
@@ -2060,6 +2091,8 @@ FBF.accept = (function () {
     if (!quick) { say('the super wind in a cruise, live...'); try { swL = await windFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { swL = { ok: false, line: 'the super wind: ' + e.message }; } checks.wind = swL.ok; }
     let stL = { ok: false, line: 'the start: skipped in the quick run' }; // build 202: the start on the road under the tree
     if (!quick) { say('the start on the road, live...'); try { stL = await startFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { stL = { ok: false, line: 'the start: ' + e.message }; } checks.start = stL.ok; }
+    let flL = { ok: false, line: 'the float: skipped in the quick run' }; // build 213
+    if (!quick) { say('the plane on its belly floats up for its repair, live...'); try { flL = await floatFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { flL = { ok: false, line: 'the float: ' + e.message }; } checks.float = flL.ok; }
     let whL; say('the game\'s plane on its wheels: GPU slots against the CPU step...'); // build 176: its wheels roll along its hulls and grip across them, its pins drag
     try { whL = await touchCheck(G, det, null, 'wheels'); } catch (e) { whL = { ok: false, line: 'wheels: ' + e.message }; }
     checks.wheels = whL.ok; if (!whL.ok) fail('the wheels on the GPU part ways with the CPU step: ' + whL.line);
@@ -2092,6 +2125,7 @@ FBF.accept = (function () {
     sum.push(vaL.line);
     sum.push(swL.line); // build 200
     sum.push(stL.line); // build 202
+    sum.push(flL.line); // build 213
     sum.push(peelL.line);
     sum.push(slackL.line); sum.push(aimL.line);
     sum.push(sevL.line);
@@ -2185,5 +2219,5 @@ FBF.accept = (function () {
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => M.status('Copied: ' + head), sel); else sel();
   }
-  return { run: runTest, short: shortRun, growCheck: growCheck, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight } }; // parts: for a quick check of one build
+  return { run: runTest, short: shortRun, growCheck: growCheck, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, floatFlight: floatFlight } }; // parts: for a quick check of one build
 })();

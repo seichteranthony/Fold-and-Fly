@@ -38,6 +38,7 @@ button:disabled { opacity: 0.55; }
 @keyframes gearspin { to { transform: rotate(360deg); } }
 .wheel { position: absolute; left: -50px; top: -50px; width: 100px; height: 100px; border-radius: 50%; background: radial-gradient(circle closest-side, #f4f1ea 0 17%, #1d1b18 21% 100%); transform-origin: 50% 50%; will-change: transform; pointer-events: none; }
 .wheel[hidden] { display: none; }
+.wheel.ghost { opacity: 0.4; } /* build 213: a wheel that is not built yet, while the float carries the plane */
 .hwheel { position: absolute; left: -50px; top: -50px; width: 100px; height: 100px; transform-origin: 50% 50%; will-change: transform; pointer-events: none; } /* build 201 (Tony, 2026-12-18, 16:27: "Each prop will get a permanent wheel slightly larger than the fuselage rank it replaces (visual only), in grey hues"): the hamster's wheel at each prop */
 .hwheel[hidden] { display: none; }
 .hwheel i { position: absolute; inset: 0; border-radius: 50%; box-sizing: border-box; border: 9px solid #6c6c68; background: radial-gradient(circle closest-side, #d2d2cc 0 13%, #8a8a85 14% 18%, transparent 19%), repeating-conic-gradient(#8a8a85 0deg 5deg, transparent 5deg 45deg); }

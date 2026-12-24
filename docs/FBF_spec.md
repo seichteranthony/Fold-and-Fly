@@ -1,15 +1,15 @@
 # Fold & Fly: the game spec, version 2
 
-Written 2026-12-20 at build 202, and brought to build 212 on 2026-12-23. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Fold & Fly is the game's name. Its former name was FOLD → BUILD → FLY. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
+Written 2026-12-20 at build 202, and brought to build 213 on 2026-12-23. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Fold & Fly is the game's name. Its former name was FOLD → BUILD → FLY. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
 
-Tony, 2026-12-19: "The spec keeps the current and future dev." So for each system this spec says how it works now at build 212, in short, and then what is still to build. The record of each build left this spec. `FBF_history.md` holds it word for word, with version 1's amendment notes and its list of the calls that later calls replaced. From build 203 on, each build adds its own record there.
+Tony, 2026-12-19: "The spec keeps the current and future dev." So for each system this spec says how it works now at build 213, in short, and then what is still to build. The record of each build left this spec. `FBF_history.md` holds it word for word, with version 1's amendment notes and its list of the calls that later calls replaced. From build 203 on, each build adds its own record there.
 
 ## 0. How to read this spec
 
 - Tony makes every design call. Each line here is his call, or a reading of his calls that he can correct. His own words stand in quotes, with the date.
 - Read section 1 (his rules) and section 2 (where we stand, and what comes next) first. Then read the sections that the next step names.
 - Tags on a heading or a line:
-  - **[built]**: the new code has it at build 212.
+  - **[built]**: the new code has it at build 213.
   - **[b94]**: build 94 has it (`port/b94/`), and the new code does not have it yet. Port the behavior, its tests and its tuned numbers.
   - **[new]**: Tony called it, and no build has it yet.
   - **[later]**: Tony called it for a time after the core.
@@ -19,7 +19,7 @@ Tony, 2026-12-19: "The spec keeps the current and future dev." So for each syste
 - The documents:
   - This spec wins over every older document.
   - `FBF_history.md` holds spec version 1 whole, in its own order: its amendment notes, each build's record, the phone's runs, and its Appendix A, the calls that later calls replaced. Its Part 3 holds the record of each build from build 203 on. Read it to trace a call, not to plan.
-  - The newest handoff (`FBF_handoff_b212.md` today) holds the code's side of a build: where things are, how to check a build, and the build's known limits. `docs/record/` holds the older handoffs.
+  - The newest handoff (`FBF_handoff_b213.md` today) holds the code's side of a build: where things are, how to check a build, and the build's known limits. `docs/record/` holds the older handoffs.
   - Tony's two side documents stay as he wrote them: the SKY RATS doc (`sky_rats_bird_enemies_combat.md`) for the birds and the crew phase's combat, and his perf spec (`Airship_Perf_Spec_v1_0.md`). Sections 12 and 15 hold the parts still in force, each with its source.
   - The weapons doc (the Doc "Mice vs birds: weapons and progression" in the main channel, 2026-12-19) holds the crew phase's weapons as of that day. Section 13 holds its parts in force, with Tony's calls of 2026-12-21 in place of its slots and mounts.
 - Words that this spec uses in one sense:
@@ -70,11 +70,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 212 against the game
+### 2.1 Build 213 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 212):
+**Built** (the new code, builds 95 to 213):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -83,7 +83,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - Controls, in part (9.3): the strips by touch, the double tap's cut, one throttle, the tap on a pickup, the bands' circle, and the inventory's counters beside it.
 - Trims, in part (9.4): the auto trim, the wing's lean against the bank, the props' differential, and the split of the wing's two halves at the middle of the wing that stands (b205).
 - The cameras (9.5): the following cam, the crash camera, and the bird camera's window, which orbits the plane while no bird exists. The GPU holds the view on the plane that the frame draws (b208).
-- The ground (9.6): the gear on its springy legs (b212), wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and the Restart button.
+- The ground (9.6): the gear on its springy legs (b212), the float that carries a plane at rest on the ghosts of its missing legs (b213), wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and the Restart button.
 - The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. Its picture is Claude's stand-in: tiles colored by kind, and a fog.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
@@ -111,9 +111,9 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 
 Tony's order after build 200 (2026-12-18, 15:56): "A(with reset) CB". Build 201 was A with the restart. Build 202 was C without its tunnels. Build 203 was B, the band pickups. Build 204 is his answer on the growth (2026-12-22, 08:22 and 08:31): the inventory, the stronger bands, and each engine put up whole. Build 205 is his answer on the two-prop plane's shape (11:40): the plane's forms. After he flew it (16:07: "You about nailed pace and band power. Good job."), build 206 is the part limits' setting (16:10), and build 207 the repairs with what is on board (16:07).
 
-Build 208 is the view in a crash (18:57), with the solve's mends that build 207 found. Builds 209 and 210 are the new fuselages, the booms and the tail (21:04 to 22:33: 9.1 holds his words and the plane as built). Build 211 mends the balance of its wide forms, which his phone run of build 210 showed (9.1). Build 212 is the springy legs (9.6). The steps 1 to 4 come from his messages of 2026-12-22, 18:57 to 22:26 (the history's record of build 208 has them whole).
+Build 208 is the view in a crash (18:57), with the solve's mends that build 207 found. Builds 209 and 210 are the new fuselages, the booms and the tail (21:04 to 22:33: 9.1 holds his words and the plane as built). Build 211 mends the balance of its wide forms, which his phone run of build 210 showed (9.1). Build 212 is the springy legs (9.6), and build 213 the float with its pale ghosts (9.6). The steps 1 to 4 come from his messages of 2026-12-22, 18:57 to 22:26 (the history's record of build 208 has them whole).
 
-1. **The float** (9.6), with its pale ghosts, and then **the crane**. The springy legs came first and are built (b212).
+1. **The crane** (9.6). The springy legs (b212) and the float (b213) came first and are built.
 2. **A new engine is the player's decision**, and the super build (9.1).
 3. **The coarse correction on the GPU** (6.7), in the scope that Tony agreed to on 2026-12-22, 21:04: fixed blocks, whose stiffness the GPU adds up from the parts that are on, inside the step that it already runs. The CPU's job goes. The joints, sticks, glue, breaks, paper, contacts, air and the time step stay. The proof on the small plane comes first: the same crash must break about the same parts as today. If it does not, Claude stops and shows Tony. First step, already measured: the steps of h / 32 and shorter need no coarse correction.
 4. **Two checks in the lab** [Tony, 21:04]: the auto trim at speed while the body flexes ("I bet the body is flexing"), and the damping in a crash ("In crashes the damping is probably still too high, there is no wiggle and come to rest.").
@@ -811,19 +811,23 @@ Still to build: the crash camera in combat (2.3, item 11), the window's bird, th
 - **The sit test** [Tony, 2026-12-16, 15:02: "All planes should bear their own weight when landed gently. I expect the tail pins will need to connect to more sticks."]: at every size the plane bears its weight on its gear and comes to rest. The pins held as they were (his A at 16:10), and so do those of the tail that hangs [b209].
 - **Wheels roll** at 0.08 and grip across at 0.5, with no brakes (Tony's A at 20:26: every wheel rolls at 0.08, whatever its engine does).
 - **The take-off**: at full lever with the trim's strips the start plane rolls and leaves the ground. The plane with two engines and its cabin leaves it 2.5 s after the throttle, level to 0.1 degree [b205 and b209, the lab]. Then it flies on at 5 m/s just over the floor and does not climb, because the auto trim turns more pull into more speed (9.4): the player pulls the tail up to climb. Build 94's rule, full levers give a slight rise, comes with the engine step (2.2).
-- **She builds on the ground too** [b212, the lab]: in a speed build at rest, from one engine to two with the cabin and from three to four, nothing breaks, and at the end every wheel and pin carries its share. The plane leans by 6 degrees at the most while one side is ahead (24 degrees, onto its right wing, at b211). A new leg lifts the plane onto it (6.5), so a plane that lost a leg, or that lies on its belly, stands level again 1.5 s after the leg is whole. A new engine's wheel comes once its keel is whole from the wing to the wheel's wires.
+- **She builds on the ground too** [b213, the lab]: in a speed build at rest, from one engine to two with the cabin and from three to four, the float holds the plane level all the way (6 degrees of lean without it at b212, 24 at b211), every new stick fits, nothing cracks, and at the end every wheel and pin carries its share. With the throttle over its center there is no float: then a new leg lifts the plane onto it by itself (6.5). A new engine's wheel comes once its keel is whole from the wing to the wheel's wires.
 - **A landing** [b212, the lab]: set down at 1 m/s, no form cracks. At 1.4 m/s (a drop of 0.1 m) the planes with one to four engines crack nothing, and the one with five cracks 19 glued ends in its front spar beside the fuselage, because the wing itself takes 4 to 5 g (1, 4, 26 and 41 ends with one, two, three and five engines on b211's stiff legs). Nose first at 4 m/s and 30 degrees down, 1 end cracks on the start plane and with one engine, 8 with two and 29 with three (9 on the start plane and 28 with two at b211). On one wheel first, with speed and at 1 m/s of sink, 4 and 6 ends crack with one and two engines. No part comes off, and the spider's glue mends them.
 - **The nosedive** [Tony, 2026-12-16, 08:48: "For now do ground contact physics including a nosedive test on a flat floor"]: the nose crushes (a stick snaps past 60 N of push), debris comes to rest, and a lone joint slows on the floor at its friction.
 - **The rest is a part of the flight** [b201, Tony, 2026-12-18, 15:56: "I need a way to restart. Or a way to roll back. The problem is many crashes leave you kinda stuck. After time stopped on the ground, put a restart button at the top left."]. In a cruise in the valley the plane's stop no longer ends the flight: the air, the engine, the spider and the super wind continue at rest, the hamster winds fast (9.2), and the plane can take off from where it rests. A Restart button stands at the top left while it rests, and it does what Home does: the start plane again, with the last size and the bands to come back to (9.1, 9.2).
 - **The start on the road** [b202]: each flight of the game starts at rest on the road (5.3), so the take-off from the rest begins it.
 
-**The float** [new, to build: Tony, 2026-12-22, 20:11: "I think the correct solve for the ground is to "float" the plane when it's mostly stopped and engines below takeoff threshold. Those legs are made of springy wire. So is the tail pin. It's meant to have that little bounce. Just float me up on the landing gear ghosts when they're missing so things can build clean from stopped. Moving, the air does it naturally.", and 21:04: "The plane on its belly will lift when you turn all the engines off."]:
-- When the plane has mostly stopped and all engines are off, it floats up to its stance, from its belly too. A leg or a pin that is missing shows as a pale ghost.
-- The float carries every part of the plane, not the legs alone (his "2.A."), so nothing bends or cracks while the spider works.
-- A part of it is built [b212]: a leg that stands lifts the plane onto it by itself (6.5). The float adds the ghosts while legs are missing, and it carries every part.
-- When she is done, the weight comes slowly onto the real legs, with their little bounce.
-- When the throttle passes the takeoff threshold (its center detent), the ghosts go.
-- **On its back or its nose** [his "3. C."]: "The spider builds a crane nearby, lifts and winches it over, then it floats after settling and repairs begin."
+**The float** [b213, Tony, 2026-12-22, 20:11: "I think the correct solve for the ground is to "float" the plane when it's mostly stopped and engines below takeoff threshold. Those legs are made of springy wire. So is the tail pin. It's meant to have that little bounce. Just float me up on the landing gear ghosts when they're missing so things can build clean from stopped. Moving, the air does it naturally.", and 21:04: "The plane on its belly will lift when you turn all the engines off."]:
+- **When it begins**: the plane rests in a cruise (slower than 0.4 m/s for 0.6 s), the throttle stands at its center or under it, or the props are off, and the spider has work, a leg is missing, or the plane does not stand as its design does (15 mm or 3 degrees off).
+- **What it does**: it carries every part of the plane (his "2.A."). Each gram gets the same push, gravity's opposite, and the plane moves and turns as one to its stance, so nothing bends or cracks while the spider works. It rises at 0.08 m/s and turns at 20 degrees a second at the most, and it slows near the stance. From its belly the start plane stands level after 2 s. A plane that lies tilted comes level a few centimeters over its stance, and then down to it, so no leg grips the ground on the way (from 27 degrees: 2.5 s). It keeps its place and its heading.
+- **The stance** comes from the ground under every wheel and pin of the form that she works toward, the missing ones too: on a slope the plane leans with the ground. The wheels and the pins clear the ground by half a millimeter, so no leg takes weight while she works.
+- **The ghosts**: each leg's wire that does not stand whole shows as a pale line, and each missing wheel as a pale disc. The wheels stay on the ground while the plane comes up over them.
+- **When she is done** and every leg stands, the weight comes onto the springy legs in 1.5 s. While a leg is missing and no stick is there for it, the ghosts carry the plane on.
+- **The throttle**: past its center the float lets the plane go in half a second, and the ghosts go with it. Under its center the props pull no plane that floats.
+- **Too far over**: when the plane's own up points less than 15 degrees over the level, the float waits, and the status line says so. That is the crane's work.
+- The numbers (`PHYS.float` in `shared/phys.js`) are Claude's.
+
+**The crane** [new, to build: his "3. C."]: "The spider builds a crane nearby, lifts and winches it over, then it floats after settling and repairs begin." For a plane on its back, its side or its nose.
 
 Build 94's rules on the ground [b94]:
 - Landing is hard but possible. Hop-and-recharge is a strategy: land, wind, and leave the ground again.
@@ -831,7 +835,7 @@ Build 94's rules on the ground [b94]:
 - A stopped plane is alive while any band holds turns.
 - The big planes with several hulls exist for this: enough plane is left to wind and leave the ground while the spider still rebuilds, so the player does not wait about 5 minutes for the full rebuild (b44).
 
-Still to build: the sign of enough plane to fly, a rollback, the float and the crane (above), and a way out for a plane that lies wedged or in the stream (today the Restart button).
+Still to build: the sign of enough plane to fly, a rollback, the crane (above), and a way out for a plane that lies wedged or in the stream (today the Restart button).
 
 ## 10. The paper phase [b94 and new]
 
@@ -1284,7 +1288,7 @@ These rules came from faults that the builds found. Keep them.
 ### 15.6 The accept test and the checks [built]
 
 - **The accept test** (`test/accept.js`, the page's Accept test button) runs on Tony's phone. Each check stands the GPU's step against the CPU step on the same state, and each shows on the screen as it runs (Tony's rule 16). It flies the matchstick plane whole, in a frame of its own (the last form alone, 9.1), for the checks of a whole plane. In its glides the strips stand at the auto trim's angles [b209], and the glide with a pull on the wing is right only when the plane still flies 3 s after the pull ends [b211]. Then it plants the game's plane, whose frame holds the parts of every form, for its own frame's time, the growth, the valley, the wind, the start and the pace [b205].
-- **Its lines today**: free flight, the contacts at the tree, the three throws, the pieces with their flaps and loose squares, the levels and the leaves in the game's loop, a cut part's leave, the growth, the wheels, the nosedive, the debris, the splat, overspeed, the bumps, the live landing on the springy legs and the roll after it [b212], the valley (the rest, the wind, the take-off, the restart), the super wind, the start on the road with a pickup of each kind and the inventory's count, the pace in a cruise, the profile, and the rest line. The pace and the rest line's drift warn. Every other line must pass. A line's time limit counts only the time that the page shows [b203], since the phone stops a hidden page.
+- **Its lines today**: free flight, the contacts at the tree, the three throws, the pieces with their flaps and loose squares, the levels and the leaves in the game's loop, a cut part's leave, the growth, the wheels, the nosedive, the debris, the splat, overspeed, the bumps, the live landing on the springy legs and the roll after it [b212], the valley (the rest, the wind, the take-off, the restart), the super wind, the start on the road with a pickup of each kind and the inventory's count, the float from the belly up to the legs again [b213], the pace in a cruise, the profile, and the rest line. The pace and the rest line's drift warn. Every other line must pass. A line's time limit counts only the time that the page shows [b203], since the phone stops a hidden page.
 - **The benches** (perf 14, as spec version 1 set them): S1 steady flight of the whole plane with no damage, S2 a micro break (3 to 7 edge sticks), S3 a tree strike at the left engine (about 120 sticks), S4 a tree fork (both wings and the outer engines cut), S5 a battle of 10 minutes, and S6 the live dart through the canopy with a hard hit on a tree. Each passes with no hitch, with the clocks of 15.3, and with the first response on the impact's frame. [new: the benches as a harness]
 - **Claude's own checks** before a build ships: the parse check, the unit tests in node, the short browser test on the software GPU, and the tools for the step that changed. The handoff's "How to check a build" lists them with their times.
 

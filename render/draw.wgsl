@@ -176,6 +176,17 @@ struct LOut {
   return vec4<f32>(vec3<f32>(0.55, 0.62, 0.45) * 0.9136 * 0.78, clamp(1.0 - 2.0 / max(px, 1e-6), 0.0, 1.0) * edge);
 }
 
+struct GOut {
+  @builtin(position) p: vec4<f32>,
+  @location(0) a: f32,
+}
+@vertex fn vsG(@builtin(instance_index) t: u32, @location(0) q: vec4<f32>) -> GOut { // build 213: the ghosts of the missing legs (render.js's ghosts), a line for each wire: its ends in the world, and w how strong it shows. Three copies a pixel apart make a line two pixels wide
+  let s = vec2<f32>(length(vec3<f32>(cam.vp[0].x, cam.vp[1].x, cam.vp[2].x)), length(vec3<f32>(cam.vp[0].y, cam.vp[1].y, cam.vp[2].y))) / cam.eye.w; // a pixel across the view and up it, in clip space
+  var o: GOut; o.p = cam.vp * vec4<f32>(q.xyz, 1.0); o.p = vec4<f32>(o.p.xy + o.p.w * s * vec2<f32>(f32(t & 1u), f32(t >> 1u)), o.p.zw); o.a = q.w;
+  return o;
+}
+@fragment fn fsG(i: GOut) -> @location(0) vec4<f32> { return vec4<f32>(0.97, 0.98, 1.0, i.a); }
+
 @fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
   return i.c;
 }

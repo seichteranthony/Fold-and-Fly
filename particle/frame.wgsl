@@ -28,6 +28,9 @@ struct Step {
   fb: vec4<f32>,   // the tail, the fins
   fm: vec4<f32>,   // the wing's spar at the split between its halves (xy); z: 1 when a cut acts in this step (build 141), w: the place of its plane along the design's span (m)
   pr: vec4<f32>,   // build 167: x the trim's differential of the props' pull (-1 to 1: share); build 181: y the slow motion's least kind of slot; build 205: z the rib at the split between the wing's two halves (flapCS); w 0
+  fl: vec4<f32>,   // build 213, the float (airL; proc/keeper.js's carry): where it carries the design's own origin (m, in the world); w its share of the weight (0 to 1), below 0 while the throttle lets the plane go: then it holds the plane no more along the ground
+  fq: vec4<f32>,   // the turn that it brings the plane to
+  fk: vec4<f32>,   // its speed (m/s), its turn's rate (rad/s), how it slows near the goal (1/s), its grip on the speed (1/s)
 }
 struct World {
   cap: array<vec4<f32>, 16>, // up to 8 capsules: (a, r), (b, 0). Build 208: the first one's last word holds the depth (m) from which the ground lets a joint that the spider built under it pass (FBF.SOLVE.touch.under)
@@ -2502,6 +2505,18 @@ fn propOn(t: u32) -> bool { if (atomicLoad(&pgone[t]) != 0u) { return false; } l
   let pe = bitcast<vec4<u32>>(ast[D.u.x + i]); let j = pe.x; let x = ast[D.u.x + i].w; let d = S.pr.x;
   var sh = 1.0; if (hi - lo > 1e-6) { if (d > 0.0) { sh = 1.0 - d * (x - lo) / (hi - lo); } else { sh = 1.0 + d * (hi - x) / (hi - lo); } } // d > 0 lowers the right props, d < 0 the left
   let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + S.wind.w * sh * qrot(trn[2u * j], vec3<f32>(0.0, 1.0, 0.0)), y.w);
+}
+@compute @workgroup_size(64) fn airL(@builtin(global_invocation_id) gi: vec3<u32>) { // build 213 (test/cpu_air.js's lift): the float, after airR, in a step whose input gives it a share of the weight. Each joint of the plane takes its own mass times one field: gravity's opposite, and the push and the turn that
+  // bring the plane's frame (airB's) to its goal: toward it at a speed that falls near it (S.fk), and at rest there. A field that is the same for each gram bends no stick, whatever hangs on the plane
+  let j = gi.x; let f = abs(S.fl.w); if (j >= D.s.x || !(f > 0.0) || !onPlane(j)) { return; }
+  let root = pcs[3u * D.s.x]; let xr = xP(root); let dc = adn[3].xyz; let rest = vec3<f32>(adn[0].w, adn[1].w, adn[2].w); let free = S.fl.w < 0.0; // dc: the balance point from the plane's first joint. rest: its place in the design
+  var e = ((S.fl.xyz - xr.h) - xr.l) + (qrot(S.fq, rest) - dc); if (free) { e = vec3<f32>(0.0, 0.0, e.z); } // the balance point's way to its goal
+  let le = length(e); let v = select(S.fk.z * e, (S.fk.x / max(le, 1e-12)) * e, S.fk.z * le > S.fk.x);
+  var a = S.fk.w * (v - adn[4].xyz); if (free) { a = vec3<f32>(0.0, 0.0, a.z); }
+  let qb = adn[9]; var dq = qmul(S.fq, vec4<f32>(-qb.xyz, qb.w)); if (dq.w < 0.0) { dq = -dq; }
+  let s = length(dq.xyz); let an = 2.0 * atan2(s, dq.w); let ax = dq.xyz / max(s, 1e-12); // the turn that is left, about ax
+  var al = S.fk.w * (min(S.fk.z * an, S.fk.y) * ax - adn[5].xyz); if (free) { al.z = 0.0; }
+  let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + (f / pos[2u * j].w) * (a + cross(al, dif(xP(j), xr) - dc) - S.acc.xyz), y.w);
 }
 @compute @workgroup_size(64) fn airJ(@builtin(global_invocation_id) gi: vec3<u32>) { // each joint's force from the air and its damping block, into yb: its panels' forces at the point where the air applies each
   // (between the control point, stalled, and the bound vortex's middle, attached), its sticks' cross-flow drag (half a stick each), and its covering squares' friction (a quarter each)

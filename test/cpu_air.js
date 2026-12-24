@@ -52,7 +52,7 @@ FBF.cpuAir = (function () {
     const vb = [vc[0] - (wb[1] * pcn[2] - wb[2] * pcn[1]), vc[1] - (wb[2] * pcn[0] - wb[0] * pcn[2]), vc[2] - (wb[0] * pcn[1] - wb[1] * pcn[0])]; // the velocity of the design's own origin: a body point r moves at vc + wb x (r - pcn) (build 137)
     return { R: R, cm: cm, vcm: [vx, vy, vz], om: om, vb: vb, wb: wb, windB: windB, pcn: pcn, M: M, toB: toB, toW: toW };
   }
-  function forces(A, O, wind, pull, dif) { // wind: the air's velocity in the world. pull (build 156): each prop's pull (N), or none. dif (build 167): the trim's differential of the props' pull (the step's word 40), or none. Fills A.f (each joint's force, N) and A.c (each joint's damping block, N s/m)
+  function forces(A, O, wind, pull, dif, lift) { // wind: the air's velocity in the world. pull (build 156): each prop's pull (N), or none. dif (build 167): the trim's differential of the props' pull (the step's word 40), or none. lift (build 213): the float's 12 words of the step's input (words 44 to 55), or none. Fills A.f (each joint's force, N) and A.c (each joint's damping block, N s/m)
     const St = A.St, L = A.L, m = L.model, n = A.n, N = A.N, x = O.x, v = O.v, f = A.f, c = A.c, rho = PHYS.air.rho, nu = PHYS.air.nu, fio = A.fio, agr = A.agr;
     const pc = O.pc; A.pc = pc; // the pieces as the step reads them (build 137, and test/cpu_step.js's searchStep from build 138): the plane is the piece with the most mass
     let wait = null; // lost paper (build 136): each panel's fill in this slot, the lowest panel with none that is still in the solve leaves it now, and the others with none wait. A panel that does not
@@ -173,8 +173,20 @@ FBF.cpuAir = (function () {
           const q = O.q, o = j * 4, qa = q[o], qb = q[o + 1], qc = q[o + 2], qw = q[o + 3], tx = -2 * qc, tz = 2 * qa; // t = 2 q x (0, 1, 0)
           f[j * 3] += pt * (qw * tx + qb * tz); f[j * 3 + 1] += pt * (1 + qc * tx - qa * tz); f[j * 3 + 2] += pt * (qw * tz - qb * tx);
         } } }
+    if (lift && lift[3] !== 0) { // build 213 (particle/frame.wgsl's airL): the float. Each joint of the plane takes its own mass times one field: gravity's opposite, and the push and the turn that bring the plane's frame to its goal
+      const s = Math.abs(lift[3]), free = lift[3] < 0, qg = lift.subarray ? lift.subarray(4, 8) : lift.slice(4, 8), rot = (q, r) => { const tx = 2 * (q[1] * r[2] - q[2] * r[1]), ty = 2 * (q[2] * r[0] - q[0] * r[2]), tz = 2 * (q[0] * r[1] - q[1] * r[0]); return [r[0] + q[3] * tx + (q[1] * tz - q[2] * ty), r[1] + q[3] * ty + (q[2] * tx - q[0] * tz), r[2] + q[3] * tz + (q[0] * ty - q[1] * tx)]; };
+      const w = rot(qg, pl.pcn), e = [lift[0] + w[0] - pl.cm[0], lift[1] + w[1] - pl.cm[1], lift[2] + w[2] - pl.cm[2]]; if (free) { e[0] = 0; e[1] = 0; }
+      const le = Math.hypot(e[0], e[1], e[2]), kv = lift[10] * le > lift[8] ? lift[8] / le : lift[10], a = [0, 1, 2].map((t) => (free && t < 2 ? 0 : lift[11] * (kv * e[t] - pl.vcm[t]))), qb = FBF.cpuAir.quatOf(pl.R);
+      const dq = [qg[3] * -qb[0] + qb[3] * qg[0] - (qg[1] * qb[2] - qg[2] * qb[1]), qg[3] * -qb[1] + qb[3] * qg[1] - (qg[2] * qb[0] - qg[0] * qb[2]), qg[3] * -qb[2] + qb[3] * qg[2] - (qg[0] * qb[1] - qg[1] * qb[0]), qg[3] * qb[3] + qg[0] * qb[0] + qg[1] * qb[1] + qg[2] * qb[2]]; if (dq[3] < 0) for (let t = 0; t < 4; t++) dq[t] = -dq[t];
+      const sn = Math.hypot(dq[0], dq[1], dq[2]), an = 2 * Math.atan2(sn, dq[3]), rt = Math.min(lift[10] * an, lift[9]) / Math.max(sn, 1e-12), al = [0, 1, 2].map((t) => lift[11] * (rt * dq[t] - pl.om[t])); if (free) al[2] = 0;
+      for (let i = 0; i < n; i++) { if (pc.lab[i] !== pc.main) continue; const rx = x[i * 3] - pl.cm[0], ry = x[i * 3 + 1] - pl.cm[1], rz = x[i * 3 + 2] - pl.cm[2], m1 = s * O.m[i]; f[i * 3] += m1 * (a[0] + al[1] * rz - al[2] * ry); f[i * 3 + 1] += m1 * (a[1] + al[2] * rx - al[0] * rz); f[i * 3 + 2] += m1 * (a[2] + al[0] * ry - al[1] * rx + PHYS.g); } }
     return A;
   }
+  function quatOf(R) { // the turn of a rotation (row by row, world = R body) as a quaternion
+    const t = R[0] + R[4] + R[8]; let q; if (t > 0) { const s = 2 * Math.sqrt(1 + t); q = [(R[7] - R[5]) / s, (R[2] - R[6]) / s, (R[3] - R[1]) / s, 0.25 * s]; }
+    else { const i = R[0] >= R[4] && R[0] >= R[8] ? 0 : R[4] >= R[8] ? 1 : 2, j = (i + 1) % 3, k = (i + 2) % 3, s = 2 * Math.sqrt(1 + R[i * 4] - R[j * 4] - R[k * 4]); q = [0, 0, 0, (R[k * 3 + j] - R[j * 3 + k]) / s]; q[i] = 0.25 * s; q[j] = (R[j * 3 + i] + R[i * 3 + j]) / s; q[k] = (R[k * 3 + i] + R[i * 3 + k]) / s; }
+    return q;
+  }
   function home(A, La) { reset(A); if (La) act(A, La); } // build 156: home with the growth's image: the lattice of the plane as home makes it (proc/air.js's blocks of the image), or the design's
-  return { make: make, forces: forces, reset: reset, act: act, home: home, held: held, frameOf: frameOf };
+  return { make: make, forces: forces, reset: reset, act: act, home: home, held: held, frameOf: frameOf, quatOf: quatOf };
 })();
