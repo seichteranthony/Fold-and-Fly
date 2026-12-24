@@ -5,8 +5,9 @@
 // It finds the trim of the plane as it stands (proc/stands.js: its joints, its mass, its balance point, its marks) on the rigid lattice (proc/lattice.js's aero, as proc/air.js's rigid trim):
 // the strips' angles at which that plane flies straight, with level wings, on its props' pull. At one attack, six numbers balance the three forces and the three moments about the balance
 // point: the speed, the slip, the pitch, and three strip angles (the wing's two sides against each other, the tail's, the fins').
-// The attack (build 163): the plane flies as level as its pull allows, on its front side. The solve looks for the lowest attack at which the plane holds its height, or, when its pull
-// holds no height there, for the front side's edge, a little under the attack of its flattest path (LIFT: where a degree more attack still lifts the path by 0.3 degrees, so a pull on
+// The attack (build 216; Tony, 2026-12-22, 21:04: "It's meant to hold enough thrust/speed for stable level flight. Higher trends us up. Lower trends us down.  It should work together with the auto trim, not against."): the trim holds one attack whatever the
+// engines pull, so more thrust climbs and less thrust sinks, at about the same speed. (Builds 163 to 215 looked for the attack at which the plane flew level on its pull, so more thrust made it faster, and it did not climb.) The attack is the front
+// side's edge, a little under the attack of the plane's flattest path (LIFT: where a degree more attack still lifts the path by 0.3 degrees, so a pull on
 // the tail still lifts the plane, and the attack does not jump about as parts come and go). Over the design's attack it goes only as far as each surface keeps FREE of its travel, so
 // a lopsided plane, which needs its strips and the speed that gives them power, stays near the design's attack. The design's attack is the whole design's own in its level flight with flat strips (ref): the search's start. On the
 // pull that holds the whole design level, the whole plane's trim is every strip flat (spec 9.4, build 135), and no plane needs a tune of its own.
@@ -30,9 +31,9 @@ FBF.trim = (function () {
   const ARM = 0.1;    // m: a moment counts as its force at this arm in the balance (proc/air.js's trim)
   const EPS = 3.5e-4; // rad (0.02 degrees): a new trim within this of the trim that acts sends no input
   const DEPS = 0.002; // build 167: nor a props' differential within this of the one that acts (0.2% of a prop's pull)
+  const LEPS = 0.005; // build 216: nor a level flight's thrust within this share of the one that acts
   const TOL = 1e-9, ITS = 14, H = 1e-5; // the balance's residual at its end (of the weight), the most rounds, and the step of a slope
   const GOOD = 1e-4;  // of the weight: a solve that leaves more than this found no balance (a plane that no strips can hold), and its angles do not act
-  const TOLG = 1e-7;  // rad: a path this near to level is level (build 163: the search for the attack)
   const LEVELTOL = 0.001; // rad: a path this near to level counts as level for a cruise's start (level)
   const LIFT = FBF.air.LIFT; // rad a rad: the plane's front side is where a degree more attack lifts its path by this much of a degree at the least. The trim keeps the plane there, so a pull on the tail still lifts it; the front side's edge lies a degree or two under the attack of the flattest path. Claude's number (build 163; build 209: it stands in proc/air.js, whose design flight lies at that edge too)
   const STOL = 0.002; // rad a rad: a path's slope with the attack this near to LIFT is at the front side's edge (the attack within a hundredth of a degree of it)
@@ -46,7 +47,7 @@ FBF.trim = (function () {
     const L = Air.L, N = L.N, fl = St.flap, tipOf = new Int32Array(St.n).fill(-1), strip = [], nrm = L.model.panels.map((p) => p.n);
     for (let f = 0; f < fl.n; f++) tipOf[fl.tip[f]] = f;
     for (let k = 0; k < N; k++) { let any = false; for (let e = 0; e < 4; e++) if (tipOf[L.host[k * 4 + e]] >= 0) any = true; if (any) { strip.push(k); nrm[k] = [0, 0, 0]; } }
-    const Tr = { St: St, Air: Air, N: N, tipOf: tipOf, strip: strip, flat: strip.map(() => [0, 0, 0]), bent: strip.map(() => [0, 0, 0]), fio: { N: nrm, V: null, pf: new Float64Array(3 * N) }, Q: new Float64Array(12), ang: new Float64Array(5), vb: [0, 0, 0], aref: null, job: null, want: false, sent: new Float64Array(7), a: NaN, pull: NaN, still: 0, last: null, n: 0, ms: 0, t0: 0 };
+    const Tr = { St: St, Air: Air, N: N, tipOf: tipOf, strip: strip, flat: strip.map(() => [0, 0, 0]), bent: strip.map(() => [0, 0, 0]), fio: { N: nrm, V: null, pf: new Float64Array(3 * N) }, Q: new Float64Array(12), ang: new Float64Array(5), vb: [0, 0, 0], aref: null, job: null, want: false, sent: new Float64Array(8), a: NaN, pull: NaN, still: 0, last: null, n: 0, ms: 0, t0: 0 };
     Tr.ang.fill(0); corners(Tr, Tr.ang, Tr.flat); // each strip panel's normal from its square's corners with flat strips: bend turns the design's normal by the change from it
     bend(Tr, Tr.ang);
     return Tr;
@@ -150,32 +151,30 @@ FBF.trim = (function () {
       const lift = r[2] + Math.cos(x[2]); // the air's force along the plane's z at the design's speed, of the weight (ev's r[2] less the weight's part, with level wings)
       if (lift > 0) x[0] = R.V * Math.sqrt(Math.cos(x[2]) / lift);
     }
-    // The search for the attack (build 163). g is the path's angle (th - a) and s its slope with the attack (rad a rad). The plane's front side is where s is LIFT at the least: a
-    // degree more attack lifts the path by that much of a degree, so a pull on the tail still lifts the plane. The attack that is sought is the lowest at which the plane holds its
-    // height (g is none) on its front side, or, when its pull holds no height there, the front side's edge (s is LIFT: a little under the attack of the flattest path, where s is
-    // none; near that top a level path's attack would jump about with each part that the plane gains or loses). Over the design's attack the search goes only as far as each surface
+    // The search for the attack (build 163; build 216: for the front side's edge alone). g is the path's angle (th - a) and s its slope with the attack (rad a rad). The plane's front side is where s is LIFT at the least: a
+    // degree more attack lifts the path by that much of a degree, so a pull on the tail still lifts the plane. The attack that is sought is the front side's edge (s is LIFT: a little under the attack of the flattest path, where s is
+    // none; near that top the attack would jump about with each part that the plane gains or loses). Over the design's attack the search goes only as far as each surface
     // keeps FREE of its travel (u, the largest strip angle against that, is 1 at the most): a lopsided plane needs its strips, and speed is their power.
-    // lo: the highest attack found under the attack that is sought (the plane sinks there, on its front side); hi: the lowest found over it (1: it climbs there, or it is past the
-    // front side's edge; 2: its strips are past their free travel; 3: no balance, the strips are out of reach). Each next attack: Newton's step on g toward a level path; the slopes'
-    // own line between lo and hi toward the edge; u's line between lo and hi toward the free travel's end; the middle of lo and hi when a step leaves them. No step is longer than
-    // STEP. The answer is the search's last balance, or, when the search ends at its most attacks, the balance with the least |g| of those on the front side within the free travel.
+    // lo: the highest attack found under the one that is sought; hi: the lowest found over it (1: it is past the front side's edge; 2: its strips are past their free travel; 3: no balance, the strips are out of reach).
+    // Each next attack: the slope's own line through the last two balances toward the edge; u's line between lo and hi toward the free travel's end; the middle of lo and hi when a step leaves them. No step is longer than
+    // STEP. The answer is the search's last balance, or, when the search ends at its most attacks, the balance nearest the edge of those on the front side within the free travel.
     const use = () => Math.max(Math.abs(x[3]) / free, Math.abs(x[4]) / free, Math.abs(finsOf(x[5])) / free, Math.abs(difOf(x[5])) / (1 - FREE)); // (build 167: the props' differential keeps FREE of its range too)
     let outsAll = 0;
     function* search() { // the search for the attack, Returns its best balance, how it ended, and what is left there
-    let a = Number.isFinite(a0) ? a0 : R.a, lo = -Infinity, hi = Infinity, sLo = 0, uLo = 0, sHi = 0, gHi = 0, uHi = 0, kindHi = 0, hardLo = false, cur = null, over = false, best = null, any = null, outs = 0, end = 'no balance', nr = 0;
+    let a = Number.isFinite(a0) ? a0 : R.a, lo = -Infinity, hi = Infinity, sLo = 0, uLo = 0, sHi = 0, uHi = 0, kindHi = 0, hardLo = false, cur = null, was = null, over = false, best = null, any = null, outs = 0, end = 'no balance', nr = 0;
     yield* cold(a);
     for (;;) {
       nr = yield* at(a); outs++;
       if (nr < GOOD) {
         const g = x[2] - a, s = yield* turn(a), u = use();
-        cur = { a: a, g: g, s: s, u: u, nr: nr, x: x.slice(), dx: Array.from(d) }; over = a > R.a && u > 1;
-        if (any === null || (!over && Math.abs(g) < Math.abs(any.g))) any = cur;
+        was = cur; cur = { a: a, g: g, s: s, u: u, nr: nr, x: x.slice(), dx: Array.from(d) }; over = a > R.a && u > 1; const off = Math.abs(s - LIFT);
+        if (any === null || (!over && off < Math.abs(any.s - LIFT))) any = cur;
         if (over) { hi = a; kindHi = 2; uHi = u; }
         else {
-          if (s >= LIFT - STOL && (best === null || Math.abs(g) < Math.abs(best.g))) best = cur;
-          if (g > TOLG || s < LIFT - STOL) { hi = a; kindHi = 1; sHi = s; gHi = g; }
-          else if (g < -TOLG && s > LIFT + STOL) { if (u > 1 - UTOL && a >= R.a) { end = 'reach'; best = cur; break; } lo = a; sLo = s; uLo = u; hardLo = false; } // (at the free travel's end, at the design's attack or over it: more attack has no strips for it)
-          else { end = Math.abs(g) <= TOLG ? 'level' : 'edge'; best = cur; break; }
+          if (s >= LIFT - STOL && (best === null || off < Math.abs(best.s - LIFT))) best = cur;
+          if (s < LIFT - STOL) { hi = a; kindHi = 1; sHi = s; }
+          else if (s > LIFT + STOL) { if (u > 1 - UTOL && a >= R.a) { end = 'reach'; best = cur; break; } lo = a; sLo = s; uLo = u; hardLo = false; } // (at the free travel's end, at the design's attack or over it: more attack has no strips for it)
+          else { end = 'edge'; best = cur; break; }
         }
       } else if (cur === null) { if (a === R.a) break; a = R.a; yield* cold(a); continue; } // no balance at the search's start: once more from the design's attack, and no trim when that has none
       else if (a > cur.a) { hi = a; kindHi = 3; } else { lo = a; hardLo = true; }
@@ -183,13 +182,12 @@ FBF.trim = (function () {
       if ((hardLo || kindHi >= 2) && hi - lo < REACH) { end = 'reach'; break; }
       let an; const soft = Number.isFinite(lo) && !hardLo;
       if (over) an = soft && uLo <= 1 ? lo + (hi - lo) * (1 - uLo) / (uHi - uLo) : Math.max(R.a, cur.a - STEP); // past the free travel: toward its end
-      else if (cur.g < -TOLG && cur.s > LIFT + STOL) { // under the attack that is sought
-        if (kindHi === 1 && sHi < LIFT - STOL) an = lo + (hi - lo) * (sLo - LIFT) / (sLo - sHi); // the front side ends between lo and hi: toward its edge
-        else { an = cur.a - cur.g / cur.s; if (kindHi === 2 && !(an < hi) && uLo <= 1) an = lo + (hi - lo) * (1 - uLo) / (uHi - uLo); } // Newton's step up to a level path, or toward the free travel's end when that comes first
+      else if (cur.s > LIFT + STOL) { // under the edge
+        if (kindHi === 1) an = lo + (hi - lo) * (sLo - LIFT) / (sLo - sHi); // the front side ends between lo and hi: toward its edge
+        else { an = was !== null && was.a !== cur.a && (was.s - cur.s) * (cur.a - was.a) > 0 ? cur.a + (cur.s - LIFT) * (cur.a - was.a) / (was.s - cur.s) : cur.a + STEP; if (kindHi === 2 && !(an < hi) && uLo <= 1) an = lo + (hi - lo) * (1 - uLo) / (uHi - uLo); } // the slope's own line toward the edge, or toward the free travel's end when that comes first
         if (cur.u > 1 && an > R.a) an = R.a; // under the design's attack with its strips past their free travel: up to the design's attack at the most
       }
-      else if (cur.g > TOLG && cur.s > LIFT + STOL) an = cur.a - cur.g / cur.s; // it climbs on its front side: Newton's step down to a level path
-      else if (cur.s < LIFT - STOL && soft) an = lo + (hi - lo) * (sLo - LIFT) / (sLo - sHi); // past the front side's edge: toward it
+      else if (soft) an = lo + (hi - lo) * (sLo - LIFT) / (sLo - sHi); // past the front side's edge: toward it
       else an = cur.a - STEP;
       an = Math.max(cur.a - STEP, Math.min(cur.a + STEP, an));
       if (!(an > lo && an < hi)) an = 0.5 * (lo + hi);
@@ -210,13 +208,12 @@ FBF.trim = (function () {
     if (best !== null) { for (let i = 0; i < 6; i++) x[i] = best.x[i]; a = best.a; nr = best.nr; }
     const cl = (v) => Math.max(-FL.limit * D2R, Math.min(FL.limit * D2R, COVER * v));
     const fins = finsOf(x[5]), dif = difOf(x[5]);
-    return { ok: best !== null, d: [cl(x[3]), cl(-x[3]), cl(x[4]), cl(fins)], raw: [x[3], -x[3], x[4], fins], dif: dif, split: sp, V: x[0], beta: 0, bank: x[1], th: x[2], a: a, gam: x[2] - a, use: use(), end: end, rn: nr, its: its, outs: outsAll, calls: calls, props: pj.length, multi: multi };
+    let sum = 0; for (const v of px) sum += pull * FBF.grown.share(v, plo, phi, dif); const g = x[2] - a, dl = (sum * Math.cos(a) - W * Math.sin(g)) / (W * Math.cos(g) - sum * Math.sin(a)), flat = W * dl / (Math.cos(a) + dl * Math.sin(a)); // build 216: the thrust in all (N) that holds the plane level at this attack: from its drag over its lift there (dl)
+    return { ok: best !== null, d: [cl(x[3]), cl(-x[3]), cl(x[4]), cl(fins)], raw: [x[3], -x[3], x[4], fins], dif: dif, split: sp, V: x[0], level: flat, beta: 0, bank: x[1], th: x[2], a: a, gam: x[2] - a, use: use(), end: end, rn: nr, its: its, outs: outsAll, calls: calls, props: pj.length, multi: multi };
   }
-  function level(Tr, sx, pull) { // build 166: the plane sx in level flight. From the pull on each prop, the pull that holds its height, and the trim there: while the flight at the
-    // pull sinks, the pull grows by the weight's part along the path (at the most three times), over the props that sx has. Returns { r: the trim's flight, pull }. A cruise of the
-    // game starts there: its first plane is a small part of a plane of hulls, and on the whole plane's own pull it sinks
+  function level(Tr, sx, pull) { // build 166: the plane sx in level flight: the pull on each of its props that holds its height at the trim's attack, and the trim there (build 216: at one attack, so the pull goes up or down by the weight's part along the path). Returns { r: the trim's flight, pull }. A cruise in the air starts there
     let r = solve(Tr, sx, pull), p = pull; const np = Math.max(1, r.props || 1);
-    for (let it = 0; it < 3 && r.ok && r.gam < -LEVELTOL; it++) { p += sx.M * PHYS.g * Math.sin(-r.gam) / np; const q = solve(Tr, sx, p); if (!q.ok) break; r = q; }
+    for (let it = 0; it < 5 && r.ok && Math.abs(r.gam) > LEVELTOL; it++) { p = Math.max(0, p + sx.M * PHYS.g * Math.sin(-r.gam) / np); const q = solve(Tr, sx, p); if (!q.ok) break; r = q; }
     return { r: r, pull: p };
   }
   function solve(Tr, sx, pull) { const g = job(Tr, sx, pull); let r; do r = g.next(); while (!r.done); return r.value; } // the solve at once, from the design's attack (the plant, a test)
@@ -231,8 +228,8 @@ FBF.trim = (function () {
     return FBF.air.start(Tr.Air, St, Wd);
   }
   function ask(Tr) { Tr.want = true; } // the plane as it stands changed (a read of the structure)
-  function reset(Tr, sent, a, pull, bank, dif, sp) { // (sp, build 205: the wing's split that acts; sent[6] holds it. bank, build 166: the bank that acts with those angles; sent[4] holds it. dif, build 167: the props' differential that acts; sent[5] holds it)
-    Tr.job = null; Tr.want = false; Tr.a = Number.isFinite(a) ? a : NaN; Tr.pull = Number.isFinite(pull) ? pull : NaN; Tr.still = 0; if (sent) for (let i = 0; i < 4; i++) Tr.sent[i] = sent[i]; else Tr.sent.fill(0); Tr.sent[4] = Number.isFinite(bank) ? bank : 0; Tr.sent[5] = Number.isFinite(dif) ? dif : 0; Tr.sent[6] = Number.isFinite(sp) ? sp : 0; } // home, a new flight or a snapshot's way back: no solve runs, and the angles that act are sent's (the keeper's), or flat. a: the attack of those angles' flight when it is known (home's), where the next solve's search starts
+  function reset(Tr, sent, a, pull, bank, dif, sp, lv) { // (lv, build 216: the level flight's thrust that acts; sent[7] holds it) (sp, build 205: the wing's split that acts; sent[6] holds it. bank, build 166: the bank that acts with those angles; sent[4] holds it. dif, build 167: the props' differential that acts; sent[5] holds it)
+    Tr.job = null; Tr.want = false; Tr.a = Number.isFinite(a) ? a : NaN; Tr.pull = Number.isFinite(pull) ? pull : NaN; Tr.still = 0; if (sent) for (let i = 0; i < 4; i++) Tr.sent[i] = sent[i]; else Tr.sent.fill(0); Tr.sent[4] = Number.isFinite(bank) ? bank : 0; Tr.sent[5] = Number.isFinite(dif) ? dif : 0; Tr.sent[6] = Number.isFinite(sp) ? sp : 0; Tr.sent[7] = Number.isFinite(lv) ? lv : 0; } // home, a new flight or a snapshot's way back: no solve runs, and the angles that act are sent's (the keeper's), or flat. a: the attack of those angles' flight when it is known (home's), where the next solve's search starts
   function work(Tr, Sx, pull, ms) { // in flight, each refresh: slices of the solve for ms at the most (one at the least). Returns the new angles once, when a solve ends with angles that differ
     // from those that act, else null. A solve reads the plane as it stands at its own start; a read that comes while it runs asks for the next solve
     if (Tr.job === null) { if (!Tr.want) return null; Tr.want = false; Tr.job = job(Tr, { on: Uint8Array.from(Sx.on), c: [Sx.c[0], Sx.c[1], Sx.c[2]], M: Sx.M, mrk: Sx.mrk.slice(), still: Sx.still || 0 }, pull, Tr.a); Tr.t0 = 0; Tr.pull = pull; Tr.still = Sx.still || 0; } // (pull: the pull of the solve that runs or ran last; the page asks again when the engine's pull moved from it)
@@ -243,9 +240,9 @@ FBF.trim = (function () {
     Tr.job = null; Tr.last = r.value; Tr.n++; Tr.ms = Tr.t0;
     if (!r.value.ok) return null; // no balance: the trim that acts stays
     Tr.a = r.value.a; // the next solve's search starts at this attack
-    let differ = r.value.split !== Tr.sent[6] || Math.abs(r.value.bank - Tr.sent[4]) > EPS || Math.abs(r.value.dif - Tr.sent[5]) > DEPS; for (let i = 0; i < 4; i++) if (Math.abs(r.value.d[i] - Tr.sent[i]) > EPS) differ = true;
+    let differ = r.value.split !== Tr.sent[6] || Math.abs(r.value.bank - Tr.sent[4]) > EPS || Math.abs(r.value.dif - Tr.sent[5]) > DEPS || Math.abs(r.value.level - Tr.sent[7]) > LEPS * Tr.sent[7]; for (let i = 0; i < 4; i++) if (Math.abs(r.value.d[i] - Tr.sent[i]) > EPS) differ = true;
     if (!differ) return null;
-    for (let i = 0; i < 4; i++) Tr.sent[i] = r.value.d[i]; Tr.sent[4] = r.value.bank; Tr.sent[5] = r.value.dif; Tr.sent[6] = r.value.split; // (build 205: the seventh is the wing's split; build 166: the fifth number is the bank at which the plane flies straight with these angles; build 167: the sixth is the props' differential)
+    for (let i = 0; i < 4; i++) Tr.sent[i] = r.value.d[i]; Tr.sent[4] = r.value.bank; Tr.sent[5] = r.value.dif; Tr.sent[6] = r.value.split; Tr.sent[7] = r.value.level; // (build 216: the eighth is the thrust that holds this plane level) (build 205: the seventh is the wing's split; build 166: the fifth number is the bank at which the plane flies straight with these angles; build 167: the sixth is the props' differential)
     return Tr.sent;
   }
   return { make: make, ref: ref, job: job, solve: solve, level: level, start: start, glide: glide, ask: ask, reset: reset, work: work, bend: bend, COVER: COVER, EPS: EPS, FREE: FREE, LIFT: LIFT };

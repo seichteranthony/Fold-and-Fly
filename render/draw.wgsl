@@ -20,6 +20,11 @@ struct Cam {
   gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), 0, 0, 0
   pat: vec4<f32>,  // build 199: in the valley, the ground mesh's square (x0, y0, x1, y1), where the terrain draws nothing (fsT): the mesh is the step's own ground there
   fog: vec4<f32>,  // build 199: the terrain's fog to the sky, from x m to y m from the eye
+  sun: vec4<f32>,  // build 216: the way to the sun or the moon (a unit vector), which cast the shadow and light nothing else; w 1 while the paper casts its shadow's outline
+  shu: vec4<f32>,  // where a point p of the world lies on the shadow's picture (smap): across it at dot(p, shu.xyz) + shu.w (0 to 1)
+  shv: vec4<f32>,  // and down it
+  shc: vec4<f32>,  // x: the plane's middle along the way to the sun (m): only what lies under it takes the shadow; y: the outline's half width (px); z: how strong it shows; w 0
+  orb: vec4<f32>,  // the disc in the sky at that way: x 0 none, 1 the sun, 2 the moon; y its size (the tangent of its radius); z how high over the horizon it is cut (the sine), so the haze takes it a little before the ground does; w 0
 }
 @group(0) @binding(0) var<uniform> cam: Cam;
 @group(0) @binding(1) var<storage, read> pos: array<vec4<f32>>; // 2 a joint: the place's high part, its low part (a line needs only the high part)
@@ -57,6 +62,16 @@ struct Aim { // build 208: the numbers of the camera's aim (aimC)
 @group(0) @binding(19) var<storage, read> sums: array<vec4<f32>>; // the particle engine's summaries: 9 vec4s a step, with the plane's balance point in words 1 to 3, its velocity in 4 to 6 and the step's time in 12
 @group(0) @binding(20) var<storage, read_write> anc: array<vec4<f32>>; // the anchor, 3 vec4s: its place, and the game time from the drawn moment to the newest step's end; its velocity; the plane's place at the draw before
 @group(0) @binding(21) var<storage, read_write> camw: Cam; // the camera's numbers, as the page wrote them
+@group(0) @binding(22) var smap: texture_2d<f32>; // build 216: the paper as the sun sees it (vsS): 1 where paper stops the light
+@group(0) @binding(23) var ssam: sampler;
+fn shadowLine(w: vec3<f32>) -> f32 { // build 216 (Tony, 2026-12-24, 00:54: "We need a shadow boundary vector from a high noon sun or just off so that we cast a shadow just behind us, generally, for depth feeling. Not filled just the outline for now, respecting the current wing coverage and stuff but no stick shadows. Paper."):
+  // and, 01:04: "It's gotta be  chasing light so we can see it when moving."): how strong the outline of the paper's shadow shows at the world's point w. The light is the sun's or the moon's, on their orbit (render.js's sky). The point goes along the sun's way onto the shadow's picture, and eight looks round it, a line's half width away on the screen, find an edge: some see paper, and some see none. So the line follows the ground, it is as wide everywhere on the screen, and where one paper lies over another there is no line
+  let q = vec2<f32>(dot(w, cam.shu.xyz) + cam.shu.w, dot(w, cam.shv.xyz) + cam.shv.w); let dx = dpdx(q) * cam.shc.y; let dy = dpdy(q) * cam.shc.y;
+  if (cam.sun.w < 0.5 || q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || dot(w, cam.sun.xyz) > cam.shc.x) { return 0.0; }
+  var lo = 1.0; var hi = 0.0;
+  for (var i = 0u; i < 8u; i++) { let t = 0.7853982 * f32(i); let a = textureSampleLevel(smap, ssam, q + cos(t) * dx + sin(t) * dy, 0.0).r; lo = min(lo, a); hi = max(hi, a); }
+  return smoothstep(0.3, 0.7, hi - lo) * cam.shc.z;
+}
 
 const AIM_CUT = 2.0; // m: a move of the plane that only a set makes (proc/nav.js's CUT)
 @compute @workgroup_size(1) fn aimC() { // build 208: the view follows the plane where this frame draws it. The plane's balance point blends between the two newest steps as its joints do, an anchor follows it on a critically damped spring in game time
@@ -127,16 +142,18 @@ fn stickEnds(k: u32) -> array<vec3<f32>, 4> { // stick k as the page draws it: (
 struct WOut {
   @builtin(position) p: vec4<f32>,
   @location(0) c: vec3<f32>,
+  @location(1) w: vec3<f32>,
 }
 @vertex fn vsW(@builtin(vertex_index) vi: u32, @location(0) p: vec3<f32>, @location(1) n: vec3<f32>, @location(2) c: vec3<f32>) -> WOut { // the world: a light from above and in front, and a soft fill. The ground's
   // triangles are the first cam.gnd.x vertices (build 198, render.js's worldMesh: the mesh near home, and the far field around it), and only they take the floor's shift
   var o: WOut;
-  o.p = cam.vp * vec4<f32>(p + select(vec3<f32>(0.0), cam.floor.xyz, f32(vi) < cam.gnd.x), 1.0);
+  o.w = p + select(vec3<f32>(0.0), cam.floor.xyz, f32(vi) < cam.gnd.x);
+  o.p = cam.vp * vec4<f32>(o.w, 1.0);
   o.c = c * (0.55 + 0.45 * max(0.0, dot(n, normalize(vec3<f32>(-0.3, -0.5, 0.8)))));
   return o;
 }
 @fragment fn fsW(i: WOut) -> @location(0) vec4<f32> {
-  return vec4<f32>(i.c, 1.0);
+  return vec4<f32>(mix(i.c, vec3<f32>(0.13, 0.12, 0.1), shadowLine(i.w)), 1.0);
 }
 struct TOut {
   @builtin(position) p: vec4<f32>,
@@ -151,9 +168,27 @@ struct TOut {
   return o;
 }
 @fragment fn fsT(i: TOut) -> @location(0) vec4<f32> { // nothing over the ground mesh's square (the mesh draws the step's own ground there), and a fog to the sky's color with the distance
+  let line = shadowLine(i.w);
   if (i.w.x > cam.pat.x && i.w.x < cam.pat.z && i.w.y > cam.pat.y && i.w.y < cam.pat.w) { discard; }
   let f = smoothstep(cam.fog.x, cam.fog.y, distance(i.w, cam.eye.xyz));
-  return vec4<f32>(mix(i.c, vec3<f32>(0.95, 0.9, 0.84), f), 1.0);
+  return vec4<f32>(mix(mix(i.c, vec3<f32>(0.13, 0.12, 0.1), line), vec3<f32>(0.95, 0.9, 0.84), f), 1.0);
+}
+struct OOut {
+  @builtin(position) p: vec4<f32>,
+  @location(0) q: vec2<f32>,
+  @location(1) d: vec3<f32>,
+}
+@vertex fn vsO(@builtin(vertex_index) vi: u32) -> OOut { // build 216 (Tony, 2026-12-24, 01:08: "It's just the shadow and a thing on a big orbit in the sky that is occluded by the horizon plus a little"): the sun's or the moon's square, farther off than everything else
+  var o: OOut; let k = vi % 6u; o.q = 1.15 * vec2<f32>(select(-1.0, 1.0, k == 1u || k == 2u || k == 4u), select(-1.0, 1.0, k == 2u || k == 4u || k == 5u));
+  let d = cam.sun.xyz; let a = normalize(cross(d, select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 1.0, 0.0), abs(d.z) > 0.99))); let b = cross(a, d);
+  o.d = d + cam.orb.y * (o.q.x * a + o.q.y * b); o.p = cam.vp * vec4<f32>(cam.eye.xyz + 100.0 * o.d, 1.0); o.p.z = 0.999999 * o.p.w;
+  if (cam.orb.x < 0.5) { o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); }
+  return o;
+}
+@fragment fn fsO(i: OOut) -> @location(0) vec4<f32> { // a disc, or the crescent that a second disc leaves of it, in one flat color: a stand-in until the brush draws them
+  let r = length(i.q); let e = max(fwidth(r), 1e-4); let m = length(i.q - vec2<f32>(0.42, 0.18)); let n = max(fwidth(m), 1e-4); let up = normalize(i.d).z - cam.orb.z; let u = max(fwidth(up), 1e-6);
+  let moon = cam.orb.x > 1.5; let full = (1.0 - smoothstep(1.0 - e, 1.0 + e, r)) * smoothstep(-u, u, up);
+  return vec4<f32>(select(vec3<f32>(0.93, 0.5, 0.22), vec3<f32>(0.42, 0.47, 0.58), moon), full * select(1.0, smoothstep(0.86 - n, 0.86 + n, m), moon));
 }
 struct LOut {
   @builtin(position) p: vec4<f32>,
@@ -197,6 +232,33 @@ struct COut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> }
   return o;
 }
 @fragment fn fsC(i: COut) -> @location(0) vec4<f32> { return i.c; }
+
+struct HOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: u32 }
+@vertex fn vsH(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) x: vec4<f32>, @location(3) y: vec4<f32>) -> HOut { // build 216 (Tony, 2026-12-24, 01:15: "All kinds of wheels are drawn out of order and pop through."; builds 165 to 215 laid them
+  // over the picture as elements of the page): the wheels of the legs and the hamster's wheels as short cylinders in the world, so the paper and the sticks hide them. An instance a wheel (proc/main.js's wheelsDraw). a: its joint, or -1; its kind (0 a leg's wheel, 1 a hamster's, 2 the pale one of a leg that is
+  // not there yet); its radius and half its width (m). b: its middle from the joint in the design's frame, or in the world with no joint, and how far its face is turned (rad). x and y: with no joint, the plane's ways to its right and ahead. 156 vertices: two faces of two triangles, and a rim of 24 pieces
+  var o: HOut; let kind = u32(a.y); var c = b.xyz; var ax = x.xyz; var ay = y.xyz;
+  if (a.x >= 0.0) { let j = u32(a.x); let q = trn[2u * j]; c = mix(old[3u * j].xyz, pos[2u * j].xyz, cam.a.x) + legUp(j) + qrot(q, b.xyz); ax = qrot(q, vec3<f32>(1.0, 0.0, 0.0)); ay = qrot(q, vec3<f32>(0.0, 1.0, 0.0)); }
+  let ham = kind == 1u; let axle = a.w * select(ax, ay, ham); let u = a.z * select(ay, ax, ham); let v = a.z * cross(ax, ay); // a leg's wheel turns about the span, and a hamster's about the hull
+  let k = vi % 6u; let one = k == 1u || k == 2u || k == 4u; let two = k == 2u || k == 4u || k == 5u;
+  if (vi < 12u) {
+    let q = vec2<f32>(select(-1.0, 1.0, one), select(-1.0, 1.0, two)); c += select(-1.0, 1.0, vi >= 6u) * axle + q.x * u + q.y * v;
+    o.q = vec2<f32>(cos(b.w) * q.x + sin(b.w) * q.y, cos(b.w) * q.y - sin(b.w) * q.x); o.k = kind;
+  } else { let t = 0.2617994 * f32((vi - 12u) / 6u + select(0u, 1u, one)); c += select(-1.0, 1.0, two) * axle + cos(t) * u + sin(t) * v; o.q = vec2<f32>(0.0); o.k = kind + 4u; }
+  o.p = cam.vp * vec4<f32>(c, 1.0); return o;
+}
+@fragment fn fsH(i: HOut) -> @location(0) vec4<f32> { // a leg's wheel is ink with a light hub. A hamster's is an open wheel in greys: a rim, eight spokes and a hub
+  let r = length(i.q); let e = fwidth(r); let kind = i.k & 3u; let band = i.k >= 4u; let f = abs(fract(atan2(i.q.y, i.q.x) / 0.7853982) - 0.5) * 0.7853982 * r; // f: the way across to the next spoke, as a share of the radius
+  if (!band && r > 1.0) { discard; }
+  if (kind == 1u) {
+    if (band) { return vec4<f32>(0.35, 0.35, 0.34, 1.0); }
+    if (r > 0.82) { return vec4<f32>(0.424, 0.424, 0.408, 1.0); }
+    if (r < 0.14) { return vec4<f32>(0.824, 0.824, 0.8, 1.0); }
+    if (r > 0.19 && f > max(0.03, 0.6 * e)) { discard; }
+    return vec4<f32>(0.541, 0.541, 0.522, 1.0);
+  }
+  return vec4<f32>(select(vec3<f32>(0.957, 0.945, 0.918), vec3<f32>(0.114, 0.106, 0.094), band || r > 0.2), select(1.0, 0.4, kind == 2u));
+}
 
 @fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
   return i.c;
@@ -287,6 +349,12 @@ fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: t
 @fragment fn fsP(i: POut) -> @location(0) vec4<f32> {
   return vec4<f32>(i.c, 1.0);
 }
+@vertex fn vsS(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { // build 216: the paper as the sun sees it: each square that shows, as the page draws it (its holes, its flaps, its loose squares in the air), from straight along the sun's way. No stick
+  let P = paperOf(vi / 6u); if (P.on < 0.5 || P.K == 10u) { return vec4<f32>(2.0, 2.0, 2.0, 1.0); } // (10: it lies on the ground)
+  let p = pget(P, (pcorner(vi % 6u, false) + prot(P.K)) & 3u);
+  return vec4<f32>(2.0 * (dot(p, cam.shu.xyz) + cam.shu.w) - 1.0, 1.0 - 2.0 * (dot(p, cam.shv.xyz) + cam.shv.w), 0.5, 1.0);
+}
+@fragment fn fsS() -> @location(0) vec4<f32> { return vec4<f32>(1.0); }
 @compute @workgroup_size(64) fn paperC(@builtin(global_invocation_id) gi: vec3<u32>) { // the accept test: each square's corners, whether its paper shows, its kind and its first triangle's outside, as the vertex shader has them
   let s = gi.x;
   if (5u * s + 4u >= arrayLength(&pout)) { return; }

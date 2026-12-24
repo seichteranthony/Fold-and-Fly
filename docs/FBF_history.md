@@ -2354,3 +2354,68 @@ Two more messages while the build was made:
 - **A tap on the small viewport changes its zoom** (build 94's): a long press does (22:49).
 - **One lever and one charge for every prop** (builds 164 to 214).
 - **The order after build 214**: the repair in place was build 215. It is build 216 now, and promote and demote is build 217.
+
+### Build 216: the throttle's target, the blades, the shadow and the wheels (2026-12-24)
+
+Tony's phone run of build 215 (00:37): PASS in 495 s. The pace held 60 fps with 13.95 ms of GPU time a frame and 48.9% of real time (the one warning), the GPU stood within 0.158 um of the CPU step, the valley, the super wind, the start and the crane were right.
+
+With it he wrote:
+
+"Those gpu tests take you a hundred years. They take me 2 minutes. You're meant to have me return what you need for those tests instead of taking 3 hours. I'm on the clock dude, quit goldbricking.
+
+Add thrust values so I can understand the throttling and rubber runout. The big throttle is meant to hit a target. The individual throttles are explicit 100-0% thrust, tap off. Also did we add prop blades in yet? Each engine gets a blade count with its charge. More blades burns charge slower for the same thrust and makes more peak thrust. One prop is passively charged by the hamster at a time, there was good hamster charging logic in build 94.
+
+Rearrange the pill and move that suff bottom right or top left might be good too. If top left, don't move that pill.
+
+The throttles cram in that space above the buttons.
+
+Show panels and home can go in options, panels don't block options anymore."
+
+And while the build was made:
+
+- 00:45: "Oh the charge out of 100 can be represented by the sweep of the match head outline. Like it's only a quarter circle at empty, maybe some gentle color fade green to yellow orange to red. Anything in orange (under half) will be hamster queued."
+- 00:54: "We need a shadow boundary vector from a high noon sun or just off so that we cast a shadow just behind us, generally, for depth feeling. Not filled just the outline for now, respecting the current wing coverage and stuff but no stick shadows. Paper."
+- 01:04: "I'm wrong on the angle. It's gotta be  chasing light so we can see it when moving. That counters the anestheticof flying into sunset. We will compromise, and we're gonna add day/night  just do it quick and fake 10 on 2 off and a sun and moon fly across the sky over those spans. They can be fuckin emoji tracking in view if it's easier than a circle and crecwnt for now."
+- 01:08: "It's just the shadow and a thing on a big orbit in the sky that is occluded by the horizon plus a little"
+- 01:09: "No shading this game has a visual spec that is not yet implemented. It's a brush drawn art piece each frame."
+- 01:15: "Also while you're in the rendering, the wheels
+ All kinds of wheels are drawn out of order and pop through."
+
+**What the build holds** (spec 9.2, 9.3, 9.4, 9.6, 5.1, 5.6, 4.5)
+
+- **The big throttle sets a target** for the thrust of all engines together: its center holds level flight, its top gives everything. The engines share the target, so they open together as the bands weaken. An engine's own throttle is its thrust from 0 to 100%, and a tap turns its prop off.
+- **The auto trim holds one attack** in place of the level path, so more thrust climbs and less sinks (his call of 2026-12-22, 21:04). It also names the thrust that holds the plane level.
+- **The blades**: 4 to 16 on each engine. They burn less for the same thrust and make more at the peak. Blade pickups hold 2 to 16, one in each 50 m.
+- **The manager and the hamster's queue** of build 94: one engine at a time waits at standby and gets wound, while the others hold the target.
+- **The screen**: thrust, time, charge ring and blades at each throttle, the counters at the top left, Home and Hide panels in the options.
+- **The shadow's outline, the sun and the moon** (10 minutes and 2 minutes).
+- **The wheels** drawn in the world by the renderer, in place of the page's elements over the picture.
+
+**The first readings that changed**
+
+- The shadow of the first try fell behind the plane, 18 degrees off the zenith (his 00:54). At 01:04 he turned it: the light chases the plane now.
+- With an orbit that stood still in the world, the shadow left the portrait screen in every bend of the valley, since the screen shows 13 degrees to either side. So the orbit turns after the view.
+- At an even pace of the sun, the plane or the picture's edge hid the shadow for most of the day. So the sun stands 32 to 50 degrees up behind the plane for half of the day.
+- While the player turned the plane by one throttle, the target's learning opened the other engine and stopped the turn. So it waits for the turn's end.
+- The target learned from the bare climb at first. That gave thrust at the low and fast end of each slow swing of the nose, so the swing did not die out: in the growth from one engine to two the nose went 28 degrees up and 25 down, again and again. Now it learns from the height with the speed in it, and the swing dies out in some 5 s.
+
+**The numbers from the lab** (the CPU step)
+
+- Level flight takes 136 mN (the start plane), 322 mN (two engines) and 464 mN (five). At twice that they climb at 12 to 18 degrees, and with none they sink at 12 to 17.
+- The growth from one engine to two with the cabin in a speed build (10 s) at the throttle's center: the wings within 10 degrees of level, 49 degrees off its way at the most, the nose between 25 degrees up and 12 down, a loss of 1.4 m of height, nothing broken, and level again 2 s after the last part.
+- Two engines at the center hold the height within 5 cm for 12 s, from 100 to 91% charge.
+- The manager with 52 and 85% charge: at 50% the left engine goes to standby, the right one takes the target at 0.92 to 0.97, the plane banks 7 to 8.5 degrees, holds its heading within 4 degrees and its height within 10 cm, and the hamster winds 50 to 63% in 10 s. With three engines the middle one goes, and the plane holds its heading within 0.1 degrees.
+- A take-off with two engines at full throttle: off the floor 2.4 s after the throttle, then a climb of 0.8 m/s.
+
+**Checks here** (his new rule: no long GPU test)
+
+- Unit tests: 185 of 185, 286 s (new: the target, its learning, the manager, the blades, the hamster's queue, the trim's one attack, the four kinds of pickups, the sun and the moon).
+- The parse check, the page's start with no error, the auto trim's line of the accept test on the page (right), and pictures of the screen and of the sky.
+
+**Calls that later calls replaced**
+
+- **A shadow just behind the plane from a sun near noon** (00:54): the light chases the plane (01:04).
+- **The big throttle at the mean of the engines** (build 215): it is a target.
+- **The trim that turns more pull into more speed** (builds 163 to 215).
+- **Restart in the options** (2026-12-23, 21:30): Home did the same, so one button is left.
+- **The order after build 215**: the repair in place was build 216. It is build 217 now, and promote and demote is build 218.

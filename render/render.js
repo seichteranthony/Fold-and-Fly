@@ -25,11 +25,15 @@ FBF.render = (function () {
     // then the far field). Build 199: the mesh's own R.gp vertices (its triangles and its skirt) come first of them; in the valley only they draw, with the valley's terrain (R.terr) round them
     const Lv = groundLines(E.W); R.reach = (E.W && field(E.W).lines) || 1; R.ln = Lv.length / 6; R.lbuf = dev.createBuffer({ size: Math.max(24, Lv.byteLength), usage: U.VERTEX | U.COPY_DST }); if (Lv.length) dev.queue.writeBuffer(R.lbuf, 0, Lv); // the ground's meter lines: 6 floats a vertex, its own end and its line's other end
     R.wbuf = dev.createBuffer({ size: Math.max(36, Wv.byteLength), usage: U.VERTEX | U.COPY_DST }); if (Wv.length) dev.queue.writeBuffer(R.wbuf, 0, Wv);
-    R.wbgl = base ? base.wbgl : dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }] }); R.wbg = dev.createBindGroup({ layout: R.wbgl, entries: [{ binding: 0, resource: { buffer: R.cam } }] }); // both stages: the lines' fragments read the eye
+    if (base) { R.sview = base.sview; R.ssam = base.ssam; } else { // build 216: the shadow's picture: 4 samples a pixel, resolved into one, so its edges are smooth
+      const tex = (n, u) => dev.createTexture({ size: [SHADE.size, SHADE.size], format: 'r8unorm', sampleCount: n, usage: u }); R.stex = tex(1, GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING); R.sms = tex(4, GPUTextureUsage.RENDER_ATTACHMENT); R.sview = R.stex.createView(); R.ssam = dev.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+      R.sdesc = { colorAttachments: [{ view: R.sms.createView(), resolveTarget: R.sview, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'discard' }] }; }
+    R.shade = { on: false, sky: false, at: [0, 0, 0], reach: 1, light: sky(SKY0, Math.PI / 2, [0, 0, 1, 1]), az: NaN };
+    R.wbgl = base ? base.wbgl : dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } }, { binding: 22, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } }, { binding: 23, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } }] }); R.wbg = dev.createBindGroup({ layout: R.wbgl, entries: [{ binding: 0, resource: { buffer: R.cam } }, { binding: 22, resource: R.sview }, { binding: 23, resource: R.ssam }] }); // both stages: the lines' fragments read the eye
     R.nq = E.St && E.St.nQ && E.St.side && E.buf.pap ? E.St.nQ : 0; // the paper (build 147): a structure with no squares draws none
     if (base) { // build 179: the base's shaders, layouts and pipelines; this view's own paper sides and bind group
       if (!base.pbgl) R.nq = 0; // a base with no paper has no paper's pipelines
-      for (const k of ['mod', 'pipePromise', 'wpipePromise', 'tpipePromise', 'lpipePromise', 'gpipePromise', 'cpipePromise', 'pbgl', 'ppipePromise', 'ppipeInPromise']) R[k] = base[k];
+      for (const k of ['mod', 'pipePromise', 'wpipePromise', 'tpipePromise', 'lpipePromise', 'gpipePromise', 'cpipePromise', 'opipePromise', 'hpipePromise', 'pbgl', 'ppipePromise', 'ppipeInPromise']) R[k] = base[k];
       if (R.nq) { R.psd = dev.createBuffer({ size: R.nq * 4, usage: U.STORAGE | U.COPY_DST }); dev.queue.writeBuffer(R.psd, 0, sides(E.St)); R.pbg = dev.createBindGroup({ layout: R.pbgl, entries: [[0, R.cam], [1, E.buf.pos], [2, E.buf.old], [6, E.buf.mrk], [8, E.buf.sqr], [9, E.buf.pap], [10, R.psd], [12, E.buf.rst]].map((e) => ({ binding: e[0], resource: { buffer: e[1] } })) }); }
       R.color = { view: null, clearValue: base.color.clearValue, loadOp: 'clear', storeOp: 'store' }; R.depthAtt = { view: null, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' }; R.desc = { colorAttachments: [R.color], depthStencilAttachment: R.depthAtt, timestampWrites: undefined };
       return R;
@@ -39,6 +43,8 @@ FBF.render = (function () {
     R.wpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.wbgl] }), vertex: { module: R.mod, entryPoint: 'vsW', buffers: [{ arrayStride: 36, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x3' }] }] }, fragment: { module: R.mod, entryPoint: 'fsW', targets: [{ format: gpu.fmt }] }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' } });
     R.tpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.wbgl] }), vertex: { module: R.mod, entryPoint: 'vsT', buffers: [{ arrayStride: 36, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x3' }] }] }, fragment: { module: R.mod, entryPoint: 'fsT', targets: [{ format: gpu.fmt }] }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' } }); // build 199: the valley's terrain
     R.lpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.wbgl] }), vertex: { module: R.mod, entryPoint: 'vsL', buffers: [{ arrayStride: 24, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }] }] }, fragment: { module: R.mod, entryPoint: 'fsL', targets: [{ format: gpu.fmt, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { topology: 'line-list' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'always' } }); // drawn right after the ground and before every other thing, so whatever stands on the ground covers them
+    R.hpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.bgl] }), vertex: { module: R.mod, entryPoint: 'vsH', buffers: [{ arrayStride: 64, stepMode: 'instance', attributes: [0, 1, 2, 3].map((i) => ({ shaderLocation: i, offset: 16 * i, format: 'float32x4' })) }] }, fragment: { module: R.mod, entryPoint: 'fsH', targets: [{ format: gpu.fmt, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' } }); // build 216: the wheels, on the sticks' bind group
+    R.opipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.wbgl] }), vertex: { module: R.mod, entryPoint: 'vsO' }, fragment: { module: R.mod, entryPoint: 'fsO', targets: [{ format: gpu.fmt, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { topology: 'triangle-list' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' } }); // build 216: the sun and the moon, behind the world
     R.gpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.wbgl] }), vertex: { module: R.mod, entryPoint: 'vsG', buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }] }, fragment: { module: R.mod, entryPoint: 'fsG', targets: [{ format: gpu.fmt, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { topology: 'line-list' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' } }); // build 213: the ghosts of the missing legs, after everything that is there
     R.cpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.bgl] }), vertex: { module: R.mod, entryPoint: 'vsC', buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }] }, fragment: { module: R.mod, entryPoint: 'fsC', targets: [{ format: gpu.fmt, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { topology: 'line-list' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' } }); // build 214: the spider's crane and its web string, on the sticks' bind group (a strand's end stands on its joint)
     if (R.nq) {
@@ -63,6 +69,7 @@ FBF.render = (function () {
       R.vpbg = group(R.vpbgl, [[13, R.vu], [15, R.vout], [16, R.visj], [17, E.buf.pcs]]); // visP: that history, the particle engine's pieces, and the answer's second half
       const vp = (name, layout) => dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [layout] }), compute: { module: R.mod, entryPoint: name } });
       R.vsPromise = vp('visS', R.vbgl); R.vrPromise = vp('visR', R.vrbgl); R.vjPromise = vp('visJ', R.vjbgl); R.vpPromise = vp('visP', R.vpbgl);
+      R.spipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.pbgl] }), vertex: { module: R.mod, entryPoint: 'vsS' }, fragment: { module: R.mod, entryPoint: 'fsS', targets: [{ format: 'r8unorm' }] }, primitive: { topology: 'triangle-list', cullMode: 'none' }, multisample: { count: 4 } }); // build 216: the paper as the sun sees it
       R.ppipePromise = pp('back', -1); R.ppipeInPromise = pp('front', 1); // the paper's outside (its front faces) with a depth bias toward the eye, its inside with one away from it. A line a pixel wide takes its depth on the stick, up to half a pixel
       // from the pixel's middle, where the paper takes its own. On paper seen at a low angle that is millimeters of depth, so the bias follows the paper's slope (2 pixels of it, and never more than 1e-4 of the depth's range)
     }
@@ -77,8 +84,20 @@ FBF.render = (function () {
     R.desc = { colorAttachments: [R.color], depthStencilAttachment: R.depthAtt, timestampWrites: undefined };
     return R;
   }
-  async function ready(R) { R.pipe = await R.pipePromise; R.wpipe = await R.wpipePromise; R.tpipe = await R.tpipePromise; R.lpipe = await R.lpipePromise; R.gpipe = await R.gpipePromise; R.cpipe = await R.cpipePromise; if (!R.base) R.aimPipe = await R.aimPromise; if (R.nq) { R.ppipe = await R.ppipePromise; R.ppipeIn = await R.ppipeInPromise; if (!R.base) { R.vsPipe = await R.vsPromise; R.vrPipe = await R.vrPromise; R.vjPipe = await R.vjPromise; R.vpPipe = await R.vpPromise; } } return R; }
-  const CAMF = 52; // the camera's uniform in floats (render/draw.wgsl's Cam: 208 bytes; build 198 adds gnd, build 199 pat and fog)
+  async function ready(R) { R.pipe = await R.pipePromise; R.wpipe = await R.wpipePromise; R.tpipe = await R.tpipePromise; R.lpipe = await R.lpipePromise; R.gpipe = await R.gpipePromise; R.cpipe = await R.cpipePromise; R.opipe = await R.opipePromise; R.hpipe = await R.hpipePromise; if (!R.base) R.aimPipe = await R.aimPromise; if (R.nq) { if (!R.base) R.spipe = await R.spipePromise; R.ppipe = await R.ppipePromise; R.ppipeIn = await R.ppipeInPromise; if (!R.base) { R.vsPipe = await R.vsPromise; R.vrPipe = await R.vrPromise; R.vjPipe = await R.vjPromise; R.vpPipe = await R.vpPromise; } } return R; }
+  const CAMF = 72; // the camera's uniform in floats (render/draw.wgsl's Cam: 288 bytes; build 198 adds gnd, build 199 pat and fog, build 216 the sun, the shadow's picture and the disc in the sky)
+  const SHADE = { size: 1024, line: 1 / 420, dark: 0.7, moon: 0.5, more: 1.12, low: [4, 12] }; // build 216, Claude's numbers: the shadow picture's side (px), the outline's half width as a share of the screen's short side, how strong it shows, the moon's share of that, how far the picture reaches past the plane's own reach, and the sun's heights (degrees) between which the outline comes and goes
+  const SKY = { day: 600, night: 120, tilt: 8, size: 2.4, cut: 0.6, start: 0.2, turn: [1.5, 15], pace: [[0, -4], [0.15, 32], [0.65, 50], [0.85, 160], [1, 184]] }; // build 216 (Tony, 2026-12-24, 01:04: "It's gotta be  chasing light so we can see it when moving. That counters the anestheticof flying into sunset. We will compromise, and we're gonna add day/night  just do it quick and fake 10 on 2 off and a sun and moon fly across the sky over those spans."):
+  // 10 minutes of sun and 2 of moon, in real time. Claude's numbers, in degrees: the orbit leans this far off the zenith to the left, so the shadow lies a little to the right, beside the throttles; the disc's radius; how high over the horizon it is cut; and the pace: how far along the orbit the disc stands at a share of its span. It begins and ends 4 degrees under the horizon. For half of the
+  // span it stands 32 to 50 degrees up behind the plane: there the following camera sees the shadow under the tail. Lower, the plane itself hides it, and higher, it lies under the picture's lower edge. start: the share of the day at which the page opens. turn: a portrait screen shows 13 degrees to either side of its middle, so a light with a fixed way would lose the shadow
+  // in every bend of the valley. The whole orbit turns after the view: within 1.5 s while the disc stands behind it, and within 15 s while it is ahead, where the player sees it
+  function sky(t, az, o) { // where the sun or the moon stands at the time t (s), on an orbit that sets toward az (rad, from x to y): o[0..2] the way to it, o[3] 1 the sun, 2 the moon. Both rise behind the plane, so their light chases it and its shadow lies ahead, and both set ahead of it
+    const T = SKY.day + SKY.night, A = SKY.pace, D = Math.PI / 180; let q = t % T; if (q < 0) q += T; const moon = q >= SKY.day, f = moon ? (q - SKY.day) / SKY.night : q / SKY.day; let i = 0; while (i < A.length - 2 && f > A[i + 1][0]) i++;
+    const a = (A[i][1] + (A[i + 1][1] - A[i][1]) * (f - A[i][0]) / (A[i + 1][0] - A[i][0])) * D, go = -Math.cos(a), side = Math.sin(a) * Math.sin(SKY.tilt * D); o[0] = go * Math.cos(az) - side * Math.sin(az); o[1] = go * Math.sin(az) + side * Math.cos(az); o[2] = Math.sin(a) * Math.cos(SKY.tilt * D); o[3] = moon ? 2 : 1; return o;
+  }
+  function turned(az, view, ahead, dt) { let d = (view - az) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return az + d * (1 - Math.exp(-dt / SKY.turn[ahead ? 1 : 0])); } // the orbit's way after dt s of the view's
+  const SKY0 = SKY.day * SKY.start; // the sky's time when the page opens
+  const SU = [1, 0, 0], SV = [0, 1, 0]; // two ways square to the light's and to each other: across the shadow's picture and down it
   function worldMesh(W) { // the ground (its mesh, then the field around it) and each capsule as a tube of 16 sides with a cap of 16 fans at each end. Its gn: the ground's vertices at its start
     const v = [];
     if (!W) return new Float32Array(0);
@@ -175,8 +194,14 @@ FBF.render = (function () {
     c[40] = R.gn; // build 198: the ground's vertices at the world's start (draw.wgsl's vsW shifts them alone)
     const M = W && W.mesh; // build 199: in the valley, the mesh's square, where the terrain draws nothing (draw.wgsl's fsT), and the terrain's fog; elsewhere a square that holds nothing
     if (R.valley && M) { c[44] = M.x0; c[45] = M.y0; c[46] = M.x0 + M.N * M.dg; c[47] = M.y0 + M.N * M.dg; } else { c[44] = 1; c[45] = 1; c[46] = -1; c[47] = -1; } c[48] = TT.fog[0]; c[49] = TT.fog[1];
+    { const S = R.shade, L = S.light, k = 0.5 / (SHADE.more * S.reach), h = Math.asin(Math.max(-1, Math.min(1, L[2]))) * 180 / Math.PI, w = Math.max(0, Math.min(1, (h - SHADE.low[0]) / (SHADE.low[1] - SHADE.low[0]))), on = S.on && !!R.spipe && R.nq > 0 && w > 0; // build 216: the light, and the shadow's picture round the plane
+      const n = Math.hypot(L[0], L[1]) || 1; SU[0] = -L[1] / n; SU[1] = L[0] / n; SU[2] = 0; SV[0] = L[1] * SU[2] - L[2] * SU[1]; SV[1] = L[2] * SU[0] - L[0] * SU[2]; SV[2] = L[0] * SU[1] - L[1] * SU[0]; // (the light never comes from the zenith)
+      const du = SU[0] * S.at[0] + SU[1] * S.at[1] + SU[2] * S.at[2], dv = SV[0] * S.at[0] + SV[1] * S.at[1] + SV[2] * S.at[2];
+      for (let i = 0; i < 3; i++) { c[52 + i] = L[i]; c[56 + i] = k * SU[i]; c[60 + i] = k * SV[i]; } c[55] = on ? 1 : 0; c[59] = 0.5 - k * du; c[63] = 0.5 - k * dv; c[64] = L[0] * S.at[0] + L[1] * S.at[1] + L[2] * S.at[2]; c[65] = Math.max(1, SHADE.line * Math.min(R.w, R.h)); c[66] = SHADE.dark * w * w * (3 - 2 * w) * (L[3] > 1 ? SHADE.moon : 1); c[67] = 0;
+      c[68] = R.valley && S.sky ? L[3] : 0; c[69] = Math.tan(SKY.size * Math.PI / 180); c[70] = Math.sin(SKY.cut * Math.PI / 180); c[71] = 0; }
     R.dev.queue.writeBuffer(R.cam, 0, c);
     if (aim && aim.on) aimAt(R, enc, aim, fn[FBF.FN.step]);
+    if (c[55] > 0) { const sp = enc.beginRenderPass(R.sdesc); sp.setPipeline(R.spipe); sp.setBindGroup(0, R.pbg); sp.draw(R.nq * 6); sp.end(); }
     R.tex = R.ctx.getCurrentTexture(); R.color.view = R.tex.createView();
     R.desc.timestampWrites = ts;
     paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg);
@@ -187,16 +212,23 @@ FBF.render = (function () {
       if (R.ln > 0 && !R.valley) { pass.setPipeline(R.lpipe); pass.setVertexBuffer(0, R.lbuf); pass.draw(R.ln); pass.setPipeline(R.wpipe); pass.setVertexBuffer(0, R.wbuf); }
       if (R.wn > R.gn) pass.draw(R.wn - R.gn, 1, R.gn);
       const T = R.terr; if (R.valley && T && T.ready) { pass.setPipeline(R.tpipe); pass.setVertexBuffer(0, T.buf); for (let i = 0; i < T.slots; i++) if (T.key[i] !== null) pass.draw(T.vt, 1, i * T.vt); }
+      if (R.valley && R.shade.sky) { pass.setPipeline(R.opipe); pass.setBindGroup(0, wbg); pass.draw(6); } // build 216: the sun or the moon
     }
     if (R.paper && R.nq) { pass.setPipeline(R.ppipe); pass.setBindGroup(0, pbg); pass.draw(R.nq * 6); pass.setPipeline(R.ppipeIn); pass.draw(R.nq * 6); } // the paper squares, two triangles each, their outsides and then their insides: they hide the sticks behind them
     pass.setPipeline(R.pipe); pass.setBindGroup(0, bg); pass.draw(R.E.nS * 4); // each stick as two half lines
+    if (R.whn > 0) { pass.setPipeline(R.hpipe); pass.setVertexBuffer(0, R.whbuf); pass.draw(156, R.whn); } // build 216: the wheels
     if (R.hn > 0) { pass.setPipeline(R.gpipe); pass.setBindGroup(0, wbg); pass.setVertexBuffer(0, R.hbuf); pass.draw(R.hn, 3); }
     if (R.cn > 0) { pass.setPipeline(R.cpipe); pass.setBindGroup(0, bg); pass.setVertexBuffer(0, R.cbuf); pass.draw(R.cn, 3); }
     pass.end();
   }
+  function shade(R, on, at, reach, t, eye, dt) { const S = R.shade, az = Math.atan2(eye[4] - eye[1], eye[3] - eye[0]); S.on = on; S.sky = true; S.az = isFinite(S.az) ? turned(S.az, az, S.light[0] * Math.cos(S.az) + S.light[1] * Math.sin(S.az) > 0, dt) : az; sky(t, S.az, S.light); if (!on) return; for (let i = 0; i < 3; i++) S.at[i] = at[i]; S.reach = reach; } // build 216: the light and the outline of the paper's shadow for the draws from now on: round the plane's middle at (m), as far as its reach (m). t: the sky's time (s); eye: the view's eye and what it looks at (proc/nav.js's eye); dt: the real time since the draw before (s)
   function ghosts(R, f32, n) { // build 213: the missing legs' lines for the draws from now on: n points (x, y, z in the world, and how strong the line shows there), two a line; 0: none
     R.hn = n; if (!(n > 0)) return; if (!R.hbuf || R.hbuf.size < f32.byteLength) { if (R.hbuf) R.hbuf.destroy(); R.hbuf = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
     R.dev.queue.writeBuffer(R.hbuf, 0, f32, 0, n * 4);
+  }
+  function wheels(R, f32, n) { // build 216: the wheels for the draws from now on: n of 16 floats (draw.wgsl's vsH); 0: none
+    R.whn = n; if (!(n > 0)) return; if (!R.whbuf || R.whbuf.size < f32.byteLength) { if (R.whbuf) R.whbuf.destroy(); R.whbuf = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
+    R.dev.queue.writeBuffer(R.whbuf, 0, f32, 0, n * 16);
   }
   function crane(R, f32, n) { // build 214: the crane's lines for the draws from now on: n points of 4 floats (draw.wgsl's vsC), two a line; 0: none
     R.cn = n; if (!(n > 0)) return; if (!R.cbuf || R.cbuf.size < f32.byteLength) { if (R.cbuf) R.cbuf.destroy(); R.cbuf = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
@@ -207,7 +239,7 @@ FBF.render = (function () {
     const P = { cam: cam, c: new Float32Array(CAMF), w: 0, h: 0, tex: null, dtex: null, src: { texture: null }, dst: { texture: null, origin: { x: 0, y: 0 } }, size: [0, 0], color: { view: null, clearValue: R.color.clearValue, loadOp: 'clear', storeOp: 'store' }, depthAtt: { view: null, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } };
     P.desc = { colorAttachments: [P.color], depthStencilAttachment: P.depthAtt, timestampWrites: undefined };
     P.bg = dev.createBindGroup({ layout: R.bgl, entries: [[0, cam], [1, E.buf.pos], [2, E.buf.old], [3, E.buf.lnk], [4, E.buf.lne], [5, E.buf.trn], [6, E.buf.mrk], [8, E.buf.sqr]].map(at) });
-    P.wbg = dev.createBindGroup({ layout: R.wbgl, entries: [at([0, cam])] });
+    P.wbg = dev.createBindGroup({ layout: R.wbgl, entries: [at([0, cam]), { binding: 22, resource: R.sview }, { binding: 23, resource: R.ssam }] });
     if (R.nq) P.pbg = dev.createBindGroup({ layout: R.pbgl, entries: [[0, cam], [1, E.buf.pos], [2, E.buf.old], [6, E.buf.mrk], [8, E.buf.sqr], [9, E.buf.pap], [10, R.psd], [12, E.buf.rst]].map(at) });
     return P;
   }
@@ -220,7 +252,7 @@ FBF.render = (function () {
       P.color.view = P.tex.createView(); P.depthAtt.view = P.dtex.createView(); P.w = w; P.h = h; P.src.texture = P.tex; P.size[0] = w; P.size[1] = h;
     }
     const c = P.c; c.set(R.camData); for (let i = 0; i < 16; i++) c[i] = vp[i]; // the main view's numbers, with this view's own
-    c[32] = eye[0]; c[33] = eye[1]; c[34] = eye[2]; c[35] = 0.5 * h / Math.tan(0.5 * eye[6]);
+    c[32] = eye[0]; c[33] = eye[1]; c[34] = eye[2]; c[35] = 0.5 * h / Math.tan(0.5 * eye[6]); c[65] = Math.max(0.7, 0.5 * c[65]); // (build 216: a thinner outline)
     dev.queue.writeBuffer(P.cam, 0, c);
     P.desc.timestampWrites = ts;
     paint(R, enc.beginRenderPass(P.desc), P.bg, P.wbg, P.pbg);
@@ -274,6 +306,6 @@ FBF.render = (function () {
     if (!R.nq || R.base) return;
     R.dev.queue.writeBuffer(R.vis, 0, R.zero, 0, 2 * R.nq); R.dev.queue.writeBuffer(R.visj, 0, R.zero, 0, Math.ceil(R.E.n / 4) * 4);
   }
-  function destroy(R) { if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
-  return { create: create, ready: ready, resize: resize, draw: draw, ghosts: ghosts, crane: crane, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
+  function destroy(R) { if (R.whbuf) { R.whbuf.destroy(); R.whbuf = null; R.whn = 0; } if (R.stex) { R.stex.destroy(); R.sms.destroy(); R.stex = null; } if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
+  return { create: create, ready: ready, resize: resize, draw: draw, shade: shade, SHADE: SHADE, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, crane: crane, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();
