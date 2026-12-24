@@ -13,9 +13,9 @@ FBF.float = (function () {
   const WAIT = 3, LOOK = 0.25; // s: how long new sticks that do not fit yet keep the float on after her last work, and how often it looks at the stance again
   function make(St) { // tried: it set the plane down at this rest, so a plane that then stands askew stays so until it moves. busy: the newest step at which she had work
     const legs = []; for (let k = 0; k < St.nS; k++) if (St.gearKind[St.lnk[k * 4]] || St.gearKind[St.lnk[k * 4 + 1]]) legs.push(k); // the wires of the legs, each with a wheel or a pin at one end
-    return { St: St, legs: Int32Array.from(legs), tried: false, busy: -Infinity, looked: -Infinity, goal: new Float64Array(6), sent: new Float64Array(6), g: new Float64Array(6), miss: 0, side: false }; // side: at rest the plane lies on its side or on its back, so the float waits
+    return { St: St, legs: Int32Array.from(legs), tried: false, busy: -Infinity, looked: -Infinity, goal: new Float64Array(6), sent: new Float64Array(6), g: new Float64Array(6), miss: 0, up: false }; // up (build 214): it carries the plane, and the plane stood at its goal: she may build
   }
-  function reset(Fl) { Fl.side = false; Fl.tried = false; Fl.busy = -Infinity; Fl.looked = -Infinity; Fl.miss = 0; }
+  function reset(Fl) { Fl.up = false; Fl.tried = false; Fl.busy = -Infinity; Fl.looked = -Infinity; Fl.miss = 0; }
   const rot = (h, p, r, x, y, z, o) => { // a design vector turned by the roll about the nose, the pitch about the span and the heading about the world's up, in this order, into o
     const ch = Math.cos(h), sh = Math.sin(h), cp = Math.cos(p), sp = Math.sin(p), cr = Math.cos(r), sr = Math.sin(r), x1 = x * cr + z * sr, z1 = -x * sr + z * cr, y2 = y * cp - z1 * sp;
     o[2] = y * sp + z1 * cp; o[0] = x1 * ch - y2 * sh; o[1] = x1 * sh + y2 * ch; return o;
@@ -62,18 +62,25 @@ FBF.float = (function () {
   const put = (I, s, a, on) => { const IN = FBF.inputs; if (a && !(IN.insert(I, s, 16, 0, a[0], a[1]) && IN.insert(I, s, 16, 1, a[2], a[3]) && IN.insert(I, s, 16, 2, a[4], a[5]))) return false; return on === null || IN.insert(I, s, 16, 3, on, 0); };
   function plan(Fl, K, Wn, S, Sx, ring, I, k, live) { // once for each drawn frame's answer, after the spider's own plan. K: the keeper's state after step k. Its inputs come at step k + 1
     if (!live || !I.live || !S || ring.newest < 0) return;
-    if (K[2] === 0) { Fl.tried = false; Fl.side = false; } // the plane moves
+    if (K[2] === 0) Fl.tried = false; // the plane moves
     if (S.now !== 0 || S.block >= 0) Fl.busy = k; // (block: a repair that waits until a lost part gives its place up)
-    Fl.miss = missing(Fl, S, null);
+    Fl.miss = missing(Fl, S, null); if (K[42] !== 1) Fl.up = false;
     const st = K[42], low = K[29] === 1 || K[28] <= FT.lever; if (st === 2 || !low || !FBF.keeper.resting(K, Wn) || k - Fl.looked < (st === 1 ? LOOK * T.rate : 12)) return;
-    const o = FBF.ring.at(ring, ring.newest), f = ring.f, up = pose(f, o, Sx.c, Fl.g); Fl.side = up < Math.sin(FT.tilt * D2R); Fl.looked = k; if (Fl.side) return; // on its side or on its back: the crane's work
+    const o = FBF.ring.at(ring, ring.newest), f = ring.f, up = pose(f, o, Sx.c, Fl.g); Fl.looked = k; if (up < Math.cos(FT.tilt * D2R)) return; // it lies too far over: the crane's work (proc/crane.js)
     let x = f[o + 1], y = f[o + 2], h = Fl.g[3]; if (st === 1) { const m = Fl.sent; for (let i = 0; i < 3; i++) m[i] = K[44 + i]; angles(K, 47, m); h = m[3]; const w = rot(h, m[4], m[5], Sx.c[0], Sx.c[1], Sx.c[2], W3); x = m[0] + w[0]; y = m[1] + w[1]; } // while it acts: the goal that the steps hold, and the stance at that goal's own place
     if (!stance(Wn, Fl.St, S.form, Sx.c, x, y, h, Fl.goal)) return; const off = apart(Fl.g, Fl.goal, 0.015, 3), on = !apart(Fl.g, Fl.goal, 0.004, 1), up2 = st === 3 ? 0 : clear(Wn, Fl.St, S.form, Sx.c, x, y, Fl.g, Fl.goal); Fl.goal[2] += up2; // (up2: first over the stance, level, then down to it)
+    if (st === 1 && on && K[43] >= 1) Fl.up = true;
     const work = k - Fl.busy <= (S.unfit > 0 ? WAIT : FT.rest) * T.rate;
     if (st === 3) { if (work || Fl.miss > 0) put(I, k + 1, null, 1); return; } // she has work again while the plane comes down: up again, to the same goal
     if (st === 0) { if (work || Fl.miss > 0 || (!Fl.tried && off)) put(I, k + 1, Fl.goal, 1); return; }
     const end = !work && Fl.miss === 0 && on; if (end) Fl.tried = true; // she is done, and the plane stands where its legs reach the ground
     if (end || apart(Fl.goal, Fl.sent, 0.001, 0.2)) { Fl.goal[0] = Fl.sent[0]; Fl.goal[1] = Fl.sent[1]; put(I, k + 1, Fl.goal, end ? 0 : null); } // another form's legs, or another ground: a new goal, at the same place
   }
-  return { make: make, reset: reset, stance: stance, pose: pose, plan: plan, missing: missing, rot: rot, clear: clear };
+  const SLOW = 1; // m/s: near the ground and slower than this, with the throttle at its center or under it, the plane is about to rest
+  function waits(Fl, K, Wn, ring) { // build 214 (Tony, 2026-12-22, 21:04: "then it floats after settling and repairs begin"): does the spider wait with her parts? On the ground she builds only while the float holds the plane at its stance. A leg that she built under a plane on its belly pushed that side up, and
+    // the plane fell on its other side (build 213's phone run). With the throttle past its center she goes on, as in the air
+    if (ring.newest < 0 || (K[42] === 1 && Fl.up) || !(K[29] === 1 || K[28] <= FT.lever) || !FBF.keeper.low(Wn, ring, ring.newest)) return false; const o = FBF.ring.at(ring, ring.newest), f = ring.f; return Math.hypot(f[o + 4], f[o + 5], f[o + 6]) < SLOW;
+  }
+  const pace = (K) => (K[42] === 1 ? FBF.PHYS.spider.ground : 1); // build 214 (Tony, 2026-12-23, 21:30: "Stopped onbthe ground engines off, the spider should repair 3x as fast."): how many times as fast as in the air she works, while the float carries the plane
+  return { make: make, reset: reset, waits: waits, pace: pace, stance: stance, pose: pose, plan: plan, missing: missing, rot: rot, clear: clear };
 })();

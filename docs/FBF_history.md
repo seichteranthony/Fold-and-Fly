@@ -2239,3 +2239,73 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 **Calls that later calls replaced**
 
 - **A new leg lifts the plane onto it** (Claude, build 212) holds today only with the throttle over its center. Under it the float carries the plane, and its legs clear the ground.
+
+
+### Build 214: the crane (2026-12-23)
+
+**Tony's phone log of build 213** (19:13): the accept test failed by two checks, the valley and the float. Everything else was right: 30 fps, 12.08 ms of the GPU a frame, the float's two slots 0.117 and 0.102 um from the CPU step, and the start on the road (19.23 m, off the ground after 2.52 s).
+
+- **The valley** ("did NOT come to rest ... its first contact none"): the check's own fault. It put the engine's off switch into the log at a step that the page had sent already, so the engine stayed on and the plane flew on down the valley. The switch now comes at a step that no frame has sent.
+- **The float**: the plane lay on its side (66 degrees) when the float began, 2.3 s after its legs came off. The spider had set a new leg under it before the float held it, the leg pushed that side up, and the plane fell on its other side. Then the float turned it by 66 degrees by itself. Two rules answer that: she waits for the float (below), and a plane that leans that far waits for the crane.
+
+His words with that log, 19:13: "The crane is free and packing it up before flying off gives some extra sticks. It's generally built such that it pulls the plane per to face generally down the valley.  No spooky rotates. As needed the spider takes the plane into sections I'm not sure we have a contractor in the physics for the reeling situation.  The spider web string connects to lots of joints at its connection."
+
+Claude's reading, sent to him at the start: the crane is free, and packed before he flies off it gives some extra sticks; it stands so that the pull brings the plane over with its nose generally down the valley; only the string and the plane's weight turn it (the plan of build 213's handoff used the float's push for that, and it was dropped as the spooky rotate); there was no contractor in the physics, so one comes: a web string that a winch makes shorter, that pulls and never pushes, and that ends on many joints; a plane too large to turn in one piece comes over in sections.
+
+**What the build holds** (spec 9.6):
+
+- **The web string in the step** (`webJ` in `particle/frame.wgsl`): from the crane's trolley to each joint of the plane within 13 cm of its place there, each with its share of the pull, so 15 to 53 joints take it. Its winch pulls less the faster the string comes in, and it holds back more the faster the string runs out. So the string never jerks, and the plane never falls. It pulls with 1.4 times the plane's weight at the most.
+- **The moves** (`proc/crane.js`): the string takes the plane at its nose, its tail or a wing's end, lifts that end while its tip runs a little ahead of it, leans more as the end comes over the plane's other end, and lets the plane down once it would fall by itself. A plane of 0.7 m and more of span comes over its nose, and a narrower one over a wing. A try that brings the plane no further ends on the winch's brake, and the next one goes another way (12 tries).
+- **The nose down the valley**: more than 60 degrees off, the string lifts the nose by some 9 degrees and walks it round, with the tail on the ground. When a wall stops the nose there, the next walk goes round the other way.
+- **The spider** builds the crane in 2.5 s and works it from its trolley. Then the plane settles, the float takes it, and she repairs it. A second after her last repair she packs the crane in 1.5 s, and 12 sticks join the inventory. With the throttle past its center the string lets go, and a plane that flies off leaves the crane behind, for no sticks.
+- **She waits for the float** on the ground (near it, slower than 1 m/s, the throttle at its center or under it): no part of hers comes or goes before the plane stands at its stance.
+- **The float** takes a plane that leans up to 45 degrees (75 before).
+- **The picture**: a tower of three legs, a jib that turns on it and grows as she builds, a trolley, the string, and the web's strands on the plane's own joints. The view steps back until the plane and the crane are both in it, and it keeps one side, from which the ground does not hide the plane. It goes back 8 s after the crane's last move.
+- Claude's numbers: `PHYS.crane`.
+
+**How the moves came** (`tools/crane_study.js`, each size as a rigid body from random poses at rest):
+
+- A string from a fixed place drags the plane along the ground, or lifts it free. So the trolley runs with the end that it lifts.
+- A string of a set length with a stiff spring needs a pull that comes a tenth of a second late from the page, and it jerks. A pull by the string's own speed is right at each step on the GPU, whatever the page sends.
+- The brake must fit the mass that the string feels at its place on the plane, or it shakes a light plane from step to step.
+- At first the nose of the wide planes came over their tail. In the lab the plane with three engines cracked 6 glued ends of its fins as it stood on its tail's end, so they come over the nose now.
+- Ten sizes from ten poses each came over on level ground: 100 of 100, in 9.2 to 11.1 s on average, 15.5 s at the longest. Slopes of 18% and 30%: 110 of 110 (up to 40 s). With the tail gone and with the nose gone: 100 of 100. With a wing's end gone: 48 of 50.
+- The valley's walls came last. After a crash into a wall the plane lies at its foot. There every plane came onto its belly, but in 3 or 4 of 10 the walk of the nose got stuck: the short way round led into the wall, and she tried the same way again. Now the next walk goes round the other way: 180 of 180, with walls that rise by 1 and by 3 m a m.
+- The view and the mast at 931 random places in the valley: the ground hid the plane from the eye at 52 of them, and the mast's foot stood up to 3.45 m over the plane, so the tower would have stood upside down. Now the ground hides it at none, and the foot stands within 0.81 m.
+
+**On the full CPU step in the lab**: the start plane from its side (one move) and from its back (over a wing in two moves, then the walk), the planes with two, three and five engines from their backs over the nose, then the walk from 166 and 99 degrees off to 8 and 11: no glued end broke on any of them. With the walk's last rule the plane with three engines ran again: from its back to 8 degrees off the valley, 0 ends. On the software GPU, in the game's own loop, the start plane with its legs off came over from its back in 7.8 s (its nose from 151 to 3 degrees off) with one glued end broken, which she mended.
+
+**Tony, 19:54**, while the build was made: "I been playing 213. There was a moment I was pretty stoked: I bent my nose right proper crooked, landed, and the nose was lower than the wheels. The nose broke off at the root. All good so far. Then the spider began to repair it, and instead of pulling the near pieces to position, the entire nose vanished right there in front of my face. It should have put some webs on and pulled the nearby hull back to its spot with constrictor thread stuff." That is build 207's rule for a lost part. The webs are the next build (spec 2.2, item 1, and 11.2), on this build's string.
+
+**Three more messages of Tony's while the build was made**
+
+- 21:30: "Move accept test, full screen, skeleton and restart into options. [new paragraph] The plane should pause building, fully built, cab on, with with each stage,  The player chooses to promote the plane or demote the plane. The cabin is only built at the selected rank. So a player can go straight for 3 or 5 engines at start, and not build/remove intermediate cabins on the way. [new paragraph] Stopped onbthe ground engines off, the spider should repair 3x as fast. [new paragraph] I think, when repairing a big mangled mess, that it's just cutting it off and it's timing out. It's meant to smooth the red sticks into shape repairing broken sticks in place. I think this needs to be a gradual walk of adjustments till the plane is back into shape. I think the first fix breaks the further parts off. [new paragraph] Continue."
+- 21:34: "Oh while you're touching the buttons, put the super build and super wind power buttons left of the small viewport, and make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."
+- 21:37, on the order that Claude sent him: "215: Stuff inside the camera view isn't meant to vanish. The main camera, second little one don't count. If we can see it we try to retrieve it. [new line] You have it all right. Continue."
+
+Claude's answer to 21:30, sent at once: this build takes the options and the pace on the ground. Build 215 is the repair in place, together with the webs that pull a lost part home. Build 216 is promote and demote. In this build:
+
+- **The options** hold Restart, Full screen, Skeleton and Accept test in their first two rows. A press acts and closes the panel. Restart acts in any flight, and no longer waits for a rest.
+- **The top right corner**: the small viewport is 160 by 120 px (120 by 90 before) and stands in the corner with no margin. Options, the speed build and the super wind stand to its left, as high as the viewport together. The metrics panel opens under them.
+- **The spider's pace**: 3 times as fast while the float carries the plane, her work and her walk (`PHYS.spider.ground`, `pace` in `proc/float.js`): 42 parts in 10 s in the air, 134 on the ground.
+- **Her line** tells a player whose plane rests too far over with the throttle past its center to pull the throttle back, so that she can bring her crane.
+
+**The accept test**: the crane's live line takes the place of the float's: the start plane on its back on the road, its nose up the valley and its legs off, the crane, the float, the new legs, and the packed crane. Two slots of the string stand in the growth's check.
+
+**Checks here**
+
+- Unit tests: 171 of 171, 292 s beside another run (9 new: the crane's moves, its strands, the string's pull, the keeper and the log, when she has a crane, the walk beside a wall, the view and the mast beside a wall, her wait for the float, and her pace on the ground).
+- The GPU against the CPU step, the short test: PASS, 1280 s beside another run. The string's two slots stand 0.056 and 0.051 um from the CPU step.
+- The crane's live line on the final page: right, 1967 s with lab flights beside it. She built the crane in 2.5 s, the string brought the plane over in 7.8 s with its nose from 151 to 3 degrees off the valley, its middle at 0.76 m/s at the most, the float held it within its bounds, its 9 leg wires were on again after 3.5 s (5.5 s before the new pace), and the packed crane gave 12 sticks: 16.7 s in all.
+- The valley's live line with the mended off switch: right, 933 s. It came to rest 2.8 s after its start, and it took off again.
+- The start on the road, live: right, 1181 s. It rolled 19.42 m and left the ground 2.60 s after the throttle.
+- The page: each of the four buttons in the options acts, and pictures of the crane at work and of the new corner.
+
+**Calls that later calls replaced**
+
+- **The restart button at the top left while the plane rests** (Tony, 2026-12-18, 15:56): in the options (2026-12-23, 21:30).
+- **The small viewport's size** (build 94's 120 by 90 px) and its place under the buttons: 160 by 120 px in the corner (2026-12-23, 21:34).
+- **The float turns a plane that leans up to 75 degrees** (Claude, build 213): 45 now ("No spooky rotates.").
+- **The plan of the crane in build 213's handoff** (the float's push turns the plane under the crane's string): dropped for the same words.
+
+**The case for the next build** (`DIVE='11,60,25'` in `tools/fly_trim.js`): the start plane hits the floor at 11 m/s, 60 degrees nose down with 25 degrees of roll. It rests with some 110 broken glued ends and 5 snapped sticks. By today's rules the spider takes 78 parts off in 20 s, and at 19.5 s the repair itself breaks a part of 12 g off the plane. That is Tony's words: "I think the first fix breaks the further parts off."

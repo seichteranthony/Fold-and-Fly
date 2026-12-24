@@ -187,6 +187,17 @@ struct GOut {
 }
 @fragment fn fsG(i: GOut) -> @location(0) vec4<f32> { return vec4<f32>(0.97, 0.98, 1.0, i.a); }
 
+struct COut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> }
+@vertex fn vsC(@builtin(instance_index) t: u32, @location(0) q: vec4<f32>) -> COut { // build 214: the spider's crane and its web string (render.js's crane), as lines two pixels wide, as the ghosts are. q: a place in the world, and w what the line is there and how strong it shows: 0 to 1 a stick of the crane, 2 to 3 the web,
+  // and 4 to 5 a strand's end on the plane: q.x is its joint's number then, and the joint stands where this frame draws it
+  let s = vec2<f32>(length(vec3<f32>(cam.vp[0].x, cam.vp[1].x, cam.vp[2].x)), length(vec3<f32>(cam.vp[0].y, cam.vp[1].y, cam.vp[2].y))) / cam.eye.w;
+  var x = q.xyz; var o: COut; o.c = vec4<f32>(0.3, 0.24, 0.16, q.w);
+  if (q.w >= 2.0) { o.c = vec4<f32>(0.98, 0.99, 1.0, q.w - 2.0); } if (q.w >= 4.0) { let j = u32(q.x + 0.5); x = mix(old[3u * j].xyz, pos[2u * j].xyz, cam.a.x); o.c.w = q.w - 4.0; }
+  o.p = cam.vp * vec4<f32>(x, 1.0); o.p = vec4<f32>(o.p.xy + o.p.w * s * vec2<f32>(f32(t & 1u), f32(t >> 1u)), o.p.zw);
+  return o;
+}
+@fragment fn fsC(i: COut) -> @location(0) vec4<f32> { return i.c; }
+
 @fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
   return i.c;
 }

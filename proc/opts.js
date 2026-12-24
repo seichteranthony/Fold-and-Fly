@@ -13,6 +13,7 @@
 // - Build 206 (Tony, 2026-12-22, 16:10: "Put a setting in to toggle part count limits. It's a pain to actually collect them for testing."): the part limits, on or off (O.limits). Off: the spider's
 //   sticks and paper are free and she waits for no bands (proc/spider.js's S.all), and the pool never holds fewer bands than endless flight takes at its count of engines (proc/main.js's pickWatch).
 //   The accept test runs with the limits on.
+// - Build 214 (Tony, 2026-12-23, 21:30: "Move accept test, full screen, skeleton and restart into options."): the four buttons stand in the panel's first two rows.
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
@@ -45,6 +46,7 @@ FBF.opts = (function () {
       hi.oninput = function () { let v = toVal(P, +hi.value); if (v < O[P.lo]) v = O[P.lo]; O[P.hi] = v; apply(); show(); save(); }; }
     E.btn.onclick = function () { E.box.hidden = !E.box.hidden; show(); };
     E.done.onclick = function () { E.box.hidden = true; };
+    for (const id of ['restart', 'full', 'skel', 'accept']) { const b = $(id); if (b) b.addEventListener('click', function () { E.box.hidden = true; }); } // build 214: the four buttons of the first two rows act (proc/main.js) and close the panel
     for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; apply(); show(); save(); };
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };

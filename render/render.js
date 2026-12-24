@@ -29,7 +29,7 @@ FBF.render = (function () {
     R.nq = E.St && E.St.nQ && E.St.side && E.buf.pap ? E.St.nQ : 0; // the paper (build 147): a structure with no squares draws none
     if (base) { // build 179: the base's shaders, layouts and pipelines; this view's own paper sides and bind group
       if (!base.pbgl) R.nq = 0; // a base with no paper has no paper's pipelines
-      for (const k of ['mod', 'pipePromise', 'wpipePromise', 'tpipePromise', 'lpipePromise', 'gpipePromise', 'pbgl', 'ppipePromise', 'ppipeInPromise']) R[k] = base[k];
+      for (const k of ['mod', 'pipePromise', 'wpipePromise', 'tpipePromise', 'lpipePromise', 'gpipePromise', 'cpipePromise', 'pbgl', 'ppipePromise', 'ppipeInPromise']) R[k] = base[k];
       if (R.nq) { R.psd = dev.createBuffer({ size: R.nq * 4, usage: U.STORAGE | U.COPY_DST }); dev.queue.writeBuffer(R.psd, 0, sides(E.St)); R.pbg = dev.createBindGroup({ layout: R.pbgl, entries: [[0, R.cam], [1, E.buf.pos], [2, E.buf.old], [6, E.buf.mrk], [8, E.buf.sqr], [9, E.buf.pap], [10, R.psd], [12, E.buf.rst]].map((e) => ({ binding: e[0], resource: { buffer: e[1] } })) }); }
       R.color = { view: null, clearValue: base.color.clearValue, loadOp: 'clear', storeOp: 'store' }; R.depthAtt = { view: null, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' }; R.desc = { colorAttachments: [R.color], depthStencilAttachment: R.depthAtt, timestampWrites: undefined };
       return R;
@@ -40,6 +40,7 @@ FBF.render = (function () {
     R.tpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.wbgl] }), vertex: { module: R.mod, entryPoint: 'vsT', buffers: [{ arrayStride: 36, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }, { shaderLocation: 2, offset: 24, format: 'float32x3' }] }] }, fragment: { module: R.mod, entryPoint: 'fsT', targets: [{ format: gpu.fmt }] }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' } }); // build 199: the valley's terrain
     R.lpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.wbgl] }), vertex: { module: R.mod, entryPoint: 'vsL', buffers: [{ arrayStride: 24, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'float32x3' }] }] }, fragment: { module: R.mod, entryPoint: 'fsL', targets: [{ format: gpu.fmt, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { topology: 'line-list' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'always' } }); // drawn right after the ground and before every other thing, so whatever stands on the ground covers them
     R.gpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.wbgl] }), vertex: { module: R.mod, entryPoint: 'vsG', buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }] }, fragment: { module: R.mod, entryPoint: 'fsG', targets: [{ format: gpu.fmt, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { topology: 'line-list' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' } }); // build 213: the ghosts of the missing legs, after everything that is there
+    R.cpipePromise = dev.createRenderPipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [R.bgl] }), vertex: { module: R.mod, entryPoint: 'vsC', buffers: [{ arrayStride: 16, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }] }, fragment: { module: R.mod, entryPoint: 'fsC', targets: [{ format: gpu.fmt, blend: { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } } }] }, primitive: { topology: 'line-list' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' } }); // build 214: the spider's crane and its web string, on the sticks' bind group (a strand's end stands on its joint)
     if (R.nq) {
       R.psd = dev.createBuffer({ size: R.nq * 4, usage: U.STORAGE | U.COPY_DST }); dev.queue.writeBuffer(R.psd, 0, sides(E.St));
       R.pbgl = dev.createBindGroupLayout({ entries: [B(0, 'uniform'), B(1, 'read-only-storage'), B(2, 'read-only-storage'), B(6, 'read-only-storage'), B(8, 'read-only-storage'), B(9, 'read-only-storage'), B(10, 'read-only-storage'), B(12, 'read-only-storage')] }); // the buffers that vsP reads: 7 of the 8 that a stage may bind (build 148: the flaps and the rest places, and the pieces no more)
@@ -76,7 +77,7 @@ FBF.render = (function () {
     R.desc = { colorAttachments: [R.color], depthStencilAttachment: R.depthAtt, timestampWrites: undefined };
     return R;
   }
-  async function ready(R) { R.pipe = await R.pipePromise; R.wpipe = await R.wpipePromise; R.tpipe = await R.tpipePromise; R.lpipe = await R.lpipePromise; R.gpipe = await R.gpipePromise; if (!R.base) R.aimPipe = await R.aimPromise; if (R.nq) { R.ppipe = await R.ppipePromise; R.ppipeIn = await R.ppipeInPromise; if (!R.base) { R.vsPipe = await R.vsPromise; R.vrPipe = await R.vrPromise; R.vjPipe = await R.vjPromise; R.vpPipe = await R.vpPromise; } } return R; }
+  async function ready(R) { R.pipe = await R.pipePromise; R.wpipe = await R.wpipePromise; R.tpipe = await R.tpipePromise; R.lpipe = await R.lpipePromise; R.gpipe = await R.gpipePromise; R.cpipe = await R.cpipePromise; if (!R.base) R.aimPipe = await R.aimPromise; if (R.nq) { R.ppipe = await R.ppipePromise; R.ppipeIn = await R.ppipeInPromise; if (!R.base) { R.vsPipe = await R.vsPromise; R.vrPipe = await R.vrPromise; R.vjPipe = await R.vjPromise; R.vpPipe = await R.vpPromise; } } return R; }
   const CAMF = 52; // the camera's uniform in floats (render/draw.wgsl's Cam: 208 bytes; build 198 adds gnd, build 199 pat and fog)
   function worldMesh(W) { // the ground (its mesh, then the field around it) and each capsule as a tube of 16 sides with a cap of 16 fans at each end. Its gn: the ground's vertices at its start
     const v = [];
@@ -190,11 +191,16 @@ FBF.render = (function () {
     if (R.paper && R.nq) { pass.setPipeline(R.ppipe); pass.setBindGroup(0, pbg); pass.draw(R.nq * 6); pass.setPipeline(R.ppipeIn); pass.draw(R.nq * 6); } // the paper squares, two triangles each, their outsides and then their insides: they hide the sticks behind them
     pass.setPipeline(R.pipe); pass.setBindGroup(0, bg); pass.draw(R.E.nS * 4); // each stick as two half lines
     if (R.hn > 0) { pass.setPipeline(R.gpipe); pass.setBindGroup(0, wbg); pass.setVertexBuffer(0, R.hbuf); pass.draw(R.hn, 3); }
+    if (R.cn > 0) { pass.setPipeline(R.cpipe); pass.setBindGroup(0, bg); pass.setVertexBuffer(0, R.cbuf); pass.draw(R.cn, 3); }
     pass.end();
   }
   function ghosts(R, f32, n) { // build 213: the missing legs' lines for the draws from now on: n points (x, y, z in the world, and how strong the line shows there), two a line; 0: none
     R.hn = n; if (!(n > 0)) return; if (!R.hbuf || R.hbuf.size < f32.byteLength) { if (R.hbuf) R.hbuf.destroy(); R.hbuf = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
     R.dev.queue.writeBuffer(R.hbuf, 0, f32, 0, n * 4);
+  }
+  function crane(R, f32, n) { // build 214: the crane's lines for the draws from now on: n points of 4 floats (draw.wgsl's vsC), two a line; 0: none
+    R.cn = n; if (!(n > 0)) return; if (!R.cbuf || R.cbuf.size < f32.byteLength) { if (R.cbuf) R.cbuf.destroy(); R.cbuf = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
+    R.dev.queue.writeBuffer(R.cbuf, 0, f32, 0, n * 4);
   }
   function winMake(R) { // build 198: the bird camera's window (proc/pip.js): its own camera buffer and bind groups on this renderer's buffers and pipelines, and its own small picture and depth
     const dev = R.dev, U = GPUBufferUsage, E = R.E, cam = dev.createBuffer({ size: CAMF * 4, usage: U.UNIFORM | U.COPY_DST }), at = (e) => ({ binding: e[0], resource: { buffer: e[1] } });
@@ -264,10 +270,10 @@ FBF.render = (function () {
     cp.setPipeline(R.vjPipe); cp.setBindGroup(0, R.vjbg); cp.dispatchWorkgroups(Math.ceil(R.E.n / 64)); cp.setPipeline(R.vpPipe); cp.setBindGroup(0, R.vpbg); cp.dispatchWorkgroups(1); cp.end(); // build 153: the joints, then the piece that the frame looks at
     return true;
   }
-  function forget(R) { R.hn = 0; /* build 213: no ghosts */ // build 153: the view's history starts again (vis and visj all zeros), when the flight goes to another step: a new flight, or a snapshot's way back. So no time off the screen counts across that jump
+  function forget(R) { R.hn = 0; R.cn = 0; /* build 213: no ghosts; build 214: no crane */ // build 153: the view's history starts again (vis and visj all zeros), when the flight goes to another step: a new flight, or a snapshot's way back. So no time off the screen counts across that jump
     if (!R.nq || R.base) return;
     R.dev.queue.writeBuffer(R.vis, 0, R.zero, 0, 2 * R.nq); R.dev.queue.writeBuffer(R.visj, 0, R.zero, 0, Math.ceil(R.E.n / 4) * 4);
   }
-  function destroy(R) { if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
-  return { create: create, ready: ready, resize: resize, draw: draw, ghosts: ghosts, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
+  function destroy(R) { if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
+  return { create: create, ready: ready, resize: resize, draw: draw, ghosts: ghosts, crane: crane, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();

@@ -31,7 +31,8 @@ FBF.keeper = (function () {
   const L = FBF.LAYOUT;
   const FL = FBF.FLAP, LV = FBF.LEVEL, D2R = Math.PI / 180;
   // 42-50 (build 213): the float (carry): 42 its state (0 none, 1 it carries the plane, 2 the throttle lets the plane go, 3 it sets the plane down), 43 its share of the weight (0 to 1), 44-46 where it carries the design's own origin (m, in the world), 47-50 the turn that it brings the plane to (a quaternion)
-  function make() { return new Float64Array(51); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
+  // 51-66 (build 214): the crane's string (web): 51 1 while it holds the plane, 52-54 its tip (m, in the world), 55 and 56 where the tip goes to, 57 its pull at a length that stays (N), 58 how the pull grows with the speed at which it gets longer (N s/m), 59 its most pull (N; 0: it holds nothing), 60-62 the middle of its place on the plane, 63-65 the middle of its strands (m, in the design), 66 1 over the sum of their shares
+  function make() { return new Float64Array(67); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
   function flaps(K, c, live) { // one step of the flaps' control: the step's control inputs (proc/inputs.js's c), then each surface's angle a step nearer its target
     if (c) for (let i = 0; i < 4; i++) if (c[8] & (1 << i)) { const held = c[4 + i] > 0.5; K[15 + i] = held ? Math.max(-FL.limit * D2R, Math.min(FL.limit * D2R, c[i])) : 0; K[19] = held ? K[19] | (1 << i) : K[19] & ~(1 << i); }
     if (c && c[17]) for (let i = 0; i < 4; i++) if (c[17] & (1 << i)) K[20 + i] = Math.max(-FL.limit * D2R, Math.min(FL.limit * D2R, c[20 + i])); // build 161: the auto trim's angles for the plane as it stands (inputs of kind 9)
@@ -78,6 +79,17 @@ FBF.keeper = (function () {
     }
     const f = K[43], s = f * f * (3 - 2 * f); if (!(s > 0)) { P.fill(0, 44, 56); return; }
     for (let i = 0; i < 3; i++) P[44 + i] = K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = K[47 + i]; P[52] = FT.speed; P[53] = FT.turn; P[54] = FT.near; P[55] = FT.grip; P[19] *= 1 - s; // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
+  }
+  const CN = P_.crane;
+  function web(K, c, P, live, pk) { // build 214: the crane's string in a step (spec 9.6; particle/frame.wgsl's webJ does its work). The page sends its numbers as inputs of kind 17 (proc/crane.js), so a replay holds them. The tip goes to its place a step at a time, at the crane's own speed. The throttle past its center lets the
+    // plane go at once. While the plane hangs on the string, the props do not pull it
+    if (c && (c[48] & 128) && pk && live) pk.sticks += c[63]; // the spider packed the crane before the plane flew off: its sticks join the inventory (Tony, 2026-12-23, 19:13)
+    if (!live) { K[51] = 0; K[59] = 0; }
+    else if (c && c[48]) { const w = c[48]; if (w & 1) { K[55] = c[49]; K[56] = c[50]; } if (w & 2) { K[54] = c[51]; if (c[52] > 0) { K[52] = K[55]; K[53] = K[56]; } } if (w & 4) { K[57] = c[53]; K[58] = c[54]; } if (w & 8) { K[59] = c[55]; K[66] = c[56]; } if (w & 16) { K[60] = c[57]; K[61] = c[58]; } if (w & 32) { K[62] = c[59]; K[63] = c[60]; } if (w & 64) { K[64] = c[61]; K[65] = c[62]; } }
+    if (K[29] !== 1 && K[28] > FT.lever) K[59] = 0;
+    { const dx = K[55] - K[52], dy = K[56] - K[53], l = Math.hypot(dx, dy), m = CN.sweep / T.rate, f = l > m ? m / l : 1; K[52] += dx * f; K[53] += dy * f; }
+    K[51] = K[59] > 0 ? 1 : 0; if (K[51] === 0) { P.fill(0, 56, 72); return; }
+    P[56] = K[52]; P[57] = K[53]; P[58] = K[54]; P[59] = K[57]; P[60] = K[60]; P[61] = K[61]; P[62] = K[62]; P[63] = K[58]; P[64] = K[63]; P[65] = K[64]; P[66] = K[65]; P[67] = K[66]; P[68] = K[59]; P[69] = 1 / (CN.r * CN.r); P[70] = 0; P[71] = 0; P[19] = 0;
   }
   function motorOf(Wn) { const pk = Wn.pk, n = Math.max(1, pk.eng); return FBF.motor.make(Object.assign({}, FBF.motor.count(Wn.grow.margs, n), { bands: pk.bands / n })); } // build 203: each engine's motor, on its share of the pool. Build 205: with the pull that a plane with so many engines needs from each (needs: proc/motor.js's needOf)
   function pool(K, Wn, c) { // build 203 (Tony, 2026-12-18, 19:56: "Bands are distributed evenly between engines alternating sides and recalculated on new engine or engine lost or bands gained.
@@ -131,6 +143,7 @@ FBF.keeper = (function () {
     }
     if (ctl && Wn && Wn.pk && P[1] === 1) { FBF.pickups.spend(Wn.pk, ctl); if (ctl[38] > 0) Wn.pk.form = ctl[38] - 1; } // build 204: the part that the spider builds or takes off in this step, in the inventory. Build 205: and the form that she works toward
     carry(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 213: the float, in a cruise of the game
+    web(K, ctl || null, P, P[1] === 1 && !!Wn.grow, Wn ? Wn.pk : null); // build 214: the crane's string
     P[40] = K[35] === 1 ? K[37] : 0; P[41] = 0; P[42] = rib; P[43] = 0; // (build 205: 42 the rib at the wing's split) build 167: the trim's differential of the props' pull, while an engine acts
     P[3] = Wn && K[0] !== 0 && K[1] !== 4 && !(gv && gv.valley) ? 1 : 0; // the catch, on from the throw until home. Build 179: a splat has none, for its hit is the ground's. Build 199: a cruise in the valley has none
     // (Tony's call 2B at build 163: "the endless flight has a ground, and the plane crashes on it")
@@ -166,7 +179,7 @@ FBF.keeper = (function () {
     shown.set(cur); saidWn = Wn; saidG = Wn.grow || null;
     const sp = Wn.Wd.speeds, i = K[1] | 0, n = Wn.glide ? 4 : 3, gl = Wn.grow ? Wn.grow.glide : Wn.glide;
     if (i === 3) said = K[0] === 0 && gl.road ? 'Touch to start: the ' + (Wn.grow ? Wn.grow.name + '\'s ' : '') + 'start plane at rest on the road, under the tree by the house. Push the throttle up to take off down the road. Tap a pickup within 60 m of the plane, or fly near it and it chases you. Bands join yours wound, and wind them 10%. Sticks and paper go to the spider. In the air, pull a trailing edge to bend it, or tap the plane twice to cut it there.' + (Wn.grow ? ' The spider builds the rest of the plane.' : '') : K[0] === 0 ? 'Touch to cruise: ' + (Wn.grow ? 'the ' + Wn.grow.name + '\'s start plane, on its ' + (Wn.grow.props === 1 ? 'prop' : Wn.grow.props + ' props') + ', ' : '') + (gl.valley ? 'from ' + Math.round(FBF.world.VAL.h0 * FBF.world.VAL.scale) + ' m over the valley\'s floor' : 'from ' + Wn.Wd.W.cruise + ' m') + ', at its trim, ' + Math.hypot(gl.v[0], gl.v[1], gl.v[2]).toFixed(1) + ' m/s' + (gl.valley ? ', down the valley.' : ', with no ground in reach.') + ' In the air, pull a trailing edge to bend it, or tap the plane twice to cut it there.' + (Wn.grow ? ' The spider builds the rest of the plane.' : '') :
-      K[0] === 1 && cur[13] ? 'At rest on the ground. ' + (cur[15] === 1 ? 'The plane floats while the spider works. ' : cur[15] === 3 ? 'The plane comes down onto its legs. ' : cur[13] === 2 ? 'With the throttle at its middle or under it, the plane floats up for the spider. ' : '') + (cur[13] === 1 ? 'The hamster winds the band, 10% a second. ' : cur[13] === 3 ? 'The band is wound. ' : 'At standby or off, the hamster winds the band, 10% a second. ') + 'Push the throttle up to take off, or press Restart at the top left. ' + breaks(cur[2], cur[3], cur[4], cur[5]) + ' so far.' + picked(cur[14]) :
+      K[0] === 1 && cur[13] ? 'At rest on the ground. ' + (cur[15] === 1 ? 'The plane floats while the spider works. ' : cur[15] === 3 ? 'The plane comes down onto its legs. ' : cur[13] === 2 ? 'With the throttle at its center or under it, the spider repairs the plane here. ' : '') + (cur[13] === 1 ? 'The hamster winds the band, 10% a second. ' : cur[13] === 3 ? 'The band is wound. ' : 'At standby or off, the hamster winds the band, 10% a second. ') + 'Push the throttle up to take off, or press Restart in the options. ' + breaks(cur[2], cur[3], cur[4], cur[5]) + ' so far.' + picked(cur[14]) :
       K[0] === 1 ? 'The cruise: ' + (cur[11] / 10).toFixed(1) + ' m/s, sink ' + (cur[12] / 10).toFixed(1) + ' m/s. Pull a trailing edge to bend it. Tap the plane twice to cut it there. Flaps (edge down +): wing ' + deg(cur[7]) + ' and ' + deg(cur[8]) + ', tail ' + deg(cur[9]) + ', fins ' + deg(cur[10]) + '. ' + breaks(cur[2], cur[3], cur[4], cur[5]) + ' so far.' + picked(cur[14]) + ' The Home button brings it back.' :
       (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     else if (K[0] === 0) said = 'Touch to throw: ' + NAMES[i] + ', ' + sp[i] + ' m/s (throw ' + (i + 1) + ' of 3' + (n === 4 ? ', then the cruise).' : ', in turn).');
@@ -174,5 +187,5 @@ FBF.keeper = (function () {
     else said = (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     return said;
   }
-  return { make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
+  return { make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
 })();

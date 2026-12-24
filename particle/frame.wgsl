@@ -31,6 +31,10 @@ struct Step {
   fl: vec4<f32>,   // build 213, the float (airL; proc/keeper.js's carry): where it carries the design's own origin (m, in the world); w its share of the weight (0 to 1), below 0 while the throttle lets the plane go: then it holds the plane no more along the ground
   fq: vec4<f32>,   // the turn that it brings the plane to
   fk: vec4<f32>,   // its speed (m/s), its turn's rate (rad/s), how it slows near the goal (1/s), its grip on the speed (1/s)
+  wq: vec4<f32>,   // build 214, the crane's string (webJ; proc/keeper.js's web): its tip (m, in the world); w its pull while its length stays (N)
+  wc: vec4<f32>,   // the middle of its place on the plane (m, in the design); w how its pull grows with the speed at which it gets longer (N s/m)
+  wm: vec4<f32>,   // where its pull acts as a whole: the middle of its strands (m, in the design); w 1 over the sum of the strands' shares
+  wk: vec4<f32>,   // its most pull (N; 0: no string); 1 over the square of its strands' reach (1/m^2); 0, 0
 }
 struct World {
   cap: array<vec4<f32>, 16>, // up to 8 capsules: (a, r), (b, 0). Build 208: the first one's last word holds the depth (m) from which the ground lets a joint that the spider built under it pass (FBF.SOLVE.touch.under)
@@ -2517,6 +2521,14 @@ fn propOn(t: u32) -> bool { if (atomicLoad(&pgone[t]) != 0u) { return false; } l
   let s = length(dq.xyz); let an = 2.0 * atan2(s, dq.w); let ax = dq.xyz / max(s, 1e-12); // the turn that is left, about ax
   var al = S.fk.w * (min(S.fk.z * an, S.fk.y) * ax - adn[5].xyz); if (free) { al.z = 0.0; }
   let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + (f / pos[2u * j].w) * (a + cross(al, dif(xP(j), xr) - dc) - S.acc.xyz), y.w);
+}
+@compute @workgroup_size(64) fn webJ(@builtin(global_invocation_id) gi: vec3<u32>) { // build 214 (test/cpu_air.js's web): the crane's string, after airR and airL, in a step whose input has one. The spider's web string goes from its tip to every joint of the plane within its reach on the
+  // plane, each by its share (1 - d^2 / r^2)^2, so no joint takes the whole load. It pulls and never pushes, and it does not turn the plane but by its pull. Its winch pulls less the faster the string comes in, and it holds back the more the faster the string runs out, so the plane neither jerks nor falls
+  let j = gi.x; if (j >= D.s.x || !(S.wk.x > 0.0) || !onPlane(j)) { return; }
+  let d = rst[j].xyz - S.wc.xyz; let q = 1.0 - dot(d, d) * S.wk.y; if (!(q > 0.0)) { return; }
+  let xr = xP(pcs[3u * D.s.x]); let r = frR(0u) * (S.wm.xyz - vec3<f32>(adn[0].w, adn[1].w, adn[2].w)); // r: the string's end from the balance point, as the plane's frame (airB's) stands
+  let u = ((S.wq.xyz - xr.h) - xr.l) - (adn[3].xyz + r); let l = max(length(u), 1e-6); let vl = -dot(adn[4].xyz + cross(adn[5].xyz, r), u) / l; // vl: how fast the string gets longer
+  let t = clamp(S.wq.w + S.wc.w * vl, 0.0, S.wk.x); let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + (t * q * q * S.wm.w / l) * u, y.w);
 }
 @compute @workgroup_size(64) fn airJ(@builtin(global_invocation_id) gi: vec3<u32>) { // each joint's force from the air and its damping block, into yb: its panels' forces at the point where the air applies each
   // (between the control point, stalled, and the bound vortex's middle, attached), its sticks' cross-flow drag (half a stick each), and its covering squares' friction (a quarter each)
