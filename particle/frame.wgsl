@@ -35,6 +35,7 @@ struct Step {
   wc: vec4<f32>,   // the middle of its place on the plane (m, in the design); w how its pull grows with the speed at which it gets longer (N s/m)
   wm: vec4<f32>,   // where its pull acts as a whole: the middle of its strands (m, in the design); w 1 over the sum of the strands' shares
   wk: vec4<f32>,   // its most pull (N; 0: no string); 1 over the square of its strands' reach (1/m^2); 0, 0
+  pe: array<vec4<f32>, 2>, // build 215, the engines (airR; proc/keeper.js's engine): for each entry of the props' table, up to 8, its engine's pull past wind.w (N)
 }
 struct World {
   cap: array<vec4<f32>, 16>, // up to 8 capsules: (a, r), (b, 0). Build 208: the first one's last word holds the depth (m) from which the ground lets a joint that the spider built under it pass (FBF.SOLVE.touch.under)
@@ -2508,7 +2509,7 @@ fn propOn(t: u32) -> bool { if (atomicLoad(&pgone[t]) != 0u) { return false; } l
   for (var t = 0u; t < np; t++) { if (propOn(t)) { let px = ast[D.u.x + t].w; lo = min(lo, px); hi = max(hi, px); } } // the places of the props that pull
   let pe = bitcast<vec4<u32>>(ast[D.u.x + i]); let j = pe.x; let x = ast[D.u.x + i].w; let d = S.pr.x;
   var sh = 1.0; if (hi - lo > 1e-6) { if (d > 0.0) { sh = 1.0 - d * (x - lo) / (hi - lo); } else { sh = 1.0 + d * (hi - x) / (hi - lo); } } // d > 0 lowers the right props, d < 0 the left
-  let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + S.wind.w * sh * qrot(trn[2u * j], vec3<f32>(0.0, 1.0, 0.0)), y.w);
+  let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + (S.wind.w + select(0.0, dot(S.pe[min(i >> 2u, 1u)], ev4(i & 3u)), i < 8u)) * sh * qrot(trn[2u * j], vec3<f32>(0.0, 1.0, 0.0)), y.w); // (build 215: each engine has a pull of its own)
 }
 @compute @workgroup_size(64) fn airL(@builtin(global_invocation_id) gi: vec3<u32>) { // build 213 (test/cpu_air.js's lift): the float, after airR, in a step whose input gives it a share of the weight. Each joint of the plane takes its own mass times one field: gravity's opposite, and the push and the turn that
   // bring the plane's frame (airB's) to its goal: toward it at a speed that falls near it (S.fk), and at rest there. A field that is the same for each gram bends no stick, whatever hangs on the plane

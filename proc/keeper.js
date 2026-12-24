@@ -32,7 +32,13 @@ FBF.keeper = (function () {
   const FL = FBF.FLAP, LV = FBF.LEVEL, D2R = Math.PI / 180;
   // 42-50 (build 213): the float (carry): 42 its state (0 none, 1 it carries the plane, 2 the throttle lets the plane go, 3 it sets the plane down), 43 its share of the weight (0 to 1), 44-46 where it carries the design's own origin (m, in the world), 47-50 the turn that it brings the plane to (a quaternion)
   // 51-66 (build 214): the crane's string (web): 51 1 while it holds the plane, 52-54 its tip (m, in the world), 55 and 56 where the tip goes to, 57 its pull at a length that stays (N), 58 how the pull grows with the speed at which it gets longer (N s/m), 59 its most pull (N; 0: it holds nothing), 60-62 the middle of its place on the plane, 63-65 the middle of its strands (m, in the design), 66 1 over the sum of their shares
-  function make() { return new Float64Array(67); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
+  // 67-97 (build 215): the engines, one at each place along the span from left to right (proc/grown.js's places): 67 the places whose engine works, as bits (EM); then five numbers each, by place: 68-72 the lever that the player set (0 standby to 1 full: EL), 73-77 1 when that prop is off (EX), 78-82 its band's turns (ET), 83-87 the lever as it acts (EA),
+  // 88-92 its pull in this step (N: EF), 93-97 1 while the hamster winds its band (EW). 28 to 33 are the plane's as a whole: 28 the big throttle, 29 1 when every prop is off, 30 to 33 the means of the turns, the levers that act, the pulls and the props' speeds
+  const EVEN = 0.02; // build 215: levers this near to each other are even. Claude's number
+  const NE = 5, EM = 67, EL = 68, EX = 73, ET = 78, EA = 83, EF = 88, EW = 93;
+  function make() { return new Float64Array(98); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
+  function turning(K) { // build 215 (Tony, 2026-12-23, 22:38: "Throttle to a side prop will turn the plane as desired by the player."): do the levers of the props that turn differ. A prop that is off is no turn: the trim holds the plane straight on the others (proc/trim.js's still)
+    const m = K[EM]; let lo = Infinity, hi = -Infinity; for (let e = 0; e < NE; e++) if ((m >> e) & 1 && K[EX + e] !== 1) { const v = K[EL + e]; if (v < lo) lo = v; if (v > hi) hi = v; } return hi - lo > EVEN; }
   function flaps(K, c, live) { // one step of the flaps' control: the step's control inputs (proc/inputs.js's c), then each surface's angle a step nearer its target
     if (c) for (let i = 0; i < 4; i++) if (c[8] & (1 << i)) { const held = c[4 + i] > 0.5; K[15 + i] = held ? Math.max(-FL.limit * D2R, Math.min(FL.limit * D2R, c[i])) : 0; K[19] = held ? K[19] | (1 << i) : K[19] & ~(1 << i); }
     if (c && c[17]) for (let i = 0; i < 4; i++) if (c[17] & (1 << i)) K[20 + i] = Math.max(-FL.limit * D2R, Math.min(FL.limit * D2R, c[20 + i])); // build 161: the auto trim's angles for the plane as it stands (inputs of kind 9)
@@ -42,30 +48,51 @@ FBF.keeper = (function () {
     if (!live) { K[40] = 0; K[41] = 0; K[15] = 0; K[16] = 0; K[17] = 0; K[18] = 0; K[19] = 0; K[20] = 0; K[21] = 0; K[22] = 0; K[23] = 0; K[36] = 0; K[37] = 0; } // a pull and a trim count only while the air acts
     const h = K[19], dm = FL.rate * D2R / T.rate, lim = FL.limit * D2R;
     if (!live || K[27] !== 1) { K[24] = 0; K[25] = 0; } // build 162: the wing's lean against the bank, in a cruise of the game
-    else if ((h & 3) === 0) { const bd = LV.band * D2R, off = K[26] - K[36], sp = Math.max(0, Math.min(1, K[34] / LV.air)); K[25] = Math.max(-lim, Math.min(lim, K[25] + (LV.walk * Math.max(-bd, Math.min(bd, off)) * sp * sp - (sp < 0.5 ? K[25] : 0)) / T.rate)); K[24] = Math.max(-lim, Math.min(lim, LV.lean * off + K[25])); } // (off: the bank past the bank that the trim holds, build 166) // (while a finger holds the wing, the lean waits as it stands)
+    else if ((h & 3) === 0 && !turning(K)) { const bd = LV.band * D2R, off = K[26] - K[36], sp = Math.max(0, Math.min(1, K[34] / LV.air)); K[25] = Math.max(-lim, Math.min(lim, K[25] + (LV.walk * Math.max(-bd, Math.min(bd, off)) * sp * sp - (sp < 0.5 ? K[25] : 0)) / T.rate)); K[24] = Math.max(-lim, Math.min(lim, LV.lean * off + K[25])); } // (off: the bank past the bank that the trim holds, build 166) // (while a finger holds the wing, the lean waits as it stands; build 215: and while the player turns the plane with the throttles, so it banks into the turn)
     for (let i = 0; i < 4; i++) {
       const o = i ^ 1, pl = (h >> i) & 1 ? K[15 + i] : i < 2 && (h >> o) & 1 ? -K[15 + o] : 0, t = Math.max(-lim, Math.min(lim, K[20 + i] + pl + (i === 0 ? -K[24] : i === 1 ? K[24] : 0))), d = t - K[11 + i]; // a wing side with no finger mirrors the other side's pull. The pull adds to the trim (build 161)
       K[11 + i] += d > dm ? dm : d < -dm ? -dm : d;
     }
   }
-  const EO = { T: 0, nb: 0, n: 0, can: 0 };
-  function engine(K, M, c, ground) { // build 164: the engine in a step (proc/motor.js; spec 9.2). K[28] the lever that the player set (0 standby to 1 full), K[29] 1 when the prop is off, K[30] the
-    // band's turns, K[31] the lever as it acts (a brake loosens slowly and sets fast: build 94's lever), K[32] the prop's pull in this step (N), K[33] its speed (rev/s), K[34] the plane's
-    // speed along its nose as the step reads it (m/s), K[35] 1 while an engine acts. c: the step's controls (c[18]: a new lever in c[24], a new off switch in c[25]). The band spends its
-    // turns as the prop takes them, and the hamster's wind adds to a prop that is off or at standby. Build 200 (Tony, 2026-12-18, 15:17: "A super wind button that gives 20% charge a
-    // second every 60 seconds", and 15:22: "No it goes to 200%"): K[38] the super wind's wait (s of game time; 0 when it is ready), K[39] 1 while it winds. A press (c[28]) while it is ready
-    // and the band is short of its top (M.over: 200%, as the hamster winds a prop that is off) winds the band at SW.rate of a full band a second, whatever the lever, up to that top; the wait
+  const EO = { T: 0, nb: 0, n: 0, can: 0 }, lim01 = (v) => Math.max(0, Math.min(1, v));
+  const bits = (m) => { let n = 0; for (; m > 0; m &= m - 1) n++; return n; };
+  function engines(K, m) { // build 215: the engines at the places m (bits) work from now on, and each takes the plane's own lever, switch and charge (K[28] to K[31]): a cruise's start, a test, a lab
+    K[EM] = m; for (let e = 0; e < NE; e++) { K[EL + e] = K[28]; K[EX + e] = K[29]; K[ET + e] = K[30]; K[EA + e] = K[31]; K[EF + e] = 0; K[EW + e] = 0; } }
+  function top(K) { // build 215: the highest lever of the props that turn, or 0. The float and the crane act while no lever stands past its center (Tony: "engines below takeoff threshold")
+    const m = K[EM]; if (m === 0) return K[29] === 1 ? 0 : K[28]; let v = 0; for (let e = 0; e < NE; e++) if ((m >> e) & 1 && K[EX + e] !== 1 && K[EL + e] > v) v = K[EL + e]; return v; }
+  function engine(K, M, c, ground) { // build 164: the engine in a step (proc/motor.js; spec 9.2). Build 215 (Tony, 2026-12-23, 22:38: "Expose all engine props individually to the user as build 94. Throttle to a side prop will turn the plane as desired by the player."): each engine has a lever, a switch, a charge and a
+    // pull of its own (K[67] on), on the one motor M that they all have (the pool's bands are split evenly). The lever as it acts follows the player's slowly up and fast down (build 94's lever). K[34] is the plane's speed along its nose as the step reads it (m/s), K[35] 1 while an engine acts. c: the step's controls: the big throttle sets every lever and every switch
+    // (c[18], c[24], c[25]), and at its full end it turns every prop on (Tony, 2026-12-15, 18:58: "The all throttle has a full power detent that overrides hamster charge manager and off toggled throttles"); then the engines' own (c[66] on). After those the big throttle stands at their mean, as build 94's did.
+    // A band spends its turns as its prop takes them. The hamster winds the bands whose prop is off or at standby: near the ground all of them at once (Tony, 2026-12-18, 16:28: "Fast charge charges all props"), in the air one at a time, the emptiest (he runs in one wheel).
+    // Build 200 (Tony, 2026-12-18, 15:17: "A super wind button that gives 20% charge a second every 60 seconds", and 15:22: "No it goes to 200%"): K[38] the super wind's wait (s of game time; 0 when it is ready), K[39] 1 while it winds. A press (c[28]) while it is ready
+    // and a band is short of its top (M.over: 200%, as the hamster winds a prop that is off) winds every band at SW.rate of a full band a second, whatever the lever, up to that top; the wait
     // starts at the press. A cruise starts with it ready (the start's K.fill)
-    const h = 1 / T.rate, LV = P_.motor.lever, SW = P_.motor.superWind;
-    if (c !== null) { if (c[18] & 1) K[28] = Math.max(0, Math.min(1, c[24])); if (c[18] & 2) K[29] = c[25] > 0 ? 1 : 0; }
-    K[38] = K[38] - h < 0.5 * h ? 0 : K[38] - h; if (c !== null && c[28] > 0 && K[38] === 0 && K[39] !== 1 && K[30] < M.over) { K[39] = 1; K[38] = SW.every; } // the super wind: a press while it is ready (its wait counts down by the steps, and the last half step's rounding ends it)
-    const d = K[28] - K[31]; K[31] += d > 0 ? Math.min(d, LV.open * h) : Math.max(d, -LV.hold * h);
-    FBF.motor.run(M, K[31], K[29] === 1, K[30], K[34], EO);
-    K[30] = Math.max(0, K[30] - EO.nb * h);
-    if (winds(K, M)) K[30] = FBF.motor.wind(M, K[30], h, ground, K[29] === 1);
-    if (K[39] === 1) { const cw = FBF.motor.charge(M, K[30]) + SW.rate * h; if (cw >= P_.hamster.over) { K[30] = Math.max(K[30], M.over); K[39] = 0; } else K[30] = FBF.motor.turnsAt(M, cw); } // the super wind's share of this step, up to the band's top
-    K[32] = EO.T; K[33] = EO.n;
+    const h = 1 / T.rate, LV = P_.motor.lever, SW = P_.motor.superWind, m = K[EM], n = Math.max(1, bits(m)); let e;
+    if (c !== null) {
+      if (c[18] & 1) { K[28] = lim01(c[24]); if (K[28] === 1) K[29] = 0; for (e = 0; e < NE; e++) { K[EL + e] = K[28]; if (K[28] === 1) K[EX + e] = 0; } }
+      if (c[18] & 2) { K[29] = c[25] > 0 ? 1 : 0; for (e = 0; e < NE; e++) K[EX + e] = K[29]; }
+      if (c[66]) { for (e = 0; e < NE; e++) { if (c[66] & (1 << e)) K[EL + e] = lim01(c[67 + e]); if (c[66] & (32 << e)) K[EX + e] = c[72 + e] > 0 ? 1 : 0; } if (m) { let v = 0; for (e = 0; e < NE; e++) if ((m >> e) & 1) v += K[EL + e]; K[28] = v / n; } }
+    }
+    let off = 1, low = -1, least = Infinity; for (e = 0; e < NE; e++) { K[EW + e] = 0; if ((m >> e) & 1) { if (K[EX + e] !== 1) off = 0; if (K[ET + e] < least) least = K[ET + e]; } } K[29] = m ? off : K[29];
+    K[38] = K[38] - h < 0.5 * h ? 0 : K[38] - h; if (c !== null && c[28] > 0 && K[38] === 0 && K[39] !== 1 && least < M.over) { K[39] = 1; K[38] = SW.every; } // the super wind: a press while it is ready (its wait counts down by the steps, and the last half step's rounding ends it)
+    let turns = 0, act = 0, pull = 0, turn = 0, wound = 1;
+    for (e = 0; e < NE; e++) { if (!((m >> e) & 1)) { K[EA + e] = K[EL + e]; K[EF + e] = 0; continue; }
+      const d = K[EL + e] - K[EA + e]; K[EA + e] += d > 0 ? Math.min(d, LV.open * h) : Math.max(d, -LV.hold * h);
+      FBF.motor.run(M, K[EA + e], K[EX + e] === 1, K[ET + e], K[34], EO); K[ET + e] = Math.max(0, K[ET + e] - EO.nb * h); K[EF + e] = EO.T; turn += EO.n;
+      if ((K[EX + e] === 1 || K[EA + e] <= 1e-9) && K[ET + e] < (K[EX + e] === 1 ? M.over : M.full)) { if (ground) K[EW + e] = 1; else if (low < 0 || K[ET + e] < K[ET + low]) low = e; } }
+    if (low >= 0) K[EW + low] = 1;
+    for (e = 0; e < NE; e++) if ((m >> e) & 1) { if (K[EW + e] === 1) K[ET + e] = FBF.motor.wind(M, K[ET + e], h, ground, K[EX + e] === 1);
+      if (K[39] === 1) { const cw = FBF.motor.charge(M, K[ET + e]) + SW.rate * h; if (cw >= P_.hamster.over) K[ET + e] = Math.max(K[ET + e], M.over); else { K[ET + e] = FBF.motor.turnsAt(M, cw); wound = 0; } } // the super wind's share of this step, up to the band's top
+      turns += K[ET + e]; act += K[EA + e]; pull += K[EF + e]; }
+    if (K[39] === 1 && wound === 1) K[39] = 0;
+    if (m) { K[30] = turns / n; K[31] = act / n; } K[32] = pull / n; K[33] = turn / n;
   }
+  function others(K, e) { const m = K[EM]; let s = 0, n = 0; for (let i = 0; i < NE; i++) if (i !== e && (m >> i) & 1 && K[EX + i] !== 1) { s += K[EL + i]; n++; } return s / n; } // build 215: the mean lever of the other props that turn, or NaN
+  function still(K) { const m = K[EM]; let s = 0; for (let e = 0; e < NE; e++) if ((m >> e) & 1 && K[EX + e] === 1) s |= 1 << e; return s; } // build 215: the places whose prop is off, as bits
+  function pull(K) { const m = K[EM]; let s = 0, n = 0; for (let e = 0; e < NE; e++) if ((m >> e) & 1 && K[EX + e] !== 1) { s += K[EF + e]; n++; } return n > 0 ? s / n : 0; } // build 215: the mean pull (N) of the props that turn, for the auto trim: it flies the plane as if they all pulled alike, so it does not fight a turn that the player sets
+  function pulls(K, P, ent) { // build 215: the engines' pulls into the step's words: 19 their mean, and 72 to 79 what each entry of the props' table pulls past it (ent: the entries' places: proc/grown.js's places). An engine that the page has not named yet takes the mean
+    P[19] = K[32]; for (let i = 0; i < 8; i++) P[72 + i] = ent && i < ent.length && (K[EM] >> ent[i]) & 1 ? K[EF + ent[i]] - K[32] : 0; }
+  function loose(P, s) { P[19] *= s; for (let i = 72; i < 80; i++) P[i] *= s; } // the props pull with this share of their pull (the float, the crane)
   const FT = P_.float;
   function carry(K, c, P, live) { // build 213: the float in a step (spec 9.6; particle/frame.wgsl's airL does its work). The page sends its goal and its begin and end as inputs of kind 16 (proc/float.js), so a replay holds them. Its share of the weight comes and goes evenly. When the throttle
     // passes its center (Tony: "engines below takeoff threshold"), it lets the plane go at once, and the plane may roll: a share below 0 tells the step to hold it no more along the ground
@@ -74,11 +101,11 @@ FBF.keeper = (function () {
       if (c && (c[40] & 7) === 7) { K[44] = c[41]; K[45] = c[42]; K[46] = c[43]; const h = 0.5 * c[44], p = 0.5 * c[45], r = 0.5 * c[46], sh = Math.sin(h), ch = Math.cos(h), sp = Math.sin(p), cp = Math.cos(p), sr = Math.sin(r), cr = Math.cos(r); // the heading about the world's up, then the pitch about the span, then the roll about the nose
         K[47] = ch * sp * cr - sh * cp * sr; K[48] = ch * cp * sr + sh * sp * cr; K[49] = ch * sp * sr + sh * cp * cr; K[50] = ch * cp * cr - sh * sp * sr; }
       if (c && (c[40] & 8)) K[42] = c[47] > 0 ? 1 : K[42] === 1 ? 3 : K[42];
-      if (K[42] === 1 && K[29] !== 1 && K[28] > FT.lever) K[42] = 2;
+      if (K[42] === 1 && top(K) > FT.lever) K[42] = 2;
       const d = 1 / T.rate; K[43] = K[42] === 1 ? Math.min(1, K[43] + d / FT.on) : Math.max(0, K[43] - d / (K[42] === 2 ? FT.go : FT.off)); if (K[42] !== 1 && K[43] < 1e-9) { K[42] = 0; K[43] = 0; }
     }
     const f = K[43], s = f * f * (3 - 2 * f); if (!(s > 0)) { P.fill(0, 44, 56); return; }
-    for (let i = 0; i < 3; i++) P[44 + i] = K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = K[47 + i]; P[52] = FT.speed; P[53] = FT.turn; P[54] = FT.near; P[55] = FT.grip; P[19] *= 1 - s; // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
+    for (let i = 0; i < 3; i++) P[44 + i] = K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = K[47 + i]; P[52] = FT.speed; P[53] = FT.turn; P[54] = FT.near; P[55] = FT.grip; loose(P, 1 - s); // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
   }
   const CN = P_.crane;
   function web(K, c, P, live, pk) { // build 214: the crane's string in a step (spec 9.6; particle/frame.wgsl's webJ does its work). The page sends its numbers as inputs of kind 17 (proc/crane.js), so a replay holds them. The tip goes to its place a step at a time, at the crane's own speed. The throttle past its center lets the
@@ -86,24 +113,32 @@ FBF.keeper = (function () {
     if (c && (c[48] & 128) && pk && live) pk.sticks += c[63]; // the spider packed the crane before the plane flew off: its sticks join the inventory (Tony, 2026-12-23, 19:13)
     if (!live) { K[51] = 0; K[59] = 0; }
     else if (c && c[48]) { const w = c[48]; if (w & 1) { K[55] = c[49]; K[56] = c[50]; } if (w & 2) { K[54] = c[51]; if (c[52] > 0) { K[52] = K[55]; K[53] = K[56]; } } if (w & 4) { K[57] = c[53]; K[58] = c[54]; } if (w & 8) { K[59] = c[55]; K[66] = c[56]; } if (w & 16) { K[60] = c[57]; K[61] = c[58]; } if (w & 32) { K[62] = c[59]; K[63] = c[60]; } if (w & 64) { K[64] = c[61]; K[65] = c[62]; } }
-    if (K[29] !== 1 && K[28] > FT.lever) K[59] = 0;
+    if (top(K) > FT.lever) K[59] = 0;
     { const dx = K[55] - K[52], dy = K[56] - K[53], l = Math.hypot(dx, dy), m = CN.sweep / T.rate, f = l > m ? m / l : 1; K[52] += dx * f; K[53] += dy * f; }
     K[51] = K[59] > 0 ? 1 : 0; if (K[51] === 0) { P.fill(0, 56, 72); return; }
-    P[56] = K[52]; P[57] = K[53]; P[58] = K[54]; P[59] = K[57]; P[60] = K[60]; P[61] = K[61]; P[62] = K[62]; P[63] = K[58]; P[64] = K[63]; P[65] = K[64]; P[66] = K[65]; P[67] = K[66]; P[68] = K[59]; P[69] = 1 / (CN.r * CN.r); P[70] = 0; P[71] = 0; P[19] = 0;
+    P[56] = K[52]; P[57] = K[53]; P[58] = K[54]; P[59] = K[57]; P[60] = K[60]; P[61] = K[61]; P[62] = K[62]; P[63] = K[58]; P[64] = K[63]; P[65] = K[64]; P[66] = K[65]; P[67] = K[66]; P[68] = K[59]; P[69] = 1 / (CN.r * CN.r); P[70] = 0; P[71] = 0; loose(P, 0);
   }
   function motorOf(Wn) { const pk = Wn.pk, n = Math.max(1, pk.eng); return FBF.motor.make(Object.assign({}, FBF.motor.count(Wn.grow.margs, n), { bands: pk.bands / n })); } // build 203: each engine's motor, on its share of the pool. Build 205: with the pull that a plane with so many engines needs from each (needs: proc/motor.js's needOf)
+  const CH = new Float64Array(NE);
   function pool(K, Wn, c) { // build 203 (Tony, 2026-12-18, 19:56: "Bands are distributed evenly between engines alternating sides and recalculated on new engine or engine lost or bands gained.
     // losing the charge energy of the lost engine. Band pickups arrive with full energy and 10% of total capacity per pickup"): the plane's bands are a pool, split evenly between the engines
-    // that pull. All engines take one lever, so they hold one charge (K[30]: each engine's turns; the odd band's side waits for the engine step's band for each engine). A new engine splits the
+    // that pull (the odd band's side waits for the engine step's band for each engine). A new engine splits the
     // pool again, and the charge stays; a lost engine takes its share of the charge with it, and its bands stay in the pool; a band pickup's bands join wound, with 10% of the pool's capacity
     // more, up to full (proc/pickups.js's gain). The motor follows the share of each engine (a band's energy grows with its count, so the charge is the pool's too)
     // Build 205: the plane does not feel a motor change: the lever moves to where the new motor pulls as the old one did (at standby and at full it stays), and a new engine shares the pull of the engines before it
-    const pk = Wn.pk, G = Wn.grow; if (!G || !G.margs) return; let share = -1, part = 1; // part: each engine's pull after, as a share of its pull before
-    if (c[34] > 0 && c[34] - 1 !== pk.eng) { const n = c[34] - 1; share = FBF.motor.charge(G.motor, K[30]); if (n < pk.eng) share *= n / pk.eng; else part = Math.max(1, pk.eng) / n; pk.eng = n; }
-    if (c[34] > 0 && c[39] > pk.bands) { const k = c[39] - pk.bands; if (share < 0) share = FBF.motor.charge(G.motor, K[30]); share = FBF.pickups.gain(share, pk.bands, k); pk.bands += k; } // build 206: with the part limits off, the bands that endless flight takes at this count of engines. They join as a pickup's do
-    for (let i = 0; i < c[29]; i++) { const cell = c[30 + i]; if (!FBF.pickups.take(pk, cell)) continue; const k = FBF.pickups.size(Wn.Wd.valley, cell), what = FBF.pickups.kind(Wn.Wd.valley, cell); if (what === 1) { pk.sticks += k; continue; } if (what === 2) { pk.paper += k; continue; } if (share < 0) share = FBF.motor.charge(G.motor, K[30]); share = FBF.pickups.gain(share, pk.bands, k); pk.bands += k; } // build 204: sticks and paper go into the inventory
-    if (share >= 0) { const M0 = G.motor, t0 = K[30], M = motorOf(Wn), t = FBF.motor.turnsAt(M, share), V = K[34]; G.motor = M; K[30] = t;
-      for (const i of [28, 31]) if (K[i] > 0 && K[i] < 1) { const T0 = FBF.motor.run(M0, K[i], false, t0, V, EO).T; if (T0 > 1e-4) K[i] = FBF.motor.leverFor(M, T0 * part, t, V); } }
+    // Build 215: each engine has a charge of its own (CH: a share of a full band). The bands stay split evenly, so an engine keeps its charge when a new one takes a part of its bands, and the new one starts with the mean charge; the unwound bands of a lost engine thin out the charge of the others
+    const pk = Wn.pk, G = Wn.grow; if (!G || !G.margs) return; let part = 1, moved = false; const M0 = G.motor, m0 = K[EM], n0 = bits(m0); // part: each engine's pull after, as a share of its pull before
+    if (c[34] > 0 || c[29] > 0) for (let e = 0; e < NE; e++) CH[e] = (m0 >> e) & 1 ? FBF.motor.charge(M0, K[ET + e]) : 0;
+    if (c[34] > 0 && c[34] - 1 !== m0) { const m1 = c[34] - 1, n1 = bits(m1), kept = m0 & m1, add = bits(m1 & ~m0); let sum = 0, act = 0; for (let e = 0; e < NE; e++) if ((kept >> e) & 1) { sum += CH[e]; act += K[EA + e]; }
+      const k = bits(kept), fresh = n0 > 0 ? (add > 0 ? Math.max(0, sum * (n1 / n0 - 1) / add) : 0) : FBF.motor.charge(M0, K[30]); // (a plane with no engine kept its last charge in K[30])
+      for (let e = 0; e < NE; e++) { if (!((m1 >> e) & 1)) CH[e] = 0; else if ((m0 >> e) & 1) CH[e] *= Math.min(1, n1 / n0); else { CH[e] = fresh; K[EL + e] = K[28]; K[EX + e] = K[29]; K[EA + e] = k > 0 ? act / k : K[31]; } }
+      if (n0 > 0 && n1 > n0) part = n0 / n1; pk.eng = n1; K[EM] = m1; moved = true; }
+    const gain = (k) => { for (let e = 0; e < NE; e++) if ((K[EM] >> e) & 1) CH[e] = FBF.pickups.gain(CH[e], pk.bands, k); pk.bands += k; moved = true; };
+    if (c[34] > 0 && c[39] > pk.bands) gain(c[39] - pk.bands); // build 206: with the part limits off, the bands that endless flight takes at this count of engines. They join as a pickup's do
+    for (let i = 0; i < c[29]; i++) { const cell = c[30 + i]; if (!FBF.pickups.take(pk, cell)) continue; const k = FBF.pickups.size(Wn.Wd.valley, cell), what = FBF.pickups.kind(Wn.Wd.valley, cell); if (what === 1) { pk.sticks += k; continue; } if (what === 2) { pk.paper += k; continue; } gain(k); } // build 204: sticks and paper go into the inventory
+    if (moved) { const M = motorOf(Wn), V = K[34], m = K[EM], n = Math.max(1, bits(m)); let turns = 0, set = 0, act = 0; G.motor = M;
+      for (let e = 0; e < NE; e++) if ((m >> e) & 1) { const t0 = (m0 >> e) & 1 ? K[ET + e] : K[30], t = FBF.motor.turnsAt(M, CH[e]); for (const i of [EL + e, EA + e]) if (K[i] > 0 && K[i] < 1) { const T0 = FBF.motor.run(M0, K[i], false, t0, V, EO).T; if (T0 > 1e-4) K[i] = FBF.motor.leverFor(M, T0 * part, t, V); } K[ET + e] = t; turns += t; set += K[EL + e]; act += K[EA + e]; }
+      if (m) { K[28] = set / n; K[30] = turns / n; K[31] = act / n; } }
   }
   function home(K, P, Wn) { P[8] = 0; P[9] = 0; P[10] = 0; P[11] = 3; K[0] = 0; K[1] = Wn.glide ? Math.min(3, K[1] + 1) : (K[1] + 1) % 3; K.fill(0, 11); } // the way home, and the next flight
   function step(K, s, P, ring, touches, Wn, ctl) { // the logic for step s (s >= 1): the step's pull (P[4..6]), its input (P[8..11]: a throw or the way home) from the touches at s, and its flaps from the controls at s (ctl)
@@ -121,7 +156,7 @@ FBF.keeper = (function () {
         else { const v = FBF.world.throwVelocity(Wn.Wd, Wn.Wd.speeds[K[1]]); P[8] = v[0]; P[9] = v[1]; P[10] = v[2]; P[11] = 2; }
         K[0] = 1; K[3] = s; K[2] = 0; K[5] = s; K[10] = 0; K.fill(0, 11); // a throw and a glide start with flat strips
         if (K[1] === 3 && Wn.pk) { FBF.pickups.clear(Wn.pk); FBF.pickups.hand(Wn.pk); if (Wn.grow && Wn.grow.margs) { Wn.pk.bands = Math.max(Wn.pk.bands, Wn.grow.bands0); Wn.pk.eng = Wn.grow.eng0; Wn.grow.motor = motorOf(Wn); } } // build 203: a cruise starts with every band pickup in its place, and with its pool on the start plane's engines: the bands that the last cruise ended with (Home keeps them, as it keeps the plane's last size), at least the start plane's. Build 204: and with the inventory that the last cruise ended with, at least a handful
-        if (K[1] === 3 && Wn.grow && Wn.grow.motor) { const rd = !!Wn.grow.glide.road; K[28] = rd ? 0 : Wn.grow.lever0; K[31] = K[28]; K[30] = Wn.grow.motor.full; K[34] = rd ? 0 : Wn.grow.glide.trim.V; } // build 164: a cruise starts with a full band, and with the lever at which the prop holds the whole plane level. Build 202: a start on the road (at rest) starts at standby, and the player's throttle takes it off
+        if (K[1] === 3 && Wn.grow && Wn.grow.motor) { const rd = !!Wn.grow.glide.road; K[28] = rd ? 0 : Wn.grow.lever0; K[31] = K[28]; K[30] = Wn.grow.motor.full; K[34] = rd ? 0 : Wn.grow.glide.trim.V; K[29] = 0; engines(K, Wn.grow.mask0 === undefined ? 1 : Wn.grow.mask0); } // build 164: a cruise starts with a full band, and with the lever at which the prop holds the whole plane level. Build 202: a start on the road (at rest) starts at standby, and the player's throttle takes it off
         if (K[1] === 3 && !Wn.grow && Wn.glide.strips) { for (let i = 0; i < 4; i++) K[20 + i] = Wn.glide.strips[i]; K[40] = Wn.glide.split || 0; K[41] = K[40]; } // build 209: the accept test's glide of a plane of hulls holds its strips at its trim's own angles (proc/trim.js's glide)
         if (K[1] === 3 && Wn.grow && Wn.grow.trim) { for (let i = 0; i < 4; i++) K[20 + i] = Wn.grow.trim[i]; K[36] = Wn.grow.bank || 0; K[37] = Wn.grow.dif || 0; K[40] = Wn.grow.split || 0; K[41] = K[40]; } // build 161: a cruise starts with home's plane's trim, and the strips move there at their rate
       }
@@ -134,12 +169,12 @@ FBF.keeper = (function () {
     flaps(K, ctl || null, P[1] === 1); const rib = FL.words(K, 11, P, 28, K[41]);
     const cut = ctl && ctl[10] > 0 && P[1] === 1; P[38] = cut ? 1 : 0; P[39] = cut ? ctl[11] : 0; // a cut, while the air acts: one a step (the last of the step's)
     P[2] = ctl && ctl[12] > 0 && K[0] !== 0 ? ctl[13] + 1 : 0; // a leave (build 150), in any flight: one a step (the last of the step's), as its number plus 1
-    P[16] = 0; P[17] = 0; P[18] = 0; P[19] = 0; K[35] = P[1] === 1 && Wn.grow && Wn.grow.motor ? 1 : 0; // the wind: none yet. Word 19 (build 156): each prop's pull (N) while the air acts, with the growth on. Build 164: the engine's pull (the prop's motor, its lever and its band)
+    P[16] = 0; P[17] = 0; P[18] = 0; P[19] = 0; P.fill(0, 72, 80); K[35] = P[1] === 1 && Wn.grow && Wn.grow.motor ? 1 : 0; // the wind: none yet. Word 19 (build 156): each prop's pull (N) while the air acts, with the growth on. Build 164: the engine's pull (the prop's motor, its lever and its band)
     if (K[35] === 1) { // the plane's speed along its nose, from the newest summary that this step may read (the band's spend and the prop's pull hang on it)
       let ground = false; // build 201: the hamster's wind near the ground (low)
       if (q > K[3] && FBF.ring.has(ring, q)) { const o = FBF.ring.at(ring, q), qx = f[o + 20], qy = f[o + 21], qz = f[o + 22], qw = f[o + 23]; K[34] = f[o + 4] * 2 * (qx * qy - qw * qz) + f[o + 5] * (1 - 2 * (qx * qx + qz * qz)) + f[o + 6] * 2 * (qy * qz + qw * qx); ground = low(Wn, ring, q); }
       if (ctl && Wn.pk) pool(K, Wn, ctl); // build 203: the pool's changes in this step (its engines, its pickups)
-      engine(K, Wn.grow.motor, ctl || null, ground); P[19] = K[32];
+      engine(K, Wn.grow.motor, ctl || null, ground); pulls(K, P, Wn.grow.ent);
     }
     if (ctl && Wn && Wn.pk && P[1] === 1) { FBF.pickups.spend(Wn.pk, ctl); if (ctl[38] > 0) Wn.pk.form = ctl[38] - 1; } // build 204: the part that the spider builds or takes off in this step, in the inventory. Build 205: and the form that she works toward
     carry(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 213: the float, in a cruise of the game
@@ -158,8 +193,8 @@ FBF.keeper = (function () {
     // groundH (1 m) of the ground under it, build 94's rule (its 0.25 m was "a little too low")
     if (!Wn || q < 1 || !FBF.ring.has(ring, q)) return false; const o = FBF.ring.at(ring, q), f = ring.f; return f[o + 3] - FBF.world.heightAt(Wn, f[o + 1], f[o + 2]) <= P_.hamster.groundH;
   }
-  function winds(K, M) { return (K[29] === 1 || K[31] <= 1e-9) && K[30] < (K[29] === 1 ? M.over : M.full); } // build 201: the hamster winds the band (in a step of the engine): its prop off or at standby, and the band short of his top (full, or 200% on a prop that is off)
-  function windsLow(K, Wn, ring, s) { const M = Wn && Wn.grow ? Wn.grow.motor : null; return !!M && K[35] === 1 && winds(K, M) && s - T.lag > K[3] && low(Wn, ring, s - T.lag); } // build 201: his fast wind, as step s took it, while an engine acts (the page's shaking wheel)
+  function winds(K, e) { if (e !== undefined) return K[EW + e] === 1; for (let i = 0; i < NE; i++) if (K[EW + i] === 1) return true; return false; } // build 201: the hamster winds a band in the newest step: its prop off or at standby, and the band short of his top (full, or 200% on a prop that is off). e (build 215): the engine at that place
+  function windsLow(K, Wn, ring, s) { return !!(Wn && Wn.grow && Wn.grow.motor) && K[35] === 1 && winds(K) && s - T.lag > K[3] && low(Wn, ring, s - T.lag); } // build 201: his fast wind, as step s took it, while an engine acts (the page's shaking wheels)
   function resting(K, Wn) { // build 200: a cruise in the valley at rest on its ground (slower than the stop speed for the stop time): its flight goes on, and the page offers the restart
     const g = Wn && K[1] === 3 ? (Wn.grow ? Wn.grow.glide : Wn.glide) : null; return K[0] === 1 && !!(g && g.valley) && K[2] >= P_.course.stopTime - 1e-9;
   }
@@ -170,7 +205,7 @@ FBF.keeper = (function () {
     if (K[0] === 1 && ring.newest >= 0) { const o = FBF.ring.at(ring, ring.newest); cur[2] = ring.f[o + 15]; cur[3] = ring.f[o + 16]; cur[4] = ring.f[o + 17]; cur[5] = ring.f[o + 18]; } // in flight: the newest summary's counts
     else if (K[0] === 2) { cur[2] = K[6]; cur[3] = K[7]; cur[4] = K[8]; cur[5] = K[9]; } // stopped: the counts at the stop
     for (let j = 0; j < 4; j++) cur[7 + j] = K[0] === 1 && K[1] === 3 ? Math.round(K[11 + j] / D2R) : 0;
-    const mo = Wn.grow ? Wn.grow.motor : null; cur[11] = 0; cur[12] = 0; cur[13] = !resting(K, Wn) ? 0 : !mo ? 2 : winds(K, mo) ? 1 : K[30] >= (K[29] === 1 ? mo.over : mo.full) ? 3 : 2; // build 201: at rest on the valley's ground: 1 the hamster winds, 2 the lever is up, 3 the band at his top
+    const mo = Wn.grow ? Wn.grow.motor : null; cur[11] = 0; cur[12] = 0; cur[13] = !resting(K, Wn) ? 0 : !mo ? 2 : winds(K) ? 1 : K[30] >= (K[29] === 1 ? mo.over : mo.full) ? 3 : 2; // build 201: at rest on the valley's ground: 1 the hamster winds, 2 the lever is up, 3 the band at his top
     cur[15] = K[42]; // build 213: the float's state
     cur[14] = Wn.pk && K[0] === 1 && K[1] === 3 ? Wn.pk.n : 0; // build 203: the band pickups that the cruise took
     if (K[0] === 1 && K[1] === 3 && ring.newest >= 0) { const o = FBF.ring.at(ring, ring.newest), f = ring.f; cur[11] = band(Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]), shown[11]); cur[12] = band(-f[o + 6], shown[12]); } // a cruise: the newest summary's speed, and its sink
@@ -187,5 +222,5 @@ FBF.keeper = (function () {
     else said = (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     return said;
   }
-  return { make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
+  return { NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
 })();

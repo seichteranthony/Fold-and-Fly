@@ -2309,3 +2309,48 @@ Claude's answer to 21:30, sent at once: this build takes the options and the pac
 - **The plan of the crane in build 213's handoff** (the float's push turns the plane under the crane's string): dropped for the same words.
 
 **The case for the next build** (`DIVE='11,60,25'` in `tools/fly_trim.js`): the start plane hits the floor at 11 m/s, 60 degrees nose down with 25 degrees of roll. It rests with some 110 broken glued ends and 5 snapped sticks. By today's rules the spider takes 78 parts off in 20 s, and at 19.5 s the repair itself breaks a part of 12 g off the plane. That is Tony's words: "I think the first fix breaks the further parts off."
+
+### Build 215: a throttle for each engine (2026-12-23)
+
+Build 214's report asked Tony one question: must the crane also turn a plane that stands upright with its nose up the valley? His answer, 22:38, is a third way:
+
+"C. Expose all engine props individually to the user as build 94. Throttle to a side prop will turn the plane as desired by the player. They have a little hide throttled pill that hides and shows them. It's left of accept test button and shaped like the power buttons with a prop symbol."
+
+Claude's reading, sent to him at the start: the crane leaves an upright plane alone, and the player turns it with the engines. Each engine gets a small throttle, in the order of the props from left to right, with its own charge under it, and a tap at the bottom turns that prop off and on, as in build 94. The big throttle still sets all of them at once. A side throttle turns the plane on the ground and in the air, and the auto trim does not fight a turn that he sets. A side throttle past its center also lets the float go. The pill stands first in the bottom row, where Accept test was (that button is in the options now). Claude built this first, as build 215, because it is the smaller work: the repair in place follows as build 216, and promote and demote as build 217.
+
+Two more messages while the build was made:
+
+- 22:46: "Move the top right buttons below the port. They're obscuring forward."
+- 22:49: "Also the pickups floating on the little viewport should be clickable. Long press on it to change zoom. Double tap to focus characters."
+
+**What the build holds** (spec 9.2, 9.3, 9.4, 9.5, 4.5)
+
+- **The engines**: each of the five places along the span has a lever, an off switch, a charge and a pull of its own (`proc/keeper.js`, `K[67..97]`), on the one motor that all engines have. The step takes each engine's pull at its own prop (`airR` in `particle/frame.wgsl`, the step's words 72 to 79). A band spends by its own lever.
+- **The big throttle** sets all levers, and its full end turns every prop on. After a change of one engine it stands at the mean.
+- **The pool**: a new engine takes its share of the bands and starts with the mean charge, and the others keep theirs. A lost engine takes its charge with it, and its unwound bands thin out the charge of the others. A pickup winds every band by its share, and the super wind winds every band.
+- **The hamster** winds one band at a time in the air, the emptiest of those whose prop is off or at standby, and all of them at once near the ground ("Fast charge charges all props"). His wheel shakes at the engines that he winds near the ground.
+- **A turn in the air**: the wing's leveling waits while the levers of the props that turn differ by more than 2%. With it at work the first try in the lab stopped after 30 degrees. The auto trim takes the mean pull of the props that turn, so it does not fight the turn. A prop that is off is no turn: the trim flies straight on the others.
+- **The page**: the small throttles right of the big one (46 by 108 px against 64 by 132), the pill with an S in a circle, and the counters in a line above when the throttles need the room. A small throttle within 5% of the others falls in line with them (build 94's rule). The page keeps the pill's choice.
+- **The top right corner**: the three buttons in a row under the small viewport.
+- **The small viewport's touches**: a tap takes the pickup whose mark lies there, a long press changes its zoom, and a double tap goes from the plane to the spider and back. She is the one character with a place today, on the frame or at her crane.
+- Claude's numbers: 2% for even levers, 0.45 s for the long press, 0.35 s between the two taps, and 0.35 m from the eye to the spider.
+
+**The lab's flights** (`tools/fly_trim.js` with `ENG`, the CPU step):
+
+- On a flat floor, two engines, the left one at full: half round in about 2.3 s, in a circle of about 1.5 m, with nothing cracked. Three engines, the outer left one at full: faster still, with nothing cracked.
+- In the air, two engines, the left one at full and the right one at standby: the plane banks to 30 degrees and flies a full circle in 5.5 s, 9 m wide, at 4.9 m/s and 1 m/s of sink, stable, with nothing cracked. With the levers even again the wings are level after a second, and a small swing dies out.
+- One prop off and the other at full: the trim holds the heading within 10 degrees, then steady 3 to 4 degrees off, with the fins at up to 8 degrees.
+
+**Checks here**
+
+- Unit tests: 180 of 180, 297 s (9 new: the engines' own throttles, the hamster's one band, the super wind on every band, the leveling that waits, the pool with uneven charges, the places, the pulls on the plane, the trim with a prop off, and the viewport's focus).
+- The GPU against the CPU step, the short test: PASS, 897 s. New in it: the five engines of the whole plane, each with a pull of its own, with each joint's force within 0.050 uN of the CPU's (119.0, 38.8, 64.8, 77.0, 120.0 mN).
+- The page: every new touch acts (a drag of each throttle, the fall in line, off and on by a tap, the big throttle over the small ones, the pill, the long press, the double tap, and a pickup taken through the small viewport), with pictures of the screen with one, two, three and five engines.
+- Live on the page (software GPU, the game's own loop): a plane with two engines and its cabin at rest on the road, and the left small throttle dragged to full. The lever opens in 1.5 s, the plane starts to turn after 0.7 s, and 2 s after the drag its nose stood 107 degrees farther to the right, at 2 m/s, with nothing broken. With the throttle back down it rolled on round by some 80 degrees more in half a second as it slowed.
+
+**Calls that later calls replaced**
+
+- **The three buttons left of the small viewport** (Tony, 2026-12-23, 21:34): below it (22:46).
+- **A tap on the small viewport changes its zoom** (build 94's): a long press does (22:49).
+- **One lever and one charge for every prop** (builds 164 to 214).
+- **The order after build 214**: the repair in place was build 215. It is build 216 now, and promote and demote is build 217.

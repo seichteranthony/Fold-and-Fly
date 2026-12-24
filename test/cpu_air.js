@@ -52,7 +52,7 @@ FBF.cpuAir = (function () {
     const vb = [vc[0] - (wb[1] * pcn[2] - wb[2] * pcn[1]), vc[1] - (wb[2] * pcn[0] - wb[0] * pcn[2]), vc[2] - (wb[0] * pcn[1] - wb[1] * pcn[0])]; // the velocity of the design's own origin: a body point r moves at vc + wb x (r - pcn) (build 137)
     return { R: R, cm: cm, vcm: [vx, vy, vz], om: om, vb: vb, wb: wb, windB: windB, pcn: pcn, M: M, toB: toB, toW: toW };
   }
-  function forces(A, O, wind, pull, dif, lift, web) { // wind: the air's velocity in the world. pull (build 156): each prop's pull (N), or none. dif (build 167): the trim's differential of the props' pull (the step's word 40), or none. lift (build 213): the float's 12 words of the step's input (words 44 to 55), or none. web (build 214): the crane's string, 16 words (56 to 71), or none. Fills A.f (each joint's force, N) and A.c (each joint's damping block, N s/m)
+  function forces(A, O, wind, pull, dif, lift, web) { // wind: the air's velocity in the world. pull (build 156): each prop's pull (N), or none; build 215: or a list, that pull and then for each entry of the props' table what its engine pulls past it (the step's words 19 and 72 to 79). dif (build 167): the trim's differential of the props' pull (the step's word 40), or none. lift (build 213): the float's 12 words of the step's input (words 44 to 55), or none. web (build 214): the crane's string, 16 words (56 to 71), or none. Fills A.f (each joint's force, N) and A.c (each joint's damping block, N s/m)
     const St = A.St, L = A.L, m = L.model, n = A.n, N = A.N, x = O.x, v = O.v, f = A.f, c = A.c, rho = PHYS.air.rho, nu = PHYS.air.nu, fio = A.fio, agr = A.agr;
     const pc = O.pc; A.pc = pc; // the pieces as the step reads them (build 137, and test/cpu_step.js's searchStep from build 138): the plane is the piece with the most mass
     let wait = null; // lost paper (build 136): each panel's fill in this slot, the lowest panel with none that is still in the solve leaves it now, and the others with none wait. A panel that does not
@@ -168,8 +168,9 @@ FBF.cpuAir = (function () {
     }
     for (let k = 0; k < N; k++) { m.panels[k].fill = A.fill0[k]; m.panels[k].alphaS = A.stall0[k]; }
     if (pull) { const spar = St.props.map((fr, t) => !St.keels[t].some((k) => (O.brk[k] & 64) !== 0)), on = spar.map((q, t) => q && !(St.propTwin[t] >= 0 && spar[St.propTwin[t]])); let lo = Infinity, hi = -Infinity; St.props.forEach((fr, t) => { if (on[t] && fr.length) { const x = Math.fround(St.propX[t]); lo = Math.min(lo, x); hi = Math.max(hi, x); } }); // build 166: a prop pulls once its band spar is built (proc/grown.js's pulls, frame.wgsl's spared). Build 167: the places of the props that pull, as the GPU reads them (f32)
-      for (const [t, fr] of St.props.entries()) { if (!on[t]) continue; const pt = pull * FBF.grown.share(Math.fround(St.propX[t]), lo, hi, dif || 0); // build 167: each prop's share of the pull (proc/grown.js's share, frame.wgsl's share)
-        for (const j of fr) { // build 156 (particle/frame.wgsl's airJ): each prop pulls its joint along the joint's own nose direction, the design's +y turned by the joint's turn
+      const all = typeof pull === 'number' ? pull : pull[0]; let en = 0; // en: the entry of the props' table (proc/air.js: a joint of a prop each)
+      for (const [t, fr] of St.props.entries()) { if (!on[t]) { en += fr.length; continue; } const sh = FBF.grown.share(Math.fround(St.propX[t]), lo, hi, dif || 0); // build 167: each prop's share of the pull (proc/grown.js's share, frame.wgsl's share)
+        for (const j of fr) { const pt = (all + (typeof pull === 'number' || en > 7 ? 0 : pull[1 + en])) * sh; en++; // build 156 (particle/frame.wgsl's airJ): each prop pulls its joint along the joint's own nose direction, the design's +y turned by the joint's turn
           const q = O.q, o = j * 4, qa = q[o], qb = q[o + 1], qc = q[o + 2], qw = q[o + 3], tx = -2 * qc, tz = 2 * qa; // t = 2 q x (0, 1, 0)
           f[j * 3] += pt * (qw * tx + qb * tz); f[j * 3 + 1] += pt * (1 + qc * tx - qa * tz); f[j * 3 + 2] += pt * (qw * tz - qb * tx);
         } } }

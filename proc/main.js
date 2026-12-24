@@ -12,7 +12,7 @@ FBF.main = (function () {
   const F = FBF, T = F.TIME, L = F.LAYOUT, KP = F.KEEP, TS = T.kmax * L.sum * 4; // TS: where a frame's answer keeps the GPU timestamps, after its kmax summaries
   const GAME = 'matchstick plane'; // (build 166: the plane of hulls, which grows from the one hull's own plane to three hulls; builds 159 to 165: 'one hull') // the game's plane (build 157: a stage of proc/grow.js). Build 159: the one hull (Tony, 2026-12-15: "You can start with 1 tail"; build 157 and 158: the one prop). Its middle is the start plane (proc/grown.js), and the spider builds the rest in flight
   const PULL_STEP = 0.02; // build 164: the auto trim solves again when the engine's pull moved this share of a prop's full pull from the last solve's. Claude's number
-  const LEVER = { slow: 300, most: 20, tap: 8, tapMs: 350, idle: 0.02, reach: 46 }; // build 164, the throttle's feel (Tony, 2026-12-15: "If you move real slow it takes the whole screen to drag full power. If you flick it it pops right up."): a drag of the whole screen's height is the lever's full travel, times 1 + (the finger's speed / slow px/s) squared, at the most `most`; a touch that moves under `tap` px in under tapMs is a tap; a tap at a lever under `idle` clicks the prop off, and a tap on a prop that is off clicks it on; reach: the head's way from the base on the screen (px). Claude's numbers
+  const LEVER = { slow: 300, most: 20, tap: 8, tapMs: 350, idle: 0.02, reach: 46, small: 37, snap: 0.05 }; // build 164, the throttle's feel (Tony, 2026-12-15: "If you move real slow it takes the whole screen to drag full power. If you flick it it pops right up."): a drag of the whole screen's height is the lever's full travel, times 1 + (the finger's speed / slow px/s) squared, at the most `most`; a touch that moves under `tap` px in under tapMs is a tap; a tap at a lever under `idle` clicks the prop off, and a tap on a prop that is off clicks it on; reach: the head's way from the base on the screen (px). Build 215: small: the same way on an engine's own throttle, and snap: such a throttle this near to the others falls in line with them (build 94's; Tony, build 62). Claude's numbers
   const TRIM_MS = 1; // build 161: ms of a refresh, at the most, for the auto trim's solve (one call of the lattice's air at the least). Claude's number
   const GAP = 24; // build 142: steps (0.2 s of game time) at least between two reads of the structure as it stands. In a crash a search for the pieces ends every few steps, and a read a step would
   // keep both read stages busy and hold the steps back. So a read waits GAP steps after the one before, and then it takes the newest pieces. Claude's number
@@ -198,7 +198,7 @@ FBF.main = (function () {
     const ts = draw && G.gpu.ts;
     if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; craneView(); const vp = F.nav.frame(fn, G.ring); ghostLines(); craneLines(); F.render.draw(G.R, enc, vp, fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
     const win = draw && pipShow(fn[F.FN.follow] > 0.5) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
-    if (win) { const at = F.nav.at, rc = G.pipRect; F.render.window(G.R, enc, F.pip.frame(at, fn[F.FN.dt], F.render.floorAt(G.R, fn, at[0], at[1]), rc.w / rc.h), F.pip.eye, fn, rc, ts ? G.wpTs : undefined); }
+    if (win) { const at = F.nav.at, rc = G.pipRect, rel = F.pip.S.who === 1 && spiderAt(SA) ? SA : null; if (rel) for (let i = 0; i < 3; i++) rel[i] -= at[i]; F.render.window(G.R, enc, F.pip.frame(at, fn[F.FN.dt], F.render.floorAt(G.R, fn, at[0] + (rel ? rel[0] : 0), at[1] + (rel ? rel[1] : 0)), rc.w / rc.h, rel), F.pip.eye, fn, rc, ts ? G.wpTs : undefined); }
     const shows = draw && F.render.shows(G.R, enc, G.C.k, ts ? G.vsTs : undefined, F.leave.turn(G.V, G.Sx)); if (shows) enc.copyBufferToBuffer(G.R.vout, 0, st.buf, L.shows, 32); // build 150: what shows in this frame, with the frame's own view, into the frame's answer. Build 153: the frame also looks at one piece, in turn
     const grab = draw && G.grabWant ? G.grabWant : null;
     if (grab) { grab.w = G.R.tex.width; grab.h = G.R.tex.height; grab.bpr = Math.ceil(grab.w * 4 / 256) * 256; grab.fmt = G.gpu.fmt; grab.buf = dev.createBuffer({ size: grab.bpr * grab.h, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); enc.copyTextureToBuffer({ texture: G.R.tex }, { buffer: grab.buf, bytesPerRow: grab.bpr }, [grab.w, grab.h]); G.grabWant = null; } // tests only
@@ -253,7 +253,7 @@ FBF.main = (function () {
     if (G.Q.N > 1) { F.perf.mid(G.P, G.P.gs, G.P.sn, fn, FN.gpuStep); F.pacer.relax(G.Q, fn); } // at a raised N: the GPU's usual ms a step, for the way back
     F.perf.show(G.P, G, fn);
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(t); } } // the throws' line, and in a cruise the spider's (build 156)
-    spiderShow(); windShow(); restartShow(); leverShow(); wheelShow(); hamsterShow(); pickShow();
+    spiderShow(); pipSpider(); windShow(); restartShow(); leverShow(); wheelShow(); hamsterShow(); pickShow();
     const away = flying() && !G.testing; if (away !== G.awayShown) { G.awayShown = away; G.el.home.hidden = !away; } // the Home button shows in a cruise, which has no other end. It is the row's last button, so no other button moves under a finger when it goes
     if (G.snapEvery && G.snapNewest && fn[FN.now] - G.saveTime > F.SNAP.save * 1000) save(fn[FN.now]); // rare: a save every 10 s
   }
@@ -261,8 +261,8 @@ FBF.main = (function () {
   function flying() { return G.K[0] === 1 && G.K[1] === 3; } // the air acts: a glide, from its set until the catch
   function trimWork() { // build 161: the auto trim (proc/trim.js). After a read of the structure, the solve for the plane as it stands runs here in slices, TRIM_MS of a refresh at the most, and its
     // angles join the log at the next step that the CPU records, as inputs of kind 9. Only in a flight with the air, with a live log (a replay takes the log's own), and not in the accept test
-    const Tr = G.Tr, mo = G.Wn && G.Wn.grow ? G.Wn.grow.motor : null, pull = mo ? G.K[32] : 0; // build 164: the pull is the engine's as the newest step took it
-    if (mo && !Tr.want && Tr.job === null && G.K[35] === 1 && !(Math.abs(pull - Tr.pull) <= PULL_STEP * mo.need)) Tr.want = true; // the engine's pull moved from the pull of the last solve (the lever, the band's end, the off switch): a new solve
+    const Tr = G.Tr, mo = G.Wn && G.Wn.grow ? G.Wn.grow.motor : null, pull = mo ? F.keeper.pull(G.K) : 0; G.Sx.still = mo ? F.keeper.still(G.K) : 0; // build 164: the pull is the engine's as the newest step took it. Build 215: the mean of the props that turn, and which props are off
+    if (mo && !Tr.want && Tr.job === null && G.K[35] === 1 && (G.Sx.still !== Tr.still || !(Math.abs(pull - Tr.pull) <= PULL_STEP * mo.need))) Tr.want = true; // the engine's pull moved from the pull of the last solve (the lever, the band's end, the off switch): a new solve
     if (!Tr.want && Tr.job === null) return;
     if (!G.I.live || G.testing || !flying()) { Tr.want = false; Tr.job = null; return; }
     if (G.C.paused) return;
@@ -272,7 +272,7 @@ FBF.main = (function () {
   const CRSAY = ['', 'The spider builds a crane by the plane.', 'The spider winches the plane over with the crane.', '', 'The spider packs the crane: ' + F.PHYS.crane.sticks + ' sticks more, if the plane waits for her.', '', 'The spider walks the plane\'s nose round with the crane, down the valley.']; // build 214: her line while she has a crane
   const HELP = ['', 'The plane lies too far over to take off. Pull the throttle back to its center, and the spider brings her crane.'], WS = new Float64Array(6);
   function craneWaits() { // build 214: 1 while a plane that the crane should bring over rests with its throttle past its center, so she waits, else 0
-    if (!(G.K[28] > F.PHYS.float.lever) || G.K[29] === 1 || !F.keeper.resting(G.K, G.Wn) || G.ring.newest < 0) return 0;
+    if (!(F.keeper.top(G.K) > F.PHYS.float.lever) || !F.keeper.resting(G.K, G.Wn) || G.ring.newest < 0) return 0;
     return F.float.pose(G.ring.f, F.ring.at(G.ring, G.ring.newest), G.Sx.c, WS) < Math.cos(F.PHYS.float.tilt * F.D2R) ? 1 : 0;
   }
   function spiderLine() { // build 156: the spider's line in a cruise, made again only when one of its numbers changes
@@ -336,15 +336,15 @@ FBF.main = (function () {
     const on = !G.testing && !!St && !!St.props && !!Tt && !!G.ring && G.ring.newest >= 0;
     const want = St && St.props ? St.props.length : 0; while (el.hws.length < want) { const e = document.createElement('div'); e.className = 'hwheel'; e.hidden = true; e.appendChild(document.createElement('i')); el.hwBox.appendChild(e); el.hws.push(e); }
     let o = -1, W = 0, Hh = 0; if (on) { F.touch.seen(Tt, G.ring, G.fn); o = Tt.o; W = G.canvas.clientWidth; Hh = G.canvas.clientHeight; }
-    const shake = on && F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), HB = F.grow.HULL, Rr = Math.hypot(HB.BW, HB.BH) * Math.hypot(HB.BW, HB.BH) / (2 * HB.BH) / 1000, Rw = HWHEEL.grow * Rr; // Rr: the circle through the rank's three corners (m)
+    const PO = on ? (St.places || (St.places = F.grown.places(St))).of : null, shake = on && F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), HB = F.grow.HULL, Rr = Math.hypot(HB.BW, HB.BH) * Math.hypot(HB.BW, HB.BH) / (2 * HB.BH) / 1000, Rw = HWHEEL.grow * Rr; // Rr: the circle through the rank's three corners (m)
     for (let t = 0; t < el.hws.length; t++) { const e = el.hws[t]; let shown = false;
       if (on && o >= 0 && t < want && F.grown.wheelAt(St, t, G.Sx.on, G.Sx.mrk)) { const j = St.props[t][0] * 4, P = St.pos, c = G.Sx.c; // the prop's joint: a fuselage's top chord at its front, or (build 209) the hub in the middle of a boom's front
         DU[0] = Rw; DU[1] = 0; DU[2] = 0; DV[0] = 0; DV[1] = 0; DV[2] = Rw; DA[0] = 0; DA[1] = HWHEEL.width / 2000; DA[2] = 0; shown = discAt(e, P[j] - c[0], P[j + 1] - c[1], P[j + 2] - c[2] - St.propIn[t] * Rr, DU, DV, DA, o, W, Hh); }
-      if (e.hidden === shown) e.hidden = !shown; if (e.classList.contains('shake') !== (shown && shake)) e.classList.toggle('shake', shown && shake); }
+      if (e.hidden === shown) e.hidden = !shown; if (e.classList.contains('shake') !== (shown && shake && F.keeper.winds(G.K, PO[t]))) e.classList.toggle('shake', shown && shake && F.keeper.winds(G.K, PO[t])); } // (build 215: the wheels whose bands he winds)
   }
 
   const PKR = { pend: [], eng: -1, ver: -1, free: false, mag: new Map(), n: 0, x: new Float64Array(64), y: new Float64Array(64), c: new Int32Array(64), cells: new Int32Array(2), pt: new Float64Array(3), tap: 44 }; // build 203: the band
-  // pickups on the page (build 204: of bands, sticks and paper): the takes sent and not yet taken, the engines' count that the steps know or will know (-1: none sent in this flight) and the structure's version that gave it, the
+  // pickups on the page (build 204: of bands, sticks and paper): the takes sent and not yet taken, the engines (their places as bits) that the steps know or will know (-1: none sent in this flight) and the structure's version that gave it, the
   // magnet's chases, the markers shown (their places on the screen and their cells), and a tap's reach (px: build 94's)
   function pickForget() { PKR.pend.length = 0; PKR.eng = -1; PKR.mag.clear(); } // no cruise, or a flight that went back to a snapshot
   function pickOn() { const Wn = G.Wn, gl = Wn && Wn.grow ? Wn.grow.glide : null; return !!(Wn && Wn.pk && gl && gl.valley && flying() && G.ring && G.ring.newest >= 0); } // a cruise in the valley
@@ -359,7 +359,7 @@ FBF.main = (function () {
     if (!pickOn() || !G.I.live) { if (!pickOn()) pickForget(); return; }
     const pk = G.Wn.pk; for (let i = PKR.pend.length - 1; i >= 0; i--) if (F.pickups.taken(pk, PKR.pend[i])) PKR.pend.splice(i, 1); // the takes that the steps took
     const free = !F.opts.O.limits && !G.testing;
-    if (PKR.eng < 0 || PKR.ver !== G.Sx.ver || PKR.free !== free) { PKR.ver = G.Sx.ver; PKR.free = free; const n = F.grown.engines(G.St, G.Sx.on, G.Sx.mrk), en = G.Gr.fly.endless, least = free && n > 0 && en.length ? en[Math.min(n, en.length) - 1] : 0; if (n !== PKR.eng || least > pk.bands) { if (PKR.eng >= 0 || n !== pk.eng || least > pk.bands) F.inputs.push(G.I, 14, n, least, 0, performance.now()); PKR.eng = n; } } // build 206: with the part limits off, the pool holds the bands of endless flight at the least
+    if (PKR.eng < 0 || PKR.ver !== G.Sx.ver || PKR.free !== free) { PKR.ver = G.Sx.ver; PKR.free = free; const m = F.grown.mask(G.St, G.Sx.on, G.Sx.mrk), n = F.keeper.bits(m), en = G.Gr.fly.endless, least = free && n > 0 && en.length ? en[Math.min(n, en.length) - 1] : 0; if (m !== PKR.eng || least > pk.bands) { if (PKR.eng >= 0 || m !== G.K[F.keeper.EM] || least > pk.bands) F.inputs.push(G.I, 14, m, least, 0, performance.now()); PKR.eng = m; } } // (build 215: the engines by their places) // build 206: with the part limits off, the pool holds the bands of endless flight at the least
     const Tt = G.T; if (!Tt) return; F.touch.seen(Tt, G.ring, G.fn); const o = Tt.o; if (o < 0) return;
     const f = G.ring.f, bx = f[o + 1] + Tt.age * f[o + 4], by = f[o + 2] + Tt.age * f[o + 5], bz = f[o + 3] + Tt.age * f[o + 6], V = G.Wn.Wd.valley, R = F.pickups.PICK.mag, pt = PKR.pt, dt = G.C.paused ? 0 : G.fn[F.FN.dt] * G.fn[F.FN.scale]; // dt: the frame's game time (its real time by the clock's scale: the slow motion and the game's speed)
     F.pickups.cells(V, bx, by, R, PKR.cells);
@@ -397,24 +397,31 @@ FBF.main = (function () {
   }
   function pickTap(x, y) { let best = -1, bd = PKR.tap * PKR.tap; for (let i = 0; i < PKR.n; i++) { const dx = PKR.x[i] - x, dy = PKR.y[i] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = PKR.c[i]; } } return best; } // build 203: the marker nearest a tap, within 44 px (its cell, or -1)
 
-  function leverShow() { // build 164: the throttle, a matchstick poked into the paper and seen from above (shell.html: pure HTML and CSS). Its base is the origin. Its head stands down the screen
-    // at standby, over the base at half, and up the screen at full. A prop that is off shows a hollow head at standby. Beside it stands the band's charge. Made again only when a number changes
-    const el = G.el, Lv = G.lev, mo = G.Wn && G.Wn.grow ? G.Wn.grow.motor : null, on = !!mo && flying() && G.K[35] === 1 && !G.testing;
-    if (!el.levs) return; if (el.levs.hidden === on) el.levs.hidden = !on; if (!on) { Lv.id = -1; return; }
-    const off = G.K[29] === 1, v = Lv.id >= 0 ? Lv.val : G.K[28], t = Math.round((off ? -1 : 2 * v - 1) * LEVER.reach), pc = Math.round(100 * F.motor.charge(mo, G.K[30])), key = t * 1000 + pc + (off ? 0.5 : 0);
-    if (key === Lv.shown) return; Lv.shown = key;
-    el.levStick.style.transform = 'scaleY(' + (t / LEVER.reach).toFixed(3) + ')'; el.levHead.style.transform = 'translateY(' + (-t) + 'px)'; el.lev.classList.toggle('off', off);
-    el.levPc.textContent = pc + '%'; el.lev.title = (off ? 'The prop is off' : 'Throttle ' + Math.round(100 * v) + '%') + ', the band at ' + pc + '%'; el.lev.setAttribute('aria-label', el.lev.title);
+  function throttle(el, stick, head, pc, e, reach) { // build 215: a throttle on the page. e: the engine's place, or -1 for the big one, which sets them all. id, y, t, t0, moved: the finger on it; val, sent: its lever under the finger, and the one that it sent last; shown, name: what it shows
+    const Q = { el: el, stick: stick, head: head, pc: pc, e: e, reach: reach, id: -1, y: 0, t: 0, t0: 0, moved: 0, val: 0, sent: 0, shown: NaN, name: '' }; ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => el.addEventListener(n, (ev) => leverTouch(Q, ev, i))); return Q; }
+  function minis() { // build 215: the engines' own throttles, one for each place, in the order of the props along the span
+    const box = G.el.minis; if (!box) return; for (let e = 0; e < F.keeper.NE; e++) { const b = document.createElement('div'), p = ['way', 'hole', 'stick', 'head'].map((c) => { const i = document.createElement('i'); i.className = c; b.appendChild(i); return i; }), pc = document.createElement('span'); b.className = 'mini'; b.hidden = true; b.setAttribute('role', 'slider'); b.appendChild(pc); box.appendChild(b); G.minis.push(throttle(b, p[2], p[3], pc, e, LEVER.small)); }
   }
-  function leverTouch(e, what) { // a finger on the throttle. A drag moves the lever between standby and full, faster for a faster finger. A tap clicks the prop off at standby, and on again
-    const Lv = G.lev, live = G.I.live && !G.testing && !G.C.paused && flying() && G.K[35] === 1; e.preventDefault(); e.stopPropagation();
-    if (what === 0) { if (!live || Lv.id >= 0) return; Lv.id = e.pointerId; Lv.y = e.clientY; Lv.t = e.timeStamp; Lv.t0 = e.timeStamp; Lv.moved = 0; Lv.val = G.K[28]; Lv.sent = Lv.val; try { G.el.lev.setPointerCapture(e.pointerId); } catch (x) { /* an old pointer */ } return; }
-    if (e.pointerId !== Lv.id) return;
-    if (what === 1) { const dy = Lv.y - e.clientY, dt = Math.max(1, e.timeStamp - Lv.t) / 1000, sp = Math.abs(dy) / dt, k = Math.min(LEVER.most, 1 + (sp / LEVER.slow) * (sp / LEVER.slow)); Lv.y = e.clientY; Lv.t = e.timeStamp; Lv.moved += Math.abs(dy);
-      if (live && G.K[29] !== 1 && Lv.moved >= LEVER.tap) { Lv.val = Math.max(0, Math.min(1, Lv.val + k * dy / Math.max(1, window.innerHeight))); if (Math.abs(Lv.val - Lv.sent) > 0.002 || ((Lv.val === 0 || Lv.val === 1) && Lv.val !== Lv.sent)) { Lv.sent = Lv.val; F.inputs.push(G.I, 10, 0, Lv.val, 0, performance.now()); } }
+  function leverDraw(Q, off, set, turns, mo, name) { // build 164: a throttle, a matchstick poked into the paper and seen from above (shell.html: pure HTML and CSS). Its base is the origin. Its head stands down the screen
+    // at standby, over the base at half, and up the screen at full. A prop that is off shows a hollow head at standby. Under it stands its band's charge. Made again only when a number changes
+    const v = Q.id >= 0 ? Q.sent : set, t = Math.round((off ? -1 : 2 * v - 1) * Q.reach), pc = Math.round(100 * F.motor.charge(mo, turns)), key = t * 1000 + pc + (off ? 0.5 : 0); if (key === Q.shown && name === Q.name) return; Q.shown = key; Q.name = name;
+    Q.stick.style.transform = 'scaleY(' + (t / Q.reach).toFixed(3) + ')'; Q.head.style.transform = 'translateY(' + (-t) + 'px)'; Q.el.classList.toggle('off', off); Q.pc.textContent = pc + '%'; Q.el.title = name + ': ' + (off ? 'the prop is off' : Math.round(100 * v) + '%') + ', the band at ' + pc + '%'; Q.el.setAttribute('aria-label', Q.el.title);
+  }
+  function leverShow() { // build 164: the throttle. Build 215 (Tony, 2026-12-23, 22:38: "Expose all engine props individually to the user as build 94."): the big one sets every engine, and from two engines on each has a small one of its own, with its own charge. A pill in the bottom row hides and shows those
+    const el = G.el, K = G.K, KP = F.keeper, mo = G.Wn && G.Wn.grow ? G.Wn.grow.motor : null, on = !!mo && flying() && K[35] === 1 && !G.testing; if (!el.levs) return;
+    if (el.levs.hidden === on) el.levs.hidden = !on; const m = on ? K[KP.EM] : 0, n = KP.bits(m), many = n > 1, open = many && G.engsOpen; if (!on) G.lev.id = -1; else leverDraw(G.lev, K[29] === 1, K[28], K[30], mo, 'Throttle');
+    if (el.engs) { if (el.engs.hidden === many) el.engs.hidden = !many; const p = G.engsOpen ? 'true' : 'false'; if (el.engs.getAttribute('aria-pressed') !== p) el.engs.setAttribute('aria-pressed', p); }
+    if (el.minis && el.minis.hidden === open) el.minis.hidden = !open; let k = 0; for (const Q of G.minis) { const is = open && ((m >> Q.e) & 1) !== 0; if (Q.el.hidden === is) Q.el.hidden = !is; if (!is) { Q.id = -1; continue; } k++; leverDraw(Q, K[KP.EX + Q.e] === 1, K[KP.EL + Q.e], K[KP.ET + Q.e], mo, 'Engine ' + k + ' of ' + n + ' from the left'); }
+  }
+  function leverTouch(Q, e, what) { // a finger on a throttle. A drag moves its lever between standby and full, faster for a faster finger. A tap clicks its prop off at standby, and on again. An engine's own throttle falls in line with the others near them
+    const K = G.K, KP = F.keeper, live = G.I.live && !G.testing && !G.C.paused && flying() && K[35] === 1, set = Q.e < 0 ? K[28] : K[KP.EL + Q.e], off = (Q.e < 0 ? K[29] : K[KP.EX + Q.e]) === 1; e.preventDefault(); e.stopPropagation();
+    if (what === 0) { if (!live || Q.id >= 0) return; Q.id = e.pointerId; Q.y = e.clientY; Q.t = e.timeStamp; Q.t0 = e.timeStamp; Q.moved = 0; Q.val = set; Q.sent = set; try { Q.el.setPointerCapture(e.pointerId); } catch (x) { /* an old pointer */ } return; }
+    if (e.pointerId !== Q.id) return;
+    if (what === 1) { const dy = Q.y - e.clientY, dt = Math.max(1, e.timeStamp - Q.t) / 1000, sp = Math.abs(dy) / dt, k = Math.min(LEVER.most, 1 + (sp / LEVER.slow) * (sp / LEVER.slow)); Q.y = e.clientY; Q.t = e.timeStamp; Q.moved += Math.abs(dy);
+      if (live && !off && Q.moved >= LEVER.tap) { Q.val = Math.max(0, Math.min(1, Q.val + k * dy / Math.max(1, window.innerHeight))); let v = Q.val; const b = Q.e < 0 ? NaN : KP.others(K, Q.e); if (Math.abs(v - b) < LEVER.snap) v = b; if (Math.abs(v - Q.sent) > 0.002 || ((v === 0 || v === 1) && v !== Q.sent)) { Q.sent = v; F.inputs.push(G.I, 10, 0, v, Q.e + 1, performance.now()); } }
       return; }
-    if (what === 2 && live && Lv.moved < LEVER.tap && e.timeStamp - Lv.t0 < LEVER.tapMs) { if (G.K[29] === 1) F.inputs.push(G.I, 10, 1, 0, 0, performance.now()); else if (G.K[28] <= LEVER.idle) F.inputs.push(G.I, 10, 1, 1, 0, performance.now()); }
-    Lv.id = -1;
+    if (what === 2 && live && Q.moved < LEVER.tap && e.timeStamp - Q.t0 < LEVER.tapMs) { if (off) F.inputs.push(G.I, 10, 1, 0, Q.e + 1, performance.now()); else if (set <= LEVER.idle) F.inputs.push(G.I, 10, 1, 1, Q.e + 1, performance.now()); }
+    Q.id = -1;
   }
   function windShow() { // build 200 (Tony, 2026-12-18, 15:17: "A super wind button that gives 20% charge a second every 60 seconds"): the button beside the speed build's gear, in a cruise with an
     // engine. It reads the logic's newest step (G.K): it stands with its wait's share done beside it, spins when it is ready, and spins fast while it winds. A band at its top (200%) holds it back (a press then does nothing)
@@ -428,15 +435,33 @@ FBF.main = (function () {
   function restartShow() { // build 200 (Tony, 2026-12-18, 15:56: "I need a way to restart"): the button that takes the plane home, as Home does. Build 214 (2026-12-23, 21:30: "Move accept test, full screen, skeleton and restart into options."): it stands in the options, and it acts in any flight
     const el = G.el.restart; if (!el) return; const off = G.testing || G.C.paused || !flying(); if (el.disabled !== off) el.disabled = off;
   }
+  const SA = new Float64Array(3), SB = new Float64Array(3);
+  function spiderAt(out) { // build 215: her place in the world (m) as the newest frame shows the plane, into out: at her crane while she builds it, works it or packs it (build 214), else on the frame. False with no flight
+    const S = G.Sp, Tt = G.T; if (!S || !Tt || !flying() || !G.grow || G.testing) return false; F.touch.seen(Tt, G.ring, G.fn); if (Tt.o < 0) return false;
+    if (G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0) { for (let i = 0; i < 3; i++) out[i] = G.Cr.at[i]; return true; }
+    const o = Tt.o, f = G.ring.f; F.touch.turn(Tt, f, o + 20, S.at[0] - G.Sx.c[0], S.at[1] - G.Sx.c[1], S.at[2] - G.Sx.c[2]); for (let i = 0; i < 3; i++) out[i] = f[o + 1 + i] + Tt.age * f[o + 4 + i] + Tt.w[i]; return true;
+  }
+  const PT = { id: -1, x: 0, y: 0, timer: 0, last: -1e9, say: 0, hold: 450, twice: 350, travel: 12, sx: 0, sy: 0, on: false }; // build 215: a finger on the small viewport: its place, the long press's timer, the last tap that took nothing; ms of a long press, ms between a double tap's taps, px that a tap may move. sx, sy, on: her marker in it
+  function pipTouch(e, what) { // build 215 (Tony, 2026-12-23, 22:49: "Also the pickups floating on the little viewport should be clickable. Long press on it to change zoom. Double tap to focus characters.")
+    e.preventDefault(); e.stopPropagation(); const stop = () => { if (PT.timer) clearTimeout(PT.timer); PT.timer = 0; PT.id = -1; };
+    if (what === 0) { if (PT.id >= 0) return; PT.id = e.pointerId; PT.x = e.clientX; PT.y = e.clientY; try { G.el.pip.setPointerCapture(e.pointerId); } catch (x) { /* an old pointer */ } PT.timer = setTimeout(function () { PT.timer = 0; PT.id = -1; PT.last = -1e9; F.pip.zoom(); }, PT.hold); return; }
+    if (e.pointerId !== PT.id) return;
+    if (what === 1) { if (Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > PT.travel) { stop(); PT.last = -1e9; } return; }
+    stop(); if (what !== 2) return; const b = G.canvas.getBoundingClientRect(), c = G.I.live && !G.testing && flying() ? pickTap(e.clientX - b.left, e.clientY - b.top) : -1; if (c >= 0) { PT.last = -1e9; pickSend(c); return; }
+    if (e.timeStamp - PT.last > PT.twice) { PT.last = e.timeStamp; return; }
+    PT.last = -1e9; const el = G.el.pipSay, t = F.pip.focus(); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(PT.say); PT.say = setTimeout(function () { el.classList.remove('on'); }, 1200); }
+  }
+  function pipSpider() { // build 215: her marker in the small viewport, where she is, as on the big one
+    const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && spiderAt(SB)) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
+    if (PT.on !== shown) { PT.on = shown; el.hidden = !shown; }
+  }
   function spiderShow() { // build 156: her marker on the screen, at her place on the frame as the newest frame shows the plane, and the Super build button with its charge
     const S = G.Sp, el = G.el, on = !!S && flying() && G.grow && !G.testing;
     if (el.sup) { if (el.sup.hidden === on) el.sup.hidden = !on; if (on) { const run = G.C.k < S.until, pc = run ? -1 : Math.floor(S.charge * 100); if (pc !== G.supShown) { G.supShown = pc; const ready = !run && pc >= 100; el.supPc.textContent = run || ready ? '' : pc + '%'; el.sup.classList.toggle('ready', ready); el.sup.classList.toggle('runs', run); el.sup.title = run ? 'The speed build runs' : ready ? 'Speed build: ready' : 'Speed build: ' + pc + '%'; el.sup.setAttribute('aria-label', el.sup.title); el.sup.disabled = !ready; } } } // build 163 (Tony, 2026-12-15: "Make speed build a gear that spins when it's ready"): the button is a gear (shell.html). It stands with the charge's percent beside it, spins when the charge is full, and spins fast while the run lasts
     if (!el.spi) return;
     let shown = false;
     if (on) {
-      const Tt = G.T, f = G.ring.f; F.touch.seen(Tt, G.ring, G.fn);
-      if (Tt.o >= 0) { const o = Tt.o, W = G.canvas.clientWidth, Hh = G.canvas.clientHeight; if (G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0) F.touch.screen(Tt, F.nav.vp, G.Cr.at[0], G.Cr.at[1], G.Cr.at[2], W, Hh); else { F.touch.turn(Tt, f, o + 20, S.at[0] - G.Sx.c[0], S.at[1] - G.Sx.c[1], S.at[2] - G.Sx.c[2]); F.touch.screen(Tt, F.nav.vp, f[o + 1] + Tt.age * f[o + 4] + Tt.w[0], f[o + 2] + Tt.age * f[o + 5] + Tt.w[1], f[o + 3] + Tt.age * f[o + 6] + Tt.w[2], W, Hh); } // (build 214: at the crane while she builds it, works it or packs it)
-       
+      const Tt = G.T; if (spiderAt(SB)) { F.touch.screen(Tt, F.nav.vp, SB[0], SB[1], SB[2], G.canvas.clientWidth, G.canvas.clientHeight);
         if (Tt.s[2] > 1e-6) { G.spX += (Tt.s[0] - G.spX) * (G.spOn ? 0.35 : 1); G.spY += (Tt.s[1] - G.spY) * (G.spOn ? 0.35 : 1); el.spi.style.transform = 'translate(' + G.spX.toFixed(1) + 'px,' + G.spY.toFixed(1) + 'px)'; shown = true; } } // she glides to her newest place: the marker shows where she works, not each step of her way
     }
     if (shown !== G.spOn) { G.spOn = shown; el.spi.hidden = !shown; }
@@ -585,7 +610,7 @@ FBF.main = (function () {
       const St = G.St, g = F.PHYS.g, built = F.grown.start(St), img = F.grown.image(St, built, 0), bl = F.air.blocks(G.Air, St, img); let r; do r = bl.next(); while (!r.done); img.La = r.value;
       const zs = (b) => F.grown.props(St, b).map((j) => St.pos[j * 4 + 2]), pull = F.air.design(G.Air, St).pull, vw = F.air.view(G.Air, St, built, img.mrk), lv = F.trim.level(G.Tr, { on: built, c: img.c, M: img.M, mrk: img.mrk }, pull), tr = lv.r; // build 166: a cruise starts in level flight, on the pull that holds the start plane's height (lv.pull). Builds 163 to 165 started on the whole design's own pull, on which the start plane of a plane of hulls sinks
       G.Gr = { built: built, img: img, rk: F.grown.ranks(St, built), rkWhole: F.grown.ranks(St, F.grown.whole(St)), lv: null, la: null, fly: { name: name, props: F.grown.props(St, built).length, pull: pull, pull0: lv.pull, glideSky: tr.ok ? F.trim.start(tr, G.Wn.Wd) : F.air.start(G.Air, St, G.Wn.Wd, { model: vw.model, cg: img.c, zs: zs(built), pull: pull, M: img.M }), glide: null, trim: tr.ok ? tr.d : [0, 0, 0, 0], bank: tr.ok ? tr.bank : 0, dif: tr.ok ? tr.dif : 0, split: tr.ok ? tr.split : 0, attack: tr.ok ? tr.a : NaN } }; // (dif, build 167: the start plane's props' differential: one prop, so 0) // trim (build 161): the start plane's auto trim, which the keeper takes at a cruise's start. Build 163: a cruise starts at that trim's own flight (its speed, its pitch, its path), and attack is where the first solve's search starts in flight. A start plane with no balance starts at its rigid flight with flat strips, as before
-      { const gt = G.Wn.glide.trim, ma = F.motor.margs(B, St, G.Air, gt), lf = ma.at || [], mo = F.motor.make(ma); G.Gr.fly.motor = mo; G.Gr.fly.margs = ma; G.Gr.fly.eng0 = Math.max(1, F.grown.engines(St, built, null)); G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0; G.Gr.fly.lever0 = F.motor.leverFor(mo, lv.pull, mo.full, tr.ok ? tr.V : gt.V);
+      { const gt = G.Wn.glide.trim, ma = F.motor.margs(B, St, G.Air, gt), lf = ma.at || [], mo = F.motor.make(ma); G.Gr.fly.motor = mo; G.Gr.fly.margs = ma; G.Gr.fly.eng0 = Math.max(1, F.grown.engines(St, built, null)); G.Gr.fly.mask0 = F.grown.mask(St, built, null); G.Gr.fly.ent = F.grown.places(St).ent; G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0; G.Gr.fly.lever0 = F.motor.leverFor(mo, lv.pull, mo.full, tr.ok ? tr.V : gt.V);
         G.Gr.fly.carry = []; for (let e = 0; e < G.Gr.rk.sets; e++) G.Gr.fly.carry.push(e < 2 || e >= lf.length ? 0 : F.motor.carry(ma, lf[e], e + 1)); const two = lf.length > 1 ? F.motor.carry(ma, lf[1], 2) : 0; G.Gr.fly.endless = lf.map((q, e) => (e === 0 ? Math.ceil(two / 2) : e === 1 ? two : G.Gr.fly.carry[e])); } // endless (build 206): the bands of endless flight at each count of engines (one engine: half of what two take), which the pool holds at the least with the part limits off
       // build 204: carry, the bands that each set of the growth waits for (proc/motor.js's carry; none for the second engine: Tony, 2026-12-22, "She builds the second engine right away"). Build 205: lf, the level flight of the plane with each count of engines and its cabin (proc/air.js's cruise), for those bands and for what each engine must pull then (needs) // build 203: margs, the motor's numbers; eng0 and bands0, the start's pool (the design's bands for each of the start plane's engines)
       valleyStarts(); // build 199: the game's cruise starts in the valley // build 164: the engine. Each prop's motor is matched to the whole design's glide with flat strips (its strands, its prop), with the design's bands. A cruise starts at the lever at which a full band pulls the level pull at the start plane's speed
@@ -607,8 +632,8 @@ FBF.main = (function () {
   async function boot() {
     const $ = (id) => document.getElementById(id);
     G.canvas = $('cv'); G.el.status = $('status');
-    G.el.pip = $('pip'); // build 198: the bird camera's window: a tap on it changes its zoom, and its place follows the buttons above it
-    if (G.el.pip) { G.el.pip.onclick = function () { F.pip.tap(); }; if (window.ResizeObserver) new ResizeObserver(function () { pipPlace(); }).observe($('top')); }
+    G.el.pip = $('pip'); G.el.pipSpi = $('pipSpi'); G.el.pipSay = $('pipSay'); // build 198: the bird camera's window
+    if (G.el.pip) { ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => G.el.pip.addEventListener(n, (e) => pipTouch(e, i))); G.el.pip.addEventListener('contextmenu', (e) => e.preventDefault()); if (window.ResizeObserver) new ResizeObserver(function () { pipPlace(); }).observe($('top')); }
     F.perf.attach(G.P, $('ui'));
     window.addEventListener('resize', resize);
     G.canvas.addEventListener('pointerdown', function (e) { // a touch: it resumes a paused flight; in a glide it takes the flap it lands near (proc/touch.js); or it goes to the logic: a throw, or home.
@@ -635,8 +660,9 @@ FBF.main = (function () {
     $('accept').onclick = function () { F.accept.run({}); };
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
-    G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.restart = $('restart'); G.el.hws = []; G.el.hwBox = $('hwheels'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.bands = $('bands'); G.el.bandsN = $('bandsN'); G.el.bandsE = $('bandsE'); G.el.stock = $('stock'); G.el.stockT = ['stockS', 'stockSn', 'stockP', 'stockPn', 'stockE'].map($); G.el.wh = [$('wheel0'), $('wheel1')].filter((e) => !!e); G.el.whBox = G.el.wh.length ? G.el.wh[0].parentNode : null; G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levStick = $('leverStick'); G.el.levHead = $('leverHead'); G.el.levPc = $('leverPc'); G.lev = { id: -1, y: 0, t: 0, t0: 0, moved: 0, val: 0, sent: 0, shown: NaN }; // build 164: the throttle
-    if (G.el.lev) { G.el.lev.addEventListener('pointerdown', (e) => leverTouch(e, 0)); G.el.lev.addEventListener('pointermove', (e) => leverTouch(e, 1)); G.el.lev.addEventListener('pointerup', (e) => leverTouch(e, 2)); G.el.lev.addEventListener('pointercancel', (e) => leverTouch(e, 3)); }
+    G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.restart = $('restart'); G.el.hws = []; G.el.hwBox = $('hwheels'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.bands = $('bands'); G.el.bandsN = $('bandsN'); G.el.bandsE = $('bandsE'); G.el.stock = $('stock'); G.el.stockT = ['stockS', 'stockSn', 'stockP', 'stockPn', 'stockE'].map($); G.el.wh = [$('wheel0'), $('wheel1')].filter((e) => !!e); G.el.whBox = G.el.wh.length ? G.el.wh[0].parentNode : null; G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levStick = $('leverStick'); G.el.levHead = $('leverHead'); G.el.levPc = $('leverPc'); // build 164: the throttle
+    if (G.el.lev) G.lev = throttle(G.el.lev, G.el.levStick, G.el.levHead, G.el.levPc, -1, LEVER.reach); G.el.minis = $('minis'); G.minis = []; minis(); // build 215: and the engines' own
+    G.el.engs = $('engs'); try { G.engsOpen = localStorage.getItem('fbf.engines') !== '0'; } catch (e) { G.engsOpen = true; } if (G.el.engs) G.el.engs.onclick = function () { G.engsOpen = !G.engsOpen; try { localStorage.setItem('fbf.engines', G.engsOpen ? '1' : '0'); } catch (e) { /* kept for this page's life */ } }; // the pill (Tony: "They have a little hide throttled pill that hides and shows them.")
     G.spX = 0; G.spY = 0; G.spOn = false; G.supShown = -2; G.windShown = -9; // build 156: the spider's marker, and her Super build (build 157's name). Build 200: the super wind's button
     G.el.sup.onclick = function () { if (!G.testing && !G.C.paused && flying() && G.Sp) F.spider.superBuild(G.Sp, G.C.k); };
     if (G.el.restart) G.el.restart.onclick = function () { if (!G.testing && !G.C.paused && G.K[0] !== 0) F.inputs.push(G.I, 4, 0, 0, 0, performance.now()); }; // build 200: the restart, Home's input (kind 4) into the log

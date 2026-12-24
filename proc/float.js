@@ -65,7 +65,7 @@ FBF.float = (function () {
     if (K[2] === 0) Fl.tried = false; // the plane moves
     if (S.now !== 0 || S.block >= 0) Fl.busy = k; // (block: a repair that waits until a lost part gives its place up)
     Fl.miss = missing(Fl, S, null); if (K[42] !== 1) Fl.up = false;
-    const st = K[42], low = K[29] === 1 || K[28] <= FT.lever; if (st === 2 || !low || !FBF.keeper.resting(K, Wn) || k - Fl.looked < (st === 1 ? LOOK * T.rate : 12)) return;
+    const st = K[42], low = FBF.keeper.top(K) <= FT.lever; if (st === 2 || !low || !FBF.keeper.resting(K, Wn) || k - Fl.looked < (st === 1 ? LOOK * T.rate : 12)) return;
     const o = FBF.ring.at(ring, ring.newest), f = ring.f, up = pose(f, o, Sx.c, Fl.g); Fl.looked = k; if (up < Math.cos(FT.tilt * D2R)) return; // it lies too far over: the crane's work (proc/crane.js)
     let x = f[o + 1], y = f[o + 2], h = Fl.g[3]; if (st === 1) { const m = Fl.sent; for (let i = 0; i < 3; i++) m[i] = K[44 + i]; angles(K, 47, m); h = m[3]; const w = rot(h, m[4], m[5], Sx.c[0], Sx.c[1], Sx.c[2], W3); x = m[0] + w[0]; y = m[1] + w[1]; } // while it acts: the goal that the steps hold, and the stance at that goal's own place
     if (!stance(Wn, Fl.St, S.form, Sx.c, x, y, h, Fl.goal)) return; const off = apart(Fl.g, Fl.goal, 0.015, 3), on = !apart(Fl.g, Fl.goal, 0.004, 1), up2 = st === 3 ? 0 : clear(Wn, Fl.St, S.form, Sx.c, x, y, Fl.g, Fl.goal); Fl.goal[2] += up2; // (up2: first over the stance, level, then down to it)
@@ -79,7 +79,7 @@ FBF.float = (function () {
   const SLOW = 1; // m/s: near the ground and slower than this, with the throttle at its center or under it, the plane is about to rest
   function waits(Fl, K, Wn, ring) { // build 214 (Tony, 2026-12-22, 21:04: "then it floats after settling and repairs begin"): does the spider wait with her parts? On the ground she builds only while the float holds the plane at its stance. A leg that she built under a plane on its belly pushed that side up, and
     // the plane fell on its other side (build 213's phone run). With the throttle past its center she goes on, as in the air
-    if (ring.newest < 0 || (K[42] === 1 && Fl.up) || !(K[29] === 1 || K[28] <= FT.lever) || !FBF.keeper.low(Wn, ring, ring.newest)) return false; const o = FBF.ring.at(ring, ring.newest), f = ring.f; return Math.hypot(f[o + 4], f[o + 5], f[o + 6]) < SLOW;
+    if (ring.newest < 0 || (K[42] === 1 && Fl.up) || FBF.keeper.top(K) > FT.lever || !FBF.keeper.low(Wn, ring, ring.newest)) return false; const o = FBF.ring.at(ring, ring.newest), f = ring.f; return Math.hypot(f[o + 4], f[o + 5], f[o + 6]) < SLOW;
   }
   const pace = (K) => (K[42] === 1 ? FBF.PHYS.spider.ground : 1); // build 214 (Tony, 2026-12-23, 21:30: "Stopped onbthe ground engines off, the spider should repair 3x as fast."): how many times as fast as in the air she works, while the float carries the plane
   return { make: make, reset: reset, waits: waits, pace: pace, stance: stance, pose: pose, plan: plan, missing: missing, rot: rot, clear: clear };
