@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fold &amp; Fly sound lab</title>
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #f9f6ee; color: #1f1d1a; font: 14px/1.35 system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.top { position: fixed; left: 0; right: 0; top: 0; padding: calc(6px + env(safe-area-inset-top, 0px)) 6px 0; display: flex; gap: 4px; }
+button { font: 600 13px/1 system-ui, sans-serif; color: #1f1d1a; background: rgba(249, 246, 238, 0.86); border: 1.5px solid #1f1d1a; border-radius: 9px; min-height: 40px; padding: 0 10px; touch-action: manipulation; }
+button[aria-pressed=true], button[aria-selected=true] { background: #1f1d1a; color: #f9f6ee; }
+.top button { flex: 1; padding: 0 2px; font-size: 12.5px; }
+#perf { position: fixed; left: 6px; top: calc(54px + env(safe-area-inset-top, 0px)); background: rgba(20, 22, 30, 0.74); color: #f2efe6; border-radius: 6px; padding: 6px; font: 11px/1.35 ui-monospace, monospace; max-width: calc(100vw - 12px); box-sizing: border-box; pointer-events: none; }
+#perf canvas { display: block; width: 250px; height: 80px; max-width: 100%; }
+#perf pre { margin: 4px 0 0; white-space: pre-wrap; font: inherit; }
+#bottom { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; max-height: 54vh; padding: 0 6px calc(6px + env(safe-area-inset-bottom, 0px)); box-sizing: border-box; pointer-events: none; }
+#bottom > * { pointer-events: auto; }
+#acts { display: flex; gap: 5px; margin-bottom: 5px; }
+#acts button { flex: 1; min-height: 46px; padding: 0 4px; }
+#sheet { overflow-y: auto; overscroll-behavior: contain; background: rgba(249, 246, 238, 0.86); border-radius: 10px; padding: 2px 12px; }
+#sheet[hidden], #perf[hidden] { display: none; }
+details { border-top: 1px solid rgba(31, 29, 26, 0.22); } details:first-child { border-top: 0; }
+summary { font-weight: 700; padding: 10px 0; cursor: pointer; }
+.row { margin: 0 0 8px; } .nums { display: flex; justify-content: space-between; gap: 8px; } .ends { display: flex; justify-content: space-between; font-size: 11.5px; opacity: 0.7; margin-top: -6px; }
+.pips { position: relative; height: 32px; } .track { position: absolute; left: 12px; right: 12px; top: 14px; height: 4px; border-radius: 2px; background: rgba(31, 29, 26, 0.2); } .fill { position: absolute; top: 0; height: 4px; border-radius: 2px; background: #7a3b22; }
+input[type=range] { position: absolute; left: 0; top: 0; width: 100%; height: 32px; margin: 0; background: none; -webkit-appearance: none; appearance: none; touch-action: pan-y; }
+.two input[type=range] { pointer-events: none; }
+input[type=range]::-webkit-slider-runnable-track { background: none; height: 32px; }
+input[type=range]::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; width: 24px; height: 24px; margin-top: 4px; border-radius: 50%; background: #f7f4ec; border: 2px solid #7a3b22; box-sizing: border-box; }
+input[type=range]::-moz-range-thumb { pointer-events: auto; width: 20px; height: 20px; border-radius: 50%; background: #f7f4ec; border: 2px solid #7a3b22; }
+.tools { display: flex; gap: 5px; padding: 4px 0 8px; } .tools button { flex: 1; min-height: 38px; font-size: 12.5px; }
+#say { position: fixed; left: 50%; top: 34%; transform: translate(-50%, -50%); background: rgba(249, 246, 238, 0.92); border: 1.5px solid #1f1d1a; border-radius: 10px; padding: 12px 16px; font-weight: 600; text-align: center; max-width: 76vw; pointer-events: none; } #say:empty { display: none; }
+#copybox { position: fixed; inset: 60px 10px 10px; z-index: 5; } #copybox[hidden] { display: none; } #copybox textarea { width: 100%; height: calc(100% - 52px); box-sizing: border-box; font: 12px/1.4 ui-monospace, monospace; }
+@media (min-width: 760px) { #bottom { left: auto; width: 400px; max-height: 82vh; } }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="The picture"></canvas>
+<div class="top" id="tabs" role="tablist"></div>
+<div id="perf"><canvas width="500" height="160"></canvas><pre></pre></div>
+<div id="say">Tap a button to start the sound.</div>
+<div id="bottom"><div id="acts"></div><div id="sheet"></div></div>
+<div id="copybox" hidden><textarea readonly aria-label="All numbers"></textarea><button type="button">Close</button></div>
+<!--SCRIPTS-->
+</body>
+</html>
