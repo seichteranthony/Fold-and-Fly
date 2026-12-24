@@ -10,7 +10,11 @@ FBF.grow = (function () {
   // Build 205, the forms of the matchstick plane (Tony, 2026-12-22, 11:40: "split half the crew cab, so two props is an equal balanced plane, which is then modified back down when more engines are
   // added. This patern can return for 4 props as well. The cabin is meant to go on and off between each engine upgrade."). The design holds the parts of every form, and each part has the forms that
   // hold it as bits (fm). Form 0: one engine. Then two forms for each further engine: the plane with that engine and no cabin, and the same plane with its cabin (build 209: with the third and the fifth engine the right hull is still a fuselage while the cabin is down, and it is an engine on the wing once the whole cabin stands on the middle hull)
-  const FORMS = 9, ALLF = 511, LASTF = 256, fromF = (f) => ALLF & ~((1 << f) - 1), HALF = 68, FULL = 272, TWIN = 238; // the forms with the cabin's two halves (2, 6), those with the whole cabin (4, 8), and those with two fuselages (1, 2, 3, 5, 6, 7: build 209)
+  // Build 223, the long wing (Tony, 2026-12-24, 15:03: "We should actually just grow more wing  on the super build overage. Rather than dropping engines in that aren't scheduled.", and: "And tail duh."): past the FORMS forms stand the plane's longer planes, STEPS of them for each
+  // count of engines up to LONGS. Such a plane has the engines, the hulls and the cabin of its own rank, and at both ends more of the straight wing, more of the tailplane, and at last the tips. Every part of it is a part of a plane with two engines more, so the frame, the lattice and the
+  // GPU's tables stay as they were. For the same reason a plane with four or five engines has no longer one. Step k (0 to STEPS - 1) reaches 4 + k bays past its rank's own straight wing (that rank's own tip takes 3 bays), and k + 1 bays past its rank's own tailplane, on each side
+  const FORMS = 9, STEPS = 6, LONGS = 3, BASE = (1 << FORMS) - 1, longF = (E, k) => 1 << (FORMS + STEPS * (E - 1) + k), allK = (E) => longF(E, STEPS) - longF(E, 0), ext = (f) => { let b = f; for (let E = 1; E <= LONGS; E++) if ((f >> (2 * (E - 1))) & 1) b |= allK(E); return b; }; // ext: a part that a rank's own form has, its longer planes have too
+  const ALLF = ext(BASE), LASTF = 256, fromB = (f) => BASE & ~((1 << f) - 1), fromF = (f) => ext(fromB(f)), HALF = ext(68), FULL = ext(272), TWIN = ext(238); // the forms with the cabin's two halves (2, 6), those with the whole cabin (4, 8), and those with two fuselages (1, 2, 3, 5, 6, 7: build 209)
   const hullF = [ALLF, fromF(1), fromF(3), fromF(5), fromF(7)]; // each hull comes with its engine: the middle, the right, the left, the outer right, the outer left
   const fuseF = (h) => (h === 0 ? ALLF : h === 1 ? TWIN : 0); // build 209: the forms in which hull h is a fuselage. In its other forms it is an engine on the wing
   const HULL = { BW: 24, BH: 41 }; // mm: a fuselage's truss, and a boom's, a triangle at each station: its top chord on the props' line, its two lower chords BW to each side and BH under it (sides of 47.5 mm). Build 201: exported for the hamster's wheel that stands in its front rank's place
@@ -89,6 +93,7 @@ FBF.grow = (function () {
     // its keel with its prop, its tail, its fin and its gear. hullNo: the hull that a new stick belongs to (a stick's `of`; -1: the wing's and its spars')
     const nose = o.props % 2 === 1, pairs = Math.floor(o.props / 2), outer = []; for (let k = 1; k < pairs; k++) outer.push(ib + k * GROW.pairStep); // a nose prop on odd planes; pairs on the booms, then outboard
     const ribs = pairs ? [ib].concat(outer) : [], chAt = (i) => ch + ribs.filter((e) => Math.abs(i + 0.5) < e).length, chRib = (i) => Math.max(chAt(i - 1), chAt(i)), chIn = chAt(0); // the wing tapers (Tony, build 89): the column of cells from i to i + 1 is one row deeper for each pair of engines outside it, its leading edge straight, so the middle, between the booms, is the deepest
+    const midOf = (E) => (E % 2 ? 0 : 0.5 * o.hulls[1]), long = (has) => { let b = 0; for (let E = 1; E <= LONGS; E++) for (let k = 0; k < STEPS; k++) if (has(E, k)) b |= longF(E, k); return b; }; // build 223: the middle of a plane with E engines (its rib), and the bits of the longer planes that have a part
     // the wing: flat to o.flat, tipped up dih[0] to the struts, dih[1] beyond
     const brk = [[o.flat, 0], [o.strutAt, o.dih[0] * D2R], [Infinity, o.dih[1] * D2R]];
     const out = (a) => { let x = 0, z = 0, a0 = 0; for (const [end, g] of brk) { const d = Math.min(a, end) - a0; if (d > 0) { x += d * Math.cos(g); z += d * Math.sin(g); } a0 = end; if (a <= end) break; } return [x * p, z * p]; };
@@ -101,9 +106,9 @@ FBF.grow = (function () {
     const cols = [];
     if (o.forms && !o.boxOnly) {
       const TI = o.tips, gt = TI.rise * D2R, tr = (e, sg, u) => (j) => { const d = u * p * Math.cos(gt); return [e * p + sg * d, -j * p - d * Math.tan(TI.sweep * D2R), -j * p * ti + u * p * Math.sin(gt)]; }, rib = (i) => (j) => W(i, j), n8 = TI.bays, q3 = o.hulls[1] - n8; // q3: the first tip's rib
-      for (let i = -(2 * o.hulls[1] + q3); i < 2 * o.hulls[1] + q3; i++) { const a = Math.abs(i + 0.5), r = i >= 0; cols.push({ a: rib(i), b: rib(i + 1), fm: a < q3 ? ALLF : a < o.hulls[1] + q3 ? fromF(r ? 1 : 3) : fromF(r ? 5 : 7), l: 's' + i, r: 's' + (i + 1) }); }
-      const tips = [[q3, 1, 1], [-q3, -1, 7], [o.hulls[1] + q3, 1, 30], [-o.hulls[1] - q3, -1, 120], [2 * o.hulls[1] + q3, 1, fromF(5)], [-2 * o.hulls[1] - q3, -1, fromF(7)]]; // each tip: its root's rib, its side, its forms (the right one while one engine; the left one to two engines; and so on)
-      tips.forEach(([e, sg, f], t) => { for (let u = 0; u < n8; u++) { const x = tr(e, sg, u), y = tr(e, sg, u + 1), nm = (v) => (v === 0 ? 's' + e : 't' + t + ',' + v); cols.push(sg > 0 ? { a: x, b: y, fm: f, l: nm(u), r: nm(u + 1), root: u === 0 ? 'a' : '' } : { a: y, b: x, fm: f, l: nm(u + 1), r: nm(u), root: u === 0 ? 'b' : '' }); } });
+      for (let i = -(2 * o.hulls[1] + q3); i < 2 * o.hulls[1] + q3; i++) { const a = Math.abs(i + 0.5), r = i >= 0; cols.push({ a: rib(i), b: rib(i + 1), fm: (a < q3 ? BASE : a < o.hulls[1] + q3 ? fromB(r ? 1 : 3) : fromB(r ? 5 : 7)) | long((E, k) => Math.abs(i + 0.5 - midOf(E)) < q3 * E + Math.min(4 + k, o.hulls[1])), l: 's' + i, r: 's' + (i + 1) }); }
+      const tips = [[q3, 1, 1], [-q3, -1, 7], [o.hulls[1] + q3, 1, 30], [-o.hulls[1] - q3, -1, 120], [2 * o.hulls[1] + q3, 1, fromB(5)], [-2 * o.hulls[1] - q3, -1, fromB(7)]]; // each tip: its root's rib, its side, its forms (the right one while one engine; the left one to two engines; and so on)
+      tips.forEach(([e, sg, f0], t) => { for (let u = 0; u < n8; u++) { const f = f0 | long((E, k) => e === midOf(E) + sg * (q3 * E + o.hulls[1]) && 4 + k > o.hulls[1] + u), x = tr(e, sg, u), y = tr(e, sg, u + 1), nm = (v) => (v === 0 ? 's' + e : 't' + t + ',' + v); cols.push(sg > 0 ? { a: x, b: y, fm: f, l: nm(u), r: nm(u + 1), root: u === 0 ? 'a' : '' } : { a: y, b: x, fm: f, l: nm(u + 1), r: nm(u), root: u === 0 ? 'b' : '' }); } });
       for (const c of cols) { fm = c.fm; for (let j = 0; j < ch; j++) cell(c.a(j), c.b(j), c.b(j + 1), c.a(j + 1));
         if (fl) { const ra = c.a(ch), rb = c.b(ch), ta = c.a(ch + fl), tb = c.b(ch + fl), da = c.root === 'a' ? toward(ra, rb, gap) : [0, 0, 0], db = c.root === 'b' ? toward(rb, ra, gap) : [0, 0, 0]; strip(ra, rb, [ta[0] + da[0], ta[1] + da[1], ta[2] + da[2]], [tb[0] + db[0], tb[1] + db[1], tb[2] + db[2]]); } } // (a tip's strip has its own spar at its root: the edge's line breaks there)
       fm = ALLF;
@@ -256,15 +261,16 @@ FBF.grow = (function () {
       }
       const colHull = (c) => owner[c], keelAt = (x) => xs.findIndex((xk) => Math.abs(xk - x) < 1e-6);
       const order = []; for (let c = 0; c + 1 < lines.length; c++) order.push(c); order.sort((a, b) => colHull(a) - colHull(b) || a - b); // the sections in the order of the hulls, so a shared line comes with the first hull
+      const tailF = (c, h) => (hullF[h] & BASE) | long((E, k) => Math.abs(0.5 * (lines[c] + lines[c + 1]) / p - midOf(E)) < th * E + 1 + k); // build 223: the forms of a column of the tailplane, for its hull h, and the longer planes that reach it
       part = 'tail'; const sk0 = skins.length;
       for (const c of order) {
-        const xa = lines[c], xb = lines[c + 1]; hullNo = colHull(c); if (o.forms) fm = hullF[hullNo];
+        const xa = lines[c], xb = lines[c + 1]; hullNo = colHull(c); if (o.forms) fm = tailF(c, hullNo);
         for (let j = 0; j < tc; j++) cell(TP(xa, j), TP(xb, j), TP(xb, j + 1), TP(xa, j + 1));
         if (fl) strip(TP(xa, tc), TP(xb, tc), TP(xa, tc + fl), TP(xb, tc + fl)); // the tailplane's strips: one run across the whole tail
       }
       for (let i = sk0; i < skins.length; i++) skins[i].top = true; // build 210: the paper lies on top of the tailplane, over its spars, as on the wing
       const mid = (c, j) => { const xa = lines[c], xb = lines[c + 1], ka = keelAt(xa), kb = keelAt(xb); return ka >= 0 ? lo(TP(xa, j), 1) : kb >= 0 ? lo(TP(xb, j), -1) : [(xa + xb) / 2, (ty(xa, j) + ty(xb, j)) / 2, zt - TSD]; }; // a column beside a keel holds on its lower chord
-      for (const c of order) for (const j of [0, tc]) { hullNo = colHull(c); if (o.forms) fm = hullF[hullNo]; const m2 = mid(c, j); stick(TP(lines[c], j), m2, BR); stick(m2, TP(lines[c + 1], j), BR); if (c + 2 < lines.length) { hullNo = Math.max(colHull(c), colHull(c + 1)); if (o.forms) fm = hullF[hullNo]; stick(m2, mid(c + 1, j), BR); } } // (the spar's link into the next section comes with the later of the two hulls)
+      for (const c of order) for (const j of [0, tc]) { hullNo = colHull(c); if (o.forms) fm = tailF(c, hullNo); const m2 = mid(c, j); stick(TP(lines[c], j), m2, BR); stick(m2, TP(lines[c + 1], j), BR); if (c + 2 < lines.length) { hullNo = Math.max(colHull(c), colHull(c + 1)); if (o.forms) fm = tailF(c, hullNo) & tailF(c + 1, hullNo); stick(m2, mid(c + 1, j), BR); } } // (the spar's link into the next section comes with the later of the two hulls)
       hullNo = -1; fm = ALLF;
     } else
     for (let h = 0; h < Math.max(1, hullAt.length); h++) { // build 166: a tailplane on each hull of a plane of hulls, each across its own keel's end
@@ -340,7 +346,7 @@ FBF.grow = (function () {
       half(0, -1, HALF | FULL); half(0, 1, FULL); half(1, 1, HALF); hullNo = -1; fm = ALLF;
     }
     for (const s of sticks) { const ma = [-s._a[0], s._a[1], s._a[2]], mb = [-s._b[0], s._b[1], s._b[2]], ka = key(ma), kb2 = key(mb), t = byKey.get(ka < kb2 ? ka + '|' + kb2 : kb2 + '|' + ka); if (t && t !== s) s.mirror = t.id; }
-    return { sticks: sticks.map((s) => { const c = Object.assign({}, s); delete c._a; delete c._b; return c; }), skins: skins, bands: o.bands || 1, blades: 2, lumps: lumps, gear: gearOut, hulls: hullAt.map((hi) => xAt(hi) / 1000), reach: (o.reach || 0) * p / 1000, forms: o.forms ? FORMS : 1, props: o.forms ? propAt : undefined, propMass: propMass, pairs: !!o.pairs, grown: o.name || null, _cg: [0, W8.y / W8.m / 1000, W8.z / W8.m / 1000], _rest: G8.rest };
+    return { sticks: sticks.map((s) => { const c = Object.assign({}, s); delete c._a; delete c._b; return c; }), skins: skins, bands: o.bands || 1, blades: 2, lumps: lumps, gear: gearOut, hulls: hullAt.map((hi) => xAt(hi) / 1000), reach: (o.reach || 0) * p / 1000, forms: o.forms ? FORMS : 1, longs: o.forms ? STEPS * LONGS : 0, props: o.forms ? propAt : undefined, propMass: propMass, pairs: !!o.pairs, grown: o.name || null, _cg: [0, W8.y / W8.m / 1000, W8.z / W8.m / 1000], _rest: G8.rest };
   }
   /* A grown plane (build 94's growPlane, on the air's lattice): its props on the balance point's line, then the box's place (or the keel's reach) for the least margin at or above
      GROW.margin. The neutral point comes from the plane's own lattice once (the box carries no lifting paper), by build 94's rule (frameGlide: the moment's slope over the lift's
@@ -356,7 +362,7 @@ FBF.grow = (function () {
   }
   function form(B, f) { // build 205: the plane of form f alone, as a build of its own (its parts, their weights, its hulls and its props), for the rigid studies and for the accept test's plane
     if (!(B.forms > 1)) return B; const b = 1 << f, st = B.sticks.filter((q) => q.fm & b), ids = new Set(st.map((q) => q.id)), hs = B.hulls.filter((x, h) => hullF[h] & b);
-    return Object.assign({}, B, { sticks: st.map((q) => Object.assign({}, q, { fm: undefined })), skins: B.skins.filter((q) => q.fm & b && q.sticks.every((i) => ids.has(i))).map((q) => Object.assign({}, q, { fm: undefined })), lumps: B.lumps.filter((q) => q.fm & b), props: B.props.filter((q) => q.fm & b).map((q) => Object.assign({}, q, { fm: undefined })), forms: 1, hulls: hs, form: f });
+    return Object.assign({}, B, { sticks: st.map((q) => Object.assign({}, q, { fm: undefined })), skins: B.skins.filter((q) => q.fm & b && q.sticks.every((i) => ids.has(i))).map((q) => Object.assign({}, q, { fm: undefined })), lumps: B.lumps.filter((q) => q.fm & b), props: B.props.filter((q) => q.fm & b).map((q) => Object.assign({}, q, { fm: undefined })), forms: 1, longs: 0, hulls: hs, form: f });
   }
   const WHOLE = 'whole matchstick plane'; // build 205: the game's plane in its last form alone (five engines and its cabin), a build of its own: the accept test's plane for the checks of a whole plane
   function plane(stage) {
@@ -371,6 +377,7 @@ FBF.grow = (function () {
     const B = growBuild(Object.assign({}, o, best.c)); B.frameMargin = best.sm; B.place = Object.assign({ zp: o.zp }, best.c); B.start = (o.start || 0) * 0.048; delete B._cg; delete B._rest; // B.start (build 159): the start plane's half span (m), or 0 for the growth's own
     return B;
   }
-  const engines = (f) => ((f + 1) >> 1) + 1; // the engines of form f
-  return { GROW: GROW, HULL: HULL, FORMS: FORMS, WHOLE: WHOLE, hullF: hullF, engines: engines, growBuild: growBuild, plane: plane, form: form, neutral: neutral };
+  const isLong = (f) => f >= FORMS, engines = (f) => (isLong(f) ? Math.floor((f - FORMS) / STEPS) + 1 : ((f + 1) >> 1) + 1); // the engines of form f. isLong (build 223): is it one of the longer planes
+  const ownForm = (f) => (isLong(f) ? 2 * (engines(f) - 1) : f), longest = (E) => (E <= LONGS ? FORMS + STEPS * E - 1 : -1), shortest = (E) => (E <= LONGS ? FORMS + STEPS * (E - 1) : -1); // build 223: the form of a longer plane's rank (a form's own else), and the longest and the shortest of the longer planes with E engines (-1: none)
+  return { GROW: GROW, HULL: HULL, FORMS: FORMS, BASE: BASE, STEPS: STEPS, isLong: isLong, ownForm: ownForm, longest: longest, shortest: shortest, WHOLE: WHOLE, hullF: hullF, engines: engines, growBuild: growBuild, plane: plane, form: form, neutral: neutral };
 })();

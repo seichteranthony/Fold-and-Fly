@@ -26,7 +26,7 @@ FBF.grown = (function () {
   // page's plane is a stage of the family: 16 rings on the big daddy (build 156's number), 5 on the one prop
   const MID = 0.005; // a part within MID (m) of the middle line is on neither side
   const Q_NONE = 255, GONE = 64, SEV = 32, NOW = 255, OWN = 254; // NOW: a part that comes off at once (ranks's leave). OWN (build 220): a part of a hull that the plane shall not have: it comes off with its engine, from the outside in
-  const cabin = (St, p) => (p < St.nS ? St.part[p] === 'crew' : (St.fmP[p] & 0xAAAB) === 0); // is part p one of the cabin's: a stick of its frame, or a square that only forms with a cabin have (not the start's form 0, and not the forms of an odd number)
+  const cabin = (St, p) => (p < St.nS ? St.part[p] === 'crew' : (St.fmP[p] & 0xAB) === 0); // is part p one of the cabin's: a stick of its frame, or a square that only forms with a cabin have (not the start's form 0, and not the forms of an odd number)
   const bitOf = (St, f) => (St.forms > 1 ? 1 << (f === undefined ? St.forms - 1 : f) : 1); // build 205: the bit of form f (none given: the last one)
   function whole(St, f) { const b = bitOf(St, f), o = new Uint8Array(St.n); for (let i = 0; i < St.n; i++) o[i] = St.fmJ[i] & b ? 1 : 0; return o; } // the joints of the plane in form f, whole (none given: the last form)
   function x0(St) { return St.start > 0 ? St.start : X0; } // build 159: the start plane's half span (m). A stage may name its own (proc/grow.js: the one hull's 0.192 m); the others keep X0
@@ -132,13 +132,13 @@ FBF.grown = (function () {
     // their engine (OWN). Build 209, one rule for the rest: what leaves a plane with two fuselages (a half of the whole cabin, the pair of wheels, the right hull's nose on the wing) waits until the right hull's fuselage stands with its wheel, and what leaves a plane with the whole cabin (that fuselage, the single wheels,
     // the web under the cabin) waits until the cabin stands. So the plane keeps its balance, its stance and its engines
     const alt = new Uint8Array(m), away = new Int16Array(m), lv = []; let leave = () => (lv[0] || (lv[0] = new Uint8Array(m).fill(NOW))); if (St.forms > 1) {
-      const all = (1 << St.forms) - 1, keep = (f) => f === (all & ~((1 << firstForm(f)) - 1)), dep = new Int16Array(n).fill(-1), Q = []; for (let p = 0; p < m; p++) alt[p] = keep(St.fmP[p]) ? 0 : 1;
+      const all = (1 << St.forms) - 1, keep = (f) => (f & all) === (all & ~((1 << firstForm(f)) - 1)), dep = new Int16Array(n).fill(-1), Q = []; for (let p = 0; p < m; p++) alt[p] = keep(St.fmP[p]) ? 0 : 1;
       for (let k = 0; k < nS; k++) if (!alt[k]) for (const j of [St.lnk[k * 4], St.lnk[k * 4 + 1]]) if (dep[j] < 0) { dep[j] = 0; Q.push(j); }
       for (let h = 0; h < Q.length; h++) for (let e = St.inc[Q[h]]; e < St.inc[Q[h] + 1]; e++) { const k = St.inc[e] >> 1; if (k >= nS) continue; const j = St.lnk[k * 4 + 1 - (St.inc[e] & 1)]; if (dep[j] < 0) { dep[j] = dep[Q[h]] + 1; Q.push(j); } }
-      const leaves = (f) => { let t = firstForm(f); while ((f >> t) & 1) t++; return t; }, fus = firstForm(St.fmJ[right]); // leaves: the first form without a part that the form before it has
+      const leaves = (f) => { let t = firstForm(f); while (t < St.forms && (f >> t) & 1) t++; return t; }, fus = firstForm(St.fmJ[right]); // leaves: the first form without a part that the form before it has
       leave = (T) => { if (lv[T]) return lv[T]; const E = FBF.grow.engines(T), W = even[E % 2 ? 0 : 1], two = (St.fmJ[right] >> T) & 1, o = (lv[T] = new Uint8Array(m).fill(NOW)); let fuse = 0; for (let k = 0; k < nS; k++) if (alt[k] && St.of[k] === 1 && St.part[k] === 'keel' && firstForm(St.fmP[k]) === fus) fuse = Math.max(fuse, W.ring[k]); // two: T has two fuselages. fuse: the last ring of the right one
         for (let p = 0; p < m; p++) { if ((St.fmP[p] >> T) & 1) continue; const h = setOf[ring[p]]; if (h !== sets - 1 && h >= E) { o[p] = OWN; continue; } if (h === sets - 1) { o[p] = two ? fuse : NOW; continue; }
-          const j = p < nS ? [St.lnk[p * 4], St.lnk[p * 4 + 1]] : four(p - nS); if (j.every((i) => Z.wing[i])) { const f = leaves(St.fmP[p]), z = zoneOfForm(f); o[p] = f < St.forms && z < E ? W.base[z] + PACE.from : NOW; } else o[p] = two ? fuse : T > 0 ? Z.crew : NOW; } return o; };
+          const j = p < nS ? [St.lnk[p * 4], St.lnk[p * 4 + 1]] : four(p - nS); if (j.every((i) => Z.wing[i])) { const f = leaves(St.fmP[p]), z = zoneOfForm(f); o[p] = f < St.forms && (z < E || FBF.grow.isLong(T)) ? W.base[z] + PACE.from : NOW; } else o[p] = two ? fuse : T > 0 ? Z.crew : NOW; } return o; };
       for (let p = 0; p < m; p++) if (alt[p]) away[p] = p < nS ? Math.max(0, dep[St.lnk[p * 4]]) + Math.max(0, dep[St.lnk[p * 4 + 1]]) : 1000 + four(p - nS).reduce((a, j) => a + Math.max(0, dep[j]), 0); }
     return { ring: ring, side: side, mirror: mirror, joint: rj, last: RINGS, crew: Z ? Z.crew : 0, setOf: setOf, sets: sets, alt: alt, away: away, even: even, leave: leave, end: end, hub: hub, own: Z ? Z.own : null };
   }

@@ -1246,6 +1246,26 @@ FBF.accept = (function () {
       det.push(line); return { ok: ok, line: line };
     } finally { Wn.grow.glide = gs; G.onAnswer = null; G.onStep = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
   }
+  const LONG = { press: 1, hold: 4, limit: 20 }; // build 223 (Claude's numbers), s of game time: the long wing's check: the super build's press after the cruise's start, how long the plane flies on with its long wing, and the whole check's end at the latest
+  async function longFlight(G, M, det, stepMs, lab) { // build 223 (Tony, 2026-12-24, 15:03: "We should actually just grow more wing  on the super build overage.", "And tail duh."): the game's start plane in a cruise down the valley, in the game's own loop at real time on the screen, with the auto trim and nothing in the
+    // inventory. A press of the super build: the plane's own missing parts come first, then the wing and the tail grow at both ends to the longest wing with one engine. It counts the glued ends that break on the way, the bank and the height. lab: other numbers for a lab's run
+    const LG = Object.assign({}, LONG, lab || {}), R = F.TIME.rate, wasGrow = G.grow; await M.regrow(true);
+    const Wn = G.Wn, gg = Wn.grow && Wn.grow.glide, St = G.St, L = F.grow.longest(1), m = St.nS + St.nQ; if (!gg || !Wn.grow.glideAir || !St.longs) { await M.regrow(wasGrow); return { ok: false, line: 'the long wing: no cruise in the air' }; }
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); G.C.paused = false; F.inputs.clear(G.I); G.I.live = true; G.snapEvery = false; G.K[1] = 3; Wn.grow.glide = Wn.grow.glideAir; G.trims = true;
+    const f = G.ring.f, sums = new Map(); let from = Infinity; G.onAnswer = (s) => { if (s > from) { const o = F.ring.at(G.ring, s), x = f[o + 20], y = f[o + 21], z = f[o + 22], w = f[o + 23]; sums.set(s, [f[o + 15], f[o + 16], f[o + 3], Math.asin(Math.max(-1, Math.min(1, 2 * (x * z - w * y)))) * 180 / Math.PI, f[o]]); } };
+    try {
+      G.run = true; await sleep(300); const w0 = performance.now(), need = LG.limit * R; let limit = Math.max(90000, 3 * need * stepMs);
+      F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); while (G.K[0] !== 1 && vis(w0) < 20000) await sleep(5); if (G.K[0] !== 1) return { ok: false, line: 'the long wing: the cruise did not start' };
+      const S = G.Sp, Sx = G.Sx, pk = Wn.pk, s0 = G.K[3], sEnd = s0 + need; from = G.C.k; pk.sticks = 0; pk.paper = 0; while (G.C.k < s0 + LG.press * R && vis(w0) < limit) await sleep(10);
+      S.charge = 1; const sp = G.C.k, on = F.spider.superBuild(S, sp), has = (p) => (St.fmP[p] >>> L) & 1, full = () => { for (let p = 0; p < m; p++) if (has(p) ? Sx.mrk[p] !== 0 : p < St.nS ? !(Sx.mrk[p] & 64) : Sx.mrk[p] !== 255) return false; return true; }; let whole = -1, last = -1, forms = '';
+      while (G.C.k < sEnd && vis(w0) < limit && !(whole > 0 && G.C.k >= whole + LG.hold * R)) { await sleep(30); const k = G.C.k - s0; if (k > 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / k); if (S.form !== last) { last = S.form; forms += (forms ? ', ' : '') + last; } if (whole < 0 && S.form === L && full()) whole = G.C.k; }
+      G.run = false; await M.idle(); const a = [...sums.entries()].sort((p, q) => p[0] - q[0]), e = a.length ? a[a.length - 1][1] : [NaN, NaN, NaN, NaN, NaN], b = a.length ? a[0][1] : e; let bank = 0; for (const [, v] of a) bank = Math.max(bank, Math.abs(v[3])); const free = pk.sticks === 0 && pk.paper === 0, W = (v) => (v ? '' : ' (WRONG)');
+      const okL = whole > 0, okE = e[0] - b[0] <= 6, okB = bank < 60, ok = on && okL && okE && okB && free;
+      const line = 'the long wing (build 223): the game\'s start plane in a cruise down the valley, in the game\'s own loop on the screen, with nothing in the inventory. A super build ' + (LG.press).toFixed(1) + ' s after the start: ' + (okL ? 'the longest wing and tail with one engine stood whole ' + ((whole - sp) / R).toFixed(1) + ' s later' : 'the longest wing did NOT stand whole (form ' + S.form + ', ' + S.left + ' parts in reach)') + W(okL) + ', by the forms ' + forms + ', from ' + (1000 * b[4]).toFixed(0) + ' g to ' + (1000 * e[4]).toFixed(0) + ' g. ' +
+        (e[0] - b[0]) + ' glued ends and ' + (e[1] - b[1]) + ' paper edges broke on the way' + W(okE) + ', the bank went to ' + bank.toFixed(0) + ' degrees at the most' + W(okB) + ', and the plane came ' + (e[2] - b[2] < 0 ? 'down' : 'up') + ' by ' + Math.abs(e[2] - b[2]).toFixed(1) + ' m; the inventory gave ' + (free ? 'nothing' : 'SOMETHING') + (ok ? ' (right)' : ' (WRONG)');
+      det.push(line); return { ok: ok, line: line };
+    } finally { G.trims = false; Wn.grow.glide = gg; G.onAnswer = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
+  }
   const WEB = { off: 0.5, at: 0.108, limit: 30, sticks: 60, paper: 20 }; // build 218 (Claude's numbers): the webs' check: the cut comes 0.5 s after the start, 108 mm out on the right wing, the whole check ends 30 s of game time after it at the latest, and what is on board
   async function webFlight(G, M, det, stepMs, lab) { // lab: a study's own numbers for WEB. build 218 (Tony, 2026-12-23, 19:54: "instead of pulling the near pieces to position, the entire nose vanished right there in front of my face. It should have put some webs on and pulled the nearby hull back to its spot with constrictor thread stuff.", and 21:37: "If we can see it
     // we try to retrieve it."): the game's start plane at rest on the road, in the game's own loop at real time on the screen. A cut takes the end of its right wing and of its tailplane off, and they fall on the road. The float lifts the plane, the spider's webs pull both ends back to their places, and she glues them on. No joint of them leaves the step on the way
@@ -2183,6 +2203,8 @@ FBF.accept = (function () {
     if (!quick) { say('the game\'s plane down the valley into its ground, live...'); try { vaL = await valleyFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { vaL = { ok: false, line: 'the valley: ' + e.message }; } checks.valley = vaL.ok; if (!vaL.ok) fail('the valley: ' + vaL.line); }
     let swL = { ok: false, line: 'the super wind: skipped in the quick run' }; // build 200: the super wind's button, by the log, in a cruise of the game
     if (!quick) { say('the super wind in a cruise, live...'); try { swL = await windFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { swL = { ok: false, line: 'the super wind: ' + e.message }; } checks.wind = swL.ok; }
+    let lgL = { ok: false, line: 'the long wing: skipped in the quick run' }; // build 223
+    if (!quick) { say('the super build and its long wing in a cruise, live...'); try { lgL = await longFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { lgL = { ok: false, line: 'the long wing: ' + e.message }; } checks.long = lgL.ok; }
     let stL = { ok: false, line: 'the start: skipped in the quick run' }; // build 202: the start on the road under the tree
     if (!quick) { say('the start on the road, live...'); try { stL = await startFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { stL = { ok: false, line: 'the start: ' + e.message }; } checks.start = stL.ok; }
     let flL = { ok: false, line: 'the crane: skipped in the quick run' }; // build 214 (build 213: the float alone)
@@ -2220,6 +2242,7 @@ FBF.accept = (function () {
     sum.push(rlL.line);
     sum.push(vaL.line);
     sum.push(swL.line); // build 200
+    sum.push(lgL.line); // build 223
     sum.push(stL.line); // build 202
     sum.push(flL.line); // build 213
     sum.push(wbL.line); // build 218
@@ -2318,5 +2341,5 @@ FBF.accept = (function () {
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => M.status('Copied: ' + head), sel); else sel();
   }
-  return { run: runTest, short: shortRun, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
+  return { run: runTest, short: shortRun, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, longFlight: longFlight, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
 })();

@@ -28,7 +28,7 @@ FBF.air = (function () {
   function pack(St, m) {
     const n = new Uint8Array(St.nS), w = new Uint32Array(St.nS).fill(0x3FFFFFFF); if (St.nQ > 1023) return w;
     for (let s = 0; s < St.nQ; s++) for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k === FBF.frame.NONE || n[k] > 2 || !(m.sticks[St.from[k]].cd < PHYS.build.stick.cd)) continue; w[k] = ((w[k] & ~(1023 << (10 * n[k]))) | (s << (10 * n[k])) | LIVE) >>> 0; n[k]++; }
-    if (St.forms > 1) for (let k = 0; k < St.nS; k++) for (let f = 0; f < St.forms && (w[k] & LIVE); f++) { if (!((St.fmP[k] >> f) & 1)) continue; let has = false; for (let i = 0; i < n[k]; i++) if ((St.fmP[St.nS + ((w[k] >>> (10 * i)) & 1023)] >> f) & 1) has = true; if (!has) w[k] = 0x3FFFFFFF; } // a stick that has no paper by the design in one of its forms keeps the design's drag (18 of 1550: a whole plane has no bare stick)
+    if (St.forms > 1) for (let k = 0; k < St.nS; k++) for (let f = 0; f < St.forms + St.longs && (w[k] & LIVE); f++) { if (!((St.fmP[k] >> f) & 1)) continue; let has = false; for (let i = 0; i < n[k]; i++) if ((St.fmP[St.nS + ((w[k] >>> (10 * i)) & 1023)] >> f) & 1) has = true; if (!has) w[k] = 0x3FFFFFFF; } // a stick that has no paper by the design in one of its forms keeps the design's drag (18 of 1550: a whole plane has no bare stick)
     return w;
   }
   function exposed(St, w, mrk) { // a stick's drag now over the design's: BARE when none of its squares has paper by the marks mrk, else 1. w: its word of pack

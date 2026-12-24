@@ -66,6 +66,9 @@ FBF.nav = (function () {
     M[0] = f / aspect; M[5] = f; M[10] = far / (near - far); M[11] = -1; M[14] = near * far / (near - far);
   }
   function mul(O, A, B) { for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += A[k * 4 + r] * B[c * 4 + k]; O[c * 4 + r] = s; } } // column-major, as WGSL reads it
+  function nose(ring) { // build 223: where the plane's nose points over the ground (rad, from x to y), from the newest summary: the heading that the shadow's light turns with (render/render.js's shade). NaN while the plane has none: its nose is more than 60 degrees up or down, or it lies on its side or its back
+    if (ring.newest < 0) return NaN; const o = FBF.ring.at(ring, ring.newest), f = ring.f, x = f[o + 20], y = f[o + 21], z = f[o + 22], w = f[o + 23], nx = 2 * (x * y - w * z), ny = 1 - 2 * (x * x + z * z); return nx * nx + ny * ny > 0.25 && 1 - 2 * (x * x + y * y) > 0.25 ? Math.atan2(ny, nx) : NaN;
+  }
   function frame(fn, ring) { // the view and projection for this frame: its real time at fn[FN.dt] (s) and the canvas's aspect at fn[FN.aspect]
     const FN = FBF.FN, dtReal = fn[FN.dt], aspect = fn[FN.aspect];
     const fw = fn[FN.follow] > 0.5 ? 1 : 0; // 1: the view is on the plane (a glide)
@@ -108,5 +111,5 @@ FBF.nav = (function () {
     fn[FN.eye] = e[0]; fn[FN.eye + 1] = e[1]; fn[FN.eye + 2] = e[2]; fn[FN.eye + 3] = e[6]; // for the draw: the eye (the ground's lines fade by it), and at eye + 3 the field of view
     return vp;
   }
-  return { reset: reset, plane: plane, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, aim: aim, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
+  return { reset: reset, plane: plane, nose: nose, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, aim: aim, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
 })();
