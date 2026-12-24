@@ -36,6 +36,7 @@ FBF.nav = (function () {
     const sl = (g1 - g0) / dt, ex = Math.exp(-w * dt), y = A[i] - g0 + 2 * sl / w, z = A[i + 3] - sl, t = (z + w * y) * dt; // y, z: the anchor off the goal's own steady path
     A[i] = g1 - 2 * sl / w + (y + t) * ex; A[i + 3] = sl + (z - w * t) * ex;
   }
+  const hz = (x, y) => FBF.world.heightAt(pl.Wn, x, y); // build 224: the ground's height at a place, for the line from the plane to the eye (proc/rig.js's over)
   function reset() { st.fill(0); st[9] = HOME; st[10] = -1; A.fill(0); aim.on = 0; FBF.rig.reset(); }
   st[9] = HOME; st[10] = -1;
   function plane(St, Sx, Wn) { pl.P = St.pos; pl.n = St.n; pl.Sx = Sx || null; pl.m = St.jointMass; pl.ground = FBF.world.make(St).ground; pl.Wn = Wn || null; fit[0] = 0; } // Wn (build 199): the world, whose ground under the plane the crash camera keeps over // the frame that flies, and the plane as it stands (main.js gives them at the start)
@@ -97,7 +98,7 @@ FBF.nav = (function () {
         pv[0] = st[0]; pv[1] = st[1]; pv[2] = st[2];
         vv[0] = A[3]; vv[1] = A[4]; vv[2] = A[5];
         const gz = pl.Wn ? FBF.world.heightAt(pl.Wn, pv[0], pv[1]) : pl.ground; // build 199: the ground under the plane (the valley's, or home's flat ground)
-        const R = FBF.rig.frame(e, pv, course, vh, vv, fit[1], ring, pl.I, dtReal, half, st[12] > 0.5, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull]); // build 182: the crash's count and depth from proc/slowmo.js
+        const R = FBF.rig.frame(e, pv, course, vh, vv, fit[1], ring, pl.I, dtReal, half, st[12] > 0.5, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull], pl.Wn ? hz : null, fit[2]); // build 182: the crash's count and depth from proc/slowmo.js
         const sx = -Math.sin(R.az) * fit[2], sy = Math.cos(R.az) * fit[2]; e[0] += sx; e[3] += sx; e[1] += sy; e[4] += sy; // the view's shift to its right that frames the plane between its free sides
       }
     } else { // M1's world: behind the plane and to its left, looking ahead into the tree's fork, with a gentle sweep that swings 0.45 rad either way

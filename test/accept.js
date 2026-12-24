@@ -919,6 +919,20 @@ FBF.accept = (function () {
     det.push('a frame out of shape on the GPU: ' + mass + ' joints\' masses, ' + shares + ' ties\' stiffness, ' + marks + ' squares\' marks and ' + flags + ' flags differ from the CPU step\'s (' + ties + ' and ' + fTies + ' at their limit) | ' + loose + ' whole squares let their paper go, ' + one + ' of them by one side alone; ' + let2 + ' sticks across let go; ' + shape + ' squares flagged as out of shape, ' + need + ' bare ones as in need of a stick | the parts on square ' + q0 + ': its marks ' + did.join(', ') + ', ' + parts + ' marks and counts differ from the CPU step\'s');
     return { ok: ok, line: 'a square that bends (build 221): each joint up to 1 mm off its place. ' + loose + ' whole squares lost their shape, and each let two sides of its paper or more go: ' + yn(one === 0 && loose > 0) + '. The sticks across the bare squares hold as sticks on the GPU as on the CPU step, ' + let2 + ' of them let go, and the masses, the marks and the flags are the same on both: ' + yn(ok) + (ok ? ' (right)' : ' (WRONG)') };
   }
+  async function slideCheck(G, det) { // build 224 (Tony, 2026-12-24, 17:12: "I'm noticing paper hanging that pops into place instead of smoothly sliding."): the paper that slides to its place, one slot of papS on the GPU against the CPU step's paper() from the same state, at six moments of the slide
+    // On the whole frame at rest every fourth square hangs by one edge or by two, for 50 slots in gravity and a wind of 3.4 m/s. Then its glue holds again: most of them whole, some of them by two edges in place of one. Each turns on its hinge to its place, and no corner moves more than JUMP in a slot
+    const St = G.St, n = St.n, nS = St.nS, dev = G.gpu.dev, U = GPUBufferUsage, E = await made(G, St, G.Lv, null), h = 1 / F.TIME.rate, O = F.cpuStep.make(St, G.Lv), PP = F.cpuStep.PP, g = [0, 0, -F.PHYS.g], wd = [0, -3.4, 0], JUMP = 0.008, pat = [14, 13, 11, 7, 12, 9, 3, 6], sq = [];
+    O.dtp = h; for (let s = 0; s < St.nQ; s++) if (s % 4 === 0 && [0, 1, 2, 3].every((e) => St.sq[s * 8 + 4 + e] !== F.frame.NONE)) { O.brk[nS + s] = pat[sq.length % 8]; sq.push(s); }
+    O.xm.set(O.x); for (let i = 0; i < 50; i++) F.cpuStep.paper(O, h, g, wd); const hang = sq.map((s) => O.pap[s * PP + 3]); sq.forEach((s, i) => { O.brk[nS + s] = i % 8 === 0 && i % 3 === 0 ? 12 : i % 8 === 1 && i % 3 === 0 ? 9 : 0; });
+    const c0 = new Float64Array(12), was = sq.map((s) => { F.cpuStep.paperCorners(St, O.pap, s, O.x, O.xm, 1, c0); return c0.slice(); }), at = [1, 2, 9, 30, 59, 61], kern = [E.list.find((d) => d.k === 'papS')]; let far = 0, kinds = 0, jump = 0, slid = 0, end = 0, k = 0;
+    const step = () => { const on = sq.map((s) => O.pap[s * PP + 14] === 1 || k === 0); F.cpuStep.paper(O, h, g, wd); k++; sq.forEach((s, i) => { F.cpuStep.paperCorners(St, O.pap, s, O.x, O.xm, 1, c0); for (let e = 0; e < 4; e++) if (on[i]) jump = Math.max(jump, Math.hypot(c0[e * 3] - was[i][e * 3], c0[e * 3 + 1] - was[i][e * 3 + 1], c0[e * 3 + 2] - was[i][e * 3 + 2])); was[i].set(c0); }); };
+    for (const m of at) { while (k < m - 1) step(); for (let i = 0; i < O.pap.length; i++) O.pap[i] = Math.fround(O.pap[i]); upload(E, O); dev.queue.writeBuffer(E.buf.pap, 0, Float32Array.from(O.pap)); const Pm = E.slotF[1], Uu = E.slotU[1]; Pm.fill(0); Pm[0] = h; Pm[6] = g[2]; Pm[17] = wd[1]; Uu[12] = n; Uu[13] = E.m; Uu[14] = 1; Uu[15] = 1; F.engine.writeInputs(E, 1, 1);
+      const enc = dev.createCommandEncoder(), b = dev.createBuffer({ size: E.papBytes, usage: U.MAP_READ | U.COPY_DST }); F.engine.recordList(E, enc, 1, kern, 1, false); enc.copyBufferToBuffer(E.buf.pap, 0, b, 0, E.papBytes); dev.queue.submit([enc.finish()]); await b.mapAsync(GPUMapMode.READ); const a = new Float32Array(b.getMappedRange().slice(0)); b.destroy(); step();
+      for (const s of sq) { const o = s * PP; if (a[o + 3] !== O.pap[o + 3]) { kinds++; continue; } for (const t of [0, 1, 2, 7, 8, 9, 10, 11, 12, 13, 14]) far = Math.max(far, Math.abs(a[o + t] - O.pap[o + t])); } if (m === 30) for (const s of sq) if (O.pap[s * PP + 14] === 1) slid++; }
+    sq.forEach((s, i) => { if (O.brk[nS + s] === 0 && O.pap[s * PP + 3] !== 0) end++; if (O.brk[nS + s] !== 0 && !(O.pap[s * PP + 3] > 4 && O.pap[s * PP + 3] < 9)) end++; }); freed(G, E); const ok = kinds === 0 && far < 2e-3 && jump < JUMP && slid > 10 && end === 0;
+    det.push('the paper that slides on the GPU: ' + sq.length + ' squares, their kinds as they hang ' + hang.slice(0, 8).join(', ') + '; ' + slid + ' still on their way after 30 slots; at slots ' + at.join(', ') + ' the GPU differs from the CPU step by ' + far.toExponential(1) + ' at the most, ' + kinds + ' kinds differ; ' + end + ' not at their place at the end');
+    return { ok: ok, line: 'paper that hangs and holds again (build 224): ' + sq.length + ' squares turn on their hinges to their places in 0.5 s of game time, the GPU as the CPU step: ' + yn(kinds === 0 && far < 2e-3) + ', no corner moves more than ' + (1000 * jump).toFixed(1) + ' mm in a step, and each lies at its place at the end: ' + yn(end === 0) + (ok ? ' (right)' : ' (WRONG)') };
+  }
   async function severCheck(G, det) { // the tack's end on the GPU (marks, build 128) against the CPU step's breaks: every stick cracked (end i, end j or both, in turn), every paper square peeled, and the
     // frame stretched about its middle so each stick stretches by (s - 1) L. A cracked stick's tack fades out at the fade on each cracked end, and its link severs: the GPU's marks as the CPU step's, at two stretches
     const St = G.St, n = St.n, nS = St.nS, dev = G.gpu.dev, U = GPUBufferUsage, E = await made(G, St, G.Lv, null), FD = F.PHYS.build.glue.fade, list = ['glue0', 'marks'].map((nm) => E.list.find((d) => d.k === nm)), rows = []; let ok = true;
@@ -1246,7 +1260,7 @@ FBF.accept = (function () {
       det.push(line); return { ok: ok, line: line };
     } finally { Wn.grow.glide = gs; G.onAnswer = null; G.onStep = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
   }
-  const LONG = { press: 1, hold: 4, limit: 20 }; // build 223 (Claude's numbers), s of game time: the long wing's check: the super build's press after the cruise's start, how long the plane flies on with its long wing, and the whole check's end at the latest
+  const LONG = { press: 1, hold: 4, limit: 20, fall: 3 }; // build 223 (Claude's numbers), s of game time: the long wing's check: the super build's press after the cruise's start, how long the plane flies on with its long wing, the whole check's end at the latest, and (build 224) the height (m) that it may lose. Up to build 223 no height was judged, and the plane fell 13.8 m on Tony's phone: the trim acted 1 to 2 s late
   async function longFlight(G, M, det, stepMs, lab) { // build 223 (Tony, 2026-12-24, 15:03: "We should actually just grow more wing  on the super build overage.", "And tail duh."): the game's start plane in a cruise down the valley, in the game's own loop at real time on the screen, with the auto trim and nothing in the
     // inventory. A press of the super build: the plane's own missing parts come first, then the wing and the tail grow at both ends to the longest wing with one engine. It counts the glued ends that break on the way, the bank and the height. lab: other numbers for a lab's run
     const LG = Object.assign({}, LONG, lab || {}), R = F.TIME.rate, wasGrow = G.grow; await M.regrow(true);
@@ -1257,12 +1271,12 @@ FBF.accept = (function () {
       G.run = true; await sleep(300); const w0 = performance.now(), need = LG.limit * R; let limit = Math.max(90000, 3 * need * stepMs);
       F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); while (G.K[0] !== 1 && vis(w0) < 20000) await sleep(5); if (G.K[0] !== 1) return { ok: false, line: 'the long wing: the cruise did not start' };
       const S = G.Sp, Sx = G.Sx, pk = Wn.pk, s0 = G.K[3], sEnd = s0 + need; from = G.C.k; pk.sticks = 0; pk.paper = 0; while (G.C.k < s0 + LG.press * R && vis(w0) < limit) await sleep(10);
-      S.charge = 1; const sp = G.C.k, on = F.spider.superBuild(S, sp), has = (p) => (St.fmP[p] >>> L) & 1, full = () => { for (let p = 0; p < m; p++) if (has(p) ? Sx.mrk[p] !== 0 : p < St.nS ? !(Sx.mrk[p] & 64) : Sx.mrk[p] !== 255) return false; return true; }; let whole = -1, last = -1, forms = '';
-      while (G.C.k < sEnd && vis(w0) < limit && !(whole > 0 && G.C.k >= whole + LG.hold * R)) { await sleep(30); const k = G.C.k - s0; if (k > 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / k); if (S.form !== last) { last = S.form; forms += (forms ? ', ' : '') + last; } if (whole < 0 && S.form === L && full()) whole = G.C.k; }
-      G.run = false; await M.idle(); const a = [...sums.entries()].sort((p, q) => p[0] - q[0]), e = a.length ? a[a.length - 1][1] : [NaN, NaN, NaN, NaN, NaN], b = a.length ? a[0][1] : e; let bank = 0; for (const [, v] of a) bank = Math.max(bank, Math.abs(v[3])); const free = pk.sticks === 0 && pk.paper === 0, W = (v) => (v ? '' : ' (WRONG)');
-      const okL = whole > 0, okE = e[0] - b[0] <= 6, okB = bank < 60, ok = on && okL && okE && okB && free;
+      S.charge = 1; const sp = G.C.k, on = F.spider.superBuild(S, sp), has = (p) => (St.fmP[p] >>> L) & 1, full = () => { for (let p = 0; p < m; p++) if (has(p) ? Sx.mrk[p] !== 0 : p < St.nS ? !(Sx.mrk[p] & 64) : Sx.mrk[p] !== 255) return false; return true; }; let whole = -1, last = -1, forms = '', free = true; const Tr = G.Tr, tn = Tr.n, ts = Tr.sum; Tr.lag = 0;
+      while (G.C.k < sEnd && vis(w0) < limit && !(whole > 0 && G.C.k >= whole + LG.hold * R)) { await sleep(30); const k = G.C.k - s0; if (k > 30) limit = Math.max(limit, 3 * need * (performance.now() - w0) / k); if (S.form !== last) { last = S.form; forms += (forms ? ', ' : '') + last; } if (whole < 0) { free = free && pk.sticks === 0 && pk.paper === 0; if (S.form === L && full()) whole = G.C.k; } } // (build 224: the inventory counts up to there. When the run is over and a bay comes off, its parts go into it)
+      G.run = false; await M.idle(); const a = [...sums.entries()].sort((p, q) => p[0] - q[0]), e = a.length ? a[a.length - 1][1] : [NaN, NaN, NaN, NaN, NaN], b = a.length ? a[0][1] : e; let bank = 0; for (const [, v] of a) bank = Math.max(bank, Math.abs(v[3])); const W = (v) => (v ? '' : ' (WRONG)');
+      const okL = whole > 0, okE = e[0] - b[0] <= 6, okB = bank < 60, okH = b[2] - e[2] < LG.fall, ok = on && okL && okE && okB && okH && free, solves = Tr.n - tn;
       const line = 'the long wing (build 223): the game\'s start plane in a cruise down the valley, in the game\'s own loop on the screen, with nothing in the inventory. A super build ' + (LG.press).toFixed(1) + ' s after the start: ' + (okL ? 'the longest wing and tail with one engine stood whole ' + ((whole - sp) / R).toFixed(1) + ' s later' : 'the longest wing did NOT stand whole (form ' + S.form + ', ' + S.left + ' parts in reach)') + W(okL) + ', by the forms ' + forms + ', from ' + (1000 * b[4]).toFixed(0) + ' g to ' + (1000 * e[4]).toFixed(0) + ' g. ' +
-        (e[0] - b[0]) + ' glued ends and ' + (e[1] - b[1]) + ' paper edges broke on the way' + W(okE) + ', the bank went to ' + bank.toFixed(0) + ' degrees at the most' + W(okB) + ', and the plane came ' + (e[2] - b[2] < 0 ? 'down' : 'up') + ' by ' + Math.abs(e[2] - b[2]).toFixed(1) + ' m; the inventory gave ' + (free ? 'nothing' : 'SOMETHING') + (ok ? ' (right)' : ' (WRONG)');
+        (e[0] - b[0]) + ' glued ends and ' + (e[1] - b[1]) + ' paper edges broke on the way' + W(okE) + ', the bank went to ' + bank.toFixed(0) + ' degrees at the most' + W(okB) + ', and the plane came ' + (e[2] - b[2] < 0 ? 'down' : 'up') + ' by ' + Math.abs(e[2] - b[2]).toFixed(1) + ' m' + W(okH) + '. The auto trim solved ' + solves + ' times, ' + (solves > 0 ? ((Tr.sum - ts) / solves).toFixed(1) : '0') + ' ms of the CPU each, and it acted ' + Tr.lag + ' steps after its read at the latest. Up to the whole wing the inventory gave ' + (free ? 'nothing' : 'SOMETHING') + (ok ? ' (right)' : ' (WRONG)');
       det.push(line); return { ok: ok, line: line };
     } finally { G.trims = false; Wn.grow.glide = gg; G.onAnswer = null; G.run = false; await M.idle(); await M.regrow(wasGrow); }
   }
@@ -2038,6 +2052,9 @@ FBF.accept = (function () {
     let acrL = { ok: false, line: 'a square that bends: not run' }; // build 221
     try { acrL = await acrossCheck(G, det); } catch (e) { fail('a square that bends: ' + e.message); acrL.line = 'a square that bends: ' + e.message; }
     checks.across = acrL.ok; if (!acrL.ok) fail('a square that bends: the GPU parts ways with the CPU step: ' + acrL.line);
+    let sldL = { ok: false, line: 'paper that slides: not run' }; // build 224
+    try { sldL = await slideCheck(G, det); } catch (e) { sldL.line = 'paper that slides: ' + e.message; }
+    checks.slide = sldL.ok; if (!sldL.ok) fail(sldL.line);
     say('the slack sticks\' drawing on the GPU...');
     let slackL = { ok: false, line: 'the slack sticks: not run' };
     try { slackL = await slackCheck(G, det); } catch (e) { fail('the slack sticks: ' + e.message); slackL.line = 'the slack sticks: ' + e.message; }
@@ -2246,7 +2263,7 @@ FBF.accept = (function () {
     sum.push(stL.line); // build 202
     sum.push(flL.line); // build 213
     sum.push(wbL.line); // build 218
-    sum.push(peelL.line); sum.push(acrL.line);
+    sum.push(peelL.line); sum.push(acrL.line); sum.push(sldL.line);
     sum.push(slackL.line); sum.push(aimL.line);
     sum.push(sevL.line);
     sum.push(overL.line); // build 190
@@ -2312,6 +2329,7 @@ FBF.accept = (function () {
       await one('contact', () => touchCheck(G, det));
       await one('peel', () => peelCheck(G, det));
       await one('across', () => acrossCheck(G, det)); // build 221
+      await one('slide', () => slideCheck(G, det)); // build 224
       await one('slack', () => slackCheck(G, det));
       await one('aim', () => aimCheck(G, det)); // build 208
       await one('sever', () => severCheck(G, det));
@@ -2341,5 +2359,5 @@ FBF.accept = (function () {
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => M.status('Copied: ' + head), sel); else sel();
   }
-  return { run: runTest, short: shortRun, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, longFlight: longFlight, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
+  return { run: runTest, short: shortRun, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, slideCheck: slideCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, longFlight: longFlight, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
 })();

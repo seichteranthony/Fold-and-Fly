@@ -1090,6 +1090,10 @@ FBF.cpuStep = (function () {
     for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k !== 0xFFFFFFFF && ((m >> e) & 1) === 0 && (brk[k] & 36) === 0) { if ((brk[k] & 64) === 0) return false; any = true; } }
     return any;
   }
+  function paperGlue(St, brk, s) { // build 224: square s's glued edges, a bit each (particle/frame.wgsl's pglue)
+    const m = brk[St.nS + s]; let g = 0; for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k !== 0xFFFFFFFF && ((m >> e) & 1) === 0 && (brk[k] & 36) === 0) g |= 1 << e; } return g;
+  }
+  const SLIDE = 0.5; // build 224: s of game time: how long a sheet that hangs a quarter turn or more takes to its place once its glue holds again. Claude's number
   function paperKind(St, brk, s) { // square s by its glued edges (a peeled edge, a snapped or severed stick and a free edge hold nothing): 0 no loose corner, 1 + e a flap on its one glued edge e, 5 + q a
     // fold with the loose corner q (its glued edges q + 1 and q + 2 meet), 9 no glued edge (the square is loose: from build 149 it flies, paperLoose)
     const m = brk[St.nS + s]; let g = 0;
@@ -1136,10 +1140,24 @@ FBF.cpuStep = (function () {
         if (was === 11 || (was >= 9 && leave === St.n + s)) { for (let t = 0; t < PP; t++) P[o + t] = 0; P[o + 3] = 11; continue; } // build 150: it left the step (kind 11), or it leaves in this slot. Only its kind stays
         paperLoose(O, s, was, dt, acc, W0); continue;
       }
+      // Build 224 (Tony, 2026-12-24, 17:12: "I'm noticing paper hanging that pops into place instead of smoothly sliding."): a sheet that hangs, and whose edges hold again (the spider patched it, or mended a stick under it), is glued in the structure at once,
+      // but its picture turns on its old hinge to its place first, with no jump in its speed. Row 3 holds the slide: the angle at its start, its time, and 1 while it runs. Up to build 223 it stood in its place in the next step
+      let shut = false; if (was >= 1 && was <= 8 && (K === 0 || (was < 5 && K >= 5 && K <= 8))) { const g = paperGlue(St, O.brk, s), hold = was < 5 ? 1 << (was - 1) : (1 << ((was - 4) & 3)) | (1 << ((was - 3) & 3));
+        if ((g & hold) === hold) {
+          const H = paperHinge(O, s, was), c = (e) => St.sq[s * 8 + (e & 3)], X = (J) => [x[J * 3], x[J * 3 + 1], x[J * 3 + 2]], b = vunit(vsub(X(H.j), X(H.i))) || [1, 0, 0], perp = (v) => { const d = vdot(v, b); return [v[0] - d * b[0], v[1] - d * b[1], v[2] - d * b[2]]; };
+          const f2 = X(c(H.e + 2)), f3 = X(c(H.e + 3)), far = H.flap ? [0, 1, 2].map((t) => 0.5 * (f2[t] + f3[t])) : X(c(H.e)), dT = vunit(perp(vsub(far, H.cen))) || [0, 0, 1], nT = vcross(b, dT), dw = [P[o], P[o + 1], P[o + 2]]; // dT: the sheet's way at its place
+          let th0 = P[o + 12], tm = P[o + 13] + dt; if (!(P[o + 14] > 0.5)) { const d0 = vunit(perp(dw)) || dT; th0 = Math.atan2(vdot(d0, nT), vdot(d0, dT)); tm = dt; }
+          const T = SLIDE * Math.min(1, 0.3 + 1.4 * Math.abs(th0) / Math.PI), uu = tm / T;
+          if (uu < 1) {
+            const th = th0 * (1 - uu * uu * uu * (uu * (6 * uu - 15) + 10)), cs = Math.cos(th), sn = Math.sin(th), d1 = [0, 1, 2].map((t) => cs * dT[t] + sn * nT[t]); let cu = 1, sv = 0; if (!H.free) { const c1 = vdot(d1, H.u), s1 = vdot(d1, H.nf), ln = Math.hypot(c1, s1) || 1; cu = c1 / ln; sv = s1 / ln; }
+            for (let t = 0; t < 3; t++) { P[o + t] = d1[t]; P[o + 4 + t] = (H.l * d1[t] - H.l * dw[t] + H.dc[t]) / dt; P[o + 8 + t] = dw[t]; } P[o + 7] = cu; P[o + 11] = sv; P[o + 12] = th0; P[o + 13] = tm; P[o + 14] = 1; P[o + 15] = 0; continue;
+          }
+          shut = true; } }
       if (K === 0) { for (let t = 0; t < PP; t++) P[o + t] = 0; continue; }
+      P[o + 12] = 0; P[o + 13] = 0; P[o + 14] = 0; P[o + 15] = 0;
       const H = paperHinge(O, s, K), a = H.a, perp = (v) => { const d = vdot(v, a); return [v[0] - d * a[0], v[1] - d * a[1], v[2] - d * a[2]]; };
       if (was !== K) { // a new sheet starts where its paper lies, at its hinge's velocity: its far end at the joints that held it, or at a loose corner's own place when the square was a fold
-        const c = (e) => St.sq[s * 8 + (e & 3)], Hf = was >= 5 && was <= 8 ? paperHinge(O, s, was) : null;
+        const c = (e) => St.sq[s * 8 + (e & 3)], Hf = !shut && was >= 5 && was <= 8 ? paperHinge(O, s, was) : null; // (shut, build 224: it slid to its place, so it starts at its joints)
         const own = (cq) => (Hf && ((was - 5) & 3) === (cq & 3) ? [0, 1, 2].map((t) => Hf.cen[t] + Hf.R * P[o + t]) : [x[c(cq) * 3], x[c(cq) * 3 + 1], x[c(cq) * 3 + 2]]);
         const far = H.flap ? [0, 1, 2].map((t) => 0.5 * (own(H.e + 2)[t] + own(H.e + 3)[t])) : own(H.e), d = vunit(perp(vsub(far, H.cen))) || H.u || vunit(perp([0, 0, 1])) || vunit(perp([1, 0, 0]));
         const u = H.free && H.flap ? d : H.u, nf = H.free && H.flap ? vcross(a, d) : H.nf; let cu = vdot(d, u), sn = vdot(d, nf); const ln = Math.hypot(cu, sn) || 1; cu /= ln; sn /= ln;

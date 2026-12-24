@@ -132,10 +132,10 @@ FBF.air = (function () {
     const L = Air.L, m = L.model, N = L.N, panels = m.panels.map((p) => Object.assign({}, p)), cov = new Uint8Array(N); let out = 0;
     for (let k = 0; k < N; k++) { let on = true; for (let e = 0; e < 4; e++) if (!built[L.host[k * 4 + e]]) on = false; const hd = on && mrk ? held(Air, St, mrk, L.sq[k]) : 1; if (!on || hd === 0) { panels[k].fill = 0; cov[k] = 1; out++; } else if (hd < 1) panels[k].fill = Air.fill0[k] * hd; }
     { const P = [], F = panels.map((p) => p.alphaS); for (let k = 0; k < N; k++) if (!cov[k]) P.push(k); onsets(L, P, F); for (let k = 0; k < N; k++) panels[k].alphaS = Math.fround(F[k]); } // build 205: the stall onset of the plane as it stands, as the step's lattice has it
-    const v = Object.assign({}, m, { panels: panels, b: new Float64Array(N), G: new Float64Array(N), ws: new Float64Array(N), T: new Float64Array(m.nStrips), Ns: new Float64Array(m.nStrips), KJ: new Float64Array(3 * N), pn: new Float64Array(N), pf: new Float64Array(3 * N), nrm: panels.map((p) => p.n), Rmap: new Map(), dk: null });
+    const v = Object.assign({}, m, { panels: panels, b: new Float64Array(N), G: new Float64Array(N), ws: new Float64Array(N), T: new Float64Array(m.nStrips), Ns: new Float64Array(m.nStrips), KJ: new Float64Array(3 * N), pn: new Float64Array(N), pf: new Float64Array(3 * N), nrm: panels.map((p) => p.n), Rmap: new Map(), dk: null, lc: null, gw: null, nz: null });
     FBF.lattice.deadPanels({ model: v, fillCov: cov });
     if (mrk) { v.sticks = m.sticks.slice(); for (let k = 0; k < St.nS; k++) { const x = exposed(St, Air.onS[k], mrk); if (x !== 1) { const q = m.sticks[St.from[k]]; v.sticks[St.from[k]] = Object.assign({}, q, { cd: q.cd * x }); } } } // build 222: the bare sticks' drag, as the step has it
-    const dead = new Array(m.sticks.length).fill(true); for (let k = 0; k < St.nS; k++) if (built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]]) dead[St.from[k]] = false; v.dead = dead;
+    const dead = new Array(m.sticks.length).fill(true); for (let k = 0; k < St.nS; k++) if (built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]]) dead[St.from[k]] = false; v.sticks = v.sticks.filter((q, i) => !dead[i]); // (build 224: the sticks that stand alone, so a call does not count the others)
     v.cover = m.cover.filter((c, t) => { const q = L.coverSq[t]; if (q < 0) return true; for (let e = 0; e < 4; e++) if (!built[St.sq[q * 8 + e]]) return false; return !mrk || held(Air, St, mrk, q) > 0; });
     return { model: v, out: out };
   }

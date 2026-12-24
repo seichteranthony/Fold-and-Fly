@@ -12,9 +12,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f2e6d6; }
 @media (max-height: 560px) { #perf { left: 200px; top: calc(4px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 374px); } } /* build 215: on a phone held sideways the metrics stand left of the small viewport */
 #perf canvas { display: block; width: 300px; height: 70px; max-width: 100%; }
 #perf pre { margin: 4px 0 0; white-space: pre-wrap; font: inherit; }
-#top { position: absolute; right: 0; top: env(safe-area-inset-top, 0px); display: flex; flex-direction: column; gap: 4px; align-items: flex-end; } /* build 214 (Tony, 2026-12-23, 21:34: "make that 2nd viewport larger ... Basically 1/3rd again the size it is now. Hard in the top right corner."). Build 215 (22:46: "Move the top right buttons below the port. They're obscuring forward."): the three buttons in a row under it, no wider than it */
-#tbs { display: flex; gap: 3px; padding-right: 3px; }
-#tbs button { height: 37px; min-height: 0; min-width: 48px; padding: 0 5px; gap: 2px; font-size: 13px; justify-content: center; pointer-events: auto; }
+#top { position: absolute; right: 0; top: env(safe-area-inset-top, 0px); display: flex; flex-direction: row-reverse; gap: 3px; align-items: flex-start; } /* build 214 (Tony, 2026-12-23, 21:34: "put the super build and super wind power buttons left of the small viewport, and make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."). Builds 215 to 223 had the buttons in a row under it (22:46: "They're obscuring forward."). Build 224 (2026-12-24, 17:12: "Move options and the powers around the corner again but make them and the bands part a little transparent."): left of it again, a little transparent, as the bands and the parts are */
+#tbs { display: flex; flex-direction: column; gap: 3px; padding-top: 3px; }
+#tbs button { height: 37px; min-height: 0; min-width: 52px; padding: 0 4px; gap: 2px; font-size: 13px; justify-content: center; pointer-events: auto; background: rgba(247, 244, 236, 0.5); border-color: rgba(31, 45, 39, 0.28); }
 #tbs svg { width: 24px; height: 24px; }
 #pip { width: 160px; height: 120px; border: solid rgba(31, 45, 39, 0.65); border-width: 0 0 2px 2px; pointer-events: auto; position: relative; overflow: hidden; box-sizing: content-box; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer; } /* build 198: the bird camera's window (build 94's, Tony's at build 67): its frame. The GPU draws the picture inside it (proc/pip.js) */
 #pipSpi { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: #23211d; border: 1px solid #f7f4ec; box-sizing: border-box; will-change: transform; } /* build 215: the spider's marker in the small viewport */
@@ -53,7 +53,7 @@ button:disabled { opacity: 0.55; }
 .pick.pop i, .pick.pop u { animation: pkpop 0.35s ease-out forwards; } /* a take: the marker pops */
 #bands { position: relative; flex: none; width: 82px; height: 82px; align-self: center; pointer-events: none; color: #3b2a1a; } /* build 203 (Tony, 2026-12-18, 19:56: "Rubber bands is a major ui element. Make a nice wobbly tan circle and put a total number inside / built engines engines. Show both figures. Html/css."): the plane's pool of bands, beside the throttle */
 #bands[hidden] { display: none; }
-#bands i { position: absolute; inset: 0; box-sizing: border-box; border: 8px solid #cfa772; border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%; background: rgba(247, 244, 236, 0.86); box-shadow: inset 0 0 0 1px rgba(110, 74, 38, 0.35), 0 0 0 1px rgba(110, 74, 38, 0.3); will-change: transform; animation: bwob 5.2s linear infinite; }
+#bands i { position: absolute; inset: 0; box-sizing: border-box; border: 8px solid rgba(207, 167, 114, 0.72); border-radius: 47% 53% 50% 50% / 52% 48% 53% 47%; background: rgba(247, 244, 236, 0.5); box-shadow: inset 0 0 0 1px rgba(110, 74, 38, 0.28), 0 0 0 1px rgba(110, 74, 38, 0.24); will-change: transform; animation: bwob 5.2s linear infinite; }
 @keyframes bwob { from { transform: rotate(0deg) scale(1.05, 0.955) rotate(0deg); } to { transform: rotate(360deg) scale(1.05, 0.955) rotate(-360deg); } } /* the wobble: a squash whose axis turns round the band (two wobbles a turn). Transforms alone, so the page's thread draws nothing for it */
 #bands.gain i { animation: bgain 0.45s ease-out, bwob 5.2s linear 0.45s infinite; } /* bands gained: the band stretches and springs back */
 @keyframes bgain { 0% { transform: scale(1); } 35% { transform: scale(1.18, 1.1); } 70% { transform: scale(0.95, 0.98); } 100% { transform: scale(1); } }
@@ -61,16 +61,14 @@ button:disabled { opacity: 0.55; }
 #bandsE { position: absolute; left: 0; right: 0; top: 47px; text-align: center; font: 600 11px/1 Georgia, 'Times New Roman', serif; }
 #stock { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; pointer-events: none; color: #3b2a1a; font: 700 15px/24px Georgia, 'Times New Roman', serif; } /* build 204: the inventory beside the bands' circle: the sticks and the paper squares that are not on the plane, over the count that the next engine takes, and what it is for */
 #stock[hidden] { display: none; }
-#stock div { display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 4px; border-radius: 13px; background: rgba(247, 244, 236, 0.86); }
+#stock div { display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px 0 4px; border-radius: 13px; background: rgba(247, 244, 236, 0.5); }
 #stock div[hidden] { display: none; }
 #stock i { display: block; width: 24px; height: 24px; background: center / contain no-repeat; }
-#stock small { font: 600 11px/1 Georgia, 'Times New Roman', serif; }
-#stockE { padding: 3px 8px; border-radius: 9px; background: rgba(247, 244, 236, 0.86); font: 600 11px/13px Georgia, 'Times New Roman', serif; }
-#stockE { white-space: pre-line; }
+#stockE { flex-basis: 100%; width: max-content; max-width: 100%; box-sizing: border-box; padding: 3px 8px; border-radius: 9px; background: rgba(247, 244, 236, 0.5); font: 600 12px/15px Georgia, 'Times New Roman', serif; white-space: pre-line; color: #3b2a1a; } /* build 224 (Tony, 2026-12-24, 17:12: "The parts counters are kind of confusing wor what the fraction means sometimes."): the counters show what is on board and no more. What is missing, and for what, stands here in words */
 #stockE:empty { display: none; }
 @keyframes pkpop { from { transform: scale(1); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
 #levers { display: flex; align-items: flex-end; gap: 8px; margin: 0 0 6px; pointer-events: none; } /* build 216 (Tony, 2026-12-24, 00:37: "The throttles cram in that space above the buttons."): right over the bottom row */
-#gauges { position: absolute; left: 6px; top: calc(6px + env(safe-area-inset-top, 0px)); display: flex; gap: 8px; align-items: center; pointer-events: none; } /* the bands and the parts at the top left (Tony, 00:37) */
+#gauges { position: absolute; left: 6px; top: calc(6px + env(safe-area-inset-top, 0px)); display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; pointer-events: none; width: max(120px, min(300px, 100vw - 240px)); } /* the bands and the parts at the top left (Tony, 00:37). Build 224: the words about the parts on a line of their own under them, clear of the three buttons. On a narrow phone the counters stand under the bands, and the words under the counters */
 #minis { display: flex; gap: 2px; pointer-events: none; } /* build 215 (Tony, 2026-12-23, 22:38: "Expose all engine props individually to the user as build 94."): a throttle for each engine, from left to right as the props stand; slightly smaller than the big one (Tony, 2026-12-15, 18:58) */
 #minis[hidden] { display: none; }
 .mini { position: relative; width: 50px; height: 154px; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; color: #1d1b18; }
@@ -110,7 +108,7 @@ button:disabled { opacity: 0.55; }
 .num { position: absolute; left: -6px; right: -6px; bottom: 0; text-align: center; font: 700 14px/15px Georgia, 'Times New Roman', serif; pointer-events: none; white-space: nowrap; text-shadow: 0 0 3px #f7f4ec, 0 0 3px #f7f4ec, 0 0 2px #f7f4ec; } /* build 216 (Tony, 00:37: "Add thrust values so I can understand the throttling and rubber runout."): the thrust now, then the time that its band lasts at it, then its blades */
 .num small { display: block; font: 600 11px/13px Georgia, 'Times New Roman', serif; }
 .num .weak { color: #b5321c; }
-#opts { position: absolute; z-index: 10; right: 6px; top: calc(168px + env(safe-area-inset-top, 0px)); width: min(320px, calc(100vw - 12px)); box-sizing: border-box; pointer-events: auto; background: rgba(247, 244, 236, 0.96); color: #1f2d27; border-radius: 9px; padding: 10px 12px; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); max-height: calc(100vh - 176px); overflow-y: auto; }
+#opts { position: absolute; z-index: 10; right: 6px; top: calc(130px + env(safe-area-inset-top, 0px)); width: min(320px, calc(100vw - 12px)); box-sizing: border-box; pointer-events: auto; background: rgba(247, 244, 236, 0.96); color: #1f2d27; border-radius: 9px; padding: 10px 12px; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); max-height: calc(100vh - 138px); overflow-y: auto; }
 #opts[hidden] { display: none; }
 #opts h3 { margin: 0 0 6px; font: 600 14px system-ui, sans-serif; }
 #opts .nums { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 2px; }
@@ -157,7 +155,7 @@ button:disabled { opacity: 0.55; }
     <div class="seg"><button id="optAuto" aria-pressed="true">Auto</button><button id="opt30" aria-pressed="false">30 fps</button><button id="opt60" aria-pressed="false">60 fps</button></div>
     <div class="end"><button id="optDone">Done</button></div>
   </div>
-  <div id="gauges"><div id="bands" hidden><i></i><span id="bandsN"></span><span id="bandsE"></span></div><div id="stock" hidden><div><i class="st"></i><span><b id="stockS"></b><small id="stockSn"></small></span></div><div><i class="pa"></i><span><b id="stockP"></b><small id="stockPn"></small></span></div><div id="stockBl" hidden><i class="bl"></i><span><b id="stockB"></b></span></div><span id="stockE"></span></div></div>
+  <div id="gauges"><div id="bands" hidden><i></i><span id="bandsN"></span><span id="bandsE"></span></div><div id="stock" hidden><div><i class="st"></i><span><b id="stockS"></b></span></div><div><i class="pa"></i><span><b id="stockP"></b></span></div><div id="stockBl" hidden><i class="bl"></i><span><b id="stockB"></b></span></div></div><span id="stockE"></span></div>
   <div id="bottom">
     <div id="status"></div>
     <div id="levers" hidden><div id="lever" role="slider" aria-label="Throttle"><i class="way"></i><i class="hole"></i><i class="has" id="leverHas"></i><i id="leverStick" class="stick"></i><svg id="leverHead" class="head" viewBox="-16 -16 32 32" aria-hidden="true"></svg><span id="leverNum" class="num"></span></div><div id="minis" hidden></div></div>

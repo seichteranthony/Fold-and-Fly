@@ -2063,7 +2063,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
 // A corner of a square is loose when both edges that meet at it are loose. A square with one glued edge is a flap: a flat sheet that turns on that edge. A square with two glued edges that meet
 // is a fold: its loose corner's half turns on the diagonal. The sheet's center of percussion (2/3 of a flap's reach, 1/2 of a fold's) falls as a free point does, keeps its distance from the
 // hinge's line, and takes the air's speed along the sheet's normal at the rate rho cn90 |U| / (2 sigma), by an implicit step. The flap does not push its frame back.
-const PPV = 6u; const SUBS = 8u; const STOP = 1e-4; // a square's vec4s in pap (rows 3 to 5: a loose square's, build 149) and a loose square's substeps in a slot; a sheet within STOP (rad) past a stop still stands at it, so the rounding of a sheet that lies on its stop cannot let it through
+const PPV = 6u; const SUBS = 8u; const STOP = 1e-4; const SLIDE = 0.5; // SLIDE (build 224): s, how long a sheet that hangs a quarter turn or more takes to its place. A square's vec4s in pap (rows 3 to 5: a loose square's, build 149) and a loose square's substeps in a slot; a sheet within STOP (rad) past a stop still stands at it, so the rounding of a sheet that lies on its stop cannot let it through
 fn gbit(m: u32, e: u32, k: u32) -> u32 { if (k == NONE) { return 0u; } return select(0u, 1u << e, ((m >> e) & 1u) == 0u && (mrk[k] & (B_SNAP | B_SEV)) == 0u); } // edge e's bit while it holds the paper (glued, from the marks as they stand)
 fn gbitG(e: u32, k: u32) -> u32 { if (k == NONE) { return 0u; } return select(0u, 1u << e, (mrk[k] & B_GONE) != 0u); } // edge e's bit when its stick is one of a part that left the step
 fn pleft(s: u32) -> bool { // build 152 (test/cpu_step.js's paperLeft): square s leaves with its part. It has a glued edge, and each of its glued edges lies on a stick of a part that left. So a
@@ -2072,8 +2072,8 @@ fn pleft(s: u32) -> bool { // build 152 (test/cpu_step.js's paperLeft): square s
   let l = gbitG(0u, ed.x) | gbitG(1u, ed.y) | gbitG(2u, ed.z) | gbitG(3u, ed.w);
   return g != 0u && (g & ~l) == 0u;
 }
-fn pkind(s: u32) -> u32 { // square s by its glued edges (test/cpu_step.js's paperKind): 0 no loose corner, 1 + e a flap on its one glued edge e, 5 + q a fold with the loose corner q, 9 no glued edge
-  let m = mrk[D.s.y + s]; let ed = sqr[SQ * s + 1u]; let g = gbit(m, 0u, ed.x) | gbit(m, 1u, ed.y) | gbit(m, 2u, ed.z) | gbit(m, 3u, ed.w);
+fn pglue(s: u32) -> u32 { let m = mrk[D.s.y + s]; let ed = sqr[SQ * s + 1u]; return gbit(m, 0u, ed.x) | gbit(m, 1u, ed.y) | gbit(m, 2u, ed.z) | gbit(m, 3u, ed.w); } // square s's glued edges, a bit each
+fn pkind(g: u32) -> u32 { // a square by its glued edges g (test/cpu_step.js's paperKind): 0 no loose corner, 1 + e a flap on its one glued edge e, 5 + q a fold with the loose corner q, 9 no glued edge
   if (g == 0u) { return 9u; }
   if (g == 1u) { return 1u; }
   if (g == 2u) { return 2u; }
@@ -2206,7 +2206,7 @@ fn ploose(s: u32, o: u32, was: u32, dt: f32) {
 @compute @workgroup_size(64) fn papS(@builtin(global_invocation_id) gi: vec3<u32>) { // one slot of every flap and every loose square, after the slot's end and its marks (test/cpu_step.js's paper). A thread a square
   let s = gi.x;
   if (s >= nQ()) { return; }
-  let o = PPV * s; let K = pkind(s); let st0 = pap[o]; let was = u32(st0.w + 0.5); let dt = old[3u * D.s.x].x; // the slot's time, as commit left it
+  let o = PPV * s; let g = pglue(s); let K = pkind(g); let st0 = pap[o]; let was = u32(st0.w + 0.5); let dt = old[3u * D.s.x].x; // the slot's time, as commit left it
   if (noPaper(mrk[D.s.y + s])) { pap[o] = vec4<f32>(0.0, 0.0, 0.0, 11.0); for (var r = 1u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); } return; } // build 156: a square that is not built has no paper, as one that left
   if (pleft(s)) { pap[o] = vec4<f32>(0.0, 0.0, 0.0, 11.0); for (var r = 1u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); } return; } // build 152: a square that a part that left holds by each of its glued edges leaves with the part, and it shows no more. A loose square flies on by itself
   if (K == 9u) { // build 149: a square with no glued edge flies
@@ -2216,11 +2216,32 @@ fn ploose(s: u32, o: u32, was: u32, dt: f32) {
     }
     ploose(s, o, was, dt); return;
   }
+  // Build 224 (Tony, 2026-12-24, 17:12: "I'm noticing paper hanging that pops into place instead of smoothly sliding."): a sheet that hangs, and whose edges hold again, is glued in the structure at once, but its picture turns on its old hinge to its place first
+  // (test/cpu_step.js's paper is the reference). Row 3 holds the slide: the angle at its start, its time, and 1 while it runs
+  var shut = false;
+  if (was >= 1u && was <= 8u && (K == 0u || (was < 5u && K >= 5u && K <= 8u))) {
+    let old1 = was < 5u; let hold = select((1u << ((was - 4u) & 3u)) | (1u << ((was - 3u) & 3u)), 1u << (was - 1u), old1);
+    if ((g & hold) == hold) {
+      let G = phinge(s, was); let c = sqr[SQ * s]; let e = select(was - 5u, was - 1u, old1); let xi = xP(G.i); let hv = dif(xP(select(c[(e + 3u) & 3u], c[(e + 1u) & 3u], old1)), xi); let b = punit(hv, vec3<f32>(1.0, 0.0, 0.0));
+      let far = select(dif(xP(c[e]), xi), 0.5 * (dif(xP(c[(e + 2u) & 3u]), xi) + dif(xP(c[(e + 3u) & 3u]), xi)), old1) - G.cen; let dT = punit(far - dot(far, b) * b, vec3<f32>(0.0, 0.0, 1.0)); let nT = cross(b, dT); // dT: the sheet's way at its place
+      let ro = pap[o + 3u]; var th0 = ro.x; var tm = ro.y + dt;
+      if (ro.z < 0.5) { let d0 = punit(st0.xyz - dot(st0.xyz, b) * b, dT); th0 = atan2(dot(d0, nT), dot(d0, dT)); tm = dt; }
+      let uu = tm / (SLIDE * min(1.0, 0.3 + 1.4 * abs(th0) / 3.14159265));
+      if (uu < 1.0) {
+        let th = th0 * (1.0 - uu * uu * uu * (uu * (6.0 * uu - 15.0) + 10.0)); let d1 = cos(th) * dT + sin(th) * nT; var cv = vec2<f32>(1.0, 0.0);
+        if (!G.free) { let q = vec2<f32>(dot(d1, G.u), dot(d1, G.nf)); let lq = length(q); cv = select(vec2<f32>(1.0, 0.0), q / max(lq, 1e-30), lq > 0.0); }
+        pap[o] = vec4<f32>(d1, f32(was)); pap[o + 1u] = vec4<f32>((G.l * d1 - G.l * st0.xyz + G.dc) / dt, cv.x); pap[o + 2u] = vec4<f32>(st0.xyz, cv.y); pap[o + 3u] = vec4<f32>(th0, tm, 1.0, 0.0);
+        return;
+      }
+      shut = true;
+    }
+  }
   if (K == 0u) { for (var r = 0u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); } return; }
+  pap[o + 3u] = vec4<f32>(0.0);
   let H = phinge(s, K); let a = H.a; let flap = K < 5u;
   if (was != K) { // a new sheet starts where its paper lies, at its hinge's velocity
     let e = select(K - 5u, K - 1u, flap); var far: vec3<f32>;
-    if (flap) { far = 0.5 * (pown(s, (e + 2u) & 3u, was, st0.xyz, H.i) + pown(s, (e + 3u) & 3u, was, st0.xyz, H.i)); } else { far = pown(s, e, was, st0.xyz, H.i); }
+    let wk = select(was, 0u, shut); if (flap) { far = 0.5 * (pown(s, (e + 2u) & 3u, wk, st0.xyz, H.i) + pown(s, (e + 3u) & 3u, wk, st0.xyz, H.i)); } else { far = pown(s, e, wk, st0.xyz, H.i); } // (shut, build 224: it slid to its place, so it starts at its joints)
     let fv = far - H.cen; let fp = fv - dot(fv, a) * a; let fl = length(fp); let loose = H.free && flap; var d = H.u;
     if (fl > 1e-12) { d = fp / fl; }
     else if (loose) { let z = vec3<f32>(0.0, 0.0, 1.0) - a.z * a; let zl = length(z); let x = vec3<f32>(1.0, 0.0, 0.0) - a.x * a; d = select(x / max(length(x), 1e-30), z / max(zl, 1e-30), zl > 1e-12); }

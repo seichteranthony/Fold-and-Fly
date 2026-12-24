@@ -81,7 +81,12 @@ FBF.lattice = (function () {
   function deadPanels(P) { // the dead set, its columns of the solved form, and the block S_DD, factored (build 92)
     const m = P.model, ps = m.panels, N = m.N, dk = [];
     if (P.fillCov) for (let k = 0; k < N; k++) if (ps[k].fill === 0 && P.fillCov[k]) dk.push(k);
-    if (!dk.length) { m.dk = null; return; }
+    m.lc = null; if (!dk.length) { m.dk = null; return; }
+    if (2 * dk.length > N) { // build 224: fewer panels stand than are gone, so their own block of the matrix is the smaller one. It is factored by itself and gives the same flow to rounding, and a call then solves that block alone
+      const out = new Uint8Array(N); for (const j of dk) out[j] = 1; const on = []; for (let i = 0; i < N; i++) if (!out[i]) on.push(i);
+      const n = on.length, Q = new Float64Array(n * n); for (let a = 0; a < n; a++) for (let c = 0; c < n; c++) Q[a * n + c] = m.A[on[a] * N + on[c]];
+      m.lc = { lu: luDecompose(Q, n), on: Int32Array.from(on), b: new Float64Array(n), x: new Float64Array(n) }; m.dk = Int32Array.from(dk); return;
+    }
     const k = dk.length, M = new Float64Array(k * k), cols = dk.map((j) => { let c = m.S.get(j); if (!c) { const e = new Float64Array(N); e[j] = 1; c = luSolve(m.lu, e, new Float64Array(N)); m.S.set(j, c); } return c; }); // a column the first time its panel dies
     for (let a = 0; a < k; a++) for (let c = 0; c < k; c++) M[a * k + c] = cols[c][dk[a]];
     m.dLU = luDecompose(M, k); m.dz = new Float64Array(k); m.dz2 = new Float64Array(k); m.dS = cols; m.dk = Int32Array.from(dk);
@@ -208,7 +213,7 @@ FBF.lattice = (function () {
       }
     }
     const lu = luDecompose(A, N);
-    return { ws: new Float64Array(N), Rmap: new Map(), cover: null, dead: null, deadSkin: null, S: new Map(), dk: null, dS: null, dLU: null, dz: null, dz2: null, pend: null, // filled in later, but here from the start, so every model has one shape (build 86); S, dk...: the solved form's columns, and the panels with no paper left (build 92); pend: on the live structure, the panels with no paper left that still wait to leave the solve (build 136)
+    return { ws: new Float64Array(N), Rmap: new Map(), cover: null, dead: null, deadSkin: null, S: new Map(), dk: null, lc: null, gw: null, nz: null, dS: null, dLU: null, dz: null, dz2: null, pend: null, // filled in later, but here from the start, so every model has one shape (build 86); S, dk...: the solved form's columns, and the panels with no paper left (build 92); pend: on the live structure, the panels with no paper left that still wait to leave the solve (build 136)
       pn: new Float64Array(N), pf: sticks ? new Float64Array(3 * N) : null, sticks: sticks || null, surfaces: surfaces, panels: panels, N: N, lu: lu, A: A, Wx: Wx, Wy: Wy, Wz: Wz, controls: controls || {}, arWing: arWing,
       b: new Float64Array(N), G: new Float64Array(N), nrm: panels.map((p) => p.n), nStrips: sid.size,
       T: new Float64Array(sid.size), Ns: new Float64Array(sid.size), KJ: new Float64Array(3 * N) };
@@ -231,8 +236,8 @@ FBF.lattice = (function () {
     for (let i = 0; i < N; i++) { const u = uAt(P[i].C), n = nrm[i]; if (fv) { u[0] -= fv[3 * i]; u[1] -= fv[3 * i + 1]; u[2] -= fv[3 * i + 2]; } b[i] = -(u[0] * n[0] + u[1] * n[1] + u[2] * n[2]); if (xc) b[i] -= xc[i]; }
     const dk = model.dk; if (dk) for (let t = 0; t < dk.length; t++) b[dk[t]] = 0; // a panel with no paper left holds no flow (build 92)
     const pend = model.pend; if (pend) for (let t = 0; t < pend.length; t++) b[pend[t]] = 0; // the live structure takes one panel a step out of the solve (build 136): one that waits holds no flow either
-    luSolve(model.lu, b, G);
-    if (dk) deadSolve(model, G); // and leaves the solve exactly
+    const lc = model.lc; if (lc) { const on = lc.on, n = on.length; for (let t = 0; t < n; t++) lc.b[t] = b[on[t]]; luSolve(lc.lu, lc.b, lc.x); G.fill(0); for (let t = 0; t < n; t++) G[on[t]] = lc.x[t]; } // build 224: the block of the panels that stand
+    else { luSolve(model.lu, b, G); if (dk) deadSolve(model, G); } // and leaves the solve exactly
     if (pend) for (let t = 0; t < pend.length; t++) G[pend[t]] = 0; // and has no circulation, though the others' solve still counts it until it leaves
     let Fx = 0, Fy = 0, Fz = 0, Mx = 0, My = 0, Mz = 0, stalled = 0, attached = 1;
     const by = model.diag ? model.surfaces.map(() => [0, 0, 0, 0, 0, 0]) : null;
@@ -242,17 +247,21 @@ FBF.lattice = (function () {
     // stalled panel's circulation induces only that share on the others (build 72): a wing falling flat no longer drives
     // huge sideways forces on its fins through an attached-flow circulation it does not have
     const ws = model.ws || (model.ws = new Float64Array(N)), shareInd = !!model.sticks;
-    for (let k = 0; k < N; k++) { const p = P[k], n = nrm[k], uc = uAt(p.Pc); if (fv) { uc[0] -= fv[3 * k]; uc[1] -= fv[3 * k + 1]; uc[2] -= fv[3 * k + 2]; } const un = uc[0] * n[0] + uc[1] * n[1] + uc[2] * n[2], ut = Math.hypot(uc[0] - un * n[0], uc[1] - un * n[1], uc[2] - un * n[2]); ws[k] = 1 / (1 + Math.exp((Math.abs(Math.atan2(un, ut)) - p.alphaS) / p.alphaW)); }
+    for (let k = 0; k < N; k++) { if (lc && G[k] === 0) { ws[k] = 1; continue; } const p = P[k], n = nrm[k], uc = uAt(p.Pc); if (fv) { uc[0] -= fv[3 * k]; uc[1] -= fv[3 * k + 1]; uc[2] -= fv[3 * k + 2]; } const un = uc[0] * n[0] + uc[1] * n[1] + uc[2] * n[2], ut = Math.hypot(uc[0] - un * n[0], uc[1] - un * n[1], uc[2] - un * n[2]); ws[k] = 1 / (1 + Math.exp((Math.abs(Math.atan2(un, ut)) - p.alphaS) / p.alphaW)); }
+    // build 224: gw: each panel's flow as the others feel it, and nz: the panels with one. A panel with none gives nothing and has no force, so the sums below leave it out: the same numbers, in a quarter of the time or less
+    const gw = model.gw && model.gw.length === N ? model.gw : (model.gw = new Float64Array(N)), nz = model.nz && model.nz.length === N ? model.nz : (model.nz = new Int32Array(N)); let n1 = 0;
+    for (let j = 0; j < N; j++) { const g = shareInd ? G[j] * ws[j] * P[j].fill : G[j]; gw[j] = g; if (g !== 0) nz[n1++] = j; }
     // pass 1: Kutta-Joukowski force on each bound vortex; each strip sums its leading-edge thrust
     for (let k = 0; k < N; k++) {
+      if (G[k] === 0) { KJ[3 * k] = 0; KJ[3 * k + 1] = 0; KJ[3 * k + 2] = 0; continue; }
       const p = P[k], n = nrm[k], m = p.M;
       const u0 = uAt(m);
       let ux = u0[0], uy = u0[1], uz = u0[2];
       if (fv) { ux -= fv[3 * k]; uy -= fv[3 * k + 1]; uz -= fv[3 * k + 2]; }
       if (xm) { ux += xm[3 * k]; uy += xm[3 * k + 1]; uz += xm[3 * k + 2]; }
       const row = k * N;
-      if (shareInd) for (let j = 0; j < N; j++) { const g = G[j] * ws[j] * P[j].fill; ux += Wx[row + j] * g; uy += Wy[row + j] * g; uz += Wz[row + j] * g; }
-      else for (let j = 0; j < N; j++) { const g = G[j]; ux += Wx[row + j] * g; uy += Wy[row + j] * g; uz += Wz[row + j] * g; }
+      if (n1 === N) for (let j = 0; j < N; j++) { const g = gw[j]; ux += Wx[row + j] * g; uy += Wy[row + j] * g; uz += Wz[row + j] * g; }
+      else for (let t = 0; t < n1; t++) { const j = nz[t], g = gw[j]; ux += Wx[row + j] * g; uy += Wy[row + j] * g; uz += Wz[row + j] * g; }
       const l = p.l, g = rho * G[k];
       const fx = g * (uy * l[2] - uz * l[1]), fy = g * (uz * l[0] - ux * l[2]), fz = g * (ux * l[1] - uy * l[0]);
       KJ[3 * k] = fx; KJ[3 * k + 1] = fy; KJ[3 * k + 2] = fz;
@@ -262,7 +271,7 @@ FBF.lattice = (function () {
     // pass 2: thin paper keeps only the normal force. The thrust a strip would get from leading-edge
     // suction becomes vortex lift at its leading edge instead (Lamar's form of the Polhamus analogy).
     for (let k = 0; k < N; k++) {
-      const p = P[k], n = nrm[k], m = p.M;
+      const p = P[k], n = nrm[k], m = p.M; if (lc && p.fill === 0) { model.pn[k] = 0; if (model.pf) { model.pf[3 * k] = 0; model.pf[3 * k + 1] = 0; model.pf[3 * k + 2] = 0; } continue; } // (build 224: a panel that is not there)
       const fn = KJ[3 * k] * n[0] + KJ[3 * k + 1] * n[1] + KJ[3 * k + 2] * n[2];
       let nVortex = fn;
       if (p.front && !DEBUG.noSuction && T[p.gs] > 0) nVortex += (Ns[p.gs] >= 0 ? 1 : -1) * T[p.gs] / Math.max(p.cosL, 0.15);
