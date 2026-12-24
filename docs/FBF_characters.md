@@ -1,6 +1,6 @@
 # Fold & Fly: the crew
 
-Updated 2026-12-24, when Tony approved it for the repo. The Spider is Charlotte, and one part of her call is open (call 17).
+Updated 2026-12-24. The Spider is Charlotte, with a new Charlotte each restart. Every crew call is settled.
 
 The plane carries eight. [T 12-21]
 
@@ -55,9 +55,7 @@ Settled by Tony on 12-20 and 12-21. The detail sits with each character.
 
 Settled on 12-24:
 
-- **17. The Spider's name:** Charlotte. [T 12-24, here] Still open: one Charlotte for the whole game, or a new Charlotte each restart. See the Spider.
-
-One part of call 17 is still open: one Charlotte, or a new one each restart.
+- **17. The Spider's name:** Charlotte. [T 12-24, here] A new Charlotte takes over at each restart: "Yeah per restart." [T 12-24, here] See the Spider.
 
 ## Pairs
 
@@ -126,10 +124,10 @@ One part of call 17 is still open: one Charlotte, or a new one each restart.
 - **Proposal:** Harold is the one who presses her. "So you just... lived here?" (new)
 - **Proposal:** she keeps Gerald's scarf in her web, then each Lenny's scarf, and nobody mentions it. (new)
 
-**Her line of Charlottes (open)** [T 12-24, here]
+**Her line of Charlottes** [T 12-24, here]
 
-- Open: one Charlotte for the whole game, or a new Charlotte each restart? Tony wrote "We don't need the generationality I was just spitballing" and also "Yeah per restart." If per restart, it is "something that kinda just happens and has a narrative beat rather than a gameplay element." [T 12-24, here]
-- If per restart, the Charlotte of the home scene is the first one. (new)
+- A new Charlotte takes over at each restart. Claude asked "each restart, or once at a story beat?", and Tony said "Yeah per restart." It is "something that kinda just happens and has a narrative beat rather than a gameplay element." [T 12-24, here] Tony also wrote "We don't need the generationality I was just spitballing." [T 12-24, here] Claude reads this as no numbers on her name and no game metric. (new)
+- The Charlotte of the home scene is the first one. (new)
 - "Rest comes eventually. Maybe." Her moods change with each event: "everyone has different beats." "Momma ain't always calm and collected if the house is on fire. Or she just rebuilt the whole dang thing." [T 12-24, here]
 - **Real orb weaver (new):** she lives about a year and leaves one egg sac of hundreds of young. The young fly away on silk threads that the wind and the air's electric charge carry.
 
@@ -391,7 +389,7 @@ The main spec can point here.
 
 ## Open questions
 
-Call 17, second part: one Charlotte for the whole game, or a new Charlotte each restart? The name Charlotte is settled. [T 12-24, here]
+No crew call is open. Call 17 was settled on 12-24: Charlotte, with a new Charlotte each restart. [T 12-24, here]
 
 Call 16 was settled on 12-24: Remy is the company man with no company. [T 12-24, here]
 
