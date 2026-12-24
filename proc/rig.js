@@ -26,11 +26,11 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.rig = (function () {
   'use strict';
   const W_AZ = 2, W_EL = 3, W_L = 3, W_LOOK = 4, W_F = 3; // Claude's play-feel numbers, rad/s of real time: the rest springs (heading, height, pole), the look's and the orbit middle's springs
-  const ORB = 0.5, SWOOP = 1.2, WOB = 0.4, U0 = 0.2, SW0 = 2.5 / 7, SW1 = 2 / 7, ZOOM = 0.45, FOCUS = 0.5, LOW = 4 * Math.PI / 180, DIP = 6 * Math.PI / 180, LEAD = 0.05, CLEAR = 0.12, EYE = 0.08, CUTOFF = 0.3; // Claude's: the
+  const ORB = 0.5, SWOOP = 1.2, WOB = 0.4, U0 = 0.2, SW0 = 2.5 / 7, SW1 = 2 / 7, ZOOM = 0.35, FOCUS = 0.5, LOW = 4 * Math.PI / 180, DIP = 6 * Math.PI / 180, LEAD = 0.05, CLEAR = 0.12, EYE = 0.08, CUTOFF = 0.3; // Claude's: the
   // depth that orbits, a swoop's largest swing (rad), an orbit's wobble (rad) and the share of its time at the wobble's peak (the sweep starts there), the least swoop's time and its rise to ORB as
   // shares of an orbit's (build 182's 2.5 s and 2 s of 7), the zoom at full depth (the near pip's start), the middle's share of the way to the hit, the ground
   // hit's look and the wood hit's dip, s of game time ahead, m past the plane's reach, m over the ground, the props' cut (the pull's share left)
-  const FLY = 14, ZOUT = 2, PIV = 0.05; // build 197: an orbit's real s (Tony: "twice as long"), the farthest pip's start (Tony: "twice as far"), and Claude's pivot over the balance point (a share of the rest distance: "slightly higher")
+  const FLY = 40, ZOUT = 0.96, PIV = 0.05; // the starts of the options' pips (build 217, Tony's own values; with ZOOM 0.35 the nearest. Builds 197 to 216: 14 s, 2 and 0.45): an orbit's real s and the farthest view. And Claude's pivot over the balance point (a share of the rest distance: "slightly higher")
   const S = { zin: ZOOM, zout: ZOUT, fly: FLY }; // build 197: the options set them (proc/opts.js)
   const R = { on: 0, az: 0, el: 0, L: 0, gaz: 0, gazv: 0, gel: 0, gelv: 0, gL: 0, gLv: 0, dAz: 0, dEl: 0, dL: 0, ex: 0, ev: 0, lk: new Float64Array(3), lkv: new Float64Array(3), fo: new Float64Array(3), fov: new Float64Array(3),
     ap: new Float64Array(3), apOn: 0, apGround: 0, seen: -1, crashes: 0, pull: 0, pullHi: 0, pullMax: 0,

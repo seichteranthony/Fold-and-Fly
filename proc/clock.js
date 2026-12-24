@@ -13,7 +13,7 @@ FBF.clock = (function () {
   'use strict';
   const T = FBF.TIME, FN = FBF.FN, h = 1 / T.rate, X = 64; // X: the slots that the clock remembers its own kind for (more than kmax x inFlight)
   const W_IN = 12, W_OUT = 3; // build 181, Claude's play-feel numbers: rad/s of real time, the slow motion's depth on a critically damped spring, into a hit (about 0.3 s to most of it) and out of it (about 1.3 s)
-  function make() { return { k: 0, target: 0, hold: 0, paused: false, ideal: 0, slips: 0, kKnown: 0, tKnown: 0, dKnown: h, real: 0, top: T.scale, bottom: T.scale / 4, d: 0, dv: 0, goal: 0, exp: new Float64Array(X).fill(h), tSub: 0, js: 0, flat: 0 }; } // flat (build 182): 1 while the newest told slot rested on a contact with no impact, where the GPU keeps a slot of h
+  function make() { return { k: 0, target: 0, hold: 0, paused: false, ideal: 0, slips: 0, kKnown: 0, tKnown: 0, dKnown: h, real: 0, top: T.top, bottom: T.slow, d: 0, dv: 0, goal: 0, exp: new Float64Array(X).fill(h), tSub: 0, js: 0, flat: 0 }; } // flat (build 182): 1 while the newest told slot rested on a contact with no impact, where the GPU keeps a slot of h
   // k: slots done; target: the game time to show (s); hold: real ms until a hit-stop ends; kKnown, tKnown, dKnown: the newest slot whose time the GPU has told, the game time then, and that slot's time.
   // real (build 179): 1 while the accept test flies, where the top is real time itself. top, bottom: the options' two pips (build 181). d, dv: the slow motion's depth (0 none, 1 the bottom pip) and its
   // rate on its spring; goal: the depth that proc/slowmo.js asks for. exp: each slot's own kind's time (h / 2^js), by its number; tSub: the time of slot k as the clock counts it (at most its true

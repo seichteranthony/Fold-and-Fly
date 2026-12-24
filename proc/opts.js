@@ -8,7 +8,7 @@
 //   "The full sequence can never be greater than 40 seconds"). And the camera's in and out (proc/rig.js's S.zin and S.zout, shares of the following cam's distance), from 0.2 to 4. Both run evenly
 //   in their logarithm, as the time's pips do, and their pips never cross. Their starts come from proc/slowmo.js and proc/rig.js, so the game has them with no options too.
 // - Build 199 (Tony's call 1A, 2026-12-18: "put a scaler in the setting, we might 2x everything later when I test fly if it feels cramped"): the world's scale, one slider from 0.5 to 4
-//   (proc/world.js's VAL.SCALE), evenly in its logarithm, 1 at the start. It multiplies every size of the world (the valley and its places), and the plane keeps its own size. It acts at home
+//   (proc/world.js's VAL.SCALE), evenly in its logarithm, half at the start (build 217). It multiplies every size of the world (the valley and its places), and the plane keeps its own size. It acts at home
 //   (proc/main.js's scaleApply), since a new scale moves the valley under a flight.
 // - Build 206 (Tony, 2026-12-22, 16:10: "Put a setting in to toggle part count limits. It's a pain to actually collect them for testing."): the part limits, on or off (O.limits). Off: the spider's
 //   sticks and paper are free and she waits for no bands (proc/spider.js's S.all), and the pool never holds fewer bands than endless flight takes at its count of engines (proc/main.js's pickWatch).
@@ -19,7 +19,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
   'use strict';
   const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
-  const O = { top: FBF.TIME.scale, bottom: 0.15, fps: 0, slow: 0, fly: 0, zin: 0, zout: 0, world: 1, limits: true, el: null, G: null }; // the defaults: the top at the game's 60% (build 94), the bottom at Tony's 15%; slow, fly, zin, zout from their modules (starts)
+  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102%, a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
   const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
   const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
     { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },

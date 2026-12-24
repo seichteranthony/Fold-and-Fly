@@ -2419,3 +2419,22 @@ And while the build was made:
 - **The trim that turns more pull into more speed** (builds 163 to 215).
 - **Restart in the options** (2026-12-23, 21:30): Home did the same, so one button is left.
 - **The order after build 215**: the repair in place was build 216. It is build 217 now, and promote and demote is build 218.
+
+### Build 217: the options start at Tony's own values (2026-12-24)
+
+Tony, 02:31, with two copies of build 216's phone log and a picture of his options:
+
+"These are optimal values btw. These should be defaults but not free parts.
+
+I never tried the download before, is it the same?
+
+Yep. Solid placement."
+
+- **His phone run of build 216**: PASS in 407 s, every check right. 60 fps, 13.93 ms of GPU time a frame, and game time at 63.9% of his 102% (the one warning). New in it: a take-off 1.21 s after the throttle in the valley, the pickup of 16 blades, the level flight's thrust of 136 mN on a path of -0.01 degrees.
+- **The two logs**: the copied text and the downloaded file hold the same report. The file also has the table of the pace check's 827 frames.
+- **"Yep. Solid placement."** [Claude's reading, told to him]: the plane holds its height with the big throttle at its center, and the shadow stays where it is.
+- **The starts** (spec 4.5): game speed 3% and 102%, impact time 20 s and 40 s, camera 0.35 and 0.96, world scale 0.5, a fixed 60 fps, the part limits on.
+
+**Checks here**: 185 of 185 unit tests, 413 s, and the page in a browser with no saved options: the panel shows his values, and the start plane stands under its tree in a valley at half scale.
+
+**Calls that later calls replaced**: the starts of builds 181 and 197 (60% and 15%, 0.8 s and 14 s, 0.45 and 2), and of build 199 (the world's scale 1). The order after build 216: the repair in place was build 217. It is build 218 now, and promote and demote is build 219.

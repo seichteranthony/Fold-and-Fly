@@ -20,8 +20,8 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.slowmo = (function () {
   'use strict';
-  const PARTS = 15, HOLD = 0.8, NONE = 0xFFFFFFFF; // Tony's: 15 lost parts take the slow motion to the bottom pip. Claude's play-feel number: real s that the depth holds after a hit's last impact or break (build 197's
-  // default: build 196's 0.12 s of game time at the 15% bottom pip)
+  const PARTS = 15, HOLD = 20, NONE = 0xFFFFFFFF; // Tony's: 15 lost parts take the slow motion to the bottom pip. And the real s that the depth holds after a hit's last impact or break: Tony's 20 (build 217. Builds 197 to 216:
+  // Claude's 0.8)
   const S = { hold: HOLD }; // build 197: the options' impact time sets it
   function make(St) { // the design's stations along the span (as proc/touch.js's cut), each stick's middle, and the glue's numbers
     const xs = Float64Array.from(Array.from(new Set(Array.from({ length: St.n }, (_, i) => Math.round(St.pos[i * 4] * 1e6)))).sort((a, b) => a - b), (v) => v * 1e-6);
