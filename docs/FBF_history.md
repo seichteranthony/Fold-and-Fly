@@ -2467,3 +2467,39 @@ Tony's words of 2026-12-23, 21:30 (whole in the record of build 214): "The plane
 **Checks here**: 195 of 195 unit tests, 398.6 s, with new ones for the ranks and the leave. The lab, on the CPU step: from the start plane at rest on the floor straight on to the third engine with no cabin, then demoted to two engines with the cabin, with no crack. In the air from three engines to two: the cabin and the engine off in 8.5 s in a speed build and in 11.5 s at her own pace, with no crack, up to 10 degrees of bank and less than 1.5 m of height lost. In the air from two engines toward four: over the forms 3 and 5, with no crack and up to 9 degrees of bank. The page itself: the buttons, the rank in the log and in a snapshot, no error at its start, and pictures of the screen. No GPU test here: no kernel changed.
 
 **Calls that later calls replaced**: the bands of continuous flight before the third engine and each after it (2026-12-22, 08:22, build 204). His words of 21:04 the same day and of 2026-12-23, 21:30, give that decision to the player.
+
+### Build 220: straight from one count of engines to another (2026-12-24)
+
+Tony, 2026-12-24, 09:57, with his phone's log of build 219 (PASS):
+
+"The target plane build stays.
+
+It's still building the intermediate stages. Like long 4 props when going to 3 from 5.  Mark the correct bits and let the spider bring it down equally.
+
+The paper/sticks needs a debuild priority, so that when I'm low on paper, selective targeted coverings are moved where they're needed for flight and authority.
+This allows for important structure to build put with higher priority, taking nonsensical coverings.  The cabin is part of this, so that when the next engine is marked valid, all noncritical coverings including the cabin are utilized as needed. The plane will lose some strength when flying lean. It should be OK as long as you don't fully hammer the fins, but lean coverings will naturally have a more fragile look too, and likely higher drag.
+
+A lean plane can barely maintain level flight at full power (all engines full power, 75% charge.).  Paper is always shifted to maintain control authority, then lift.
+
+Also while I'm thinking about it: when a square deforms, at least two sides of the paper must have come loose. Paper is a lot of our strength. Put sticks across the diagonal as needed for the depapering process. We might be about to add a ton of structure that only exists when paper is short and is taken down when papered. This needs to not calc while it's dead. Let's actually just add a state to the existing paper calcs and draw the stick. That's a better plan.
+
+A dialog note for later: "We are losing height!"
+"Throw something overboard."
+"There I'd nothing left to throw"
+The camera cycles somber character faces and the last face looks shocked and scared. Then resigned. He jumps and returns with the crow and 50 paper if you stay up, or 100/100 paper,sticks if you're on the ground.
+This is an event not a falling penalty."
+
+At 09:59: "Non structural", and "Coverings I mean.  You're meant to basically see how low you can go and stay reasonably flyable." (So the "nonsensical coverings" are non-structural coverings.) At 10:21: "Below that surface lean threshold the plane sizes down and needs manual promotion again. We are gonna do the same thing for all the sticks, so we get generally weaker and at risk in the opposite condition of plentiful paper before the plane sizes down rather than becoming unflyable."
+
+Claude split this into three builds, one change each: the straight way (220), the bare square with a stick across it (221), and the lean plane (222). The dialog note is an event for later (spec 2.3).
+
+- **What is new** (spec 9.1): the spider goes straight from the plane that stands to the plane of the player's count. Build 219 went over the forms between: from five engines to three it took engine 5 off, then engine 4, built a second fuselage on the way and took it down again, with the whole cabin off and on: 1391 takes and 629 builds. Now it is 890 takes and 128 builds, and the 128 are the wing's two ends in their new places. The same holds on the way up.
+- **Both sides at once**: two hulls as far from the plane's middle on its two sides are a pair. Their parts share the rings of the growth, and she puts five parts up on one side and then their five twins on the other.
+- **The balance** had to be solved anew. An engine is most of the weight of its hull's nose and stands at its front, so with two engines at once the balance point jumps by up to 55 mm. By the growth's rings alone the plane had no balance in the air for 120 parts on the way from one engine to three. The rule now follows the balance itself: the balance point against the center of lift of the paper that stands. 110 rigid trims of half-built planes gave that center: the wing's lift at a quarter of its chord, and a tailplane that lifts a third as much as a wing of its size.
+- **What the lab flights showed**, one after the other: (1) with the two engines of a pair off at one time the plane pitched 27 degrees up, stalled and lost 9 m. So the engines of a pair go one after the other, one or two seconds apart, while the plane is still heavy, and she works a part a step at the other end right after each. (2) A lone hull's tail came off from the pylon first and hung on the tailplane, which cracked the middle tail's pylon. The order of what stands farthest out had counted a twin that was not there.
+- **His word on the open question of build 219** (does the count stay after a loss?): "The target plane build stays." So nothing changes there now. From build 222 on it holds above the lean limit alone (his words of 10:21).
+- **His phone's run of build 219** (15:13 UTC, 379 s): PASS with no WRONG line. The webs brought every cut joint back, glued after 7.4 s and whole after 7.6 s. 30 fps, 14.97 ms of GPU a frame, game time at 59.6% of a target of 120%.
+
+**Checks here**: 200 of 200 unit tests, 432 s, with new ones for the straight way, its two sides and its balance. Rigid trims along all 20 ways between two counts (`tools/way_trim.js`): on 14 of the 20 ways the strips hold the plane within their reach. From one engine to two or four, from two or three to one, and from four to one they need 1.2 to 1.4 times their reach for about a second after an engine (from one to three 1.01). In the lab: no part cracked on the way from two engines to one and from three to one at her own pace, and from one to three and from five to three in a speed build. When an engine leaves a light plane, the nose swings by up to 22 degrees up and down for about two seconds, and the plane loses up to 1.4 m of height.
+
+**Calls that later calls replaced**: none. Build 219's way over the forms between two counts was Claude's reading.
