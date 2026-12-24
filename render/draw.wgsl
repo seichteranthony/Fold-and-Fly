@@ -24,7 +24,7 @@ struct Cam {
   shu: vec4<f32>,  // where a point p of the world lies on the shadow's picture (smap): across it at dot(p, shu.xyz) + shu.w (0 to 1)
   shv: vec4<f32>,  // and down it
   shc: vec4<f32>,  // x: the plane's middle along the way to the sun (m): only what lies under it takes the shadow; y: the outline's half width (px); z: how strong it shows; w 0
-  orb: vec4<f32>,  // the disc in the sky at that way: x 0 none, 1 the sun, 2 the moon; y its size (the tangent of its radius); z how high over the horizon it is cut (the sine), so the haze takes it a little before the ground does; w 0
+  orb: vec4<f32>,  // the disc in the sky at that way: x 0 none, 1 the sun, 2 the moon; y its size (the tangent of its radius); z and w 0
 }
 @group(0) @binding(0) var<uniform> cam: Cam;
 @group(0) @binding(1) var<storage, read> pos: array<vec4<f32>>; // 2 a joint: the place's high part, its low part (a line needs only the high part)
@@ -176,18 +176,17 @@ struct TOut {
 struct OOut {
   @builtin(position) p: vec4<f32>,
   @location(0) q: vec2<f32>,
-  @location(1) d: vec3<f32>,
 }
-@vertex fn vsO(@builtin(vertex_index) vi: u32) -> OOut { // build 216 (Tony, 2026-12-24, 01:08: "It's just the shadow and a thing on a big orbit in the sky that is occluded by the horizon plus a little"): the sun's or the moon's square, farther off than everything else
+@vertex fn vsO(@builtin(vertex_index) vi: u32) -> OOut { // build 216 (Tony, 2026-12-24, 01:08: "It's just the shadow and a thing on a big orbit in the sky that is occluded by the horizon plus a little"): the sun's or the moon's square, farther off than everything else, so the ground and the plane hide it
   var o: OOut; let k = vi % 6u; o.q = 1.15 * vec2<f32>(select(-1.0, 1.0, k == 1u || k == 2u || k == 4u), select(-1.0, 1.0, k == 2u || k == 4u || k == 5u));
   let d = cam.sun.xyz; let a = normalize(cross(d, select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 1.0, 0.0), abs(d.z) > 0.99))); let b = cross(a, d);
-  o.d = d + cam.orb.y * (o.q.x * a + o.q.y * b); o.p = cam.vp * vec4<f32>(cam.eye.xyz + 100.0 * o.d, 1.0); o.p.z = 0.999999 * o.p.w;
+  o.p = cam.vp * vec4<f32>(cam.eye.xyz + 100.0 * (d + cam.orb.y * (o.q.x * a + o.q.y * b)), 1.0); o.p.z = 0.999999 * o.p.w;
   if (cam.orb.x < 0.5) { o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); }
   return o;
 }
 @fragment fn fsO(i: OOut) -> @location(0) vec4<f32> { // a disc, or the crescent that a second disc leaves of it, in one flat color: a stand-in until the brush draws them
-  let r = length(i.q); let e = max(fwidth(r), 1e-4); let m = length(i.q - vec2<f32>(0.42, 0.18)); let n = max(fwidth(m), 1e-4); let up = normalize(i.d).z - cam.orb.z; let u = max(fwidth(up), 1e-6);
-  let moon = cam.orb.x > 1.5; let full = (1.0 - smoothstep(1.0 - e, 1.0 + e, r)) * smoothstep(-u, u, up);
+  let r = length(i.q); let e = max(fwidth(r), 1e-4); let m = length(i.q - vec2<f32>(0.42, 0.18)); let n = max(fwidth(m), 1e-4);
+  let moon = cam.orb.x > 1.5; let full = 1.0 - smoothstep(1.0 - e, 1.0 + e, r);
   return vec4<f32>(select(vec3<f32>(0.93, 0.5, 0.22), vec3<f32>(0.42, 0.47, 0.58), moon), full * select(1.0, smoothstep(0.86 - n, 0.86 + n, m), moon));
 }
 struct LOut {
