@@ -45,8 +45,11 @@
 // Damage (build 207; Tony, 2026-12-22, 16:07: "I've just got damaged under the 2 engine threshold.  There is nothing to repair the tail with. Take the engine down when it can't be repaired fully with what's on
 // board."). One rule for the whole plane (gates): on board are the inventory and the parts that stand on the plane. The core (proc/grown.js's outer: all but the cabin and the wing's two ends) is repaired first. When the
 // inventory has no stick or no square for it, she takes them off the cabin, its paper first (Tony, 2026-12-16), then off the wing's two ends, evenly, and carries them to the repair (gather, nextOff). When
-// all of that is not enough, an engine comes down: she works toward the largest form that the parts on board make whole (lower), and takes the engine off as it grew, from the outside in. A lost part that
-// still lies in view gives the place up that a repair needs (S.wreck; proc/leave.js's part). Builds 204 to 206 looked at each engine alone: one that stood by half was mended as the parts came.
+// all of that is not enough, an engine comes down: she works toward the largest form that the parts on board make whole (lower), and takes the engine off as it grew, from the outside in. Builds 204 to 206
+// looked at each engine alone: one that stood by half was mended as the parts came.
+// The repair in place (build 218; Tony, 2026-12-23, 19:54: "It should have put some webs on and pulled the nearby hull back to its spot with constrictor thread stuff.", 21:30: "It's meant to smooth the red sticks into shape repairing broken sticks in place ... I think the first fix breaks the further parts off.",
+// and 21:37: "Stuff inside the camera view isn't meant to vanish."). While the float carries the plane (S.reel; proc/float.js's reels) her webs pull what is bent and what broke off back to its place (PHYS.reel; particle/frame.wgsl's airL), and every joint in the step counts as the plane's (sync). A damaged stick that
+// stands too far off its design waits, and she glues it once it fits. Nothing comes off first, and no lost part leaves in view. In the air a bent part that hangs on such sticks alone stays on too (stays).
 // A super build takes its parts from the inventory too, with no walks for loads. The way back to the last size after Home stays free (Tony, 2026-12-15). With no inventory (S.pk null: the lab, the tests) parts
 // are free, every set is open, and the forms go on to the last.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
@@ -56,7 +59,8 @@ FBF.spider = (function () {
   const AHEAD = 16; // steps past the newest recorded step up to which she sends her parts. Claude's number: the steps of the frames whose answers are still out (kmax a frame, a few frames), so no part waits for a frame
   const OW = 16; // the twins that she can owe
   const QN = 256; // the parts that she sent and no read shows yet, at the most: in a super build a part a step, over the steps between two reads
-  const WRECK = 600; // build 207: steps (5 s of game time) from a part's loss until it gives its place up to a repair, when it still lies in view. Claude's number
+  const STRANDS = 48, STRAND = 0.12; // build 218: the strands of her webs that the picture shows at the most, and how long one is in the design (m). Claude's numbers
+  const SMALL = 4; // build 218: joints: in the air she may replace a bent stick when no more than this many hang on it. Claude's number: about a bay
   const SWAP = 120; // build 207: steps after a bent stick came off in which its read must show whether the new stick fits. Claude's number
   const GAP = 8; // build 205: the steps with no part of hers after a stick snaps or severs: the pieces' search ends within them (test/cpu_step.js's searchStep: four rounds a step, and each part starts it again). In a speed build, with a part in every step, a part that broke off would keep the plane's label until the run ends. Claude's number
   const POP = 5; // build 169: the parts of a pop (Tony: "it's more like 5 repairs really fast")
@@ -66,9 +70,9 @@ FBF.spider = (function () {
     const n = St.n, m = St.nS + St.nQ, P = St.pos, eng = []; for (const fr of St.props || []) for (const j of fr) eng.push(j);
     let seat = -1; for (let i = 0; i < n; i++) if ((!built || built[i]) && Math.abs(P[i * 4]) < 0.03 && (seat < 0 || P[i * 4 + 1] < P[seat * 4 + 1])) seat = i; // her seat: the rearmost joint on the plane's middle line (build 94's tailSpot)
     const alts = []; for (let p = 0; p < m; p++) if (rk.alt && rk.alt[p]) alts.push(p); alts.sort((a, b) => rk.away[b] - rk.away[a] || a - b);
-    return { St: St, rk: rk, eng: eng, seat: Math.max(0, seat), at: new Float64Array(3), mid: new Float64Array(3), free: 0, sticks: 0, paper: 0, mrk: new Uint32Array(m), poff: new Uint8Array(St.nQ), gone: new Uint8Array(n), on: new Uint8Array(n), ver: -1,
+    return { St: St, rk: rk, eng: eng, seat: Math.max(0, seat), at: new Float64Array(3), mid: new Float64Array(3), free: 0, sticks: 0, paper: 0, mrk: new Uint32Array(m), poff: new Uint8Array(St.nQ), gone: new Uint8Array(n), on: new Uint8Array(n), own: new Uint8Array(n), ver: -1,
       qs: new Int32Array(QN), qp: new Int32Array(QN), qn: 0, tries: new Uint8Array(m), cc: new Uint8Array(m), hold: 0, charge: 1, until: -1, built: 0, loads: 0, lack: false, left: 0, owed: new Int32Array(OW), ow: 0, pay: false, now: 0, reach: new Uint8Array(m), back: false, pop: 0, took: 0, pk: null, carry: null, av: [0, 0], open: new Uint8Array(rk.sets || 1), set: 0, up: 0, need: [0, 0, 0], lackS: false, lackP: false,
-      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, next: -1, alts: alts, off: false, gap: false, all: false, k: 0, cls: new Uint8Array(m), clsForm: -1, wait: new Uint8Array(2), core: new Int32Array(2), short: 0, top: 0, since: -1, down: false, ground: false, from: 0, haul: false, block: -1, blockP: 0, wreck: -1, lost: new Int32Array(n).fill(-1), swap: -1, swapAt: 0, unfit: 0, stand: false, swift: 1,
+      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, next: -1, alts: alts, off: false, gap: false, all: false, k: 0, cls: new Uint8Array(m), clsForm: -1, wait: new Uint8Array(2), core: new Int32Array(2), short: 0, top: 0, since: -1, down: false, ground: false, from: 0, haul: false, swap: -1, swapAt: 0, unfit: 0, bent: 0, stand: false, swift: 1, reel: false, hung: false, hang: 0, grp: new Int32Array(n), size: new Int32Array(n), grpVer: -1,
       far: new Float32Array(m), farVer: -1, farForm: -1, dR: new Int16Array(n), dD: new Int16Array(n), dU: new Int16Array(n), dB: Array.from({ length: (rk.last || 0) + 3 }, () => []), lastL: false, src: 0, miss: new Int32Array(258) };
   } // free: the step at which her last part was done. qs, qp: the parts that she sent (step, part; build 169: a take as -1 - part), until a read shows them. pop: the parts left in her pop (build 169), and off (build 205) true while that pop takes parts off. took: her takes. hold: no part of hers joins the log before this step (a test's).
   // charge, until: the super build's charge (0 to 1; build 163, Tony: "start it full", so a new spider has 1) and the step at which its run ends. left: the parts that she could build at her newest look. now: 1 a walk for a load, 2 at work, 0 at rest.
@@ -76,12 +80,12 @@ FBF.spider = (function () {
   // set that she may add joints to now. set: the first set that waits, or 0; need: the sticks, the squares and the bands that open it. up: the set that she puts up, or 0. lackS, lackP: a part waits that her load has no stick, or no square, for
   // reach: 1 for each part that was whole on the plane at some time (build 158: the plane's last size). back: she builds back to that size after Home
   // Build 207: cls: what each part is to the plane in her form (proc/grown.js's outer), for clsForm. core: the sticks and the squares that the core lacks. short, since: how many more than the parts on board can give, and from which step on.
-  // wait: 1 for each kind that the repair waits for and the inventory does not have. down: an engine comes down, from: its number; ground: the plane is near the ground. haul: she gathers parts from the plane. block, blockP, wreck: the joint and
-  // the part whose place a lost part holds, and that lost part when it should leave. lost: for each joint on a lost part, the step of the read that showed it first (else -1). swap, swapAt: the bent stick that she took off last and builds again next, and the step of that take. far: how far out each part stands (outward), for the read farVer and the form farForm
+  // wait: 1 for each kind that the repair waits for and the inventory does not have. down: an engine comes down, from: its number; ground: the plane is near the ground. haul: she gathers parts from the plane. Build 218: reel: her webs
+  // pull (proc/float.js's reels), hung: they did when she made her copy, hang: the joints on lost parts in the step, own: 1 for each joint of the plane itself, bent: the damaged sticks that wait for the webs. grp, size: the groups of joints that sound sticks hold together, and their joints, for the read grpVer. swap, swapAt: the bent stick that she took off last and builds again next, and the step of that take. far: how far out each part stands (outward), for the read farVer and the form farForm
   // stand (build 214): on the ground she waits until the float holds the plane (proc/float.js's waits): what she would do counts as work, and no part joins the log. swift (build 214): how many times as fast as in the air she works and walks now (proc/float.js's pace)
   // Build 205: form: the form that she works toward, form0 the one that a flight with no inventory starts from, next the form that gates finds she should work toward (-1: this one). alts: the modifications' parts, in the order in which they come off. miss: for each ring, the parts of her form that do not stand (from ring 2 on at ring + 2)
   function reset(S, k, mode) { if (mode === 3) S.back = true; else if (!mode) S.back = false; const P = S.St.pos, j = S.seat; // mode (build 158): the step's own (3 home: she builds back to the last size from here; 2 a throw and 4 a set leave that as it is), or none for a new flight and for a flight that went back to a snapshot
-    S.form = S.form0 > 0 ? S.form0 : S.pk ? Math.min(S.pk.form, S.St.forms - 1) : mode ? S.form : 0; S.next = -1; S.off = false; S.since = -1; S.down = false; S.from = 0; S.haul = false; S.wreck = -1; S.lost.fill(-1); S.swap = -1; S.farVer = -1; // build 205: the form that she worked toward stays through Home
+    S.form = S.form0 > 0 ? S.form0 : S.pk ? Math.min(S.pk.form, S.St.forms - 1) : mode ? S.form : 0; S.next = -1; S.off = false; S.since = -1; S.down = false; S.from = 0; S.haul = false; S.swap = -1; S.farVer = -1; // build 205: the form that she worked toward stays through Home
     S.at[0] = P[j * 4]; S.at[1] = P[j * 4 + 1]; S.at[2] = P[j * 4 + 2]; S.free = k; S.open.fill(0); S.set = 0; S.up = 0; S.av[0] = S.pk ? S.pk.sticks : 0; S.av[1] = S.pk ? S.pk.paper : 0; load(S); S.ver = -1; S.qn = 0; S.tries.fill(0); S.ow = 0; S.pay = false; S.until = -1; S.built = 0; S.loads = 0; S.left = 0; S.now = 0; S.pop = 0; S.took = 0; } // a new flight, or a flight that went back to a snapshot: at her seat, with a full load. The charge stays
   function load(S) { S.sticks = inv(S) ? Math.max(0, Math.min(SP.load.sticks, S.av[0])) : SP.load.sticks; S.paper = inv(S) ? Math.max(0, Math.min(SP.load.paper, S.av[1])) : SP.load.paper; } // a full load; build 204: as the inventory allows
   function avail(S, I) { // build 204: what the inventory holds past the parts that she sent and no step has taken yet (the log's entries that the steps have not read; build 205: with the parts that come back to it), and her load within it
@@ -91,8 +95,8 @@ FBF.spider = (function () {
   const fits = (S, p) => ((S.St.fmP[p] >> S.form) & 1) !== 0; // build 205: is part p a part of the form that she works toward
   const offJ = (S, j) => S.on[j] !== 1 || S.gone[j] !== 0; // joint j is not on the plane
   function there(S, p) { const St = S.St, nS = St.nS; if (p < nS) return (S.mrk[p] & 64) === 0 && !offJ(S, St.lnk[p * 4]) && !offJ(S, St.lnk[p * 4 + 1]); if (S.mrk[p] === 255) return false; for (let e = 0; e < 4; e++) if (offJ(S, St.sq[(p - nS) * 8 + e])) return false; return true; } // build 205: is part p on the plane, whole or damaged
-  const stands = (S, p) => (p < S.St.nS ? (S.mrk[p] & 100) === 0 : S.mrk[p] === 0) && there(S, p); // part p needs no stick and no square (a cracked end takes her glue alone; a part of what broke off is lost, whole or not)
-  const returns = (S, p) => (p < S.St.nS ? (S.mrk[p] & 100) === 0 : (S.mrk[p] & 15) !== 15); // build 207: part p on the plane goes back into the inventory when she takes it off: a stick that did not snap (its glue may be cracked), a square that still holds on
+  const stands = (S, p) => (p < S.St.nS ? (S.mrk[p] & 68) === 0 : S.mrk[p] === 0) && there(S, p); // part p needs no stick and no square (a cracked end takes her glue alone; a part of what broke off is lost, whole or not)
+  const returns = (S, p) => (p < S.St.nS ? (S.mrk[p] & 68) === 0 : (S.mrk[p] & 15) !== 15); // build 207: part p on the plane goes back into the inventory when she takes it off: a stick that did not snap (its glue may be cracked), a square that still holds on
   const WAIT = 240; // build 207: steps (2 s of game time) that a lack lasts before an engine comes down, so a crash comes to its end first. Claude's number
   const LK = new Int32Array(6); // build 207: the sticks and the squares that her form lacks, for the core, the wing's ends and the cabin
   const RN = new Int32Array(512), RB = new Int32Array(512), PR = new Int32Array(4); // build 209, price's own: the sticks and the squares that each ring needs, what comes back once a ring stands, and its answer
@@ -110,8 +114,9 @@ FBF.spider = (function () {
     // and when that is not enough for the core (proc/grown.js's outer) for WAIT steps, she works toward the largest form that the parts on board make whole, so an engine comes down
     const rk = S.rk, St = S.St, nS = St.nS, pk = inv(S), F = St.forms, f0 = S.form, m = S.mrk.length, cab = rk.sets - 1; S.set = 0; S.up = 0; S.next = -1; if (!(rk.sets > 1)) return;
     if (S.clsForm !== f0) { S.cls = FBF.grown.outer(St, f0); S.clsForm = f0; } const cl = S.cls, cj = FBF.grown.cabJ(St, f0);
-    LK.fill(0); let gs = 0, gp = 0, go = 0, whole = 0, xs = 0, xp = 0, top = 0, todo = false; // top: the highest ring of the parts that her form does not have. gs, gp: what comes back from the parts on the plane that her form does not have (build 209: not from those that wait for the cabin); go: those parts; whole: those of them that no later form takes off (an engine's own). xs, xp: what comes back from the cabin and the wing's ends. todo: a part of her form is not built that she could build now
+    LK.fill(0); let gs = 0, gp = 0, go = 0, whole = 0, xs = 0, xp = 0, top = 0, todo = false, bent = false; // top: the highest ring of the parts that her form does not have. gs, gp: what comes back from the parts on the plane that her form does not have (build 209: not from those that wait for the cabin); go: those parts; whole: those of them that no later form takes off (an engine's own). xs, xp: what comes back from the cabin and the wing's ends. todo: a part of her form is not built that she could build now
     for (let p = 0; p < m; p++) { const fm = St.fmP[p], st = stands(S, p), on = st || there(S, p), k = p < nS ? 0 : 1, rt = on && returns(S, p);
+      if (k === 0 && (S.mrk[p] & (64 | OFF)) === OFF && ((fm >> f0) & 1)) bent = true; // build 218
       if ((fm >> f0) & 1) { if (!st) { LK[cl[p] * 2 + k]++; if (!todo && (k ? S.mrk[p] === 255 : (S.mrk[p] & 64) !== 0) && can(S, p) !== 0) todo = true; } else if (cl[p]) { if (k) xp++; else xs++; } }
       else if (on) { go++; if (rk.ring[p] > top) top = rk.ring[p]; if (!rk.alt[p]) whole++; if (rt && rk.after[p] !== rk.crew) { if (k) gp++; else gs++; } } }
     let gone = 0, gCab = 0, aCab = 0; for (let j = 0; j < St.n; j++) if ((St.fmJ[j] >> f0) & 1) { const c = cj[j]; aCab += c; if (offJ(S, j)) { if (c) gCab++; else gone++; } }
@@ -122,7 +127,7 @@ FBF.spider = (function () {
       if (c0 + c1 > 0) { if (S.open[cab] && lack === 0) { if (gone === 0) S.up = cab; } else { S.set = cab; S.need[0] = LK[0] + LK[2] + c0 - gs; S.need[1] = LK[1] + LK[3] + c1 - gp; S.need[2] = 0; } } }
     if (S.set === 0 && (LK[0] + LK[2] > a0 || LK[1] + LK[3] > a1)) { S.set = -1; S.need[0] = LK[0] + LK[2] - gs; S.need[1] = LK[1] + LK[3] - gp; S.need[2] = 0; } // build 207: what the plane itself still waits for
     if (S.down) return; if (f0 % 2) S.up = eng - 1; // on the way to a form of an odd number she puts its engine up
-    if (gone > 0 || gCab > 0 || go > 0 || todo || f0 >= F - 1) return; // the plane stands whole in her form (a damaged part does not hold the next form up)
+    if (gone > 0 || gCab > 0 || go > 0 || todo || bent || f0 >= F - 1) return; // the plane stands whole in her form (a damaged part does not hold the next form up; build 218: a bent one does, so she adds no engine to a crooked plane)
     if (f0 % 2) { price(S, f0 + 1, -1); if (!pk || (PR[0] <= S.av[0] && PR[1] <= S.av[1])) S.next = f0 + 1; else { S.up = 0; S.set = cab; S.need[0] = PR[0]; S.need[1] = PR[1]; S.need[2] = 0; } return; } // the engine stands: now its cabin, once its parts are there
     const e = eng, c = S.carry ? S.carry[e] : 0; price(S, f0 + 1, -1); let w0 = PR[0], w1 = PR[1]; if (f0 > 0 && f0 + 2 < F) { const a = PR[2], b = PR[3]; price(S, f0 + 2, f0 + 1); w0 = Math.max(w0, a + PR[0]); w1 = Math.max(w1, b + PR[1]); } // the next engine's set, and what it costs with its cabin (the second engine: alone)
     if (!pk || (w0 <= S.av[0] && w1 <= S.av[1] && pk.bands >= c)) { S.next = f0 + 1; S.up = e; } else { S.set = e; S.need[0] = w0; S.need[1] = w1; S.need[2] = c; }
@@ -145,12 +150,31 @@ FBF.spider = (function () {
     if (m === 0 || !fits(S, p)) return 0; // (build 205: a part of another form comes off, or stays off)
     if (p < nS) {
       const a = St.lnk[p * 4], b = St.lnk[p * 4 + 1], ha = S.on[a] === 1 && S.gone[a] === 0, hb = S.on[b] === 1 && S.gone[b] === 0;
-      if (ha && hb) { if (m & OFF) return (m & 64) ? 0 : 4; return (m & 100) !== 0 ? 1 : 3; } // build 189: a stick that stands too far off its design to glue (the step's mark 128): a damaged one comes off, and one that is not built waits until one of its joints goes
-      return (m & 64) !== 0 && ((ha && S.gone[b] !== 0) || (hb && S.gone[a] !== 0)) ? 1 : 0;
+      if (ha && hb) { if (m & OFF) return (m & 64) || stays(S, a, b) ? 0 : 4; return (m & 68) !== 0 ? 1 : 3; } // build 189: a stick that stands too far off its design to glue (the step's mark 128). Build 218: it waits for the webs, or it comes off (stays). A severed stick is whole, so it takes her glue alone, as a cracked one
+      return (m & 64) !== 0 && ((S.own[a] === 1 && S.gone[b] !== 0) || (S.own[b] === 1 && S.gone[a] !== 0)) ? 1 : 0; // (own, build 218: a new joint comes from a joint of the plane itself alone, as the step has it)
     }
     const s = p - nS;
     for (let e = 0; e < 4; e++) { const j = St.sq[s * 8 + e], k = St.sq[s * 8 + 4 + e]; if (S.on[j] !== 1 || S.gone[j] !== 0 || (k !== NONE && (S.mrk[k] & (100 | OFF)) !== 0)) return 0; } // (build 189: no paper on a stick that comes off)
     return S.poff[s] ? 0 : 2; // build 192 (Tony's answer of 2026-12-17, 22:08): no paper that overspeed would peel again (the step's flag): it waits until the plane slows
+  }
+  function stays(S, a, b) { // build 218 (Tony, 2026-12-23, 21:30: "It's meant to smooth the red sticks into shape repairing broken sticks in place ... I think the first fix breaks the further parts off."): a damaged stick between the joints a and b stands too far off its design to glue. Does it stay on? While her webs
+    // pull the plane into its shape it does: it holds nothing (the step's offs lets its link go), and it comes to fit once its two joints are back in their places. With no webs (in the air) it stays when more than SMALL joints hang on it and its like alone, so she never cuts a bent nose or a bent tail off: the rest on the ground brings the webs
+    if (S.reel) return true; if (S.grpVer !== S.ver) groups(S); const g = root(S, a), h = root(S, b); return g !== h && Math.min(S.size[g], S.size[h]) > SMALL;
+  }
+  function root(S, j) { const G = S.grp; while (G[j] !== j) { G[j] = G[G[j]]; j = G[j]; } return j; }
+  function groups(S) { // build 218: the parts of the plane that sticks near their design hold together, by her copy (union and find): each joint's group, and the groups' joints
+    const St = S.St, nS = St.nS, G = S.grp; for (let j = 0; j < St.n; j++) G[j] = j;
+    for (let k = 0; k < nS; k++) { if ((S.mrk[k] & (100 | OFF)) !== 0) continue; const a = root(S, St.lnk[k * 4]), b = root(S, St.lnk[k * 4 + 1]); if (a !== b) G[Math.max(a, b)] = Math.min(a, b); }
+    S.size.fill(0); for (let j = 0; j < St.n; j++) if (S.on[j] === 1 && S.gone[j] === 0) S.size[root(S, j)]++; S.grpVer = S.ver;
+  }
+  function webbing(S, out) { // build 218: the strands of her webs for the picture (proc/main.js's craneLines): pairs of joints, into out. Each goes from a joint of the plane's largest sound part to a joint that stands off it, some bays on by the design (STRAND), and they spread over all the joints that stand off it, up to STRANDS. Returns their count
+    if (S.grpVer !== S.ver) groups(S); const St = S.St, P = St.pos, n = St.n; let main = 0, off = 0; for (let j = 1; j < n; j++) if (S.size[j] > S.size[main]) main = j;
+    const free = (j) => S.on[j] === 1 && S.gone[j] === 0 && root(S, j) !== main; for (let j = 0; j < n; j++) if (free(j)) off++;
+    const gap = Math.max(1, off / STRANDS); let c = 0, i = 0, next = 0;
+    for (let j = 0; j < n && c < STRANDS; j++) { if (!free(j) || i++ < next) continue; next += gap; let b = -1, bd = Infinity;
+      for (let k = 0; k < n; k++) { if (S.on[k] !== 1 || S.gone[k] !== 0 || root(S, k) !== main) continue; const d = Math.abs(Math.hypot(P[k * 4] - P[j * 4], P[k * 4 + 1] - P[j * 4 + 1], P[k * 4 + 2] - P[j * 4 + 2]) - STRAND); if (d < bd) { bd = d; b = k; } }
+      if (b >= 0) { out[2 * c] = b; out[2 * c + 1] = j; c++; } }
+    return c;
   }
   function held(S, j) { // build 168: the sticks whose glued end holds joint j in her copy: built, not snapped or severed, and that end not cracked
     const St = S.St, nS = St.nS; let c = 0;
@@ -159,35 +183,36 @@ FBF.spider = (function () {
   }
   const credit = (S, p) => S.form > 0 && S.rk.alt[p] === 1 && !S.reach[p]; // build 169: a part of a modification that never stood on the plane as it is now: a pop's part, with no walk for a load. (The start plane's own tips grow at her pace)
   function takeOff(S, p) { const St = S.St, nS = St.nS; S.mrk[p] = p < nS ? (S.mrk[p] | 64) : 255; if (fits(S, p)) return; S.reach[p] = 0;
-    if (p < nS) for (const j of [St.lnk[p * 4], St.lnk[p * 4 + 1]]) { let any = false; for (let e = St.inc[j]; e < St.inc[j + 1] && !any; e++) { const k = St.inc[e] >> 1; if (k < nS && (S.mrk[k] & 64) === 0) any = true; } if (!any) { S.gone[j] = 1; S.on[j] = 0; } } // (a joint with no stick left goes with its last one, as the step's search finds it)
+    if (p < nS) for (const j of [St.lnk[p * 4], St.lnk[p * 4 + 1]]) { let any = false; for (let e = St.inc[j]; e < St.inc[j + 1] && !any; e++) { const k = St.inc[e] >> 1; if (k < nS && (S.mrk[k] & 64) === 0) any = true; } if (!any) { S.gone[j] = 1; S.on[j] = 0; S.own[j] = 0; } } // (a joint with no stick left goes with its last one, as the step's search finds it)
   } // a part that she takes off, in her copy (test/cpu_step.js's takePart). Build 189: one of her form, off a stick that stands too far off its design, stays of the plane's last size, as she builds it again. Build 205: one that her form does not have is no longer of that size
   function apply(S, p) { // part p built, in her copy of the plane (test/cpu_step.js's buildPart): a stick whole, with the joint that it brings (that joint's other sticks are not built yet); a paper square whole
     const St = S.St, nS = St.nS;
     if (p >= nS) { S.mrk[p] = 0; S.reach[p] = 1; return; }
     const a = St.lnk[p * 4], b = St.lnk[p * 4 + 1], j = S.gone[a] !== 0 ? a : S.gone[b] !== 0 ? b : -1;
-    if (j >= 0) { S.gone[j] = 0; S.on[j] = 1; for (let e = St.inc[j]; e < St.inc[j + 1]; e++) { const k = St.inc[e] >> 1; if (k < nS && k !== p) S.mrk[k] |= 96; } }
+    if (j >= 0) { S.gone[j] = 0; S.on[j] = 1; S.own[j] = 1; for (let e = St.inc[j]; e < St.inc[j + 1]; e++) { const k = St.inc[e] >> 1; if (k < nS && k !== p) S.mrk[k] |= 96; } }
     S.mrk[p] = 0; S.reach[p] = 1;
   }
   function sync(S, Sx) { // her copy from the newest read, with the parts that she sent since that read's step
-    if (S.ver === Sx.ver) return;
+    if (S.ver === Sx.ver && S.hung === S.reel) return;
     for (let k = 0; k < S.St.nS; k++) { const m = Sx.mrk[k]; if ((m & 36) !== 0 && (m & 64) === 0 && (S.mrk[k] & 36) === 0) { S.gap = true; break; } } // build 205: a stick snapped or severed since her last read
-    S.mrk.set(Sx.mrk); S.gone.set(Sx.gone); S.on.set(Sx.on); S.poff.set(Sx.poff); S.ver = Sx.ver; // build 192: and the paper's flags
-    for (let j = 0; j < S.lost.length; j++) if (S.on[j] === 1 || S.gone[j] !== 0) S.lost[j] = -1; else if (S.lost[j] < 0) S.lost[j] = Sx.step; // build 207
+    S.mrk.set(Sx.mrk); S.gone.set(Sx.gone); S.on.set(Sx.on); S.own.set(Sx.on); S.poff.set(Sx.poff); S.ver = Sx.ver; // build 192: and the paper's flags
+    S.hang = 0; S.hung = S.reel; for (let j = 0; j < S.on.length; j++) if (S.on[j] !== 1 && S.gone[j] === 0) { S.hang++; if (S.reel) S.on[j] = 1; } // build 218: what broke off and still lies in the step hangs on her webs while they pull: its joints count as the plane's, so she mends and glues it as she does the plane
     for (let p = 0; p < S.mrk.length; p++) if (S.mrk[p] === 0) S.reach[p] = 1; // what is whole in this read was built: the plane's last size (build 158)
     let c = 0; for (let i = 0; i < S.qn; i++) if (S.qs[i] > Sx.step) { S.qs[c] = S.qs[i]; S.qp[c] = S.qp[i]; c++; } S.qn = c;
     for (let i = 0; i < S.qn; i++) { const q = S.qp[i]; if (q < 0) { const t = -1 - q; if (t < S.St.nS ? (S.mrk[t] & 64) === 0 : S.mrk[t] !== 255) takeOff(S, t); } else if (can(S, q)) apply(S, q); } // (build 169: a take that no read shows yet as a negative part)
   }
   function pick(S, sup, only) { // the next part, or -1. S.lack: a part waits that her load has no stick or no paper for. S.left: the parts that she could build now. only (build 158): she looks at these parts alone (1 for each), or at all
     const St = S.St, rk = S.rk, m = St.nS + St.nQ, nS = St.nS, at = S.at, o = S.mid, cc = S.cc, shut = !only && rk.sets > 1; if (shut) gates(S); else S.next = -1; S.lackS = false; S.lackP = false;
-    let low = 1e9, lowAll = 1e9, lowPop = 1e9, left = 0, bl = 1e9, work = false; S.lack = false; S.miss.fill(0); S.wait[0] = 0; S.wait[1] = 0; S.block = -1; S.unfit = 0; // unfit (build 212): the new sticks that wait because their two joints stood too far off them at the read (looks). lowAll (build 171): the lowest ring of what she can build at all, her load or not. lowPop (build 205): the lowest ring of a modification's parts. bl (build 207): the lowest ring of a part whose place a lost part still holds
+    let low = 1e9, lowAll = 1e9, lowPop = 1e9, left = 0, work = false; S.lack = false; S.miss.fill(0); S.wait[0] = 0; S.wait[1] = 0; S.unfit = 0; S.bent = 0; let lowU = 1e9; // unfit (build 212): the new sticks that wait because their two joints stood too far off them at the read (looks). lowAll (build 171): the lowest ring of what she can build at all, her load or not. lowPop (build 205): the lowest ring of a modification's parts. unfit (build 218): the damaged sticks too that wait for the webs (bent: those alone), and lowU the lowest ring of all of them
     for (let p = 0; p < m; p++) { // what she can build
-      if (fits(S, p) && !stands(S, p) && !(only && only[p] === 0)) { S.miss[rk.ring[p] + 2]++; if (p < nS && rk.ring[p] < bl) { const a = St.lnk[p * 4], b = St.lnk[p * 4 + 1], wa = S.on[a] !== 1 && S.gone[a] === 0, wb = S.on[b] !== 1 && S.gone[b] === 0; if (wa !== wb && !offJ(S, wa ? b : a)) { bl = rk.ring[p]; S.block = wa ? a : b; S.blockP = p; } } }
+      if (fits(S, p) && !stands(S, p) && !(only && only[p] === 0)) S.miss[rk.ring[p] + 2]++;
       let c = only && only[p] === 0 ? 0 : can(S, p); if (shut && S.cls[p] === 2 && !S.open[rk.sets - 1]) c = 0; cc[p] = c; // (build 204: nothing of a cabin that waits for its parts)
       if (c > 0 && S.cls[p] === 0) work = true;
-      if (c === 0 && p < nS && (S.mrk[p] & (64 | OFF)) === (64 | OFF) && fits(S, p) && !(only && only[p] === 0) && S.on[St.lnk[p * 4]] === 1 && S.on[St.lnk[p * 4 + 1]] === 1) S.unfit++;
+      if (p < nS && (S.mrk[p] & OFF) !== 0 && fits(S, p) && !(only && only[p] === 0) && S.on[St.lnk[p * 4]] === 1 && S.on[St.lnk[p * 4 + 1]] === 1) { S.unfit++; if ((S.mrk[p] & 64) === 0) S.bent++; if (rk.ring[p] < lowU) lowU = rk.ring[p]; }
     }
     const few = shut && inv(S) !== null; if (few && work && S.since < 0) for (let i = 0; i < 2; i++) S.wait[i] = S.core[i] > S.av[i] ? 1 : 0; // build 207: the repair of the core waits for sticks (0) or squares (1) that the inventory does not have: she takes them off the plane (nextOff). Not while an engine is about to come down
     for (let p = 0; p < m; p++) { // the lowest ring of what her load allows
+      if (S.reel && rk.ring[p] > lowU && (p < nS ? (S.mrk[p] & 64) !== 0 : S.mrk[p] === 255)) cc[p] = 0; // build 218: while the webs still pull a stick of a lower ring to its place, nothing new goes on farther out
       if (cc[p] === 4 && S.swap >= 0) cc[p] = 0; if (few && S.cls[p] > 0 && (cc[p] === 1 || cc[p] === 2) && S.av[cc[p] - 1] <= S.core[cc[p] - 1]) cc[p] = 0; if (S.down && !only && cc[p] !== 0 && (S.cls[p] === 2 || (S.cls[p] === 1 && rk.after[p] !== FBF.grown.NOW && S.top > rk.after[p]) || (!S.ground && p < nS && St.part[p] === 'gear'))) cc[p] = 0; const c = cc[p]; if (c === 0) continue; // (on the way down an engine's parts come off before a wing's end goes back to its old place and before the cabin, and in the air before the wheels) build 207: the core first: the wing's ends and the cabin get what it does not need
       left++;
       const r = rk.ring[p] + (p < nS && (S.mrk[p] & 64) === 0 ? S.tries[p] : 0); if (r < lowAll) lowAll = r;
@@ -257,9 +282,9 @@ FBF.spider = (function () {
   function ready(S, k) { S.free = Math.max(S.free, k); S.now = 2; } // build 214: she stands ready with the next part
   function plan(S, Sx, I, k, flying) { // once for each drawn frame's answer. k: the newest step that the CPU recorded. She sends the parts whose work ends within the next AHEAD steps, each at its own step
     sync(S, Sx);
-    if (!flying || !I.live || k + 1 < S.hold) { if (S.free < k) S.free = k; S.now = 0; S.unfit = 0; if (S.pk && S.form0 === 0) S.form = Math.min(S.pk.form, S.St.forms - 1); return; } // only in a cruise (no part is built in a throw's crash), and never in a replay: the log holds her parts
+    if (!flying || !I.live || k + 1 < S.hold) { if (S.free < k) S.free = k; S.now = 0; S.unfit = 0; S.bent = 0; if (S.pk && S.form0 === 0) S.form = Math.min(S.pk.form, S.St.forms - 1); return; } // only in a cruise (no part is built in a throw's crash), and never in a replay: the log holds her parts
     if (inv(S)) avail(S, I); // build 204
-    S.k = k; S.wreck = -1;
+    S.k = k;
     const sup = k < S.until, St = S.St, nS = St.nS, P = St.pos;
     if (S.now === 0 && S.free < k) S.free = k; // she was at rest: a part that she begins now takes its time from now. At work or on a way, her time runs from the end of her last part
     if (S.gap) { S.free = Math.max(S.free, k) + GAP; S.gap = false; } // build 205: something broke since her last read (sync)
@@ -271,7 +296,6 @@ FBF.spider = (function () {
         const s = Math.max(S.free, k + 1); if (s > k + AHEAD) { S.now = 2; return; } if (!FBF.inputs.insert(I, s, 15, S.next, 0, 0)) return;
         S.form = S.next; S.next = -1; S.pop = 0; S.ow = 0; S.pay = false; S.haul = false; continue;
       }
-      if (S.block >= 0 && (p < 0 || S.rk.ring[p] >= S.rk.ring[S.blockP]) && k - S.lost[S.block] >= WRECK) S.wreck = Sx.lab[S.block]; // build 207: a lost part that still lies in view holds the place of the next part to repair
       const less = S.down || S.wait[0] + S.wait[1] > 0, q = S.pay || (S.pop > 0 && !S.off && p >= 0 && credit(S, p)) ? -1 : less ? gather(S, p) : toTake(S); S.haul = less && q >= 0; // a twin that she owes and the rest of a pop come first
       if (S.stand && (p >= 0 || q >= 0 || (S.lack && (!inv(S) || (S.lackS && S.av[0] > 0) || (S.lackP && S.av[1] > 0))))) return ready(S, k);
       if (q >= 0) { // build 205: a part that her form does not have, in pops
@@ -334,8 +358,8 @@ FBF.spider = (function () {
     return w.length ? ' For ' + setName(S, S.set) + ' she needs ' + w.join(' and ') + ' more.' : '';
   }
   function say(S, k) { // her line for the status: what she does, her load and the parts that wait
-    const what = k < S.until ? 'super builds' : S.back ? 'builds back to the last size' : S.now === 2 ? (S.off ? 'takes parts off' : S.pop > 0 ? 'pops parts on' : 'builds') : S.now === 1 ? 'fetches a load' : 'rests';
-    return 'The spider ' + what + ': ' + S.built + ' parts built, ' + S.left + ' in reach, ' + S.sticks + ' sticks and ' + S.paper + ' paper on her.' + (S.pk && (inv(S) || S.up || S.down) ? waits(S) : '');
+    const what = k < S.until ? 'super builds' : S.back ? 'builds back to the last size' : S.now === 2 ? (S.off ? 'takes parts off' : S.pop > 0 ? 'pops parts on' : 'builds') : S.now === 1 ? 'fetches a load' : S.reel && S.unfit > 0 ? 'pulls the plane into its shape with her webs' : 'rests';
+    return 'The spider ' + what + ': ' + S.built + ' parts built, ' + S.left + ' in reach, ' + S.sticks + ' sticks and ' + S.paper + ' paper on her.' + (S.bent > 0 && !S.reel ? ' ' + S.bent + (S.bent > 1 ? ' sticks are' : ' stick is') + ' bent too far to glue: at rest on the ground her webs pull the plane into its shape.' : '') + (S.pk && (inv(S) || S.up || S.down) ? waits(S) : '');
   }
-  return { GAP: GAP, make: make, reset: reset, plan: plan, pick: pick, can: can, apply: apply, sync: sync, charge: charge, superBuild: superBuild, say: say, midOf: midOf, held: held, AHEAD: AHEAD, sent: sent, toTake: toTake, nextOff: nextOff, POP: POP, WAIT: WAIT, WRECK: WRECK, gates: gates, doing: doing, setName: setName, engines: engines, looks: looks };
+  return { GAP: GAP, make: make, reset: reset, plan: plan, pick: pick, can: can, apply: apply, sync: sync, charge: charge, superBuild: superBuild, say: say, midOf: midOf, held: held, AHEAD: AHEAD, sent: sent, toTake: toTake, nextOff: nextOff, POP: POP, WAIT: WAIT, SMALL: SMALL, gates: gates, doing: doing, setName: setName, engines: engines, looks: looks, webbing: webbing, STRANDS: STRANDS };
 })();

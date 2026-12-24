@@ -54,7 +54,7 @@ FBF.keeper = (function () {
     if (!live || K[27] !== 1) { K[24] = 0; K[25] = 0; } // build 162: the wing's lean against the bank, in a cruise of the game
     else if ((h & 3) === 0 && !turning(K)) { const bd = LV.band * D2R, off = K[26] - K[36], sp = Math.max(0, Math.min(1, K[34] / LV.air)); K[25] = Math.max(-lim, Math.min(lim, K[25] + (LV.walk * Math.max(-bd, Math.min(bd, off)) * sp * sp - (sp < 0.5 ? K[25] : 0)) / T.rate)); K[24] = Math.max(-lim, Math.min(lim, LV.lean * off + K[25])); } // (off: the bank past the bank that the trim holds, build 166) // (while a finger holds the wing, the lean waits as it stands; build 215: and while the player turns the plane with the throttles, so it banks into the turn)
     for (let i = 0; i < 4; i++) {
-      const o = i ^ 1, pl = (h >> i) & 1 ? K[15 + i] : i < 2 && (h >> o) & 1 ? -K[15 + o] : 0, t = Math.max(-lim, Math.min(lim, K[20 + i] + pl + (i === 0 ? -K[24] : i === 1 ? K[24] : 0))), d = t - K[11 + i]; // a wing side with no finger mirrors the other side's pull. The pull adds to the trim (build 161)
+      const o = i ^ 1, pl = (h >> i) & 1 ? K[15 + i] : i < 2 && (h >> o) & 1 ? -K[15 + o] : 0, t = Math.max(-lim, Math.min(lim, pl + (K[42] === 1 ? 0 : K[20 + i] + (i === 0 ? -K[24] : i === 1 ? K[24] : 0)))), d = t - K[11 + i]; // a wing side with no finger mirrors the other side's pull. The pull adds to the trim (build 161). Build 218: while the float carries the plane the strips stand flat, so the spider's webs and her new spars find each of them at its place in the design
       K[11 + i] += d > dm ? dm : d < -dm ? -dm : d;
     }
   }
@@ -126,7 +126,7 @@ FBF.keeper = (function () {
   function pulls(K, P, ent) { // build 215: the engines' pulls into the step's words: 19 their mean, and 72 to 79 what each entry of the props' table pulls past it (ent: the entries' places: proc/grown.js's places). An engine that the page has not named yet takes the mean
     P[19] = K[32]; for (let i = 0; i < 8; i++) P[72 + i] = ent && i < ent.length && (K[EM] >> ent[i]) & 1 ? K[EF + ent[i]] - K[32] : 0; }
   function loose(P, s) { P[19] *= s; for (let i = 72; i < 80; i++) P[i] *= s; } // the props pull with this share of their pull (the float, the crane)
-  const FT = P_.float;
+  const FT = P_.float, RL = P_.reel;
   function carry(K, c, P, live) { // build 213: the float in a step (spec 9.6; particle/frame.wgsl's airL does its work). The page sends its goal and its begin and end as inputs of kind 16 (proc/float.js), so a replay holds them. Its share of the weight comes and goes evenly. When the throttle
     // passes its center (Tony: "engines below takeoff threshold"), it lets the plane go at once, and the plane may roll: a share below 0 tells the step to hold it no more along the ground
     if (!live) { K[42] = 0; K[43] = 0; }
@@ -137,7 +137,7 @@ FBF.keeper = (function () {
       if (K[42] === 1 && top(K) > FT.lever) K[42] = 2;
       const d = 1 / T.rate; K[43] = K[42] === 1 ? Math.min(1, K[43] + d / FT.on) : Math.max(0, K[43] - d / (K[42] === 2 ? FT.go : FT.off)); if (K[42] !== 1 && K[43] < 1e-9) { K[42] = 0; K[43] = 0; }
     }
-    const f = K[43], s = f * f * (3 - 2 * f); if (!(s > 0)) { P.fill(0, 44, 56); return; }
+    const f = K[43], s = f * f * (3 - 2 * f); P.fill(0, 80, 84); if (!(s > 0)) { P.fill(0, 44, 56); return; } if (K[42] === 1) { P[80] = RL.near; P[81] = RL.cap; P[82] = RL.part; P[83] = RL.grip; } // build 218: the spider's webs pull every joint to its place in the plane (PHYS.reel; airL) while the float carries it
     for (let i = 0; i < 3; i++) P[44 + i] = K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = K[47 + i]; P[52] = FT.speed; P[53] = FT.turn; P[54] = FT.near; P[55] = FT.grip; loose(P, 1 - s); // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
   }
   const CN = P_.crane;

@@ -721,7 +721,7 @@ FBF.cpuStep = (function () {
     let out = -1;
     if (p < nS) {
       const a = lnk[p * 4], b = lnk[p * 4 + 1], j = here(a) && gone[b] ? b : here(b) && gone[a] ? a : -1;
-      if (O.brk[p] !== 0 && (j >= 0 || (here(a) && here(b) && !(O.brk[p] & OFF)))) { // build 156: a stick with any mark, so also a damaged stick of the plane (a cracked end, a snap, a severed tack), which is mended where its ends stand. Build 189: not one that stands too far off its design to glue (the mark 128, offs)
+      if (O.brk[p] !== 0 && (j >= 0 || (!gone[a] && !gone[b] && !(O.brk[p] & OFF)))) { // build 218: any two joints in the step, on the plane or on a part that broke off and hangs in its place on the spider's webs. Build 156: a stick with any mark, so also a damaged stick of the plane (a cracked end, a snap, a severed tack), which is mended where its ends stand. Build 189: not one that stands too far off its design to glue (the mark 128, offs)
         if (j >= 0) {
           const o = j === a ? b : a, fj = flapJoin(St, p, o === a ? 0 : 1, [P[j * 4] - P[o * 4], P[j * 4 + 1] - P[o * 4 + 1], P[j * 4 + 2] - P[o * 4 + 2]], ang), r0 = fj.r, om = [O.w[o * 3] / O.dtp, O.w[o * 3 + 1] / O.dtp, O.w[o * 3 + 2] / O.dtp];
           qexp(-O.w[o * 3], -O.w[o * 3 + 1], -O.w[o * 3 + 2], qtmp, 0); qmul(qtmp, 0, q, o * 4, qbp, 0); qnorm(qbp, 0); // the end's turn a slot before
@@ -737,7 +737,7 @@ FBF.cpuStep = (function () {
       }
     } else if (p - nS < St.nQ) {
       const s = p - nS, holds = (k) => k === FBF.frame.NONE || (O.brk[k] & 100) === 0;
-      if (!O.poff[s] && [0, 1, 2, 3].every((e) => here(St.sq[s * 8 + e]) && holds(St.sq[s * 8 + 4 + e]))) { O.brk[nS + s] = 0; // build 192: not a square that would peel again (the paper's flag)
+      if (!O.poff[s] && [0, 1, 2, 3].every((e) => !gone[St.sq[s * 8 + e]] && holds(St.sq[s * 8 + 4 + e]))) { O.brk[nS + s] = 0; // build 192: not a square that would peel again (the paper's flag)
          O.pap.fill(0, s * PP, (s + 1) * PP); O.cnt[p]++; out = 0; } // build 190: and new dice for its seams
     }
     O.pc.gen++; O.pc.cnt = [-1, -1, -1]; // the generation, and counts that no summary gives: the search starts again in this step (searchStep; grwB)
@@ -751,14 +751,14 @@ FBF.cpuStep = (function () {
     // such end to the search, and in a speed build, with a part in every step, no search ended. A paper square that is there
     // has no paper from now on (the mark 255: the paper's rule gives it the kind of a square that left). The generation goes up and the pieces' search starts again, as at a join.
     // Returns 0 when the part came off, or -1 when nothing came off
-    const St = O.St, nS = St.nS, lnk = St.lnk, lab = O.pc.lab, main = O.pc.main, gone = O.gone, here = (j) => !gone[j] && lab[j] === main;
+    const St = O.St, nS = St.nS, lnk = St.lnk, lab = O.pc.lab, gone = O.gone;
     let out = -1;
     if (p < nS) {
       const a = lnk[p * 4], b = lnk[p * 4 + 1];
-      let free = (O.brk[p] & 64) === 0 && here(a) && here(b);
+      let free = (O.brk[p] & 64) === 0 && !gone[a] && !gone[b]; // build 218: a stick of a part that broke off too, while it hangs in the plane's webs
       for (let s = 0; s < St.nQ && free; s++) { const m = O.brk[nS + s]; if (m !== 255) for (let e = 0; e < 4; e++) if (St.sq[s * 8 + 4 + e] === p && ((m >> e) & 1) === 0) free = false; }
       if (free) { O.brk[p] = 32 | 64; out = 0;
-        for (const j of [a, b]) { if (j === main) continue; let held = false; for (let e = St.inc[j]; e < St.inc[j + 1] && !held; e++) { const k = St.inc[e] >> 1; if (k < nS && (O.brk[k] & 64) === 0) held = true; } if (held) continue;
+        for (const j of [a, b]) { if (lab[j] === j) continue; let held = false; for (let e = St.inc[j]; e < St.inc[j + 1] && !held; e++) { const k = St.inc[e] >> 1; if (k < nS && (O.brk[k] & 64) === 0) held = true; } if (held) continue;
           gone[j] = 1; lab[j] = j; for (let c = 0; c < 3; c++) { O.v[j * 3 + c] = 0; O.vm[j * 3 + c] = 0; O.xm[j * 3 + c] = O.x[j * 3 + c]; O.w[j * 3 + c] = 0; } } }
     } else if (p - nS < St.nQ && O.brk[p] !== 255) { O.brk[p] = 255; out = 0; }
     O.pc.gen++; O.pc.cnt = [-1, -1, -1];
@@ -866,7 +866,8 @@ FBF.cpuStep = (function () {
     flow(O, hh); // the glue's flows at the slot's end, before the breaks (the bend test does not read them, but the next slot's guess does)
     O.dtp = dt; O.kindp = kind; O.caught = hold;
     tr.breaks = O.brk ? breaks(O) : 0; // O.brk null: a check against the lab, which has no breaks
-    if (O.brk) offs(O); // build 189: the sticks that stand too far off their design to glue (particle/frame.wgsl's offs, after marks)
+    if (O.brk && inp.reel) looseTurns(O, FBF.cpuAir.quatOf(air.R)); // build 218
+    if (O.brk) offs(O, inp.reel); // build 189: the sticks that stand too far off their design to glue (particle/frame.wgsl's offs, after marks)
     if (O.brk) tr.over = over(O, dt, !!air, inp.wind || null); // build 190: overspeed (particle/frame.wgsl's over, after press)
     if (O.brk) paper(O, dt, inp.acc, inp.wind || null, inp.leave); // build 148: the paper's flaps, after the slot's breaks and before the pieces' search (particle/frame.wgsl's papS). inp.leave (build 150): the number of what leaves the step in this slot
     if (O.brk) searchStep(O); // the pieces, after the slot's breaks (build 138)
@@ -1021,13 +1022,26 @@ FBF.cpuStep = (function () {
     return out;
   }
   const ot = new Float64Array(5);
-  function offs(O) { // build 189: at the slot's end, after the breaks, each stick that is not whole and has both of its joints in the step gets the mark 128 when it stands too far off its design to glue
+  const ROD = 12; // build 218: the sticks along a line that looseTurns follows at the most
+  function looseTurns(O, qb) { // build 218 (particle/frame.wgsl's webT), while the spider's webs pull: a joint with no glued end that holds it, or one on a straight rod that hangs on no firm joint. No glue gives it its turn (or its turn about the rod), and it has no inertia, so it would spin on for good and no stick at it would
+    // ever come to fit. The webs set it as the plane's frame (qb) stands. A rod's joints turn about the rod alone, and all of them alike, so no glue feels it
+    const St = O.St, nS = St.nS, inc = St.inc, E = St.e64, lnk = St.lnk, held = (q) => (q >> 1) < nS && (O.brk[q >> 1] & (100 | (1 << (q & 1)))) === 0, L = [-1, -1];
+    const line = (j) => { L[0] = -1; L[1] = -1; for (let e = inc[j]; e < inc[j + 1]; e++) { const q = inc[e]; if (!held(q)) continue; if (L[0] < 0) { L[0] = q; continue; } if (L[1] >= 0) return false; const a = (L[0] >> 1) * 3, b = (q >> 1) * 3; if ((E[a + 1] * E[b + 2] - E[a + 2] * E[b + 1]) ** 2 + (E[a + 2] * E[b] - E[a] * E[b + 2]) ** 2 + (E[a] * E[b + 1] - E[a + 1] * E[b]) ** 2 > 0.1) return false; L[1] = q; } return true; }; // the glued ends that hold joint j into L, at most two on one line; false: more, or not on one line
+    for (let j = 0; j < O.n; j++) { if (O.gone[j] || !line(j)) continue; const h0 = L[0], h1 = L[1]; let free = true;
+      for (const h of [h0, h1]) { let q = h; for (let s = 0; q >= 0 && free; s++) { const f = q ^ 1; if (s >= ROD) free = false; else if (!held(f)) q = -1; else if (!line(lnk[(f >> 1) * 4 + (f & 1)])) free = false; else q = L[0] === f ? L[1] : L[0]; } } // along the rod: to an end that no glue holds, or to a firm joint
+      if (!free) continue; const o = j * 4, Q = O.q; for (let c = 0; c < 3; c++) O.w[j * 3 + c] = 0; if (h0 < 0) { for (let c = 0; c < 4; c++) Q[o + c] = qb[c]; continue; }
+      const qx = Q[o], qy = Q[o + 1], qz = Q[o + 2], qw = Q[o + 3], e = (h0 >> 1) * 3, tx = 2 * (qy * E[e + 2] - qz * E[e + 1]), ty = 2 * (qz * E[e] - qx * E[e + 2]), tz = 2 * (qx * E[e + 1] - qy * E[e]), a = [E[e] + qw * tx + qy * tz - qz * ty, E[e + 1] + qw * ty + qz * tx - qx * tz, E[e + 2] + qw * tz + qx * ty - qy * tx]; // a: the rod now
+      const dw = qb[3] * qw + qb[0] * qx + qb[1] * qy + qb[2] * qz, dx = -qb[3] * qx + qw * qb[0] - (qb[1] * qz - qb[2] * qy), dy = -qb[3] * qy + qw * qb[1] - (qb[2] * qx - qb[0] * qz), dz = -qb[3] * qz + qw * qb[2] - (qb[0] * qy - qb[1] * qx), t = dx * a[0] + dy * a[1] + dz * a[2], l = Math.hypot(t, dw); if (!(l > 1e-6)) continue; const sn = t / l; ltq[0] = sn * a[0]; ltq[1] = sn * a[1]; ltq[2] = sn * a[2]; ltq[3] = dw / l; // the frame's turn from the joint's, its part about the rod
+      qmul(ltq, 0, Q, o, ltr, 0); qnorm(ltr, 0); for (let c = 0; c < 4; c++) Q[o + c] = ltr[c]; }
+  }
+  const ltq = new Float64Array(4), ltr = new Float64Array(4);
+  function offs(O, reel) { // build 189: at the slot's end, after the breaks, each stick that is not whole and has both of its joints in the step gets the mark 128 when it stands too far off its design to glue
     // (offTest: any test past), and loses it when it no longer does. A whole stick and a stick with a gone joint have none. A mend of a stick with the mark does nothing (buildPart), so no mend
     // can glue a stick back with a jolt (build 188's fin post: 41 degrees off and 3.75 mm long, 814 N), and the spider takes such a stick off instead (proc/spider.js). It changes no count
     const St = O.St, b = O.brk;
     for (let k = 0; k < St.nS; k++) {
       const m = b[k] & ~OFF; if (m === 0 || O.gone[St.lnk[k * 4]] || O.gone[St.lnk[k * 4 + 1]]) { b[k] = m; continue; }
-      offTest(O, k, ot, (m & 64) !== 0); b[k] = ot[0] >= 0 || ot[1] >= 0 || ot[2] >= 0 || ot[3] >= 0 || ot[4] >= 0 ? m | OFF : m;
+      offTest(O, k, ot, (m & 64) !== 0); b[k] = ot[0] >= 0 || ot[1] >= 0 || ot[2] >= 0 || ot[3] >= 0 || ot[4] >= 0 ? m | OFF | (reel && !(m & 64) ? 32 : 0) : m; // build 218: while the spider's webs pull (reel), a damaged stick that does not fit holds nothing: its link lets go, so each sound part of a crushed plane comes back to its place whole, and nothing breaks on the way
     }
   }
   // ---- the paper's flaps (build 148; spec 5.4). Tony, 2026-12-12: "they can flap with one stuck edge or more." particle/frame.wgsl's papS is checked against paper(). ----

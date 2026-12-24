@@ -63,7 +63,7 @@ FBF.float = (function () {
   function plan(Fl, K, Wn, S, Sx, ring, I, k, live) { // once for each drawn frame's answer, after the spider's own plan. K: the keeper's state after step k. Its inputs come at step k + 1
     if (!live || !I.live || !S || ring.newest < 0) return;
     if (K[2] === 0) Fl.tried = false; // the plane moves
-    if (S.now !== 0 || S.block >= 0) Fl.busy = k; // (block: a repair that waits until a lost part gives its place up)
+    if (S.now !== 0 || S.hang > 0 || S.bent > 0) Fl.busy = k; // (build 218: hang, what broke off and still lies in the step, and bent, the sticks that stand too far off to glue: the webs bring both back)
     Fl.miss = missing(Fl, S, null); if (K[42] !== 1) Fl.up = false;
     const st = K[42], low = FBF.keeper.top(K) <= FT.lever; if (st === 2 || !low || !FBF.keeper.resting(K, Wn) || k - Fl.looked < (st === 1 ? LOOK * T.rate : 12)) return;
     const o = FBF.ring.at(ring, ring.newest), f = ring.f, up = pose(f, o, Sx.c, Fl.g); Fl.looked = k; if (up < Math.cos(FT.tilt * D2R)) return; // it lies too far over: the crane's work (proc/crane.js)
@@ -82,5 +82,6 @@ FBF.float = (function () {
     if (ring.newest < 0 || (K[42] === 1 && Fl.up) || FBF.keeper.top(K) > FT.lever || !FBF.keeper.low(Wn, ring, ring.newest)) return false; const o = FBF.ring.at(ring, ring.newest), f = ring.f; return Math.hypot(f[o + 4], f[o + 5], f[o + 6]) < SLOW;
   }
   const pace = (K) => (K[42] === 1 ? FBF.PHYS.spider.ground : 1); // build 214 (Tony, 2026-12-23, 21:30: "Stopped onbthe ground engines off, the spider should repair 3x as fast."): how many times as fast as in the air she works, while the float carries the plane
-  return { make: make, reset: reset, waits: waits, pace: pace, stance: stance, pose: pose, plan: plan, missing: missing, rot: rot, clear: clear };
+  const reels = (K) => K[42] === 1; // build 218: do the spider's webs pull the plane into its shape (PHYS.reel; proc/keeper.js's carry): while the float carries it
+  return { make: make, reset: reset, waits: waits, pace: pace, reels: reels, stance: stance, pose: pose, plan: plan, missing: missing, rot: rot, clear: clear };
 })();

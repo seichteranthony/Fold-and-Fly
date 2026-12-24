@@ -22,7 +22,7 @@ FBF.main = (function () {
     fn: new Float64Array(F.FN.n), C: F.clock.make(), K: F.keeper.make(), rng: F.rng.make(KP.seed), I: F.inputs.make(4096), ring: F.ring.make(), Q: F.pacer.make(), P: F.perf.make(),
     stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
-    Sp: null, Gr: null, grow: false, spSaid: '', spKey: -1, plane: '', // Sp: the spider (build 156, proc/spider.js); Gr: the growth (proc/grown.js: the start's image, its ranks, its flight); grow: home makes the start plane
+    Sp: null, Gr: null, grow: false, spSaid: '', spKey: -1, spUnfit: 0, plane: '', // Sp: the spider (build 156, proc/spider.js); Gr: the growth (proc/grown.js: the start's image, its ranks, its flight); grow: home makes the start plane
     stopAt: Infinity, run: false, expectLoss: false, lostCount: 0, badStamps: 0, nonFinite: 0, onAnswer: null, onSnap: null, onStep: null, el: {},
     test: location.hash.indexOf('test') >= 0 || location.search.indexOf('bench') >= 0, grabWant: null, // test mode; a test's request to read the next drawn frame back
     skel: false, hides: 0, hidMs: 0, hidAt: -1, hidFirst: -1, hidLog: [], // build 147: the Skeleton button's view (the sticks alone); and how often and how long the phone hid the page, for the accept test's report
@@ -75,7 +75,7 @@ FBF.main = (function () {
       if (dv.getFloat32(o + 28, true) > 0) G.nonFinite++;
       if (G.onAnswer) G.onAnswer(s);
     }
-    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K); F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); } if (G.Sp.wreck >= 0) F.leave.part(G.V, G.Sp.wreck, G.I, G.C.k, G.fn); F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 207: a lost part gives its place up to a repair) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
+    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K); G.Sp.reel = F.float.reels(G.K); F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
     if (st.shows) F.leave.answer(G.V, dv, L.shows, G.I, G.E.n, G.fn, G.C.k); // build 150: what the drawn frame showed. A loose square that did not show for the grace leaves, as an input. Build 153: and a cut part
     let gpuMs = -1, stepMs = -1; // the steps' passes, the draw's pass and the pass that says what shows, and for the pacer the frame's GPU time over its steps
     let drawMs = -1, visMs = -1;
@@ -278,7 +278,7 @@ FBF.main = (function () {
   function spiderLine() { // build 156: the spider's line in a cruise, made again only when one of its numbers changes
     const S = G.Sp; if (!S || !flying() || !G.grow) { G.spKey = -1; return ''; }
     const cr = G.Cr ? (G.Cr.st === 2 && G.Cr.ph === 3 ? 6 : G.Cr.st) : 0, side = cr === 0 || cr === 5 ? craneWaits() : 0, key = S.built * 4096 + S.left + (S.sticks * 32 + S.paper) * 1e9 + (S.now + (G.C.k < S.until ? 4 : 0) + (S.back ? 8 : 0)) * 1e13 + side * 1e15 + cr * 1e16;
-    if (key !== G.spKey) { G.spKey = key; G.spSaid = ' ' + (HELP[side] || CRSAY[cr] || F.spider.say(S, G.C.k)); }
+    if (key !== G.spKey || S.unfit !== G.spUnfit) { G.spKey = key; G.spUnfit = S.unfit; G.spSaid = ' ' + (HELP[side] || CRSAY[cr] || F.spider.say(S, G.C.k)); }
     return G.spSaid;
   }
   const WHEEL = { grow: 1.15, width: 6, most: 32, turn: 1.6, shake: 0.12 }; // build 201, Claude's numbers: a prop's wheel is 15% larger across than the circle through its hull's front rank (the truss's triangle), and 6 mm wide. The most wheels at one time, and the time (s) of a turn and of a shake
@@ -312,8 +312,13 @@ FBF.main = (function () {
   }
   const RN = { ver: -1, r: 1 }, SK = { t: F.render.SKY0 }; // SK: the sky's time (s; build 216): the time that the page draws, so a page in the background keeps its hour
   function reachNow() { const Sx = G.Sx, St = G.St; if (!Sx || RN.ver === Sx.ver) return RN.r; RN.ver = Sx.ver; let m = 0; for (let i = 0; i < St.n; i++) if (Sx.on[i]) m = Math.max(m, Math.hypot(St.pos[i * 4] - Sx.c[0], St.pos[i * 4 + 1] - Sx.c[1], St.pos[i * 4 + 2] - Sx.c[2])); RN.r = Math.max(0.1, m) + 0.06; return RN.r; } // build 216: how far the plane as it stands reaches from its middle (m), with some centimeters for the view's guess of its place
+  const WB = { ver: -1, n: 0, j: new Int32Array(2 * F.spider.STRANDS) }; // build 218: the strands of the spider's webs, as pairs of joints, for the version of her copy that they hold for
   function craneLines() { // build 214 (Tony, 2026-12-22, 21:04: "The spider builds a crane nearby, lifts and winches it over"): the crane as this frame shows it, with its string and the strands on the plane's own joints
     let n = 0; if (G.Cr && G.Cr.st > 0 && G.ring.newest >= 0) { const Tt = G.T; F.touch.seen(Tt, G.ring, G.fn); n = F.crane.lines(G.Cr, G.K, G.ring.f, Tt.o, Tt.age, G.Sx); }
+    if (G.Sp && G.Cr && G.K[42] === 1 && G.Sp.reel) { // build 218 (Tony, 2026-12-23, 19:54: "It should have put some webs on and pulled the nearby hull back to its spot with constrictor thread stuff."): the webs that pull what is bent or broke off back to its place, from the sound part of the plane
+      if (WB.ver !== G.Sp.ver) { WB.ver = G.Sp.ver; WB.n = F.spider.webbing(G.Sp, WB.j); } const v = G.Cr.v, a = 4 + 0.8 * G.K[43];
+      for (let i = 0; i < 2 * WB.n && 4 * n + 4 <= v.length; i++) { v[n * 4] = WB.j[i]; v[n * 4 + 1] = 0; v[n * 4 + 2] = 0; v[n * 4 + 3] = a; n++; }
+    }
     if (n > 0 || G.R.cn > 0) F.render.crane(G.R, G.Cr.v, n);
   }
   const WQ = new Float64Array(3);

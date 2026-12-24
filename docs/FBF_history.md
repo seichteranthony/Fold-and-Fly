@@ -2438,3 +2438,17 @@ Yep. Solid placement."
 **Checks here**: 185 of 185 unit tests, 413 s, and the page in a browser with no saved options: the panel shows his values, and the start plane stands under its tree in a valley at half scale.
 
 **Calls that later calls replaced**: the starts of builds 181 and 197 (60% and 15%, 0.8 s and 14 s, 0.45 and 2), and of build 199 (the world's scale 1). The order after build 216: the repair in place was build 217. It is build 218 now, and promote and demote is build 219.
+
+### Build 218: the spider's webs pull the plane back into its shape (2026-12-24)
+
+Tony's words of 2026-12-23, after he played build 213 (whole in the record of build 214): 19:54, on a nose that broke off at its root and vanished ("It should have put some webs on and pulled the nearby hull back to its spot with constrictor thread stuff."), 21:30 ("It's meant to smooth the red sticks into shape repairing broken sticks in place. I think this needs to be a gradual walk of adjustments till the plane is back into shape. I think the first fix breaks the further parts off."), and 21:37 ("Stuff inside the camera view isn't meant to vanish. The main camera, second little one don't count. If we can see it we try to retrieve it. You have it all right. Continue.").
+
+- **What is new** (spec 6.4, 9.6): while the float carries the plane, webs pull each joint to its place in the plane, on lost parts too. She glues each stick where it stands, once it fits. Nothing comes off first, and no part that shows leaves the step.
+- **The first try failed, and why** [the lab]: the pull alone, from the float's own grip up to 8 times gravity, left a crushed nose 65 to 72 mm off its place. With 50 times gravity it broke 90 more glued ends. A cracked stick is a hinge that still holds its length, so the crushed frame is locked in its shape. The answer: a damaged stick that does not fit holds nothing while the webs pull. The crushed zone falls into its sound parts, each comes home whole, and the nose was home within 0.1 mm in 2 s.
+- **A fault that this found**: a joint with no glued end has no inertia and no glue that gives it a turn, so it spun on for good, and in a piece of its own its turn jumped at random (the fit of one point). No stick at it could ever fit. The webs set it as the plane stands.
+- **In the air** she never cuts a bent part off any more. It waits for the ground, and a bent plane gets no next engine.
+- **A severed stick** takes her glue alone now. Its wood is whole. Up to build 217 it cost a new stick.
+
+**Checks here**: 189 of 189 unit tests, 410 s. The growth's check on the software GPU against the CPU step, with the new slots: 0.13 um, the marks and the pieces the same, the loose joints' turns within 1e-7. The lab's crashes on the CPU step: spec 9.6 has them. A new live check for the phone: a cut takes the ends of the right wing and the tailplane off on the road, and the webs bring them back. Seen here on the software GPU's pictures (`tools/page_webs.js`).
+
+**Calls that later calls replaced**: a bent stick comes off first (build 189, Tony's A of 2026-12-17, 16:39) holds in the air for small parts alone now. "Disappear the debris" where a repair needs its place (2026-12-13; build 207, after 5 s in view) holds off the screen alone.

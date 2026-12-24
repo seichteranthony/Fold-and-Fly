@@ -6,7 +6,9 @@ module.exports = function (root, extra) {
     'proc/rng.js', 'proc/clock.js', 'proc/inputs.js', 'proc/ring.js', 'proc/slowmo.js', 'proc/motor.js', 'proc/keeper.js', 'proc/leave.js', 'proc/stands.js', 'proc/lvjob.js', 'test/cpu_step.js', 'test/cpu_air.js'].concat(extra || []);
   for (const f of list) { try { require(path.join(root, f)); } catch (e) { console.log('skip ' + f + ': ' + String(e.message).slice(0, 120)); } }
   const F = globalThis.FBF;
-  F.lab = { sizes: sizes }; return F;
+  F.lab = { sizes: sizes, stateOf: stateOf, setState: setState }; return F;
+  function stateOf(O) { const plain = (o, deep) => { const r = {}; for (const k in o) { const v = o[k]; if (k === 'St' || k === 'Lv' || k === 'Lv0' || k === 'W' || k === 'home' || k === 'ct') continue; if (v === null || typeof v !== 'object' || ArrayBuffer.isView(v)) { if (typeof v !== 'function') r[k] = v; } else if (deep && !Array.isArray(v)) r[k] = plain(v, false); else if (Array.isArray(v) && v.every((e) => typeof e === 'number')) r[k] = v; } return r; }; return plain(O, true); } // build 218: the CPU step's state (its arrays and numbers), and back into a step of the same plane
+  function setState(O, r) { for (const k in r) { const v = r[k]; if (v !== null && typeof v === 'object' && !ArrayBuffer.isView(v) && !Array.isArray(v)) { for (const q in v) { if (ArrayBuffer.isView(v[q]) && O[k][q]) O[k][q].set(v[q]); else O[k][q] = v[q]; } } else if (ArrayBuffer.isView(v) && O[k]) O[k].set(v); else O[k] = v; } }
   function sizes(St, text) { // build 205: the sizes of a growing plane, for the ground tools (tools/sit_test.js, tools/dive_test.js): each with its name, its form and its built joints. text: 'all', or a list. For the plane of
     // forms an entry is a form ('2': whole) or a form and a ring ('1:8': that form up to ring 8). 'all': every ring on the way to each form, from where the straight wing stands under the old tip (and, for the
     // second engine, from the ring of its wheel: until then the plane keeps its two side wheels, which an image of the new form does not have). For another plane an entry is a ring
