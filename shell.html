@@ -66,6 +66,7 @@ button:disabled { opacity: 0.55; }
 #stock i { display: block; width: 24px; height: 24px; background: center / contain no-repeat; }
 #stock small { font: 600 11px/1 Georgia, 'Times New Roman', serif; }
 #stockE { padding: 3px 8px; border-radius: 9px; background: rgba(247, 244, 236, 0.86); font: 600 11px/13px Georgia, 'Times New Roman', serif; }
+#stockE { white-space: pre-line; }
 #stockE:empty { display: none; }
 @keyframes pkpop { from { transform: scale(1); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
 #levers { display: flex; align-items: flex-end; gap: 8px; margin: 0 0 6px; pointer-events: none; } /* build 216 (Tony, 2026-12-24, 00:37: "The throttles cram in that space above the buttons."): right over the bottom row */
@@ -83,6 +84,14 @@ button:disabled { opacity: 0.55; }
 #engs[hidden] { display: none; }
 #engs .prop { display: block; fill: none; stroke: currentColor; stroke-linecap: round; }
 #engs[aria-pressed=false] .prop { opacity: 0.4; }
+#rank { margin-left: auto; display: flex; align-items: center; gap: 5px; } /* build 219 (Tony, 2026-12-23, 21:30: "The player chooses to promote the plane or demote the plane."): the engines that the player wants, between a button down and a button up, at the bottom right */
+#rank[hidden] { display: none; }
+#rank button { display: flex; align-items: center; justify-content: center; min-width: 52px; padding: 5px 9px; }
+#rank svg { display: block; fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; }
+#rank span { min-width: 46px; padding: 3px 8px; border-radius: 9px; background: rgba(247, 244, 236, 0.86); color: #3b2a1a; text-align: center; font: 700 20px/20px Georgia, 'Times New Roman', serif; }
+#rank small { display: block; font: 600 11px/13px Georgia, 'Times New Roman', serif; }
+#promote.ready svg { animation: lift 1.3s ease-in-out infinite; } /* the parts for the next engine are on board */
+@keyframes lift { 0%, 100% { transform: translateY(2px); } 50% { transform: translateY(-3px); } }
 #levers[hidden] { display: none; }
 #lever { position: relative; width: 64px; height: 164px; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; color: #1d1b18; }
 #lever i { position: absolute; display: block; pointer-events: none; }
@@ -152,7 +161,7 @@ button:disabled { opacity: 0.55; }
   <div id="bottom">
     <div id="status"></div>
     <div id="levers" hidden><div id="lever" role="slider" aria-label="Throttle"><i class="way"></i><i class="hole"></i><i class="has" id="leverHas"></i><i id="leverStick" class="stick"></i><svg id="leverHead" class="head" viewBox="-16 -16 32 32" aria-hidden="true"></svg><span id="leverNum" class="num"></span></div><div id="minis" hidden></div></div>
-    <div class="row"><button id="engs" hidden aria-pressed="true" aria-label="The engines' throttles"><svg class="prop" viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true"><circle r="10" stroke-width="1.3"/><path d="M0 -9.4 C6.6 -6.6 5.4 -2 0 0 C-5.4 2 -6.6 6.6 0 9.4" stroke-width="2.6"/><circle r="1.5" fill="currentColor" stroke="none"/></svg></button><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button></div>
+    <div class="row"><button id="engs" hidden aria-pressed="true" aria-label="The engines' throttles"><svg class="prop" viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true"><circle r="10" stroke-width="1.3"/><path d="M0 -9.4 C6.6 -6.6 5.4 -2 0 0 C-5.4 2 -6.6 6.6 0 9.4" stroke-width="2.6"/><circle r="1.5" fill="currentColor" stroke="none"/></svg></button><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button><div id="rank" hidden role="group" aria-label="The plane's rank"><button id="demote" aria-label="Demote"><svg viewBox="-12 -12 24 24" width="26" height="26" aria-hidden="true"><path d="M-8 -4 L0 4 L8 -4"/></svg></button><span><b id="rankN"></b><small id="rankE"></small></span><button id="promote" aria-label="Promote"><svg viewBox="-12 -12 24 24" width="26" height="26" aria-hidden="true"><path d="M-8 4 L0 -4 L8 4"/></svg></button></div></div>
     <pre id="report" hidden></pre>
   </div>
 </div>

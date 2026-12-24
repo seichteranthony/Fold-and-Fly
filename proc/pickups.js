@@ -32,9 +32,9 @@ FBF.pickups = (function () {
   }
   function size(V, c) { const k = kind(V, c), by = PICK.by[k], n = Math.round(PICK.most[k] / by); return by * (1 + Math.min(n - 1, Math.floor(n * FBF.valley.hash2(c, 41, V.seed)))); } // how many it holds: 1 to 10 bands, 5 to 50 sticks, 5 to 75 squares, each count as likely
   function cellOf(s) { return Math.floor((s - FBF.valley.SITE.s - PICK.from) / PICK.cell); } // the cell at station s (m of the valley's own)
-  function make() { return { base: 0, bits: new Uint32Array(PICK.win / 32), n: 0, bands: 0, eng: 1, sticks: 0, paper: 0, form: 0, blades: 0 }; } // a flight's takes (the window's first cell, its bits, the count), its pool (the bands and the engines), and (build 204) its inventory: the sticks and the squares that are not on the plane, and (build 205) the form that the spider works toward (proc/spider.js)
+  function make() { return { base: 0, bits: new Uint32Array(PICK.win / 32), n: 0, bands: 0, eng: 1, sticks: 0, paper: 0, form: 0, blades: 0, rank: 1 }; } // a flight's takes (the window's first cell, its bits, the count), its pool (the bands and the engines), and (build 204) its inventory: the sticks and the squares that are not on the plane, and (build 205) the form that the spider works toward (proc/spider.js). rank (build 219): the engines that the player wants
   function clear(P) { P.base = 0; P.bits.fill(0); P.n = 0; } // a new cruise: every pickup in its place. The pool's bands stay (Tony, 2026-12-15: "Rubber bands are generally not lost"), and so does the inventory (build 204)
-  function reset(P) { clear(P); P.bands = 0; P.eng = 1; P.sticks = 0; P.paper = 0; P.form = 0; P.blades = 0; } // a fresh state: no bands yet (a cruise's start gives the start plane's), and no parts
+  function reset(P) { clear(P); P.bands = 0; P.eng = 1; P.sticks = 0; P.paper = 0; P.form = 0; P.blades = 0; P.rank = 1; } // a fresh state: no bands yet (a cruise's start gives the start plane's), and no parts
   function hand(P) { P.sticks = Math.max(P.sticks, PICK.hand[0]); P.paper = Math.max(P.paper, PICK.hand[1]); } // build 204: a cruise's start: a handful of sticks and paper at least
   function taken(P, c) { if (c < P.base) return true; const k = c - P.base; return k < PICK.win && (P.bits[k >> 5] & (1 << (k & 31))) !== 0; }
   function take(P, c) { // the flight takes the pickup in cell c: true when it was there to take
@@ -45,8 +45,8 @@ FBF.pickups = (function () {
     const k = c - P.base; if (P.bits[k >> 5] & (1 << (k & 31))) return false;
     P.bits[k >> 5] |= 1 << (k & 31); P.n++; return true;
   }
-  function save(P, u, o) { const m = P.bits.length; u[o] = P.base; for (let i = 0; i < m; i++) u[o + 1 + i] = P.bits[i]; u[o + 1 + m] = P.n; u[o + 2 + m] = P.bands; u[o + 3 + m] = P.eng; u[o + 4 + m] = P.sticks; u[o + 5 + m] = P.paper; u[o + 6 + m] = P.form; u[o + 7 + m] = P.blades; } // into a snapshot's header, PICK.words from word o
-  function load(P, u, o) { const m = P.bits.length; P.base = u[o]; for (let i = 0; i < m; i++) P.bits[i] = u[o + 1 + i]; P.n = u[o + 1 + m]; P.bands = u[o + 2 + m]; P.eng = u[o + 3 + m]; P.sticks = u[o + 4 + m]; P.paper = u[o + 5 + m]; P.form = u[o + 6 + m]; P.blades = u[o + 7 + m]; }
+  function save(P, u, o) { const m = P.bits.length; u[o] = P.base; for (let i = 0; i < m; i++) u[o + 1 + i] = P.bits[i]; u[o + 1 + m] = P.n; u[o + 2 + m] = P.bands; u[o + 3 + m] = P.eng; u[o + 4 + m] = P.sticks; u[o + 5 + m] = P.paper; u[o + 6 + m] = P.form + 256 * P.rank; u[o + 7 + m] = P.blades; } // into a snapshot's header, PICK.words from word o
+  function load(P, u, o) { const m = P.bits.length; P.base = u[o]; for (let i = 0; i < m; i++) P.bits[i] = u[o + 1 + i]; P.n = u[o + 1 + m]; P.bands = u[o + 2 + m]; P.eng = u[o + 3 + m]; P.sticks = u[o + 4 + m]; P.paper = u[o + 5 + m]; P.form = u[o + 6 + m] & 255; P.rank = (u[o + 6 + m] >> 8) || FBF.grow.engines(P.form); P.blades = u[o + 7 + m]; } // (build 219: the rank shares the form's word. A flight that build 218 saved has none there: the engines of its form)
   function spend(P, c) { // build 204: a step's part, from the step's controls (proc/inputs.js): the part that the spider builds takes a stick or a square out of the inventory (c[35]: 1 a stick, 2 a square, 0 free), and a whole part that she takes off the plane goes back in (c[36])
     if (c[15] > 0) { if (c[35] === 1) P.sticks = Math.max(0, P.sticks - 1); else if (c[35] === 2) P.paper = Math.max(0, P.paper - 1); }
     if (c[16] > 0) { if (c[36] === 1) P.sticks++; else if (c[36] === 2) P.paper++; }

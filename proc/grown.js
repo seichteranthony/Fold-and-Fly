@@ -78,7 +78,7 @@ FBF.grown = (function () {
     let sev = 0, M = 0, cx = 0, cy = 0, cz = 0, nb = 0;
     const fb = bitOf(St, form), bt = Uint8Array.from(built, (v, i) => (v && (St.fmJ[i] & fb) ? 1 : 0)), out = (q) => (St.fmP[q] & fb) === 0; // build 205: bt the joints there, and out: a part of the other forms
     for (let i = 0; i < n; i++) { par[i] = i; gone[i] = bt[i] ? 0 : 1; }
-    for (let k = 0; k < nS; k++) { const a = bt[lnk[k * 4]], b = bt[lnk[k * 4 + 1]]; mrk[k] = a && b ? (out(k) ? GONE : 0) : !a && !b ? GONE : SEV | GONE; if (mrk[k] & SEV) sev++; else if (mrk[k] === 0 || (!a && !b)) join(lnk[k * 4], lnk[k * 4 + 1]); } // (a stick of the other forms between two joints that stay: not built, and no link)
+    for (let k = 0; k < nS; k++) { const a = bt[lnk[k * 4]], b = bt[lnk[k * 4 + 1]]; mrk[k] = a && b ? (out(k) ? SEV | GONE : 0) : !a && !b ? GONE : SEV | GONE; if (mrk[k] & SEV) sev++; else if (mrk[k] === 0 || (!a && !b)) join(lnk[k * 4], lnk[k * 4 + 1]); } // (a stick of the other forms between two joints that stay: not built, and no link. Build 219: with the mark SEV too, as a take leaves it. Without it the step held two sticks of the half cabins in a plane with the whole cabin, unseen, and one of them cracked the nose when its other joint left)
     for (let s = 0; s < nQ; s++) { let on = !out(nS + s); for (let e = 0; e < 4; e++) if (!bt[St.sq[s * 8 + e]]) on = false; mrk[nS + s] = on ? 0 : Q_NONE; }
     for (let t = 0; t < St.nT; t++) if (FBF.energy.share(St, mrk, nS + t) > 0) join(lnk[(nS + t) * 4], lnk[(nS + t) * 4 + 1]); // a paper tie that holds a share of its square's field is a live link too
     const jm = FBF.frame.masses(St, mrk, St.jointMass.slice());

@@ -32,7 +32,7 @@ async function main() {
     fs.writeFileSync(path.join(dir, 'play_' + String(r.k).padStart(4, '0') + '.png'), png(r.w, r.h, Buffer.from(r.png, 'base64'))); delete r.png;
     try { await P.locator('#top').screenshot({ path: path.join(dir, 'top_' + String(r.k).padStart(4, '0') + '.png') }); } catch (e) { console.log('no picture of the top buttons: ' + String(e.message).slice(0, 80)); } // build 163: the top buttons as the page draws them (the speed build's gear)
     console.log('step ' + r.k + ' after ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s: ' + JSON.stringify(r));
-    if (i === healAt) console.log('super build: ' + await P.evaluate(() => { const G = window.__fbf.G, pk = G.Wn.pk; pk.sticks = 5000; pk.paper = 5000; pk.bands = Math.max(pk.bands, 5000); G.Sp.charge = 1; return FBF.spider.superBuild(G.Sp, G.C.k) + ' at step ' + G.C.k + ', to step ' + G.Sp.until; }));
+    if (i === healAt) console.log('super build: ' + await P.evaluate(() => { const G = window.__fbf.G, pk = G.Wn.pk; pk.sticks = 5000; pk.paper = 5000; pk.bands = Math.max(pk.bands, 5000); FBF.inputs.push(G.I, 18, 5, 0, 0, performance.now()); G.Sp.charge = 1; return FBF.spider.superBuild(G.Sp, G.C.k) + ' at step ' + G.C.k + ', to step ' + G.Sp.until; }));
     if (cutAt === cutAt && i === healAt + 1) console.log('cut: ' + await P.evaluate((a) => { const G = window.__fbf.G; if (a[1]) G.Sp.hold = 1e9; FBF.inputs.push(G.I, 5, a[0], 0, 0, performance.now()); return 'at ' + a[0] + ' m, after step ' + G.C.k + (a[1] ? ', and the spider builds nothing from here' : ''); }, [cutAt, holdSp]));
   }
   console.log('page errors: ' + (B.errors.length ? B.errors.join(' | ') : 'none'));

@@ -12,6 +12,8 @@
 // not gone). The draw's kernels (visJ, visP) answer for that piece in 4 words more: its label plus 1 when it is a part that did not show for the grace, the newest step at which one of its
 // joints showed, its joints, and the label plus 1 that the frame looked at. Such a part leaves as a loose square does: one input of kind 6, with the same gap, squares and parts together.
 // Of a part and a square in one answer, the part leaves first: it costs the step more.
+// Build 219: no part leaves while the plane rests on the ground or the spider's webs pull: she is about to fetch every part that is still in the step, or she does it (build 218). On the phone's narrow screen the camera flew round the plane, the cut end of the tailplane was out of the view for
+// a second, and it left from her webs a hand's width from its place. A part that the plane flies or slides away from leaves as before.
 // Builds 154 and 155, the join (Tony, 2026-12-13: what is missing is repaired in place, one part at a time): an input of kind 7 names one part, and in its step that part is built
 // (particle/frame.wgsl's grwA, grwS, grwB). Build 156: the spider sends the joins (proc/spider.js), each at the step where her work on the part ends, and the leaves keep their gap among themselves.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
@@ -35,14 +37,14 @@ FBF.leave = (function () {
     if (V.cur >= V.nl) V.cur = 0;
     return V.list[V.cur++] + 1;
   }
-  function answer(V, dv, o, I, n, fn, k) { // a drawn frame's answer at dv's byte o. n: the joints. k: the newest step that the CPU recorded, so a leave sent now joins the log at step k + 1. It sends at most one leave, and none while the log takes no live input (a replay)
+  function answer(V, dv, o, I, n, fn, k, keep) { // a drawn frame's answer at dv's byte o. keep (build 219): true while no part leaves (the plane rests on the ground, or the spider's webs pull). n: the joints. k: the newest step that the CPU recorded, so a leave sent now joins the log at step k + 1. It sends at most one leave, and none while the log takes no live input (a replay)
     const c = dv.getUint32(o, true); V.loose = dv.getUint32(o + 4, true); V.off = dv.getUint32(o + 8, true); V.stamp = dv.getUint32(o + 12, true); V.cand = c - 1;
-    const p = dv.getUint32(o + 16, true); V.seen = dv.getUint32(o + 20, true); V.joints = dv.getUint32(o + 24, true); V.asked = dv.getUint32(o + 28, true) - 1; V.part = p - 1; // build 153: the piece that the frame looked at
+    const p = dv.getUint32(o + 16, true); V.seen = dv.getUint32(o + 20, true); V.joints = dv.getUint32(o + 24, true); V.asked = dv.getUint32(o + 28, true) - 1; V.part = p - 1; const part = keep ? 0 : p; // build 153: the piece that the frame looked at
     const at = k + 1, last = V.at > I.c[14] ? V.at : I.c[14]; // the newest leave: the one that this sender sent (it may still wait for its step), or the log's own
-    if ((c === 0 && p === 0) || !I.live || at - last < FBF.LEAVE.gap) return;
+    if ((c === 0 && part === 0) || !I.live || at - last < FBF.LEAVE.gap) return;
     V.at = at;
     V.sent++;
-    if (p !== 0) { V.parts++; FBF.inputs.pushFrom(I, 6, p - 1, V.zero, 0, 0, fn); } // a part: its number is its label
+    if (part !== 0) { V.parts++; FBF.inputs.pushFrom(I, 6, part - 1, V.zero, 0, 0, fn); } // a part: its number is its label
     else FBF.inputs.pushFrom(I, 6, n + c - 1, V.zero, 0, 0, fn); // a paper square s: joints + s
   }
   return { make: make, reset: reset, turn: turn, answer: answer };

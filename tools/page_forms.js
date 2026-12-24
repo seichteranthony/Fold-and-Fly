@@ -31,7 +31,7 @@ async function main() {
   console.log('the page started in ' + secs());
   await P.evaluate(() => { const G = window.__fbf.G; G.Wn.grow.glide = Object.assign({}, G.Wn.grow.glideSky, { valley: true }); G.C.paused = false; FBF.inputs.push(G.I, 2, 0, 0, 0, performance.now()); }); // the touch that starts a cruise, in the sky (valley: the page counts the engines that pull in a cruise of the valley alone: proc/main.js's pickOn)
   await until(() => window.__fbf.G.C.k >= 20);
-  await P.evaluate((LAST) => { const G = window.__fbf.G, pk = G.Wn.pk; pk.sticks = 5000; pk.paper = 5000; pk.bands = 40; const c = G.Sp.carry; for (let e = 0; e < c.length; e++) c[e] = 2 * e <= LAST ? 0 : 1e9; G.Sp.charge = 1; FBF.spider.superBuild(G.Sp, G.C.k); G.Sp.until = 1e9; }, LAST);
+  await P.evaluate((LAST) => { const G = window.__fbf.G, pk = G.Wn.pk; pk.sticks = 5000; pk.paper = 5000; pk.bands = 40; FBF.inputs.push(G.I, 18, (LAST >> 1) + 1, 0, 0, performance.now()); G.Sp.charge = 1; FBF.spider.superBuild(G.Sp, G.C.k); G.Sp.until = 1e9; }, LAST);
   for (let f = 1; f <= LAST; f++) { await until((f) => window.__fbf.G.Sp.form >= f, f); await look('form ' + f + ' begins'); }
   await until(settled, LAST); const a = await look('form ' + LAST + ' stands', 'forms_1', LAST);
   await P.evaluate(() => { const G = window.__fbf.G; G.Sp.until = -1; FBF.inputs.push(G.I, 4, 0, 0, 0, performance.now()); }); // Home
