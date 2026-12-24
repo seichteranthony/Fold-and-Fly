@@ -266,18 +266,19 @@ FBF.main = (function () {
     if (!Tr.want && Tr.job === null) return;
     if (!G.I.live || G.testing || !flying()) { Tr.want = false; Tr.job = null; return; }
     if (G.C.paused) return;
-    const d = F.trim.work(Tr, G.Sx, pull, TRIM_MS);
+    const d = F.trim.work(Tr, G.Sx, pull, TRIM_MS); if (Tr.n !== G.trimN) { G.trimN = Tr.n; if (G.Sp && mo) G.Sp.weak = F.keeper.uses(G.K, mo, Tr.last) > 1; } // (build 222: the spider's verdict on a lean plane: does it still fly level)
     if (d !== null) for (let i = 0; i < 8; i++) F.inputs.insert(G.I, G.C.k + 1, 9, i, d[i], 0); // (the eighth, build 216: the thrust that holds the plane level)  (the fifth, build 166: the bank that the lean holds; the sixth, build 167: the props' differential; the seventh, build 205: the split between the wing's halves)
   }
   const CRSAY = ['', 'The spider builds a crane by the plane.', 'The spider winches the plane over with the crane.', '', 'The spider packs the crane: ' + F.PHYS.crane.sticks + ' sticks more, if the plane waits for her.', '', 'The spider walks the plane\'s nose round with the crane, down the valley.']; // build 214: her line while she has a crane
-  const HELP = ['', 'The plane lies too far over to take off. Pull the throttle back to its center, and the spider brings her crane.'], WS = new Float64Array(6);
+  const HELP = ['', 'The plane lies too far over to take off. Pull the throttle back to its center, and the spider brings her crane.', 'The engines are off. Tap the throttle, and they turn again.'], WS = new Float64Array(6);
   function craneWaits() { // build 214: 1 while a plane that the crane should bring over rests with its throttle past its center, so she waits, else 0
     if (!(F.keeper.top(G.K) > F.PHYS.float.lever) || !F.keeper.resting(G.K, G.Wn) || G.ring.newest < 0) return 0;
     return F.float.pose(G.ring.f, F.ring.at(G.ring, G.ring.newest), G.Sx.c, WS) < Math.cos(F.PHYS.float.tilt * F.D2R) ? 1 : 0;
   }
+  function offWaits() { const K = G.K; return K[29] === 1 && K[F.keeper.EM] > 0 && G.Sp.now === 0 && !(G.Sp.unfit > 0) && F.keeper.resting(K, G.Wn) ? 2 : 0; } // build 222: 2 while a plane whose engines work rests with all of them off, and the spider has nothing to do
   function spiderLine() { // build 156: the spider's line in a cruise, made again only when one of its numbers changes
     const S = G.Sp; if (!S || !flying() || !G.grow) { G.spKey = -1; return ''; }
-    const cr = G.Cr ? (G.Cr.st === 2 && G.Cr.ph === 3 ? 6 : G.Cr.st) : 0, side = cr === 0 || cr === 5 ? craneWaits() : 0, key = S.built * 4096 + S.left + (S.sticks * 32 + S.paper) * 1e9 + (S.now + (G.C.k < S.until ? 4 : 0) + (S.back ? 8 : 0)) * 1e13 + side * 1e15 + cr * 1e16;
+    const cr = G.Cr ? (G.Cr.st === 2 && G.Cr.ph === 3 ? 6 : G.Cr.st) : 0, side = cr === 0 || cr === 5 ? craneWaits() || offWaits() : 0, key = S.built * 4096 + S.left + (S.sticks * 32 + S.paper) * 1e9 + (S.now + (G.C.k < S.until ? 4 : 0) + (S.back ? 8 : 0)) * 1e13 + side * 1e15 + cr * 1e16;
     if (key !== G.spKey || S.unfit !== G.spUnfit) { G.spKey = key; G.spUnfit = S.unfit; G.spSaid = ' ' + (HELP[side] || CRSAY[cr] || F.spider.say(S, G.C.k)); }
     return G.spSaid;
   }
@@ -323,10 +324,10 @@ FBF.main = (function () {
   }
   const WQ = new Float64Array(3);
 
-  const PKR = { pend: [], eng: -1, ver: -1, free: false, mag: new Map(), n: 0, x: new Float64Array(64), y: new Float64Array(64), c: new Int32Array(64), cells: new Int32Array(2), pt: new Float64Array(3), tap: 44 }; // build 203: the band
-  // pickups on the page (build 204: of bands, sticks and paper): the takes sent and not yet taken, the engines (their places as bits) that the steps know or will know (-1: none sent in this flight) and the structure's version that gave it, the
+  const PKR = { pend: [], eng: -1, had: 0, offAt: 0, ver: -1, free: false, mag: new Map(), n: 0, x: new Float64Array(64), y: new Float64Array(64), c: new Int32Array(64), cells: new Int32Array(2), pt: new Float64Array(3), tap: 44 }; // build 203: the band
+  // pickups on the page (build 204: of bands, sticks and paper): the takes sent and not yet taken, the engines (their places as bits) that the steps know or will know (-1: none sent in this flight), had the engines' places on the plane at the last look and the structure's version that gave it, the
   // magnet's chases, the markers shown (their places on the screen and their cells), and a tap's reach (px: build 94's)
-  function pickForget() { PKR.pend.length = 0; PKR.eng = -1; PKR.mag.clear(); } // no cruise, or a flight that went back to a snapshot
+  function pickForget() { PKR.pend.length = 0; PKR.eng = -1; PKR.had = 0; PKR.offAt = 0; PKR.mag.clear(); } // no cruise, or a flight that went back to a snapshot
   function pickOn() { const Wn = G.Wn, gl = Wn && Wn.grow ? Wn.grow.glide : null; return !!(Wn && Wn.pk && gl && gl.valley && flying() && G.ring && G.ring.newest >= 0); } // a cruise in the valley
   function pickSend(c, m) { // a take of the pickup in cell c: once, as an input (kind 13) at the next step to record, and its marker pops at once (m: the magnet's chase that arrived)
     if (PKR.pend.indexOf(c) >= 0) return; PKR.pend.push(c); F.inputs.push(G.I, 13, c, 0, 0, performance.now());
@@ -340,6 +341,7 @@ FBF.main = (function () {
     const pk = G.Wn.pk; for (let i = PKR.pend.length - 1; i >= 0; i--) if (F.pickups.taken(pk, PKR.pend[i])) PKR.pend.splice(i, 1); // the takes that the steps took
     const free = !F.opts.O.limits && !G.testing;
     if (PKR.eng < 0 || PKR.ver !== G.Sx.ver || PKR.free !== free) { PKR.ver = G.Sx.ver; PKR.free = free; const m = F.grown.mask(G.St, G.Sx.on, G.Sx.mrk), n = F.keeper.bits(m), en = G.Gr.fly.endless, least = free && n > 0 && en.length ? en[Math.min(n, en.length) - 1] : 0; if (m !== PKR.eng || least > pk.bands) { if (PKR.eng >= 0 || m !== G.K[F.keeper.EM] || least > pk.bands) F.inputs.push(G.I, 14, m, least, 0, performance.now()); PKR.eng = m; } } // (build 215: the engines by their places) // build 206: with the part limits off, the pool holds the bands of endless flight at the least
+    { const n = F.grown.fitted(G.St, G.Sx.on), had = PKR.had; PKR.had = n; if (F.keeper.spent(G.K, G.Wn, had, n) && ((had > 0 && n === 0) || G.C.k >= PKR.offAt)) { PKR.offAt = G.C.k + 60; F.inputs.push(G.I, 10, 0, 0, 0, performance.now()); F.inputs.push(G.I, 10, 1, 1, 0, performance.now()); } } // build 222: with no engine left all throttles go off, as inputs of the player's own kind (the big throttle to its bottom, and its switch). offAt: once a second at the most, until the steps have them
     const Tt = G.T; if (!Tt) return; F.touch.seen(Tt, G.ring, G.fn); const o = Tt.o; if (o < 0) return;
     const f = G.ring.f, bx = f[o + 1] + Tt.age * f[o + 4], by = f[o + 2] + Tt.age * f[o + 5], bz = f[o + 3] + Tt.age * f[o + 6], V = G.Wn.Wd.valley, R = F.pickups.PICK.mag, pt = PKR.pt, dt = G.C.paused ? 0 : G.fn[F.FN.dt] * G.fn[F.FN.scale]; // dt: the frame's game time (its real time by the clock's scale: the slow motion and the game's speed)
     F.pickups.cells(V, bx, by, R, PKR.cells);

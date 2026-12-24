@@ -2596,6 +2596,8 @@ fn rodFree(h: u32) -> bool { // from the end h along the rod: does it end where 
   let u = ((S.wq.xyz - xr.h) - xr.l) - (adn[3].xyz + r); let l = max(length(u), 1e-6); let vl = -dot(adn[4].xyz + cross(adn[5].xyz, r), u) / l; // vl: how fast the string gets longer
   let t = clamp(S.wq.w + S.wc.w * vl, 0.0, S.wk.x); let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + (t * q * q * S.wm.w / l) * u, y.w);
 }
+const BAREDRAG = 4.0; // PHYS.build.stick.cd over cdEdge (test/unit.js holds them together)
+fn gonePaper(s: u32) -> bool { return s == 1023u || (mrk[D.s.y + s] & 15u) == 15u; } // is there no paper on square s (1023: no square)
 @compute @workgroup_size(64) fn airJ(@builtin(global_invocation_id) gi: vec3<u32>) { // each joint's force from the air and its damping block, into yb: its panels' forces at the point where the air applies each
   // (between the control point, stalled, and the bound vortex's middle, attached), its sticks' cross-flow drag (half a stick each), and its covering squares' friction (a quarter each)
   let j = gi.x;
@@ -2613,7 +2615,8 @@ fn rodFree(h: u32) -> bool { // from the end h along the rod: does it end where 
     let en = ast[e]; e++; let k = bitcast<u32>(en.x); let o = bitcast<u32>(en.y);
     if ((mrk[k] & (B_SNAP | B_SEV)) != 0u) { continue; } // a snapped or severed stick has none
     let d = normalize(dif(xP(o), xj)); let u = wind - 0.5 * (vj + vel[o].xyz); let p = u - dot(u, d) * d;
-    f += (en.z * length(p)) * p;
+    let q = bitcast<u32>(en.w); let bare4 = (q & 0x40000000u) != 0u && gonePaper(q & 1023u) && gonePaper((q >> 10u) & 1023u) && gonePaper((q >> 20u) & 1023u); // build 222 (proc/air.js's exposed): a stick along paper edges is bare once none of its squares has paper, with four times the drag
+    f += (select(1.0, BAREDRAG, bare4) * en.z * length(p)) * p;
   }
   for (var i = 0u; i < tb.w; i++) {
     let t = bitcast<u32>(ast[e].x); e++; let cj = bitcast<vec4<u32>>(ast[D.b.y + 2u * t]); let cp = ast[D.b.y + 2u * t + 1u];

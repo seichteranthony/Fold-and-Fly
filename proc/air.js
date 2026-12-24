@@ -22,13 +22,25 @@ FBF.air = (function () {
   }
   const FS = (N) => 2 * N + 2; // where the panels' stall onsets start in agr (a panel a word, as f32 bits): after the groups, the act's plane, the count of the other groups and their labels
   function onsets(L, P, F) { const v = onset(L, P); for (const k of P) if (Math.abs(L.model.surfaces[L.model.panels[k].surf].n[2]) >= 0.7) F[k] = v; } // a body's flat panels take its onset, into F (a number a panel). An upright panel keeps its own surface's, the design's
+  // Build 222 (Tony, 2026-12-24, 09:57, on a lean plane: "likely higher drag"): a stick along a paper edge takes the faired drag (PHYS.build.stick.cdEdge) while a square on it still has paper, and the bare one (cd, four times as much) once none has. Up to build 221 it kept the
+  // design's, so a plane that lost its coverings flew with less drag. pack: for each stick up to three of its squares, 10 bits each (1023: none), and bit 30 when its drag follows them. It goes with the stick into the joints' lists (particle/frame.wgsl's airJ)
+  const BARE = PHYS.build.stick.cd / PHYS.build.stick.cdEdge, LIVE = 0x40000000;
+  function pack(St, m) {
+    const n = new Uint8Array(St.nS), w = new Uint32Array(St.nS).fill(0x3FFFFFFF); if (St.nQ > 1023) return w;
+    for (let s = 0; s < St.nQ; s++) for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k === FBF.frame.NONE || n[k] > 2 || !(m.sticks[St.from[k]].cd < PHYS.build.stick.cd)) continue; w[k] = ((w[k] & ~(1023 << (10 * n[k]))) | (s << (10 * n[k])) | LIVE) >>> 0; n[k]++; }
+    if (St.forms > 1) for (let k = 0; k < St.nS; k++) for (let f = 0; f < St.forms && (w[k] & LIVE); f++) { if (!((St.fmP[k] >> f) & 1)) continue; let has = false; for (let i = 0; i < n[k]; i++) if ((St.fmP[St.nS + ((w[k] >>> (10 * i)) & 1023)] >> f) & 1) has = true; if (!has) w[k] = 0x3FFFFFFF; } // a stick that has no paper by the design in one of its forms keeps the design's drag (18 of 1550: a whole plane has no bare stick)
+    return w;
+  }
+  function exposed(St, w, mrk) { // a stick's drag now over the design's: BARE when none of its squares has paper by the marks mrk, else 1. w: its word of pack
+    if (!(w & LIVE)) return 1; for (let i = 0; i < 3; i++) { const s = (w >>> (10 * i)) & 1023; if (s < 1023 && (mrk[St.nS + s] & 15) !== 15) return 1; } return BARE;
+  }
   function make(B, St) { // B: the build (proc/grow.js); St: its live structure (proc/frame.js)
     const L = FBF.lattice.make(B, St), m = L.model, N = L.N, P = m.panels, n = St.n, rho = PHYS.air.rho;
     const inv = new Float64Array(N * N), e = new Float64Array(N), col = new Float64Array(N), self = new Float64Array(N);
     for (let k = 0; k < N; k++) { e.fill(0); e[k] = 1; FBF.lattice.luSolve(m.lu, e, col); for (let i = 0; i < N; i++) inv[i * N + k] = col[i]; self[k] = col[k]; } // the solved form, a column a solve; self: its diagonal, a panel's circulation for a unit of its own normal wash
     const mx = new Float32Array(Math.max(4, N * N * 4)), inv32 = new Float32Array(Math.max(4, N * N)); // inv32: the design's solved form alone, for the way home (build 136: lost paper changes mx's)
     for (let i = 0; i < N * N; i++) { mx[i * 4] = m.Wx[i]; mx[i * 4 + 1] = m.Wy[i]; mx[i * 4 + 2] = m.Wz[i]; mx[i * 4 + 3] = inv[i]; inv32[i] = inv[i]; }
-    const lists = []; for (let j = 0; j < n; j++) lists.push({ p: [], s: [], c: [] });
+    const onS = pack(St, m), lists = []; for (let j = 0; j < n; j++) lists.push({ p: [], s: [], c: [] });
     for (let k = 0; k < N; k++) for (let c = 0; c < 4; c++) lists[L.host[k * 4 + c]].p.push([k, c]);
     for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], st = m.sticks[St.from[k]], f = 0.25 * rho * st.cd * st.w * st.L; lists[i].s.push([k, j, f]); lists[j].s.push([k, i, f]); } // a stick's cross-flow drag, half to each end
     const covers = [];
@@ -56,13 +68,13 @@ FBF.air = (function () {
     for (let j = 0; j < n; j++) {
       const l = lists[j], o = (off.J + j) * 4; u[o] = en; u[o + 1] = l.p.length; u[o + 2] = l.s.length; u[o + 3] = l.c.length;
       for (const q of l.p) { u[en * 4] = q[0]; u[en * 4 + 1] = q[1]; en++; }
-      for (const q of l.s) { u[en * 4] = q[0]; u[en * 4 + 1] = q[1]; f[en * 4 + 2] = q[2]; en++; }
+      for (const q of l.s) { u[en * 4] = q[0]; u[en * 4 + 1] = q[1]; f[en * 4 + 2] = q[2]; u[en * 4 + 3] = onS[q[0]]; en++; }
       for (const q of l.c) { u[en * 4] = q; en++; }
     }
     covers.forEach((c, t) => { const o = (off.C + 2 * t) * 4; for (let i = 0; i < 4; i++) u[o + i] = c.j[i]; f[o + 4] = c.area; f[o + 5] = c.chord; u[o + 6] = c.s; }); // and its square (build 136)
     { const at = []; let o = off.T + pj.length; for (const kl of ks) { at.push(o); for (const k of kl) u[(o++) * 4] = k; } pj.forEach((e, t) => { const q = (off.T + t) * 4; u[q] = e[0]; u[q + 1] = ks.length ? at[e[1]] : 0; u[q + 2] = ks.length ? ks[e[1]].length | (St.propTwin ? pj.findIndex((r) => r[1] === St.propTwin[e[1]]) + 1 : 0) << 16 : 0; f[q + 3] = St.propX ? St.propX[e[1]] : 0; }); } // build 166: each prop's joint, and its band spar (build 209: and in the count's high half the table's entry, plus one, of the prop that goes before it, proc/frame.js's propTwin); build 167: w the prop's place along the span (m), for its share of the pull
     const none = new Uint32Array(St.nS + St.nQ), whole = new Float64Array(St.nQ); for (let q = 0; q < St.nQ; q++) whole[q] = FBF.energy.paper(St, none, St.nS + 2 * q) + FBF.energy.paper(St, none, St.nS + 2 * q + 1); // a square's two ties' shares whole
-    const Air = { L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, inv64: inv, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
+    const Air = { onS: onS, L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, inv64: inv, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
     Air.design = { mx: mx, agr: new Uint32Array(3 * N + 2), ael: new Uint32Array(N), m: 0, groups: 1 }; new Float32Array(Air.design.agr.buffer).set(P.map((p) => p.alphaS), FS(N)); // the design's lattice: one group (the plane's, label 0) with every panel, and no other; and each panel's stall onset
     return Air;
   }
@@ -122,6 +134,7 @@ FBF.air = (function () {
     { const P = [], F = panels.map((p) => p.alphaS); for (let k = 0; k < N; k++) if (!cov[k]) P.push(k); onsets(L, P, F); for (let k = 0; k < N; k++) panels[k].alphaS = Math.fround(F[k]); } // build 205: the stall onset of the plane as it stands, as the step's lattice has it
     const v = Object.assign({}, m, { panels: panels, b: new Float64Array(N), G: new Float64Array(N), ws: new Float64Array(N), T: new Float64Array(m.nStrips), Ns: new Float64Array(m.nStrips), KJ: new Float64Array(3 * N), pn: new Float64Array(N), pf: new Float64Array(3 * N), nrm: panels.map((p) => p.n), Rmap: new Map(), dk: null });
     FBF.lattice.deadPanels({ model: v, fillCov: cov });
+    if (mrk) { v.sticks = m.sticks.slice(); for (let k = 0; k < St.nS; k++) { const x = exposed(St, Air.onS[k], mrk); if (x !== 1) { const q = m.sticks[St.from[k]]; v.sticks[St.from[k]] = Object.assign({}, q, { cd: q.cd * x }); } } } // build 222: the bare sticks' drag, as the step has it
     const dead = new Array(m.sticks.length).fill(true); for (let k = 0; k < St.nS; k++) if (built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]]) dead[St.from[k]] = false; v.dead = dead;
     v.cover = m.cover.filter((c, t) => { const q = L.coverSq[t]; if (q < 0) return true; for (let e = 0; e < 4; e++) if (!built[St.sq[q * 8 + e]]) return false; return !mrk || held(Air, St, mrk, q) > 0; });
     return { model: v, out: out };
@@ -192,5 +205,5 @@ FBF.air = (function () {
     const w = o || last(A, St), T = trim(A.L, (w ? w.M : St.mass) * PHYS.g, w || undefined), th = T.a + T.gam; // the pose: a turn about x by the attack and the path angle together
     return { v: [0, T.V * Math.cos(T.gam), T.V * Math.sin(T.gam)], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: T };
   }
-  return { make: make, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, blocks: blocks, groupsOf: groupsOf, held: held, FS: FS, PV: PV, PH: PH, NONE: NONE };
+  return { make: make, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, blocks: blocks, groupsOf: groupsOf, held: held, FS: FS, PV: PV, PH: PH, NONE: NONE };
 })();

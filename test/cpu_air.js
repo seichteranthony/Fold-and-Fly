@@ -151,10 +151,10 @@ FBF.cpuAir = (function () {
         c[o] += cw * nx * nx; c[o + 1] += cw * nx * ny; c[o + 2] += cw * nx * nz; c[o + 3] += cw * ny * ny; c[o + 4] += cw * ny * nz; c[o + 5] += cw * nz * nz;
       }
     }
-    for (let k = 0; k < St.nS; k++) { // each stick's drag across its length, at its middle (build 94's); a snapped or severed stick has none
+    const onS = A.onS || (A.onS = FBF.air.pack(St, m)); for (let k = 0; k < St.nS; k++) { // each stick's drag across its length, at its middle (build 94's); a snapped or severed stick has none
       if (O.brk && (O.brk[k] & 36)) continue;
       const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], st = m.sticks[St.from[k]]; let dx = x[j * 3] - x[i * 3], dy = x[j * 3 + 1] - x[i * 3 + 1], dz = x[j * 3 + 2] - x[i * 3 + 2]; const dl = Math.sqrt(dx * dx + dy * dy + dz * dz); dx /= dl; dy /= dl; dz /= dl;
-      const ux = wind[0] - 0.5 * (v[i * 3] + v[j * 3]), uy = wind[1] - 0.5 * (v[i * 3 + 1] + v[j * 3 + 1]), uz = wind[2] - 0.5 * (v[i * 3 + 2] + v[j * 3 + 2]), ua = ux * dx + uy * dy + uz * dz, px = ux - ua * dx, py = uy - ua * dy, pz = uz - ua * dz, kk = 0.25 * rho * st.cd * st.w * st.L * Math.sqrt(px * px + py * py + pz * pz);
+      const ux = wind[0] - 0.5 * (v[i * 3] + v[j * 3]), uy = wind[1] - 0.5 * (v[i * 3 + 1] + v[j * 3 + 1]), uz = wind[2] - 0.5 * (v[i * 3 + 2] + v[j * 3 + 2]), ua = ux * dx + uy * dy + uz * dz, px = ux - ua * dx, py = uy - ua * dy, pz = uz - ua * dz, kk = 0.25 * rho * st.cd * (O.brk ? FBF.air.exposed(St, onS[k], O.brk) : 1) * st.w * st.L * Math.sqrt(px * px + py * py + pz * pz); // (build 222: a stick whose paper is gone is bare)
       f[i * 3] += kk * px; f[i * 3 + 1] += kk * py; f[i * 3 + 2] += kk * pz; f[j * 3] += kk * px; f[j * 3 + 1] += kk * py; f[j * 3 + 2] += kk * pz;
     }
     for (let t = 0; t < L.coverSq.length; t++) { // covering paper on a truss: skin friction along it, no lift (build 94's), a quarter to each corner

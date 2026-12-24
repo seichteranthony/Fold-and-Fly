@@ -68,6 +68,9 @@ FBF.keeper = (function () {
     for (const e of ORDER) if ((m >> e) & 1) { K[EB + e] = MB.BASE + 2 * (each + (more > 0 ? 1 : 0)); if (more > 0) more--; } }
   function top(K) { // build 215: how far the throttles ask for a take-off, or 0: the big one's place while an engine follows it, and the highest that the player set by hand. The float and the crane act while none stands past its center (Tony: "engines below takeoff threshold")
     const m = K[EM]; if (m === 0) return K[29] === 1 ? 0 : K[28]; let v = 0; for (let e = 0; e < NE; e++) if ((m >> e) & 1 && K[EX + e] !== 1) v = Math.max(v, (K[MA] >> e) & 1 ? K[EL + e] : K[28]); return v; }
+  function spent(K, Wn, had, n) { // build 222 (Tony, 2026-12-24, 13:45: "If all engines are knocked off, all tge throttles should be off too, so you naturally float and start frame repairs after a bad crash."): do all throttles go off now. had, n: the engines' places on the plane at the last look and now (proc/grown.js's fitted)
+    // The last engine came off: at once, in the air too. Or the plane rests, no engine on it works (its hull broke), and a throttle past its center keeps the float away. A hull's stick that the spider changes in flight stops its engine for a moment, and no throttle moves
+    if (K[29] === 1 && K[28] === 0) return false; return (had > 0 && n === 0) || (K[EM] === 0 && top(K) > P_.float.lever && resting(K, Wn)); }
   const TOPS = new Float64Array(NE), CAN = new Float64Array(NE), CS = new Float64Array(NE), I0 = P_.motor.idlePull;
   function rise(f, o) { return f[o + 3] + (f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]) / (2 * P_.g); } // build 216: the height (m) that a plane has with its speed turned into height. A swing of the nose trades one for the other and leaves this alone. Only the thrust and the drag change it
   function engine(K, M, c, ground) { // build 164: the engines in a step (proc/motor.js; spec 9.2). Each has a throttle, a switch, a charge, a blade count and a pull of its own (K[67] on: build 215), on the one motor M that they all have (the pool's bands are split evenly). K[34] is the plane's speed along its nose as the step reads it (m/s),
@@ -119,6 +122,10 @@ FBF.keeper = (function () {
     if (K[39] === 1 && wound === 1) K[39] = 0;
     if (m) { K[30] = turns / n; K[31] = act / n; } K[32] = pull / n; K[33] = turn / n; K[TH] = pull;
   }
+  function uses(K, M, q) { // build 222 (Tony, 2026-12-24, 09:57: "A lean plane can barely maintain level flight at full power (all engines full power, 75% charge.)"): the share that level flight takes of the thrust that all engines on the plane give at full throttle with their bands at PHYS.spider.lean, by the auto trim's
+    // newest solve q (its level flight's thrust and speed). Over 1 the plane cannot stay up, and with no balance at all it cannot fly (Infinity). The charge that the bands have now and the props that he turned off do not count
+    if (!q || !(q.ok || q.rn < 0.01)) return q ? Infinity : 0; // (a solve that ends with less than 1% of the weight out of balance counts: a plane with no paper on its wing's strips has nothing to roll with, and one part more on one side leaves that much)
+    let s = 0; for (let e = 0; e < NE; e++) if ((K[EM] >> e) & 1) s += FBF.motor.run(M, 1, false, FBF.motor.turnsAt(M, P_.spider.lean), q.V, EO, K[EB + e]).can; return s > 0 ? q.level / s : Infinity; }
   function others(K, e) { const m = K[EM]; let s = 0, n = 0; for (let i = 0; i < NE; i++) if (i !== e && (m >> i) & 1 && K[EX + i] !== 1 && i !== K[HE] - 1) { s += K[EL + i]; n++; } return s / n; } // build 215: the mean lever of the other props that turn, or NaN
   function weak(K, e) { const M = K[EA + e], top = K[EF + e]; return top < 0.97 * (I0 + (1 - I0) * M) * TOPS[e]; } // build 216: does the band at place e give less than its throttle asks for (as of the newest step)
   function still(K) { const m = K[EM]; let s = 0; for (let e = 0; e < NE; e++) if ((m >> e) & 1 && (K[EX + e] === 1 || e === K[HE] - 1)) s |= 1 << e; return s; } // build 215: the places whose prop is off, as bits. Build 216: and the one that waits for the hamster at standby, so the trim flies the plane straight on the others
@@ -257,5 +264,5 @@ FBF.keeper = (function () {
     else said = (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     return said;
   }
-  return { NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, rise: rise, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
+  return { NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, rise: rise, uses: uses, spent: spent, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
 })();
