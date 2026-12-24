@@ -228,6 +228,10 @@ fn kOf(k: u32) -> f32 { let w = lne[3u * k].w; return select(w, w * lne[3u * k +
 fn kAx(k: u32, dl: f32) -> f32 { let tie = k >= D.s.y; return select(kOf(k), 0.0, (tie && dl < 0.0) || (!tie && dl > 0.0 && (brk(k) & (B_I | B_J)) != 0u)); } // link k's stiffness at the stretch dl: a paper tie pulls but never pushes (Tony at build 117: paper holds no force under compression), and a stick with a cracked end holds push only (Tony's call 2A at build 112: cracked glue cannot pull)
 fn kAxH(k: u32, dl: f32) -> f32 { let w = 1.22070312e-4 * bitcast<f32>(lnk[k].z); let cracked = (brk(k) & (B_I | B_J)) != 0u; return kOf(k) * select(select(1.0, clamp(1.0 - dl / w, 0.0, 1.0), cracked), clamp(1.0 + dl / w, 0.0, 1.0), k >= D.s.y); } // the block's stiffness: a one-sided link's stiffness fades to nothing over 1024 ulps of its length past taut, so the rounding moves the block by about 0.1% and makes no jump between the GPU and the CPU step
 const Q_NONE = 255u; // build 156: a paper square's mark when it is not built (proc/grown.js's image): no paper is there, as on a square that left (papS), and no edge of it counts as peeled (sum1)
+const ACROSS = 256u; const OTHER = 512u; const SPLIT = 1024u; // build 221 (Tony, 2026-12-24, 09:57: "Put sticks across the diagonal as needed for the depapering process. ... This needs to not calc while it's dead. Let's actually just add a state to the existing paper calcs and draw the stick."): on a square with no paper (its low
+// 8 bits all set) a stick across a diagonal: ACROSS, with OTHER when it runs between the corners 1 and 3 (none: 0 and 2), and SPLIT when its glue let go, so that it holds nothing. The square's two ties then hold as that stick does (proc/energy.js's share): each pulls with the stick's own stiffness, which lne keeps in x of the tie's first vec4, over the paper's
+fn noPaper(m: u32) -> bool { return (m & 255u) == Q_NONE; }
+fn lies(m: u32, w: u32) -> bool { return m >= ACROSS && ((m >> 9u) & 1u) == w; } // does the square of the mark m hold a stick along its tie w (proc/energy.js's lies)
 fn hmL() -> u32 { return D.s.y + nQ(); } // where home's image holds each joint's piece (after the marks), then its gone table, its header for the pieces, and its lattice
 fn hmG() -> u32 { return D.s.y + nQ() + D.s.x; }
 fn hmH() -> u32 { return D.s.y + nQ() + 2u * D.s.x; }
@@ -711,6 +715,7 @@ fn bendsOf(d: vec3<f32>, qi: vec4<f32>, qj: vec4<f32>, e0: vec3<f32>, er: array<
   if (k >= D.s.z) { return; }
   if (k >= D.s.y) { // a paper tie has no glue and no breaks (the paper never tears: Tony at build 111): its share of its square's tension field (proc/energy.js's share: each half of its strips holds while both of its edges are glued), for every kernel of the step (kOf)
     let t = k - D.s.y; let s = t / 2u; let m = mrk[D.s.y + s]; let ed = sqr[SQ * s + 1u];
+    if (m >= ACROSS) { lnw[3u * k + 1u] = vec4<f32>(select(lnw[3u * k].x, 0.0, (m & SPLIT) != 0u), 0.0, 0.0, 0.0); lnw[3u * k + 2u] = vec4<f32>(0.0); return; } // build 221: a stick across
     let a = vec4<f32>(glued(m, 0u, mrk[ed.x]), glued(m, 1u, mrk[ed.y]), glued(m, 2u, mrk[ed.z]), select(glued(m, 3u, mrk[min(ed.w, D.s.y - 1u)]), 0.0, ed.w == NONE)); // a strip's free edge holds nothing
     let sh = select(0.5 * (a.x * a.w + a.y * a.z), 0.5 * (a.x * a.y + a.z * a.w), (t & 1u) == 0u); // tie A: edges 0 and 1, and 2 and 3. Tie B: edges 0 and 3, and 1 and 2
     lnw[3u * k + 1u] = vec4<f32>(sh, 0.0, 0.0, 0.0); lnw[3u * k + 2u] = vec4<f32>(0.0);
@@ -1481,18 +1486,19 @@ var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<work
   // Build 192 (Tony's answer of 2026-12-17, 22:08: the spider skips paper that would peel again): each square that is not whole, with its four corners on the plane, gets the paper's flag
   // (poffAt) when one of its seams, patched now with the dice of its next build and whole (no zip), would stand past its limit; from the marks before this slot's seam lets go. Their count
   // goes into the summary's word 35, so the page reads the structure again when it changes (proc/main.js's watch). With the air off there are none
-  let P0 = poffAt(0u);
-  if (!airOn()) { for (var s = li; s < nQ(); s += 64u) { mrk[P0 + s] = 0u; } if (li == 0u) { sum[S.n.w * 9u + 8u].w = 0.0; } return; }
-  let H = pcH(); let full = u32(Wd.s.z); let c = min(full, pcs[H + 8u] + u32(round(yb[yh()].x * 1.0e6))); let go = c >= full;
+  // Build 221: the flag's bit 1 (2) stands for a square that is out of its shape: new paper on it would let go at once (shape), with the air on or off. Its bit 2 (4): a bare square whose corner stood off its shape by the part Wd.cap[9].w of what paper takes needs a stick across (Tony: "as needed"). It stays until something is on the square
+  let P0 = poffAt(0u); let air = airOn();
+  let H = pcH(); let full = u32(Wd.s.z); let c = select(pcs[H + 8u], min(full, pcs[H + 8u] + u32(round(yb[yh()].x * 1.0e6))), air); let go = air && c >= full;
   var br = 0.0; var bi = NONE; var nf = 0u;
   for (var s = li; s < nQ(); s += 64u) {
-    let m = mrk[D.s.y + s]; let cr = sqr[SQ * s]; mrk[P0 + s] = 0u;
+    let m = mrk[D.s.y + s]; let cr = sqr[SQ * s]; let was = mrk[P0 + s] & 4u; mrk[P0 + s] = 0u;
     if (!(onHere(cr.x) && onHere(cr.y) && onHere(cr.z) && onHere(cr.w)) || (m == 0u && !go)) { continue; } // the plane's paper only: debris keeps its paper until it leaves
     let sp = length(0.25 * (vel[cr.x].xyz + vel[cr.y].xyz + vel[cr.z].xyz + vel[cr.w].xyz) - S.wind.xyz); let ed = sqr[SQ * s + 1u]; let cn = mrk[cntAt(D.s.y + s)];
     if (m != 0u) { // build 192: the paper's flag
-      var f = 0u;
-      for (var e = 0u; e < 4u; e++) { if (ed[e] != NONE && sp / (Wd.s.y * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn + 1u)) >= 1.0) { f = 1u; } }
-      mrk[P0 + s] = f; nf += f;
+      var f = select(0u, 2u, shape(s, select(15u, 7u, ed.w == NONE), cn + 1u) != 0u);
+      for (var e = 0u; e < 4u; e++) { if (air && ed[e] != NONE && sp / (Wd.s.y * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn + 1u)) >= 1.0) { f |= 1u; } }
+      if (m == Q_NONE) { let t0 = lnk[D.s.y + 2u * s]; let t1 = lnk[D.s.y + 2u * s + 1u]; f |= select(was, 4u, max(far(t0.x, t0.y, bitcast<f32>(t0.z)), far(t1.x, t1.y, bitcast<f32>(t1.z))) >= Wd.b.x * Wd.cap[9].w); }
+      mrk[P0 + s] = f; nf += min(f, 1u);
     }
     if (go && (m & 15u) != 15u) {
       var gw = 0u; var g = 0u;
@@ -1514,13 +1520,40 @@ var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<work
   if (li == 0u) { var cc = c; let b = ovi[0]; if (b != NONE) { let q = D.s.y + (b >> 2u); mrk[q] = mrk[q] | (1u << (b & 3u)); cc = 0u; } pcs[H + 8u] = cc; sum[S.n.w * 9u + 8u].w = bitcast<f32>(ovn[0]); }
 }
 
+fn far(i: u32, j: u32, L: f32) -> f32 { return abs(length(dif(xP(j), xP(i))) - L) / L; } // how far the joints i and j stand off the length L, over L
+fn freeSide(a: f32, r: f32, b: f32, A: f32, B: f32) -> f32 { // the length at rest of a strip's free side, from its spars a and b, its root r and its two diagonals (test/cpu_step.js's freeSide)
+  let x0 = (a * a + r * r - A * A) / (2.0 * r); let x3 = r - (b * b + r * r - B * B) / (2.0 * r); return length(vec2<f32>(x3 - x0, sqrt(max(0.0, b * b - (r - x3) * (r - x3))) - sqrt(max(0.0, a * a - x0 * x0))));
+}
+fn shape(s: u32, held: u32, ct: u32) -> u32 { // build 221 (Tony, 2026-12-24, 09:57: "when a square deforms, at least two sides of the paper must have come loose."; test/cpu_step.js's shapeOf has the law): the sides of square s whose paper lets go because the square lost its shape, as bits. A side off its length by
+  // the glue's break bend lets its own seam go (a strip's free side: the weaker of its two spars' seams). A corner off its angle by twice that bend lets the weaker of its two seams go. When that leaves one loose side alone, the weaker of its two neighbors goes too. held: the sides that hold the paper, as bits. ct: the count of the square's builds, for its seams' dice
+  let c = sqr[SQ * s]; let ed = sqr[SQ * s + 1u]; let k0 = D.s.y + 2u * s; var sd = vec4<f32>(1.0); var L = array<f32, 6>(); var N = array<f32, 6>(); var go = 0u;
+  for (var w = 0u; w < 2u; w++) { L[4u + w] = bitcast<f32>(lnk[k0 + w].z); N[4u + w] = length(dif(xP(c[w + 2u]), xP(c[w]))); }
+  for (var e = 0u; e < 4u; e++) { let k = ed[e]; N[e] = length(dif(xP(c[(e + 1u) & 3u]), xP(c[e]))); if (k == NONE) { L[e] = freeSide(L[0], L[1], L[2], L[4], L[5]); } else { L[e] = bitcast<f32>(lnk[k].z); sd[e] = seamShare(k0 + (e >> 1u), e & 1u, ct); } }
+  for (var e = 0u; e < 4u; e++) {
+    let free = ed[e] == NONE; if (!(((held >> e) & 1u) == 1u || (free && (held & 5u) == 5u))) { continue; }
+    if (abs(N[e] - L[e]) / L[e] >= Wd.b.x * select(sd[e], min(sd.x, sd.z), free)) { go |= select(1u << e, select(4u, 1u, sd.x <= sd.z), free); }
+  }
+  for (var q = 0u; q < 4u; q++) { // the corner q lies between the sides p and q, and it faces the diagonal between its two neighbors
+    let p = (q + 3u) & 3u; let on = held & ~go; if (((on >> q) & 1u) == 0u || ((on >> p) & 1u) == 0u) { continue; }
+    let w = 5u - (q & 1u); let u = (L[q] * L[q] + L[p] * L[p] - L[w] * L[w]) / (2.0 * L[q] * L[p]); let v = (N[q] * N[q] + N[p] * N[p] - N[w] * N[w]) / (2.0 * N[q] * N[p]);
+    if (abs(v - u) >= 2.0 * Wd.b.x * min(sd[q], sd[p]) * sqrt(max(0.0, 1.0 - u * u))) { go |= 1u << select(p, q, sd[q] <= sd[p]); }
+  }
+  if (go != 0u) { let loose = 15u & ~(held & ~go); if (countOneBits(loose) == 1u) { let e = firstTrailingBit(loose); let a = (e + 1u) & 3u; let b = (e + 3u) & 3u; go |= 1u << select(b, a, sd[a] <= sd[b]); } }
+  return go;
+}
 fn peel(s: u32) { // square s's glued edges at the slot's end (test/cpu_step.js's peelOf). Tony at build 110: the paper's outermost layer peels, and the glue left keeps its place. Kendall's peel: a pull P per
   // width that leaves the glue at the angle a peels at P (1 - cos a) = the peel energy. The pull across an edge comes from the strips of the ties' fields that meet it with their other edge glued, each half
   // a strip's stress (a pull: the paper holds no push), and a is the angle between the paper, from the edge to the far edge's middle, and its stick's glued face, turned by the turns at the stick's glued ends. The paper
   // covers the face's outside (Tony at build 111), so it peels only when it leaves the face outward, and a paper that turns the other way wraps around the stick's edge. A stick with no glue left
   // turns with the paper, and a snapped stick holds none. The inputs are the breaks at the slot's start (brk: glue0's copy), so no square reads a stick that this kernel writes
   let k = D.s.y + s; var m = mrk[k];
-  if ((m & 15u) == 15u) { return; }
+  if ((m & 15u) == 15u) {
+    if ((m & (ACROSS | SPLIT)) == ACROSS) { // build 221 (test/cpu_step.js's acrossOf): the stick across. The pull of the square's tie that is longer than its rest is the stick's pull or its push, and past its weaker glued end's grip that end lets go
+      let t0 = D.s.y + 2u * s; var P = 0.0; for (var w = 0u; w < 2u; w++) { let lt = lnk[t0 + w]; P = max(P, kOf(t0 + w) * (length(dif(xP(lt.y), xP(lt.x))) - bitcast<f32>(lt.z))); }
+      let t = t0 + ((m >> 9u) & 1u); if (P >= Wd.p.x * min(glueShare(t, 0u, mrk[cntAt(k)]), glueShare(t, 1u, mrk[cntAt(k)]))) { mrk[k] = m | SPLIT; }
+    }
+    return;
+  }
   let c = sqr[SQ * s]; let ed = sqr[SQ * s + 1u];
   var a = vec4<f32>(glued(m, 0u, brk(ed.x)), glued(m, 1u, brk(ed.y)), glued(m, 2u, brk(ed.z)), select(glued(m, 3u, brk(min(ed.w, D.s.y - 1u))), 0.0, ed.w == NONE)); // a strip's free edge holds nothing, and has no glue to peel
   let tA = D.s.y + 2u * s; let sA = stress(tA); let sB = stress(tA + 1u);
@@ -1551,7 +1584,7 @@ fn peel(s: u32) { // square s's glued edges at the slot's end (test/cpu_step.js'
     let s0 = seamShare(D.s.y + 2u * s + (e0 >> 1u), e0 & 1u, mrk[cntAt(k)]); let s1 = seamShare(D.s.y + 2u * s + (e1 >> 1u), e1 & 1u, mrk[cntAt(k)]); let sw = min(s0, s1); // build 182: the seams' dice
     if (P * P / (4.0 * kT) - Wd.b.w * sw * sw >= 0.0) { m = m | (17u << select(e1, e0, s0 <= s1)); } // bit e: the edge let go. Bit 4 + e: as a band's line, so the summary's count of peeled edges leaves it out (sum1)
   }
-  mrk[k] = m;
+  mrk[k] = m | shape(s, u32(a.x) | (u32(a.y) << 1u) | (u32(a.z) << 2u) | (u32(a.w) << 3u), mrk[cntAt(k)]); // build 221: and a square that lost its shape
 }
 
 fn mul9(v0: vec4<f32>, v1: vec4<f32>, v2: vec4<f32>, v3: vec4<f32>, v4: vec4<f32>, v5: vec4<f32>, v6: vec4<f32>, v7: vec4<f32>, v8: vec4<f32>, a: vec3<f32>, b: vec3<f32>) -> array<vec3<f32>, 2> { // build 196: a 6 by 6
@@ -1731,7 +1764,7 @@ fn bad3(v: vec3<f32>) -> bool {
     if (onPlane(j) && p.w > 0.0) { r.x = dr; } else if (!onPlane(j) && pcs[pcG() + j] == 0u) { r.y = dr; }
     a = vec4<f32>(m, m * p.xyz); b = vec4<f32>(m * v.xyz, select(0.0, 1.0, bad3(p.xyz) || bad3(v.xyz) || bad3(trn[2u * j].xyz))); c = vec4<f32>(m * cross(p.xyz, v.xyz), 0.0);
     for (var k = j; k < D.s.y; k += D.s.x) { let m = mrk[k]; let br = f32(countOneBits(m & 3u)) + select(0.0, 4096.0, (m & B_SNAP) != 0u); c.w += br; if (br > 0.0 && onPlane(lnk[k].x)) { r.z += br; } d.z += f32(countOneBits(m & (B_PI | B_PJ))); d.w += select(0.0, 1.0, (m & B_SEV) != 0u); } // the broken glued ends, plus 4096 for each snapped stick, those that let go in pull, and the severed sticks
-    for (var q = j; q < nQ(); q += D.s.x) { let mq = mrk[D.s.y + q]; let pm = mq & 15u & ~(mq >> 4u); d.x += f32(countOneBits(pm)); d.y += select(0.0, 1.0, pm != 0u); } // the peeled paper edges, and the squares with one. Build 148: an edge that a band let go is not in the count (its bit 4 + e). A band holds no share of its field before or after, so no link and no panel changes, and no search for the pieces need start
+    for (var q = j; q < nQ(); q += D.s.x) { let mq = mrk[D.s.y + q]; if ((mq & SPLIT) != 0u) { c.w += 4096.0; if (onPlane(lnk[D.s.y + 2u * q].x)) { r.z += 4096.0; } } let pm = mq & 15u & ~(mq >> 4u); d.x += f32(countOneBits(pm)); d.y += select(0.0, 1.0, pm != 0u); } // the peeled paper edges, and the squares with one. Build 148: an edge that a band let go is not in the count (its bit 4 + e). A band holds no share of its field before or after, so no link and no panel changes, and no search for the pieces need start
   }
   wa[li] = a; wb[li] = b; wc[li] = c; wd[li] = d; wk[li] = r;
   workgroupBarrier();
@@ -1783,6 +1816,7 @@ fn gone(j: u32) -> bool { return pcs[pcG() + j] != 0u; }
 fn liveLink(k: u32) -> bool { // link k still holds its joints together
   if (k < D.s.y) { return (mrk[k] & (B_SNAP | B_SEV)) == 0u; }
   let t = k - D.s.y; let s = t / 2u; let m = mrk[D.s.y + s]; let ed = sqr[SQ * s + 1u];
+  if (m >= ACROSS) { return (m & SPLIT) == 0u && lies(m, t & 1u); } // build 221: a stick across joins the two corners that it runs between (proc/energy.js's joins)
   let a = vec4<f32>(glued(m, 0u, mrk[ed.x]), glued(m, 1u, mrk[ed.y]), glued(m, 2u, mrk[ed.z]), select(glued(m, 3u, mrk[min(ed.w, D.s.y - 1u)]), 0.0, ed.w == NONE));
   return select(a.x * a.w + a.y * a.z, a.x * a.y + a.z * a.w, (t & 1u) == 0u) > 0.0; // glue0's share of the tie: tie A holds through edges 0 and 1, or 2 and 3; tie B through 0 and 3, or 1 and 2
 }
@@ -1891,6 +1925,7 @@ fn goneJ(j: u32) { // joint j is gone from this step on: it stands where it is, 
   let r = lv - 1u;
   if (pcs[r] != r || r == pcs[3u * n]) { return; }
   if (i < D.s.y) { let l = lnk[i]; if (pcs[l.x] == r || pcs[l.y] == r) { mrk[i] = mrk[i] | B_GONE; } }
+  if (i < nQ()) { let m = mrk[D.s.y + i]; if (m >= ACROSS) { let l = lnk[D.s.y + 2u * i + ((m >> 9u) & 1u)]; if (pcs[l.x] == r || pcs[l.y] == r) { mrk[D.s.y + i] = Q_NONE; } } } // build 221: a stick across goes with the joint that it ends at
   if (i < n && pcs[i] == r) {
     let was = pcs[pcG() + i]; pcs[pcG() + i] = 1u;
     vel[i] = vec4<f32>(0.0, 0.0, 0.0, vel[i].w);
@@ -1949,7 +1984,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
       if ((mrk[k] & B_GONE) != 0u || gst(l.x) != 0u || gst(l.y) != 0u) { return; } // (build 218: a stick of a part that broke off too, while it hangs in the plane's webs)
       for (var s = 0u; s < nQ(); s++) {
         let ed = sqr[SQ * s + 1u]; let m = mrk[nS + s];
-        if (m != Q_NONE && ((ed.x == k && (m & 1u) == 0u) || (ed.y == k && (m & 2u) == 0u) || (ed.z == k && (m & 4u) == 0u) || (ed.w == k && (m & 8u) == 0u))) { return; }
+        if (m != Q_NONE && ((ed.x == k && (m & 1u) == 0u) || (ed.y == k && (m & 2u) == 0u) || (ed.z == k && (m & 4u) == 0u) || (ed.w == k && (m & 8u) == 0u) || (m >= ACROSS && (ed.x == k || ed.y == k || ed.z == k || ed.w == k)))) { return; } // (build 221: nor a stick at the edge of a square with a stick across: that one comes off first)
       }
       mrk[k] = B_SEV | B_GONE;
       return;
@@ -1974,7 +2009,16 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
     }
     if (i < nQ() && j != NONE) {
       let c = sqr[SQ * i];
-      if ((c.x == j || c.y == j || c.z == j || c.w == j) && u32(pap[PPV * i].w + 0.5) == 11u) { mrk[nS + i] = Q_NONE; } // paper that left with the joint's part is not there, so no tie of it holds. Build 156: the mark of a square that is not built, which counts no edge as peeled (build 155 wrote 15)
+      if ((c.x == j || c.y == j || c.z == j || c.w == j) && u32(pap[PPV * i].w + 0.5) == 11u && mrk[nS + i] < ACROSS) { mrk[nS + i] = Q_NONE; } // paper that left with the joint's part is not there, so no tie of it holds. Build 156: the mark of a square that is not built, which counts no edge as peeled (build 155 wrote 15)
+    }
+    return;
+  }
+  if (p > nS + nQ()) { // build 221: a stick across the bare square a, along its tie w (the part sticks + squares + 2 a + w). What is on the square goes in the same step: paper, or another stick
+    let q = p - 1u - nS - nQ(); let a = q >> 1u;
+    if (i != a || a >= nQ()) { return; }
+    let c = sqr[SQ * a]; let ed = sqr[SQ * a + 1u];
+    if ((mrk[poffAt(a)] & 2u) == 0u && gst(c.x) == 0u && gst(c.y) == 0u && gst(c.z) == 0u && gst(c.w) == 0u && bholds(ed.x) && bholds(ed.y) && bholds(ed.z) && bholds(ed.w)) {
+      mrk[nS + a] = Q_NONE | ACROSS | select(0u, OTHER, (q & 1u) == 1u); mrk[cntAt(nS + a)] = mrk[cntAt(nS + a)] + 1u;
     }
     return;
   }
@@ -2011,7 +2055,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
   var m = jms[j];
   for (var e = inc[j]; e < inc[j + 1u]; e++) {
     let k = inc[e] >> 1u;
-    if (k < nS) { if ((mrk[k] & B_GONE) == 0u) { m += jms[n + k]; } } else if (mrk[nS + ((k - nS) >> 1u)] != Q_NONE) { m += jms[n + k]; }
+    if (k < nS) { if ((mrk[k] & B_GONE) == 0u) { m += jms[n + k]; } } else { let q = mrk[nS + ((k - nS) >> 1u)]; if (!noPaper(q)) { m += jms[n + k]; } else if (lies(q, (k - nS) & 1u)) { m += jms[n + D.s.z + k - nS]; } } // (build 221: or half of the stick across: jms holds it after the links)
   }
   if (m > 0.0) { pos[2u * j] = vec4<f32>(pos[2u * j].xyz, 1.0 / m); }
 }
@@ -2163,7 +2207,7 @@ fn ploose(s: u32, o: u32, was: u32, dt: f32) {
   let s = gi.x;
   if (s >= nQ()) { return; }
   let o = PPV * s; let K = pkind(s); let st0 = pap[o]; let was = u32(st0.w + 0.5); let dt = old[3u * D.s.x].x; // the slot's time, as commit left it
-  if (mrk[D.s.y + s] == Q_NONE) { pap[o] = vec4<f32>(0.0, 0.0, 0.0, 11.0); for (var r = 1u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); } return; } // build 156: a square that is not built has no paper, as one that left
+  if (noPaper(mrk[D.s.y + s])) { pap[o] = vec4<f32>(0.0, 0.0, 0.0, 11.0); for (var r = 1u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); } return; } // build 156: a square that is not built has no paper, as one that left
   if (pleft(s)) { pap[o] = vec4<f32>(0.0, 0.0, 0.0, 11.0); for (var r = 1u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); } return; } // build 152: a square that a part that left holds by each of its glued edges leaves with the part, and it shows no more. A loose square flies on by itself
   if (K == 9u) { // build 149: a square with no glued edge flies
     if (was == 11u || (was >= 9u && u32(S.t.z + 0.5) == D.s.x + s + 1u)) { // build 150: it left the step (kind 11), or it leaves in this step: the step's input names it (its number is joints + s). No state is left, and it shows no more

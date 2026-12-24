@@ -842,7 +842,7 @@ FBF.accept = (function () {
       F.engine.recordList(E, enc, 1, list, 1, false); enc.copyBufferToBuffer(E.buf.mrk, 0, bm, 0, E.m * 4); enc.copyBufferToBuffer(E.buf.lne, 0, bl, 0, St.nL * 48); dev.queue.submit([enc.finish()]);
       await bm.mapAsync(GPUMapMode.READ); await bl.mapAsync(GPUMapMode.READ); const gm = new Uint32Array(bm.getMappedRange().slice(0)), gl = new Float32Array(bl.getMappedRange().slice(0)); bm.destroy(); bl.destroy();
       let marks = 0, shares = 0, half = 0, none = 0, strips = 0, stripHalf = 0;
-      for (let q = 0; q < St.nQ; q++) { F.cpuStep.peelOf(O, q, pt); let m = O.brk[St.nS + q]; for (let e = 0; e < 4; e++) if (pt[e] >= 0) m |= 1 << e; if (gm[St.nS + q] !== m) marks++; }
+      for (let q = 0; q < St.nQ; q++) if (gm[St.nS + q] !== F.cpuStep.squareOf(O, q)) marks++;
       for (let t = St.nS; t < St.nL; t++) { const sh = F.energy.share(St, O.brk, t); if (gl[t * 12 + 4] !== sh) shares++; if (sh === 0.5) half++; if (sh === 0) none++; }
       for (let q = 0; q < St.nQ; q++) if (St.sq[q * 8 + 7] === F.frame.NONE) { strips++; for (let w = 0; w < 2; w++) if (gl[(St.nS + 2 * q + w) * 12 + 4] === 0.5) stripHalf++; } // a flap's strip: its free edge holds nothing, so each of its two ties holds a half on the GPU (build 130)
       stripLine = stripHalf + ' ties of the ' + strips + ' flaps\' strips at 1/2'; if (stripHalf !== 2 * strips) ok = false;
@@ -894,6 +894,30 @@ FBF.accept = (function () {
     freed(G, E);
     det.push('overspeed and the new dice on the GPU: ' + rows.join(' | '));
     return { ok: ok, line: 'overspeed (build 190): a seam of the plane lets go past ' + C.overspeed.speed + ' m/s times its dice, one at a time at ' + C.overspeed.cap + ' a second, the one most past its limit (build 191: its limit times the square root of its square\'s held seams over its seams when whole), with the paper\'s flags of the squares that would peel again (build 192), on the GPU as on the CPU step, and the new dice of each build the same on both: ' + yn(ok) + (ok ? ' (right)' : ' (WRONG)') };
+  }
+  async function acrossCheck(G, det) { // build 221 (Tony, 2026-12-24, 09:57: "when a square deforms, at least two sides of the paper must have come loose", and "Put sticks across the diagonal as needed"): the squares of a frame that is out of shape, one slot of masJ, glue0, marks and over on the GPU against the CPU step
+    // (frame.masses, energy.share, cpuStep.squareOf, over). Each joint stands up to 1 mm off its place on each axis, and of every five squares two are whole, one is bare, and two hold a stick across, along the one diagonal and the other (some of them let go before)
+    const St = G.St, n = St.n, nS = St.nS, dev = G.gpu.dev, U = GPUBufferUsage, E = await made(G, St, G.Lv, null), h = 1 / F.TIME.rate, O = F.cpuStep.make(St, G.Lv), EN = F.energy; let r = 777; const rnd = () => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return r / 4294967296; };
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { O.x[i * 3 + c] = St.pos[i * 4 + c] + 0.001 * (2 * rnd() - 1); O.xm[i * 3 + c] = O.x[i * 3 + c]; }
+    for (let q = 0; q < St.nQ; q++) { O.cnt[nS + q] = q % 3; O.brk[nS + q] = [0, 0, 255, 255 | EN.ACROSS, 255 | EN.ACROSS | EN.OTHER][q % 5] | (q % 5 > 2 && q % 4 === 0 ? EN.SPLIT : 0); } O.over = 0; O.poff.fill(0); F.frame.masses(St, O.brk, O.m);
+    upload(E, O); const Pm = E.slotF[1], Uu = E.slotU[1]; Pm.fill(0); Pm[0] = h; Pm[1] = 1; Uu[12] = n; Uu[13] = E.m; Uu[14] = 1; Uu[15] = 1; F.engine.writeInputs(E, 1, 1); dev.queue.writeBuffer(E.buf.yb, 2 * n * 16, new Float32Array([h, h * 2 / 3, 0, 0]));
+    { const w = new Float32Array(n * 8); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { w[i * 8 + c] = Math.fround(O.x[i * 3 + c]); w[i * 8 + 4 + c] = Math.fround(O.x[i * 3 + c] - w[i * 8 + c]); } w[i * 8 + 3] = 1; } dev.queue.writeBuffer(E.buf.pos, 0, w); } // every joint at 1 kg, so that the masses come from masJ alone
+    const enc = dev.createCommandEncoder(), out = [['mrk', E.mrkWords * 4], ['lne', St.nL * 48], ['pos', n * 32]].map(([k, z]) => [E.buf[k], dev.createBuffer({ size: z, usage: U.MAP_READ | U.COPY_DST }), z]);
+    F.engine.recordList(E, enc, 1, [E.masJ].concat(['glue0', 'marks', 'over'].map((nm) => E.list.find((d) => d.k === nm))), 1, false); for (const [a, b, z] of out) enc.copyBufferToBuffer(a, 0, b, 0, z); dev.queue.submit([enc.finish()]);
+    const got = []; for (const [, b] of out) { await b.mapAsync(GPUMapMode.READ); got.push(b.getMappedRange().slice(0)); b.destroy(); } const gm = new Uint32Array(got[0]), gl = new Float32Array(got[1]), gp = new Float32Array(got[2]);
+    let mass = 0, shares = 0, marks = 0, ties = 0, flags = 0, fTies = 0, loose = 0, one = 0, let2 = 0, shape = 0, need = 0; for (let i = 0; i < n; i++) if (Math.abs(1 / gp[i * 8 + 3] / O.m[i] - 1) > 1e-5) mass++;
+    for (let t = nS; t < St.nL; t++) if (gl[t * 12 + 4] !== Math.fround(EN.share(St, O.brk, t))) shares++;
+    const near = (q, ahead) => { const ed = []; F.cpuStep.shapeOf(O, q, ahead, ed); return ed.some((v) => Math.abs(v[0]) < 2e-9); }, now = Array.from({ length: St.nQ }, (_, q) => F.cpuStep.squareOf(O, q));
+    now.forEach((m, q) => { const was = O.brk[nS + q]; if (gm[nS + q] !== m) { if (was < 255 && near(q, 0)) ties++; else marks++; } if (was === 0 && m) { loose++; let c = 0; for (let e = 0; e < 4; e++) if (((m >> e) & 1) || St.sq[q * 8 + 4 + e] === F.frame.NONE) c++; if (c < 2) one++; } if ((m & EN.SPLIT) && !(was & EN.SPLIT)) let2++; });
+    now.forEach((m, q) => { O.brk[nS + q] = m; }); F.cpuStep.over(O, h, true, [0, 0, 0]); for (let q = 0; q < St.nQ; q++) { const f = O.poff[q]; if (f & 2) shape++; if (f & 4) need++; if (gm[2 * E.m + q] !== f) { if (near(q, 1)) fTies++; else flags++; } }
+    // and the parts: on the whole frame at rest a bare square takes a stick across, then paper in its place, then a stick again; a stick at its edge stays on, and the stick across comes off
+    const O2 = F.cpuStep.make(St, G.Lv), q0 = Array.from({ length: St.nQ }, (_, q) => q).find((q) => St.sq[q * 8 + 7] !== F.frame.NONE), did = []; let parts = 0; O2.brk[nS + q0] = 255;
+    for (const [kd, p, want] of [[7, E.m + 2 * q0 + 1, 255 | EN.ACROSS | EN.OTHER], [7, nS + q0, 0], [7, E.m + 2 * q0, 255 | EN.ACROSS], [8, St.sq[q0 * 8 + 4], 255 | EN.ACROSS], [8, nS + q0, 255]]) { const P2 = E.slotF[1]; upload(E, O2); P2.fill(0); P2[0] = h; P2[kd === 7 ? 7 : 27] = p + 1; F.engine.writeInputs(E, 1, 1); // (the step's words for a part that it builds and for one that it takes off: proc/keeper.js)
+      const e2 = dev.createCommandEncoder(), b2 = dev.createBuffer({ size: E.mrkWords * 4, usage: U.MAP_READ | U.COPY_DST }); F.engine.recordList(E, e2, 1, E.grw, 1, false); e2.copyBufferToBuffer(E.buf.mrk, 0, b2, 0, E.mrkWords * 4); dev.queue.submit([e2.finish()]); await b2.mapAsync(GPUMapMode.READ); const g2 = new Uint32Array(b2.getMappedRange().slice(0)); b2.destroy();
+      if (kd === 7) F.cpuStep.buildPart(O2, p); else F.cpuStep.takePart(O2, p); let d = O2.brk[nS + q0] === want ? 0 : 1; for (let k = 0; k < E.m; k++) if (g2[k] !== O2.brk[k] || g2[E.m + k] !== O2.cnt[k]) d++; parts += d; did.push(g2[nS + q0]); }
+    freed(G, E); const ok = mass === 0 && shares === 0 && marks === 0 && flags === 0 && one === 0 && loose > 0 && let2 > 0 && shape > 0 && need > 0 && parts === 0;
+    det.push('a frame out of shape on the GPU: ' + mass + ' joints\' masses, ' + shares + ' ties\' stiffness, ' + marks + ' squares\' marks and ' + flags + ' flags differ from the CPU step\'s (' + ties + ' and ' + fTies + ' at their limit) | ' + loose + ' whole squares let their paper go, ' + one + ' of them by one side alone; ' + let2 + ' sticks across let go; ' + shape + ' squares flagged as out of shape, ' + need + ' bare ones as in need of a stick | the parts on square ' + q0 + ': its marks ' + did.join(', ') + ', ' + parts + ' marks and counts differ from the CPU step\'s');
+    return { ok: ok, line: 'a square that bends (build 221): each joint up to 1 mm off its place. ' + loose + ' whole squares lost their shape, and each let two sides of its paper or more go: ' + yn(one === 0 && loose > 0) + '. The sticks across the bare squares hold as sticks on the GPU as on the CPU step, ' + let2 + ' of them let go, and the masses, the marks and the flags are the same on both: ' + yn(ok) + (ok ? ' (right)' : ' (WRONG)') };
   }
   async function severCheck(G, det) { // the tack's end on the GPU (marks, build 128) against the CPU step's breaks: every stick cracked (end i, end j or both, in turn), every paper square peeled, and the
     // frame stretched about its middle so each stick stretches by (s - 1) L. A cracked stick's tack fades out at the fade on each cracked end, and its link severs: the GPU's marks as the CPU step's, at two stretches
@@ -1409,7 +1433,7 @@ FBF.accept = (function () {
         return dP * (1 - cs) + P * dc + dP * dc;
       };
       for (const k of diff) {
-        if (k >= St.nS) { const s = k - St.nS, x = gm[k] ^ cx.brk[k]; F.cpuStep.peelOf(O, s, po); for (let e = 0; e < 4; e++) if (x & (1 << e)) { const band = peelGap(s, e); if (!(Math.abs(po[e]) <= band)) bad.push('square ' + s + ' edge ' + e + ': its peel ' + (isNaN(po[e]) ? 'none (no test)' : po[e].toExponential(2) + ' J/m2 from the paper\'s peel energy') + ', the gaps ' + band.toExponential(2)); else brkTies++; } continue; } // a paper square: each edge whose peel differs
+        if (k >= St.nS) { const s = k - St.nS, x = gm[k] ^ cx.brk[k], ed = []; F.cpuStep.peelOf(O, s, po); F.cpuStep.shapeOf(O, s, 0, ed); const lost = ed.some((q) => Math.abs(q[0]) <= jg(q[1]) + jg(q[2])); for (let e = 0; e < 4; e++) if (x & (1 << e)) { const band = peelGap(s, e); if (!(Math.abs(po[e]) <= band) && !lost) bad.push('square ' + s + ' edge ' + e + ': its peel ' + (isNaN(po[e]) ? 'none (no test)' : po[e].toExponential(2) + ' J/m2 from the paper\'s peel energy') + ', the gaps ' + band.toExponential(2)); else brkTies++; } continue; } // a paper square: each edge whose peel differs. Build 221: lost: one of its lengths lies as near to the limit of its shape as its joints' gaps
         const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], Lk = St.L64[k], x = gm[k] ^ cx.brk[k]; F.cpuStep.brkOf(O, k, bo);
         const pb = St.k64[k] * (jg(i) + jg(j)), pullNear = !isNaN(bo[5]) && Math.abs(bo[5]) <= pb, pullSay = ', its pull ' + (isNaN(bo[5]) ? 'none (an end already broken)' : bo[5].toExponential(2) + ' N from the weaker end\'s grip') + ', the gaps ' + pb.toExponential(2); // the pull's gap: the stick's stiffness times its ends' gaps
         for (let e = 0; e < 2; e++) if (x & (1 << e)) { const J = e === 0 ? i : j, band = (jg(i) + jg(j)) / Lk + ang(gt, J * 8, cx.q, J * 4); if (!(Math.abs(bo[e]) <= band) && !(pullNear && bo[6] === e)) bad.push('stick ' + k + ' end ' + 'ij'[e] + ': its bend ' + bo[e].toExponential(2) + ' rad from its edge, the gaps ' + band.toExponential(2) + pullSay); else brkTies++; }
@@ -1990,6 +2014,9 @@ FBF.accept = (function () {
     try { peelL = await peelCheck(G, det); } catch (e) { fail('the paper: ' + e.message); peelL.line = 'the paper: ' + e.message; }
     checks.peel = peelL.ok;
     if (!peelL.ok) fail('the paper on the GPU parts ways with the CPU step: ' + peelL.line);
+    let acrL = { ok: false, line: 'a square that bends: not run' }; // build 221
+    try { acrL = await acrossCheck(G, det); } catch (e) { fail('a square that bends: ' + e.message); acrL.line = 'a square that bends: ' + e.message; }
+    checks.across = acrL.ok; if (!acrL.ok) fail('a square that bends: the GPU parts ways with the CPU step: ' + acrL.line);
     say('the slack sticks\' drawing on the GPU...');
     let slackL = { ok: false, line: 'the slack sticks: not run' };
     try { slackL = await slackCheck(G, det); } catch (e) { fail('the slack sticks: ' + e.message); slackL.line = 'the slack sticks: ' + e.message; }
@@ -2195,7 +2222,7 @@ FBF.accept = (function () {
     sum.push(stL.line); // build 202
     sum.push(flL.line); // build 213
     sum.push(wbL.line); // build 218
-    sum.push(peelL.line);
+    sum.push(peelL.line); sum.push(acrL.line);
     sum.push(slackL.line); sum.push(aimL.line);
     sum.push(sevL.line);
     sum.push(overL.line); // build 190
@@ -2260,6 +2287,7 @@ FBF.accept = (function () {
       await one('cpu', () => cpuCheck(G, TE, det, 'at the start'));
       await one('contact', () => touchCheck(G, det));
       await one('peel', () => peelCheck(G, det));
+      await one('across', () => acrossCheck(G, det)); // build 221
       await one('slack', () => slackCheck(G, det));
       await one('aim', () => aimCheck(G, det)); // build 208
       await one('sever', () => severCheck(G, det));
@@ -2289,5 +2317,5 @@ FBF.accept = (function () {
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => M.status('Copied: ' + head), sel); else sel();
   }
-  return { run: runTest, short: shortRun, growCheck: growCheck, webFlight: webFlight, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
+  return { run: runTest, short: shortRun, peelCheck: peelCheck, acrossCheck: acrossCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
 })();

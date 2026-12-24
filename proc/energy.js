@@ -28,7 +28,15 @@ FBF.energy = (function () {
   function put(H, r, c, M, s) { for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) H[(r + a) * 12 + c + b] += s * M[a * 3 + b]; } // a 3 by 3 block M times s, at row r and column c of the 12 by 12
   function putT(H, r, c, M, s) { for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) H[(r + a) * 12 + c + b] += s * M[b * 3 + a]; } // its transpose
   const Q = new Float64Array(9), A3 = new Float64Array(9), Pe = new Float64Array(9), gv = new Float64Array(3), ee = new Float64Array(3), Gm = new Float64Array(9), Hdd = new Float64Array(9), Hdt = new Float64Array(9), Htt = new Float64Array(9), Ht = new Float64Array(9), rr = new Float64Array(6); // scratch, so a call makes no garbage
-  function share(St, brk, k) { // paper tie k's share of its square's tension field: half its strips run from edge to edge past one of the
+  // Build 221 (Tony, 2026-12-24, 09:57: "Put sticks across the diagonal as needed for the depapering process. We might be about to add a ton of structure that only exists when paper is short and is taken down when papered. This needs to not calc while
+  // it's dead. Let's actually just add a state to the existing paper calcs and draw the stick."): a square with no paper (the low 8 bits of its mark all set) can hold a stick across a diagonal: ACROSS, with OTHER when it runs between the corners 1 and 3
+  // (none: 0 and 2), and SPLIT when its glue let go, so that it holds nothing. Its square's two ties then hold as that stick does: each of the two pulls with the stick's own stiffness on its length (St.across: over the paper's). When the square
+  // leans one way the one tie pulls, and when it leans the other way the other one pulls, as one stick across pulls and pushes. So the solve has no new law, and with paper on the square no new sum
+  const ACROSS = 256, OTHER = 512, SPLIT = 1024, bare = (m) => (m & 255) === 255;
+  function share(St, brk, k) { const m = brk[St.nS + ((k - St.nS) >> 1)]; return m < ACROSS ? paper(St, brk, k) : m & SPLIT ? 0 : St.across[k - St.nS]; } // tie k's stiffness over the paper's own when whole: its paper's share, or that of the stick across
+  const lies = (m, w) => m >= ACROSS && (m & OTHER ? 1 : 0) === w; // does the square of the mark m hold a stick along its tie w
+  function joins(St, brk, k) { const t = k - St.nS, m = brk[St.nS + (t >> 1)]; return m < ACROSS ? paper(St, brk, k) > 0 : (m & SPLIT) === 0 && lies(m, t & 1); } // does tie k join its two joints into one piece: paper that holds, or the stick across from the one to the other
+  function paper(St, brk, k) { // paper tie k's share of its square's tension field: half its strips run from edge to edge past one of the
     // other corners, so each half holds while both of its edges are glued (an edge lets go when it peels or its stick snaps). Tie A (corners 0 and 2):
     // edges 0 and 1, and 2 and 3. Tie B (corners 1 and 3): edges 0 and 3, and 1 and 2. brk: each stick's breaks, then each square's peeled edges
     const t = k - St.nS, s = t >> 1, m = brk[St.nS + s], a = (e) => { const ks = St.sq[s * 8 + 4 + e]; return ks !== 0xFFFFFFFF && ((m >> e) & 1) === 0 && (brk[ks] & 36) === 0 ? 1 : 0; }; // an edge lets go when it peels, or its stick snaps or severs; a strip's free edge (no stick) holds nothing
@@ -85,5 +93,5 @@ FBF.energy = (function () {
     O.E = E;
     return O;
   }
-  return { make: make, link: link, rot: rot, share: share, tack: tack };
+  return { make: make, link: link, rot: rot, share: share, paper: paper, joins: joins, lies: lies, bare: bare, ACROSS: ACROSS, OTHER: OTHER, SPLIT: SPLIT, tack: tack };
 })();

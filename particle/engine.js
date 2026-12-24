@@ -22,7 +22,7 @@ FBF.engine = (function () {
     wgram: ['lvx', 'part', 'yb'], wsolve: ['part', 'yb'], wcomb: ['lvx', 'part', 'yb'], prolong0: ['lvx', 'p0r', 'p0rv', 'nodeq', 'jleaf', 'dz', 'pcs'],
     lineW: ['xc', 'qc', 'dz', 'ctl', 'pcf', 'pcs', 'yb'], rsum: ['xc', 'grd', 'pcs', 'pcf', 'yb'], rsolve: ['pcf', 'ctl', 'xc', 'pos', 'yb', 'lnk', 'pcs'], rdz: ['xc', 'dz', 'pcs', 'pcf', 'yb'], lineP: ['xc', 'qc', 'dz', 'yb', 'lnk', 'lne', 'pos', 'pcf'], pickP: ['pcf', 'pcs', 'lnk', 'ctl', 'yb'], commit: ['pos', 'vel', 'old', 'trn', 'xc', 'qc', 'ctl', 'yb'], // rsum, rsolve, rdz (build 183): the end's rigid correction
     marks: ['pos', 'trn', 'lnk', 'lne', 'mrk', 'yb', 'old', 'sqr'], offs: ['pcs', 'pos', 'trn', 'lnk', 'lne', 'mrk', 'sqr'], // offs (build 189): the sticks that stand too far off their design to glue, after marks
-    press: ['pos', 'vel', 'old', 'lnk', 'yb'], over: ['vel', 'sqr', 'mrk', 'pcs', 'yb', 'sum'], // over (build 190): overspeed, one workgroup after press. Build 192: the paper's flags, and their count in the summary's word 35
+    press: ['pos', 'vel', 'old', 'lnk', 'yb'], over: ['vel', 'sqr', 'mrk', 'pcs', 'yb', 'sum', 'pos', 'lnk'], // over (build 190): overspeed, one workgroup after press. Build 192: the paper's flags, and their count in the summary's word 35. Build 221: the flag of a square out of its shape (pos, lnk)
     papS: ['pos', 'old', 'trn', 'lnk', 'mrk', 'sqr', 'pcs', 'pap'], // papS (build 148): the paper's flaps, after the slot's end. Its 8 buffers are all that a kernel may bind
     sum1: ['pos', 'vel', 'trn', 'part', 'mrk', 'pcs', 'sum', 'lnk'], sum2: ['part', 'sum', 'yb', 'adn'],
     airA: ['pos', 'vel', 'rst', 'part', 'pcs'], airB: ['part', 'adn', 'vel', 'pcs'], airM: ['agr', 'pcs', 'pos', 'vel', 'rst', 'adn'], airP: ['pos', 'vel', 'ast', 'adn', 'mrk', 'sqr', 'pcs', 'agr'], airW: ['adn', 'ast', 'pcs', 'pos', 'agr'], airN: ['adn', 'ast', 'agr', 'agv'], airG: ['amx', 'ast', 'adn', 'agv'], airV: ['adn', 'ast', 'agr'], airK: ['amx', 'ast', 'adn', 'agr'], airF: ['ast', 'adn', 'amx', 'agr'], airJ: ['pos', 'vel', 'mrk', 'ast', 'adn', 'yb', 'sqr', 'trn'], airR: ['mrk', 'ast', 'yb', 'trn'], airL: ['pos', 'pcs', 'adn', 'yb', 'rst', 'vel'], webT: ['pcs', 'inc', 'mrk', 'trn', 'adn', 'lne', 'lnk'], webJ: ['pos', 'pcs', 'adn', 'yb', 'rst'], // the air (build 131), in a step whose input says it acts; airM (build 145): each other body's own frame; airW, airN and airV (build 146): the flow between the bodies
@@ -49,12 +49,13 @@ FBF.engine = (function () {
     f[88] = C.pushSnap; // build 186: the push along its length at which a stick or a wire snaps (frame.wgsl's marks)
     f[89] = C.overspeed.speed; f[90] = Math.round(1e6 / C.overspeed.cap); f[91] = FBF.PHYS.spider.fit.bend; f[99] = FBF.PHYS.spider.fit.gap; // (build 205: a new stick's fit, frame.wgsl's offs)
     // build 190: overspeed's speed (m/s) and its charge's full time (us; frame.wgsl's over)
+    f[39] = C.across; // build 221: the part of its shape at which a bare square needs a stick across (frame.wgsl's over)
     f[87] = C.glue.critShare; u[75] = Math.round(C.glue.crit * 65536); // build 182: a paper seam's critical fail (frame.wgsl's seamShare): its share of the glue's strength, and how many of 65536 rolls
     f[80] = C.glue.strength * C.stick.width * C.stick.width * (4 + C.glue.endGrain); // the glue's grip on a stick's end in pull: it wraps each end one stick width deep (Tony's call 1B at build 112), so it holds the four sides and the end grain (test/cpu_step.js's brkOf)
     if (!W) return f;
     if (W.caps.length > 8) throw new Error('the world has ' + W.caps.length + ' capsules, and the step holds 8');
     W.caps.forEach((c, i) => { f.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); });
-    f[64] = W.ground; f[65] = W.kw; f[66] = W.kgd; f[67] = W.mu; f[86] = W.roll; u[72] = W.caps.length; u[73] = 1; f[7] = T.under; f[15] = W.leg; f[23] = W.legBack; f[31] = W.legRise; // build 208: the first capsule's free word (frame.wgsl's World). Build 212: the next three's, a leg's stiffness, the speed at which it gives nothing back, and 1 / the time in which a new leg takes its whole share of the weight
+    f[64] = W.ground; f[65] = W.kw; f[66] = W.kgd; f[67] = W.mu; f[86] = W.roll; u[72] = W.caps.length; u[73] = 1; f[7] = T.under; f[15] = W.leg; f[23] = W.legBack; f[31] = W.legRise; f[39] = C.across; // build 208: the first capsule's free word (frame.wgsl's World). Build 212: the next three's, a leg's stiffness, the speed at which it gives nothing back, and 1 / the time in which a new leg takes its whole share of the weight
     f[95] = W.wheel || 0; const M = W.mesh; // build 198: a wheel's radius (its rim touches), and the ground's mesh (frame.wgsl's meshPl)
     if (M) meshData(M, f, u);
     return f;
@@ -67,7 +68,7 @@ FBF.engine = (function () {
   const CD = new Float32Array(64), CU = new Uint32Array(1);
   function setCaps(E) { // build 202: the world's capsules again (the start's tree moves with the world's scale: proc/world.js's treeCaps), before the next submit's steps: floats 0 to 63, and their count (u32 72)
     const W = E.W; if (!W) return; if (W.caps.length > 8) throw new Error('the world has ' + W.caps.length + ' capsules, and the step holds 8');
-    CD.fill(0); W.caps.forEach((c, i) => { CD.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); }); CD[7] = SV.touch.under; CD[15] = W.leg; CD[23] = W.legBack; CD[31] = W.legRise; CU[0] = W.caps.length;
+    CD.fill(0); W.caps.forEach((c, i) => { CD.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); }); CD[7] = SV.touch.under; CD[15] = W.leg; CD[23] = W.legBack; CD[31] = W.legRise; CD[39] = FBF.PHYS.build.across; CU[0] = W.caps.length;
     E.dev.queue.writeBuffer(E.buf.wld, 0, CD); E.dev.queue.writeBuffer(E.buf.wld, 72 * 4, CU);
   }
   function setMesh(E, M) { // build 199: the ground mesh moves (proc/main.js's patch): its part of the world's uniform again, before the next submit's steps. The wheel's radius stays (float 95)
@@ -237,7 +238,7 @@ FBF.engine = (function () {
     const SW = sweepLanes(St, C); E.SW = SW;
     const lne3 = new Float32Array(nL * 12); for (let k = 0; k < nL; k++) for (let c = 0; c < 4; c++) lne3[k * 12 + c] = St.lne[k * 4 + c]; // 3 a link: the rest direction and stiffness, then a stick's glue for the step, or a tie's share of its square (glue0 writes them)
     for (let k = St.nS; k < nL; k++) lne3[k * 12 + 4] = 1; // each tie's whole share until the first glue0
-    { const jm = new Float32Array(n + nL); for (let i = 0; i < n; i++) jm[i] = St.lump[i]; for (let k = 0; k < nL; k++) jm[n + k] = St.mshare[k]; put('jms', jm); } // build 170: each joint's own weights, then each link's share of its mass (masJ)
+    { const jm = new Float32Array(n + nL + St.nT); for (let i = 0; i < n; i++) jm[i] = St.lump[i]; for (let k = 0; k < nL; k++) jm[n + k] = St.mshare[k]; jm.set(St.acrossM, n + nL); put('jms', jm); } // build 170: each joint's own weights, then each link's share of its mass (masJ). Build 221: then, for each paper tie, half the mass of a stick across on its length
     put('lnk', St.lnk); put('lne', lne3); put('inc', St.inc); put('swl', SW.tab); E.buf.lnw = E.buf.lne; // lnw: the same buffer, for glue0 to write
     { const need = levelNeed(Lv, Pk); for (const k in need) { E.room[k] = k === 'jleaf' ? need[k] : Math.ceil(ROOM * need[k] / 16) * 16; mk(k, E.room[k]); } } // the levels' buffers, with room for other levels (build 140): the cells' turn nodes, P0, the levels and the cycle's vectors
     mk('pcf', (12 * n + 2 * St.nL) * 16); // build 187: the end's rigid correction by piece (frame.wgsl's pfS): not a part of the state

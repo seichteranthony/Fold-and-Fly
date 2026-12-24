@@ -2503,3 +2503,20 @@ Claude split this into three builds, one change each: the straight way (220), th
 **Checks here**: 200 of 200 unit tests, 432 s, with new ones for the straight way, its two sides and its balance. Rigid trims along all 20 ways between two counts (`tools/way_trim.js`): on 14 of the 20 ways the strips hold the plane within their reach. From one engine to two or four, from two or three to one, and from four to one they need 1.2 to 1.4 times their reach for about a second after an engine (from one to three 1.01). In the lab: no part cracked on the way from two engines to one and from three to one at her own pace, and from one to three and from five to three in a speed build. When an engine leaves a light plane, the nose swings by up to 22 degrees up and down for about two seconds, and the plane loses up to 1.4 m of height.
 
 **Calls that later calls replaced**: none. Build 219's way over the forms between two counts was Claude's reading.
+
+### Build 221: a square that bends loses its paper, and a stick holds a bare square (2026-12-24)
+
+The second part of Tony's message of 2026-12-24, 09:57 (the record of build 220 has it whole): "when a square deforms, at least two sides of the paper must have come loose. Paper is a lot of our strength. Put sticks across the diagonal as needed for the depapering process. We might be about to add a ton of structure that only exists when paper is short and is taken down when papered. This needs to not calc while it's dead. Let's actually just add a state to the existing paper calcs and draw the stick. That's a better plan."
+
+- **His rule was not true before** [a finding]. In a hit of the plane with three engines (6 m/s, 60 degrees down) squares with all four sides glued turned a corner by up to 64 degrees. The paper pulled along its diagonals and never pushed, so a crushed square cost it nothing, and no seam let go.
+- **The shape** (spec 6.2): a corner that stands off its angle by more than the glue of its two sticks can bend lets the weaker of its two seams go. The same for a side whose stick came off a joint, and for a strip whose two spars are twisted. When one side alone is loose after that, its weaker neighbor goes too. In the same hit no corner of a square with fewer than two loose sides is off by more than 3.2 degrees now. The law has no number of its own: it takes the glue's break bend and the seams' dice.
+- **The stick across** (spec 6.2, 9.1): a state in the mark of a bare square. The square's two paper ties then hold as a stick does. One tie pulls when the square leans one way, and the other when it leans the other way, as one stick pulls and pushes: the energy is the same within 0.2%. So no kernel got a new sum for a square with paper on it.
+- **"As needed"**: the step flags a bare square once a corner of it stood off its shape by half of what paper takes. The spider then puts a stick across, when no paper is on board for it. When paper comes, the paper goes on, and the stick goes back into the inventory.
+- **What the lab showed for the lean plane**: the plane with two engines flew level with all 216 coverings of its hulls, its pylons and its cabin off, with no break and no square more than 0.6% off its diagonals. So in level flight these coverings carry nothing, and the bare squares need no stick there. A stick across weighs 127 mg, and the paper of its square 52 mg.
+- **Landings**: planes with one, two, three and five engines came down on their wheels at 1.0 and 1.5 m/s, and no paper came loose.
+- **The GPU**: a new check of the accept test, "a square that bends": the masses, the stiffness, the marks and the flags of all 770 squares of a bent frame, and the building and the taking of a stick across, are the same on the GPU as on the CPU step.
+- The spec had the glue's break bend and its grip from a stronger glue (0.0429 rad, 56.9 N). The code's glue of 2 MPa gives 0.0286 rad and 37.9 N. The spec has these now.
+
+**Checks here**: 203 of 203 unit tests, 426 s. The GPU's kernels for the paper alone, in the browser here (2 s): right.
+
+**Calls that later calls replaced**: none.

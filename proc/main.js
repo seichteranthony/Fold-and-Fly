@@ -294,7 +294,7 @@ FBF.main = (function () {
       const n = St.props ? Math.min(St.props.length, HAD.length) : 0, PO = n ? (St.places || (St.places = F.grown.places(St))).of : null, fast = n > 0 && F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), HB = F.grow.HULL, side = Math.hypot(HB.BW, HB.BH), Rr = side * side / (2 * HB.BH) / 1000, Rw = WHEEL.grow * Rr; // Rr: the circle through the rank's three corners (m)
       for (let t = 0; t < n; t++) { const j = St.props[t].length ? St.props[t][0] : -1; HAD[t] = j >= 0 && (F.grown.wheelAt(St, t, Sx.on, Sx.mrk) || (HAD[t] === 1 && !Sx.on[j] && !Sx.gone[j])) ? 1 : 0; if (HAD[t] !== 1) continue; // the prop's joint: a fuselage's top chord at its front, or (build 209) the hub in the middle of a boom's front. A nose that breaks off keeps its wheel
         const winds = Sx.on[j] === 1 && F.keeper.winds(G.K, PO[t]), s = winds && fast ? Math.cos(Math.PI * SK.t / WHEEL.shake) : 0, turn = winds && !fast ? 2 * Math.PI * ((SK.t / WHEEL.turn) % 1) : 0.1 * s; wheelPut(j, 1, Rw, WHEEL.width / 2000, 0.06 * Rw * s, 0, -St.propIn[t] * Rr - 0.04 * Rw * s, turn); } }
-    if (whn > 0 || G.R.whn > 0) F.render.wheels(G.R, WH, whn);
+    if (whn > 0 || G.R.whn > 0) F.render.wheels(G.R, WH, whn); G.R.across = !!(G.Sp && G.Sp.acr); // build 221: the sticks across bare squares, when the plane has any
   }
   const GL = new Float32Array(4 * 2 * 96), GK = new Int32Array(256), GW3 = new Float64Array(3); // build 213: the points of the ghosts' lines (up to 96 wires), the wires' numbers, a place
   function ghostly() { return !!G.Fl && !!G.Sp && !!G.K && G.K[42] > 0; }

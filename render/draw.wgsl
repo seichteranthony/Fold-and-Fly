@@ -121,8 +121,17 @@ fn stickEnds(k: u32) -> array<vec3<f32>, 4> { // stick k as the page draws it: (
   return array<vec3<f32>, 4>(qa, mid, mid, qb);
 }
 
-@vertex fn vs(@builtin(vertex_index) vi: u32) -> VOut { // 4 vertices a stick: its half at joint i (to the middle), then its half at joint j (from the middle)
+fn acrossV(t: u32, half: u32, tip: bool) -> VOut { // build 221: paper tie t's vertex, when a stick lies across its bare square along it (particle/frame.wgsl's ACROSS): from corner to corner, and where its glue let go in the middle between them at its own length, in red as every damaged stick. Else every vertex of it at one point off the view
+  let nS = u32(cam.fm.w); let lk = lnk[nS + t]; let m = mrk[nS + (t >> 1u)]; var o: VOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); o.c = vec4<f32>(0.17, 0.21, 0.19, 1.0);
+  if (m < 256u || ((m >> 9u) & 1u) != (t & 1u)) { return o; }
+  let pa = mix(old[3u * lk.x].xyz, pos[2u * lk.x].xyz, cam.a.x); let pb = mix(old[3u * lk.y].xyz, pos[2u * lk.y].xyz, cam.a.x); let c = 0.5 * (pa + pb); var h = 0.5 * (pb - pa);
+  if ((m & 1024u) != 0u) { h = h * min(1.0, 0.5 * bitcast<f32>(lk.z) / max(length(h), 1e-12)); o.c = vec4<f32>(0.9, 0.08, 0.06, 1.0); }
+  o.p = cam.vp * vec4<f32>(select(select(c - h, c + h, half == 1u), c, tip), 1.0);
+  return o;
+}
+@vertex fn vs(@builtin(vertex_index) vi: u32) -> VOut { // 4 vertices a stick: its half at joint i (to the middle), then its half at joint j (from the middle). Build 221: past the sticks, the paper's ties
   let k = vi >> 2u; let half = (vi >> 1u) & 1u; let tip = (vi & 1u) == half; // tip: the vertex at the middle
+  if (k >= u32(cam.fm.w)) { return acrossV(k - u32(cam.fm.w), half, tip); }
   let lk = lnk[k]; let p = stickEnds(k);
   let e = normalize(pos[2u * lk.y].xyz - pos[2u * lk.x].xyz);
   let er = flapEnds(k, lne[3u * k].xyz); // a link's rest direction (3 vec4s a link: particle/frame.wgsl), each end's own

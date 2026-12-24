@@ -61,13 +61,13 @@ FBF.air = (function () {
     }
     covers.forEach((c, t) => { const o = (off.C + 2 * t) * 4; for (let i = 0; i < 4; i++) u[o + i] = c.j[i]; f[o + 4] = c.area; f[o + 5] = c.chord; u[o + 6] = c.s; }); // and its square (build 136)
     { const at = []; let o = off.T + pj.length; for (const kl of ks) { at.push(o); for (const k of kl) u[(o++) * 4] = k; } pj.forEach((e, t) => { const q = (off.T + t) * 4; u[q] = e[0]; u[q + 1] = ks.length ? at[e[1]] : 0; u[q + 2] = ks.length ? ks[e[1]].length | (St.propTwin ? pj.findIndex((r) => r[1] === St.propTwin[e[1]]) + 1 : 0) << 16 : 0; f[q + 3] = St.propX ? St.propX[e[1]] : 0; }); } // build 166: each prop's joint, and its band spar (build 209: and in the count's high half the table's entry, plus one, of the prop that goes before it, proc/frame.js's propTwin); build 167: w the prop's place along the span (m), for its share of the pull
-    const none = new Uint32Array(St.nS + St.nQ), whole = new Float64Array(St.nQ); for (let q = 0; q < St.nQ; q++) whole[q] = FBF.energy.share(St, none, St.nS + 2 * q) + FBF.energy.share(St, none, St.nS + 2 * q + 1); // a square's two ties' shares whole
+    const none = new Uint32Array(St.nS + St.nQ), whole = new Float64Array(St.nQ); for (let q = 0; q < St.nQ; q++) whole[q] = FBF.energy.paper(St, none, St.nS + 2 * q) + FBF.energy.paper(St, none, St.nS + 2 * q + 1); // a square's two ties' shares whole
     const Air = { L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, inv64: inv, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
     Air.design = { mx: mx, agr: new Uint32Array(3 * N + 2), ael: new Uint32Array(N), m: 0, groups: 1 }; new Float32Array(Air.design.agr.buffer).set(P.map((p) => p.alphaS), FS(N)); // the design's lattice: one group (the plane's, label 0) with every panel, and no other; and each panel's stall onset
     return Air;
   }
   const NONE = 0xFFFFFFFF;
-  function held(Air, St, mrk, q) { return (FBF.energy.share(St, mrk, St.nS + 2 * q) + FBF.energy.share(St, mrk, St.nS + 2 * q + 1)) / Air.whole[q]; } // the share of square q's paper that still holds (frame.wgsl's paperOn)
+  function held(Air, St, mrk, q) { return (FBF.energy.paper(St, mrk, St.nS + 2 * q) + FBF.energy.paper(St, mrk, St.nS + 2 * q + 1)) / Air.whole[q]; } // the share of square q's paper that still holds (frame.wgsl's paperOn)
   function* blocks(Air, St, rec) { // build 145: each body's own lattice from a read's record (proc/stands.js's record: the marks, each joint's piece, the plane). A panel is in its piece's group
     // when its four joints lie on one piece that is still in the step (build 153) and its paper holds; any other panel is left out (NONE). A group's solved form is the inverse of the design's lattice matrix on its panels:
     // from the design's solved form S less the other panels R (S_PP - S_PR S_RR^-1 S_RP) where R is the smaller set, else from the lattice's matrix on the group (A_PP^-1). Both are exact, and

@@ -67,6 +67,7 @@ FBF.PHYS = (function () {
       joint: 0.0015,                   // m: stick ends this close form a joint
       rupture: 55e6,                   // Pa: bending strength of aspen and poplar, the woods of matchsticks
       pushSnap: 60,                    // N: a stick or a wire snaps when its push along its length passes this (Tony's A of 2026-12-16, 22:54: "60N"; build 186). A matchstick's Euler load with both ends free to turn is 63 N
+      across: 0.5,                     // build 221 (Tony, 2026-12-24, 09:57: "Put sticks across the diagonal as needed for the depapering process."): a square with no paper needs a stick across once a corner of it stood off its shape by this part of what paper takes. Claude's number: there each stick's end is halfway to the bend at which its glue breaks
       overspeed: { speed: 7, cap: 3 }, // build 190 (Tony, 2026-12-16, 21:25: "when speed is over 7ish, we should start losing squares to overspeed", and 21:37): a paper seam of the plane lets go when its square's airspeed passes speed (m/s) times the seam's dice, so a critical seam at 5 m/s; at most cap seams a second over the plane (Claude's number, from his "a few per second")
       paperPerStick: 0.0012,           // m^2: covering paper that comes with each matchstick (spec 5.2)
       contactTime: 0.002,              // s: how long an impact on wood or bark lasts; force = impulse / time

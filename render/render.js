@@ -216,6 +216,7 @@ FBF.render = (function () {
     }
     if (R.paper && R.nq) { pass.setPipeline(R.ppipe); pass.setBindGroup(0, pbg); pass.draw(R.nq * 6); pass.setPipeline(R.ppipeIn); pass.draw(R.nq * 6); } // the paper squares, two triangles each, their outsides and then their insides: they hide the sticks behind them
     pass.setPipeline(R.pipe); pass.setBindGroup(0, bg); pass.draw(R.E.nS * 4); // each stick as two half lines
+    if (R.across) pass.draw(R.E.St.nT * 4, 1, R.E.nS * 4); // build 221: the sticks across bare squares, along their paper ties. R.across: is there one on the plane (proc/main.js)
     if (R.whn > 0) { pass.setPipeline(R.hpipe); pass.setVertexBuffer(0, R.whbuf); pass.draw(156, R.whn); } // build 216: the wheels
     if (R.hn > 0) { pass.setPipeline(R.gpipe); pass.setBindGroup(0, wbg); pass.setVertexBuffer(0, R.hbuf); pass.draw(R.hn, 3); }
     if (R.cn > 0) { pass.setPipeline(R.cpipe); pass.setBindGroup(0, bg); pass.setVertexBuffer(0, R.cbuf); pass.draw(R.cn, 3); }
