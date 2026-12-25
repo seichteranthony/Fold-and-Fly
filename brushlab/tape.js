@@ -1,0 +1,43 @@
+// The brush lab's tape: it reads data/tape.bin (brushlab/pack.js) and stands in for the particle engine. It fills the engine's own buffers that the renderer reads (pos, old, trn, mrk, pap, and the plane's fixed tables)
+// for any moment of a take, so the game's renderer and the brush both draw from the same buffers as in the game. It holds no physics.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.tape = (function () {
+  'use strict';
+  const TY = { Float32Array: Float32Array, Uint32Array: Uint32Array, Uint16Array: Uint16Array, Int16Array: Int16Array, Uint8Array: Uint8Array };
+  function parse(buf) { // the unpacked file: its header, and each array by its number
+    const n = new DataView(buf).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), pre = (4 + n + 7) & ~7, arr = (r) => new TY[r.t](buf, pre + H.at[r.i], r.n);
+    const back = (r, rows, w) => { const b = arr(r), m = rows * w, X = new Int16Array(m); let p = 0; for (let q = 0; q < w; q++) { let a = 0, c = 0; for (let i = 0; i < rows; i++, p++) { const z = b[p] | (b[m + p] << 8), d = (z >>> 1) ^ -(z & 1), v = ((i === 0 ? d : i === 1 ? d + a : d + 2 * a - c) << 16) >> 16; X[i * w + q] = v; c = a; a = v; } } return X; };
+    return H.takes.map((T) => { const o = Object.assign({}, T); for (const k of ['t', 'c', 'v', 'flap', 'R', 'idx', 'brk', 'ev', 'pap', 'pat', 'none']) o[k] = arr(T[k]); o.x = back(T.x, T.rows, o.idx.length * 3); o.q = back(T.q, T.rows, o.idx.length * 4); o.secs = o.t[T.rows - 1]; return o; });
+  }
+  function world(St) { const W = FBF.world.numbers(St); W.caps = []; W.glide = null; return W; }
+  function lay(W, x, y) { const p = FBF.world.patchFor(W, x, y, 1, [0, 0, 0]); if (W.mesh.mode === 1 && p[0] === W.mesh.ix && p[1] === W.mesh.iy) return false; FBF.world.patch(W, p[0], p[1], 1); return true; } // the ground mesh under the plane, as the game moves it
+  function stage(gpu, St, W) { // the engine's buffers that render/render.js reads, with the plane's fixed tables as particle/engine.js's create fills them
+    const dev = gpu.dev, U = GPUBufferUsage, L = FBF.LAYOUT, n = St.n, nL = St.nL, E = { St: St, W: W, n: n, nS: St.nS, buf: {}, gpu: gpu }, mk = (k, b) => { E.buf[k] = dev.createBuffer({ size: Math.max(16, b), usage: U.STORAGE | U.COPY_DST | U.COPY_SRC }); }, put = (k, a) => { mk(k, a.byteLength); dev.queue.writeBuffer(E.buf[k], 0, a); };
+    mk('pos', n * 32); mk('trn', n * 32); mk('old', 4 * (n * L.old.joint + L.old.last + St.nS * L.old.stick)); mk('mrk', 4 * (2 * (St.nS + St.nQ) + St.nQ + 64)); mk('pap', St.nQ * 96); mk('pcs', (5 * n + 16 + Math.ceil(n / 64) + 4) * 4); mk('sum', L.sumSlots * L.sum * 4); put('rst', St.pos); put('lnk', St.lnk);
+    const nF = St.flap ? St.flap.n : 0, At = FBF.engine.sqrAt(St), sqr = new Uint32Array(Math.max(4, (At.rows + nF) * 4)), sqf = new Float32Array(sqr.buffer);
+    for (let s = 0; s < St.nQ; s++) { for (let c = 0; c < 8; c++) sqr[s * 24 + c] = St.sq[s * 8 + c]; for (let e = 0; e < 16; e++) sqf[s * 24 + 8 + e] = St.su[s * 16 + e]; }
+    if (St.flapWord) sqr.set(St.flapWord, At.flaps * 4);
+    if (St.gearKind) for (let j = 0; j < n; j++) sqr[At.gear * 4 + (j >> 4)] |= St.gearKind[j] << (2 * (j & 15));
+    for (let f = 0; f < nF; f++) { const o = (At.rows + f) * 4; for (let c = 0; c < 3; c++) sqf[o + c] = St.flap.axis[f][c]; sqr[o + 3] = St.flap.g[f] | ((St.flap.rib[f] + 64) << 3); }
+    put('sqr', sqr); const lne = new Float32Array(nL * 12); for (let k = 0; k < nL; k++) for (let c = 0; c < 4; c++) lne[k * 12 + c] = St.lne[k * 4 + c]; put('lne', lne);
+    E.pos = new Float32Array(n * 8); E.old = new Float32Array(n * 12); E.trn = new Float32Array(n * 8); E.pap = new Float32Array(St.nQ * 24); E.mrk = new Uint32Array(St.nS + St.nQ); E.mid = [0, 0, 0]; E.vel = [0, 0, 0]; E.R = new Float32Array(9); E.row = -1; E.take = null; E.flap = new Float32Array(5); return E;
+  }
+  function show(E, T, t) { // the moment t (s) of the take T into the buffers. It returns the blend between the two rows round it (the renderer's cam.a.x)
+    const n = T.rows, St = E.St, dev = E.gpu.dev; let i = E.take === T && E.row >= 0 && T.t[E.row] <= t ? E.row : 0; if (E.take !== T) { E.row = -1; E.take = T; }
+    while (i < n - 2 && T.t[i + 1] <= t) i++; const a = Math.max(0, Math.min(1, (t - T.t[i]) / (T.t[i + 1] - T.t[i]))), J = T.idx, m = J.length, X = T.x, Q = T.q, c = T.c, c0 = T.c0, o0 = i * m * 3, o1 = o0 + m * 3, q0 = i * m * 4, q1 = q0 + m * 4;
+    for (let k = 0; k < 3; k++) { E.mid[k] = c0[k] + c[i * 3 + k] + a * (c[i * 3 + 3 + k] - c[i * 3 + k]); E.vel[k] = T.v[i * 3 + k] + a * (T.v[i * 3 + 3 + k] - T.v[i * 3 + k]); } for (let k = 0; k < 9; k++) E.R[k] = T.R[i * 9 + k]; for (let k = 0; k < 5; k++) E.flap[k] = T.flap[i * 5 + k] + a * (T.flap[i * 5 + 5 + k] - T.flap[i * 5 + k]);
+    if (E.row !== i) { // two new rows: the places and the marks
+      if (E.row < 0) { E.pos.fill(0); E.old.fill(0); E.trn.fill(0); for (let j = 0; j < St.n; j++) E.trn[j * 8 + 3] = 1; }
+      for (let k = 0; k < m; k++) { const j = J[k]; for (let d = 0; d < 3; d++) { E.old[j * 12 + d] = c0[d] + c[i * 3 + d] + 1e-4 * X[o0 + k * 3 + d]; E.pos[j * 8 + d] = c0[d] + c[i * 3 + 3 + d] + 1e-4 * X[o1 + k * 3 + d]; } }
+      if (E.row < 0 || E.row > i) { E.mrk.set(T.brk); E.evAt = 0; } while (E.evAt < T.ev.length && T.ev[E.evAt] <= i) { E.mrk[T.ev[E.evAt + 1]] = T.ev[E.evAt + 2]; E.evAt += 3; }
+      dev.queue.writeBuffer(E.buf.pos, 0, E.pos); dev.queue.writeBuffer(E.buf.old, 0, E.old); dev.queue.writeBuffer(E.buf.mrk, 0, E.mrk); E.row = i;
+    }
+    for (let k = 0; k < m; k++) { const j = J[k] * 8, p = q0 + k * 4, r = q1 + k * 4, x = Q[p] + a * (Q[r] - Q[p]), y = Q[p + 1] + a * (Q[r + 1] - Q[p + 1]), z = Q[p + 2] + a * (Q[r + 2] - Q[p + 2]), w = Q[p + 3] + a * (Q[r + 3] - Q[p + 3]), l = 1 / Math.sqrt(x * x + y * y + z * z + w * w); E.trn[j] = x * l; E.trn[j + 1] = y * l; E.trn[j + 2] = z * l; E.trn[j + 3] = w * l; } // the turns blend here, so the slow motion is smooth
+    dev.queue.writeBuffer(E.buf.trn, 0, E.trn);
+    const P = E.pap, B = T.pap; P.fill(0); for (let k = 0; k < T.none.length; k++) P[T.none[k] * 24 + 3] = 11;
+    let p = T.pat[i]; for (let r = T.pat[i + 1]; r < T.pat[i + 2]; r++) { const s = B[r * 11], K = B[r * 11 + 1], o = s * 24, b = r * 11; while (p < T.pat[i + 1] && B[p * 11] < s) p++; const f = p < T.pat[i + 1] && B[p * 11] === s && (B[p * 11 + 1] >= 9) === (K >= 9) ? p * 11 : b; // the loose paper: its row before, when it was loose the same way
+      const E1 = K >= 9; for (let d = 0; d < 3; d++) { P[o + d] = 1e-4 * B[b + 2 + d]; P[o + 8 + d] = 1e-4 * B[f + 2 + d]; if (E1) { P[o + 12 + d] = (B[f + 5 + d] + a * (B[b + 5 + d] - B[f + 5 + d])) / 32767; P[o + 20 + d] = (B[f + 8 + d] + a * (B[b + 8 + d] - B[f + 8 + d])) / 32767; } } P[o + 3] = K; } // its frame blends here, so its spin (vec4 4) stays 0
+    dev.queue.writeBuffer(E.buf.pap, 0, P); return a;
+  }
+  return { parse: parse, world: world, lay: lay, stage: stage, show: show };
+})();
