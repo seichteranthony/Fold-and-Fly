@@ -10,7 +10,7 @@ A test page of its own for the sounds of Fold & Fly. Tony, 2026-12-24: "Make a c
 1. **Crash**: the nose drop of the small plane (form 0, one engine) or of the large one (form 8, five engines and the cabin). It falls nose first at 10 m/s, as the accept test's splat does.
 2. **Flight**: a glide with no prop, through build 94's gusts.
 3. **Props**: 1 to 5 engines, at the speeds of level flight.
-4. **Everything**: the layers together, with the values of the other panels, and a crash on a button.
+4. **Everything**: the layers together, with the values of the other panels, and a crash on a button. Tony's music plays behind them (`../proc/music.js`, from build 228 on), with a button for it and one for a bird attack, which brings the battle theme.
 5. **River**: a water generator, from a brook to a river.
 
 ## Files

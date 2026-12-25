@@ -70,11 +70,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 227 against the game
+### 2.1 Build 228 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 227):
+**Built** (the new code, builds 95 to 228):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -85,7 +85,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The cameras (9.5): the following cam, the crash camera, and the small viewport (the bird camera's window), which orbits the plane while no bird exists and looks at the spider after a double tap (b215). The GPU holds the view on the plane that the frame draws (b208). The eye keeps a free line over the ground to the plane (b224).
 - The ground (9.6): the gear on its springy legs (b212), the float that carries a plane at rest on the ghosts of its missing legs (b213), the spider's crane that winches a plane over which lies on its back or its side (b214), wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and Home.
 - The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. Its picture is Claude's stand-in: tiles colored by kind, and a fog. The sun and the moon cross the sky, and the paper casts the outline of its shadow (b216).
-- The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226). The music is not in yet.
+- The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). His battle theme waits for the birds.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
@@ -100,7 +100,6 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 
 - The woods and the painting's build-up, the road's tunnels and the rim wind (5).
 - The final look (5.1).
-- The music (14).
 - The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
 
@@ -114,7 +113,7 @@ Tony's order after build 200 (2026-12-18, 15:56): "A(with reset) CB". Build 201 
 
 Build 208 is the view in a crash (18:57), with the solve's mends that build 207 found. Builds 209 and 210 are the new fuselages, the booms and the tail (21:04 to 22:33: 9.1 holds his words and the plane as built). Build 211 mends the balance of its wide forms, which his phone run of build 210 showed (9.1). Build 212 is the springy legs (9.6), build 213 the float with its pale ghosts (9.6), and build 214 the crane (9.6). Build 215 is his answer to the crane's question (2026-12-23, 22:38): a throttle for each engine, which turns the plane (9.2, 9.3), with the small viewport's touches (22:49: 9.5) and the buttons below it (22:46: 4.5). It went before the repair because it was the smaller work. Build 216 is his answer to it (2026-12-24, 00:37 to 01:15): the thrust in numbers, the target, the blades, the manager, the screen's new order (9.2, 9.3, 4.5), the shadow with the sun and the moon (5.1), and the wheels in the picture's depth (9.6). Build 217 makes the values of his own options the starts (4.5). Build 218 is the repair in place (6.4, 9.6, 11.2), from his messages of 2026-12-23, 19:54, 21:30 and 21:37. Build 219 is the rest of the message of 21:30, after he played build 213: promote and demote (9.1; the history's record of build 214 has the message whole). Build 220 is the first part of his answer to it (2026-12-24, 09:57; the history's record of build 220 has it whole): the straight way between two counts of engines (9.1). Build 221 is the second part: the paper of a square that bends comes loose, and a stick can hold a bare square (6.2). Build 222 is the third part, the lean plane (9.1). Build 223 is the super build of his message of 2026-12-22, 21:04, with the long wing in place of more engines (2026-12-24, 15:03: 9.1), and the shadow on the plane's heading (15:01: 5.1). Build 224 is his answer to it (17:12): the trim that acts in time, which his phone's log asked for (9.4), the limits of the player's count (9.1), the counters in words (9.3), the paper that slides to its place (6.2), the camera over the ground (9.5) and the buttons' place (4.5). Build 225 is his answer to the bands that the second engine now needs (17:55): generous pickups at first (5.6). The steps 1 to 3 come from his messages of 2026-12-22, 18:57 to 22:26 (the history's record of build 208).
 
-Build 226 is the sound (14), which Tony tuned on a test page of its own (`soundlab/`) in his sound conversation: "final numbers ship it with the builder and expose em in the ui" (17:45). Build 227 is the coarse correction on the GPU (6.7), in the scope that Tony agreed to on 2026-12-22, 21:04: the CPU's job for it is gone.
+Build 226 is the sound (14), which Tony tuned on a test page of its own (`soundlab/`) in his sound conversation: "final numbers ship it with the builder and expose em in the ui" (17:45). Build 227 is the coarse correction on the GPU (6.7), in the scope that Tony agreed to on 2026-12-22, 21:04: the CPU's job for it is gone. Build 228 is the music (14), from his sound conversation.
 
 1. **The air's lattice on the GPU** (7), in the same way [told to Tony on 2026-12-24]. The CPU makes the lattice's solved form after each change of the paper, and it acts 48 steps after its read, 0.6 to 1 s after the change while the spider builds. So new wing squares give no wing lift for that long, but the auto trim counts on it: the long wing of a super build banks and dives (the accept test's line "the long wing", which fails on the phone since build 223). With a lattice that acts at once the same flight keeps its height in the lab. A square that comes on joins the solved form in the next step, as one that comes off leaves it today.
 2. **Two checks in the lab** [Tony, 21:04]: the auto trim at speed while the body flexes ("I bet the body is flexing"), and the damping in a crash ("In crashes the damping is probably still too high, there is no wiggle and come to rest.").
@@ -135,7 +134,7 @@ Build 226 is the sound (14), which Tony tuned on a test page of its own (`soundl
    - the live dart and the paper phase (10)
    - the growth's design page, shrinkage, storage and materials (9.1)
    - the run: the waiting plane, the stock, the crow's trades, the save of the stock, and the game over (4)
-   - the look and the music (5.1, 14)
+   - the look (5.1)
    - then, in Tony's order: the grapple (12.6), the story scenes at the landing places, and the crew phase (13)
 
 ### 2.3 Tony's calls that wait for their build
@@ -278,7 +277,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 - **World scale:** one slider from 0.5 to 4 (5.2).
 - **Part limits** [b206, Tony, 2026-12-22, 16:10: "Put a setting in to toggle part count limits. It's a pain to actually collect them for testing."]: on at the start. Off, for tests: sticks and paper are free (the counters show ∞), and the pool holds at the least the bands that endless flight takes at its count of engines (54 bands on one engine, then 108, 168, 280 and 353) [Claude's reading, told to Tony the same day]. With the limits on again the player's own sticks and paper count as before, and the bands stay. The accept test runs with the limits on.
 - **Frame rate:** Auto (the ladder, 15.2), a fixed 30 fps, or a fixed 60 fps.
-- **Sound** [b226, Tony, 2026-12-24, 17:45: "expose em in the ui"]: on or off, the pitch with two pips (at the slowest time and at normal time), and the sliders of the sound test page in four groups that open and close: Crash, Flight, Props and River (14). "Copy numbers" copies them as text, and "Reset sound" sets them back to Tony's own.
+- **Sound** [b226, Tony, 2026-12-24, 17:45: "expose em in the ui"]: on or off (the music with it, b228), the pitch with two pips (at the slowest time and at normal time), and the sliders of the sound test page in four groups that open and close: Crash, Flight, Props and River (14). "Copy numbers" copies them as text, and "Reset sound" sets them back to Tony's own.
 - Each track runs evenly in its logarithm [Claude], and its pips never cross. The starts live in the modules (`shared/consts.js`, `proc/slowmo.js`, `proc/rig.js`), so the game holds them with no options too. The world's scale and the frame rate start in `proc/opts.js`. The options live in the browser's storage (`fbf2.opts`).
 
 ## 5. The world
@@ -1315,11 +1314,19 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
 
 ## 14. Sound [new]
 
-- Tony makes the music: a calm main track, and a high-energy track for the swarms. The game crossfades between them.
+- Tony makes the music: a calm main track, and a high-energy track for the swarms. The game crossfades between them. [built at b228, below]
 - The frame's flex rattles and the paper ripples, in a slow, sleepy rhythm.
 - A creak reads the frame's strain. A break lands with a pop or a crunch on its own frame. [perf spec]
 - Slow-motion sound deepens and crunches as time slows. [built at b226]
-- The music is not in yet. Tony has mp3 files for it.
+
+**The music** [built at b228: `proc/music.js`, the files in `music/`]. Tony, 2026-12-24, 21:41, with two files: "Drifting beneath is the general theme. The other is the battle theme. Loop em with a few minutes silence between for general. And just loop the battle. The battle theme plays when birds attack."
+
+- **The general theme**, Drifting Beneath (4:26): it starts with the first touch, and after each play come three minutes of silence [Claude's number for his "a few minutes"].
+- **The battle theme** (3:10): it loops while birds attack. Its last 3.5 s fade out, so each new play starts 2.5 s before the end of the one before, and the loop has no hole [Claude's way]. Each attack starts it from its beginning. Nothing calls it yet, since the new code has no birds (12): their code gives `FBF.music.birds(true)` at an attack and `false` when the last bird is gone.
+- **The change**: the battle comes in within 0.3 s while the general theme fades out in 2.5 s. Afterwards the battle fades out in 4 s, and the general theme goes on where it stopped, in its silence too [Claude's numbers].
+- **The level** [Claude's numbers, by measured loudness]: the general theme about 3 dB under the sounds of a cruise at the stream's usual distance, the battle about level with them.
+- **It keeps its own pace and pitch** in slow motion [Claude's call]. The sound switch, a hidden page and the accept test hold it. A pause of the game does not.
+- **The cost**: the browser unpacks it on its own thread, about 0.11 ms of CPU for a 16.7 ms frame here.
 
 **The sound of the game** [built at b226: `proc/sound.js`, `proc/speaker.js`, `proc/hear.js`]. Tony, 2026-12-24, 17:45: "final numbers ship it with the builder and expose em in the ui." His subject for it: "We are making the paper rustle, the wind, the water, the multiple props, and the crackle crunch followed by fluttering paper of a hard crash." Every sound is made in code, with no recording. It runs on the browser's own sound thread, at 32000 samples a second [Claude's number], and it starts with the first touch, as a browser asks.
 

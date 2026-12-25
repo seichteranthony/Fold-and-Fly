@@ -223,6 +223,7 @@ FBF.main = (function () {
   }
   function frame(ts) { // one refresh of the screen: the steps on every refresh, the draw on every N-th (Tony's call A at build 126: the ladder's slower rate slows only the draw)
     requestAnimationFrame(frame);
+    F.music.tick(ts, F.hear.H.on && !G.testing); // build 228: Tony's music
     if (!G.run) { F.hear.rest(ts); G.Q.lastDraw = 0; G.Q.lastTs = 0; G.kSince = 0; pipShow(false); if (G.views.length) look(G.views[G.views.length - 1]); return; } // build 198: no bird camera's window over a check's view // a stop (a test, a GPU reset) is no time in the flight: the next frame starts the pacer afresh. Build 179: a check's view shows
     const fn = G.fn, FN = F.FN; fn[FN.ts] = ts; // the frame's numbers cross each call in fn, so none is boxed
     const draw = F.pacer.tick(G.Q, fn);
@@ -653,7 +654,7 @@ FBF.main = (function () {
     });
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
     $('accept').onclick = function () { F.accept.run({}); };
-    F.hear.attach(); // build 226: the sound starts with the first touch
+    F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
     G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.bands = $('bands'); G.el.bandsN = $('bandsN'); G.el.bandsE = $('bandsE'); G.el.stock = $('stock'); G.el.stockT = ['stockS', 'stockP', 'stockE'].map($); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levStick = $('leverStick'); G.el.levHead = $('leverHead'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; G.el.stockB = $('stockB'); G.el.stockBl = $('stockBl'); // build 164: the throttle

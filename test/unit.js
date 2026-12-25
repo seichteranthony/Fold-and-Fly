@@ -6,7 +6,7 @@
 'use strict';
 const path = require('path'), root = path.join(__dirname, '..');
 for (const f of ['shared/build.js', 'shared/consts.js', 'shared/layout.js', 'shared/phys.js', 'shared/vec.js', 'proc/grow.js', 'proc/frame.js', 'proc/lattice.js', 'proc/air.js', 'proc/valley.js', 'proc/world.js', 'proc/pickups.js', 'proc/energy.js', 'proc/blocks.js',
-  'proc/rng.js', 'proc/clock.js', 'proc/inputs.js', 'proc/ring.js', 'proc/pacer.js', 'proc/slowmo.js', 'proc/nav.js', 'proc/pip.js', 'proc/opts.js', 'proc/rig.js', 'proc/motor.js', 'proc/keeper.js', 'proc/grown.js', 'proc/spider.js', 'proc/float.js', 'proc/crane.js', 'proc/trim.js', 'proc/leave.js', 'proc/stands.js', 'proc/lvjob.js', 'proc/sound.js', 'proc/speaker.js', 'proc/hear.js', 'render/render.js', 'test/cpu_step.js', 'test/cpu_air.js']) require(path.join(root, f));
+  'proc/rng.js', 'proc/clock.js', 'proc/inputs.js', 'proc/ring.js', 'proc/pacer.js', 'proc/slowmo.js', 'proc/nav.js', 'proc/pip.js', 'proc/opts.js', 'proc/rig.js', 'proc/motor.js', 'proc/keeper.js', 'proc/grown.js', 'proc/spider.js', 'proc/float.js', 'proc/crane.js', 'proc/trim.js', 'proc/leave.js', 'proc/stands.js', 'proc/lvjob.js', 'proc/sound.js', 'proc/speaker.js', 'proc/hear.js', 'proc/music.js', 'render/render.js', 'test/cpu_step.js', 'test/cpu_air.js']) require(path.join(root, f));
 const F = globalThis.FBF, PHYS = F.PHYS, out = []; let fails = 0;
 const test = (name, ok, note) => { out.push((ok ? 'ok   ' : 'FAIL ') + name + (note ? ' | ' + note : '')); if (!ok) fails++; };
 const run = (g) => { let r; do r = g.next(); while (!r.done); return r.value; };

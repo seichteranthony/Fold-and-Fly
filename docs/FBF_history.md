@@ -2620,3 +2620,16 @@ Tony, 2026-12-22, 18:57: "The problem is those long bits on the cpu. That's mean
 
 **Checks here**: 234 unit tests, 454 s, all right.
 
+### Build 228: the music (2026-12-24)
+
+Tony, 2026-12-24, 21:41, in his sound conversation, with two files: "Drifting beneath is the general theme. The other is the battle theme. Loop em with a few minutes silence between for general. And just loop the battle. The battle theme plays when birds attack."
+
+**What is in** (spec 14): the player (`proc/music.js`) and the two themes as files beside the page (7.9 MB together). The page's own size stays 2 MB, and the browser streams a theme when it first plays. Unpacked whole in memory the two would take 175 MB, so the page never does that.
+
+**What waits**: the battle theme's call from the birds, which the new code does not have yet. The sound test page has a button for an attack, so the change between the themes can be heard there.
+
+**The levels**, measured (EBU R 128): the general theme -14.1 LUFS and the battle theme -14.9 in Tony's files, a cruise with every sound beside the stream about -17, and at the stream's usual distance some 4 dB under that (worked out, not measured). The themes play at 0.32 and 0.5 of their files' level: -24 and -21.
+
+**The cost**: 0.11 ms of CPU for each 16.7 ms of music to unpack here (one thread), and under 0.001 ms a frame of the page's own thread.
+
+**Checks here**: 243 unit tests, 350 s (9 of them the music's, with a stand-in for the browser's player: the loops, the silence, an attack and its end, the switch, a hidden page, a page with no music folder). The built page in a simulated browser: no error.

@@ -1,10 +1,10 @@
-# The sound lab's build: it puts the lab's scripts and its data (data/lab.bin) into soundlab/shell.html and writes one HTML file, soundlab/index.html. It reads four of the game's own modules as they
-# are (the frame's numbers, the perf overlay, the sound's generator and its thread) and changes nothing outside this folder.
+# The sound lab's build: it puts the lab's scripts and its data (data/lab.bin) into soundlab/shell.html and writes one HTML file, soundlab/index.html. It reads five of the game's own modules as they
+# are (the frame's numbers, the perf overlay, the sound's generator and its thread, the music) and changes nothing outside this folder.
 # Usage, from the repository's folder: python3 -I soundlab/build.py
 import base64, os, re, subprocess, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
-ORDER = [('shared/consts.js', ''), ('proc/perf.js', ''), ('proc/sound.js', ''), ('proc/speaker.js', ''), ('soundlab/scene.js', ''), ('soundlab/view.js', ''), ('soundlab/page.js', '')]
-LAB = '2'
+ORDER = [('shared/consts.js', ''), ('proc/perf.js', ''), ('proc/sound.js', ''), ('proc/speaker.js', ''), ('proc/music.js', ''), ('soundlab/scene.js', ''), ('soundlab/view.js', ''), ('soundlab/page.js', '')]
+LAB = '3'
 
 def read(name):
     with open(os.path.join(ROOT, name), encoding='utf-8', newline='') as f:

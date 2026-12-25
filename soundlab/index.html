@@ -115,11 +115,11 @@ FBF.SOLVE = {    // M1's step (spec 5.7; tools/frame_lab.py's step_ngs): BDF2, s
   start: 5,      // the start's points, evenly spaced on the line from the shape carried rigidly toward the predicted places (0) to those places (1); 8 at most
   halve: 4,      // a joint's Newton step tries this many lengths: 1, 1/2, 1/4, 1/8, else no move
   lineHalve: 5,  // a coarse correction tries this many lengths: 1 to 1/16, else no move; 7 at most
-  lean: 0.05,    // a cell's best-fit turn leans this much on its parent's (times the cell's spread)
-  leaf: 12,      // a leaf of the cell tree holds this many sticks at most (build 94)
+  wide: 3,       // build 227: the levels of the blocks' solve that run a thread a task, each in dispatches of its own; the levels after them run in one workgroup (particle/engine.js). Claude's number, until the phone's profile says more
+  leaf: 12,      // a cell of the wing, a tail or a fin, a block of the coarse correction, comes from this many sticks at most (build 94's cell tree)
   whisker: 1e-6, // build 94's whisker on the turns: this share of the largest turn stiffness
   touch: {       // contacts in a world (spec 5.5): a point within margin of a surface on the slot's move is a contact (m); a joint keeps its 3 nearest planes; friction rounds off
-    margin: 0.002, planes: 3, slide: 0.01, cap: 16, // below slide (m/s) of sideways speed; the coarse correction joins the first cap contacts (the joints' order, then the sticks'), 16 at most on the GPU
+    margin: 0.002, planes: 3, slide: 0.01, // below slide (m/s) of sideways speed
     under: 1e-4,   // build 208: m; a joint that the spider built deeper under the ground than this does not touch it until the plane has carried it out (a contact at rest is 5 to 50 um deep)
     fine: 7        // an impact's slot is h / 2^j, j at most fine (build 122): within the margin each approaching contact moves at most one margin a slot, so a 30 m/s approach takes h / 128
   }
@@ -166,14 +166,14 @@ FBF.perf = (function () {
       (iv > 0 ? Math.round(1000 / iv) : 0) + ' fps (' + Math.round(1000 / G.Q.period) + ' Hz, N ' + G.Q.N + ') · frame ' + iv.toFixed(1) + ' ms · late ' + late + ' of ' + n + (G.Q.skipped ? ' · GPU waits ' + G.Q.skipped : '') + '\n' +
       'CPU ' + cpu.toFixed(2) + ' ms a frame (p95 ' + cpu95.toFixed(2) + ') · GPU ' + (P.gn ? gpu.toFixed(2) + ' ms (draw ' + drw.toFixed(2) + (P.wn ? ', window ' + wpm.toFixed(2) : '') + ')' : 'no timestamps') + ' · ' + (n ? (steps / n).toFixed(2) : 0) + ' steps a frame\n' +
       'answer ' + ans + ' frames, max ' + ansMax + ' (' + ansMs.toFixed(1) + ' ms) · in flight ' + G.inFlight + ' · game time ' + Math.round(P.rate * 100) + '% · step ' + C.k + (C.paused ? ' · paused' : '') + '\n' +
-      'snapshot ' + (G.snapTime ? ((now - G.snapTime) / 1000).toFixed(0) + ' s ago' : 'none') + ' · saved ' + (G.saveTime ? ((now - G.saveTime) / 1000).toFixed(0) + ' s ago' : (FBF.store.ready() ? 'not yet' : 'no storage')) + (G.lostCount ? ' · GPU resets ' + G.lostCount : '') + '\n' + FBF.hear.line(); // build 226: what the sound costs
+      'snapshot ' + (G.snapTime ? ((now - G.snapTime) / 1000).toFixed(0) + ' s ago' : 'none') + ' · saved ' + (G.saveTime ? ((now - G.saveTime) / 1000).toFixed(0) + ' s ago' : (FBF.store.ready() ? 'not yet' : 'no storage')) + (G.lostCount ? ' · GPU resets ' + G.lostCount : '') + '\n' + FBF.hear.line() + '\n' + FBF.music.line(); // build 226: what the sound costs. Build 228: where the music stands
   }
   function record(P, cap) { P.rec = { rows: new Float32Array(cap * 8), cap: cap, k: 0, t0: performance.now() }; } // the bench's per-frame rows: time, interval, CPU, steps, late
   return { make: make, frame: frame, answer: answer, attach: attach, show: show, record: record, stat: stat, mean: mean, mid: mid };
 })();
 
 </script>
-<script>FBF.LAB = '2';</script>
+<script>FBF.LAB = '3';</script>
 <script>
 // ---- file: proc/sound.js
 // The sound (build 226; spec 14): every sound of the crash, the flight, the props and the water, made in code, with no recordings. It came from the sound lab (soundlab/), where Tony tuned it.
@@ -441,6 +441,47 @@ registerProcessor('sound', class extends AudioWorkletProcessor { constructor() {
 
 </script>
 <script>
+// ---- file: proc/music.js
+// The music (build 228; spec 14): Tony's two themes. Tony, 2026-12-24, 21:41: "Drifting beneath is the general theme. The other is the battle theme. Loop em with a few minutes silence between for general.
+// And just loop the battle. The battle theme plays when birds attack."
+// - Each theme is a file beside the page (music/), and the browser streams and unpacks it on a thread of its own: unpacked whole, the two would take 175 MB. A page that was opened as a file, or that stands alone
+//   somewhere else, plays them from the game's site.
+// - The music keeps its own pace and pitch in slow motion. The options' sound switch turns it off, a hidden page and the accept test hold it, and a pause of the game does not.
+// - The birds (spec 12) are not in the new code yet. Their code says when they attack: FBF.music.birds(true), and false when the last one is gone. The sound lab has a button for it.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.music = (function () {
+  'use strict';
+  const SITE = 'https://seichteranthony.github.io/Fold-and-Fly/music/', STOP = 0.4; // STOP: s of the fade when the sound goes off
+  // gap: s of silence from one play's end to the next one's start. Under 0: the next play starts so long before the end, over the theme's own fade-out (the battle's last 3.5 s), so the battle's loop has no hole.
+  // vol: the share of the file's own level (-14 and -15 LUFS): the general theme stands about 3 dB under a cruise's sounds, the battle about level with them. up, down: s of its fades. anew: it starts from its beginning each time that it comes. All Claude's numbers, but the loops
+  const theme = (name, file, gap, vol, up, down, anew) => ({ name: name, file: file, gap: gap, vol: vol, up: up, down: down, anew: anew, a: [null, null], at: -1, wait: 0, lev: 0, run: false, put: -1 }); // a: its players (two, for plays that overlap), at: the newest play's, wait: the silence so far (s), lev: its fade (0 to 1), run: it plays or waits in its silence, put: the volume as last set
+  const M = { general: theme('Drifting Beneath', 'drifting_beneath.webm', 180, 0.32, 2.5, 2.5, false), battle: theme('battle', 'battle.webm', -2.5, 0.5, 0.3, 4, true), attack: false, awake: false, last: 0, from: [SITE], src: 0, why: '' };
+  const ALL = [M.general, M.battle];
+  function player(t, i) { let a = t.a[i]; if (a) return a; a = t.a[i] = new Audio(); a.preload = 'auto'; a.onerror = function () { const next = M.from.indexOf(a.base) + 1; if (next < M.from.length) { M.src = Math.max(M.src, next); load(a, t); if (t.run) go(a); } else M.why = 'the music did not load'; }; load(a, t); return a; } // made at a theme's first play, so a page that never needs one never loads it
+  function load(a, t) { a.base = M.from[M.src]; a.src = a.base + t.file; }
+  function go(a) { const p = a.play(); if (p) p.then(() => { M.why = ''; }, (e) => { if (e && e.name === 'NotAllowedError') { M.awake = false; for (const t of ALL) t.run = false; } }); } // (a browser that wants another touch first gets it: wake)
+  function begin(t) { t.at = t.gap < 0 && t.at === 0 ? 1 : 0; t.wait = 0; t.put = -1; const a = player(t, t.at); if (a.currentTime > 0) a.currentTime = 0; go(a); }
+  function hold(t) { if (!t.run) return; t.run = false; for (const a of t.a) if (a) a.pause(); }
+  function tick(now, on) { // once each refresh: on, does someone hear it
+    const dt = Math.min(0.1, Math.max(0, (now - M.last) / 1000)); M.last = now; if (!M.awake) return; if (document.hidden) on = false; const want = M.attack ? M.battle : M.general;
+    for (const t of ALL) { const goal = on && t === want;
+      if (goal && !t.run) { t.run = true; if (t.at < 0) begin(t); else { const a = t.a[t.at]; if (!a.ended) go(a); const b = t.a[1 - t.at]; if (b && !b.ended && b.currentTime > 0) go(b); } } // it comes back where it stopped, in its silence too
+      if (!t.run) continue;
+      t.lev = goal ? Math.min(1, t.lev + dt / t.up) : Math.max(0, t.lev - dt / (on ? t.down : STOP)); const v = t.vol * t.lev; if (v !== t.put) { t.put = v; for (const a of t.a) if (a) a.volume = v; }
+      if (t.lev === 0 && !goal) { hold(t); if (t.anew) { t.at = -1; for (const a of t.a) if (a && a.currentTime > 0) a.currentTime = 0; } continue; }
+      const a = t.a[t.at]; if (a.ended) t.wait += dt; if (t.gap < 0 ? a.ended || a.currentTime >= a.duration + t.gap : a.ended && t.wait >= t.gap) begin(t); } }
+  function hush() { for (const t of ALL) hold(t); } // the page is hidden, where no refresh comes: it stops at once, and the next tick takes it up again
+  function wake() { M.awake = true; } // a touch or a key: a browser plays nothing before one
+  function attach(beside) { // beside: the folder of the files as this page sees it
+    if (/^https?:$/.test(location.protocol)) M.from = [beside, SITE]; for (const n of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, { passive: true }); document.addEventListener('visibilitychange', function () { if (document.hidden) hush(); }); }
+  function birds(on) { M.attack = !!on; }
+  const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  function line() { const t = M.attack ? M.battle : M.general, a = t.at < 0 ? null : t.a[t.at]; return 'music ' + (M.why ? M.why : !t.run || !a ? (M.awake ? 'off' : 'waits for a touch') : a.ended ? 'silent, ' + clock(Math.max(0, t.gap - t.wait)) + ' left' : t.name + ' ' + clock(a.currentTime) + (a.duration > 0 ? ' of ' + clock(a.duration) : '')); } // for the metrics' panel (proc/perf.js)
+  return { M: M, tick: tick, hush: hush, wake: wake, attach: attach, birds: birds, line: line };
+})();
+
+</script>
+<script>
 // ---- file: soundlab/scene.js
 // The sound lab's scenes: they read data/lab.bin, run the clock, and give each frame the plane's shape for the picture and the state and the breaks for the sound. soundlab/page.js runs them on the
 // screen and soundlab/check.js in node, so what is measured is what plays.
@@ -546,11 +587,11 @@ precision mediump float; in vec4 col; out vec4 o; void main() { o = col; }`;
 // feature, its numbers linked", "All with the visual behind. Hideable slider groups. Time changes sim time", and "we need the cpu perf monitor too".
 (function () {
   'use strict';
-  const F = globalThis.FBF, SD = F.sound, SP = F.speaker, SC = F.scene, VW = F.view, PF = F.perf, FN = F.FN, $ = (id) => document.getElementById(id), KEY = 'fbf2.soundlab', LINE = SP.LINE;
+  const F = globalThis.FBF, SD = F.sound, SP = F.speaker, MU = F.music, SC = F.scene, VW = F.view, PF = F.perf, FN = F.FN, $ = (id) => document.getElementById(id), KEY = 'fbf2.soundlab', LINE = SP.LINE;
   const TABS = [['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['all', 'Everything'], ['river', 'River']];
   const GROUPS = { all: [['Loudness of each layer', ['crash', 'flight', 'props', 'river'].map((k) => Object.assign({}, SD.GROUPS[k][0][0], { n: k[0].toUpperCase() + k.slice(1) }))]] }; for (const k in SD.GROUPS) GROUPS[k] = [['Loudness', SD.GROUPS[k][0]], ['Feel', SD.GROUPS[k][1]]]; // the sliders of each panel: the game's own (proc/sound.js). A mix moves several numbers at once
   const PAIRS = [{ n: 'Time', lo: 'tLo', hi: 'tHi', min: 0.03, max: 1.2, a: 'Slowest', b: 'Normal', txt: (v) => (v >= 0.1 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%' }, Object.assign({ n: 'Pitch' }, SD.PAIR)]; // the time's range and its starts are the game's own (proc/opts.js)
-  const P = Object.assign({}, SD.P0), UI = { panel: 'crash', open: {}, sheet: true, perf: true }; let Lb = null, Z = null, W = null, A = null, PM = PF.make(), spin = 0, dirty = true;
+  const P = Object.assign({}, SD.P0), UI = { panel: 'crash', open: {}, sheet: true, perf: true, music: true }; let Lb = null, Z = null, W = null, A = null, PM = PF.make(), spin = 0, dirty = true;
   const fn = new Float64Array(FN.n), bench = { rows: null, on: false };
 
   // ---- what stays when the page closes, and the text that goes back to Claude
@@ -567,7 +608,7 @@ precision mediump float; in vec4 col; out vec4 o; void main() { o = col; }`;
   function acts() { const el = $('acts'), p = UI.panel, add = (b) => el.appendChild(b); el.textContent = ''; if (!Z) return;
     if (p === 'crash') { add(button('Crash small', () => { SC.drop(Z, 'small'); acts(); }, Z.run && Z.size === 'small')); add(button('Crash large', () => { SC.drop(Z, 'large'); acts(); }, Z.run && Z.size === 'large')); }
     if (p === 'flight' || p === 'all') for (const s of ['small', 'large']) add(button(s === 'small' ? 'Small' : 'Large', () => { Z.size = s; Z.run = 0; Z.C.goal = Z.slow; Z.fresh = true; acts(); }, Z.size === s));
-    if (p === 'all') add(button('Crash it', () => { SC.drop(Z, Z.size); acts(); }));
+    if (p === 'all') { add(button('Crash it', () => { SC.drop(Z, Z.size); acts(); })); add(button('Music', () => { UI.music = !UI.music; acts(); save(); }, !!UI.music)); add(button('Birds attack', () => { MU.birds(!MU.M.attack); acts(); }, MU.M.attack)); } // the music plays behind this panel alone (proc/music.js)
     if (p === 'props') for (let i = 1; i <= 5; i++) add(button(String(i), () => { Z.props = i; acts(); }, Z.props === i));
     if (p !== 'crash') add(button('Slow', () => { Z.slow = Z.slow ? 0 : 1; acts(); }, !!Z.slow));
     add(button(A && A.plays ? 'Mute' : 'Sound', (b, had) => { if (had) mute(); acts(); }, undefined)); add(button(UI.sheet ? 'Hide' : 'Tune', () => { UI.sheet = !UI.sheet; $('sheet').hidden = !UI.sheet; acts(); save(); })); }
@@ -621,7 +662,7 @@ precision mediump float; in vec4 col; out vec4 o; void main() { o = col; }`;
 
   // ---- the perf monitor: the game's own rings and graph (proc/perf.js), and under them the sound's time against its line
   function lines() { const n = PM.filled, m = PM.mo; PF.mean(PM.iv, n, m, 0); PF.mean(PM.cpu, n, m, 1); PF.mean(PM.gpu, PM.gn, m, 2); let late = 0; for (let i = 0; i < n; i++) late += PM.late[i];
-    return ['frame ' + m[0].toFixed(1) + ' ms (' + (m[0] > 0 ? Math.round(1000 / m[0]) : 0) + ' fps), late ' + late + ' of ' + n, 'page CPU ' + m[1].toFixed(2) + ' ms a frame (95% under ' + PF.stat(PM, PM.cpu, n, 0.95).toFixed(2) + ')', PM.gn ? 'picture GPU ' + m[2].toFixed(2) + ' ms a frame' : 'picture GPU: this browser gives no time', 'sound CPU ' + (!A || A.ms < 0 ? 'waits for a tap' : A.ms.toFixed(2) + ' ms a frame, its line ' + LINE.toFixed(2) + (A.ms > LINE ? ' OVER' : '')) + (A && A.how ? ', on ' + A.how : ''), 'game time ' + (Z ? (100 * Z.C.s).toFixed(Z.C.s < 0.1 ? 1 : 0) : 0) + '%, sound level ' + (A && A.peak > 1e-4 ? (20 * Math.log10(A.peak)).toFixed(0) + ' dB' : 'silent')]; }
+    return ['frame ' + m[0].toFixed(1) + ' ms (' + (m[0] > 0 ? Math.round(1000 / m[0]) : 0) + ' fps), late ' + late + ' of ' + n, 'page CPU ' + m[1].toFixed(2) + ' ms a frame (95% under ' + PF.stat(PM, PM.cpu, n, 0.95).toFixed(2) + ')', PM.gn ? 'picture GPU ' + m[2].toFixed(2) + ' ms a frame' : 'picture GPU: this browser gives no time', 'sound CPU ' + (!A || A.ms < 0 ? 'waits for a tap' : A.ms.toFixed(2) + ' ms a frame, its line ' + LINE.toFixed(2) + (A.ms > LINE ? ' OVER' : '')) + (A && A.how ? ', on ' + A.how : ''), 'game time ' + (Z ? (100 * Z.C.s).toFixed(Z.C.s < 0.1 ? 1 : 0) : 0) + '%, sound level ' + (A && A.peak > 1e-4 ? (20 * Math.log10(A.peak)).toFixed(0) + ' dB' : 'silent'), MU.line()]; }
   function monitor(now) { if (!UI.perf || now - PM.last < 250) return; PM.last = now; const cv = $('perf').querySelector('canvas'), x = cv.getContext('2d'), w = cv.width, N = PM.iv.length; x.clearRect(0, 0, w, 160); for (let j = 0; j < PM.filled; j++) { const k = (PM.i - PM.filled + j + N) % N, bx = j * w / N, a = Math.min(90, PM.iv[k] * 2.7), c = Math.min(90, PM.cpu[k] * 2.7); x.fillStyle = PM.late[k] ? '#e05a4a' : '#6cc27a'; x.fillRect(bx, 90 - a, w / N + 0.5, a); x.fillStyle = '#5aa0e0'; x.fillRect(bx, 90 - c, w / N + 0.5, c); }
     const H = A ? A.hist.length : 0; for (let j = 0; j < H; j++) { const v = A.hist[(A.hi + j) % H], a = Math.min(56, v * 56); x.fillStyle = v > LINE ? '#e05a4a' : '#e8c15a'; x.fillRect(j * w / H, 158 - a, w / H - 1, a); } x.strokeStyle = 'rgba(255,255,255,0.7)'; x.beginPath(); x.moveTo(0, 158 - LINE * 56); x.lineTo(w, 158 - LINE * 56); x.moveTo(0, 90 - 16.7 * 2.7); x.lineTo(w, 90 - 16.7 * 2.7); x.stroke(); $('perf').querySelector('pre').textContent = lines().join('\n') + (bench.rows ? '\n\nmeasured, ms of CPU for a 16.7 ms frame:\n' + bench.rows.join('\n') : ''); }
   async function measure() { if (bench.on || !Lb) return; bench.on = true; UI.perf = true; $('perf').hidden = false; bench.rows = ['...']; const rows = [], jobs = [['crash small', 'crash', 'small', 0], ['crash large', 'crash', 'large', 0], ['flight', 'flight', 'large', 0], ['1 prop', 'props', 'small', 1], ['5 props', 'props', 'large', 5], ['river', 'river', 'small', 0], ['everything, large, in the crash', 'all', 'large', 5]]; // each panel's sound made on the page's thread with its fine clock: 1.2 s of it, after 0.4 s to settle. All of them run once before that and are not counted, so the browser has its fast code ready
@@ -630,8 +671,8 @@ precision mediump float; in vec4 col; out vec4 o; void main() { o = col; }`;
 
   // ---- the page's loop
   let last = 0, frames = 0; function frame(now) { requestAnimationFrame(frame); const iv = last ? now - last : 16.7; last = now; const t0 = performance.now(), dt = Math.min(0.05, iv / 1000), dpr = Math.min(2, devicePixelRatio || 1), cw = Math.round(innerWidth * dpr), ch = Math.round(innerHeight * dpr), cv = $('view'); W.dp = Math.max(1, 0.8 * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
-    const was = Z.run, t = SC.step(Z, P, dt); send(t); draw(t, dt); if (was === 1 && Z.run === 2 && UI.panel === 'crash') acts(); fn[FN.iv] = iv; fn[FN.cpu] = performance.now() - t0; if (frames++ > 5) PF.frame(PM, fn, 1, iv > 25 ? 1 : 0); if (W.gpu >= 0) { PM.gpu[PM.gi] = W.gpu; PM.gi = (PM.gi + 1) % PM.gpu.length; if (PM.gn < PM.gpu.length) PM.gn++; W.gpu = -1; } monitor(now); }
-  async function boot() { load(); say('Loading'); const b64 = $('labdata').textContent.trim(), bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); const buf = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); Lb = SC.parse(buf); Z = SC.make(Lb); W = VW.make($('view')); $('perf').hidden = !UI.perf; touch(); go(UI.panel); say(W.gl ? 'Tap a button to start the sound.' : 'This browser gives no WebGL2, so there is no picture. Tap a button to start the sound.'); $('copybox').querySelector('button').onclick = () => { $('copybox').hidden = true; }; document.addEventListener('visibilitychange', () => { if (!A) return; if (document.hidden) A.ctx.suspend(); else if (A.plays) A.ctx.resume(); }); requestAnimationFrame(frame); globalThis.__lab = { Z: Z, P: P, W: W, get snd() { return A; }, text: text }; }
+    const was = Z.run, t = SC.step(Z, P, dt); send(t); MU.tick(now, !!(A && A.plays && UI.music && UI.panel === 'all')); draw(t, dt); if (was === 1 && Z.run === 2 && UI.panel === 'crash') acts(); fn[FN.iv] = iv; fn[FN.cpu] = performance.now() - t0; if (frames++ > 5) PF.frame(PM, fn, 1, iv > 25 ? 1 : 0); if (W.gpu >= 0) { PM.gpu[PM.gi] = W.gpu; PM.gi = (PM.gi + 1) % PM.gpu.length; if (PM.gn < PM.gpu.length) PM.gn++; W.gpu = -1; } monitor(now); }
+  async function boot() { load(); MU.attach('../music/'); say('Loading'); const b64 = $('labdata').textContent.trim(), bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); const buf = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); Lb = SC.parse(buf); Z = SC.make(Lb); W = VW.make($('view')); $('perf').hidden = !UI.perf; touch(); go(UI.panel); say(W.gl ? 'Tap a button to start the sound.' : 'This browser gives no WebGL2, so there is no picture. Tap a button to start the sound.'); $('copybox').querySelector('button').onclick = () => { $('copybox').hidden = true; }; document.addEventListener('visibilitychange', () => { if (!A) return; if (document.hidden) A.ctx.suspend(); else if (A.plays) A.ctx.resume(); }); requestAnimationFrame(frame); globalThis.__lab = { Z: Z, P: P, W: W, get snd() { return A; }, text: text }; }
   boot().catch((e) => { say('The page stopped: ' + (e && e.message || e)); });
 })();
 

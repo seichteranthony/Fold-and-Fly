@@ -175,7 +175,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b227', title: 'The crash math on the GPU', date: '2026-12-24' };
+FBF.BUILD = { id: 'b228', title: 'The music', date: '2026-12-24' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -5875,7 +5875,7 @@ FBF.perf = (function () {
       (iv > 0 ? Math.round(1000 / iv) : 0) + ' fps (' + Math.round(1000 / G.Q.period) + ' Hz, N ' + G.Q.N + ') · frame ' + iv.toFixed(1) + ' ms · late ' + late + ' of ' + n + (G.Q.skipped ? ' · GPU waits ' + G.Q.skipped : '') + '\n' +
       'CPU ' + cpu.toFixed(2) + ' ms a frame (p95 ' + cpu95.toFixed(2) + ') · GPU ' + (P.gn ? gpu.toFixed(2) + ' ms (draw ' + drw.toFixed(2) + (P.wn ? ', window ' + wpm.toFixed(2) : '') + ')' : 'no timestamps') + ' · ' + (n ? (steps / n).toFixed(2) : 0) + ' steps a frame\n' +
       'answer ' + ans + ' frames, max ' + ansMax + ' (' + ansMs.toFixed(1) + ' ms) · in flight ' + G.inFlight + ' · game time ' + Math.round(P.rate * 100) + '% · step ' + C.k + (C.paused ? ' · paused' : '') + '\n' +
-      'snapshot ' + (G.snapTime ? ((now - G.snapTime) / 1000).toFixed(0) + ' s ago' : 'none') + ' · saved ' + (G.saveTime ? ((now - G.saveTime) / 1000).toFixed(0) + ' s ago' : (FBF.store.ready() ? 'not yet' : 'no storage')) + (G.lostCount ? ' · GPU resets ' + G.lostCount : '') + '\n' + FBF.hear.line(); // build 226: what the sound costs
+      'snapshot ' + (G.snapTime ? ((now - G.snapTime) / 1000).toFixed(0) + ' s ago' : 'none') + ' · saved ' + (G.saveTime ? ((now - G.saveTime) / 1000).toFixed(0) + ' s ago' : (FBF.store.ready() ? 'not yet' : 'no storage')) + (G.lostCount ? ' · GPU resets ' + G.lostCount : '') + '\n' + FBF.hear.line() + '\n' + FBF.music.line(); // build 226: what the sound costs. Build 228: where the music stands
   }
   function record(P, cap) { P.rec = { rows: new Float32Array(cap * 8), cap: cap, k: 0, t0: performance.now() }; } // the bench's per-frame rows: time, interval, CPU, steps, late
   return { make: make, frame: frame, answer: answer, attach: attach, show: show, record: record, stat: stat, mean: mean, mid: mid };
@@ -6235,6 +6235,47 @@ FBF.hear = (function () {
       out.ms = sum / N; }
     return out; }
   return { H: H, reset: reset, look: look, sheets: sheets, tick: tick, rest: rest, attach: attach, wake: wake, set: set, line: line, cost: cost, flutter: flutter };
+})();
+
+</script>
+<script>
+// ---- file: proc/music.js
+// The music (build 228; spec 14): Tony's two themes. Tony, 2026-12-24, 21:41: "Drifting beneath is the general theme. The other is the battle theme. Loop em with a few minutes silence between for general.
+// And just loop the battle. The battle theme plays when birds attack."
+// - Each theme is a file beside the page (music/), and the browser streams and unpacks it on a thread of its own: unpacked whole, the two would take 175 MB. A page that was opened as a file, or that stands alone
+//   somewhere else, plays them from the game's site.
+// - The music keeps its own pace and pitch in slow motion. The options' sound switch turns it off, a hidden page and the accept test hold it, and a pause of the game does not.
+// - The birds (spec 12) are not in the new code yet. Their code says when they attack: FBF.music.birds(true), and false when the last one is gone. The sound lab has a button for it.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.music = (function () {
+  'use strict';
+  const SITE = 'https://seichteranthony.github.io/Fold-and-Fly/music/', STOP = 0.4; // STOP: s of the fade when the sound goes off
+  // gap: s of silence from one play's end to the next one's start. Under 0: the next play starts so long before the end, over the theme's own fade-out (the battle's last 3.5 s), so the battle's loop has no hole.
+  // vol: the share of the file's own level (-14 and -15 LUFS): the general theme stands about 3 dB under a cruise's sounds, the battle about level with them. up, down: s of its fades. anew: it starts from its beginning each time that it comes. All Claude's numbers, but the loops
+  const theme = (name, file, gap, vol, up, down, anew) => ({ name: name, file: file, gap: gap, vol: vol, up: up, down: down, anew: anew, a: [null, null], at: -1, wait: 0, lev: 0, run: false, put: -1 }); // a: its players (two, for plays that overlap), at: the newest play's, wait: the silence so far (s), lev: its fade (0 to 1), run: it plays or waits in its silence, put: the volume as last set
+  const M = { general: theme('Drifting Beneath', 'drifting_beneath.webm', 180, 0.32, 2.5, 2.5, false), battle: theme('battle', 'battle.webm', -2.5, 0.5, 0.3, 4, true), attack: false, awake: false, last: 0, from: [SITE], src: 0, why: '' };
+  const ALL = [M.general, M.battle];
+  function player(t, i) { let a = t.a[i]; if (a) return a; a = t.a[i] = new Audio(); a.preload = 'auto'; a.onerror = function () { const next = M.from.indexOf(a.base) + 1; if (next < M.from.length) { M.src = Math.max(M.src, next); load(a, t); if (t.run) go(a); } else M.why = 'the music did not load'; }; load(a, t); return a; } // made at a theme's first play, so a page that never needs one never loads it
+  function load(a, t) { a.base = M.from[M.src]; a.src = a.base + t.file; }
+  function go(a) { const p = a.play(); if (p) p.then(() => { M.why = ''; }, (e) => { if (e && e.name === 'NotAllowedError') { M.awake = false; for (const t of ALL) t.run = false; } }); } // (a browser that wants another touch first gets it: wake)
+  function begin(t) { t.at = t.gap < 0 && t.at === 0 ? 1 : 0; t.wait = 0; t.put = -1; const a = player(t, t.at); if (a.currentTime > 0) a.currentTime = 0; go(a); }
+  function hold(t) { if (!t.run) return; t.run = false; for (const a of t.a) if (a) a.pause(); }
+  function tick(now, on) { // once each refresh: on, does someone hear it
+    const dt = Math.min(0.1, Math.max(0, (now - M.last) / 1000)); M.last = now; if (!M.awake) return; if (document.hidden) on = false; const want = M.attack ? M.battle : M.general;
+    for (const t of ALL) { const goal = on && t === want;
+      if (goal && !t.run) { t.run = true; if (t.at < 0) begin(t); else { const a = t.a[t.at]; if (!a.ended) go(a); const b = t.a[1 - t.at]; if (b && !b.ended && b.currentTime > 0) go(b); } } // it comes back where it stopped, in its silence too
+      if (!t.run) continue;
+      t.lev = goal ? Math.min(1, t.lev + dt / t.up) : Math.max(0, t.lev - dt / (on ? t.down : STOP)); const v = t.vol * t.lev; if (v !== t.put) { t.put = v; for (const a of t.a) if (a) a.volume = v; }
+      if (t.lev === 0 && !goal) { hold(t); if (t.anew) { t.at = -1; for (const a of t.a) if (a && a.currentTime > 0) a.currentTime = 0; } continue; }
+      const a = t.a[t.at]; if (a.ended) t.wait += dt; if (t.gap < 0 ? a.ended || a.currentTime >= a.duration + t.gap : a.ended && t.wait >= t.gap) begin(t); } }
+  function hush() { for (const t of ALL) hold(t); } // the page is hidden, where no refresh comes: it stops at once, and the next tick takes it up again
+  function wake() { M.awake = true; } // a touch or a key: a browser plays nothing before one
+  function attach(beside) { // beside: the folder of the files as this page sees it
+    if (/^https?:$/.test(location.protocol)) M.from = [beside, SITE]; for (const n of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, { passive: true }); document.addEventListener('visibilitychange', function () { if (document.hidden) hush(); }); }
+  function birds(on) { M.attack = !!on; }
+  const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  function line() { const t = M.attack ? M.battle : M.general, a = t.at < 0 ? null : t.a[t.at]; return 'music ' + (M.why ? M.why : !t.run || !a ? (M.awake ? 'off' : 'waits for a touch') : a.ended ? 'silent, ' + clock(Math.max(0, t.gap - t.wait)) + ' left' : t.name + ' ' + clock(a.currentTime) + (a.duration > 0 ? ' of ' + clock(a.duration) : '')); } // for the metrics' panel (proc/perf.js)
+  return { M: M, tick: tick, hush: hush, wake: wake, attach: attach, birds: birds, line: line };
 })();
 
 </script>
@@ -10235,6 +10276,7 @@ FBF.main = (function () {
   }
   function frame(ts) { // one refresh of the screen: the steps on every refresh, the draw on every N-th (Tony's call A at build 126: the ladder's slower rate slows only the draw)
     requestAnimationFrame(frame);
+    F.music.tick(ts, F.hear.H.on && !G.testing); // build 228: Tony's music
     if (!G.run) { F.hear.rest(ts); G.Q.lastDraw = 0; G.Q.lastTs = 0; G.kSince = 0; pipShow(false); if (G.views.length) look(G.views[G.views.length - 1]); return; } // build 198: no bird camera's window over a check's view // a stop (a test, a GPU reset) is no time in the flight: the next frame starts the pacer afresh. Build 179: a check's view shows
     const fn = G.fn, FN = F.FN; fn[FN.ts] = ts; // the frame's numbers cross each call in fn, so none is boxed
     const draw = F.pacer.tick(G.Q, fn);
@@ -10665,7 +10707,7 @@ FBF.main = (function () {
     });
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
     $('accept').onclick = function () { F.accept.run({}); };
-    F.hear.attach(); // build 226: the sound starts with the first touch
+    F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
     G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.bands = $('bands'); G.el.bandsN = $('bandsN'); G.el.bandsE = $('bandsE'); G.el.stock = $('stock'); G.el.stockT = ['stockS', 'stockP', 'stockE'].map($); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levStick = $('leverStick'); G.el.levHead = $('leverHead'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; G.el.stockB = $('stockB'); G.el.stockBl = $('stockBl'); // build 164: the throttle
