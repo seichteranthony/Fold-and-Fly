@@ -49,7 +49,7 @@ Tony, 2026-12-25: "that was a pretty good dark to light transition sunrise kinda
 
 - **The sun** (`SUN` in `lab.js`) rolls from one side of the valley's end to the other in 10 minutes: 40 degrees to each side, from 4.5 degrees under the horizon up to 6 degrees and down again. The angles are Claude's numbers. It turns with the look down the valley, so it stays at the valley's end in every bend.
 - **The shadow line** (`litAt`): each row of the valley casts the shadow of its own four edges on the sun's side. So the line comes down the far wall, crosses the floor and goes up the other wall, as on a sundial. The bends of the valley move it too. In the shadow lies a thin wash of ink and blue, darkest along the line. Just outside it the light is warm.
-- The game's own sun still goes behind the plane and over it (`render/render.js`'s `SKY`: Tony's build 216), and it casts the plane's own shadow here too. The two are not one sun yet.
+- The game's own sun still goes behind the plane and over it (`render/render.js`'s `SKY`: Tony's build 216), and it casts the plane's own shadow here too. Tony, 2026-12-25, on whether that shadow stays ahead of the plane with the sun in front: "Keep it ahead". So these are two lights on purpose: the sun at the valley's end lights the land, and the plane's own light stays behind it.
 
 ## Close to the ground
 
