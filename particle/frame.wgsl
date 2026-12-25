@@ -204,14 +204,32 @@ const B_SEV = 32u; // in mrk only: a cracked stick whose tack faded out, so its 
 // loose part and reeled it in. Here each damaged stick with a joint in the chunk's box gets the mark B_WEB (webS), and in the step a web takes the place of its tack and its push (tackF, tackE): it holds the stick's two joints at a length that comes near the stick's own at a set speed (glue0 writes that length's way off into the
 // place of the twist's rest, which a cracked stick does not have). It pulls and pushes both joints alike, so it does not push the plane, and the solve holds it against the air's load. While the float carries the plane the webs pull each joint of the box to its place instead (airL). test/cpu_step.js has the same in f64
 const B_WEB = 256u; // in mrk only: a web lies along this damaged stick
-const B_WB = 8u; const B_WK = 16u; // in the step's breaks (brk): a web holds it in this slot, and as a string, since its stick is folded far off its angle. From bit 5 on: the web's most pull, in 1/256 N
+const B_WB = 8u; const B_WK = 16u; // in the step's breaks (brk): a web holds it in this slot, and as a string, since its stick is folded far off its angle. From bit 8 on: the web's most pull, in 1/256 N. B_SEV in brk (build 234): the stick snapped or severed, so it holds no paper (glued), though a web or its own halves still hold its joints
+// Build 234 (Tony, 2026-12-25, 06:54: "These are still smashing down to little lumps in a hard crash. ... The old nose crashes were almost perfect."): what broke still takes work. Up to build 231 a cracked end turned freely and a snapped stick held nothing, so after a hit each part swung on with all the speed that it had left, until the plane
+// lay folded up. Build 226's solve lost that speed by its own error, and build 227's loses none. Hot glue does not snap: past its break bend a cracked end drags, it holds against its turn with the moment at which it broke, and it stays where it stops (B_DR). The two halves of a snapped stick push on each other while they fold (B_FD, with B_WB:
+// the web's law with its push alone): the splinters hold a share of the wood's strength (PHYS.build.splinters), and with the break in the middle of the stick that moment pushes its joints apart by 2 M / sqrt(L^2 - l^2). Neither acts while the spider's webs bring the parts home on the ground
+const B_DR = 64u; const B_FD = 128u;
 fn webbed(m: u32) -> bool { return (m & (B_WEB | B_GONE)) == B_WEB && !(S.fs.x > 0.0); }
 fn inBox(j: u32) -> bool { let r = rst[j].xyz; return all(r >= S.ba.xyz) && all(r <= S.bb.xyz); } // is joint j's rest place in the chunk's box
 fn webX(k: u32, dl: f32) -> f32 { return dl - lne[3u * k + 1u].w; } // how far past the web's length in this slot the stretch dl is
-fn webP(k: u32, x: f32) -> f32 { let br = brk(k); return f32(br >> 5u) * 0.00390625 * select(1.0, WEB_WEAK, x < 0.0 && (br & B_WK) != 0u); } // the most that the web pulls with at x (above 0) or pushes with (below)
-fn webC(b: f32) -> u32 { return u32(floor(256.0 * min(WEB_PULL, WEB_SIDE / max(b, 1e-6)) + 0.5)) << 5u; } // and that number for a web whose stick stands b (rad) off its angle
+fn webP(k: u32, x: f32) -> f32 { let br = brk(k); return f32(br >> 8u) * 0.00390625 * select(1.0, WEB_WEAK, x < 0.0 && (br & B_WK) != 0u) * select(1.0, 0.0, x > 0.0 && (br & B_FD) != 0u); } // the most that the web pulls with at x (above 0) or pushes with (below)
+fn webC(b: f32) -> u32 { return u32(floor(256.0 * min(WEB_PULL, WEB_SIDE / max(b, 1e-6)) + 0.5)) << 8u; } // and that number for a web whose stick stands b (rad) off its angle
 fn webE(k: u32, x: f32) -> f32 { let y = abs(x); let P = webP(k, x); let xm = P / WEB_STIFF; return select(P * (y - 0.5 * xm), 0.5 * WEB_STIFF * x * x, y <= xm); }
-fn endK(br: u32, b: u32) -> f32 { return select(1.0, select(0.0, WEB_TURN, (br & B_WB) != 0u), (br & b) != 0u); } // how much of its glue's stiffness an end (b: B_I or B_J) has in the step: all while it is glued, none once cracked (it bends freely), or a web's share
+fn endK(br: u32, b: u32, rr: f32) -> f32 { // how much of the glue's stiffness in the step (kg glueF()) an end has (b: B_I or B_J) whose stick stands sqrt(rr) off its rest: all while it is glued, a web's share, or none on a stick that holds nothing. Build 234: a cracked end that drags has the glue's own stiffness up to its break bend, and past it as much as gives that moment
+  if ((br & b) == 0u) { return 1.0; }
+  if ((br & B_DR) != 0u) { return min(1.0, Wd.b.x / sqrt(max(rr, 1e-20))) / glueF(); }
+  return select(0.0, WEB_TURN, (br & (B_WB | B_FD)) == B_WB);
+}
+fn endE(br: u32, b: u32, rr: f32) -> f32 { // twice its energy over that stiffness
+  if ((br & b) != 0u && (br & B_DR) != 0u) { let a = sqrt(rr); let m = Wd.b.x; return select(m * (2.0 * a - m), rr, a <= m) / glueF(); }
+  return endK(br, b, rr) * rr;
+}
+fn endD(br: u32, b: u32, r0: vec3<f32>, s: vec3<f32>) -> f32 { // the change of endE when the way off its rest goes from r0 to r0 + s, from the step itself (build 196)
+  let d = dot(s, 2.0 * r0 + s);
+  if ((br & b) != 0u && (br & B_DR) != 0u) { let a = length(r0); let c = length(r0 + s); let m = Wd.b.x; if (a > m && c > m) { return 2.0 * m * d / ((a + c) * glueF()); } if (a <= m && c <= m) { return d / glueF(); } return endE(br, b, c * c) - endE(br, b, a * a); }
+  return endK(br, b, 0.0) * d;
+}
+fn drags(p: vec3<f32>, b: vec3<f32>) -> vec3<f32> { let d = b - p; return p + d * max(0.0, 1.0 - Wd.b.x / max(length(d), 1e-12)); } // where a cracked end rests after a slot that ended at the bend b, from its rest p before: it gives way past the break bend, and it does not come back
 fn brk(k: u32) -> u32 { return u32(lne[3u * k + 2u].w + 0.5); } // link k's breaks in this step (glue0 copies a stick's from mrk, and a tie has none: the paper never tears)
 fn kOf(k: u32) -> f32 { let w = lne[3u * k].w; return select(w, w * lne[3u * k + 1u].x, k >= D.s.y); } // link k's stiffness in the step: a paper tie holds its share of its square's tension field (glue0)
 fn kAx(k: u32, dl: f32) -> f32 { let tie = k >= D.s.y; return select(kOf(k), 0.0, (tie && dl < 0.0) || (!tie && dl > 0.0 && (brk(k) & (B_I | B_J)) != 0u) || (brk(k) & B_WB) != 0u); } // link k's stiffness at the stretch dl: a paper tie pulls but never pushes (Tony at build 117: paper holds no force under compression), and a stick with a cracked end holds push only (Tony's call 2A at build 112: cracked glue cannot pull)
@@ -267,9 +285,9 @@ fn linkE(k: u32, d: vec3<f32>, qi: vec4<f32>, qj: vec4<f32>) -> f32 { // one lin
   let l = length(d); let e = d / l; let dl = l - bitcast<f32>(lk.z);
   var E = 0.5 * kAx(k, dl) * dl * dl + tackE(k, dl);
   if (lk.w == 0u) {
-    let ga = lne[3u * k + 1u]; let gb = lne[3u * k + 2u]; let gf = glueF(); let oi = endK(br, B_I); let oj = endK(br, B_J); // a broken end bends freely
+    let ga = lne[3u * k + 1u]; let gb = lne[3u * k + 2u]; let gf = glueF();
     let ri = qrot(qi, ga.xyz) - e; let rj = qrot(qj, gb.xyz) - e;
-    E += 0.5 * D.c.x * gf * (oi * dot(ri, ri) + oj * dot(rj, rj));
+    E += 0.5 * D.c.x * gf * (endE(br, B_I, dot(ri, ri)) + endE(br, B_J, dot(rj, rj)));
     var qr = qmul(qconj(qi), qj);
     if (qr.w < 0.0) { qr = -qr; }
     let tau = ang2(dot(qr.xyz, le.xyz), qr.w) - ga.w;
@@ -288,9 +306,9 @@ fn addLink(k: u32, end: u32, d: vec3<f32>, qJ: vec4<f32>, qO: vec4<f32>, J: ptr<
   var gpos = sg * f * e;
   if (lk.w == 0u) {
     let gf = glueF(); let kg = D.c.x * gf; let kt = D.c.y * gf; let Q = (1.0 / l) * Pe; // the glue with its loss joined in: each end's rest direction for the step
-    let bJ = select(B_I, B_J, end == 1u); let bO = select(B_J, B_I, end == 1u); let oJ = endK(br, bJ); let oO = endK(br, bO); // this joint's end and the other's: 0 when broken
+    let bJ = select(B_I, B_J, end == 1u); let bO = select(B_J, B_I, end == 1u); // this joint's end and the other's
     let gvO = qrot(qO, lne[3u * k + 2u - end].xyz); let rO = gvO - e;
-    let gvJ = qrot(qJ, lne[3u * k + 1u + end].xyz); let rJ = gvJ - e;
+    let gvJ = qrot(qJ, lne[3u * k + 1u + end].xyz); let rJ = gvJ - e; let oJ = endK(br, bJ, dot(rJ, rJ)); let oO = endK(br, bO, dot(rO, rO));
     gpos += -sg * kg * oO * (Q * rO) - sg * kg * oJ * (Q * rJ); // both glued ends bend against the stick's direction
     Hpp += ((oO + oJ) * kg / (l * l)) * Pe;
     let gt = oJ * kg * cross(gvJ, rJ);
@@ -629,7 +647,9 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
 @compute @workgroup_size(64) fn hist(@builtin(global_invocation_id) gi: vec3<u32>) { // BDF2's restart (test/cpu_step.js's step, build 122): wherever the slot's time changes, its history
   // becomes each joint moving at its own velocity over the slot's own time, with its turn's last step scaled to it. The slot's weights (tdecide) already take the slot before as this slot's time
   let j = gi.x;
-  if (j >= D.s.x || (flags() & F_RS) == 0u) { return; }
+  if (j >= D.s.x) { return; }
+  yb[yp(j)].w = f32(pcs[j]); // build 234: its piece, for glue0 right after this (a snapped stick's halves push within one piece alone). The free word of the joint's row of planes: glueJ takes it at the slot's end
+  if ((flags() & F_RS) == 0u) { return; }
   let v = vel[j].xyz; let xm = mov(xP(j), -slotDt() * v);
   old[3u * j] = vec4<f32>(xm.h, 0.0); old[3u * j + 1u] = vec4<f32>(xm.l, 0.0); old[3u * j + 2u] = vec4<f32>(v, 0.0);
   let w = trn[2u * j + 1u]; trn[2u * j + 1u] = vec4<f32>((slotDt() / old[3u * D.s.x].x) * w.xyz, w.w);
@@ -722,7 +742,14 @@ fn webTie(k: u32, t: u32, m: vec4<u32>) { // build 231 (test/cpu_step.js's webRe
   lnw[3u * k + 1u] = vec4<f32>(er[0] - r[0].xyz, r[0].w); lnw[3u * k + 2u] = vec4<f32>(er[1] - r[1].xyz, f32((mrk[k] & 7u) | select(0u, B_SNAP, (mrk[k] & B_SEV) != 0u))); // w: the stick's breaks, for every kernel of the step (brk): a severed stick holds nothing, as a snapped one
   if (webbed(mrk[k])) { // build 231: a web along it: how far off the stick's length its two joints stand at this slot's end, and its breaks: a snapped or severed one has both ends off
     let m = mrk[k]; let off = (m & (B_SNAP | B_SEV)) != 0u; if (off || (m & B_I) != 0u) { lnw[3u * k + 1u] = vec4<f32>(er[0] - webTurn(b[0].xyz), 0.0); } if (off || (m & B_J) != 0u) { lnw[3u * k + 2u] = vec4<f32>(er[1] - webTurn(b[1].xyz), 0.0); }
-    lnw[3u * k + 1u].w = webTo(length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z)); let bm = max(length(b[0].xyz), length(b[1].xyz)); lnw[3u * k + 2u].w = f32(webC(bm) | B_WB | select(0u, B_WK, bm > WEB_FOLD) | select(m & 3u, 3u, (m & (B_SNAP | B_SEV)) != 0u));
+    lnw[3u * k + 1u].w = webTo(length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z)); let bm = max(length(b[0].xyz), length(b[1].xyz)); lnw[3u * k + 2u].w = f32(webC(bm) | B_WB | select(0u, B_WK, bm > WEB_FOLD) | select(m & 3u, 3u | B_SEV, off));
+  } else if (!(S.fs.x > 0.0)) { // build 234: what broke still takes work
+    let m = mrk[k]; let g = 3u * D.s.x + 1u + 16u * k; let L = bitcast<f32>(lk.z); let l = length(dif(xP(lk.y), xP(lk.x)));
+    if ((m & (B_SNAP | B_SEV | B_GONE)) == B_SNAP && l < L && yb[yp(lk.x)].w == yb[yp(lk.y)].w) { lnw[3u * k + 1u].w = l - L; lnw[3u * k + 2u].w = f32((u32(floor(256.0 * min(Wd.s.x, Wd.cap[15].w / sqrt((L - l) * (L + l))) + 0.5)) << 8u) | B_WB | B_FD | B_SEV | 3u); } // a snapped stick's halves, from its length now, while its joints are of one piece (test/cpu_step.js's webRest)
+    else if ((m & (B_SNAP | B_SEV)) == 0u && (m & (B_I | B_J)) != 0u) { // a cracked end's rest is where it stopped: the first relaxation's flow holds it, since a cracked end has no other use for its flows (marks)
+      if ((m & B_I) != 0u) { lnw[3u * k + 1u] = vec4<f32>(er[0] - old[g].xyz, lnw[3u * k + 1u].w); }
+      lnw[3u * k + 2u] = vec4<f32>(select(lnw[3u * k + 2u].xyz, er[1] - old[g + 1u].xyz, (m & B_J) != 0u), f32((m & 7u) | B_DR));
+    }
   }
 }
 
@@ -887,9 +914,9 @@ fn linkD(k: u32, end: u32, d: vec3<f32>, dx: vec3<f32>, dq: vec4<f32>, qJ: vec4<
   var dE = select(0.5 * (kn * dm * dm - ka * dl * dl), 0.5 * ka * du * (dl + dm), ka == kn) + tackD(k, dl, dm, du);
   if (lk.w == 0u) {
     let le = lne[3u * k]; let gf = glueF(); let e = d / l; let de = (u - du * e) / ln; // the stick's direction, and its change
-    let bJ = select(B_I, B_J, end == 1u); let bO = select(B_J, B_I, end == 1u); let oJ = endK(br, bJ); let oO = endK(br, bO); // 0 at a broken end
+    let bJ = select(B_I, B_J, end == 1u); let bO = select(B_J, B_I, end == 1u);
     let gvJ = qrot(qJ, lne[3u * k + 1u + end].xyz); let rJ = gvJ - e; let sJ = qmoved(dq, gvJ) - de; let rO = qrot(qO, lne[3u * k + 2u - end].xyz) - e;
-    dE += 0.5 * D.c.x * gf * (oJ * dot(sJ, 2.0 * rJ + sJ) + oO * dot(de, de - 2.0 * rO)); // each glued end's bend: the joint's rJ changes by sJ, the other's rO by -de
+    dE += 0.5 * D.c.x * gf * (endD(br, bJ, rJ, sJ) + endD(br, bO, rO, -de)); // each glued end's bend: the joint's rJ changes by sJ, the other's rO by -de
     var qi = qO; var qj = qJ; var dq1 = vec4<f32>(dq.xyz, -dot(dq.xyz, dq.xyz) / (1.0 + dq.w)); // dq - 1, without the cancellation
     if (end == 0u) { qi = qJ; qj = qO; dq1 = vec4<f32>(-dq.xyz, dq1.w); } // conj(dq) - 1 at end i
     let q0 = qmul(qconj(qi), qj); let sg = select(1.0, -1.0, q0.w < 0.0); let qr = sg * q0; let dr = sg * qmul(qmul(qconj(qi), dq1), qj); // the turn of q_j against q_i (w >= 0), and its change
@@ -1276,10 +1303,10 @@ var<workgroup> wr6: array<vec4<f32>, 4>;
   }
 }
 // Build 230 (Tony, 2026-12-24, 22:01: "I want it to shatter clean kinda without breaking the bulk so much in a light crash", and 22:23: "some splintering was desirable to keep the carnage feel and blow some panels around"): the glue at a
-// joint is one lump (glueJ). While no end there let go, each holds PHYS.build.glue.whole times its strength. With a crack, each end that is left holds cracked times. So a sound joint takes more, a joint that starts to go goes whole, and the load leaves its neighbors. When the
-// part through of its ends let go, the joint holds no paper (peel). The free word of the joint's row of planes in yb holds it from glueJ to the slot's end: twice the count of its ends that let go, and 1 more when it broke through
+// joint is one lump (glueJ). While no end there let go, each holds PHYS.build.glue.whole times its strength. With a crack, each end that is left holds cracked times. So a sound joint takes more, a joint that starts to go goes whole, and the load leaves its neighbors.
+// When all of its ends let go, the joint holds no paper (peel). (Build 234. In builds 230 and 231 60% of them did it. In a hard crash that took the plane's strength away with its paper: Tony's nose crash of the whole plane tore 369 squares, against 242 at build 226.) The free word of the joint's row of planes in yb holds it from glueJ to the slot's end: twice the count of its ends that let go, and 1 more when all did
 fn offAt(j: u32) -> u32 { return u32(yb[yp(j)].w + 0.5) >> 1u; } // how many ends at joint j let go
-fn thruAt(j: u32) -> bool { return (u32(yb[yp(j)].w + 0.5) & 1u) == 1u; } // joint j broke through
+fn thruAt(j: u32) -> bool { return (u32(yb[yp(j)].w + 0.5) & 1u) == 1u; } // every end at joint j let go
 fn holdOf(j: u32) -> f32 { return select(Wd.cap[11].w, Wd.cap[13].w, offAt(j) > 0u); } // how many times its strength each glued end at joint j holds
 @compute @workgroup_size(64) fn glueJ(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a joint, just before marks: from the marks at the slot's start (test/cpu_step.js's glueJ). A snapped or a severed stick counts at both of its joints, a wire of the gear at none
   let j = gi.x;
@@ -1290,10 +1317,9 @@ fn holdOf(j: u32) -> f32 { return select(Wd.cap[11].w, Wd.cap[13].w, offAt(j) > 
     if (k >= D.s.y || wireOf(k)) { continue; }
     let m = mrk[k];
     if ((m & B_GONE) != 0u) { continue; }
-    on++;
-    if ((m & (B_SNAP | B_SEV | (1u << (inc[e] & 1u)))) != 0u) { off++; }
+    if ((m & (B_SNAP | B_SEV | (1u << (inc[e] & 1u)))) != 0u) { off++; } else { on++; }
   }
-  yb[yp(j)].w = f32(2u * off + select(0u, 1u, off > 0u && f32(off) >= Wd.cap[15].w * f32(on)));
+  yb[yp(j)].w = f32(2u * off + select(0u, 1u, off > 0u && on == 0u));
 }
 @compute @workgroup_size(64) fn marks(@builtin(global_invocation_id) gi: vec3<u32>) { // the breaks at the slot's end, kept until the plane goes home (spec 5.2): a glued end whose bend passes its
   // break bend (each end's own: the glue's scatter, Tony's call 3A at build 121) breaks, a stick's pull lets go of its weaker glued end past the glue's grip, and a stick snaps when a contact between its joints bends it past the
@@ -1301,11 +1327,18 @@ fn holdOf(j: u32) -> f32 { return select(Wd.cap[11].w, Wd.cap[13].w, offAt(j) > 
   let k = gi.x;
   if (k >= D.s.y) { if (k - D.s.y < nQ()) { peel(k - D.s.y); } return; } // after the sticks, the paper's squares
   let lk = lnk[k]; let e0 = lne[3u * k].xyz;
-  let b = bendsOf(dif(xP(lk.y), xP(lk.x)), trn[2u * lk.x], trn[2u * lk.y], e0, flapEnds(k, e0));
+  let b = bendsOf(dif(xP(lk.y), xP(lk.x)), trn[2u * lk.x], trn[2u * lk.y], e0, flapEnds(k, e0)); let m0 = mrk[k]; let g0 = 3u * D.s.x + 1u + 16u * k; let p0 = old[g0].xyz; let p1 = old[g0 + 1u].xyz;
   for (var i = 0u; i < 4u; i++) { // each flow at the slot's end (test/cpu_step.js's flow): s_i+ = (tau_i s~_i + hh b+) / (tau_i + hh), BDF2 on ds_i/dt = (b - s_i) / tau_i with the bends b+ at the end and s~_i from the flow as glue0 left it
     let w = bw(); let hh = hstep(); let tau = D.r[i]; let g = 3u * D.s.x + 1u + 16u * k + 4u * i; let s0 = array<vec4<f32>, 2>(old[g], old[g + 1u]); let s1 = array<vec4<f32>, 2>(old[g + 2u], old[g + 3u]);
     old[g] = (tau * (-(w.y * s0[0] + w.z * s1[0]) / w.x) + hh * b[0]) / (tau + hh); old[g + 1u] = (tau * (-(w.y * s0[1] + w.z * s1[1]) / w.x) + hh * b[1]) / (tau + hh); old[g + 2u] = s0[0]; old[g + 3u] = s0[1];
   }
+  if ((m0 & B_I) != 0u) { old[g0] = vec4<f32>(drags(p0, b[0].xyz), old[g0].w); } // build 234: the first flow of a cracked end is where it rests. At the crack that is the design's own angle, so the glue goes on with the moment at which it broke
+  if ((m0 & B_J) != 0u) { old[g0 + 1u] = vec4<f32>(drags(p1, b[1].xyz), 0.0); }
+  marksOf(k, lk, b); let mn = mrk[k] & ~m0;
+  if ((mn & B_I) != 0u) { old[g0] = vec4<f32>(vec3<f32>(0.0), old[g0].w); }
+  if ((mn & B_J) != 0u) { old[g0 + 1u] = vec4<f32>(0.0); }
+}
+fn marksOf(k: u32, lk: vec4<u32>, b: array<vec4<f32>, 2>) { // the breaks of stick k at the slot's end, from its bends b there
   var m = mrk[k];
   if (webbed(m)) { // build 231 (test/cpu_step.js's breaks): a stick with a web along it. Past its reach the web tears. An end that is still glued lets go when it bends too far
     if (length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z) >= 1.2 * WEB_REACH) { mrk[k] = (m & ~B_WEB) | B_SEV; return; }
@@ -1372,7 +1405,7 @@ var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<work
     if (!(onHere(cr.x) && onHere(cr.y) && onHere(cr.z) && onHere(cr.w)) || (m == 0u && !go)) { continue; } // the plane's paper only: debris keeps its paper until it leaves
     let sp = length(0.25 * (vel[cr.x].xyz + vel[cr.y].xyz + vel[cr.z].xyz + vel[cr.w].xyz) - S.wind.xyz); let ed = sqr[SQ * s + 1u]; let cn = mrk[cntAt(D.s.y + s)];
     if (m != 0u) { // build 192: the paper's flag
-      var f = select(0u, 2u, shape(s, select(15u, 7u, ed.w == NONE), cn + 1u) != 0u || thruAt(cr.x) || thruAt(cr.y) || thruAt(cr.z) || thruAt(cr.w)); // build 230: a joint that broke through holds no new paper either
+      var f = select(0u, 2u, shape(s, select(15u, 7u, ed.w == NONE), cn + 1u) != 0u || thruAt(cr.x) || thruAt(cr.y) || thruAt(cr.z) || thruAt(cr.w)); // build 230: a joint with no glued end left holds no new paper either
       for (var e = 0u; e < 4u; e++) { if (air && ed[e] != NONE && sp / (Wd.s.y * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn + 1u)) >= 1.0) { f |= 1u; } }
       if (m == Q_NONE) { let t0 = lnk[D.s.y + 2u * s]; let t1 = lnk[D.s.y + 2u * s + 1u]; f |= select(was, 4u, max(far(t0.x, t0.y, bitcast<f32>(t0.z)), far(t1.x, t1.y, bitcast<f32>(t1.z))) >= Wd.b.x * Wd.cap[9].w); }
       mrk[P0 + s] = f; nf += min(f, 1u);
@@ -1461,7 +1494,7 @@ fn peel(s: u32) { // square s's glued edges at the slot's end (test/cpu_step.js'
     let s0 = seamShare(D.s.y + 2u * s + (e0 >> 1u), e0 & 1u, mrk[cntAt(k)]); let s1 = seamShare(D.s.y + 2u * s + (e1 >> 1u), e1 & 1u, mrk[cntAt(k)]); let sw = min(s0, s1); // build 182: the seams' dice
     if (P * P / (4.0 * kT) - Wd.b.w * sw * sw >= 0.0) { m = m | (17u << select(e1, e0, s0 <= s1)); } // bit e: the edge let go. Bit 4 + e: as a band's line, so the summary's count of peeled edges leaves it out (sum1)
   }
-  for (var e = 0u; e < 4u; e += 1u) { if (ed[e] != NONE && (thruAt(c[e]) || thruAt(c[(e + 1u) & 3u]))) { m = m | (1u << e); } } // build 230: a joint that broke through holds no paper, so the two edges that meet there let go
+  for (var e = 0u; e < 4u; e += 1u) { if (ed[e] != NONE && (thruAt(c[e]) || thruAt(c[(e + 1u) & 3u]))) { m = m | (1u << e); } } // build 230: a joint with no glued end left holds no paper, so the two edges that meet there let go
   mrk[k] = m | shape(s, u32(a.x) | (u32(a.y) << 1u) | (u32(a.z) << 2u) | (u32(a.w) << 3u), mrk[cntAt(k)]); // build 221: and a square that lost its shape
 }
 

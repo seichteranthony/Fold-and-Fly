@@ -199,13 +199,14 @@ FBF.cpuStep = (function () {
       if (Math.hypot(O.x[j * 3] - O.x[i * 3], O.x[j * 3 + 1] - O.x[i * 3 + 1], O.x[j * 3 + 2] - O.x[i * 3 + 2]) - St.L64[k] < R) { O.brk[k] = m | EN.WEB; c++; } }
     if (c) O.pc.cnt = [-1, -1, -1]; return c;
   }
-  function webRest(O, dt) { // build 231 (particle/frame.wgsl's glue0): which links a web holds in this slot (gl.on: 1, or 2 as a string while its stick is folded far), with how much pull at the most (gl.wp), and how far off its length each lets its two joints stand at the slot's end (gl.u0): the way now, less what the web reels in. A web lies along each stick with the mark WEB, and along each diagonal of a square that such a stick
+  function webRest(O, dt) { // build 231 (particle/frame.wgsl's glue0): which links a web holds in this slot (gl.on: 1, or 2 as a string while its stick is folded far; 3, build 234: no web, but a snapped stick whose halves fold), with how much pull at the most (gl.wp), and how far off its length each lets its two joints stand at the slot's end (gl.u0): the way now, less what the web reels in. A web lies along each stick with the mark WEB, and along each diagonal of a square that such a stick
     // borders, if the square's paper (or the stick across it) holds nothing there: a chunk cracked off along straight parallel sticks could else swing sideways on them, as paper is what holds that in a whole plane
     const St = O.St, gl = O.gl, W = FBF.PHYS.spider.web, NO = FBF.frame.NONE; gl.on.fill(0); if (!O.brk || O.rl) return; let any = false;
     const pull = (k, b) => { gl.wp[k] = Math.floor(256 * Math.min(W.pull, W.side / Math.max(b, 1e-6)) + 0.5) / 256; }; // the most pull of a web whose stick stands b (rad) off its angle, in steps of 1/256 N as the GPU keeps it
     const lay = (k) => { const i = St.lnk[k * 4] * 3, j = St.lnk[k * 4 + 1] * 3, d = Math.hypot(O.x[j] - O.x[i], O.x[j + 1] - O.x[i + 1], O.x[j + 2] - O.x[i + 2]) - St.L64[k], a = Math.abs(d); if (k >= St.nS && a >= W.skew * St.L64[k]) return; gl.on[k] = 1; pull(k, 2 * a / St.L64[k]); gl.u0[k] = Math.sign(d) * Math.max(0, a - dt * Math.min(W.most, Math.max(W.least, W.near * a))); };
     for (let k = 0; k < St.nS; k++) if (webbed(O, O.brk[k])) { lay(k); any = true; const m = O.brk[k]; bends(St, k, O.x, O.q, bn, O.er); const b = Math.max(Math.hypot(bn[0], bn[1], bn[2]), Math.hypot(bn[3], bn[4], bn[5])); pull(k, b); if (b > W.fold) gl.on[k] = 2; // each cracked end's rest: its angle now, turned toward its design by the web's swing
       for (let end = 0; end < 2; end++) if ((m & 36) || (m & (1 << end))) { const o = end * 3, l = Math.hypot(bn[o], bn[o + 1], bn[o + 2]), f = l > 0 ? Math.max(0, 1 - W.swing * dt / l) : 0; for (let a = 0; a < 3; a++) gl.e[k * 6 + o + a] = O.er[k * 6 + o + a] - f * bn[o + a]; } }
+    for (let k = 0; k < St.nS; k++) { const m = O.brk[k]; if ((m & 100) !== 4 || gl.on[k] || O.pc.lab[St.lnk[k * 4]] !== O.pc.lab[St.lnk[k * 4 + 1]]) continue; const i = St.lnk[k * 4] * 3, j = St.lnk[k * 4 + 1] * 3, L = St.L64[k], l = Math.hypot(O.x[j] - O.x[i], O.x[j + 1] - O.x[i + 1], O.x[j + 2] - O.x[i + 2]); if (l < L) { gl.on[k] = 3; gl.u0[k] = l - L; gl.wp[k] = EN.fold(L, l); } } // build 234: a snapped stick's two halves push on each other, from its length now on, while its joints are of one piece. Once nothing else holds them together the halves slip past each other (and the solve gives each piece a step length of its own, as pieces share no link)
     if (!any) return;
     for (let s = 0; s < St.nQ; s++) { const e = (c) => St.sq[s * 8 + 4 + (c & 3)], live = (c) => e(c) !== NO && (O.brk[e(c)] & 64) === 0, at = (c) => live(c) || live(c + 3); let w = false; for (let c = 0; c < 4; c++) if (e(c) !== NO && webbed(O, O.brk[e(c)])) w = true;
       if (w) for (let t = 0; t < 2; t++) if (gl.share[2 * s + t] === 0 && at(t) && at(t + 2)) lay(St.nS + 2 * s + t); } // at: a corner that stands, as one of its square's sticks does
@@ -232,13 +233,17 @@ FBF.cpuStep = (function () {
       }
       for (let a = 0; a < 3; a++) { gl.e[k * 6 + a] = O.er[k * 6 + a] - bm[a]; gl.e[k * 6 + 3 + a] = O.er[k * 6 + 3 + a] - bm[3 + a]; }
       gl.tau[k] = bm[6];
+      const m = O.brk ? O.brk[k] : 0; if (m & 3 && !(m & 36) && !O.rl) for (let end = 0; end < 2; end++) if ((m >> end) & 1) for (let a = 0; a < 3; a++) gl.e[k * 6 + end * 3 + a] = O.er[k * 6 + end * 3 + a] - O.gs[k * NA * 7 + end * 3 + a]; // build 234: a cracked end's rest is where it stopped (flow)
     }
-    webRest(O, dt); O.ghNow = false;
+    gl.drag = O.rl ? 0 : BB(); webRest(O, dt); O.ghNow = false;
   }
   const MS = new Float64Array(8); // each relaxation's spring in the step
-  function flow(O, hh) { // each flow at the slot's end (build 121): s_i+ = (tau_i s~_i + hh b+) / (tau_i + hh), BDF2 on ds_i/dt = (b - s_i) / tau_i with the bends b+ at the end; the history moves on
-    const St = O.St, A = FBF.frame.loss.arms, NA = A.length;
-    for (let k = 0; k < St.nS; k++) { bends(St, k, O.x, O.q, bn, O.er); for (let r = 0; r < NA; r++) { const tau = A[r].tau; for (let a = 0; a < 7; a++) { const o = (k * NA + r) * 7 + a; O.gsm[o] = O.gs[o]; O.gs[o] = (tau * O.gst[o] + hh * bn[a]) / (tau + hh); } } }
+  const BB = () => { const C = FBF.PHYS.build; return 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width); }; // the glue's break bend (rad), as brkOf has it
+  function flow(O, hh) { // Build 234: the first flow of a cracked end holds no loss but the bend at which it rests. It gives way when the end bends further off it than the break bend, and it does not come back (particle/frame.wgsl's drags).
+    // each flow at the slot's end (build 121): s_i+ = (tau_i s~_i + hh b+) / (tau_i + hh), BDF2 on ds_i/dt = (b - s_i) / tau_i with the bends b+ at the end; the history moves on
+    const St = O.St, A = FBF.frame.loss.arms, NA = A.length, bb = BB();
+    for (let k = 0; k < St.nS; k++) { bends(St, k, O.x, O.q, bn, O.er); for (let r = 0; r < NA; r++) { const tau = A[r].tau; for (let a = 0; a < 7; a++) { const o = (k * NA + r) * 7 + a; O.gsm[o] = O.gs[o]; O.gs[o] = (tau * O.gst[o] + hh * bn[a]) / (tau + hh); } }
+      const m = O.brk ? O.brk[k] : 0; for (let end = 0; end < 2; end++) if ((m >> end) & 1) { const o = k * NA * 7 + end * 3, d0 = bn[end * 3] - O.gsm[o], d1 = bn[end * 3 + 1] - O.gsm[o + 1], d2 = bn[end * 3 + 2] - O.gsm[o + 2], f = Math.max(0, 1 - bb / Math.max(Math.hypot(d0, d1, d2), 1e-12)); O.gs[o] = O.gsm[o] + f * d0; O.gs[o + 1] = O.gsm[o + 1] + f * d1; O.gs[o + 2] = O.gsm[o + 2] + f * d2; } }
   }
   // ---- contacts in a world (tools/frame_lab.py's contacts, touch_terms and rigid_stop) ----
   function world(St) { return FBF.world.numbers(St); } // the world's numbers (proc/world.js)
@@ -853,13 +858,10 @@ FBF.cpuStep = (function () {
     return N;
   }
   function glueJ(O) { // build 230 (Tony, 2026-12-24, 22:01: "I want it to shatter clean kinda without breaking the bulk so much in a light crash", and 22:23: "some splintering was desirable to keep the carnage feel and blow some panels around"; particle/frame.wgsl's glueJ):
-    // the glue at each joint is one lump, from the marks at the slot's start. O.jb: how many ends of the built sticks there let go (a snapped or a severed stick counts at both of its joints, a wire of the gear at none). O.thru: 1 when at least the part PHYS.build.glue.through of
-    // them did: the joint broke through, and it holds no paper. While no end let go, each end holds PHYS.build.glue.whole times its strength, and then each end that is left cracked times (holdOf). So a sound joint takes more, a joint that starts to go goes whole, and the load leaves its neighbors
-    const St = O.St, inc = St.inc, th = FBF.PHYS.build.glue.through;
-    for (let j = 0; j < O.n; j++) {
-      let on = 0, off = 0; for (let e = inc[j]; e < inc[j + 1]; e++) { const k = inc[e] >> 1; if (k >= St.nS || St.wire[k]) continue; const m = O.brk[k]; if (m & 64) continue; on++; if (m & (36 | (1 << (inc[e] & 1)))) off++; }
-      O.jb[j] = off; O.thru[j] = off > 0 && off >= Math.fround(Math.fround(th) * on) ? 1 : 0;
-    }
+    // the glue at each joint is one lump, from the marks at the slot's start. O.jb: how many ends of the built sticks there let go (a snapped or a severed stick counts at both of its joints, a wire of the gear at none). While no end let go, each end holds PHYS.build.glue.whole times its strength,
+    // and then each end that is left cracked times (holdOf). So a sound joint takes more, a joint that starts to go goes whole, and the load leaves its neighbors. O.thru: 1 when all of its ends let go: then it holds no paper either (build 234; in builds 230 and 231 60% of them did it, and in a hard crash the plane lost its strength with its paper)
+    const St = O.St, inc = St.inc;
+    for (let j = 0; j < O.n; j++) { let on = 0, off = 0; for (let e = inc[j]; e < inc[j + 1]; e++) { const k = inc[e] >> 1; if (k >= St.nS || St.wire[k]) continue; const m = O.brk[k]; if (m & 64) continue; if (m & (36 | (1 << (inc[e] & 1)))) off++; else on++; } O.jb[j] = off; O.thru[j] = off > 0 && on === 0 ? 1 : 0; }
   }
   function holdOf(O, j) { const g = FBF.PHYS.build.glue; return O.jb[j] ? g.cracked : g.whole; } // how many times its strength each glued end at joint j holds
   function brkOf(O, k, out) { // stick k's break tests at the slot's end (particle/frame.wgsl's marks): out = [each end's bend less its break bend (each end's own, FBF.frame.share), the push's moment
@@ -950,7 +952,7 @@ FBF.cpuStep = (function () {
   function squareOf(O, s) { // the mark of square s at the slot's end (particle/frame.wgsl's peel): its seams that peel (peelOf), those that let go because the square lost its shape (shapeOf), or the stick across it that lets go (acrossOf)
     let m = O.brk[O.St.nS + s]; if ((m & 15) === 15) return acrossOf(O, s) >= 0 ? m | EN.SPLIT : m;
     peelOf(O, s, pt); for (let e = 0; e < 4; e++) if (pt[e] >= 0) m |= (pt[17] === e ? 17 : 1) << e; // build 148: a band's weaker line takes bit 4 + e too, so the counts leave it out (pieceCounts)
-    for (let e = 0; e < 4; e++) if (O.St.sq[s * 8 + 4 + e] !== 0xFFFFFFFF && (O.thru[O.St.sq[s * 8 + e]] || O.thru[O.St.sq[s * 8 + ((e + 1) & 3)]])) m |= 1 << e; // build 230: a joint that broke through holds no paper, so the two edges that meet there let go
+    for (let e = 0; e < 4; e++) if (O.St.sq[s * 8 + 4 + e] !== 0xFFFFFFFF && (O.thru[O.St.sq[s * 8 + e]] || O.thru[O.St.sq[s * 8 + ((e + 1) & 3)]])) m |= 1 << e; // build 230: a joint with no glued end left holds no paper, so the two edges that meet there let go
     return m | shapeOf(O, s, 0);
   }
   function breaks(O) { // the breaks at the slot's end (brkOf, peelOf): a glued end past its break bend breaks, a stick snaps when its contact between its joints pushes it past the wood's strength or (build 186) its push along its length passes 60 N (bit 2: it holds nothing), and a paper edge peels. It returns the count of new breaks
@@ -960,7 +962,7 @@ FBF.cpuStep = (function () {
       let m = O.brk[k];
       if (webbed(O, m)) { // build 231: a stick with a web along it. Past its reach the web tears. Its glue still lets go at an end that bends too far, but it does not snap by a push that the web gives, and its tack is the web's
         const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], W = FBF.PHYS.spider.web; if (Math.hypot(O.x[j * 3] - O.x[i * 3], O.x[j * 3 + 1] - O.x[i * 3 + 1], O.x[j * 3 + 2] - O.x[i * 3 + 2]) - St.L64[k] >= 1.2 * W.reach) { O.brk[k] = (m & ~EN.WEB) | 32; nb++; continue; }
-        if (!(m & 36)) { brkOf(O, k, bt); for (let end = 0; end < 2; end++) if (bt[end] >= 0) m |= 1 << end; if (m !== O.brk[k]) { nb++; O.brk[k] = m; } } continue; }
+        if (!(m & 36)) { brkOf(O, k, bt); for (let end = 0; end < 2; end++) if (bt[end] >= 0) m |= 1 << end; if (m !== O.brk[k]) { nb++; torn(O, k, m); O.brk[k] = m; } } continue; }
       if (m & 36) continue; // a snapped or severed stick breaks no more
       const nc = (m & 1) + ((m >> 1) & 1);
       if (nc) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], l = Math.hypot(O.x[j * 3] - O.x[i * 3], O.x[j * 3 + 1] - O.x[i * 3 + 1], O.x[j * 3 + 2] - O.x[i * 3 + 2]); if (l - St.L64[k] >= nc * FBF.PHYS.build.glue.fade) { O.brk[k] = m | 32; nb++; continue; } } // the tack fades to nothing at the fade's stretch on each cracked end, and the link severs (bit 5, build 128)
@@ -969,10 +971,11 @@ FBF.cpuStep = (function () {
       for (let end = 0; end < 2; end++) if (bt[end] >= 0 && !w) m |= 1 << end;
       if (!(m & 3) && bt[5] >= 0 && !w) m |= bt[6] === 0 ? 1 | 8 : 2 | 16; // the pull, while both ends are still glued: bit 3 (or 4) marks an end that let go in pull, for the counts
       if (bt[2] >= 0 || bt[7] >= 0) m |= 4; // a snap: its contact bends it past the wood's strength, or (build 186) its push along its length passes 60 N
-      if (m !== O.brk[k]) { nb++; O.brk[k] = m; }
+      if (m !== O.brk[k]) { nb++; torn(O, k, m); O.brk[k] = m; }
     }
     return nb;
   }
+  function torn(O, k, m) { const o = k * FBF.frame.loss.arms.length * 7; for (let end = 0; end < 2; end++) if (((m & ~O.brk[k]) >> end) & 1) for (let a = 0; a < 3; a++) O.gs[o + end * 3 + a] = 0; } // build 234: an end that cracks now drags from the design's own angle, so its glue goes on with the moment at which it broke (flow; particle/frame.wgsl's marks)
   function over(O, dt, air, wind) { // build 190 (Tony, 2026-12-16, 21:25 to 21:41; particle/frame.wgsl's over): overspeed. While the air acts, a glued paper seam of the plane lets go when its square's
     // airspeed (the mean velocity of its four corners, less the wind) passes PHYS.build.overspeed.speed times the seam's dice, one seam at a time: the charge fills with the slots' game time
     // in whole microseconds up to 1 / cap s, and when it is full the seam most past its limit lets go (the lowest seam on a tie) and the charge empties. A square flies away when its last
@@ -991,7 +994,7 @@ FBF.cpuStep = (function () {
       const was = O.poff[s] & 4; O.poff[s] = 0;
       if (!(here(c0) && here(c1) && here(c2) && here(c3)) || (m === 0 && !go)) continue; // the plane's paper only: debris keeps its paper until it leaves
       let sp = 0; for (let d = 0; d < 3; d++) { const u = 0.25 * (v[c0 * 3 + d] + v[c1 * 3 + d] + v[c2 * 3 + d] + v[c3 * 3 + d]) - W[d]; sp += u * u; } sp = Math.sqrt(sp);
-      if (m !== 0) { let f = shapeOf(O, s, 1) || O.thru[c0] || O.thru[c1] || O.thru[c2] || O.thru[c3] ? 2 : 0; /* build 230: a joint that broke through (glueJ) holds no new paper either */ if (air) for (let e = 0; e < 4; e++) if (St.sq[s * 8 + 4 + e] !== NONE && sp / (C.speed * FBF.frame.seam(nS + 2 * s + (e >> 1), e & 1, O.cnt[nS + s] + 1)) >= 1) f |= 1; if (m === 255) { let d = 0; for (let w = 0; w < 2; w++) { const k = nS + 2 * s + w, i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], x = O.x; d = Math.max(d, Math.abs(Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]) - St.L64[k]) / St.L64[k]); } f |= d >= 2 * G2.glue.strength * G2.glue.t / (G2.glue.E * G2.stick.width) * G2.across ? 4 : was; } O.poff[s] = f; if (f) nf++; } // build 192: the paper's flag
+      if (m !== 0) { let f = shapeOf(O, s, 1) || O.thru[c0] || O.thru[c1] || O.thru[c2] || O.thru[c3] ? 2 : 0; /* build 230: a joint with no glued end left (glueJ) holds no new paper either */ if (air) for (let e = 0; e < 4; e++) if (St.sq[s * 8 + 4 + e] !== NONE && sp / (C.speed * FBF.frame.seam(nS + 2 * s + (e >> 1), e & 1, O.cnt[nS + s] + 1)) >= 1) f |= 1; if (m === 255) { let d = 0; for (let w = 0; w < 2; w++) { const k = nS + 2 * s + w, i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], x = O.x; d = Math.max(d, Math.abs(Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]) - St.L64[k]) / St.L64[k]); } f |= d >= 2 * G2.glue.strength * G2.glue.t / (G2.glue.E * G2.stick.width) * G2.across ? 4 : was; } O.poff[s] = f; if (f) nf++; } // build 192: the paper's flag
       if (!go || (m & 15) === 15) continue;
       let gw = 0, g = 0; for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k === NONE) continue; gw++; if (!((m >> e) & 1) && !(O.brk[k] & 36)) g++; } // its seams when whole, and those that hold now
       const zip = Math.fround(Math.sqrt(Math.fround(g / gw))); // as frame.wgsl's sqrt(f32(g) / f32(gw)) in f32
@@ -1230,5 +1233,15 @@ FBF.cpuStep = (function () {
     for (let i = 0; i < O.n; i++) K += 0.5 * O.m[i] * (O.v[i * 3] ** 2 + O.v[i * 3 + 1] ** 2 + O.v[i * 3 + 2] ** 2);
     return { E: E, K: K };
   }
-  return { putWebs: putWebs, webbed: webbed, glueJ: glueJ, holdOf: holdOf, over: over, offTest: offTest, offs: offs, piecesOf: piecesOf, rigidPieces: rigidPieces, pieceSums: pieceSums, pieceLineAt: pieceLineAt, coarseAt: coarseAt, segSeg: segSeg, make: make, reset: reset, home: home, step: step, energy: energy, bestTurn: bestTurn, fit: fit, flapJoin: flapJoin, setFlap: setFlap, qToM: qToM, world: world, brkOf: brkOf, peelOf: peelOf, breaks: breaks, lineAt: lineAt, pieces: pieces, searchStep: searchStep, settle: settle, rigidMove: rigidMove, pieceCountsOf: pieceCounts, PP: PP, paperKind: paperKind, shapeOf: shapeOf, acrossOf: acrossOf, squareOf: squareOf, paperLeft: paperLeft, paperHinge: paperHinge, paper: paper, paperCorners: paperCorners, leavePart: leavePart, buildPart: buildPart, takePart: takePart, parts: { G: G, gradient: gradient, touch: touch, restart: restart } };
+  function shapeKept(St, X, on, brk, near) { // build 234 (Tony, 2026-12-25, 06:54: "The whole plane is gone after a hard hit, still."): how much of a crashed plane is still the plane: the most of its joints (on: 1 each) that stand within near m of their places in the design, on one rigid placement of it. The search starts at each of the four largest
+    // parts that whole sticks hold, and takes in what fits. X: the joints' places (3 a joint), brk: the sticks' marks. Returns the count of joints (joints), of those that stand together (kept), and of the largest such part (part)
+    const n = St.n, G = Int32Array.from({ length: n }, (_, i) => i), root = (j) => { while (G[j] !== j) { G[j] = G[G[j]]; j = G[j]; } return j; }, P = new Float64Array(3 * n), F = new Float64Array(19), parts = new Map(); let all = 0, kept = 0;
+    for (let k = 0; k < St.nS; k++) if ((brk[k] & 103) === 0) { const a = root(St.lnk[k * 4]), b = root(St.lnk[k * 4 + 1]); if (a !== b) G[Math.max(a, b)] = Math.min(a, b); }
+    for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) P[i * 3 + c] = St.pos[i * 4 + c]; if (!on[i]) continue; all++; const q = root(i); if (!parts.has(q)) parts.set(q, []); parts.get(q).push(i); }
+    const list = [...parts.values()].sort((a, b) => b.length - a.length);
+    for (const p of list.slice(0, 4)) { let W = new Float64Array(n); for (const i of p) W[i] = 1; if (p.length < 4) continue;
+      for (let t = 0; t < 12; t++) { fit({ n: n, m: W }, P, X, F); const w = new Float64Array(n); let c = 0; for (let i = 0; i < n; i++) if (on[i]) { let d = 0; for (let a = 0; a < 3; a++) { const u = F[3 + a] + F[6 + a * 3] * (P[i * 3] - F[0]) + F[7 + a * 3] * (P[i * 3 + 1] - F[1]) + F[8 + a * 3] * (P[i * 3 + 2] - F[2]) - X[i * 3 + a]; d += u * u; } if (d < near * near) { w[i] = 1; c++; } } kept = Math.max(kept, c); if (c < 4) break; W = w; } }
+    return { joints: all, kept: kept, part: list.length ? list[0].length : 0 };
+  }
+  return { shapeKept: shapeKept, putWebs: putWebs, webbed: webbed, glueJ: glueJ, holdOf: holdOf, over: over, offTest: offTest, offs: offs, piecesOf: piecesOf, rigidPieces: rigidPieces, pieceSums: pieceSums, pieceLineAt: pieceLineAt, coarseAt: coarseAt, segSeg: segSeg, make: make, reset: reset, home: home, step: step, energy: energy, bestTurn: bestTurn, fit: fit, flapJoin: flapJoin, setFlap: setFlap, qToM: qToM, world: world, brkOf: brkOf, peelOf: peelOf, breaks: breaks, lineAt: lineAt, pieces: pieces, searchStep: searchStep, settle: settle, rigidMove: rigidMove, pieceCountsOf: pieceCounts, PP: PP, paperKind: paperKind, shapeOf: shapeOf, acrossOf: acrossOf, squareOf: squareOf, paperLeft: paperLeft, paperHinge: paperHinge, paper: paper, paperCorners: paperCorners, leavePart: leavePart, buildPart: buildPart, takePart: takePart, parts: { G: G, gradient: gradient, touch: touch, restart: restart } };
 })();

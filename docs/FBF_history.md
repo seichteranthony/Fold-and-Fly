@@ -2721,3 +2721,59 @@ Tony, 2026-12-25, 08:27, with build 232 on his phone: "It gets up to 1.01 ms in 
 | The river | 0.058 | 0.037 |
 
 - **The sound is the same**: both generators from one seed, sample by sample, over 7 s: the difference is 83 dB or more under the crash, and 141 dB or more under the flight, the props and the river.
+
+### Build 234: the nose crumples, the plane stays (2026-12-25)
+
+Tony, 2026-12-25, 06:54, with build 231's phone log: "A. But she should start catching at B
+
+These are still smashing down to little lumps in a hard crash. The whole plane is gone after a hard hit, still.  I thought I said 2/3rds of the way back to the lesser destruction we had before.   The old nose crashes were almost perfect."
+
+- **The drift**: at 22:01 the day before he asked for "2/3rds back to 226". Claude read that for the light crash alone. The hard crash stayed at build 227's level, and build 230's paper rule made it worse: the whole plane's splat on his phone left 1 square on the ground at build 219, 93 at build 226, 194 at build 227 and 229 at build 231.
+- **The cause**: build 226's solve stopped short, and the slot's end moved the plane as a rigid body to keep its momentum, so a hit slowed the plane with no load in its frame. Build 227's solve converges. Then a hit runs through the whole frame, and nothing took the speed out of the torn parts: a cracked end turned freely, and a snapped stick held nothing.
+- **Torn glue drags**: a cracked end holds against its turn with the moment at which it broke, and it stays where it stops.
+- **Snapped sticks take work**: their halves push on each other while they fold, with half of the wood's strength at the break.
+- **The paper at a broken joint** lets go once all of the joint's ends are off, not 60% of them.
+- **The spider catches earlier**: her webs go on a part that fewer than five joints hold (his B). Fewer than three (his A) comes before the others.
+- **A fault of build 231**: she began the same chunk again and again (10830 times in his flights). And on the GPU a snapped stick with a web on it still held its paper.
+
+**Hard crashes in the lab** (the CPU step, the start plane, the mean of five starts each):
+
+| Crash | Measure | Build 226 | Build 227 | Build 231 | Build 234 |
+| --- | --- | --- | --- | --- | --- |
+| Straight down, 10 m/s | still in the plane's shape | 61% | 47% | 33% | 60% |
+| | squares that stay whole | 69% | 56% | 37% | 61% |
+| Straight down, 8 m/s | shape | 72% | 64% | 60% | 79% |
+| | squares | 84% | 68% | 35% | 83% |
+| 45 degrees, 10 m/s | shape | 80% | 67% | 49% | 85% |
+| | squares | 87% | 79% | 53% | 89% |
+| 60 degrees, 8 m/s | shape | 84% | 77% | 48% | 85% |
+| | squares | 95% | 94% | 74% | 96% |
+| The mean | shape | 74% | 64% | 48% | 77% |
+| | squares | 84% | 74% | 50% | 82% |
+
+**The whole plane** (845 joints, 227 g, one run each; the share of its mass in the five largest rigid parts, and the largest one):
+
+| Crash | Build 226 | Build 231 | Build 234 |
+| --- | --- | --- | --- |
+| Straight down, 10 m/s | 75%, largest 51% | 38%, 10% | 63%, 15% |
+| Straight down, 8 m/s | 65%, 22% | 72%, 27% | 87%, 33% |
+| 45 degrees, 10 m/s | 90%, 62% | 58%, 22% | 92%, 39% |
+| Squares that stay whole (the same order) | 61%, 58%, 71% | 28%, 50%, 39% | 56%, 66%, 68% |
+
+So the whole plane breaks into a few large parts again. In the straight nose dive at 10 m/s its wings now break off at the roots, where build 226 kept them on the hull. A ground that gives more, and one that bounces less, did not change that. Tony's call is open: the wings come off as large parts (A), or stronger wing roots (B).
+
+**Light crashes**: at 6 m/s and 45 degrees 18 ends at 9 joints and 2 paper edges (build 231: 16, 9 and 18), at 8 m/s 56 ends at 26 joints (50 at 24).
+
+**Repairs in the lab**:
+
+| What | Build 234 | Build 231 |
+| --- | --- | --- |
+| A wing that cracked through in a cruise | whole after 0.74 s, never more than 2.4 mm off its place | 1.2 s, 11 mm |
+| The same with four long sticks left | caught and whole after 0.72 s | not caught |
+| A wing half of the two-engine plane | whole after 1.1 s | 1.4 s |
+| A dive at 9 m/s, 50 degrees nose down | in shape after 1 s, the last crack glued after 4 s | 1 s and 3.5 s |
+| A wing's end cut off at rest on the ground | home within 1 s, glued on after 1.25 s, whole after 1.8 s | glued on after 1.5 s, whole after 1.9 s |
+
+**What did not help**: a softer ground (a hit then lasts longer and lower, but at 45 degrees the hull broke at the gear), and stiffer splinters.
+
+**Checks here**: 252 of 252 unit tests, 492 s. The software GPU against the CPU step: the step (0.2 um), the tree hits (0.09 um), the nosedive (0.03 um, 105 breaks, none different), the debris (0.05 um), the pieces, and the growth with the webs and the squeezed plane (no mark, piece or square different).

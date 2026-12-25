@@ -7,7 +7,7 @@
 // so it holds the share of them with both edges glued (share). A stick with a cracked glued end holds push only (Tony's call 2A at build 112),
 // and a tack: each cracked end's glue string pulls with the glue's tack, rising over the glue's thickness and fading to nothing at its fade, where the
 // link severs (tack, build 128: Tony's 2B at build 117 and his A at build 118). A severed stick (bit 5) holds nothing, as a snapped one (bit 2).
-// Build 94's frame model when small.
+// Build 94's frame model when small. Build 234: what broke still takes work: a cracked end drags against its turn, and a snapped stick's halves push while they fold (link).
 // The glue's loss (spec 5.7) joins a step's glue terms: gl holds each stick's rest directions at its two ends and its twist's rest for
 // the step, and the factor on kg and kt (test/cpu_step.js's glueRest). Without gl: the strain alone.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
@@ -19,9 +19,13 @@ FBF.energy = (function () {
     out[0] = nc * (x <= t ? 0.5 * ks * x * x : 0.5 * ks * t * t + T * ((x - t) - (x * x - t * t) / (2 * F))); out[1] = g <= t ? ks * g : T * Math.max(0, 1 - g / F); out[2] = g <= t ? ks / nc : out[1] / dl; // (build 227: while the pull fades its own slope is negative, so the matrix takes the pull over the stretch. With no stiffness for it a loose joint's step ran past the point where the stick closes, and the whole plane's correction was refused with it)
     return out;
   }
+  function fold(L, l) { // build 234 (Tony, 2026-12-25, 06:54: "These are still smashing down to little lumps in a hard crash."): the push (N) between the joints of a snapped stick of the length L that stand l apart (l < L), as its two halves fold about the break. Its splinters hold PHYS.build.splinters of the
+    // wood's strength M, and the break stands sqrt(L^2 - l^2) / 2 beside the line between the joints, so the push is 2 M / sqrt(L^2 - l^2), and at the most what snaps a stick. In steps of 1/256 N, as the GPU keeps it (particle/frame.wgsl's glue0)
+    const C = FBF.PHYS.build, M = C.splinters * C.rupture * Math.pow(C.stick.width, 3) / 6; return Math.floor(256 * Math.min(C.pushSnap, 2 * M / Math.sqrt((L - l) * (L + l))) + 0.5) / 256;
+  }
   const TK = new Float64Array(3), WEB = 256; // WEB (build 231): the mark of a damaged stick with one of the spider's webs along it
-  function web(x, out, P, push) { // build 231 (particle/frame.wgsl's tackF and tackE): a web x m past the length that it has in this slot (test/cpu_step.js's glueRest): it pulls and pushes, with PHYS.spider.web.stiff up to its most pull, so it holds its two joints at that length against the air's load. P: its most pull in this slot (webRest), push: the share of that with which it pushes. out: its energy, its pull, and its stiffness for the block
-    const W = FBF.PHYS.spider.web, F = x < 0 ? P * push : P, y = Math.abs(x), xm = F / W.stiff;
+  function web(x, out, P, push, pull) { // build 231 (particle/frame.wgsl's tackF and tackE): a web x m past the length that it has in this slot (test/cpu_step.js's glueRest): it pulls and pushes, with PHYS.spider.web.stiff up to its most pull, so it holds its two joints at that length against the air's load. P: its most pull in this slot (webRest), push: the share of that with which it pushes, pull (build 234): 0 for a snapped stick's halves, which only push. out: its energy, its pull, and its stiffness for the block
+    const W = FBF.PHYS.spider.web, F = x < 0 ? P * push : P * pull, y = Math.abs(x), xm = F / W.stiff;
     if (y <= xm) { out[0] = 0.5 * W.stiff * x * x; out[1] = W.stiff * x; out[2] = W.stiff; } else { out[0] = F * (y - 0.5 * xm); out[1] = x > 0 ? F : -F; out[2] = F / y; }
     return out;
   }
@@ -49,11 +53,11 @@ FBF.energy = (function () {
   }
   function link(St, k, x, q, O, kg, kt, gl, brk) { // link k's energy, gradient and block at places x and turns q, into O; gl: the step's glue (its loss joined in, and each tie's share), or none; brk: each link's
     // breaks (bit 0 its glued end i broken, bit 1 its end j, bit 2 the stick snapped: particle/frame.wgsl's B_I, B_J and B_SNAP), then each square's peeled edges, or none
-    const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], L = St.L64[k], ka = St.k64[k] * (k < St.nS ? 1 : gl ? gl.share[k - St.nS] : brk ? share(St, brk, k) : 1), g = O.g, H = O.H, mk = brk && k < St.nS ? brk[k] : 0, wb = gl && gl.on[k] > 0, b = wb ? (mk & 36 ? 3 : mk & 3) : mk; // wb (build 231): a web holds this stick's place in this slot, a snapped or severed one's too, or lies along this diagonal of a square with no paper (test/cpu_step.js's webRest)
+    const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], L = St.L64[k], ka = St.k64[k] * (k < St.nS ? 1 : gl ? gl.share[k - St.nS] : brk ? share(St, brk, k) : 1), g = O.g, H = O.H, mk = brk && k < St.nS ? brk[k] : 0, wb = gl && gl.on[k] > 0, fd = wb && gl.on[k] === 3, b = wb ? (mk & 36 ? 3 : mk & 3) : mk, dr = gl && gl.drag > 0 && !wb; // wb (build 231): a web holds this stick's place in this slot, a snapped or severed one's too, or lies along this diagonal of a square with no paper (test/cpu_step.js's webRest). fd (build 234): the halves of a snapped stick push on each other in its place. dr: its cracked ends drag
     g.fill(0); H.fill(0);
     if (b & 36) { O.E = 0; return O; } // a snapped or severed stick holds nothing
     const dx = x[j * 3] - x[i * 3], dy = x[j * 3 + 1] - x[i * 3 + 1], dz = x[j * 3 + 2] - x[i * 3 + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz), e0 = dx / l, e1 = dy / l, e2 = dz / l;
-    const nc = k < St.nS ? (b & 1) + ((b >> 1) & 1) : 0, tk = wb ? web(l - L - gl.u0[k], TK, gl.wp[k], gl.on[k] === 2 ? FBF.PHYS.spider.web.weak : 1) : nc && l > L ? tack(l - L, nc, TK) : null; // a cracked stick's tack, or the web in its place
+    const nc = k < St.nS ? (b & 1) + ((b >> 1) & 1) : 0, tk = wb ? web(l - L - gl.u0[k], TK, gl.wp[k], gl.on[k] === 2 ? FBF.PHYS.spider.web.weak : 1, fd ? 0 : 1) : nc && l > L ? tack(l - L, nc, TK) : null; // a cracked stick's tack, or the web in its place
     const kx = wb ? 0 : k >= St.nS ? (l < L ? 0 : ka) : (b & 3) && l > L ? 0 : ka, f = kx * (l - L) + (tk ? tk[1] : 0); // a paper tie pulls but never pushes (Tony at build 117: paper holds no force under compression), and a stick with a cracked end holds push only (Tony's call 2A at build 112: cracked glue cannot pull)
     const w = 1.220703125e-4 * L, d = l - L, kh = (wb ? 0 : k >= St.nS ? ka * Math.min(1, Math.max(0, 1 + d / w)) : (b & 3) ? ka * Math.min(1, Math.max(0, 1 - d / w)) : ka) + (tk ? tk[2] : 0); // the block's stiffness: a one-sided link's stiffness fades to nothing over 1024 f32 ulps of its length past taut (frame.wgsl's kAxH), so each implementation's rounding moves the block by about 0.1% and makes no jump
     let E = 0.5 * kx * (l - L) * (l - L) + (tk ? tk[0] : 0);
@@ -65,12 +69,12 @@ FBF.energy = (function () {
       const r0 = St.e64[k * 3], r1 = St.e64[k * 3 + 1], r2 = St.e64[k * 3 + 2];
       if (gl) { kg *= gl.f; kt *= gl.f; }
       for (let a = 0; a < 9; a++) Q[a] = Pe[a] / l;
-      for (let end = 0; end < 2; end++) { // each glued end: kg/2 |gv - e|^2, gv = R(q_E) e0 (with the glue's loss: the step's rest direction at this end); a broken end bends freely
-        const ke = b & (1 << end) ? (wb ? kg * FBF.PHYS.spider.web.turn : 0) : kg; if (ke === 0) continue; // (build 231: at a cracked end a web holds with a share of the glue's stiffness)
+      for (let end = 0; end < 2; end++) { // each glued end: kg/2 |gv - e|^2, gv = R(q_E) e0 (with the glue's loss: the step's rest direction at this end). A cracked end drags (build 234): from the place where it stopped it holds with the glue's own stiffness up to its break bend, and past that with the moment at which it broke (gl.drag: that bend, 0: it bends freely)
+        const off = (b & (1 << end)) !== 0; let ke = off ? (wb && !fd ? kg * FBF.PHYS.spider.web.turn : dr ? kg / gl.f : 0) : kg; if (ke === 0) continue; // (build 231: at a cracked end a web holds with a share of the glue's stiffness)
         const Ej = end === 0 ? i : j, to = end === 0 ? 3 : 9, eo = k * 6 + end * 3;
         if (gl) rot(q, Ej * 4, gl.e[eo], gl.e[eo + 1], gl.e[eo + 2], gv, 0); else rot(q, Ej * 4, r0, r1, r2, gv, 0);
         const r_0 = gv[0] - e0, r_1 = gv[1] - e1, r_2 = gv[2] - e2;
-        E += 0.5 * ke * (r_0 * r_0 + r_1 * r_1 + r_2 * r_2);
+        const rr = r_0 * r_0 + r_1 * r_1 + r_2 * r_2, rl = off && dr ? Math.sqrt(rr) : 0; if (rl > 0 && rl > gl.drag) { E += ke * gl.drag * (rl - 0.5 * gl.drag); ke *= gl.drag / rl; } else E += 0.5 * ke * rr;
         const q0 = Q[0] * r_0 + Q[1] * r_1 + Q[2] * r_2, q1 = Q[3] * r_0 + Q[4] * r_1 + Q[5] * r_2, q2 = Q[6] * r_0 + Q[7] * r_1 + Q[8] * r_2;
         g[6] -= ke * q0; g[7] -= ke * q1; g[8] -= ke * q2; g[0] += ke * q0; g[1] += ke * q1; g[2] += ke * q2;
         g[to] += ke * (gv[1] * r_2 - gv[2] * r_1); g[to + 1] += ke * (gv[2] * r_0 - gv[0] * r_2); g[to + 2] += ke * (gv[0] * r_1 - gv[1] * r_0);
@@ -98,5 +102,5 @@ FBF.energy = (function () {
     O.E = E;
     return O;
   }
-  return { make: make, link: link, rot: rot, share: share, paper: paper, joins: joins, lies: lies, bare: bare, ACROSS: ACROSS, OTHER: OTHER, SPLIT: SPLIT, WEB: WEB, tack: tack, web: web };
+  return { make: make, link: link, rot: rot, share: share, paper: paper, joins: joins, lies: lies, bare: bare, ACROSS: ACROSS, OTHER: OTHER, SPLIT: SPLIT, WEB: WEB, tack: tack, web: web, fold: fold };
 })();

@@ -13,7 +13,7 @@ FBF.engine = (function () {
   const CTL = 18 * 16; // the bytes of ctl (build 208: 18 vec4s; the last two hold the start's sums and point of what broke off)
   const KERNELS = { // each kernel's buffers
     pre: ['vel', 'pos', 'old', 'trn', 'mrk', 'rst', 'hom'], touchJ: ['pos', 'vel', 'yb', 'trn', 'sqr', 'xc'], touchS: ['pos', 'vel', 'lnk', 'yb', 'mrk', 'xc'], tdecide: ['pos', 'vel', 'old', 'lnk', 'yb', 'sum', 'pcs'],
-    hist: ['pos', 'vel', 'old', 'trn', 'yb'], glue0: ['pos', 'old', 'trn', 'lnk', 'lnw', 'yb', 'mrk', 'sqr'], predict: ['pos', 'vel', 'old', 'trn', 'yb', 'qy', 'pcs'], fitA: ['yb', 'xc', 'part', 'pcs'], fitB: ['part', 'yb', 'ctl', 'pcs'], fitP: ['pcs', 'yb', 'xc'], fitC: ['pcs', 'yb', 'xc'], rstop: ['pos', 'yb', 'lnk', 'ctl', 'pcs'], // fitP, fitC (build 138): each part's own fit, and each joint's own carry
+    hist: ['pos', 'vel', 'old', 'trn', 'yb', 'pcs'], glue0: ['pos', 'old', 'trn', 'lnk', 'lnw', 'yb', 'mrk', 'sqr'], predict: ['pos', 'vel', 'old', 'trn', 'yb', 'qy', 'pcs'], fitA: ['yb', 'xc', 'part', 'pcs'], fitB: ['part', 'yb', 'ctl', 'pcs'], fitP: ['pcs', 'yb', 'xc'], fitC: ['pcs', 'yb', 'xc'], rstop: ['pos', 'yb', 'lnk', 'ctl', 'pcs'], // fitP, fitC (build 138): each part's own fit, and each joint's own carry
     startG: ['pos', 'trn', 'yb', 'qy', 'ctl', 'lnk', 'lne', 'part'], pick: ['part', 'ctl'], startW: ['pos', 'trn', 'yb', 'qy', 'ctl', 'xc', 'qc'], // pick (build 187): the end's rigid correction picks in pickP
     sweep: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'swl', 'pos'], grad: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'grd', 'pos'],
     blkR: ['blt', 'blm', 'pcs'], blkK: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'pos'], blkA: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm'], blkD: ['xc', 'grd', 'yb', 'lnk', 'inc', 'pos', 'blt', 'blm'], blkP: ['blt', 'blm'], blkV: ['blt', 'blm'], blkU: ['blt', 'blm'], blkB: ['blt', 'blm'], blkT: ['blt', 'blm'], blkZ: ['xc', 'dz', 'blt', 'blm'], // build 227: the coarse correction on fixed blocks. blkK and blkD bind 8 buffers, all that a kernel may
@@ -38,6 +38,7 @@ FBF.engine = (function () {
   const MESHV = 1057; // build 198: the ground mesh's heights in the world's uniform, 4 a vec4: (64 + 1)^2 corners (proc/world.js's MESH; frame.wgsl's MESHV)
   const WSIZE = 400 + 16 * MESHV; // the world's uniform: 8 capsules, then the ground and the stiffnesses, the margin and the speeds, the counts, the breaks and the paper's peel, the glue's grip, the paper's own numbers (build 148), the push at which a stick snaps (build 186), the ground's mesh (build 198)
   function sqrAt(St) { const f = St.nQ * 6, g = f + Math.ceil(St.nS / 4); return { flaps: f, gear: g, rows: g + Math.ceil(St.n / 64) }; } // build 176: sqr's parts in vec4s (frame.wgsl's flapWord, gearOf, flapRow): the squares, the sticks' flap words, the joints' gear words, the spars' rows
+  function splint() { const C = FBF.PHYS.build; return 2 * C.splinters * C.rupture * Math.pow(C.stick.width, 3) / 6; } // build 234: twice the moment (N m) that the splinters of a snapped stick hold (frame.wgsl's glue0; proc/energy.js's fold)
   function worldData(W) { // the world's uniform from test/cpu_step.js's world() numbers (W null: no world, the frame alone)
     const f = new Float32Array(WSIZE / 4), u = new Uint32Array(f.buffer), T = SV.touch;
     f[67] = FBF.PHYS.course.friction; f[68] = T.margin; f[69] = T.slide; f[70] = FBF.PHYS.course.stopSpeed; f[71] = T.fine;
@@ -49,13 +50,13 @@ FBF.engine = (function () {
     f[89] = C.overspeed.speed; f[90] = Math.round(1e6 / C.overspeed.cap); f[91] = FBF.PHYS.spider.fit.bend; f[99] = FBF.PHYS.spider.fit.gap; // (build 205: a new stick's fit, frame.wgsl's offs)
     // build 190: overspeed's speed (m/s) and its charge's full time (us; frame.wgsl's over)
     f[39] = C.across; // build 221: the part of its shape at which a bare square needs a stick across (frame.wgsl's over)
-    f[47] = C.glue.whole; f[55] = C.glue.cracked; f[63] = C.glue.through; // build 230: how many times its strength a glued end holds at a whole joint and at one with a crack, and the part of a joint's ends that let go from which on it holds no paper (frame.wgsl's glueJ), in the last three capsules' free words
+    f[47] = C.glue.whole; f[55] = C.glue.cracked; f[63] = splint(); // build 230: how many times its strength a glued end holds at a whole joint and at one with a crack (frame.wgsl's glueJ). Build 234: twice the moment (N m) that a snapped stick's splinters hold (glue0). In the last three capsules' free words
     f[87] = C.glue.critShare; u[75] = Math.round(C.glue.crit * 65536); // build 182: a paper seam's critical fail (frame.wgsl's seamShare): its share of the glue's strength, and how many of 65536 rolls
     f[80] = C.glue.strength * C.stick.width * C.stick.width * (4 + C.glue.endGrain); // the glue's grip on a stick's end in pull: it wraps each end one stick width deep (Tony's call 1B at build 112), so it holds the four sides and the end grain (test/cpu_step.js's brkOf)
     if (!W) return f;
     if (W.caps.length > 8) throw new Error('the world has ' + W.caps.length + ' capsules, and the step holds 8');
     W.caps.forEach((c, i) => { f.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); });
-    f[64] = W.ground; f[65] = W.kw; f[66] = W.kgd; f[67] = W.mu; f[86] = W.roll; u[72] = W.caps.length; u[73] = 1; f[7] = T.under; f[15] = W.leg; f[23] = W.legBack; f[31] = W.legRise; f[39] = C.across; f[47] = C.glue.whole; f[55] = C.glue.cracked; f[63] = C.glue.through; // build 208: the first capsule's free word (frame.wgsl's World). Build 212: the next three's, a leg's stiffness, the speed at which it gives nothing back, and 1 / the time in which a new leg takes its whole share of the weight
+    f[64] = W.ground; f[65] = W.kw; f[66] = W.kgd; f[67] = W.mu; f[86] = W.roll; u[72] = W.caps.length; u[73] = 1; f[7] = T.under; f[15] = W.leg; f[23] = W.legBack; f[31] = W.legRise; f[39] = C.across; f[47] = C.glue.whole; f[55] = C.glue.cracked; f[63] = splint(); // build 208: the first capsule's free word (frame.wgsl's World). Build 212: the next three's, a leg's stiffness, the speed at which it gives nothing back, and 1 / the time in which a new leg takes its whole share of the weight
     f[95] = W.wheel || 0; const M = W.mesh; // build 198: a wheel's radius (its rim touches), and the ground's mesh (frame.wgsl's meshPl)
     if (M) meshData(M, f, u);
     return f;
@@ -68,7 +69,7 @@ FBF.engine = (function () {
   const CD = new Float32Array(64), CU = new Uint32Array(1);
   function setCaps(E) { // build 202: the world's capsules again (the start's tree moves with the world's scale: proc/world.js's treeCaps), before the next submit's steps: floats 0 to 63, and their count (u32 72)
     const W = E.W; if (!W) return; if (W.caps.length > 8) throw new Error('the world has ' + W.caps.length + ' capsules, and the step holds 8');
-    CD.fill(0); W.caps.forEach((c, i) => { CD.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); }); CD[7] = SV.touch.under; CD[15] = W.leg; CD[23] = W.legBack; CD[31] = W.legRise; CD[39] = FBF.PHYS.build.across; CD[47] = FBF.PHYS.build.glue.whole; CD[55] = FBF.PHYS.build.glue.cracked; CD[63] = FBF.PHYS.build.glue.through; CU[0] = W.caps.length;
+    CD.fill(0); W.caps.forEach((c, i) => { CD.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); }); CD[7] = SV.touch.under; CD[15] = W.leg; CD[23] = W.legBack; CD[31] = W.legRise; CD[39] = FBF.PHYS.build.across; CD[47] = FBF.PHYS.build.glue.whole; CD[55] = FBF.PHYS.build.glue.cracked; CD[63] = splint(); CU[0] = W.caps.length;
     E.dev.queue.writeBuffer(E.buf.wld, 0, CD); E.dev.queue.writeBuffer(E.buf.wld, 72 * 4, CU);
   }
   function setMesh(E, M) { // build 199: the ground mesh moves (proc/main.js's patch): its part of the world's uniform again, before the next submit's steps. The wheel's radius stays (float 95)
