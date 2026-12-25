@@ -2827,5 +2827,6 @@ Tony, 2026-12-25, 11:29, in his sound conversation: "We need a bunch of birdcall
 
 - **The CPU time here**, ms for a 16.7 ms frame: the heaviest moment (the large crash with five props, the wind and the water) 0.15 before, and 0.20 with a wave of birds, a fire and the night on top. The night alone takes 0.02. With no night, no bird and no fire they take nothing. The page's own thread takes 0.001 ms.
 - **What was there sounds the same**: with the three off, the old and the new generator make the same samples.
+- **The plane's shadow has a light that stands still** (from Tony's brush conversation, 893ccb8): this is the first page with it. The first cut of this build went out some minutes before with the old light. Its picture was not seen here.
 
-**Checks here**: 259 of 259 unit tests, 271 s. No kernel changed, so no GPU check ran.
+**Checks here**: 261 of 261 unit tests, 264 s. No kernel changed, so no GPU check ran.

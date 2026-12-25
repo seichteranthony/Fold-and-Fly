@@ -66,7 +66,7 @@ FBF.hear = (function () {
   function ear(X, o, p) { const e = F.nav.eye, dx = e[3] - e[0], dy = e[4] - e[1], l = Math.hypot(dx, dy) || 1, x = X[o] - e[0], y = X[o + 1] - e[1], z = X[o + 2] - e[2], d = Math.max(0.5, Math.hypot(x, y, z)); p[0] = clamp(1.7 * (x * dy - y * dx) / l / d, -0.9, 0.9); p[1] = d; return d; } // where the eye hears the point: left to right, and how far (m)
   const hearth = [0, 0];
   function wild(G, V) { // their state for this frame. V: the valley, or null
-    const w = H.wq, g = w.gate, S = G.R.shade, moon = V && G.R.valley && S && S.light[3] === 2 ? clamp((S.light[2] - RISE[0]) / (RISE[1] - RISE[0]), 0, 1) : 0; g.night = moon * H.grass; w.near = g.night > 0 ? Math.min(1, H.near / H.grass) : 0;
+    const w = H.wq, g = w.gate, S = G.R.shade, moon = V && G.R.valley && S && S.sun[3] === 2 ? clamp((S.sun[2] - RISE[0]) / (RISE[1] - RISE[0]), 0, 1) : 0; g.night = moon * H.grass; w.near = g.night > 0 ? Math.min(1, H.near / H.grass) : 0;
     g.birds = H.callT >= 0 && H.t - H.callT < RING ? 1 : 0; if (g.birds) for (let i = 0; i < WD.PLACES; i++) ear(H.at, 3 * i, w.place[i]); g.fire = H.fire >= 0 ? 1 : 0; if (g.fire) { w.size = Math.min(1, H.fire); w.fireNear = Math.min(1, HEARTH / ear(H.fx, 0, hearth)); } }
   function news() { // their row, when it says something new
     const a = WD.pack(H.wa, H.wq), b = H.wb; let d = H.calls.length > 0; for (let i = 0; i < a.length && !d; i++) if (!(Math.abs(a[i] - b[i]) < 1e-3)) d = true; if (d) b.set(a); return d ? a : null; }
