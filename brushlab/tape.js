@@ -49,9 +49,22 @@ FBF.tape = (function () {
   }
   function carry(E, T, t, at, th, v, up) { // the take T over and over (its end blends into its start), with the plane's middle at the point at, on the heading th at v m/s, climbing at up (rad): a flight as long as the valley
     const J = T.idx, m = J.length, L = T.t[T.rows - 1] - FADE, q = t % L, x = q / FADE; if (E.take !== T) { show(E, T, 0); E.px = new Float32Array(m * 3); E.pq = new Float32Array(m * 4); } E.px.fill(0); E.pq.fill(0); E.flap.fill(0); const w = t >= L && x < 1 ? x * x * (3 - 2 * x) : 1; if (w > 0) pose(E, T, q, w, th, up); if (w < 1) pose(E, T, q + L, 1 - w, th, up);
-    for (let k = 0; k < 3; k++) E.mid[k] = at[k]; E.vel[0] = v * Math.sin(th); E.vel[1] = v * Math.cos(th); E.vel[2] = 0;
+    E.vel[0] = v * Math.sin(th); E.vel[1] = v * Math.cos(th); E.vel[2] = 0; return put(E, J, at);
+  }
+  function put(E, J, at) { // the plane of E.px and E.pq round the point at, into the engine's buffers
+    const m = J.length; for (let k = 0; k < 3; k++) E.mid[k] = at[k];
     for (let k = 0; k < m; k++) { const j = J[k]; for (let d = 0; d < 3; d++) { const x = at[d] + E.px[k * 3 + d], hi = Math.fround(x); E.pos[j * 8 + d] = E.old[j * 12 + d] = hi; E.pos[j * 8 + 4 + d] = E.old[j * 12 + 4 + d] = x - hi; } const a = E.pq[k * 4], b = E.pq[k * 4 + 1], c = E.pq[k * 4 + 2], e = E.pq[k * 4 + 3], l = 1 / Math.sqrt(a * a + b * b + c * c + e * e); E.trn[j * 8] = a * l; E.trn[j * 8 + 1] = b * l; E.trn[j * 8 + 2] = c * l; E.trn[j * 8 + 3] = e * l; }
     const Q = E.gpu.dev.queue; Q.writeBuffer(E.buf.pos, 0, E.pos); Q.writeBuffer(E.buf.old, 0, E.old); Q.writeBuffer(E.buf.trn, 0, E.trn); E.row = -1; return 0;
   }
-  return { carry: carry, parse: parse, world: world, lay: lay, stage: stage, show: show };
+  function lies(E, T) { // the plane as the take T leaves it, for draw() below: each joint's place from the plane's middle, and its turn
+    show(E, T, T.t[T.rows - 1]); const J = T.idx, m = J.length, o = { c: Float64Array.from(E.mid), x: new Float32Array(m * 3), q: new Float32Array(m * 4) }; for (let k = 0; k < m; k++) { for (let d = 0; d < 3; d++) o.x[k * 3 + d] = E.pos[J[k] * 8 + d] - o.c[d]; for (let d = 0; d < 4; d++) o.q[k * 4 + d] = E.trn[J[k] * 8 + d]; } return o;
+  }
+  const qm = (p, q) => [p[3] * q[0] + p[0] * q[3] + p[1] * q[2] - p[2] * q[1], p[3] * q[1] - p[0] * q[2] + p[1] * q[3] + p[2] * q[0], p[3] * q[2] + p[0] * q[1] - p[1] * q[0] + p[2] * q[3], p[3] * q[3] - p[0] * q[0] - p[1] * q[1] - p[2] * q[2]], qr = (q, x, y, z) => { const a = 2 * (q[1] * z - q[2] * y), b = 2 * (q[2] * x - q[0] * z), c = 2 * (q[0] * y - q[1] * x); return [x + q[3] * a + q[1] * c - q[2] * b, y + q[3] * b + q[2] * a - q[0] * c, z + q[3] * c + q[0] * b - q[1] * a]; };
+  const mix = (p, q, w) => { const s = p[0] * q[0] + p[1] * q[1] + p[2] * q[2] + p[3] * q[3] < 0 ? -1 : 1, o = [0, 1, 2, 3].map((i) => (1 - w) * s * p[i] + w * q[i]), l = 1 / Math.hypot(o[0], o[1], o[2], o[3]); return o.map((v) => v * l); };
+  function draw(E, A, T, t, at, th, w, up) { // the plane on its way from where it lies (A, about its joint A.k0) to how it stands in the take T at the moment t, level at the point at on the heading th: w of the way (0 to 1), and up m over that way. It turns as one body, and in its own frame each joint goes to its place
+    const J = T.idx, m = J.length; if (!E.px || E.px.length !== m * 3) { E.px = new Float32Array(m * 3); E.pq = new Float32Array(m * 4); } const X = E.px, Q = E.pq, k0 = A.k0 * 4; X.fill(0); Q.fill(0); E.flap.fill(0); pose(E, T, t, 1, th, 0); const c = [0, 1, 2].map((d) => A.c[d] + w * (at[d] - A.c[d]) + (d === 2 ? up : 0));
+    if (w < 1) { const inv = (q, o) => [-q[o], -q[o + 1], -q[o + 2], q[o + 3]], a = inv(A.q, k0), b = inv(Q, k0), R = mix(inv(a, 0), inv(b, 0), w); for (let k = 0; k < m; k++) { const p = qr(a, A.x[k * 3], A.x[k * 3 + 1], A.x[k * 3 + 2]), q = qr(b, X[k * 3], X[k * 3 + 1], X[k * 3 + 2]), x = qr(R, p[0] + w * (q[0] - p[0]), p[1] + w * (q[1] - p[1]), p[2] + w * (q[2] - p[2])), z = qm(R, mix(qm(a, A.q.subarray(k * 4, k * 4 + 4)), qm(b, Q.subarray(k * 4, k * 4 + 4)), w)); X.set(x, k * 3); Q.set(z, k * 4); } }
+    E.vel[0] = E.vel[1] = E.vel[2] = 0; return put(E, J, c);
+  }
+  return { lies: lies, draw: draw, carry: carry, parse: parse, world: world, lay: lay, stage: stage, show: show };
 })();

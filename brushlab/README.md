@@ -49,7 +49,7 @@ Tony, 2026-12-25: "that was a pretty good dark to light transition sunrise kinda
 
 - **The sun** (`SUN` in `lab.js`) rolls from one side of the valley's end to the other in 10 minutes: 40 degrees to each side, from 4.5 degrees under the horizon up to 6 degrees and down again. The angles are Claude's numbers. It turns with the look down the valley, so it stays at the valley's end in every bend.
 - **The shadow line** (`litAt`): each row of the valley casts the shadow of its own four edges on the sun's side. So the line comes down the far wall, crosses the floor and goes up the other wall, as on a sundial. The bends of the valley move it too. In the shadow lies a thin wash of ink and blue, darkest along the line. Just outside it the light is warm.
-- **The plane's own shadow** has a light of its own that stands still (`LAMP` in `render/render.js`, so the game's sources have it too, and the next build shows it). Tony, 2026-12-25: "Take away the sky travel moving light point for the plane shadow strokes, so it's a cleaner height indicator. Put it behind the camera." and, on the sun in front: "Keep it ahead". It stands behind the plane's heading, 5 degrees to its left as the following cam does, and 45 degrees up. So the shadow lies straight under the plane on the screen, as far ahead of it on the ground as the plane is high. It hangs on the heading, so a crash's swing of the camera does not move it (Tony, 2026-12-24: "it's wierd on the camera"). The high flight's view stands lower, so the light stands 29 degrees up there.
+- **The plane's own shadow** has a light of its own that stands still (`LAMP` in `render/render.js`, so the game has it too, from build 237 on). Tony, 2026-12-25: "Take away the sky travel moving light point for the plane shadow strokes, so it's a cleaner height indicator. Put it behind the camera." and, on the sun in front: "Keep it ahead". It stands behind the plane's heading, 5 degrees to its left as the following cam does, and 45 degrees up. So the shadow lies straight under the plane on the screen, as far ahead of it on the ground as the plane is high. It hangs on the heading, so a crash's swing of the camera does not move it (Tony, 2026-12-24: "it's wierd on the camera"). The high flight's view stands lower, so the light stands 29 degrees up there.
 - In the game the sun and the moon still cross the sky as at build 216. The painted sun at the valley's end replaces them when the brush goes in.
 
 ## Close to the ground
@@ -63,15 +63,27 @@ Tony, 2026-12-25: "Close to the ground, to preserve the white primary, it should
 ## The paper and the still strokes
 
 - **No grain on the screen.** Tony, 2026-12-25: "The paper grain feels like a dirty screen kinda." Up to lab 4 one grain lay still over the whole picture while the world moved under it. Now white paper is clean, a stroke's grain is its own bristles, and a wash's pigment (`grainOn`) lies on the ground with the wash. `grainAt` gives a flat 0.5 and stays only for the forest's paint, which still asks for it.
-- **Still strokes**, a button. Tony, 2026-12-25: "Make a setting, I wanna try brush stokes that anchor with the camera instead of the ground, so it's more of a static painting of a scene morphing than flying through a painted landscape." With it on, the marks keep their places before the eye: where a stroke starts and lifts off, its bristles, the washes' blotches and pigment, the points, the sky's washes (`hang` in `land.wgsl`; `H.still` in `land.js`). The scene stays the ground's in both ways: where the lines run, the colors of a place, how dark it is, the shadows, the mist. Off is the start.
+- **Still strokes**, a button. Tony, 2026-12-25: "Make a setting, I wanna try brush stokes that anchor with the camera instead of the ground, so it's more of a static painting of a scene morphing than flying through a painted landscape." With it on, the marks keep their places before the eye: where a stroke starts and lifts off, its bristles, the washes' blotches and pigment, the points, the sky's washes (`hang` in `land.wgsl`; `H.still` in `land.js`). The scene stays the ground's in both ways: where the lines run, the colors of a place, how dark it is, the shadows, the mist. Off is the start. Tony, 2026-12-25: "Keep both as a setting". So the switch goes into the game's options with the brush, on the Graphics tab, as the one setting that the brush brings.
 
 ## The broken blades
 
 Tony, 2026-12-25: "The props when off will go in the physics engine and stop against the ground break off, ect, and we will shoot that piece out when a prop breaks for the prop blade visual to draw on. A single prop blade is a curve of the S as now. Just filled and made from tan woor." The physics is not here. `blades` in `lab.js` stands in for it: a stopped blade whose tip is in the ground breaks off there, flies, falls and comes to lie. In the game the particle engine gives those places, and `X.prop` takes them: 16 numbers a prop or a loose blade.
 
+## The wheels, the crane and the webs
+
+They come from the buffers that the game fills for its own drawing (`render.js`'s `wheels`, `crane` and `ghosts`), so in the main build nothing new has to be sent.
+
+- **A leg's wheel** is a ring of ink round a hub, on clean paper that hides what lies behind it. Its wire is a thin line of ink, and no longer a brown stick with a colored head.
+- **A hamster's wheel** is open and in greys (Tony, 2026-12-18: "in grey hues"): a rim, a fine ring, eight spokes, a hub, and rungs across. It turns while he winds that band. While he winds fast it shakes, and its strokes part as every shaken line's do. The last number of a wheel's third vec4 (`x.w` in `vsWh`) says how much it shakes: the lab gives 0.32. `proc/main.js`'s `wheelPut` has to write it when the brush goes in.
+- **The crane** is brown, one stroke a stick, and the newest one grows. Its string and **the webs** are a fine line of ink in a strip of clean paper, so they show on the white and over the sticks. A strand comes in loose, flows in the wind and draws tight as its strength grows (Tony's spec of Nov 27: they flow until they are tight).
+- **The legs that are not there yet**, while the float carries the plane, are pale dry strokes with a pale ring for each wheel.
+- `ribbon` in `brush.wgsl` paints all of these lines and the plane's own. The kinds have their numbers at the top of that file. The wheels stand on `draw.wgsl`'s own places (`wheelAt`).
+
+**Repair**, the fifth scene, shows them. The crane is the game's own (`proc/crane.js`), beside the wreck of the recorded crash. The moves are a stand-in (`mend` in `lab.js`): the crane grows, its string takes hold, the plane comes up into its shape, and it sets down where the float holds it, with a web along each damaged stick. In the game the physics and the spider do that.
+
 ## Not in it yet
 
-The trees, the wheels, the crane and the webs, the one crease that travels over the plane, the house by the start, the moon.
+The trees, the birds, the sticks that the spider lays across bare squares (build 221), the one crease that travels over the plane, the house by the start, the moon.
 
 ## Into the main build
 

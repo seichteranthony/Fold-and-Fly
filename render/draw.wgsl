@@ -329,7 +329,8 @@ fn birdGrain(p: vec2<f32>, S: f32) -> f32 { let q = p / S; let a = 0.6 * birdN(q
 }
 
 struct HOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: u32 }
-@vertex fn vsH(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) x: vec4<f32>, @location(3) y: vec4<f32>) -> HOut { // build 216 (Tony, 2026-12-24, 01:15: "All kinds of wheels are drawn out of order and pop through."; builds 165 to 215 laid them
+@vertex fn vsH(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) x: vec4<f32>, @location(3) y: vec4<f32>) -> HOut { return wheelAt(vi, a, b, x, y); }
+fn wheelAt(vi: u32, a: vec4<f32>, b: vec4<f32>, x: vec4<f32>, y: vec4<f32>) -> HOut { // build 216 (Tony, 2026-12-24, 01:15: "All kinds of wheels are drawn out of order and pop through."; builds 165 to 215 laid them
   // over the picture as elements of the page): the wheels of the legs and the hamster's wheels as short cylinders in the world, so the paper and the sticks hide them. An instance a wheel (proc/main.js's wheelsDraw). a: its joint, or -1; its kind (0 a leg's wheel, 1 a hamster's, 2 the pale one of a leg that is
   // not there yet); its radius and half its width (m). b: its middle from the joint in the design's frame, or in the world with no joint, and how far its face is turned (rad). x and y: with no joint, the plane's ways to its right and ahead. 156 vertices: two faces of two triangles, and a rim of 24 pieces
   var o: HOut; let kind = u32(a.y); var c = b.xyz; var ax = x.xyz; var ay = y.xyz;
@@ -339,7 +340,7 @@ struct HOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @locat
   if (vi < 12u) {
     let q = vec2<f32>(select(-1.0, 1.0, one), select(-1.0, 1.0, two)); c += select(-1.0, 1.0, vi >= 6u) * axle + q.x * u + q.y * v;
     o.q = vec2<f32>(cos(b.w) * q.x + sin(b.w) * q.y, cos(b.w) * q.y - sin(b.w) * q.x); o.k = kind;
-  } else { let t = 0.2617994 * f32((vi - 12u) / 6u + select(0u, 1u, one)); c += select(-1.0, 1.0, two) * axle + cos(t) * u + sin(t) * v; o.q = vec2<f32>(0.0); o.k = kind + 4u; }
+  } else { let t = 0.2617994 * f32((vi - 12u) / 6u + select(0u, 1u, one)); c += select(-1.0, 1.0, two) * axle + cos(t) * u + sin(t) * v; o.q = vec2<f32>(t, select(0.0, 1.0, two)); o.k = kind + 4u; }
   o.p = cam.vp * vec4<f32>(c, 1.0); return o;
 }
 @fragment fn fsH(i: HOut) -> @location(0) vec4<f32> { // a leg's wheel is ink with a light hub. A hamster's is an open wheel in greys: a rim, eight spokes and a hub
