@@ -1,6 +1,6 @@
 # Fold & Fly: the game spec, version 2
 
-Written 2026-12-20 at build 202, and brought to build 214 on 2026-12-23. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Fold & Fly is the game's name. Its former name was FOLD → BUILD → FLY. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
+Written 2026-12-20 at build 202, and brought to build 214 on 2026-12-23. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Five crew rules (11.4, 13.3, 13.9, 13.12) and the story's premise (13.1) came in on 2026-12-24, and the spider's two scenes and the starts (4.2) on 2026-12-25. Fold & Fly is the game's name. Its former name was FOLD → BUILD → FLY. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
 
 Tony, 2026-12-19: "The spec keeps the current and future dev." So for each system this spec says how it works now at build 214, in short, and then what is still to build. The record of each build left this spec. `FBF_history.md` holds it word for word, with version 1's amendment notes and its list of the calls that later calls replaced. From build 203 on, each build adds its own record there.
 
@@ -22,6 +22,7 @@ Tony, 2026-12-19: "The spec keeps the current and future dev." So for each syste
   - The newest handoff (`FBF_handoff_b214.md` today) holds the code's side of a build: where things are, how to check a build, and the build's known limits. `docs/record/` holds the older handoffs.
   - Tony's two side documents stay as he wrote them: the SKY RATS doc (`sky_rats_bird_enemies_combat.md`) for the birds and the crew phase's combat, and his perf spec (`Airship_Perf_Spec_v1_0.md`). Sections 12 and 15 hold the parts still in force, each with its source.
   - Section 13 is the one home of the crew phase's weapons (Tony, 2026-12-24: "Merge em and put them where they won't be lost."). The weapons doc (the Doc "Mice vs birds: weapons and progression" in the main channel, 2026-12-19 and 2026-12-20) is merged into it and kept as a record in `docs/record/weapons_doc_2026-12-20.md`.
+  - The crew file (`FBF_characters.md`) holds the crew's characters and lore, and `crew_cards/` holds a card for each character. This spec holds what the crew do in the game (11, 13).
 - Words that this spec uses in one sense:
   - The **matchstick plane** is the one plane of the matchstick phase. It grows from one prop to five props, with its cabin. It has no stages of its own (2.1). A **form** is its shape at one count of engines, with its cabin or without it (9.1). The word is for the code and this spec, not for the player.
   - The **start plane** is the matchstick plane at its smallest, where each flight of the game begins today.
@@ -89,7 +90,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
-- The paper phase (10): the fold round, the slingshot, the dart, its controls and its camera, and the falcon.
+- The paper phase (10): the fold round, the dart, its controls and its camera, and the falcon.
 - The engines: the hamster himself (his picture, his weight, his walk). The auto manager is in since b216. Tony, 2026-12-18, 15:25: "There are engine examples that are good prototypes with some issues to smooth out in build 94, and a working auto manager."
 - The birds (12), the crow (11.3), and the spider's pilot and her feathers (11.2). Her catch is in since b231 (6.4).
 - The other trims (9.4): the reactive trim, the rudder linkage, the loose-part trim, and the throttle trim's cap.
@@ -102,6 +103,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The final look (5.1).
 - The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
+- The spider's two scenes, the rule of the starts and the paper start button (4.2), and the campfire nights (13.12).
 
 **Waits for Tony's specs**: 2.5.
 
@@ -132,11 +134,11 @@ Build 226 is the sound (14), which Tony tuned on a test page of its own (`soundl
 8. Then [Claude's order]: the prop drawn as a part of its own (9.2), the spider equalizes first after a loss, with a trim that knows her next part (11.2), the birds (12, and the bird camera's window then follows its bird), a rollback (Tony offered it beside the restart, 2026-12-18, 15:56: "I need a way to restart. Or a way to roll back."), and the tuning that waits (9.4).
 9. Later [Claude's order]: one generator with a size (9.1), the frame that grows in flight, the stock across runs, with the blade pickups and the bands that a player owns (4.3, 5.6), paper that still flies after its square is mended, paper's glue strings (6.2), the final look (5.1 and 5.4), and the phases that wait for Tony's specs.
 10. After that, the rest of the game [the milestones of spec version 1, where they still stand]:
-   - the live dart and the paper phase (10)
+   - the live dart and the paper phase (10), with the spider's two scenes and the starts (4.2)
    - the growth's design page, shrinkage, storage and materials (9.1)
    - the run: the waiting plane, the stock, the crow's trades, the save of the stock, and the game over (4)
    - the look (5.1)
-   - then, in Tony's order: the grapple (12.6), the story scenes at the landing places, and the crew phase (13)
+   - then, in Tony's order: the grapple (12.6), the story scenes at the landing places, and the crew phase (13) with its campfire nights (13.12)
 
 ### 2.3 Tony's calls that wait for their build
 
@@ -174,16 +176,23 @@ Tony answered the six questions of this rewrite on 2026-12-21, at 07:56 and 08:0
 
 The crew phase's weapons (13). Tony answered eleven weapon questions on 2026-12-21 at 07:17, the lamp at 07:21 and Sister's frying pan at 07:24. Section 13 holds his answers, and no weapon question is open.
 
+**The crew rules' numbers** [open, for the crew phase's build: none of them stops a step of 2.2]. Tony called the rules on 2026-12-24 (11.4, 13.3, 13.12) and set none of these:
+- how full Sister's Box must be before it opens
+- how fast Sister tires, what a tired hit does, and what rests her [Claude's pick: a campfire night rests her]
+- how long the Hundred Ants' answer takes [Claude's pick: three of the game's days, which is 36 minutes at b216's day of 12 minutes]
+
+**The paper start button's place** [open since 2026-12-25, for the run's build] (4.2). [Claude's pick: beside Home, in the options' Game tab.]
+
 ### 2.5 Tony's specs still to come
 
 Build nothing that depends on these until Tony sends them:
 
-- the characters (Tony, 2026-12-19: "I've got more characters coming."). On 2026-12-21 he named the eight aboard (11.4). Their characters and lore go in the crew file, not here.
-- the rest of the crew phase. Tony has now called its weapons' rules, the crew's slots and the toggle, the six heavy slots and their pylon effects (promote on hold), the specials and melee, sticks as fuel, the shotgun, the power ammo, the rolls and grades, the legendaries, the deck, the crow, the chests and the boss rush (13.2 to 13.11). Still to come: his cut of Claude's drafts in 13 (the names, the rows, the effects and the legendaries), the bosses, and the crew's chatter.
+- any character past the eight aboard, whom he named on 2026-12-21 (11.4). The eight are in the crew file, with every call on them settled on 2026-12-24.
+- the rest of the crew phase. Tony has now called its weapons' rules, the crew's slots and the toggle, the six heavy slots and their pylon effects (promote on hold), the specials and melee, sticks as fuel, the shotgun, the power ammo, the rolls and grades, the legendaries, the deck, the crow, the chests, the boss rush and the campfire nights (13.2 to 13.12). Still to come: his cut of Claude's drafts in 13 (the names, the rows, the effects and the legendaries), the bosses, and the crew's chatter.
 - Auntie Scraps and Mr. Blackfeather (named in the SKY RATS doc and in the crew file)
 - the events that take the planes in trees' places in the matchstick phase
 - the dialog and story scenes at the landing places
-- the castle
+- the castle's look ahead of the plane (the game never reaches it: 13.1)
 - the birds of tiers 3 and 4
 
 ## 3. The game
@@ -192,11 +201,11 @@ Build nothing that depends on these until Tony sends them:
 
 Fold & Fly is a comfy flight game for phones.
 
-- You fold a paper dart and fly it down a valley toward a pastel sunset. Among the trees, the dart collects matchsticks, paper and rubber bands.
+- The first dart is a spider's house, and the wind takes it (4.2). After that, you fold each paper dart yourself. You fly it down a valley toward a pastel sunset. Among the trees, the dart collects matchsticks, paper and rubber bands.
 - The parts build a matchstick plane, which the dart finds in a tree beside the valley. When the dart lands near that tree, the player starts in the plane on the road below it, and the plane continues to grow as it flies. Wound bands drive its props, a hamster winds them, and a spider mends the frame.
 - The game is also a crash simulator. Frames bend, crack, shear and hang from one link. Time slows for the big breaks, so the player has time for a save.
 - Birds hunt above the trees, and they attack planes that fly high.
-- The game hides a twist [Tony's spec]. A plane big enough, after a long enough distance, gets a crew of turret gunners, and the game becomes tower defense. The crew act as if they had been on the mission all along.
+- The game hides a twist [Tony's spec]. A plane big enough, after a long enough distance, gets a crew of turret gunners, and the game becomes tower defense. The crew act as if they had been on the mission all along. In truth they found a plane that is nobody's, and they took the chance (13.1).
 
 ### 3.2 The goals
 
@@ -218,18 +227,19 @@ The run's loop is not built. The new code has the matchstick plane's flight alon
 
 ### 4.1 Words
 
-- **Run:** from the first dart to a game over. A dart that stops, or that a falcon takes, ends only its own flight, and a new dart continues the run.
+- **Run:** from a start (4.2) to a game over. A dart that stops, or that a falcon takes, ends only its own flight, and a new dart continues the run.
+- **Paper start:** a start with the dart. The other start is in the matchstick plane (4.2).
 - **Flight:** one stretch from a launch or a take-off to a stop or a landing. In the valley today the rest is a part of the flight (9.6).
 - **Paper phase:** the dart's part of a run.
 - **Matchstick phase:** the matchstick plane's part of a run.
 - **Crew phase:** the tower defense after the twist.
 - **Stock:** the parts in storage, which the save keeps: matchsticks, paper, bands and prop blades. Later also grass and feathers.
-- **Waiting plane:** the matchstick plane, made of the parts collected so far, that waits in a tree beside the valley while the dart flies. The dart passes such a tree every 750 m (5.2).
+- **Waiting plane:** the matchstick plane, made of the parts collected so far, that waits in a tree beside the valley while the dart flies. The dart passes such a tree every 750 m (5.2). It is nobody's plane: a lost toy (Tony's B, 2026-12-24, 22:42).
 
 ### 4.2 A run [b94 and new]
 
-1. The game boots into the fly view. A Fold button starts a fold round. [b94]
-2. The finished dart goes into the slingshot, and a pull down launches it. [b94]
+1. The very first start is a paper start. It opens on the spider's home scene (below), and the wind takes her house: that is the first flight. The first dart is ready-made, and no fold round comes before it (Tony, 2026-12-20: his call 11 in the crew file). [new]
+2. The player folds every later dart (10.1). At a paper start the spider then packs it (the second scene, below). Then the wind takes it (10.3). [new, with build 94's fold round] [Claude's reading: this starts with the second dart, also when that dart continues the first run.]
 3. The dart flies down the valley. It collects pickups, rides thermals and dodges the falcon. [b94]
 4. Each part that the dart collects goes into the waiting plane, so the plane grows while the dart flies. [new]
 5. Every 750 m the dart passes a plane in a tree. A dart that passes it continues to the next one, and the waiting plane keeps its growth as the dart collects parts. [new: Tony, 2026-12-21, in place of build 94's garages] [Claude's reading: the same plane, with the parts collected so far, waits in each tree.]
@@ -238,21 +248,31 @@ The run's loop is not built. The new code has the matchstick plane's flight alon
 8. In flight, the spider grows the plane toward its design, one part at a time, from the stock. Birds attack a plane that flies high. The player lands to wind and mend, then leaves the ground again. [built: the growth with free parts, the rest and the take-off. b94: the birds]
 9. The run ends in a game over (4.4).
 
+**The spider's two scenes** [new: Tony, 2026-12-25, 10:00, on his call of 2026-12-20: "Replacing the slinghot start of 94 we have a wee cute spider home scene cut short by what becomes the players first flight."]:
+- **The first time**: "The spider first run watches the spider a moment in a spider house below the upside down plane, in the tunnel of the crack of the spine .  Web bed. Web kitchen. Web rocking chair. The wind blows and the spider goes with the plane ." So the dart lies upside down on the ground, and her house is in the tunnel that the crack of its center fold makes below it. [Claude's reading: the wind turns the dart right side up as it takes it, so the player's flight starts upright.]
+- **Every later time**: "The next time, the spider is excitedly packing a tightly folded upright dart, right side up thos time, like she's loading the car. "It's time, it's time! I must find them."" So now she wants to go. [Claude's readings: this plays at each paper start after the first, the dart is the one that the player just folded, and she packs her web furniture.] Whom she must find stays a mystery, and the game never explains her line (Tony, 2026-12-25, 10:31: "Keep it a mystery").
+
+**Which start** [new: Tony, 2026-12-25, 10:00]: "If the play is away more than a week it's the paper start, else it holds your place with the match plane to resume, unless you have too little plane: too few parts to build the first plane on home restart, then you go to the paper plane. There will be a paper start button."
+- **Away for a week or less**: the game resumes the matchstick plane where it was (4.3).
+- **Away for more than a week**: a paper start.
+- **Home**: the player starts again in the start plane (9.1), when the parts at hand can build it. With too few parts, Home leads to a paper start. [Claude's reading: a game over goes by the same test. Today Home makes the start plane for free (9.1), so with the stock it takes its parts from there.]
+- **The paper start button**: the player can choose a paper start. [Claude's readings: it takes the place of build 94's Fold button. A paper start loses nothing: the standing plane's parts go into the stock, and the waiting plane is built from them.] Its place on the screen is open (2.4).
+
 Tony's calls on the run (2026-12-02):
 - A dart that stops ends its own flight, and so does a falcon that catches it. The waiting plane keeps every part, and it waits in the next tree (in place of build 94's first garage, 2026-12-21). A new dart continues the run.
-- The dart is the only way to the plane. No button launches the waiting plane, and the skip button of build 26 goes.
+- After a paper start, the dart is the only way to the plane. No button launches the waiting plane, and the skip button of build 26 goes. (Until 2026-12-25 this held for every start.)
 - Nothing on the screen tells the player about the waiting plane. The player discovers it.
 - The waiting plane never grows larger than its bands can keep in flight (9.1).
 
-Today each flight of the matchstick plane starts at rest on the road under a tree near a house (Tony's call A, 2026-12-18: 5.3). In a run, the first flight after the dart starts on the road below the tree where the dart found the plane (Tony, 2026-12-21).
+Today each flight of the matchstick plane starts at rest on the road under a tree near a house (Tony's call A, 2026-12-18: 5.3). After a paper start, the plane's first flight starts on the road below the tree where the dart found the plane (Tony, 2026-12-21).
 
 ### 4.3 What carries across runs (Tony, 2026-12-02) [new]
 
 - Every pickup goes into the stock. The waiting plane, the growth in flight and the repairs all build from the stock.
 - A game over loses the plane, but a share of its parts returns to the stock. So each run is likely to start with more plane. The share is a play-feel number.
-- The next run's waiting plane grows from the stock at once.
+- After a game over, the next start goes by the rule of 4.2. The next plane grows from the stock at once: the start plane at home, or the waiting plane after a paper start.
 - The critters keep their levels and skills.
-- A closed app keeps the run. The save holds the whole flight, and the run resumes where it stopped, paused until the player touches the screen. [built: the flight's save, 16]
+- A closed app keeps the run. The save holds the whole flight, and the run resumes where it stopped, paused until the player touches the screen. [built: the flight's save, 16] After more than a week away, the game opens on a paper start instead (4.2). [new]
 
 ### 4.4 The game over [b94]
 
@@ -260,6 +280,7 @@ Today each flight of the matchstick plane starts at rest on the road under a tre
 - Enough plane to fly: the plane trims, it has every control surface, and each loose part is caught and still, or held.
 - The game over is a prestige restart (Tony, build 44): the next run keeps the stock, the critters' levels and a share of the crashed plane (4.3).
 - The game helps the player avoid a game over: emergency landings (9.6), the hamster's fast wind on the ground (11.1), the spider's feathers (11.2), and the spider's grass plane (9.1).
+- With too few parts for the start plane, the next start is on paper (4.2). [new]
 - Today no flight ends by itself in the valley: the plane rests, and Home ends the flight (9.6).
 
 ### 4.5 The options [built]
@@ -316,7 +337,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 - Claude's stand-ins until the brush: the valley's tiles colored by kind with a fog (5.4), and the colors of the road, a bridge and the house.
 - **The shadow's outline** [b216, Tony, 2026-12-24, 00:54]: "We need a shadow boundary vector from a high noon sun or just off so that we cast a shadow just behind us, generally, for depth feeling. Not filled just the outline for now, respecting the current wing coverage and stuff but no stick shadows. Paper." Each frame the renderer draws the paper once as the light sees it, into a small picture of its own (`vsS`), and each place on the ground looks up whether it lies on an edge of that picture (`shadowLine`). So the outline follows the ground, it keeps the holes, and it has no line where one paper lies over another.
 - **The sun and the moon** [b216, Tony, 2026-12-24, 01:04]: "I'm wrong on the angle. It's gotta be  chasing light so we can see it when moving. That counters the anestheticof flying into sunset. We will compromise, and we're gonna add day/night  just do it quick and fake 10 on 2 off and a sun and moon fly across the sky over those spans." And 01:08: "It's just the shadow and a thing on a big orbit in the sky that is occluded by the horizon plus a little". The numbers are Claude's (`SKY` in `render/render.js`):
-  - 10 minutes of sun, then 2 of moon, in real time. The page opens with the sun behind the plane.
+  - 10 minutes of sun, then 2 of moon, in real time. The page opens with the sun behind the plane. A night with the plane stopped lasts longer [new: 13.12].
   - Both rise behind the plane and set ahead of it, and the ground hides them (the orbit goes 9 degrees under the horizon, since the valley falls ahead). So their light chases the plane and the shadow lies ahead, where the following camera sees it, and at the end of each span the plane flies into the disc.
   - For half of each span the disc stands 32 to 50 degrees up behind the plane. There the camera sees the shadow under the tail. Lower, the plane itself hides it. Higher, it lies under the picture's lower edge.
   - **The light hangs on the plane's heading** [b223, Tony, 2026-12-24, 15:01: "The shadow should anchor on plane heading, it's wierd on the camera."] (`nose` in `proc/nav.js`, `shade` in `render/render.js`): the light that casts the shadow turns with the way of the nose over the ground, within 0.25 s. So the shadow keeps its place beside the plane, and no turn of the camera moves it. While the nose stands more than 60 degrees up or down, or the plane lies on its side or its back, the light keeps its way. The disc turns after the same heading: within 1.5 s while it is behind the plane, and within 15 s while it is ahead, where the player sees it [Claude's numbers]. Builds 216 to 222 turned both after the camera.
@@ -670,7 +691,7 @@ Still to build:
   - Once the plane has its rank's own size again, its own tips go back on, and the inventory is open again.
   - Promoted, she goes straight on to the next engine, and what both planes have stays. Demoted likewise. Home ends the long wing, and the plane of the rank comes back for free. A long wing never counts as too lean, and the player's count does not go down with it.
   - **In the lab** (the CPU step): with one and with two engines in the air the long wing stood after 5.6 s with no crack, with a bank of up to 4 degrees on the way. With the left end of the longest wing cut off in flight (3.7 bays of wing and one of tail) the plane banked 14 degrees and lost 0.8 m of height. She took the other end's bays down and closed the cut with their parts, and 11 s later the wing was even again and the plane flew level. On the ground the float holds the plane level through the whole run.
-- **Home** (Tony, 2026-12-15: "oh, so like quit to menu and restart? A but fast build speed back to last size."): Home makes the start plane again, and in the next cruise the spider rebuilds at a part a step to the plane's last size. The plane's bands stay too (9.2) [b203].
+- **Home** (Tony, 2026-12-15: "oh, so like quit to menu and restart? A but fast build speed back to last size."): Home makes the start plane again, and in the next cruise the spider rebuilds at a part a step to the plane's last size. The plane's bands stay too (9.2) [b203]. Once the stock exists, the start plane takes its parts from it, and with too few parts Home leads to a paper start (4.2) [new: Tony, 2026-12-25].
 - **The inventory** [b204, Tony, 2026-12-22, 08:22: "she waits till the parts are in inventory"]: the sticks and the squares that the player owns and that are not on the plane, her load among them. Pickups fill it (5.6). A part that joins takes a stick or a square out of it, for the growth and for a mend alike. A cracked end takes her glue alone. A whole part that she takes off goes back in. A flight starts with a handful at least: 20 sticks and 20 squares, one load of hers (Tony, 2026-12-15: "They start with a handful of sticks and paper"). Home keeps it.
 - **The ranks** [b219, Tony, 2026-12-23, 21:30: "The plane should pause building, fully built, cab on, with with each stage,  The player chooses to promote the plane or demote the plane. The cabin is only built at the selected rank. So a player can go straight for 3 or 5 engines at start, and not build/remove intermediate cabins on the way.", and 2026-12-22, 21:04, above: "it should be a player decision to build it"] (`gates` and `way` in `proc/spider.js`). The rank is the count of engines that the player wants, 1 to 5. A flight starts at one engine. Two buttons promote and demote the plane by one engine (9.3): in the air, at rest, and at home before the start.
   - The spider builds the plane to the rank's own form, with its cabin, and stops there. (With one engine the plane has no cabin.) What the next rank takes shows at the counters, and the button up opens and bobs once it is on board.
@@ -989,10 +1010,11 @@ The dart is "a strategic burn of height to collect parts" (Tony, build 37). Tony
 - The layers that the fold presses together stay joined.
 - The test: an unhurt dart flies like the build 94 dart. Its trim speed, glide, static margin and its flight with no input match within a small tolerance.
 
-### 10.3 The slingshot [b94]
+### 10.3 The launch
 
-- A pull down launches the dart.
-- The slingshot gets its progression layers later. [later]
+- **The wind launches every dart** [new: Tony, 2026-12-25, 10:30: "Wind"]. The first time it takes the spider's house (4.2). Later it lifts the dart that the player folded.
+- Build 94's slingshot does not come over, and neither do the progression layers planned for it.
+- [Claude's reading: a gust lifts the dart off the ground and up to its flying speed, and then the player has the controls. Its strength is a play-feel number.]
 
 ### 10.4 The controls: flick to fold [b94]
 
@@ -1024,12 +1046,12 @@ The dart is "a strategic burn of height to collect parts" (Tony, build 37). Tony
 
 ## 11. The critters
 
-Tony writes the characters, and he has more to send (2026-12-19: "I've got more characters coming."). This section holds only the calls of his that stand, on what the critters do. It stays open until his character spec arrives. Invent no character, no name and no line of dialog.
+Tony makes every call on the characters, and the crew file holds them (`docs/FBF_characters.md`, in the repo since 2026-12-24). This section holds only what the critters do in the game. Invent no character, no name and no line of dialog here.
 
 ### 11.1 Captain Chris P. Hamster [b94 unless tagged]
 
 - He weighs 1.5 g.
-- **His arrival** [new: Tony, 2026-12-21, 08:01, in place of his 2026-12-02 rule of a 500 m flight that lands by a tree]: "The hamster joins and charges you up after the first time you run out of bands and land whole enough to fly." Later, a cutscene shows it (2026-12-02). Until then, paper covers each wheel's spot, and nothing winds the bands: the plane flies on the charge it starts with and on band pickups. When he appears, the spider removes that paper and puts a hamster wheel at each prop. [Today he winds from the start: question 3 in 2.4]
+- **His arrival** [new: Tony, 2026-12-21, 08:01, in place of his 2026-12-02 rule of a 500 m flight that lands by a tree]: "The hamster joins and charges you up after the first time you run out of bands and land whole enough to fly." Later, a cutscene shows it (2026-12-02). Until then, paper covers each wheel's spot, and nothing winds the bands: the plane flies on the charge it starts with and on band pickups. When he appears, the spider removes that paper and puts a hamster wheel at each prop. [Today he winds from the start.]
 - He runs along decks on the wing between the hulls, so his weight shifts the balance. The reactive trim holds it.
 - He winds the props that are off or at idle. He fills each prop before he moves to the next, the emptiest first. If every prop runs, he stays where he is. When all are full, he camps at the middle hull.
 - He winds 10% of a full band a second while the plane's middle is under 1 m over the ground [built at b201]. Higher, 2% [built].
@@ -1042,6 +1064,8 @@ Tony writes the characters, and he has more to send (2026-12-19: "I've got more 
 ### 11.2 The spider [b94 unless tagged]
 
 - She weighs a quarter gram. She works where her job is, even out of view, and her shadow shows through one layer of paper.
+- Her house hangs in the crack of the first dart's spine, and she packs each later dart herself (4.2). So she rides from the first flight on.
+- Her name is Charlotte (Tony, 2026-12-24). A new Charlotte takes over at each restart ("Yeah per restart."): a story beat, with no number on her name and no count in the game (the crew file).
 - **Built**: she grows and mends the plane from the player's inventory (9.1: her pace, her load, her order, the sets, the super build and Home), she takes parts off (6.4), she builds a crane and works it (9.6), and a dot on the screen marks her place. Her look, her catch and her pilot are not built.
 - **Her place in the game** (Tony, after build 145): "Both but largest corrections should be attended by a small spider climbing around the plane and web swinging occasionally. This is the busy focus darting about the plane at quick but not too fast speed, guiding the eye to building actions and damage and trimming flight. Damage emergency catch repairs and physically building balance, then large trim actions then non critical repairs, then building up, then small trims. That's the priority chain for the spider." And: "When damaged it should equalize taking parts off before building back up."
 - **She equalizes first** [new: 2.3, item 1]. After a loss her order follows Tony's chain: emergency catches and repairs, with the control surfaces first and the tail above all (b46, since his plane lost its tail again and again), and the balance by parts taken off. Then large trims. Then repairs that are not critical. Then the growth. Then small trims. Today she builds by rings (9.1). A gun that she is building comes before a mend: she finishes it first (13.3).
@@ -1075,10 +1099,13 @@ Tony writes the characters, and he has more to send (2026-12-19: "I've got more 
 - It is smaller than the attackers, and its kind may change.
 - It comes back with the one who jumped, in the event "We are losing height!" (2.3, call 19) [later].
 
-### 11.4 The crew [Tony's calls, his character spec to come]
+### 11.4 The crew [Tony's calls]
 
-- **Eight aboard** [Tony, 2026-12-21]: the workers Captain Chris P. Hamster (winds the bands) and the spider (builds, mends, mounts every gun), the fighters Gerald (then Lenny), Harold, Professor Pip and Hundred Ants (who also help catch a wing that the plane loses in a break), and the non-combat Sister and Remy. Their characters and lore live in the crew file, `fbf_characters/FBF_characters.md` in the fold-fly-charachters channel. Their weapons: 13.3. A card for each of the nine characters, with its layers, its voices and its views of the others, stands in `docs/crew_cards/` [2026-12-24, from another conversation of Tony's]: the reference for the crew phase's writing.
+- **Eight aboard** [Tony, 2026-12-21]: the workers Captain Chris P. Hamster (winds the bands) and the spider (builds, mends, mounts every gun), the fighters Gerald (then Lenny), Harold, Professor Pip and Hundred Ants (who also help catch a wing that the plane loses in a break), and the non-combat Sister and Remy. Their characters and lore live in the crew file, `docs/FBF_characters.md`. Their weapons: 13.3. A card for each of the nine characters, with its layers, its voices and its views of the others, stands in `docs/crew_cards/` [2026-12-24, from another conversation of Tony's]: the reference for the crew phase's writing.
 - Hidden until the twist (13).
+- **Remy's portrait** (Tony, 2026-12-24, 18:49): "He's back there with a cooking show on half the time.  It's the camera view his portrait look sees inside his spot back of the cabin area under the wing." So his portrait is the view of the show's camera, not a drawn face like the others [Claude's reading of the difference]. His spot is the kitchen at the back of the cabin where the hamster rests (11.1) [Claude's reading].
+- **The Hundred Ants' slow answer** (Tony, 2026-12-24, 18:40): "we just put a big wait on a reply from the comitte." A question to the ants gets no reply at first. The right answer comes days later, with no lead-in. The length of the wait is open (2.4).
+- **When Remy boards** [Claude's reading, told to Tony on 2026-12-24, from his "Remy joins when he appears."]: with the first Lenny, so Gerald and Remy never meet. The campfire's games depend on it (13.12).
 - Their posts: the crew box's windows and platforms, with turret posts that project from the windows.
 - The crew appear when a post has room. They pack together and complain when cramped. At a split, they jump to the piece with the most engines. (b71, b84)
 
@@ -1169,7 +1196,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 
 [Claude's reading] Rule 8 applies only to a scripted loss, since the crew always make the jump (12.5). The doc's first six birds to prototype (SKY RATS 10) are the roster above, with the Snatcher held by Tony. Its prototype questions stand as the tests of the birds' build.
 
-## 13. The crew phase: the hidden twist [new: Tony's calls of 2026-12-02 to 2026-12-21]
+## 13. The crew phase: the hidden twist [new: Tony's calls of 2026-12-02 to 2026-12-25]
 
 Tony makes this phase's calls. This section holds the calls he made, and 2.4 asks the ones still open. Do not get ahead of him. The crew's characters and lore live in the crew file (11.4), not here.
 
@@ -1177,8 +1204,9 @@ Tony makes this phase's calls. This section holds the calls he made, and 2.4 ask
 
 - The triggers stay secret: a plane big enough, after a long enough distance. Both must hold.
 - The crew appear, and they talk as if they had been on the mission all along.
+- **The premise** [Tony, 2026-12-24, 22:42]: "It's a wierd premise the crew acts because they have the opportunity. It's a "What would you do with a million dollars?" Well these critters didn't get a million dollars but they're bucking the birds anyway." So the plane is nobody's (4.1), no one sent the crew, and the game never explains how they came aboard. Each critter does with the plane what they always would have done with such a chance. [Claude's reading: the mission is their own idea, and the crew file's wants are their answers to that question.]
 - Turrets manned by the crew sit on valid spots on the plane, on the crew box's windows ("There will be weapon turrets put on the windows when we get there"). The plane is the tower, and the crew shoot birds in range.
-- The plane flies toward a castle that never gets closer: a Star Fox or air-fortress feel.
+- The plane flies toward a castle that never gets closer: a Star Fox or air-fortress feel. The game never reaches it (Tony, 2026-12-21: "I didn't intend to ever make it to the castle.").
 - Turret upgrades. Fun weapons are a game of trades. One kind of weapon can fail and burn: fire is the last big moment.
 - The final loop, in Tony's words: "lazily floating a big plane after a swooping eagle, barely rolling to dodge its strikes, shooting off feathers until only a naked chicken falls from the sky." The final boss is an eagle with a samurai sword, a different bird from the golden eagle of the waves (Tony, 2026-12-02). The slice of its sword destroys an engine and the ranks beside it (Tony at build 129).
 - In-character chatter from a language model is a maybe.
@@ -1221,6 +1249,8 @@ Sources: Tony's calls of 2026-12-19 and 2026-12-21, and the weapons doc (the Doc
 - **Skills.** "The critters have type affinities and skill modifiers like reload speed and accuracy that stack with the weapon modifiers." Perks that the crew unlock through the story make some of them hold one target until it is disabled or out of range (Tony, 2026-12-19). [Claude's reading, told, not confirmed: the skills stay physical, to fit "parts set the shot". Reload is how fast that critter winds the gun's bands, accuracy is the scatter of its aim, and an affinity improves both for one type.]
 - **Aim** (Tony, 2026-12-19). Plain shots aim themselves at the nearest bird in the gun's arc. A tap on a bird makes every gun that can reach it focus it. Some power ammo is aimed by hand: the player drags it onto the target. "Weapons have limited targeting and firing arcs" (2026-12-21). A gun's arc comes from its turret's design (13.4), and its shots pass the plane's own parts (13.2).
 - **Sister's base kit** (2026-12-21): "The mantis base is frying pan and improvised fishing bow. The frying pan is a melee weapon, she flies around and hits birds biting the plane." And "The nun shoots rhe grapple. She's saving things. She randomly collects nearby loot." Then, at 07:17: "The only free thing is the basic grappling gun hook is just crafted by the mantis. Else is found with random on." The grapple's launcher "is more a balista than a hand bow. It goes where it's placed of the weapon slots. It's best places on the center wing." So Remy's slots start empty, and every other item is a random find. Her frying pan is a find too (07:24: "Its loot."), so she starts with only the crafted grapple hook, and the pan in her base is a melee find (13.5).
+- **Sister's fatigue** (Tony, 2026-12-24, 18:16): "this nun is unstable energy under a fight. We will track fatigue and more tired is more fatal one  on one." So the game keeps a count of how tired she is. [Claude's reading, told in the characters channel: a fight tires her, and the more tired she is, the deadlier she is to the bird. One on one is her melee against a bird that bites the plane (13.5).] Her fatigue is the one thing that lifts a melee hit well over "just a little more damage" [Claude's reading]. The numbers are open (2.4).
+- **Sister's Box** (Tony, 2026-12-24, 18:16): "C. Treasurer. At a threshold she provides a legendary weapon card random." His C, in Claude's words of 18:01: she keeps her own Box, and one piece of all loot goes in. When the Box is full enough, she opens it and gives one random legendary card (13.9). The threshold is open (2.4).
 
 ### 13.4 The heavy slots and the pylons [new: Tony, 2026-12-21]
 
@@ -1368,7 +1398,7 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
 
 ### 13.9 Legendaries [new: Tony, 2026-12-19, the items Claude's draft]
 
-- Tony: weird legendaries that are nods to other games and culture (spells, a cyberhacking golden gun, other iconic items). Every legendary is a burn card. They come from rank trades, merges and the story, and rarely from a boss-rush chest.
+- Tony: weird legendaries that are nods to other games and culture (spells, a cyberhacking golden gun, other iconic items). Every legendary is a burn card. They come from rank trades, merges, the story and Sister's Box (13.3, Tony, 2026-12-24), and rarely from a boss-rush chest.
 - Some are impractically heavy (Tony): the player climbs high and deploys one mid battle, even the biggest plane at full throttle sinks a little under it, a large disturbance to the flight pulls it off, and its card has a caution border.
 - [Claude's draft] Each legendary is built from junk under a name of its own, with the nod in brackets:
   - The Gold Foil Overclock: a pen-spring pistol in gold candy foil with a calculator taped on. A hit hacks a bird, which attacks the nearest bird for a few seconds. [the golden gun of spy stories, crossed with cyberhacking games]
@@ -1387,7 +1417,7 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
 - **Zombie buffs.** Many of the weakest cards carry a buff with a degrade percentage. It fires when the gun returns to the hand, or by itself when the gun is lost, and it degrades each time. [Claude's draft: the clicky pen makes the next card free to deploy, the spitball straw speeds the next wind, the party popper rolls the next chest a rank higher.]
 - **Merges and trades.** The crew combines any time in flight, in the plane overview, and the spider builds the result in the air (Tony's 1, 2026-12-21, 07:31). Same cards merge into a random card of a higher tier, and the higher the tier, the more likely a burn card. Rank trades: 4 Scrap for a Fine, 8 Fine for a Prized, 16 Prized for an Heirloom, 32 Heirlooms for a legendary, the new card usually with rare perks.
 - **The crow** trades cards and parts: the player sells cards for parts or trades cards for cards. The player pulls from the crow's pile, then plays from their own until the trade is acceptable, and then the Buy button becomes active, with a review, and a large overspend asks to confirm. Its offer: three cards of the grade the player holds most of, and one of their highest grade below legendary. Tony, 2026-12-21, 07:44: "The crow might have non burn items." Some lost cards turn up later in the crow's stock (Tony's 2, 07:46), and the player gets one back with a trade, like any other crow card (Tony's 1, 07:47), but not every one: "Some Cards are single play by design. The crow can't recover those." [Claude's reading: the single-play cards are the burn cards.]
-- **New cards** come from wave chests, events and the story, and the crow. Tony, 2026-12-21, 07:24: "You get random trash loot to combine, at various points of interest and from chests." The loot of a bird that dies away from the plane falls toward the ground, and Sister's grapple can catch it if it falls near the plane (Tony's 1, 07:30). Loot aboard weighs nothing: it goes into a hold that adds no weight (Tony's 2, 07:31). A gun counts as weight once the spider builds it onto the plane (13.2). [Claude's draft: a chest is a matchbox, its roll budget is what the wave spent from its points pool, it falls through the same air as loose paper, and the crew tap it in like a pickup.]
+- **New cards** come from wave chests, events and the story, and the crow. Tony, 2026-12-21, 07:24: "You get random trash loot to combine, at various points of interest and from chests." The loot of a bird that dies away from the plane falls toward the ground, and Sister's grapple can catch it if it falls near the plane (Tony's 1, 07:30). Loot aboard weighs nothing: it goes into a hold that adds no weight (Tony's 2, 07:31). A gun counts as weight once the spider builds it onto the plane (13.2). One piece of all loot goes into Sister's Box, which gives a legendary card when it is full enough (13.3). [Claude's draft: a chest is a matchbox, its roll budget is what the wave spent from its points pool, it falls through the same air as loose paper, and the crew tap it in like a pickup.]
 - **The boss rush.** After a landing, a new bird battle run that starts by a climb pits the plane against the bosses of all the earlier waves at once, with a new chest for each compressed wave.
 - [Claude's draft] The drops by bird tier:
 
@@ -1408,6 +1438,20 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
 - **Slow motion.** Attacks already slow time. That slow window is when the player taps a critter, focuses a bird or aims power ammo by hand [doc].
 - **Fire.** The rocket launcher, the spark, the cap gun, the flare shotguns, a broken lamp, the Stirling engine and the burn legendaries bring fire onto a matchstick plane. Fire can light the plane's own frame, and the spider cuts the burning sticks out (Tony's A, 2026-12-21, 07:17: "The stove is savmfe but fire o. The plane is a serious hazard, it's made of matchsticks. A. Some weapons are really not worth the risk."). The galley's stove is safe. The lamp, a big camping lantern under the wings, is safe while whole: "If it gets broken ots gonna be a bad time" (13.5). [Claude's reading: its broken fire falls under this rule.]
 - **Feathers** [Claude's draft]: a cut feather falls through the same air as loose paper, and the crew tap it in as building stock (three to a paper panel). Feathers are never gun parts. Late heavy shots hit the body, and early cutting shots are best aimed at flight feathers.
+
+### 13.12 Campfire nights [new: Tony, 2026-12-24]
+
+Tony, 18:25: "C may come with a mini game while the spider repairs on the ground.   Something simple like tic tac toe on the ground or like a team up cooking mini game. Maybe you bet on recipes.  We will have real and random recipes and you guess which one remi wrote based on just the portion amounts and ingredients.  Before remi comes, its tic tac toe or other simple flat games.  Campfire cookout feel parked overnight if you don't have the bands to stay above the treetops and don't want to test your luck."
+
+- **When**: night comes, and the bands on board do not keep the plane above the treetops. The player chooses to park, or flies on and tests their luck. The crew do not intend to stop for the night (Tony, 2026-12-21: "They don't stop for the night, or don't intend to anyway."), so a campfire night is the exception.
+- **What happens**: the plane rests on the ground (9.6), and the spider repairs it while the crew sit at the fire. The mini game fills that wait.
+- **Before Remy boards** (11.4): tic tac toe, or another simple flat game, drawn on the ground.
+- **After Remy boards**: the recipe bet. The player sees recipes, some real and some random, with only the ingredients and the portions, and guesses which one Remy wrote. The clue is Remy's tell: he puts one odd thing in every recipe (Tony's pick, 2026-12-24, 18:46).
+- Pip the bookmaker takes the bets [Claude's reading: "C" in Tony's words is the bookmaker, one of Pip's layers]. What the player bets and wins is not called yet.
+- **How long it lasts** [Tony, 2026-12-24, 22:42]: "Night will drag on if you're stopped. Till the plane is fixed we get a nice cracking fire and sit around the glow doing stuff till throttle on calls em to battle stations."
+  - The night drags on while the plane is stopped. [Claude's reading: the moon holds its place in the sky, and it moves on when the plane does. In flight a night is 2 minutes (5.1).]
+  - The fire crackles, and the crew sit in its glow, while the spider mends the plane.
+  - Throttle on ends the campfire: the crew run to their posts (13.3). [Claude's reading: the player may also leave before the repair is done.]
 
 ## 14. Sound [new]
 
@@ -1540,4 +1584,4 @@ These rules came from faults that the builds found. Keep them.
 - The save lives in localStorage (`fbf2.`), because IndexedDB does not open on Tony's phone page (a `content:` page in Chrome). It writes in chunks of 64 KB, one a frame, into the slot that the newest save does not use. The header goes last, with a checksum, so a save cut short leaves the one before it whole.
 - A snapshot has a version (36 at build 205: its header holds the flight's pickups, its pool of bands, its inventory and the plane's form). A snapshot of an older version does not fit, and a new flight starts.
 - The options live apart (`fbf2.opts`, 4.5).
-- **The run's save** [b94 in part, new with the run's loop]: the stock, the waiting plane, the critters' levels and skills, the player's design and the best distances. One save with a version, and each step of migration lifts an older save one version, so a new part never breaks an old save.
+- **The run's save** [b94 in part, new with the run's loop]: the date and time of the last play (for the week of 4.2), the stock, the waiting plane, the critters' levels and skills, the player's design and the best distances. One save with a version, and each step of migration lifts an older save one version, so a new part never breaks an old save.
