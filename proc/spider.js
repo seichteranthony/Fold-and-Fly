@@ -75,6 +75,7 @@ FBF.spider = (function () {
   const SMALL = 4; // build 218: joints: in the air she may replace a bent stick when no more than this many hang on it. Claude's number: about a bay
   const SWAP = 120; // build 207: steps after a bent stick came off in which its read must show whether the new stick fits. Claude's number
   const GAP = 8; // build 205: the steps with no part of hers after a stick snaps or severs: the pieces' search ends within them (test/cpu_step.js's searchStep: four rounds a step, and each part starts it again). In a speed build, with a part in every step, a part that broke off would keep the plane's label until the run ends. Claude's number
+  const REST = 30, PULLS = 12; // steps between two looks at the marks (looks): while she rests (build 212: a quarter of a second), and while her webs pull (build 231). Claude's numbers
   const POP = 5; // build 169: the parts of a pop (Tony: "it's more like 5 repairs really fast")
   const isLong = FBF.grow.isLong, ownForm = FBF.grow.ownForm; // build 223: is form f one of the longer planes, and the form of its rank
   const inv = (S) => (S.k < S.until || (S.all && !isLong(S.form)) ? null : S.pk); // (build 223: in a super build's run parts are free. With a long wing the limits hold with S.all too) the inventory that her parts come from, or null for free parts: with none (the lab, the tests), or (build 206, Tony, 2026-12-22, 16:10: "Put a setting in to toggle part count limits") with the part limits off (S.all)
@@ -85,7 +86,7 @@ FBF.spider = (function () {
     const alts = []; for (let p = 0; p < m; p++) if (rk.alt && rk.alt[p]) alts.push(p); alts.sort((a, b) => rk.away[b] - rk.away[a] || a - b);
     return { St: St, rk: rk, eng: eng, seat: Math.max(0, seat), at: new Float64Array(3), mid: new Float64Array(3), free: 0, sticks: 0, paper: 0, mrk: new Uint32Array(m), poff: new Uint8Array(St.nQ), gone: new Uint8Array(n), on: new Uint8Array(n), own: new Uint8Array(n), ver: -1,
       qs: new Int32Array(QN), qp: new Int32Array(QN), qn: 0, tries: new Uint8Array(m), cc: new Uint8Array(m), hold: 0, charge: 1, until: -1, built: 0, loads: 0, lack: false, left: 0, owed: new Int32Array(OW), ow: 0, pay: false, now: 0, reach: new Uint8Array(m), back: false, pop: 0, took: 0, pk: null, carry: null, av: [0, 0], open: new Uint8Array(rk.sets || 1), set: 0, up: 0, need: [0, 0, 0], lackS: false, lackP: false,
-      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, ask: new Int32Array(3), slack: -1, drop: 0, next: -1, alts: alts, off: false, gap: false, all: false, k: 0, cls: new Uint8Array(m), clsForm: -1, wait: new Uint8Array(2), core: new Int32Array(2), short: 0, ends: false, since: -1, down: false, ground: false, haul: false, swap: -1, swapAt: 0, unfit: 0, bent: 0, stand: false, swift: 1, reel: false, hung: false, hang: 0, goes: 0, rise: 0, riseForm: -1, lean: 0, tip: 0, unit: 0, still: 0, rush: false, roll: 0, jm: new Float64Array(n), bal: new Float64Array(5), acr: false, ned: FBF.grown.needs(St, built ? 0 : St.forms - 1), top: new Int32Array(2), mv: new Int32Array(2), swaps: 0, ah: new Int32Array(128), spine: Uint8Array.from({ length: St.nS }, (_, k) => ((St.keels || []).some((l) => l.includes(k)) ? 1 : 0)), thin: 0, weak: false, mc: 0, scrap: [0, 0], full: [0, 0], reef: 0, twin: -1, leanAt: -1, idle: 0, sized: 0, cause: 0, cap: 0, capAt: 0, heavy: false, tend: false, offer: 0, ready: false, grp: new Int32Array(n), size: new Int32Array(n), grpVer: -1,
+      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, ask: new Int32Array(3), slack: -1, drop: 0, next: -1, alts: alts, off: false, gap: false, all: false, k: 0, cls: new Uint8Array(m), clsForm: -1, wait: new Uint8Array(2), core: new Int32Array(2), short: 0, ends: false, since: -1, down: false, ground: false, haul: false, swap: -1, swapAt: 0, unfit: 0, bent: 0, stand: false, swift: 1, reel: false, hung: false, hang: 0, goes: 0, rise: 0, riseForm: -1, lean: 0, tip: 0, unit: 0, still: 0, rush: false, roll: 0, jm: new Float64Array(n), bal: new Float64Array(5), acr: false, ned: FBF.grown.needs(St, built ? 0 : St.forms - 1), top: new Int32Array(2), mv: new Int32Array(2), swaps: 0, ah: new Int32Array(128), spine: Uint8Array.from({ length: St.nS }, (_, k) => ((St.keels || []).some((l) => l.includes(k)) ? 1 : 0)), thin: 0, weak: false, mc: 0, scrap: [0, 0], full: [0, 0], reef: 0, wb: FBF.webs.make(St), twin: -1, leanAt: -1, idle: 0, sized: 0, cause: 0, cap: 0, capAt: 0, heavy: false, tend: false, offer: 0, ready: false, grp: new Int32Array(n), size: new Int32Array(n), grpVer: -1,
       far: new Float32Array(m), farVer: -1, farForm: -1, dR: new Int16Array(n), dD: new Int16Array(n), dU: new Int16Array(n), dB: Array.from({ length: (rk.last || 0) + 3 }, () => []), lastL: false, lastB: false, src: 0, miss: new Int32Array(258) };
   } // free: the step at which her last part was done. qs, qp: the parts that she sent (step, part; build 169: a take as -1 - part), until a read shows them. pop: the parts left in her pop (build 169), and off (build 205) true while that pop takes parts off. took: her takes. hold: no part of hers joins the log before this step (a test's).
   // charge, until: the super build's charge (0 to 1; build 163, Tony: "start it full", so a new spider has 1) and the step at which its run ends. left: the parts that she could build at her newest look. now: 1 a walk for a load, 2 at work, 0 at rest.
@@ -100,7 +101,7 @@ FBF.spider = (function () {
   // Build 219: tend: the cabin on the plane is not the rank's own, so she mends it and builds none of it. offer: the set that a promotion would bring (0: none), with its cost in need, and ready: the parts for it are on board
   // Build 223: scrap: the sticks and the squares that she took off the plane since its wing is long, and did not use yet. full: the sticks and the squares in the whole inventory that no sent part takes (av has the scrap alone while the wing is long). reef: 1 while the wing and the tail grow past the rank's own, -1 while they come down again
   // Build 205: form: the form that she works toward, form0 the one that a flight with no inventory starts from, next the form that gates finds she should work toward (-1: this one). alts: the modifications' parts, in the order in which they come off. miss: for each ring, the parts of her form that do not stand (from ring 2 on at ring + 2)
-  function reset(S, k, mode) { if (mode === 3) S.back = true; else if (!mode) S.back = false; const P = S.St.pos, j = S.seat, F0 = S.St.forms + S.St.longs; S.until = -1; S.k = k; S.scrap[0] = 0; S.scrap[1] = 0; S.reef = 0; S.twin = -1; if (mode === 3 && isLong(S.form)) for (let p = 0; p < S.reach.length; p++) if ((S.St.fmP[p] >> ownForm(S.form)) & 1 && !fits(S, p)) S.reach[p] = 1; // (build 223: Home ends the long wing, and the rank's own tips are of the last size again) mode (build 158): the step's own (3 home: she builds back to the last size from here; 2 a throw and 4 a set leave that as it is), or none for a new flight and for a flight that went back to a snapshot
+  function reset(S, k, mode) { FBF.webs.reset(S.wb); if (mode === 3) S.back = true; else if (!mode) S.back = false; const P = S.St.pos, j = S.seat, F0 = S.St.forms + S.St.longs; S.until = -1; S.k = k; S.scrap[0] = 0; S.scrap[1] = 0; S.reef = 0; S.twin = -1; if (mode === 3 && isLong(S.form)) for (let p = 0; p < S.reach.length; p++) if ((S.St.fmP[p] >> ownForm(S.form)) & 1 && !fits(S, p)) S.reach[p] = 1; // (build 223: Home ends the long wing, and the rank's own tips are of the last size again) mode (build 158): the step's own (3 home: she builds back to the last size from here; 2 a throw and 4 a set leave that as it is), or none for a new flight and for a flight that went back to a snapshot
     S.form = S.form0 > 0 ? S.form0 : S.pk ? (S.pk.form < F0 ? (mode ? ownForm(S.pk.form) : S.pk.form) : S.St.forms - 1) : mode ? ownForm(S.form) : 0; S.next = -1; S.off = false; S.since = -1; S.down = false; S.goes = 0; S.rise = 0; S.riseForm = -1; S.lean = 0; S.tip = 0; S.unit = 0; S.still = 0; S.rush = false; S.roll = 0; S.haul = false; S.swap = -1; S.farVer = -1; S.tend = false; S.offer = 0; S.ready = false; S.cap = 0; S.slack = -1; S.drop = 0; S.weak = false; S.thin = 0; S.cause = 0; S.leanAt = -1; S.idle = k; // build 205: the form that she worked toward stays through Home
     S.at[0] = P[j * 4]; S.at[1] = P[j * 4 + 1]; S.at[2] = P[j * 4 + 2]; S.free = k; S.open.fill(0); S.set = 0; S.up = 0; S.av[0] = S.pk ? S.pk.sticks : 0; S.av[1] = S.pk ? S.pk.paper : 0; S.full[0] = S.av[0]; S.full[1] = S.av[1]; load(S); S.ver = -1; S.qn = 0; S.tries.fill(0); S.ow = 0; S.pay = false; S.built = 0; S.loads = 0; S.left = 0; S.now = 0; S.pop = 0; S.took = 0; } // a new flight, or a flight that went back to a snapshot: at her seat, with a full load. The charge stays
   function load(S) { S.sticks = inv(S) ? Math.max(0, Math.min(SP.load.sticks, S.av[0])) : SP.load.sticks; S.paper = inv(S) ? Math.max(0, Math.min(SP.load.paper, S.av[1])) : SP.load.paper; } // a full load; build 204: as the inventory allows
@@ -277,6 +278,7 @@ FBF.spider = (function () {
   function stays(S, a, b, k) { // build 218 (Tony, 2026-12-23, 21:30: "It's meant to smooth the red sticks into shape repairing broken sticks in place ... I think the first fix breaks the further parts off."): a damaged stick between the joints a and b stands too far off its design to glue. Does it stay on? While her webs
     // pull the plane into its shape it does: it holds nothing (the step's offs lets its link go), and it comes to fit once its two joints are back in their places. With no webs (in the air) it stays when more than SMALL joints hang on it and its like alone, so she never cuts a bent nose or a bent tail off: the rest on the ground brings the webs
     // Build 222: and an engine's band spar stays on in the air: its engine stops with the first stick of it that comes off, and the new stick does not fit until the nose is back in its place
+    if (S.wb.on && S.wb.inW[k] > 0) return true; // build 231: a stick of the chunk that her webs pull home
     if (S.reel || S.spine[k] === 1) return true; if (S.grpVer !== S.ver) groups(S); const g = root(S, a), h = root(S, b); return g !== h && Math.min(S.size[g], S.size[h]) > SMALL;
   }
   function root(S, j) { const G = S.grp; while (G[j] !== j) { G[j] = G[G[j]]; j = G[j]; } return j; }
@@ -286,8 +288,11 @@ FBF.spider = (function () {
     S.size.fill(0); for (let j = 0; j < St.n; j++) if (S.on[j] === 1 && S.gone[j] === 0) S.size[root(S, j)]++; S.grpVer = S.ver;
   }
   function webbing(S, out) { // build 218: the strands of her webs for the picture (proc/main.js's craneLines): pairs of joints, into out. Each goes from a joint of the plane's largest sound part to a joint that stands off it, some bays on by the design (STRAND), and they spread over all the joints that stand off it, up to STRANDS. Returns their count
+    if (!S.reel) { // build 231: in the air each strand lies where its web pulls: along a damaged stick of the chunk, or along the diagonals of a bare square at one
+      const St = S.St, nS = St.nS, M = S.mrk, L = St.lnk, w = (s) => s !== NONE && (M[s] & (FBF.webs.WEB | 64)) === FBF.webs.WEB && (M[s] & 39) !== 0; let c = 0; const lay = (k) => { if (c < STRANDS) { out[2 * c] = L[k * 4]; out[2 * c + 1] = L[k * 4 + 1]; c++; } }; for (let s = 0; s < nS; s++) if (w(s)) lay(s);
+      for (let q = 0; q < St.nQ && c < STRANDS; q++) if ((M[nS + q] & 15) === 15 && [4, 5, 6, 7].some((e) => w(St.sq[q * 8 + e])) && [0, 1, 2, 3].every((e) => S.gone[St.sq[q * 8 + e]] === 0)) { lay(nS + 2 * q); lay(nS + 2 * q + 1); } return c; }
     if (S.grpVer !== S.ver) groups(S); const St = S.St, P = St.pos, n = St.n; let main = 0, off = 0; for (let j = 1; j < n; j++) if (S.size[j] > S.size[main]) main = j;
-    const free = (j) => S.on[j] === 1 && S.gone[j] === 0 && root(S, j) !== main; for (let j = 0; j < n; j++) if (free(j)) off++;
+    const free = (j) => S.on[j] === 1 && S.gone[j] === 0 && root(S, j) !== main && (S.own[j] !== 1 || (S.wb.on && FBF.webs.inside(S.wb, j))); for (let j = 0; j < n; j++) if (free(j)) off++;
     const gap = Math.max(1, off / STRANDS); let c = 0, i = 0, next = 0;
     for (let j = 0; j < n && c < STRANDS; j++) { if (!free(j) || i++ < next) continue; next += gap; let b = -1, bd = Infinity;
       for (let k = 0; k < n; k++) { if (S.on[k] !== 1 || S.gone[k] !== 0 || root(S, k) !== main) continue; const d = Math.abs(Math.hypot(P[k * 4] - P[j * 4], P[k * 4 + 1] - P[j * 4 + 1], P[k * 4 + 2] - P[j * 4 + 2]) - STRAND); if (d < bd) { bd = d; b = k; } }
@@ -419,7 +424,8 @@ FBF.spider = (function () {
     if (S.gap) { S.free = Math.max(S.free, k) + GAP; S.gap = false; } // build 205: something broke since her last read (sync)
     if (S.swap >= 0 && (Sx.step >= S.swapAt || k - S.swapAt > SWAP) && can(S, S.swap) !== 1) S.swap = -1; // build 207: the read shows that the new stick does not fit there yet (or no read came): she goes on
     for (let guard = 0; guard < 2 * AHEAD; guard++) {
-      const quick = sup || S.back, p = pick(S, quick || S.rush, S.back ? S.reach : null), fast0 = quick || S.rush; // build 158: after Home she builds back to the last size at the super build's pace, and she looks at that size's parts alone
+      const quick = sup || S.back, own = job(S, I, k, sup), jb = own >= 0, p = jb ? own : pick(S, quick || S.rush, S.back ? S.reach : null), fast0 = quick || (S.rush && !jb); // build 231: the parts of the chunk that her webs hold come before all other work, as soon as they fit. Build 158: after Home she builds back to the last size at the super build's pace, and she looks at that size's parts alone
+      if (!jb) {
       if (S.next >= 0 && S.stand) return ready(S, k);
       if (S.drop > 0 && S.pk && S.pk.rank > S.drop) { const s = Math.max(S.free, k + 1); if (s <= k + AHEAD && FBF.inputs.insert(I, s, 18, S.drop, 0, 0)) { S.cap = S.drop; S.capAt = s; S.drop = 0; continue; } } // build 224: the player's count goes down to the engines that stand
       if (S.next >= 0) { // build 205: another form from here on, into the log
@@ -450,21 +456,22 @@ FBF.spider = (function () {
         S.free = s; S.at[0] = P[e * 4]; S.at[1] = P[e * 4 + 1]; S.at[2] = P[e * 4 + 2]; load(S); S.loads++;
         continue;
       }
+      }
       if (S.cc[p] === 4) { // build 189 (Tony's A of 2026-12-17, 16:39): a damaged stick that stands too far off its design to glue comes off, and the paper glued on it first (a square with an edge
         // on it that is not peeled: the step's take refuses a stick with paper on it). Each take costs her the walk and the part's own work, and no load. Once a joint has no built stick left the
         // pieces' search takes it out of the step, and her order brings it back at its design's place with the stick that it joins by (a stick that brings a joint)
         const on = paperOn(S, p), d = on >= 0 ? on : p;
         midOf(S, d);
-        const s = Math.max(S.free + stepsOf(S, Math.hypot(S.mid[0] - S.at[0], S.mid[1] - S.at[1], S.mid[2] - S.at[2]) / (fast0 ? SP.superBuild.speed : SP.speed) + (fast0 ? SP.superBuild.fix : d < nS ? SP.stick : SP.patch)), k + 1);
+        const s = Math.max(S.free + stepsOf(S, Math.hypot(S.mid[0] - S.at[0], S.mid[1] - S.at[1], S.mid[2] - S.at[2]) / (fast0 ? SP.superBuild.speed : SP.speed * (jb ? SP.web.run : 1)) + (fast0 ? SP.superBuild.fix : jb ? SP.web.glue : d < nS ? SP.stick : SP.patch)), k + 1);
         if (s > k + AHEAD) { S.now = 2; return; } // at work on it
         const y = inv(S) && !S.back ? backs(S, d) : 0; if (!FBF.inputs.insert(I, s, 8, d, y, 0)) return; if (y) put(S, y - 1, 1);
         if (S.qn < QN) { S.qs[S.qn] = s; S.qp[S.qn] = -1 - d; S.qn++; }
         if (d === p) { S.swap = p; S.swapAt = s; } takeOff(S, d); S.free = s; S.at[0] = S.mid[0]; S.at[1] = S.mid[1]; S.at[2] = S.mid[2]; S.took++; S.now = 2;
         continue;
       }
-      const pop = credit(S, p), inPop = pop && S.pop > 0, fast = fast0 || inPop; // build 169: a modification's part comes in a pop: the first after her walk, the rest at the super build's pace, with no walk for a load
+      const pop = !jb && credit(S, p), inPop = pop && S.pop > 0, fast = fast0 || inPop; // build 169: a modification's part comes in a pop: the first after her walk, the rest at the super build's pace, with no walk for a load
       midOf(S, p);
-      const c = can(S, p), walk = Math.hypot(S.mid[0] - S.at[0], S.mid[1] - S.at[1], S.mid[2] - S.at[2]) / (fast ? SP.superBuild.speed : SP.speed), fix = fast || pop ? SP.superBuild.fix : p < nS ? SP.stick : SP.patch;
+      const c = can(S, p), walk = Math.hypot(S.mid[0] - S.at[0], S.mid[1] - S.at[1], S.mid[2] - S.at[2]) / (fast ? SP.superBuild.speed : SP.speed * (jb ? SP.web.run : 1)), fix = fast || pop ? SP.superBuild.fix : jb ? SP.web.glue : p < nS ? SP.stick : SP.patch;
       const s = Math.max(S.free + stepsOf(S, walk + fix), k + 1);
       if (s > k + AHEAD) { S.now = 2; return; } // at work on it: it joins the log in a later frame
       const acr = c === 5, q5 = acr ? nS + St.nQ + 2 * (p - nS) + alongOf(St, p - nS) : p, y = inv(S) && !S.back ? (acr ? 1 : c < 3 ? c : 0) : 0, b = y === 2 && backs(S, p) === 1 ? 1 : 0; // build 204: what the part takes out of the inventory. Build 221: paper on a square with a stick across brings that stick back (y 3)
@@ -472,14 +479,31 @@ FBF.spider = (function () {
       if (y) put(S, y - 1, -1); if (b) put(S, 0, 1);
       if (S.qn < QN) { S.qs[S.qn] = s; S.qp[S.qn] = q5; S.qn++; }
       if (p < nS && (S.mrk[p] & 64) === 0 && S.tries[p] < 255) S.tries[p]++;
-      if (p === S.swap) S.swap = -1; if (!acr) sent(S, p); apply(S, q5); S.free = s; S.at[0] = S.mid[0]; S.at[1] = S.mid[1]; S.at[2] = S.mid[2]; S.built++; S.now = 2;
+      if (p === S.swap) S.swap = -1; if (!acr && !jb) sent(S, p); apply(S, q5); S.free = s; S.at[0] = S.mid[0]; S.at[1] = S.mid[1]; S.at[2] = S.mid[2]; S.built++; S.now = 2;
       if (pop) S.pop = inPop ? S.pop - 1 : POP - 1; else S.pop = 0;
       if (!fast && !pop) { if (c === 1 || acr) S.sticks--; else if (c === 2) S.paper--; }
     }
   }
-  function looks(S, k) { // build 212: she rests, and only a fresh look at the marks can show her more work at step k: a new stick waits for its two joints to come near enough, or no read shows her last part yet. A stick that comes to fit
+  function job(S, I, k, sup) { // build 231 (proc/webs.js): her work on a chunk that hangs on too few joints, or that is bent. The next of its parts that she can work on, the sticks between the chunk and the plane first, then its other sticks, then their paper, the nearest first; -1: no chunk, or nothing that she can do for it now
+    const W = S.wb, X = FBF.webs, St = S.St, nS = St.nS, at = S.at, o = S.mid; if (S.back) return -1; // (near the ground too, before the float holds the plane: a mend of what stands puts no new leg under it)
+    if (W.on && (W.all !== sup || W.reel !== S.reel) && !X.end(W, S, I, k + 1, false)) return -1; // a super build webs the whole plane at once; and on the ground the webs pull otherwise than in the air
+    for (let t = 0; t < 8; t++) {
+      if (!W.on) { if (W.seen === S.ver && k < W.again) return -1; W.seen = S.ver; W.again = Infinity; if (!X.find(W, S, k) || !X.begin(W, S, I, k + 1, sup)) return -1; W.reel = S.reel; W.seen = -1; }
+      X.parts(W, S); X.came(W, k); if (W.left < W.was) W.last = k; W.was = W.left;
+      if (W.seen !== S.ver && !sup) { W.seen = S.ver; if (X.find(W, S, k) && (W.edge === 0 ? W.hold < X.HOLD || W.bs >= 2e6 : W.bs >= 2e6 && W.size > 2 * W.mine)) { if (!X.end(W, S, I, k + 1, false) || !X.begin(W, S, I, k + 1, false)) return -1; W.reel = S.reel; W.seen = S.ver; continue; } } // once glue holds this chunk again, the next one that hangs loose comes first, before its cracks that stand in their places; and one twice as large that came off since does too
+      let b = -1, bd = Infinity, bk = 9;
+      for (let i = 0; i < W.ln; i++) { const p = W.list[i], kd = p < nS ? W.inW[p] - 1 : 2; if (kd > bk) continue; const c = can(S, p); if (c === 0 || lacks(S, c, p, sup)) continue; S.cc[p] = c; midOf(S, p); const d = (o[0] - at[0]) * (o[0] - at[0]) + (o[1] - at[1]) * (o[1] - at[1]) + (o[2] - at[2]) * (o[2] - at[2]); if (kd < bk || d < bd) { b = p; bd = d; bk = kd; } }
+      if (b >= 0) return b;
+      if (W.off > 0 && k - W.last < (S.reel ? X.FAR : X.PULL)) return -1; // her webs pull it home, and meanwhile she does other work
+      if (W.left > 0 && W.off === 0 && k - W.last < X.LEAVE) return -1; // it is home, and she has no stick for what is left: her webs hold it
+      if (!X.end(W, S, I, k + 1, W.left > 0)) return -1;
+    }
+    return -1;
+  }
+  function looks(S, k) { // the steps between two looks, or 0 for none. Build 212: she rests, and only a fresh look at the marks can show her more work at step k: a new stick waits for its two joints to come near enough, or no read shows her last part yet. A stick that comes to fit
     // starts no read of its own, so up to build 211 her copy kept the old mark, and the tail behind a new engine kept a hole for the rest of the flight (proc/main.js's spiderLook)
-    return S.now === 0 && (S.unfit > 0 || (S.qn > 0 && S.qs[S.qn - 1] <= k));
+    if (S.wb.on && S.wb.off > 0) return PULLS; // build 231: her webs pull, and she glues a stick as soon as it fits
+    return S.now === 0 && (S.unfit > 0 || (S.qn > 0 && S.qs[S.qn - 1] <= k)) ? REST : 0;
   }
   function charge(S, dt, flying) { if (flying && S.charge < 1) S.charge = Math.min(1, S.charge + dt / SP.superBuild.charge); } // the super build charges in a cruise, by the flight's own time
   function superBuild(S, k) { // the super build: from step k its run. Build 223: it lasts as long as the parts need up to the player's rank and its longest wing, at a part a step and a tenth more, and SP.superBuild.run at the least. So an engine that the player asked for does not stay half finished
@@ -504,8 +528,8 @@ FBF.spider = (function () {
     if (r >= ranks(S.St)) return ''; return 'Engine ' + (r + 1) + (go ? ' is ready' : ' needs\n' + tie(list(S.ask[0], S.ask[1], S.ask[2])));
   }
   function say(S, k) { // her line for the status: what she does, her load and the parts that wait
-    const what = k < S.until ? 'super builds' : S.back ? 'builds back to the last size' : S.now === 2 ? (S.off ? 'takes parts off' : S.pop > 0 ? 'pops parts on' : 'builds') : S.now === 1 ? 'fetches a load' : S.reel && S.unfit > 0 ? 'pulls the plane into its shape with her webs' : 'rests';
-    return 'The spider ' + what + ': ' + S.built + ' parts built, ' + S.left + ' in reach, ' + S.sticks + ' sticks and ' + S.paper + ' paper on her.' + (S.bent > 0 && !S.reel ? ' ' + S.bent + (S.bent > 1 ? ' sticks are' : ' stick is') + ' bent too far to glue: at rest on the ground her webs pull the plane into its shape.' : '') + (S.pk && (inv(S) || S.up || S.rise || S.down) ? waits(S) : '');
+    const what = k < S.until ? 'super builds' : S.back ? 'builds back to the last size' : S.wb.on ? 'webs a part that hangs loose, and glues it' : S.now === 2 ? (S.off ? 'takes parts off' : S.pop > 0 ? 'pops parts on' : 'builds') : S.now === 1 ? 'fetches a load' : S.reel && S.unfit > 0 ? 'pulls the plane into its shape with her webs' : 'rests';
+    return 'The spider ' + what + ': ' + S.built + ' parts built, ' + S.left + ' in reach, ' + S.sticks + ' sticks and ' + S.paper + ' paper on her.' + (S.bent > 0 && !S.reel ? ' ' + S.bent + (S.bent > 1 ? ' sticks are' : ' stick is') + ' bent too far to glue. Her webs pull one part after the other home.' : '') + (S.pk && (inv(S) || S.up || S.rise || S.down) ? waits(S) : '');
   }
   return { GAP: GAP, make: make, reset: reset, plan: plan, pick: pick, can: can, apply: apply, sync: sync, charge: charge, superBuild: superBuild, say: say, midOf: midOf, held: held, AHEAD: AHEAD, sent: sent, toTake: toTake, nextOff: nextOff, POP: POP, WAIT: WAIT, SMALL: SMALL, gates: gates, tilt: tilt, ranks: ranks, rankOf: rankOf, doing: doing, setsName: setsName, setName: setName, may: may, least: least, words: words, BANDS: BANDS, engines: engines, looks: looks, webbing: webbing, STRANDS: STRANDS };
 })();

@@ -8,7 +8,7 @@ ORDER = [  # the modules, in the order in which the page runs them; a .wgsl file
     ('particle/frame.wgsl', 'frame'), ('render/draw.wgsl', 'draw'),
     ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', ''), ('proc/world.js', ''), ('proc/pickups.js', ''), ('proc/energy.js', ''), ('proc/blocks.js', ''),
     ('particle/engine.js', ''), ('render/render.js', ''), ('proc/gpu.js', ''), ('proc/rng.js', ''), ('proc/clock.js', ''), ('proc/inputs.js', ''), ('proc/ring.js', ''), ('proc/slowmo.js', ''), ('proc/opts.js', ''),
-    ('proc/motor.js', ''), ('proc/keeper.js', ''), ('proc/grown.js', ''), ('proc/spider.js', ''), ('proc/float.js', ''), ('proc/crane.js', ''), ('proc/trim.js', ''), ('proc/leave.js', ''), ('proc/stands.js', ''), ('proc/lvjob.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''), ('proc/pip.js', ''), ('proc/touch.js', ''),
+    ('proc/motor.js', ''), ('proc/keeper.js', ''), ('proc/grown.js', ''), ('proc/webs.js', ''), ('proc/spider.js', ''), ('proc/float.js', ''), ('proc/crane.js', ''), ('proc/trim.js', ''), ('proc/leave.js', ''), ('proc/stands.js', ''), ('proc/lvjob.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''), ('proc/pip.js', ''), ('proc/touch.js', ''),
     ('proc/snapshot.js', ''), ('proc/store.js', ''), ('proc/pacer.js', ''), ('proc/perf.js', ''), ('proc/sound.js', ''), ('proc/speaker.js', ''), ('proc/hear.js', ''), ('proc/music.js', ''),
     ('test/cpu_step.js', ''), ('test/cpu_air.js', ''), ('test/accept.js', ''), ('proc/main.js', ''),
 ]

@@ -2664,3 +2664,31 @@ Tony, 2026-12-24, 22:01, after he flew build 227: "It's gotta be a little strong
 - **Mended on the way**: the accept test's air check read the joints' air at a wrong place since build 227.
 
 **Checks here**: 247 of 247 unit tests, 413 s. Each check of the changed kernels alone on the software GPU: the nosedive (149 breaks, 0 differ), a hit, the wheels, the debris, the pieces, the growth, the dice, the tack, the peel, the bent squares, the air (each joint's force within 0.08 uN): all right.
+
+### Build 231: the spider webs a chunk (2026-12-25)
+
+Tony, 2026-12-24, 22:01, after he flew build 227: "the spider has to repair bent stuff by priority of how bent it is quickly in flight. As it is even super build is useless. You bounce fairly light, crack a wing middle and it gets fused at a crazy angle and the only way to fix it was crash and float." At 22:11: "Rather than webbing the whole plane, the spider webs and fixes the largest near chunk. There was a prototype with spec in build 94." At 23:44, with build 230's phone log: "She webs right quick as the joints go below a critical amount."
+
+- **What was wrong**: webs pulled only while the float carried the plane at rest. In the air a stick that stood too far off to glue waited for good, so a folded wing stayed folded.
+- **The chunk** (spec 6.4): a part of the plane that fewer than three joints hold. She finds it in each read of the marks and webs it at once, the ones out of their place first, then the largest. Then she glues it before all other work.
+- **The webs in flight** (spec 9.6): build 94's, one along each damaged stick, but inside the solve. A web holds its two joints at a length that closes on the stick's own by a sixth a step, and turns each cracked end back to its angle. It pulls on both joints alike, so it does not push the plane. Bare squares at the crack get webs along their diagonals: a tail's end on straight parallel sticks swung sideways without them.
+- **What the lab taught**: webs at 6 N broke the chunk that they saved, since glue bears 0.06 N sideways at the end of a stick. So a web pulls hard only along a stick that stands at its angle. And a part that had folded right over stayed on the wrong side, with every length right. So a web on such a stick is a string: it pulls, and it hardly pushes.
+- **On the ground** the webs take one chunk at a time too, and all that broke off comes home at once, nearly three times as fast as before.
+- **The super build** webs the whole plane at once.
+- `FBF.SOLVE.wide` is 9, by the phone's times of build 230 (1.25 ms a solve, 1.39 with 6).
+
+**Build 230 on the phone** (2026-12-24, 23:44): FAIL by the long wing alone (4.5 m of height lost, 3 m may). A step of the start plane in flight 7.57 ms, on the ground 9.40 ms, 82.7% of real time. The splat of the start plane: 261 glued ends, 21 snapped sticks, 52 squares on the ground.
+
+**In the lab** (the CPU step, the start plane but where it says otherwise):
+| What | Build 231 | Before |
+| --- | --- | --- |
+| A wing and a tailplane that cracked through in a cruise, 12 of 14 sticks | webbed 11 steps after the crack, every stick whole after 1.1 s | bent for good |
+| The same on the plane with two engines, a wing half of 41 joints | back in its place in half a second, whole after 1.4 s | bent for good |
+| A wing's end cut clean off in a cruise (16 sticks) | back in its place in 0.8 s, glued on after 1.8 s; the small end of the tailplane was lost | lost |
+| A dive at 9 m/s, 50 degrees nose down | in shape within 3.4 mm after 1 s, before it came to rest; it stood on its wheels, and the last crack was glued after 3.5 s | broken in two, home at 7 s, 56 cracks left at 9 s |
+| A super build on a crashed plane with 94 cracked ends | 7 left after 0.9 s, in the air | the bent sticks waited for the ground |
+| A wing's end cut off at rest on the ground | home and glued after 1.5 s, whole after 1.9 s | 2.4 s and 4.2 s on the phone |
+
+**In the page's own loop** (the software GPU, a cut at rest on the road): her webs went on 4 steps after the cut, the wing's end was home after 0.39 s of game time, and she had glued it on 40 steps later, before the float took the plane.
+
+**Checks here**: 250 of 250 unit tests, 468 s. The software GPU against the CPU step: the growth's check with six slots of webs in flight (within 3.2 um, no mark, piece or square different), the step, the nosedive and the pieces.

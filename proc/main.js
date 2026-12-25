@@ -16,7 +16,6 @@ FBF.main = (function () {
   const TRIM_MS = 2; // build 161: ms of a refresh, at the most, for the auto trim's solve (one call of the lattice's air at the least). Claude's number
   const GAP = 24; // build 142: steps (0.2 s of game time) at least between two reads of the structure as it stands. In a crash a search for the pieces ends every few steps, and a read a step would
   // keep both read stages busy and hold the steps back. So a read waits GAP steps after the one before, and then it takes the newest pieces. Claude's number
-  const AGAIN = 30; // build 212: steps (0.25 s of game time) from a read or a look to the next look for the spider (look). Claude's number
   const G = {
     canvas: null, gpu: null, E: null, R: null, St: null, Wn: null, Air: null, T: null, gen: 0, said: '', awayShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readLook: false, lookAt: -Infinity, La: null, jobs: null, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; La: the lattice's job (build 145)
     fn: new Float64Array(F.FN.n), C: F.clock.make(), K: F.keeper.make(), rng: F.rng.make(KP.seed), I: F.inputs.make(4096), ring: F.ring.make(), Q: F.pacer.make(), P: F.perf.make(),
@@ -108,7 +107,7 @@ FBF.main = (function () {
   }
   function spiderLook(s) { // build 212: a look at the marks right after step s, for a spider at rest that waits for a new stick's two joints to come near enough, or whose last part no read shows yet (proc/spider.js's looks): such a stick
     // starts no read of its own. A look changes nothing but her copy of the marks (proc/stands.js), and it takes no part in the reads' schedule, so a replay needs none. 1: a look after step s, 0: none
-    if (!G.Sp || !G.I.live || s < G.Sx.last + AGAIN || s < G.lookAt + AGAIN || !F.spider.looks(G.Sp, s)) return 0;
+    const wait = G.Sp && G.I.live ? F.spider.looks(G.Sp, s) : 0; if (!(wait > 0) || s < G.Sx.last + wait || s < G.lookAt + wait) return 0;
     for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { G.lookAt = s; G.readAt = s; G.readLook = true; return 1; }
     return 0;
   }
@@ -305,8 +304,8 @@ FBF.main = (function () {
   const WB = { ver: -1, n: 0, j: new Int32Array(2 * F.spider.STRANDS) }; // build 218: the strands of the spider's webs, as pairs of joints, for the version of her copy that they hold for
   function craneLines() { // build 214 (Tony, 2026-12-22, 21:04: "The spider builds a crane nearby, lifts and winches it over"): the crane as this frame shows it, with its string and the strands on the plane's own joints
     let n = 0; if (G.Cr && G.Cr.st > 0 && G.ring.newest >= 0) { const Tt = G.T; F.touch.seen(Tt, G.ring, G.fn); n = F.crane.lines(G.Cr, G.K, G.ring.f, Tt.o, Tt.age, G.Sx); }
-    if (G.Sp && G.Cr && G.K[42] === 1 && G.Sp.reel) { // build 218 (Tony, 2026-12-23, 19:54: "It should have put some webs on and pulled the nearby hull back to its spot with constrictor thread stuff."): the webs that pull what is bent or broke off back to its place, from the sound part of the plane
-      if (WB.ver !== G.Sp.ver) { WB.ver = G.Sp.ver; WB.n = F.spider.webbing(G.Sp, WB.j); } const v = G.Cr.v, a = 4 + 0.8 * G.K[43];
+    const pull = G.Sp && G.Cr ? (G.K[42] === 1 && G.Sp.reel ? 1 : G.Sp.wb.on ? 2 : 0) : 0; if (pull) { // 2 (build 231): her webs in the air. build 218 (Tony, 2026-12-23, 19:54: "It should have put some webs on and pulled the nearby hull back to its spot with constrictor thread stuff."): the webs that pull what is bent or broke off back to its place, from the sound part of the plane
+      if (WB.ver !== G.Sp.ver || WB.pull !== pull) { WB.ver = G.Sp.ver; WB.pull = pull; WB.n = F.spider.webbing(G.Sp, WB.j); } const v = G.Cr.v, a = 4 + 0.8 * (pull === 1 ? G.K[43] : 1);
       for (let i = 0; i < 2 * WB.n && 4 * n + 4 <= v.length; i++) { v[n * 4] = WB.j[i]; v[n * 4 + 1] = 0; v[n * 4 + 2] = 0; v[n * 4 + 3] = a; n++; }
     }
     if (n > 0 || G.R.cn > 0) F.render.crane(G.R, G.Cr.v, n);

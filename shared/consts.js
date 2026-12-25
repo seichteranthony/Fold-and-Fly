@@ -68,7 +68,7 @@ FBF.SOLVE = {    // M1's step (spec 5.7; tools/frame_lab.py's step_ngs): BDF2, s
   start: 5,      // the start's points, evenly spaced on the line from the shape carried rigidly toward the predicted places (0) to those places (1); 8 at most
   halve: 4,      // a joint's Newton step tries this many lengths: 1, 1/2, 1/4, 1/8, else no move
   lineHalve: 5,  // a coarse correction tries this many lengths: 1 to 1/16, else no move; 7 at most
-  wide: 6,       // build 227: the levels of the blocks' solve that run a thread a task, each in dispatches of its own; the levels after them run in one workgroup (particle/engine.js). Build 230: 6, by the phone's own times (a solve in flight and on the ground, ms: 3 levels 1.71 and 1.39, 6 levels 1.57 and 1.24)
+  wide: 9,       // build 227: the levels of the blocks' solve that run a thread a task, each in dispatches of its own; the levels after them run in one workgroup (particle/engine.js). Build 231: 9, by the phone's own times on the game's frame (a solve in flight, ms: 3 levels 1.64, 6 levels 1.39, 9 levels 1.25, all 27 1.33; on the ground 6 levels 1.51 and 9 levels 1.40)
   leaf: 12,      // a cell of the wing, a tail or a fin, a block of the coarse correction, comes from this many sticks at most (build 94's cell tree)
   whisker: 1e-6, // build 94's whisker on the turns: this share of the largest turn stiffness
   touch: {       // contacts in a world (spec 5.5): a point within margin of a surface on the slot's move is a contact (m); a joint keeps its 3 nearest planes; friction rounds off

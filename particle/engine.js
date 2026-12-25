@@ -25,6 +25,7 @@ FBF.engine = (function () {
     sum1: ['pos', 'vel', 'trn', 'part', 'mrk', 'pcs', 'sum', 'lnk'], sum2: ['part', 'sum', 'yb', 'adn'],
     airA: ['pos', 'vel', 'rst', 'part', 'pcs'], airB: ['part', 'adn', 'vel', 'pcs'], airM: ['agr', 'pcs', 'pos', 'vel', 'rst', 'adn'], airP: ['pos', 'vel', 'ast', 'adn', 'mrk', 'sqr', 'pcs', 'agr'], airW: ['adn', 'ast', 'pcs', 'pos', 'agr'], airN: ['adn', 'ast', 'agr', 'agv'], airG: ['amx', 'ast', 'adn', 'agv'], airV: ['adn', 'ast', 'agr'], airK: ['amx', 'ast', 'adn', 'agr'], airF: ['ast', 'adn', 'amx', 'agr'], airJ: ['pos', 'vel', 'mrk', 'ast', 'adn', 'yb', 'sqr', 'trn'], airR: ['mrk', 'ast', 'yb', 'trn'], airL: ['pos', 'pcs', 'adn', 'yb', 'rst', 'vel'], webT: ['pcs', 'inc', 'mrk', 'trn', 'adn', 'lne', 'lnk'], webJ: ['pos', 'pcs', 'adn', 'yb', 'rst'], // the air (build 131), in a step whose input says it acts; airM (build 145): each other body's own frame; airW, airN and airV (build 146): the flow between the bodies
     airQ: ['adn', 'ael'], airX: ['amx', 'adn'], airY: ['amw', 'adn', 'ael'], airH: ['amw', 'amp', 'ael', 'agw', 'hom'], // lost paper leaves the lattice (build 136): the panel that leaves the solved form in a step, its column and row, the solved form without it; and the design's solved form again at home
+    webS: ['lnk', 'rst', 'mrk', 'pcs', 'pos', 'sqr'], // build 231: the spider's webs go on a chunk's damaged sticks, in a step whose input says so
     cutS: ['lnk', 'rst', 'mrk', 'pcs'], // the double tap's cut (build 141): in a step whose input says so
     pieL: ['pcs', 'pos', 'vel', 'old', 'trn', 'lnk', 'mrk'], // a part's leave (build 152): in a step whose input names a piece. predict reads the pieces from this build on: a gone joint is held
     grwA: ['pcs', 'pos', 'vel', 'old', 'trn', 'lnk', 'rst', 'sqr'], // (build 168: sqr, for a flap spar's flap word and row in its join)
@@ -140,6 +141,7 @@ FBF.engine = (function () {
       go('pieA', S.gen, 1, null, 'pieces'); go('pieI', S.pie[0], gj, null, 'pieces'); go('pieI', S.pie[1], gj, null, 'pieces'); go('pieI', S.pie[2], gj, null, 'pieces'); go('pieJ', S.pie[1], gj, null, 'pieces');
       go('pieM', S.gen, gj, null, 'pieces'); go('pieD', S.gen, gj, null, 'pieces'); go('pieG', S.gen, gj, null, 'pieces'); go('pieE', S.gen, 1, null, 'pieces'); E.pieList = E.list; // build 143: pieM before pieD, while the joints hold their old pieces
       E.list = []; go('pieH', S.gen, gj, null, 'pieces'); E.pieHome = E.list[0]; // one piece again, in a step that takes the plane home
+      E.list = []; go('webS', S.gen, gs, null, 'webs'); E.webS = E.list[0]; // build 231
       E.list = []; go('cutS', S.gen, gs, null, 'cut'); E.cutS = E.list[0]; // the double tap's cut (build 141), in a step whose input says so
       E.list = []; go('pieL', S.gen, Math.max(gj, gs), null, 'leave'); E.pieLv = E.list[0]; // a part's leave (build 152), in a step whose input names a piece: a thread for each joint and for each stick
       E.list = []; go('masJ', S.gen, gj, null, 'mass'); E.masJ = E.list[0]; // build 170: each joint's mass from its built parts, in a step that goes home, leaves, builds or takes
@@ -201,7 +203,7 @@ FBF.engine = (function () {
     // they belong to the device (gpu.kit), and each further engine on the device takes them as they are: the accept test's own engine, and the engine of another plane (proc/main.js's plant)
     const SB = L.step * 4, names = Object.keys(KERNELS); // SB: a step's inputs in bytes
     if (!gpu.kit || gpu.kit.dev !== dev) {
-      const mod = dev.createShaderModule({ code: FBF.wgsl.frame }), lay = {}, p = {};
+      const mod = dev.createShaderModule({ code: webConsts() + FBF.wgsl.frame }), lay = {}, p = {};
       const ub = (b, size) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: size } });
       for (const k of names) lay[k] = dev.createBindGroupLayout({ entries: [ub(0, SB), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } }))) });
       const stage = (k) => FREE[k] ? { module: mod, entryPoint: FREE[k], constants: { TOUCH: 0 } } : { module: mod, entryPoint: k };
@@ -272,14 +274,15 @@ FBF.engine = (function () {
       if (leave) put(E, ps, E.pieLv);
       const build = E.slotF[s % L.slots][7] > 0.5 || E.slotF[s % L.slots][27] > 0.5; // the step's input: a join (build 154) or a take (build 158), after a leave of the same step and before the air and the step's glue read the marks
       if (build) for (let k = 0; k < E.grw.length; k++) put(E, ps, E.grw[k]);
+      const webs = air && E.slotF[s % L.slots][91] > 0.5; if (webs) put(E, ps, E.webS); // build 231: while she works on a chunk each damaged stick of it gets a web, before the step's glue reads the marks
       if (home || leave || build) put(E, ps, E.masJ); // build 170: the masses of the parts that are there, before the air and the step read them
-      const lift = air && E.slotF[s % L.slots][47] !== 0, reel = lift && E.slotF[s % L.slots][80] > 0, web = air && E.slotF[s % L.slots][68] > 0; // the step's input: the float (build 213), the spider's webs (build 218), the crane's string (build 214)
+      const lift = air && E.slotF[s % L.slots][47] !== 0, reel = (lift && E.slotF[s % L.slots][80] > 0) || (air && E.slotF[s % L.slots][91] > 0.5), web = air && E.slotF[s % L.slots][68] > 0; // the step's input: the float (build 213), the spider's webs (build 218), the crane's string (build 214)
       if (air) for (let k = 0; k < E.airList.length; k++) put(E, ps, E.airList[k]);
       if (lift) put(E, ps, E.airLift);
       if (web) put(E, ps, E.airWeb);
       for (let k = 1; k < E.perStep; k++) { if (reel && k === E.offsAt) put(E, ps, E.airTurn); put(E, ps, E.list[k]); }
       for (let k = 0; k < E.pieList.length; k++) put(E, ps, E.pieList[k]); // the pieces, after the step's summary
-      E.dispatches += E.everyStep + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build ? 1 : 0);
+      E.dispatches += E.everyStep + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build ? 1 : 0);
     }
     ps.end();
   }
@@ -307,6 +310,7 @@ FBF.engine = (function () {
   }
   const STATE = ['pos', 'vel', 'old', 'trn', 'mrk', 'ael', 'pcs', 'agv', 'pap'], SIZE = (E, k) => (k === 'mrk' ? E.mrkWords * 4 : k === 'ael' ? E.aelBytes : k === 'pcs' ? E.pcsBytes : k === 'agv' ? E.agvBytes : k === 'pap' ? E.papBytes : k === 'old' ? 4 * (E.n * L.old.joint + L.old.last + E.nS * L.old.stick) : E.n * { pos: 32, vel: 16, trn: 32 }[k]); // ael (build 136): the order in which panels left the solved form; pcs (build 137): the pieces, and a search that runs
   function airAt(St) { return (9 * St.n + 4 + 3 * St.nS) * 16; } // build 230: the byte at which yb holds the joints' air, 3 vec4s a joint (frame.wgsl's yair), for the accept test's reads. Build 227 moved it, and the test's own copy of the number read the wrong place
+  function webConsts() { const W = FBF.PHYS.spider.web, f = (v) => { const t = String(v); return /[.e]/.test(t) ? t : t + '.0'; }; return 'const WEB_PULL: f32 = ' + f(W.pull) + '; const WEB_SIDE: f32 = ' + f(W.side) + '; const WEB_STIFF: f32 = ' + f(W.stiff) + '; const WEB_NEAR: f32 = ' + f(W.near) + '; const WEB_LEAST: f32 = ' + f(W.least) + '; const WEB_MOST: f32 = ' + f(W.most) + '; const WEB_REACH: f32 = ' + f(W.reach) + '; const WEB_TURN: f32 = ' + f(W.turn) + '; const WEB_SWING: f32 = ' + f(W.swing) + '; const WEB_SKEW: f32 = ' + f(W.skew) + '; const WEB_FOLD: f32 = ' + f(W.fold) + '; const WEB_WEAK: f32 = ' + f(W.weak) + ';\n'; } // build 231: PHYS.spider.web's numbers, ahead of frame.wgsl's text
   function stateSize(E) { let s = 0; for (const k of STATE) s += SIZE(E, k); return s; }
   function stateAt(E, key) { let s = 0; for (const k of STATE) { if (k === key) return s; s += SIZE(E, k); } return -1; } // where a buffer's part starts in the state a snapshot keeps (bytes) // what a snapshot keeps from the GPU: places (high, low), velocities, the step before and the last slot, the turns and their last steps, the marks
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }

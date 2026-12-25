@@ -39,7 +39,7 @@ FBF.keeper = (function () {
   const EVEN = 0.02; // build 215: levers this near to each other are even. Claude's number
   const LEARN = 4; // s: build 216: how fast the big throttle's target learns from the climb (build 94's autopilot: tauI)
   const NE = 5, EM = 67, EL = 68, EX = 73, ET = 78, EA = 83, EF = 88, EW = 93, TL = 98, TD = 99, TT = 100, TH = 101, MA = 102, HE = 103, GO = 104, EB = 105, EP = 110, VZ = 115, WG = 116, AIR = 117, FU = 118;
-  function make() { return new Float64Array(119); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
+  function make() { return new Float64Array(126); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
   function turning(K) { // build 215 (Tony, 2026-12-23, 22:38: "Throttle to a side prop will turn the plane as desired by the player."): does a throttle that he set by hand differ from the others (build 216: the manager's own uneven levers are no turn). A prop that is off is no turn: the trim holds the plane straight on the others (proc/trim.js's still)
     const m = K[EM]; if ((m & K[MA]) === 0) return false; let lo = Infinity, hi = -Infinity; for (let e = 0; e < NE; e++) if ((m >> e) & 1 && K[EX + e] !== 1 && e !== K[HE] - 1) { const v = K[EL + e]; if (v < lo) lo = v; if (v > hi) hi = v; } return hi - lo > EVEN; }
   function flaps(K, c, live) { // one step of the flaps' control: the step's control inputs (proc/inputs.js's c), then each surface's angle a step nearer its target
@@ -158,6 +158,12 @@ FBF.keeper = (function () {
     K[51] = K[59] > 0 ? 1 : 0; if (K[51] === 0) { P.fill(0, 56, 72); return; }
     P[56] = K[52]; P[57] = K[53]; P[58] = K[54]; P[59] = K[57]; P[60] = K[60]; P[61] = K[61]; P[62] = K[62]; P[63] = K[58]; P[64] = K[63]; P[65] = K[64]; P[66] = K[65]; P[67] = K[66]; P[68] = K[59]; P[69] = 1 / (CN.r * CN.r); P[70] = 0; P[71] = 0; loose(P, 0);
   }
+  function chunk(K, c, P, live) { // build 231 (Tony, 2026-12-24, 22:11: "Rather than webbing the whole plane, the spider webs and fixes the largest near chunk."): the chunk that the spider webs, in a step's words 84 to 91: its box in the design, and 1 while she works on it. The page sends them as inputs of kind 19 (proc/spider.js), so a replay
+    // holds them. K[119]: she works on one. K[120..125]: its box
+    if (!live) K[119] = 0; else if (c && c[84]) { if ((c[84] & 7) === 7) for (let i = 0; i < 6; i++) K[120 + i] = c[85 + i]; if (c[84] & 8) K[119] = c[91] > 0 ? 1 : 0; }
+    if (K[119] === 0) { P.fill(0, 84, 92); return; }
+    for (let i = 0; i < 3; i++) { P[84 + i] = K[120 + i]; P[88 + i] = K[123 + i]; } P[87] = 0; P[91] = 1;
+  }
   function motorOf(Wn) { const pk = Wn.pk, n = Math.max(1, pk.eng); return FBF.motor.make(Object.assign({}, FBF.motor.count(Wn.grow.margs, n), { bands: pk.bands / n })); } // build 203: each engine's motor, on its share of the pool. Build 205: with the pull that a plane with so many engines needs from each (needs: proc/motor.js's needOf)
   const CH = new Float64Array(NE);
   function pool(K, Wn, c) { // build 203 (Tony, 2026-12-18, 19:56: "Bands are distributed evenly between engines alternating sides and recalculated on new engine or engine lost or bands gained.
@@ -222,6 +228,7 @@ FBF.keeper = (function () {
     if (ctl && Wn && Wn.pk && P[1] === 1) { FBF.pickups.spend(Wn.pk, ctl); if (ctl[38] > 0) Wn.pk.form = ctl[38] - 1; } // build 204: the part that the spider builds or takes off in this step, in the inventory. Build 205: and the form that she works toward
     carry(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 213: the float, in a cruise of the game
     web(K, ctl || null, P, P[1] === 1 && !!Wn.grow, Wn ? Wn.pk : null); // build 214: the crane's string
+    chunk(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 231: the chunk that the spider webs
     P[40] = K[35] === 1 ? K[37] : 0; P[41] = 0; P[42] = rib; P[43] = 0; // (build 205: 42 the rib at the wing's split) build 167: the trim's differential of the props' pull, while an engine acts
     P[3] = Wn && K[0] !== 0 && K[1] !== 4 && !(gv && gv.valley) ? 1 : 0; // the catch, on from the throw until home. Build 179: a splat has none, for its hit is the ground's. Build 199: a cruise in the valley has none
     // (Tony's call 2B at build 163: "the endless flight has a ground, and the plane crashes on it")
@@ -265,5 +272,5 @@ FBF.keeper = (function () {
     else said = (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     return said;
   }
-  return { NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, rise: rise, uses: uses, spent: spent, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
+  return { NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, rise: rise, uses: uses, spent: spent, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, chunk: chunk, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
 })();
