@@ -2849,3 +2849,29 @@ His look for the birds (17:53), his answers (17:56) and his "Solid. Sure send a 
 **Joined**: this was build 235b while Tony flew it. The bent wing (build 235) and the night's sounds with the shadow's still light (build 236) went to the repo in the meantime, so the birds are build 237, on top of both.
 
 **Checks here**: 267 of 267 unit tests, 313 s. On the game's own step in a software GPU: a merlin's bite at the wing and at the tail, the crow's trade, and the growth's check, where the bite peels as on the CPU step.
+
+### Build 238: the first birds call (2026-12-25)
+
+From Tony's sound conversation. His words for these sounds: "We need a bunch of birdcalls." (11:29) and "Quietly though. Barely below the music, blended witht the props. Birds are a little louder." (15:11). Build 236 made the calls, build 237 the first two birds, and this build joins them.
+
+- **The merlin** chips as it circles. Its attack chatter begins with its warning, 1.5 s before the dash, so an ear knows when to turn. Its beak closes on the plane and it falls silent. One that flees chatters as it goes.
+- **The crow** caws as it comes beside the plane, gives its rattle as it stands beside the nose, waits in silence, and caws as it leaves with a trade.
+- **The sound reads what the birds do** (`flock` in `proc/hear.js`), so `proc/birds.js` did not change. A call flies with its bird, slows down with the slow motion, and does not come late when the sound is switched on again.
+- **The hush**: the generator had no way to end a call. The merlin's chatter lasts up to 3 s, and its beak closes 1.9 s after the warning began.
+
+**The loudness**, measured as in build 236 (LUFS, through a phone speaker's low cut), with the birds where they fly, seen on an upright phone:
+
+| Sound | Start plane | The largest plane |
+|---|---|---|
+| The battle theme | -22.9 | -22.9 |
+| The merlin's attack chatter | -22.6 | -24.4 |
+| The merlin's chips | -26.0 | -27.8 |
+| The general theme | -26.8 | -26.8 |
+| The crow's caws | -26.7 | -28.6 |
+| The crow's rattle | -28.1 | -30.0 |
+
+The crow's caws were 3 dB over the general theme at first, so they have 0.7 of their loudness.
+
+**The CPU time here**, ms for a 16.7 ms frame, on the sound's own thread: the wind, one prop and the stream take 0.062, with a merlin that chatters 0.075, and with a crow that caws 0.075. With five props 0.077, and 0.090 with the merlin. The heaviest moment is as it was (0.19), since it had a wave of birds in it before. The page's own thread takes 0.0004 ms more while a bird is there. The GPU has no part in it.
+
+**Checks here**: 273 of 273 unit tests, 271 s, 5 of them new. The birds and the fire sound the same as before, sample by sample. No kernel changed, so no GPU check ran. Nobody has heard it in the game.

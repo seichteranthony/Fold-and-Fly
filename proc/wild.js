@@ -110,8 +110,8 @@ FBF.wild = (function () {
 
   // ---- the birds
   const FLOCK = 10; // the starlings that are heard one by one, out of a flock
-  function call(W, k, place, loud, dice) { // a bird begins its call
-    const o = SONG[k]; if (!o) return; const m = W.G.bMood, many = o === NOTE.flock ? FLOCK : o === NOTE.alarm ? 7 : 1;
+  function call(W, k, place, loud, dice) { // a bird begins its call. k 0: the bird at that place is silent after the note that it sings
+    const o = SONG[k]; if (!o) { for (let i = 0; i < NB; i++) if (W.at[i] === place) W.call[i] = 0; return; } const m = W.G.bMood, many = o === NOTE.flock ? FLOCK : o === NOTE.alarm ? 7 : 1;
     for (let q = 0; q < many; q++) { let v = -1, old = -1; for (let i = 0; i < NB; i++) { if (!W.call[i] && !W.nOn[i]) { v = i; break; } if (W.age[i] > old && (many === 1 || W.call[i] !== k)) { old = W.age[i]; v = i; } } if (v < 0) return; if (many > 1 && (W.call[v] || W.nOn[v])) return; // a single bird takes the voice of the one that has called the longest; a flock takes only what is free
       const h = many > 1 ? rnd(W) : dice; W.nOn[v] = 0; W.call[v] = k; W.at[v] = place; W.age[v] = 0; W.bp[v] = 1; const n = Math.round((o.n[0] + (o.n[1] - o.n[0]) * h) * (0.65 + 0.9 * m)); W.n[v] = W.left[v] = many > 1 ? 1000 : Math.max(1, n); W.i[v] = 0; W.wait[v] = many > 1 ? 0.6 * rnd(W) : 0; W.until[v] = many > 1 ? (o === NOTE.flock ? 3.6 : 2.4) + 0.8 * rnd(W) : 1e9;
       W.caL[v] = loud * (many > 1 ? 0.3 + 0.35 * rnd(W) : 1); W.caP[v] = 1 + (many > 1 ? 0.24 : 0.08) * (h - 0.5); W.caX[v] = many > 1 ? 0.75 * (rnd(W) - 0.5) : 0; }

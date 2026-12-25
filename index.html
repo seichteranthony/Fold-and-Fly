@@ -232,7 +232,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b237', title: 'The first birds', date: '2026-12-25' };
+FBF.BUILD = { id: 'b238', title: 'The first birds call', date: '2026-12-25' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -6802,8 +6802,8 @@ FBF.wild = (function () {
 
   // ---- the birds
   const FLOCK = 10; // the starlings that are heard one by one, out of a flock
-  function call(W, k, place, loud, dice) { // a bird begins its call
-    const o = SONG[k]; if (!o) return; const m = W.G.bMood, many = o === NOTE.flock ? FLOCK : o === NOTE.alarm ? 7 : 1;
+  function call(W, k, place, loud, dice) { // a bird begins its call. k 0: the bird at that place is silent after the note that it sings
+    const o = SONG[k]; if (!o) { for (let i = 0; i < NB; i++) if (W.at[i] === place) W.call[i] = 0; return; } const m = W.G.bMood, many = o === NOTE.flock ? FLOCK : o === NOTE.alarm ? 7 : 1;
     for (let q = 0; q < many; q++) { let v = -1, old = -1; for (let i = 0; i < NB; i++) { if (!W.call[i] && !W.nOn[i]) { v = i; break; } if (W.age[i] > old && (many === 1 || W.call[i] !== k)) { old = W.age[i]; v = i; } } if (v < 0) return; if (many > 1 && (W.call[v] || W.nOn[v])) return; // a single bird takes the voice of the one that has called the longest; a flock takes only what is free
       const h = many > 1 ? rnd(W) : dice; W.nOn[v] = 0; W.call[v] = k; W.at[v] = place; W.age[v] = 0; W.bp[v] = 1; const n = Math.round((o.n[0] + (o.n[1] - o.n[0]) * h) * (0.65 + 0.9 * m)); W.n[v] = W.left[v] = many > 1 ? 1000 : Math.max(1, n); W.i[v] = 0; W.wait[v] = many > 1 ? 0.6 * rnd(W) : 0; W.until[v] = many > 1 ? (o === NOTE.flock ? 3.6 : 2.4) + 0.8 * rnd(W) : 1e9;
       W.caL[v] = loud * (many > 1 ? 0.3 + 0.35 * rnd(W) : 1); W.caP[v] = 1 + (many > 1 ? 0.24 : 0.08) * (h - 0.5); W.caX[v] = many > 1 ? 0.75 * (rnd(W) - 0.5) : 0; }
@@ -6929,7 +6929,8 @@ registerProcessor('sound', class extends AudioWorkletProcessor { constructor() {
 // - The props: each engine's own speed, pull and blades (proc/motor.js). The stream: how near its water runs to the eye, as a line of sound (its loudness falls with the root of the distance).
 // - The night (build 236, proc/wild.js; Tony, 2026-12-25: "crickets.and frogs", then "peaceful zen flying" and "Quietly though. Barely below the music, blended witht the props. Birds are a little louder."): the crickets and the
 //   frogs come up with the moon and go down with it. The frogs are as near as the stream, the crickets as the ground.
-// - The birds and the fires have their sounds ready, and their code only says so: call(k, i, x, y, z, loud) when a bird calls, move(i, x, y, z) as it flies, burn(size, x, y, z) while something burns.
+// - The birds (build 238): what a bird of the flight does (proc/birds.js) begins its call, and the call flies with it (flock).
+// - The fires have their sound ready, and their code only says so: burn(size, x, y, z) while something burns.
 // The sound's clock is the start of the newest slot that the GPU has told, so a slot's cracks spread over the frame that follows, and in slow motion they come apart as the picture does.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.hear = (function () {
@@ -6937,12 +6938,13 @@ FBF.hear = (function () {
   const F = FBF, SD = F.sound, WD = F.wild, SP = F.speaker, L = F.LAYOUT, EV = SD.EV, NONE = 0xFFFFFFFF, NE = 5, CAP = 3000, NB = 24;
   const KG = 0.0482, V0 = 3.8, FALL = 1.0, BANK = 3; // KG, V0: the lab's small plane (kg) and its glide (m/s), where the flight's numbers were read. FALL: a paper square's own fall (m/s: 80 g/m^2 with a drag of about 1.3). BANK: the distance to the water (m) up to which the stream has its whole loudness
   const GRASS = 10, RISE = [-0.155, 0.145], HEARTH = 3, RING = 9; // Claude's numbers. GRASS: the eye's height over the ground (m) up to which the crickets have their whole loudness. RISE: the moon's height (the sine of its angle) as it comes over the edge, and where the night has its whole loudness. HEARTH: the same as BANK for a fire. RING: game s that the birds' part stays open after a call begins
+  const SAYS = { circle: [1, 1], tell: [0, 1], beside: [0, 0.7], stand: [1, 1], away: [0, 0.7] }, HUSH = { hold: 1, fall: 1 }, NEW = 0.3, APART = 2; // what a bird says as it begins to do a thing (its st): which of its two calls (FBF.wild.CALL), and how loud. By measure a bird is about as loud as the music that plays with it (Tony: "Birds are a little louder" than the night). A biter gives its second call as it circles, and its attack call is its warning. The crow caws as it comes beside the plane and rattles as it stands. away: it flees, or it has sold its goods. HUSH: its beak is full, or it falls. NEW: s for which a thing that it does is new (when the sound comes on again, an old one stays silent). APART: the least time between two calls of one bird (s)
   const P0 = Object.assign({}, SD.P0, WD.P0), GROUPS = Object.assign({}, SD.GROUPS, WD.GROUPS); // every slider's start, and every part's sliders (proc/opts.js)
   const H = { A: SP.make(), on: true, P: Object.assign({}, P0), dirty: true, // A: the speaker; on: the options' switch; P: the sliders
     t: 0, dt: 0, from: 0, base: 0, cut: true, glue: 0, snap: 0, peel: 0, edge: 0, m: 0, v: new Float64Array(3), n2: 1, dn: 0, push: 0, peak: 0, peakT: 0, riseT: 0, thumpT: -1, tapT: -1, tapV: 0, tapJ: -1, side: 0, // t: the game time of the newest told slot (s), dt: its time; the counts as last told; the plane's speed then; n2, dn: the wing's load squared (1 at rest), and how fast it changes
     loose: 0, bT: new Float64Array(NB), bN: new Float64Array(NB), bF: new Float64Array(NB), bV: new Float64Array(NB), bi: 0, // the batches of loose squares: when, how many, how long they fall, how fast they were
     ev: new Float64Array(5 * CAP), en: 0, until: -1, seed: 1, near: 0, nearN: 0, quiet: -1, frames: 0,
-    grass: 0, at: new Float64Array(3 * WD.PLACES), callT: -1, calls: [], fire: -1, fx: new Float64Array(3), wa: new Float64Array(WD.WORDS), wb: new Float64Array(WD.WORDS).fill(NaN), wq: { gate: { birds: 0, fire: 0, night: 0 }, size: 0, fireNear: 1, near: 0, place: Array.from({ length: WD.PLACES }, () => [0, 8]) }, // grass: how near the ground is; at: where each bird is (m); callT: the last call's time; calls: the calls to tell; fire: how large a fire burns (under 0: none), and fx where; wq: their state, wa: it as a row, wb: the row as last told
+    grass: 0, at: new Float64Array(3 * WD.PLACES), callT: -1, calls: [], who: new Int32Array(WD.PLACES), does: new Array(WD.PLACES).fill(''), said: new Float64Array(WD.PLACES), fire: -1, fx: new Float64Array(3), wa: new Float64Array(WD.WORDS), wb: new Float64Array(WD.WORDS).fill(NaN), wq: { gate: { birds: 0, fire: 0, night: 0 }, size: 0, fireNear: 1, near: 0, place: Array.from({ length: WD.PLACES }, () => [0, 8]) }, // grass: how near the ground is; at: where each bird is (m); callT: the last call's time; calls: the calls to tell; who, does, said: the bird at each place, what it does, and when it called last; fire: how large a fire burns (under 0: none), and fx where; wq: their state, wa: it as a row, wb: the row as last told
     q: { gate: { crash: 0, flight: 0, props: 0, river: 0 }, V: 0, creak: 0, ripple: 0, flowL: 0, flowR: 0, sheets: 0, mass: KG, near: 1, np: NE, props: Array.from({ length: NE }, (_, e) => [0, 0, 4, (e - 2) / 2, 0]) } };
   const EO = { T: 0, nb: 0, n: 0, can: 0, top: 0, P: 0 };
   const dice = () => { H.seed = (Math.imul(H.seed, 1664525) + 1013904223) | 0; return (H.seed >>> 8) * 5.9604644775390625e-8; }, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -6982,6 +6984,9 @@ FBF.hear = (function () {
   // ---- the birds, the fires and the night (build 236)
   function move(i, x, y, z) { const o = 3 * i; H.at[o] = x; H.at[o + 1] = y; H.at[o + 2] = z; } // the bird at the place i (0 to 7) is at (x, y, z) now
   function call(k, i, x, y, z, loud) { if (!H.A.post || H.calls.length >= 60) return; move(i, x, y, z); H.calls.push(H.t, k, i, loud === undefined ? 1 : loud, dice()); H.callT = H.t; } // it begins the call k (FBF.wild.CALL.merlin[0]: the merlin's first one)
+  function flock(list) { // build 238: the birds of the flight, once a refresh. A bird that begins a new thing calls, and its call goes where it goes. One that flees or has sold its goods calls as it leaves
+    for (let j = 0; j < list.length; j++) { const b = list[j], i = b.id % WD.PLACES, p = b.p; move(i, p[0], p[1], p[2]); if (H.who[i] === b.id && H.does[i] === b.st) continue; if (H.who[i] !== b.id) H.said[i] = -APART; H.who[i] = b.id; H.does[i] = b.st;
+      if (HUSH[b.st]) { if (H.wq.gate.birds) H.calls.push(H.t, 0, i, 0, 0); continue; } const c = SAYS[b.st === 'leave' && (b.fled || b.sold) ? 'away' : b.st], own = WD.CALL[b.kind]; if (c && own && b.t < NEW && Math.abs(H.t - H.said[i]) >= APART) { call(own[c[0]], i, p[0], p[1], p[2], c[1]); H.said[i] = H.t; } } }
   function burn(size, x, y, z) { H.fire = size; if (size >= 0) { H.fx[0] = x; H.fx[1] = y; H.fx[2] = z; } } // a fire of the size 0 (a campfire of matches) to 1 (a whole plane) burns there. Under 0: it is out
   function ear(X, o, p) { const e = F.nav.eye, dx = e[3] - e[0], dy = e[4] - e[1], l = Math.hypot(dx, dy) || 1, x = X[o] - e[0], y = X[o + 1] - e[1], z = X[o + 2] - e[2], d = Math.max(0.5, Math.hypot(x, y, z)); p[0] = clamp(1.7 * (x * dy - y * dx) / l / d, -0.9, 0.9); p[1] = d; return d; } // where the eye hears the point: left to right, and how far (m)
   const hearth = [0, 0];
@@ -7000,7 +7005,7 @@ FBF.hear = (function () {
     const v = Math.min(12, q.V) / V0, v3 = v * v * v, size = q.mass / KG; q.creak = 0.008 * q.mass * H.dn + 1.5e-4 * Math.sqrt(size) * v3; q.ripple = 5.6e-6 * Math.pow(size, 0.65) * v3 * (1 + 0.6 * H.dn); // the frame holds about 16 mJ a kg at rest in the air, and half of what the load changes goes through it (the lab's glides: 0.1 to 0.8 mW in the sticks, 6 uW in the paper)
     const M = Wn && Wn.grow ? Wn.grow.motor : null, KP = F.keeper, turn = fly && K[35] === 1 && !!M; for (let e = 0; e < NE; e++) { const p = q.props[e]; if (turn && ((K[KP.EM] >> e) & 1)) { F.motor.run(M, K[KP.EA + e], K[KP.EX + e] === 1, K[KP.ET + e], K[34], EO, K[KP.EB + e]); p[0] = EO.n; p[1] = EO.T; p[2] = K[KP.EB + e]; p[4] = EO.nb; } else { p[0] = 0; p[1] = 0; p[4] = 0; } }
     const V = Wn && Wn.Wd ? Wn.Wd.valley : null; if (H.nearN-- <= 0) { H.nearN = 12; const e = F.nav.eye; H.grass = V && G.R.valley ? 1 / Math.sqrt(Math.max(1, (e[2] - F.world.heightAt(Wn, e[0], e[1])) / GRASS)) : 0; H.near = V && G.R.valley ? 1 / Math.sqrt(Math.max(1, F.valley.water(V, e[0], e[1], e[2]) / BANK)) : 0; } // the stream, as the eye stands to it
-    wild(G, V); const w = flutter(); gate.crash = H.t < H.until + 1 || w > 0.05 ? 1 : 0; gate.flight = fly ? 1 : 0; gate.props = fly ? 1 : 0; gate.river = H.near > 0 ? 1 : 0; q.near = H.near;
+    flock(F.birds.S.list); wild(G, V); const w = flutter(); gate.crash = H.t < H.until + 1 || w > 0.05 ? 1 : 0; gate.flight = fly ? 1 : 0; gate.props = fly ? 1 : 0; gate.river = H.near > 0 ? 1 : 0; q.near = H.near;
     SP.send(A, H.t - H.dt, F.clock.scale(C), H.cut, q, H.en ? H.ev.slice(0, 5 * H.en) : null, H.dirty ? P : null, news(), H.calls.length ? H.calls.slice() : null); H.en = 0; H.cut = false; H.dirty = false; H.calls.length = 0;
   }
   function rest(now) { // nobody hears it: the sound fades, and then the thread stops
