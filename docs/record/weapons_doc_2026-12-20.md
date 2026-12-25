@@ -1,3 +1,5 @@
+> Record, kept on 2026-12-24. This is the last version of the Doc "Mice vs birds: weapons and progression" (Dec 19 and 20). Spec section 13 is the one home of the weapon rules now, merged from this doc and Tony's later calls. Where they differ, section 13 holds his newer word.
+
 # Mice vs birds: weapons and progression
 
 Dec 19, 2026 · @TONY
@@ -8,7 +10,7 @@ The crew phase of FOLD → BUILD → FLY is a deck-builder tower defense, and th
 
 1. **A nonsense deck race.** You play cards from a hand onto ten frame slots, and the game is to thin the weak cards out of your deck.
 2. **Rubbish of humanity.** Nothing natural. Every gun is human junk, from a paw-held spitball straw to a pipe cannon of 22 bullets whose casings blow out the back.
-3. **Parts, not numbers.** A card rolls real parts, and the gun’s range, rate and kick come out of those parts. Nothing needs a stat table.
+3. **Parts, not numbers.** A card rolls real parts, and the shot’s speed, mass, rate and drift come out of those parts. Only the shots join the physics. A gun is a model on its slot that counts as weight, and some cost lift.
 4. **Own bands, power ammo.** Each gun winds its own bands, except the crossbow, which reloads from engine charge. Plain shots never run out, and each type carries a small stock of its own power ammo.
 5. **Burn cards.** Higher tiers lean toward flaming cards that burn up when they leave the plane. Every legendary is one, and the legendaries are nods to other games built from junk.
 
@@ -18,11 +20,11 @@ The decided calls are written in. The calls still open are at the end.
 
 The weapons use the game’s own systems, so they add no new model and no new knobs.
 
-- **One shot model.** A shot is a small body in the same air and contact solve as a loose stick or a flapping square. Its range, drop and drift come from its launch speed, mass and drag.
-- **Power from bands.** A band gun’s launch energy comes from its bands and how far they stretch. More bands and longer arms make a stronger gun. Upgrades are builds, not multipliers.
+- **Only shots join the physics.** A shot is a small body in the same air and contact solve as a loose stick or a flapping square. Its range, drop and drift come from its launch speed, mass and drag.
+- **Guns are models, not physics.** A gun is drawn as a model placed on its slot. A few can be drawn from sticks, but most need a custom model of their own. To the physics, a gun is only weight on its slot, and on the wing it also costs the lift of the paper it covers. A gun has no recoil and no joints.
+- **Parts set the shot.** A gun’s rolled parts set what its shots do: launch speed from the bands and draw, mass and sharpness from the shot, spread from the guide, rate from the feed. Upgrades change parts, not multipliers.
 - **Damage from the hit.** A hit is a force on the bird’s joints and feathers, the same way a bird strike is a force on the plane’s joints. A blunt shot pushes. A sharp shot cuts. No damage table.
-- **Recoil is real.** Each shot pushes back on its mount’s joints with the shot’s momentum. The flexing frame shows it, and the trims answer it.
-- **Built by the spider.** A card on a slot is a structure of sticks, paper and bands that the spider builds one piece at a time, like any other part.
+- **The spider mounts it.** The spider places each card on its slot, and for a gun that reaches above and below the wing she cuts and reframes a hole in the frame.
 - **No natural things.** Every gun, shot, effect and deployable is the rubbish of humanity. A roll that would make something natural, like a seed, a burr or a feather, is rerolled.
 - **Your crew, your story.** This spec names gear, not characters. Who mans the guns, their perks and their chatter stay in your crew spec.
 
@@ -41,12 +43,12 @@ The base frame has ten slots: four small, four large and two special. The cards 
 ### Mounts
 
 1. **Window post.** A crew window that opens to the top.
-2. **Side spine.** Over the long side frames of the crew box, which are stiff enough to take a big kick.
-3. **Wing slot.** Out on the wing. The gun’s weight sits off center, so the trims carry it like a hamster that never moves.
+2. **Side spine.** Over the long side frames of the crew box, which carry a big gun’s weight.
+3. **Wing slot.** Out on the wing. The gun’s weight sits off center, so the trims carry it like a hamster that never moves, and the paper under it gives no lift.
 4. **Through-wing mount.** For a gun that reaches above and below the wing, like a ball turret. The spider cuts a hole and reframes the sticks around it, the same kind of modify step as pushing out the crew box walls.
-5. **Deck turret.** One turret on top of the crew box, over the keel, for the single biggest gun. The keel takes its kick straight back along the plane.
+5. **Deck turret.** One turret on top of the crew box, over the keel, for the single biggest gun, with its weight on the keel.
 
-A gun’s own weight and kick decide which mount it can take. A card too heavy for any mount on the plane waits in the inventory until the spider frames one for it.
+A gun’s weight and size decide which mount it can take. A card too heavy for any mount on the plane waits in the inventory until the spider frames one for it.
 
 ## The crew: seats and aiming
 
@@ -72,9 +74,9 @@ Each type is a piece of human junk, named for what it is, and each maps to a wea
 | --- | --- | --- | --- | --- |
 | Seed-packet slingshot | Pistol | BBs, beads, buttons | Blunt push: scares, knocks a dive off its line | Slow, dropping shot that small fast birds slip |
 | Straw blowgun | Sniper | Sewing-pin darts | Sharp and long: cuts feather shafts, picks off fast birds | Slow reload, one bird per dart |
-| Thimble shot catapult | Shotgun | A thimble of BBs and tacks | Many hits in a short cone, good against a swarm | Little reach, wide kick on its mount |
-| Clothespin crossbow | Heavy bow | Matchstick bolts with paper fletching | Heavy hit: strips flight feathers, drops small birds | Big kick, and it reloads from engine charge, so each reload costs thrust |
-| Ratchet-wheel gatling | Machine gun | Bent paper-clip bits | A steady stream of small hits that keeps birds scared off | Its crew winds it nonstop, and it buzzes the frame |
+| Thimble shot catapult | Shotgun | A thimble of BBs and tacks | Many hits in a short cone, good against a swarm | Little reach |
+| Clothespin crossbow | Heavy bow | Matchstick bolts with paper fletching | Heavy hit: strips flight feathers, drops small birds | Heavy, and it reloads from engine charge, so each reload costs thrust |
+| Ratchet-wheel gatling | Machine gun | Bent paper-clip bits | A steady stream of small hits that keeps birds scared off | Its crew winds it nonstop |
 | Match rocket launcher | Rocket | A match-head rocket | Hardest hit, with fire, and it clears limbs and trees | A misfire can light your own frame |
 | Pen-spring mortar | Grenade | A gel capsule packed with BBs | Lobs over the wing and bursts among birds above or below | High arc, poor against a fast diver |
 | Hot glue gun | Slow | A glob of hot glue | Mats feathers, so the bird flies slow and heavy | Almost no hit of its own |
@@ -123,7 +125,7 @@ The scale runs from a flick of a band to a pipe cannon of 22 bullets on the deck
 | Hot glue gun | A mini glue stick in a paper sleeve | A full-size glue gun | Side spine | The same glue that holds the plane together, aimed at a bird’s face. |
 | Magnifying glass | Keeps one size | Better glass only | Window post | A sunny-day toy, and the oldest cruelty a child knows: what a lens does to an ant, it does to a bird. |
 
-**Story card: the sawed-off shotgun.** It stands outside the types. When it fires, its kick rips its wing off, and the card is lost.
+**Story card: the sawed-off shotgun.** It stands outside the types. When it fires, a story event rips its wing off, and the card is lost.
 
 ## Power and ammo
 
@@ -183,7 +185,7 @@ Each gun card rolls a type, then one part for each slot from that type’s pool,
 
 | Slot | Rolled from | What it sets |
 | --- | --- | --- |
-| Frame | Fork, tube or bow sizes, one to several matchsticks long | Draw length, weight, how hard it kicks its mount |
+| Frame | Fork, tube or bow sizes, one to several matchsticks long | Draw length, and the gun’s weight on its slot |
 | Power | Band packs: how many bands, how long | Launch energy, and how long the crew takes to wind it |
 | Feed | Single, clip of three, hopper, wheel | Rate of fire and reload time |
 | Shot | Twist tie, bead, BB, pin, matchstick bolt, match head | Mass and sharpness: push or cut |
@@ -219,7 +221,7 @@ A bullet effect is a small piece of junk added to the shot. Each one has a few m
 | Pepper spray | A mist from a dented can | Leaves a cloud that scares any bird that flies through it | Thimble catapult, mortar |
 | Whistle | A paper whistle | Shrieks along its path and scares birds near it | Slingshot |
 | Chalk | A dusting of chalk | Marks a bird, and every gun focuses and leads it | Blowgun |
-| Sinker | A lead fishing sinker | More mass: more push on the bird and more kick on the mount | Crossbow |
+| Sinker | A lead fishing sinker | More mass: more push on the bird, less reach | Crossbow |
 | Spiral fin | A twist of paper | Spins the shot, so it drifts less in gusts | Blowgun, crossbow |
 | Splinter | A split stick | Breaks into shards on a hit and cuts more feathers | Crossbow |
 | Wax coat | A film of candle wax | Less drag, longer reach; it also stops glue from sticking | Any band gun |
@@ -322,12 +324,12 @@ The loot keeps pace with the birds by itself. The points pool grows with each en
 
 ### Boss rush
 
-After a landing, when you start a new bird battle run by flying high, you fight the bosses of all the previous waves at once. Each compressed wave gives a new chest.
+After a landing, when you start a new bird battle run by flying high, you fight the bosses of all the previous waves at once. Each compressed wave gives a new chest, and a boss-rush chest has a rare chance to hold a legendary.
 
 ## How weapons tie into the game
 
-- **Recoil on the frame.** Each shot pushes on its mount’s joints. The spider frames a mount as strong as its gun needs. A gun fired to one side nudges the plane, and the trims answer it like any other load.
-- **Structure breaks.** A broken mount drops its gun, and the card rules decide whether the card comes back. A gun on a cut half goes with that half, and comes back if the half is winched in.
+- **Weight and lost lift.** A gun is weight on its slot, and a wing gun also takes the lift of the paper it covers. The trims carry both like any other load.
+- **Structure breaks.** A broken part drops the guns on it, and the card rules decide whether the cards come back. A gun on a cut half goes with that half, and comes back if the half is winched in.
 - **Feathers as loot.** A cut feather falls through the same air as loose paper. The crew tap it in, and it goes to the stock as building material (three to a paper panel). Feathers are never gun parts.
 - **Late guns and feathers.** Early shots that cut are best aimed at flight feathers. Heavy late shots, the crossbow at the top grades, the match rocket launcher and the pipe cannon, hit the body.
 - **Trees.** Shots use the same contact rules on tree segments as on birds. Mid grades cut limbs to open a way to a pickup. Rocket launchers, top crossbows and the pipe cannon can clear a tree from the path.
@@ -340,29 +342,25 @@ After a landing, when you start a new bird battle run by flying high, you fight 
 
 | Call | Decision |
 | --- | --- |
-| What a loot roll picks | Real parts |
+| What a loot roll picks | Real parts that set what the shots do. Guns are models, and to the physics only weight and, for some, lost lift |
 | Where a gun’s power comes from | Its own bands, with the crossbow reloading from engine charge as its drawback |
 | Ammo | Plain shots never run out, plus a small stock of power ammo per type, refilled by loot, a slow refill or the crow |
 | Aiming | Nearest threat plus tap to focus, some power ammo by hand, and story perks that hold a target |
 | Types | Nine types named for what they are, all human rubbish (names and classes are my draft) |
 | How the deck plays | Draw and discard when you like, and play from your hand onto ten slots |
 | Grades | Four grades under legendary, with trade steps of 4, 8, 16 and 32 |
+| Legendaries and physics | Legendaries alone may bend physics for the joke |
+| Where legendaries come from | Rank trades, merges, the story, and rarely a boss-rush chest |
 
 ### Still open
 
-1. **Do legendaries keep to the physics?** The hack and the snap cannot happen with real parts.
-   - A. Legendaries alone may bend physics for the joke. (my pick)
-   - B. Every legendary works by real physics, and the nod is only the look.
-2. **Where do legendaries come from?**
-   - A. Only rank trades, merges and the story. (my pick)
-   - B. Also rarely from boss-rush chests.
-3. **Who writes the heirloom signature effects?**
+1. **Who writes the heirloom signature effects?**
    - A. You write each one, since they are the stars of the loot. (my pick)
    - B. I draft a set for you to cut and rename.
-4. **Where on the plane does the grappling gun’s special slot sit?**
+2. **Where on the plane does the grappling gun’s special slot sit?**
    - A. At the keel, near the center of gravity, so a dead bird’s weight pulls with the least roll. (my pick)
    - B. Wherever you put it.
    - C. At the tail.
-5. **What can fire burn?**
+3. **What can fire burn?**
    - A. Fire from a misfire, a spark, a burn card or the lamp can light your own frame, and the spider cuts the burning sticks out. (my pick)
    - B. Fire burns only birds and trees.
