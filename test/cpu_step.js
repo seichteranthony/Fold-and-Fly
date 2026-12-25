@@ -190,22 +190,23 @@ FBF.cpuStep = (function () {
   const EULER = { w: 1, a0: 1, a1: -1, a2: 0 }; // build 175: implicit Euler's weights in the same form, x+ - x = dt v+, for a slot of h that touches: hh = dt, and no history
   // ---- the spider's webs in the air (build 231; Tony, 2026-12-24, 22:11: "Rather than webbing the whole plane, the spider webs and fixes the largest near chunk. There was a prototype with spec in build 94."). ----
   // Build 94 ran a web along each broken member of a loose part and reeled it in. Here each damaged stick with a joint in the chunk's box (in the design) gets the mark WEB (putWebs; particle/frame.wgsl's webS), and in the link's law the web takes the place of its tack and its push (proc/energy.js's web): it holds
-  // its two joints at a length that comes near the stick's own at a set speed (glueRest). It pulls on both alike, so it does not push the plane, and the solve holds it against the air's load. While the float carries the plane (O.rl) the webs pull each joint of the box to its place instead (test/cpu_air.js)
-  const webbed = (O, m) => !O.rl && (m & (EN.WEB | 64)) === EN.WEB; // does a web hold a stick with the mark m in this slot
+  // its two joints at a length that comes near the stick's own at a set speed (glueRest). It pulls on both alike, so it does not push the plane, and the solve holds it against the air's load. Build 235: on the ground too, while the float carries the plane
+  const webbed = (O, m) => (m & (EN.WEB | 64)) === EN.WEB; // does a web hold a stick with the mark m in this slot
   function inBox(St, j, b) { const P = St.pos, o = j * 4; for (let c = 0; c < 3; c++) if (P[o + c] < Math.fround(b[c]) || P[o + c] > Math.fround(b[4 + c])) return false; return true; } // b: the box, its low corner, 0, its high corner, 1 while she works on it (the step's words 84 to 91)
-  function putWebs(O, b) { // at the step's start, while she works on a chunk: a web on each damaged stick with a joint in the box that has none, whose joints stand within reach of its length. The pieces' search starts again with a new web, since a web holds what broke off
+  function putWebs(O, b, float) { // at the step's start, while she works on a chunk: a web on each damaged stick with a joint in the box that has none, whose joints stand within reach of its length. The pieces' search starts again with a new web, since a web holds what broke off
     const St = O.St, R = FBF.PHYS.spider.web.reach; let c = 0;
-    for (let k = 0; k < St.nS; k++) { const m = O.brk[k], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; if ((m & (64 | EN.WEB)) || !(m & 39) || St.wire[k] || O.gone[i] || O.gone[j] || !(inBox(St, i, b) || inBox(St, j, b))) continue;
+    for (let k = 0; k < St.nS; k++) { const m = O.brk[k], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; if ((m & (64 | EN.WEB)) || !(m & 39) || St.wire[k] || O.gone[i] || O.gone[j] || !(inBox(St, i, b) || inBox(St, j, b)) || (float && O.pc.lab[i] !== O.pc.lab[j])) continue; // (float, build 235: while it carries the plane no web catches a part that broke off: the haul brings it home)
       if (Math.hypot(O.x[j * 3] - O.x[i * 3], O.x[j * 3 + 1] - O.x[i * 3 + 1], O.x[j * 3 + 2] - O.x[i * 3 + 2]) - St.L64[k] < R) { O.brk[k] = m | EN.WEB; c++; } }
     if (c) O.pc.cnt = [-1, -1, -1]; return c;
   }
   function webRest(O, dt) { // build 231 (particle/frame.wgsl's glue0): which links a web holds in this slot (gl.on: 1, or 2 as a string while its stick is folded far; 3, build 234: no web, but a snapped stick whose halves fold), with how much pull at the most (gl.wp), and how far off its length each lets its two joints stand at the slot's end (gl.u0): the way now, less what the web reels in. A web lies along each stick with the mark WEB, and along each diagonal of a square that such a stick
-    // borders, if the square's paper (or the stick across it) holds nothing there: a chunk cracked off along straight parallel sticks could else swing sideways on them, as paper is what holds that in a whole plane
-    const St = O.St, gl = O.gl, W = FBF.PHYS.spider.web, NO = FBF.frame.NONE; gl.on.fill(0); if (!O.brk || O.rl) return; let any = false;
-    const pull = (k, b) => { gl.wp[k] = Math.floor(256 * Math.min(W.pull, W.side / Math.max(b, 1e-6)) + 0.5) / 256; }; // the most pull of a web whose stick stands b (rad) off its angle, in steps of 1/256 N as the GPU keeps it
-    const lay = (k) => { const i = St.lnk[k * 4] * 3, j = St.lnk[k * 4 + 1] * 3, d = Math.hypot(O.x[j] - O.x[i], O.x[j + 1] - O.x[i + 1], O.x[j + 2] - O.x[i + 2]) - St.L64[k], a = Math.abs(d); if (k >= St.nS && a >= W.skew * St.L64[k]) return; gl.on[k] = 1; pull(k, 2 * a / St.L64[k]); gl.u0[k] = Math.sign(d) * Math.max(0, a - dt * Math.min(W.most, Math.max(W.least, W.near * a))); };
+    // borders, if the square's paper (or the stick across it) holds nothing there: a chunk cracked off along straight parallel sticks could else swing sideways on them, as paper is what holds that in a whole plane. Build 235: while the float carries the plane, such a web pulls the less the further its two joints' turns stand off it, as a stick's web does
+    // (by its length alone it held with all of its pull across a fold, since a fold changes a diagonal's length by little), none lies between two pieces, and all webs have their calm numbers (C)
+    const St = O.St, gl = O.gl, W = FBF.PHYS.spider.web, C = O.floats ? W.calm : W, NO = FBF.frame.NONE; gl.on.fill(0); if (!O.brk) return; let any = false;
+    const pull = (k, b) => { gl.wp[k] = Math.floor(256 * Math.min(W.pull, C.side / Math.max(b, 1e-6)) + 0.5) / 256; }; // the most pull of a web whose stick stands b (rad) off its angle, in steps of 1/256 N as the GPU keeps it
+    const lay = (k) => { const i = St.lnk[k * 4] * 3, j = St.lnk[k * 4 + 1] * 3, d = Math.hypot(O.x[j] - O.x[i], O.x[j + 1] - O.x[i + 1], O.x[j + 2] - O.x[i + 2]) - St.L64[k], a = Math.abs(d); let b = 2 * a / St.L64[k]; if (k >= St.nS) { if (a >= W.skew * St.L64[k] || (O.floats && O.pc.lab[i / 3] !== O.pc.lab[j / 3])) return; const P = St.pos, l = d + St.L64[k]; if (O.floats) for (const q of [i / 3, j / 3]) { EN.rot(O.q, q * 4, P[j / 3 * 4] - P[i / 3 * 4], P[j / 3 * 4 + 1] - P[i / 3 * 4 + 1], P[j / 3 * 4 + 2] - P[i / 3 * 4 + 2], tw, 0); b = Math.max(b, Math.hypot(tw[0] / St.L64[k] - (O.x[j] - O.x[i]) / l, tw[1] / St.L64[k] - (O.x[j + 1] - O.x[i + 1]) / l, tw[2] / St.L64[k] - (O.x[j + 2] - O.x[i + 2]) / l)); } } gl.on[k] = 1; pull(k, b); gl.u0[k] = Math.sign(d) * Math.max(0, a - dt * Math.min(W.most, Math.max(W.least, C.near * a))); };
     for (let k = 0; k < St.nS; k++) if (webbed(O, O.brk[k])) { lay(k); any = true; const m = O.brk[k]; bends(St, k, O.x, O.q, bn, O.er); const b = Math.max(Math.hypot(bn[0], bn[1], bn[2]), Math.hypot(bn[3], bn[4], bn[5])); pull(k, b); if (b > W.fold) gl.on[k] = 2; // each cracked end's rest: its angle now, turned toward its design by the web's swing
-      for (let end = 0; end < 2; end++) if ((m & 36) || (m & (1 << end))) { const o = end * 3, l = Math.hypot(bn[o], bn[o + 1], bn[o + 2]), f = l > 0 ? Math.max(0, 1 - W.swing * dt / l) : 0; for (let a = 0; a < 3; a++) gl.e[k * 6 + o + a] = O.er[k * 6 + o + a] - f * bn[o + a]; } }
+      for (let end = 0; end < 2; end++) if ((m & 36) || (m & (1 << end))) { const o = end * 3, l = Math.hypot(bn[o], bn[o + 1], bn[o + 2]), f = l > 0 ? Math.max(0, 1 - C.swing * dt / l) : 0; for (let a = 0; a < 3; a++) gl.e[k * 6 + o + a] = O.er[k * 6 + o + a] - f * bn[o + a]; } }
     for (let k = 0; k < St.nS; k++) { const m = O.brk[k]; if ((m & 100) !== 4 || gl.on[k] || O.pc.lab[St.lnk[k * 4]] !== O.pc.lab[St.lnk[k * 4 + 1]]) continue; const i = St.lnk[k * 4] * 3, j = St.lnk[k * 4 + 1] * 3, L = St.L64[k], l = Math.hypot(O.x[j] - O.x[i], O.x[j + 1] - O.x[i + 1], O.x[j + 2] - O.x[i + 2]); if (l < L) { gl.on[k] = 3; gl.u0[k] = l - L; gl.wp[k] = EN.fold(L, l); } } // build 234: a snapped stick's two halves push on each other, from its length now on, while its joints are of one piece. Once nothing else holds them together the halves slip past each other (and the solve gives each piece a step length of its own, as pieces share no link)
     if (!any) return;
     for (let s = 0; s < St.nQ; s++) { const e = (c) => St.sq[s * 8 + 4 + (c & 3)], live = (c) => e(c) !== NO && (O.brk[e(c)] & 64) === 0, at = (c) => live(c) || live(c + 3); let w = false; for (let c = 0; c < 4; c++) if (e(c) !== NO && webbed(O, O.brk[e(c)])) w = true;
@@ -233,10 +234,11 @@ FBF.cpuStep = (function () {
       }
       for (let a = 0; a < 3; a++) { gl.e[k * 6 + a] = O.er[k * 6 + a] - bm[a]; gl.e[k * 6 + 3 + a] = O.er[k * 6 + 3 + a] - bm[3 + a]; }
       gl.tau[k] = bm[6];
-      const m = O.brk ? O.brk[k] : 0; if (m & 3 && !(m & 36) && !O.rl) for (let end = 0; end < 2; end++) if ((m >> end) & 1) for (let a = 0; a < 3; a++) gl.e[k * 6 + end * 3 + a] = O.er[k * 6 + end * 3 + a] - O.gs[k * NA * 7 + end * 3 + a]; // build 234: a cracked end's rest is where it stopped (flow)
+      const m = O.brk ? O.brk[k] : 0; if (m & 3 && !(m & 36)) for (let end = 0; end < 2; end++) if ((m >> end) & 1) for (let a = 0; a < 3; a++) gl.e[k * 6 + end * 3 + a] = O.er[k * 6 + end * 3 + a] - O.gs[k * NA * 7 + end * 3 + a]; // build 234: a cracked end's rest is where it stopped (flow)
     }
-    gl.drag = O.rl ? 0 : BB(); webRest(O, dt); O.ghNow = false;
+    gl.drag = BB(); webRest(O, dt); O.ghNow = false;
   }
+  const tw = new Float64Array(3); // webRest's: a diagonal's way as a joint has it
   const MS = new Float64Array(8); // each relaxation's spring in the step
   const BB = () => { const C = FBF.PHYS.build; return 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width); }; // the glue's break bend (rad), as brkOf has it
   function flow(O, hh) { // Build 234: the first flow of a cracked end holds no loss but the bend at which it rests. It gives way when the end bends further off it than the break bend, and it does not come back (particle/frame.wgsl's drags).
@@ -736,7 +738,7 @@ FBF.cpuStep = (function () {
       const x0 = Math.fround(inp.cut), lab = O.pc.lab, main = O.pc.main;
       for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; if ((St.pos[i * 4] - x0) * (St.pos[j * 4] - x0) < 0 && lab[i] === main && lab[j] === main) O.brk[k] |= 4; }
     }
-    O.rl = inp.reel ? 1 : 0; if (O.brk && inp.box && inp.box[7] > 0.5) tr.webs = putWebs(O, inp.box); // build 231: her webs on the chunk in this box
+    O.floats = !!inp.reel; if (O.brk && inp.box && inp.box[7] > 0.5) tr.webs = putWebs(O, inp.box, !!inp.reel); // build 231: her webs on the chunk in this box
     setFlap(O, inp.flap || null);
     // a kick changes the marked joints' velocities at the slot's start, now and in BDF2's history (v- + dv), so the momentum changes by exactly the kick's. It leaves the places' history and the
     // glue's as they were: a kick changes speeds, not places. Moved as if the joints had always moved so, the history held a motion that the glue never saw: the glue stopped the kicked joints
@@ -830,7 +832,7 @@ FBF.cpuStep = (function () {
     O.dtp = dt; O.kindp = kind; O.caught = hold;
     tr.breaks = O.brk ? breaks(O) : 0; // O.brk null: a check against the lab, which has no breaks
     if (O.brk && air && (inp.reel || (inp.box && inp.box[7] > 0.5))) looseTurns(O, FBF.cpuAir.quatOf(air.R)); // build 218 (build 231: in the air too, while she works on a chunk)
-    if (O.brk) offs(O, inp.reel); // build 189: the sticks that stand too far off their design to glue (particle/frame.wgsl's offs, after marks)
+    if (O.brk) offs(O); // build 189: the sticks that stand too far off their design to glue (particle/frame.wgsl's offs, after marks)
     if (O.brk) tr.over = over(O, dt, !!air, inp.wind || null); // build 190: overspeed (particle/frame.wgsl's over, after press)
     if (O.brk) paper(O, dt, inp.acc, inp.wind || null, inp.leave); // build 148: the paper's flaps, after the slot's breaks and before the pieces' search (particle/frame.wgsl's papS). inp.leave (build 150): the number of what leaves the step in this slot
     if (O.brk) searchStep(O); // the pieces, after the slot's breaks (build 138)
@@ -1034,13 +1036,13 @@ FBF.cpuStep = (function () {
       qmul(ltq, 0, Q, o, ltr, 0); qnorm(ltr, 0); for (let c = 0; c < 4; c++) Q[o + c] = ltr[c]; }
   }
   const ltq = new Float64Array(4), ltr = new Float64Array(4);
-  function offs(O, reel) { // build 189: at the slot's end, after the breaks, each stick that is not whole and has both of its joints in the step gets the mark 128 when it stands too far off its design to glue
+  function offs(O) { // build 189: at the slot's end, after the breaks, each stick that is not whole and has both of its joints in the step gets the mark 128 when it stands too far off its design to glue
     // (offTest: any test past), and loses it when it no longer does. A whole stick and a stick with a gone joint have none. A mend of a stick with the mark does nothing (buildPart), so no mend
     // can glue a stick back with a jolt (build 188's fin post: 41 degrees off and 3.75 mm long, 814 N), and the spider takes such a stick off instead (proc/spider.js). It changes no count
     const St = O.St, b = O.brk;
     for (let k = 0; k < St.nS; k++) {
       const m = b[k] & ~OFF; if (m === 0 || O.gone[St.lnk[k * 4]] || O.gone[St.lnk[k * 4 + 1]]) { b[k] = m; continue; }
-      offTest(O, k, ot, (m & 64) !== 0); b[k] = ot[0] >= 0 || ot[1] >= 0 || ot[2] >= 0 || ot[3] >= 0 || ot[4] >= 0 ? m | OFF | (reel && (m & (EN.WEB | 64)) === EN.WEB ? 32 : 0) : m; // build 218: while the spider's webs pull (reel), a damaged stick that does not fit holds nothing: its link lets go, so each sound part of a crushed plane comes back to its place whole, and nothing breaks on the way
+      offTest(O, k, ot, (m & 64) !== 0); b[k] = ot[0] >= 0 || ot[1] >= 0 || ot[2] >= 0 || ot[3] >= 0 || ot[4] >= 0 ? m | OFF : m;
     }
   }
   // ---- the paper's flaps (build 148; spec 5.4). Tony, 2026-12-12: "they can flap with one stuck edge or more." particle/frame.wgsl's papS is checked against paper(). ----

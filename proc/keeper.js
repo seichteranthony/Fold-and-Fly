@@ -144,7 +144,7 @@ FBF.keeper = (function () {
       if (K[42] === 1 && top(K) > FT.lever) K[42] = 2;
       const d = 1 / T.rate; K[43] = K[42] === 1 ? Math.min(1, K[43] + d / FT.on) : Math.max(0, K[43] - d / (K[42] === 2 ? FT.go : FT.off)); if (K[42] !== 1 && K[43] < 1e-9) { K[42] = 0; K[43] = 0; }
     }
-    const f = K[43], s = f * f * (3 - 2 * f); P.fill(0, 80, 84); if (!(s > 0)) { P.fill(0, 44, 56); return; } if (K[42] === 1) { P[80] = RL.near; P[81] = RL.cap; P[82] = RL.part; P[83] = RL.grip; } // build 218: the spider's webs pull every joint to its place in the plane (PHYS.reel; airL) while the float carries it
+    const f = K[43], s = f * f * (3 - 2 * f); P.fill(0, 80, 84); if (!(s > 0)) { P.fill(0, 44, 56); return; } if (K[42] === 1) { P[80] = RL.near; P[82] = RL.part; P[83] = RL.grip; } // build 218: while the float carries the plane, the spider's webs bring what broke off to its place in it (PHYS.reel; airL)
     for (let i = 0; i < 3; i++) P[44 + i] = K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = K[47 + i]; P[52] = FT.speed; P[53] = FT.turn; P[54] = FT.near; P[55] = FT.grip; loose(P, 1 - s); // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
   }
   const CN = P_.crane;

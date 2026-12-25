@@ -36,7 +36,7 @@ struct Step {
   wm: vec4<f32>,   // where its pull acts as a whole: the middle of its strands (m, in the design); w 1 over the sum of the strands' shares
   wk: vec4<f32>,   // its most pull (N; 0: no string); 1 over the square of its strands' reach (1/m^2); 0, 0
   pe: array<vec4<f32>, 2>, // build 215, the engines (airR; proc/keeper.js's engine): for each entry of the props' table, up to 8, its engine's pull past wind.w (N)
-  fs: vec4<f32>,   // build 218, the spider's webs (airL, webT, offs; FBF.PHYS.reel): how a joint slows near its place in the plane (1/s; 0: no webs), the most speed of a joint of the plane and of a joint of a part that broke off (m/s), the webs' grip on those speeds (1/s)
+  fs: vec4<f32>,   // build 218, the spider's webs on what broke off, while the float carries the plane (airL, webT; FBF.PHYS.reel): how a joint slows near its place in the plane (1/s; 0: no float), 0 (build 235), the most speed of a joint of a part that broke off (m/s), the webs' grip on that speed (1/s)
   ba: vec4<f32>,   // build 231, the chunk that the spider webs (proc/keeper.js's chunk): the low corner of its box (m, in the design); w 0
   bb: vec4<f32>,   // the box's high corner; w 1 while she works on it (0: no chunk)
 }
@@ -202,18 +202,21 @@ const B_OFF = 128u; // in mrk only (build 189, offs): a stick that is not whole 
 const B_SEV = 32u; // in mrk only: a cracked stick whose tack faded out, so its link severed (build 128): in the step it holds nothing, as B_SNAP (glue0), and the page draws it as a cracked stick
 // Build 231 (Tony, 2026-12-24, 22:11: "Rather than webbing the whole plane, the spider webs and fixes the largest near chunk. There was a prototype with spec in build 94.", and 23:44: "She webs right quick as the joints go below a critical amount."): the spider's webs in the air. Build 94 ran a web along each broken member of a
 // loose part and reeled it in. Here each damaged stick with a joint in the chunk's box gets the mark B_WEB (webS), and in the step a web takes the place of its tack and its push (tackF, tackE): it holds the stick's two joints at a length that comes near the stick's own at a set speed (glue0 writes that length's way off into the
-// place of the twist's rest, which a cracked stick does not have). It pulls and pushes both joints alike, so it does not push the plane, and the solve holds it against the air's load. While the float carries the plane the webs pull each joint of the box to its place instead (airL). test/cpu_step.js has the same in f64
+// place of the twist's rest, which a cracked stick does not have). It pulls and pushes both joints alike, so it does not push the plane, and the solve holds it against the air's load. test/cpu_step.js has the same in f64
+// Build 235 (Tony, 2026-12-25, 10:23: "it is still kinda building everything twice ... the motion should propagatethrough the structure as er go such that a "curled up/rolled up" wing unwinds from the root without breaking off or losing all its paper twice."): the same webs on the ground, while the float carries the plane. Up to build 234 the ground had webs of its own: a damaged stick that did not fit held nothing (offs), and each joint of the box went
+// straight to its place in the plane (airL). So the moment the float began, a wing that hung on its cracks fell apart into its sound parts, and its paper went with it. Inside the solve the webs open every fold of it at once and the rest rides along, so a wing that is rolled up unrolls as one body
 const B_WEB = 256u; // in mrk only: a web lies along this damaged stick
 const B_WB = 8u; const B_WK = 16u; // in the step's breaks (brk): a web holds it in this slot, and as a string, since its stick is folded far off its angle. From bit 8 on: the web's most pull, in 1/256 N. B_SEV in brk (build 234): the stick snapped or severed, so it holds no paper (glued), though a web or its own halves still hold its joints
 // Build 234 (Tony, 2026-12-25, 06:54: "These are still smashing down to little lumps in a hard crash. ... The old nose crashes were almost perfect."): what broke still takes work. Up to build 231 a cracked end turned freely and a snapped stick held nothing, so after a hit each part swung on with all the speed that it had left, until the plane
 // lay folded up. Build 226's solve lost that speed by its own error, and build 227's loses none. Hot glue does not snap: past its break bend a cracked end drags, it holds against its turn with the moment at which it broke, and it stays where it stops (B_DR). The two halves of a snapped stick push on each other while they fold (B_FD, with B_WB:
-// the web's law with its push alone): the splinters hold a share of the wood's strength (PHYS.build.splinters), and with the break in the middle of the stick that moment pushes its joints apart by 2 M / sqrt(L^2 - l^2). Neither acts while the spider's webs bring the parts home on the ground
+// the web's law with its push alone): the splinters hold a share of the wood's strength (PHYS.build.splinters), and with the break in the middle of the stick that moment pushes its joints apart by 2 M / sqrt(L^2 - l^2)
 const B_DR = 64u; const B_FD = 128u;
-fn webbed(m: u32) -> bool { return (m & (B_WEB | B_GONE)) == B_WEB && !(S.fs.x > 0.0); }
+fn webbed(m: u32) -> bool { return (m & (B_WEB | B_GONE)) == B_WEB; }
 fn inBox(j: u32) -> bool { let r = rst[j].xyz; return all(r >= S.ba.xyz) && all(r <= S.bb.xyz); } // is joint j's rest place in the chunk's box
 fn webX(k: u32, dl: f32) -> f32 { return dl - lne[3u * k + 1u].w; } // how far past the web's length in this slot the stretch dl is
 fn webP(k: u32, x: f32) -> f32 { let br = brk(k); return f32(br >> 8u) * 0.00390625 * select(1.0, WEB_WEAK, x < 0.0 && (br & B_WK) != 0u) * select(1.0, 0.0, x > 0.0 && (br & B_FD) != 0u); } // the most that the web pulls with at x (above 0) or pushes with (below)
-fn webC(b: f32) -> u32 { return u32(floor(256.0 * min(WEB_PULL, WEB_SIDE / max(b, 1e-6)) + 0.5)) << 8u; } // and that number for a web whose stick stands b (rad) off its angle
+fn webN(a: f32, c: f32) -> f32 { return select(a, c, S.fs.x > 0.0); } // build 235: a number of the webs, in the air (a) and while the float carries the plane (c), when nothing hangs on them (PHYS.spider.web.calm)
+fn webC(b: f32) -> u32 { return u32(floor(256.0 * min(WEB_PULL, webN(WEB_SIDE, CALM_SIDE) / max(b, 1e-6)) + 0.5)) << 8u; } // and that number for a web whose stick stands b (rad) off its angle
 fn webE(k: u32, x: f32) -> f32 { let y = abs(x); let P = webP(k, x); let xm = P / WEB_STIFF; return select(P * (y - 0.5 * xm), 0.5 * WEB_STIFF * x * x, y <= xm); }
 fn endK(br: u32, b: u32, rr: f32) -> f32 { // how much of the glue's stiffness in the step (kg glueF()) an end has (b: B_I or B_J) whose stick stands sqrt(rr) off its rest: all while it is glued, a web's share, or none on a stick that holds nothing. Build 234: a cracked end that drags has the glue's own stiffness up to its break bend, and past it as much as gives that moment
   if ((br & b) == 0u) { return 1.0; }
@@ -705,14 +708,17 @@ fn bendsOf(d: vec3<f32>, qi: vec4<f32>, qj: vec4<f32>, e0: vec3<f32>, er: array<
   if (qr.w < 0.0) { qr = -qr; }
   return array<vec4<f32>, 2>(vec4<f32>(er[0] - qrot(qconj(qi), e), ang2(dot(qr.xyz, e0), qr.w)), vec4<f32>(er[1] - qrot(qconj(qj), e), 0.0));
 }
-fn webTo(d0: f32) -> f32 { return sign(d0) * max(0.0, abs(d0) - slotDt() * clamp(WEB_NEAR * abs(d0), WEB_LEAST, WEB_MOST)); } // build 231: how far off its length a web lets its two joints stand at this slot's end: d0 now, less what it reels in
-fn webTurn(b: vec3<f32>) -> vec3<f32> { let l = length(b); return b * select(0.0, max(0.0, 1.0 - WEB_SWING * slotDt() / l), l > 0.0); } // and how far off its angle a cracked end may bend
+fn webTo(d0: f32) -> f32 { return sign(d0) * max(0.0, abs(d0) - slotDt() * clamp(webN(WEB_NEAR, CALM_NEAR) * abs(d0), WEB_LEAST, WEB_MOST)); } // build 231: how far off its length a web lets its two joints stand at this slot's end: d0 now, less what it reels in
+fn webTurn(b: vec3<f32>) -> vec3<f32> { let l = length(b); return b * select(0.0, max(0.0, 1.0 - webN(WEB_SWING, CALM_SWING) * slotDt() / l), l > 0.0); } // and how far off its angle a cracked end may bend
 fn webTie(k: u32, t: u32, m: vec4<u32>) { // build 231 (test/cpu_step.js's webRest): the web along a diagonal (tie k = D.s.y + t) of a square whose paper holds nothing there, while a stick on its border has a web: a chunk cracked off along straight parallel sticks could else swing sideways on them, as paper is what holds that in a whole plane. m: its four sticks' marks. A corner stands when one of its square's sticks does
   if (!(webbed(m.x) || webbed(m.y) || webbed(m.z) || webbed(m.w))) { return; }
   let v = (m & vec4<u32>(B_GONE)) == vec4<u32>(0u); if (!select((v.x || v.w) && (v.y || v.z), (v.y || v.x) && (v.w || v.z), (t & 1u) == 1u)) { return; }
-  let lk = lnk[k]; let d0 = length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z);
-  if (abs(d0) < WEB_SKEW * bitcast<f32>(lk.z)) { lnw[3u * k + 1u].w = webTo(d0); lnw[3u * k + 2u].w = f32(webC(2.0 * abs(d0) / bitcast<f32>(lk.z)) | B_WB); }
+  let lk = lnk[k]; let L = bitcast<f32>(lk.z); let d = dif(xP(lk.y), xP(lk.x)); let l = length(d); let d0 = l - L; if (!(abs(d0) < WEB_SKEW * L)) { return; }
+  var b = 2.0 * abs(d0) / L; if (S.fs.x > 0.0) { if (yb[yp(lk.x)].w != yb[yp(lk.y)].w) { return; } // build 235: while the float carries the plane no web lies between two pieces (webS), and this one pulls the less the further its two joints' turns stand off its way, as a stick's web does. By its length alone it held with all of its pull across a fold, since a fold changes a diagonal's length by little, and it broke the frame beside it. In the air that pull lifts a folded part against its weight
+    let cr = sqr[SQ * (t >> 1u)]; let ed = sqr[SQ * (t >> 1u) + 1u]; let w = select(edgeWay(cr.x, ed.x) + edgeWay(cr.y, ed.y), edgeWay(cr.y, ed.y) + edgeWay(cr.z, ed.z), (t & 1u) == 1u) / L; let u = d / l; b = max(b, max(length(qrot(trn[2u * lk.x], w) - u), length(qrot(trn[2u * lk.y], w) - u))); } // w: the diagonal's way in the design
+  lnw[3u * k + 1u].w = webTo(d0); lnw[3u * k + 2u].w = f32(webC(b) | B_WB);
 }
+fn edgeWay(c: u32, q: u32) -> vec3<f32> { let l = lnk[q]; return (select(-1.0, 1.0, l.x == c) * bitcast<f32>(l.z)) * lnw[3u * q].xyz; } // a square's edge in the design, from its corner c on, by its stick q
 @compute @workgroup_size(64) fn glue0(@builtin(global_invocation_id) gi: vec3<u32>) { // the step's glue, its loss joined in (test/cpu_step.js's glueRest): each stick's rest directions at its ends, e0 - sum m_i s~_i / (1 + M), and its twist's rest, sum m_i s~_i / (1 + M), with s~_i the guess at each relaxation's flow and m_i its spring in the step (armM)
   let k = gi.x;
   if (k >= D.s.z) { return; }
@@ -743,7 +749,7 @@ fn webTie(k: u32, t: u32, m: vec4<u32>) { // build 231 (test/cpu_step.js's webRe
   if (webbed(mrk[k])) { // build 231: a web along it: how far off the stick's length its two joints stand at this slot's end, and its breaks: a snapped or severed one has both ends off
     let m = mrk[k]; let off = (m & (B_SNAP | B_SEV)) != 0u; if (off || (m & B_I) != 0u) { lnw[3u * k + 1u] = vec4<f32>(er[0] - webTurn(b[0].xyz), 0.0); } if (off || (m & B_J) != 0u) { lnw[3u * k + 2u] = vec4<f32>(er[1] - webTurn(b[1].xyz), 0.0); }
     lnw[3u * k + 1u].w = webTo(length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z)); let bm = max(length(b[0].xyz), length(b[1].xyz)); lnw[3u * k + 2u].w = f32(webC(bm) | B_WB | select(0u, B_WK, bm > WEB_FOLD) | select(m & 3u, 3u | B_SEV, off));
-  } else if (!(S.fs.x > 0.0)) { // build 234: what broke still takes work
+  } else { // build 234: what broke still takes work
     let m = mrk[k]; let g = 3u * D.s.x + 1u + 16u * k; let L = bitcast<f32>(lk.z); let l = length(dif(xP(lk.y), xP(lk.x)));
     if ((m & (B_SNAP | B_SEV | B_GONE)) == B_SNAP && l < L && yb[yp(lk.x)].w == yb[yp(lk.y)].w) { lnw[3u * k + 1u].w = l - L; lnw[3u * k + 2u].w = f32((u32(floor(256.0 * min(Wd.s.x, Wd.cap[15].w / sqrt((L - l) * (L + l))) + 0.5)) << 8u) | B_WB | B_FD | B_SEV | 3u); } // a snapped stick's halves, from its length now, while its joints are of one piece (test/cpu_step.js's webRest)
     else if ((m & (B_SNAP | B_SEV)) == 0u && (m & (B_I | B_J)) != 0u) { // a cracked end's rest is where it stopped: the first relaxation's flow holds it, since a cracked end has no other use for its flows (marks)
@@ -1383,7 +1389,7 @@ fn marksOf(k: u32, lk: vec4<u32>, b: array<vec4<f32>, 2>) { // the breaks of sti
   let si = glueShare(k, 0u, mrk[cntAt(k)] + 1u) * select(1.0, Wd.cap[13].w, offAt(lk.x) > mi); let sj = glueShare(k, 1u, mrk[cntAt(k)] + 1u) * select(1.0, Wd.cap[13].w, offAt(lk.y) > mj); let bb = Wd.b.x; let f = lne[3u * k].w * (length(d) - bitcast<f32>(lk.z)); // build 190: si and sj, the dice of its next build
   let fr = (m & B_GONE) != 0u; let u = select(1.0, Wd.s.w, fr); // build 205: a new stick may stand further off (PHYS.spider.fit): she pulls its two joints to it
   let off = length(b[0].xyz) >= u * bb * si || length(b[1].xyz) >= u * bb * sj || abs(b[0].w) >= u * bb * min(si, sj) || select(f >= Wd.p.x * min(si, sj) || -f >= Wd.s.x, abs(length(d) - bitcast<f32>(lk.z)) >= bitcast<f32>(Wd.mn.w), fr);
-  mrk[k] = select(m, m | B_OFF | select(0u, B_SEV, S.fs.x > 0.0 && S.fl.w > 0.0 && airOn() && (m & (B_WEB | B_GONE)) == B_WEB), off); // build 218: while the spider's webs pull, a damaged stick that does not fit holds nothing: its link lets go, so each sound part of a crushed plane comes back to its place whole, and nothing breaks on the way
+  mrk[k] = select(m, m | B_OFF, off); // (builds 218 to 234: and while the float carried the plane its link let go)
 }
 
 fn stress(t: u32) -> f32 { let lt = lnk[t]; let d = bitcast<f32>(lt.z); return max(0.0, 2.0 * lne[3u * t].w * (length(dif(xP(lt.y), xP(lt.x))) - d) / d); } // a paper tie's strips' stress (N/m): 2 k (l - d) / d on its square's diagonal d in pull, and none in push (Tony at build 117)
@@ -1865,6 +1871,7 @@ fn goneJ(j: u32) { // joint j is gone from this step on: it stands where it is, 
   if (k >= D.s.y) { return; }
   let m = mrk[k]; let lk = lnk[k];
   if ((m & (B_GONE | B_WEB)) != 0u || (m & (B_I | B_J | B_SNAP | B_SEV)) == 0u || wireOf(k) || gone(lk.x) || gone(lk.y) || !(inBox(lk.x) || inBox(lk.y))) { return; }
+  if (S.fs.x > 0.0 && pcs[lk.x] != pcs[lk.y]) { return; } // build 235: while the float carries the plane no web lies between two pieces. What broke off comes from centimeters or meters away: the haul brings it home (airL), and she glues it there. Webs that caught a cut wing's end 13 cm off broke 130 glued ends
   if (length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z) < WEB_REACH) { mrk[k] = m | B_WEB; pcs[pcH() + 3u] = NONE; }
 }
 @compute @workgroup_size(64) fn cutS(@builtin(global_invocation_id) gi: vec3<u32>) { // the double tap's cut (build 141; spec 9.3): every stick of the plane that crosses the chordwise plane at S.fm.w along the
@@ -2543,9 +2550,9 @@ fn propOn(t: u32) -> bool { if (atomicLoad(&pgone[t]) != 0u) { return false; } l
 }
 @compute @workgroup_size(64) fn airL(@builtin(global_invocation_id) gi: vec3<u32>) { // build 213 (test/cpu_air.js's lift): the float, after airR, in a step whose input gives it a share of the weight. Each joint of the plane takes its own mass times one field: gravity's opposite, and the push and the turn that
   // bring the plane's frame (airB's) to its goal: toward it at a speed that falls near it (S.fk), and at rest there. A field that is the same for each gram bends no stick, whatever hangs on the plane
-  // Build 218 (Tony, 2026-12-23, 19:54: "It should have put some webs on and pulled the nearby hull back to its spot with constrictor thread stuff."): the spider's webs. While the float carries the plane, each joint also goes to its place in the plane, as the plane's own frame has it now: at S.fs.x times the way
-  // left, at the most S.fs.y m/s over the frame's own motion, and with the grip S.fs.w on that speed. The pull goes by each joint's own mass, about the frame that fits all of the plane's joints, so on the whole it neither pushes the plane nor turns it. A joint of a part that broke off comes too, at up to S.fs.z m/s, and it hangs on the webs with its weight
-  let j = gi.x; let f = abs(S.fl.w); if (j >= D.s.x || !(f > 0.0)) { return; } let on = onPlane(j); let webs = S.fs.x > 0.0 && S.fl.w > 0.0 && !gone(j) && (!on || (S.bb.w > 0.5 && inBox(j))); if (!on && !webs) { return; } // (build 231: of the plane itself the webs pull the joints of the one chunk that she works on, and what broke off comes back all at once)
+  // Build 218 (Tony, 2026-12-23, 19:54: "It should have put some webs on and pulled the nearby hull back to its spot with constrictor thread stuff."): the spider's webs on what broke off. While the float carries the plane, each joint of such a part goes to its place in the plane, as the plane's own frame has it
+  // now: at S.fs.x times the way left, at the most S.fs.z m/s over the frame's own motion, and with the grip S.fs.w on that speed. It hangs on them with its weight. Build 235: the plane's own joints feel the webs along their broken sticks alone (glue0)
+  let j = gi.x; let f = abs(S.fl.w); if (j >= D.s.x || !(f > 0.0)) { return; } let on = onPlane(j); let webs = S.fs.x > 0.0 && S.fl.w > 0.0 && !gone(j) && !on; if (!on && !webs) { return; }
   let root = pcs[3u * D.s.x]; let xr = xP(root); let dc = adn[3].xyz; let rest = vec3<f32>(adn[0].w, adn[1].w, adn[2].w); let free = S.fl.w < 0.0; // dc: the balance point from the plane's first joint. rest: its place in the design
   var e = ((S.fl.xyz - xr.h) - xr.l) + (qrot(S.fq, rest) - dc); if (free) { e = vec3<f32>(0.0, 0.0, e.z); } // the balance point's way to its goal
   let le = length(e); let v = select(S.fk.z * e, (S.fk.x / max(le, 1e-12)) * e, S.fk.z * le > S.fk.x);
@@ -2554,7 +2561,7 @@ fn propOn(t: u32) -> bool { if (atomicLoad(&pgone[t]) != 0u) { return false; } l
   let s = length(dq.xyz); let an = 2.0 * atan2(s, dq.w); let ax = dq.xyz / max(s, 1e-12); // the turn that is left, about ax
   var al = S.fk.w * (min(S.fk.z * an, S.fk.y) * ax - adn[5].xyz); if (free) { al.z = 0.0; }
   let r = dif(xP(j), xr) - dc; var g = -S.acc.xyz; if (on) { g += a + cross(al, r); }
-  if (webs) { let w = frR(0u) * (rst[j].xyz - rest) - r; g += S.fs.w * ((S.fs.x / (1.0 + S.fs.x * length(w) / select(S.fs.z, S.fs.y, on))) * w + adn[4].xyz + cross(adn[5].xyz, r) - vel[j].xyz); } // w: the joint's way to its place
+  if (webs) { let w = frR(0u) * (rst[j].xyz - rest) - r; g += S.fs.w * ((S.fs.x / (1.0 + S.fs.x * length(w) / S.fs.z)) * w + adn[4].xyz + cross(adn[5].xyz, r) - vel[j].xyz); } // w: the joint's way to its place
   let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + (f / pos[2u * j].w) * g, y.w);
 }
 fn holds(q: u32) -> bool { return (q >> 1u) < D.s.y && (mrk[q >> 1u] & (B_SNAP | B_SEV | B_GONE | (1u << (q & 1u)))) == 0u; } // the end q (a stick times 2, plus 1 for its joint j) holds its joint with its glue

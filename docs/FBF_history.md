@@ -2777,3 +2777,31 @@ So the whole plane breaks into a few large parts again. In the straight nose div
 **What did not help**: a softer ground (a hit then lasts longer and lower, but at 45 degrees the hull broke at the gear), and stiffer splinters.
 
 **Checks here**: 252 of 252 unit tests, 492 s. The software GPU against the CPU step: the step (0.2 um), the tree hits (0.09 um), the nosedive (0.03 um, 105 breaks, none different), the debris (0.05 um), the pieces, and the growth with the webs and the squeezed plane (no mark, piece or square different).
+
+### Build 235: a bent wing unrolls, and each part is glued once (2026-12-25)
+
+Tony, 2026-12-25, 10:23, with build 234's phone log: "A.
+But the repair/straightening step should be more successful.  As it is, it is still kinda building everything twice instead of 3/4 and done, building parts that break a minute later. The wing should be worked flay outside in. And the motion should propagatethrough the structure as er go such that a "curled up/rolled up" wing unwinds from the root without breaking off or losing all its paper twice."
+
+And at 10:55, while this build was in work: "Idk man this is almost so close to perfect already I almost told you to stop work." and "Build 234."
+
+- **"A"** settles build 234's question: in a straight dive at 10 m/s the wings come off at the roots in large pieces, and that stays.
+- **What he saw**: when a wreck came to rest and the float took it, the ground had webs of its own. A damaged stick that did not fit held nothing while they pulled, and each joint went straight to its place by itself. So a wing that hung on its cracks fell apart into its sound parts at that moment, its paper tore off, and she built again what she had glued before.
+- **One law of webs**: the webs of the air, along each damaged stick and inside the solve, act on the ground too. On the ground they lie on the whole plane at once. The haul brings only what broke off.
+- **How Claude read "outside in" and "from the root"**: a rolled-up wing has its root in the outer layer. All of its folds open together, and each part rides on the one that is nearer to the root. Nothing comes off first.
+- **What broke in the first tries**: webs that caught a part from 13 cm away (136 ends in 0.2 s), and the webs across bare squares, which pushed across the folds (20 to 46 ends in a rolled-up wing). On the ground the first ones are gone, and the second ones go by the joints' turns now. The webs also pull more gently there, since nothing hangs on them while the float carries the plane. In the air and on the crane they pull as at build 234: with the gentle numbers a folded plane on the crane stayed folded.
+
+**The same wreck, mended by both builds** (the CPU step in the lab, from one saved state of a hard crash):
+
+| Wreck of the plane with two engines | Build | Broken when the float took it | Built | More than once | Broke during the repair | Still broken |
+| --- | --- | --- | --- | --- | --- | --- |
+| A bent fuselage and a bent wing | 234 | 205 sticks, 85 squares | 211 parts | 21 | 18 glued ends, 34 paper edges | 40 sticks and 79 squares after 5.9 s |
+| | 235 | the same | 290 | 0 | 1 paper edge | none after 5.25 s |
+| A wing half folded up, first on the crane | 234 | 219 sticks, 72 squares | 143 | 13 | 4 glued ends, 13 paper edges | 112 sticks and 57 squares after 4.6 s |
+| | 235 | the same | 291 | 0 | none | none after 5.6 s |
+
+**A wing rolled up in the lab**, at rest: rolled by 80 to 300 degrees it is flat again after 0.8 to 1.4 s, with 0 to 5 new cracks and 0 to 4 paper edges.
+
+**In the air** the three cracked wings of build 234's record are whole as soon as before.
+
+**Checks here**: 253 of 253 unit tests, 519 s. The software GPU against the CPU step: the growth with the webs in the air, on a bent and a folded tail on the ground, and the haul (0.4 um at the most, no mark, piece or square different).
