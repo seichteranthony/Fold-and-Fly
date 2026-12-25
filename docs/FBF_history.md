@@ -2906,3 +2906,37 @@ Tony, 2026-12-25, 12:59, on build 235's two questions (1: how fast a rolled-up w
 - **Seen, not mended**: after the crash on its back one paper square would not hold, though all of its sticks were whole. She tried it 10 times.
 
 **Checks here**: 268 of 268 unit tests, 440 s (all of them after the merge). The software GPU against the CPU step: the growth with the webs that hold, the list, the pieces, the way home and the webs again (0.1 um at the most in those slots, no mark, piece or square different), the contacts and the pieces. The page starts with no error.
+
+### Build 240: new paper lifts at once, and the nose holds (2026-12-25)
+
+Tony, 2026-12-22, 18:57: "The problem is those long bits on the cpu. That's meant to be figured on gpu." The coarse correction went to the GPU at build 227. This is the other one, the air's lattice. At 15:52 on 2026-12-25 he wrote "Continue.", and at 16:37 he sent build 239's log: every line right but the long wing, which came down by 6.0 m (3 m may).
+
+- **The lattice follows the paper by itself.** The GPU keeps the lattice's solved form, and up to four panels a step join it or leave it, exactly. New wing paper lifts two steps after the spider sets it (72 to 120 steps before). A part that breaks off gets a lattice of its own in the next steps. The CPU's job for it is gone (50 ms of the page's thread after a cut on his phone, in slices).
+- **It did not mend the long wing.** Claude had told Tony that it would. In the lab the plane with a lattice that acts at once fell 12 m. So the late lattice was only one of the causes. The others:
+  - **The longest planes with one engine are tail-heavy.** Their tail's weight draws the balance point behind the point where their lift grows (a margin of -0.13 of a chord, where the rule of build 211 asks for 0.06 or more). From 1.3 times their speed they dive on, also as rigid planes with a lattice that is right. Build 223 made these planes, and Claude did not check them by that rule then.
+  - **Nothing held the nose.** The trim is a balance of the plane at rest in its flight, and it reads no flight. Each change of the plane made it swing up and down for some seconds, and in one of those swings the long plane went over into its dive.
+  - **The trim came late, and for a plane that stood no more.** In a super build a read of the plane often finds a square on one wing whose twin comes a step later. The trim bent the wing's strips by 10 degrees each way for it, half a second later.
+- **The tail's strips hold the nose now**, as the wing's strips have held the bank since build 162, with the same numbers. The nose's place is the trim's attack over the path that the thrust gives, so more thrust still climbs. A hold of the attack alone made the swings grow in the lab. The path's part stops them.
+- **The trim comes with the part**: a solve looks at the plane with the spider's sent parts and her next part in place, up to 40 steps before that part stands. In a super build it takes the twins along that follow at once.
+
+**The long wing in the lab** (one engine, nothing in the inventory, a super build 1 s after the start, with the page's own delays):
+
+| The code | Height after 9 s | The lowest in 10.8 s | The most bank |
+|---|---|---|---|
+| Build 239 | 0.56 m down | 1.84 m down, in a dive | 10 degrees |
+| The lattice on the GPU | 3.24 m down | 12.0 m down, in a dive | 13 degrees |
+| The nose held besides | 0.35 m up | 0.02 m down | 12 degrees |
+| The trim with her parts besides | 0.33 m up | 0.02 m down | 1 degree |
+
+With two engines the same super build keeps the height within 0.2 m and the bank under 1 degree. From one engine to two with nothing in the inventory, build 239 lost 3.4 m in 5 s, with the nose 20 degrees down on the way. Now it is 0.4 m. The bank of the first second and a half is larger there (23 degrees, 15 before), because the second engine's parts all come on one side.
+
+**The growth to the second engine in the lab** (8.2 s, with what the inventory holds): build 239 banked by 19 degrees when a square of the new wing side came on, and lost 0.28 m. Now 8 degrees and 0.02 m.
+
+**Out of a dive**, as rigid planes from 1.3 times their speed: the start plane is within a tenth of its speed after 0.5 s (3.0 s with still strips), and the longest plane with one engine after 0.8 s (never). From 1.67 times, each of the 27 planes comes back, and none falls below its start.
+
+- **Tried and left out**: a bound on the path's part of the hold (at the bound the swings grow again).
+- **Reckoned and left out**: a gram of ballast in the nose for each step of the long wing. It gives the longer planes a margin of 0.07 to 0.11 again, at 6 g on a plane of 88 g. The hold does it without that weight.
+- **A fault of the lab**: when an engine went to standby it lost its pull at once there. The game's engine closes in a third of a second. The lab does the same now.
+- **Two faults of this build's own first versions, which the checks showed**: the CPU's reference kept the force of a panel that waited to leave with no paper, and a snapshot that is taken right after Home could take an older read's plane.
+
+**Checks here**: 277 of 277 unit tests, 458 s. The software GPU against the CPU: the air's check (panels leave and join again: each joint's force within 0.05 uN, the solved form within 1.1e-6), the pieces (two parts get their own lattices in 41 runs: 0.018 uN), the growth's check, and a short form of the flight with a cut in the game's own loop (5 panels change their lattice, and the replay is the same bit for bit). The flight of a part's leave ran on no GPU here. The page starts with no error.

@@ -15,7 +15,7 @@ for (const z of sizes) {
   const low = F.world.sit(St, on, th).low; // build 198: a wheel's rim counts
   F.cpuStep.home(O, { v: [0, V * Math.cos(DIVE), -V * Math.sin(DIVE)], q: q, c: [0, 0, GAP - low] });
   for (let i = 0; i < n; i++) if (!on(i)) { O.x[i * 3 + 2] += 10; O.xm[i * 3 + 2] += 10; } // a joint that is not built stands 10 m higher, clear of the floor and of the parts that fly up (the step holds it still)
-  const A = AIR ? F.cpuAir.make(St, Air.L) : null; if (A) F.cpuAir.home(A, run(F.air.blocks(Air, St, img)));
+  const A = AIR ? F.cpuAir.make(St, Air.L) : null; if (A) F.cpuAir.home(A, F.air.solved(Air, St, img));
   const mrk0 = Uint32Array.from(O.brk); let M = 0; for (let i = 0; i < n; i++) if (on(i)) M += O.m[i];
   const Et = () => { const e = F.cpuStep.energy(O); let U = 0; for (let i = 0; i < n; i++) if (on(i)) { U += O.m[i] * g * O.x[i * 3 + 2]; if (O.x[i * 3 + 2] < 0) U += 0.5 * Wn.kgd * O.x[i * 3 + 2] * O.x[i * 3 + 2]; } return { all: e.E + e.K + U, K: e.K, E: e.E }; }; // strain, motion, height and the floor's springs (J)
   const mid = () => { let m = 0, p = [0, 0, 0]; for (let i = 0; i < n; i++) if (on(i)) { m += O.m[i]; for (let c = 0; c < 3; c++) p[c] += O.m[i] * O.v[i * 3 + c]; } return (Math.hypot(p[0], p[1], p[2]) / m).toFixed(3); }; // build 182: the built plane's balance point's speed (the keeper's stop reads the main piece's)

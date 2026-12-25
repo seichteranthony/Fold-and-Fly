@@ -43,12 +43,9 @@ FBF.lattice = (function () {
   }
   /* Jobs (build 86, perf step P3): work too big for one frame is a generator that yields between slices. drain() runs one to
      its end at once, so the same code serves a test, a build view, and a job that a frame runs a slice at a time. */
-  function luDecompose(A, N) { const g = luJob(A, N); for (;;) { const r = g.next(); if (r.done) return r.value; } } // build 94's luDecomposeGen at once
-  function* luJob(A, N) { // build 94's luDecomposeGen: a pivot a slice (build 145: the lattice's job, proc/air.js's blocks), each pivot's work in a plain function (luStep)
-    const a = Float64Array.from(A), piv = new Int32Array(N);
-    for (let i = 0; i < N; i++) piv[i] = i;
-    for (let k = 0; k < N; k++) { luStep(a, piv, N, k); if ((k & 7) === 7) yield 'lu'; }
-    return { a: a, piv: piv, N: N };
+  function luDecompose(A, N) { // build 94's luDecomposeGen, each pivot's work in a plain function (luStep)
+    const a = Float64Array.from(A), piv = new Int32Array(N); for (let i = 0; i < N; i++) piv[i] = i;
+    for (let k = 0; k < N; k++) luStep(a, piv, N, k); return { a: a, piv: piv, N: N };
   }
   function luStep(a, piv, N, k) { // pivot k: the largest entry of its column below it to its row, then the rows below it less their multiples of it
     let p = k, mx = Math.abs(a[k * N + k]);
@@ -236,7 +233,8 @@ FBF.lattice = (function () {
     for (let i = 0; i < N; i++) { const u = uAt(P[i].C), n = nrm[i]; if (fv) { u[0] -= fv[3 * i]; u[1] -= fv[3 * i + 1]; u[2] -= fv[3 * i + 2]; } b[i] = -(u[0] * n[0] + u[1] * n[1] + u[2] * n[2]); if (xc) b[i] -= xc[i]; }
     const dk = model.dk; if (dk) for (let t = 0; t < dk.length; t++) b[dk[t]] = 0; // a panel with no paper left holds no flow (build 92)
     const pend = model.pend; if (pend) for (let t = 0; t < pend.length; t++) b[pend[t]] = 0; // the live structure takes one panel a step out of the solve (build 136): one that waits holds no flow either
-    const lc = model.lc; if (lc) { const on = lc.on, n = on.length; for (let t = 0; t < n; t++) lc.b[t] = b[on[t]]; luSolve(lc.lu, lc.b, lc.x); G.fill(0); for (let t = 0; t < n; t++) G[on[t]] = lc.x[t]; } // build 224: the block of the panels that stand
+    const lc = model.lc; if (lc && lc.S) { const on = lc.on, n = on.length, S = lc.S; G.fill(0); for (let t = 0; t < n; t++) { const o = on[t] * N; let v = 0; for (let q = 0; q < n; q++) v += S[o + on[q]] * b[on[q]]; G[on[t]] = v; } } // build 240: the solved form on the panels that are in (test/cpu_air.js)
+    else if (lc) { const on = lc.on, n = on.length; for (let t = 0; t < n; t++) lc.b[t] = b[on[t]]; luSolve(lc.lu, lc.b, lc.x); G.fill(0); for (let t = 0; t < n; t++) G[on[t]] = lc.x[t]; } // build 224: the block of the panels that stand
     else { luSolve(model.lu, b, G); if (dk) deadSolve(model, G); } // and leaves the solve exactly
     if (pend) for (let t = 0; t < pend.length; t++) G[pend[t]] = 0; // and has no circulation, though the others' solve still counts it until it leaves
     let Fx = 0, Fy = 0, Fz = 0, Mx = 0, My = 0, Mz = 0, stalled = 0, attached = 1;
@@ -345,5 +343,5 @@ FBF.lattice = (function () {
     const coverSq = cover.map((c) => { const s = sqOf.get(c.k); return s === undefined ? -1 : s; });
     return { model: m, surfs: surfs, cells: cells, N: N, host: host, sq: sq, w: w, side: side, coverSq: coverSq };
   }
-  return { horseshoe: horseshoe, CORE2: CORE2, make: make, model: model, mesh: mesh, cellsOf: cellsOf, mergeCells: mergeCells, sticksOf: sticksOf, aero: aero, luDecompose: luDecompose, luJob: luJob, luSolve: luSolve, deadPanels: deadPanels, weights: weights, DEBUG: DEBUG };
+  return { horseshoe: horseshoe, CORE2: CORE2, make: make, model: model, mesh: mesh, cellsOf: cellsOf, mergeCells: mergeCells, sticksOf: sticksOf, aero: aero, luDecompose: luDecompose, luSolve: luSolve, deadPanels: deadPanels, weights: weights, DEBUG: DEBUG };
 })();

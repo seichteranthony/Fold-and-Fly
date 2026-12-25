@@ -94,17 +94,17 @@ struct Disp {
 @group(0) @binding(34) var<storage, read> sqr: array<vec4<u32>>;       // each paper square (SQ vec4s): its corners, its edges' sticks (edge e from corner e to corner e + 1), then each edge's paper (after the squares: flapWord, gearOf, flapRow) direction at rest and the side of its stick's face that the paper covers (f32 bits: xyz, and w = 1 or -1) After the squares, the flaps (flapEnds): a word for each stick, 4 a vec4 (0, or a spar's root end at bit 0 and its row plus 1 from bit 1), then a row for each spar: the crease's axis (f32 bits) and its group
 @group(0) @binding(35) var<storage, read> rst: array<vec4<f32>>;        // each joint's rest place (w: 1 / mass), for the way home
 @group(0) @binding(36) var<storage, read> ast: array<vec4<f32>>;        // the air's tables (proc/air.js): each panel (AP vec4s), each joint's list, the lists' entries, the covering squares
-@group(0) @binding(37) var<storage, read> amx: array<vec4<f32>>;        // for each pair of panels (row k, column j): the wash of j's horseshoe at k's bound vortex (xyz), and the lattice's solved form (w)
+@group(0) @binding(37) var<storage, read> amx: array<vec4<f32>>;        // for each pair of panels (row k, column j): the wash of j's horseshoe at k's bound vortex (xyz), and the lattice's matrix (w): the flow of j's horseshoe through k at its collocation point
 @group(0) @binding(38) var<storage, read_write> adn: array<vec4<f32>>;  // the air in this slot: the body frame and the rigid motion (AH vec4s), then each panel (AD vec4s)
-@group(0) @binding(39) var<storage, read_write> amw: array<vec4<f32>>;  // amx's buffer, for the kernels that change the solved form (build 136: airY, airH)
-@group(0) @binding(40) var<storage, read_write> ael: array<u32>;        // each panel's place in the order in which the panels left the solved form (1 the first), and 0 while it is in it (build 136). A word of its own table
-@group(0) @binding(41) var<storage, read> amp: array<f32>;              // the design's solved form (row k, column j), for the way home
+@group(0) @binding(39) var<storage, read_write> asw: array<f32>;        // asv's buffer, for the kernels that change the solved form (airY, airH)
+@group(0) @binding(40) var<storage, read> asv: array<f32>;              // the solved form (row k, column j): for each body's panels the inverse of the lattice's matrix on them, and 0 for every other pair (build 240). A part of the state
+@group(0) @binding(41) var<storage, read> amp: array<f32>;              // home's solved form, for the way home
 @group(0) @binding(42) var<storage, read_write> pcs: array<u32>;        // the pieces (build 137; see pieA): each joint's piece, the search's two sets of labels, a header, a word a workgroup, a word a joint
-@group(0) @binding(43) var<storage, read> agr: array<u32>;              // build 145: the lattice that acts (proc/air.js's blocks): each panel's group (its body's least joint, or NONE), the act's plane, the count of the other groups, their labels; build 205: then each panel's stall onset (f32 bits)
-@group(0) @binding(44) var<storage, read_write> agw: array<u32>;        // agr's buffer, for home (airH)
+@group(0) @binding(43) var<storage, read> agr: array<u32>;              // each panel's place in the solved form (build 145; build 240: the GPU keeps it): 0 in the plane's own block, 1 and a body's least joint in the block of a body that broke off, NONE while it is out of it. A part of the state
+@group(0) @binding(44) var<storage, read_write> agw: array<u32>;        // agr's buffer, for airY and home (airH)
 @group(0) @binding(45) var<storage, read_write> agv: array<f32>;      // build 146: each panel's circulation in the last step with the air, for the next step's flow between the bodies (a part of the state)
 @group(0) @binding(46) var<storage, read_write> pap: array<vec4<f32>>; // build 148: each paper square's flap (papS), PPV vec4s a square: (the sheet's way from its hinge in the world, the square's kind), (its point's velocity, the cosine of its angle from its glued place), (its way a slot before, the sine of that angle), then a loose square's three rows (build 149, ploose). A part of the state
-@group(0) @binding(47) var<storage, read> hom: array<u32>;              // build 156: home's image (proc/grown.js's image; all zeros: the whole plane). The marks (sticks, then paper squares), each joint's piece (from hmL), each joint's word in the gone table (hmG), the pieces' header (hmH, PCH words), the lattice's order (hmA, a word a panel: ael) and its groups (agr's words)
+@group(0) @binding(47) var<storage, read> hom: array<u32>;              // build 156: home's image (proc/grown.js's image; all zeros: the whole plane). The marks (sticks, then paper squares), each joint's piece (from hmL), each joint's word in the gone table (hmG), the pieces' header (hmH, PCH words), and each panel's place in the solved form (hmA, a word a panel: agr)
 @group(0) @binding(48) var<storage, read> jms: array<f32>;              // build 170: each joint's own weights (a prop and the hamster's wheel, a gear's wheel), then each link's share of its mass at each of its ends (a stick's half, a paper tie's quarter of its square's paper): proc/frame.js's lump and mshare
 @group(0) @binding(49) var<storage, read_write> pcf: array<vec4<f32>>;        // build 187: the end's rigid correction by piece (see pfS): each piece's sums, its move, each term's energy along its line, its G and length
 
@@ -2290,14 +2290,15 @@ fn ploose(s: u32, o: u32, was: u32, dt: f32) {
 // adn: 0-2 the body frame R by columns (world = R body), 3 the balance point from joint 0's place, 4 its velocity, 5 the frame's spin (world), 6 and 7 both in the body frame, 8 the wind
 // in the body frame, 9 the body frame's turn as a quaternion. Then AD vec4s a panel: 0 (its normal in the body frame, its right side b), 1 (its own speed in the body frame, its attached share ws), 2 its normal in the world,
 // 3 (its circulation G, the share of it that washes the others), 4 (its Kutta-Joukowski force, that force along its normal), 5 (that force along its surface's chord), 6 (its force in
-// the world, its damping). A kernel reads the other panels only in the vec4s that a kernel before it wrote.
-// Build 136, lost paper: a panel's vec4 2 holds in w its fill in this slot (the design's fill times the share of its square's paper that is still glued), and its vec4 7 holds the leaving
-// panel's column and row of the solved form (airX, for airY). adn[AQ] holds (the panel that leaves the solved form in this step, or -1; its place in the order; the panels that still wait).
-// Build 145 (Tony's call C at build 144): each body flies on its own lattice. agr holds the lattice that acts: each panel's group (the least joint of its body at the read that made it, or
-// NONE), then the act's plane, the count of the other groups and their labels. A panel lifts while its four joints lie on one body and that body is its group's: the group's own body, or the
-// plane for the group of the act's plane. It flies in its body's own frame: the plane's at adn's start (airB), any other's after the panels, at the body's least joint (AF vec4s each, airM, as
-// adn's 0 to 9). Its vec4 7 holds in w where its frame starts (bits), a word of its own. A panel that does not lift flies as a flat plate in the plane's frame (build 137).
-const AP = 10u; const AH = 11u; const AD = 8u; const AQ = 10u; const AF = 10u;
+// the world, its damping), 7 (the block of the solved form that it belongs to now, -1 for none; 0; 1 while it does not lift; where its body's frame starts, as bits). A kernel reads the other panels only in the vec4s that a kernel before it wrote.
+// Build 136, lost paper: a panel's vec4 2 holds in w its fill in this slot (the design's fill times the share of its square's paper that is still glued).
+// Build 145 (Tony's call C at build 144): each body flies on its own lattice. A panel lifts while its four joints stand on one body and it is in that body's block of the solved form. It flies in its body's own frame: the plane's at adn's start (airB), any
+// other's after the panels, at the body's least joint (AF vec4s each, airM, as adn's 0 to 9). A panel that does not lift flies as a flat plate in the plane's frame (build 137).
+// Build 240 (Tony, 2026-12-22, 18:57: "The problem is those long bits on the cpu. That's meant to be figured on gpu."): the solved form follows the plane on the GPU, by CH panels a step at the most (airQ to airY). First the panels leave it whose paper is gone, or whose square does not stand on
+// their body any more. Then those join it that have paper: the spider's new ones, and the panels of a part that broke off, on that part's own block. Both are exact (the matrix's block inverse), and in f32 the form stays within 4e-6 after 3500 changes, so nothing makes it anew. Up to build 239 a
+// panel left it on the GPU, and the CPU made the form for each new panel and each new body: that acted 72 to 120 steps late, and new wing paper gave no lift for so long. adn[AQ] holds (1 for a leave or 2 for a join in this step, the panels that wait, 1 while a body other than the plane has
+// a panel that lifts, 0), adn[AQ + 1] the panels that change in this step (-1: none), adn[AQ + 2] the block that each of them joins. A panel's vec4s 8 to 11 are the change's own numbers
+const AP = 10u; const AH = 13u; const AD = 12u; const AQ = 10u; const AF = 10u; const CH = 4u; const UPRIGHT = -1e6; // CH: the panels that the solved form takes or lets go in a step. UPRIGHT: proc/air.js's UP
 fn apan(k: u32, i: u32) -> vec4<f32> { return ast[D.a.z + AP * k + i]; }
 fn adyn(k: u32, i: u32) -> u32 { return AH + AD * k + i; }
 fn afr(r: u32) -> u32 { return AH + AD * D.a.x + AF * r; } // the frame of the body whose least joint is r (airM)
@@ -2330,7 +2331,7 @@ fn shoe(P: vec3<f32>, j: u32, si: u32) -> vec3<f32> { // panel j's unit horsesho
   let qa = adn[ax(j, 2u)].xyz; let qb = adn[ax(j, 3u)].xyz;
   return semi(P, qa, adn[ax(j, 4u)].xyz, -1.0, ca, h1.w) + seg(P, qa, qb) + semi(P, qb, adn[ax(j, 5u)].xyz, 1.0, cb, h1.w);
 }
-fn bodies() -> bool { return agr[D.a.x + 1u] > 0u; } // the lattice that acts has more than one body
+fn bodies() -> bool { return adn[AQ].z > 0.5; } // a body other than the plane has a panel that lifts (airQ)
 fn atanA(t: f32) -> f32 { // atan(t) for |t| <= 1 from sums, products, quotients and square roots alone, so every GPU gives the same angle within 1e-7 (the shader language lets a GPU's own atan miss by
   // 4096 units in the last place): two halvings of the angle, atan(t) = 2 atan(t / (1 + sqrt(1 + t^2))), then the series to z^11 at z below 0.2
   let a = t / (1.0 + sqrt(1.0 + t * t)); let z = a / (1.0 + sqrt(1.0 + a * a)); let z2 = z * z;
@@ -2341,7 +2342,9 @@ fn atanP(un: f32, ut: f32) -> f32 { // atan2(un, ut) for ut >= 0 (ut and un both
   if (au <= ut) { return select(0.0, atanA(un / ut), ut > 0.0); }
   return sign(un) * (1.5707964 - atanA(ut / au));
 }
-fn attached(un: f32, ut: f32, k: u32) -> f32 { return 1.0 / (1.0 + exp((abs(atanP(un, ut)) - bitcast<f32>(agr[2u * D.a.x + 2u + k])) / apan(k, 8u).x)); } // a panel's attached share from its angle to its own air (the stall blend). Build 205: its stall onset is its body's own, with the lattice that acts (proc/air.js's onset)
+fn attached(un: f32, ut: f32, k: u32, b: u32) -> f32 { // a panel's attached share from its angle to its own air (the stall blend). Build 205: its stall onset is its body's (airM, in the frame at b), and an upright panel's is its own surface's
+  let own = apan(k, 7u).w; let al = select(adn[b + 4u].w, own, apan(k, 8u).w <= UPRIGHT); return 1.0 / (1.0 + exp((abs(atanP(un, ut)) - al) / apan(k, 8u).x));
+}
 
 fn paperOn(s: u32) -> f32 { // the share of square s's tension field that is still glued, against its share when whole (build 136; glue0's shares of its two ties, added): 1 whole, 1/2 with one edge
   // loose, 1/4 with two edges loose that meet, and 0 with two loose edges that face each other. A strip has three glued edges and a free one: 1 whole, 1/2 with a spar's edge loose, 0 with its root's
@@ -2392,28 +2395,33 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
     adn[o + 6u] = vec4<f32>(Rt * vc - cross(Rt * om, pcn), 0.0); adn[o + 7u] = vec4<f32>(Rt * om, 0.0); adn[o + 8u] = vec4<f32>(Rt * S.wind.xyz, 0.0); // 6: the velocity of the design's own origin. The fit's joints have their rest middle at pcn, which is the origin
     // only while the plane is whole (build 137), and a body point r moves at vc + om x R (r - pcn)
 }
-@compute @workgroup_size(64) fn airM(@builtin(global_invocation_id) gi: vec3<u32>) { // build 145: each body's own frame, for each group of the lattice that acts other than its plane's (agr's list): a thread
-  // a group, at the group's body, whose least joint is the group's label. It adds up airA's terms over its body's joints in one thread, as fitP does (a body's joints lie at or after its least
-  // joint), and makes airB's frame from them. The plane keeps airA's workgroups and airB's frame
-  let i = gi.x; let N = D.a.x; let n = D.s.x;
-  if (i >= agr[N + 1u]) { return; }
-  let r = agr[N + 2u + i];
-  var s0 = vec4<f32>(0.0); var s1 = vec4<f32>(0.0); var s2 = vec4<f32>(0.0); var s3 = vec4<f32>(0.0); var s4 = vec4<f32>(0.0); var s5 = vec4<f32>(0.0); var s6 = vec4<f32>(0.0);
-  for (var j = r; j < n; j++) {
-    if (pcs[j] != r) { continue; }
-    let m = 1.0 / pos[2u * j].w; let d = dif(xP(j), xP(r)); let u = vel[j].xyz - vel[r].xyz; let p = rst[j].xyz; let c = cross(d, u);
-    s0 += vec4<f32>(m, m * d); s1 += vec4<f32>(m * u, m * c.x); s2 += vec4<f32>(m * c.y, m * c.z, m * d.x * d.x, m * d.y * d.y); s3 += vec4<f32>(m * d.z * d.z, m * d.x * d.y, m * d.x * d.z, m * d.y * d.z);
-    s4 += vec4<f32>(m * d.x * p, m * d.y * p.x); s5 += vec4<f32>(m * d.y * p.y, m * d.y * p.z, m * d.z * p.x, m * d.z * p.y); s6 += vec4<f32>(m * d.z * p.z, m * p);
+@compute @workgroup_size(64) fn airM(@builtin(global_invocation_id) gi: vec3<u32>) { // each body that has a panel in the solved form: its stall onset (proc/air.js's onset: from the span and the area of its flat panels as one wing), and for a body other than the plane its own frame (build 145).
+  // A thread a joint, at the body's least joint. It adds up airA's terms over its body's joints in one thread, as fitP does (a body's joints lie at or after its least joint), and makes airB's frame from them. The plane keeps airA's workgroups and airB's frame
+  let r = gi.x; let N = D.a.x; let n = D.s.x;
+  if (r >= n || pcs[r] != r || gone(r)) { return; }
+  let own = onPlane(r); let g = select(r + 1u, 0u, own); var m = 0u; var e0 = 1e9; var e1 = -1e9; var ar = 0.0;
+  for (var k = 0u; k < N; k++) { if (agr[k] != g) { continue; } m++; let x1 = apan(k, 8u).w; if (x1 > UPRIGHT) { e0 = min(e0, apan(k, 7u).w); e1 = max(e1, x1); ar += apan(k, 3u).w; } }
+  if (m == 0u) { return; }
+  let o = select(afr(r), 0u, own);
+  if (!own) {
+    var s0 = vec4<f32>(0.0); var s1 = vec4<f32>(0.0); var s2 = vec4<f32>(0.0); var s3 = vec4<f32>(0.0); var s4 = vec4<f32>(0.0); var s5 = vec4<f32>(0.0); var s6 = vec4<f32>(0.0);
+    for (var j = r; j < n; j++) {
+      if (pcs[j] != r) { continue; }
+      let mj = 1.0 / pos[2u * j].w; let d = dif(xP(j), xP(r)); let u = vel[j].xyz - vel[r].xyz; let p = rst[j].xyz; let c = cross(d, u);
+      s0 += vec4<f32>(mj, mj * d); s1 += vec4<f32>(mj * u, mj * c.x); s2 += vec4<f32>(mj * c.y, mj * c.z, mj * d.x * d.x, mj * d.y * d.y); s3 += vec4<f32>(mj * d.z * d.z, mj * d.x * d.y, mj * d.x * d.z, mj * d.y * d.z);
+      s4 += vec4<f32>(mj * d.x * p, mj * d.y * p.x); s5 += vec4<f32>(mj * d.y * p.y, mj * d.y * p.z, mj * d.z * p.x, mj * d.z * p.y); s6 += vec4<f32>(mj * d.z * p.z, mj * p);
+    }
+    frameSet(o, s0, s1, s2, s3, s4, s5, s6, r);
   }
-  frameSet(afr(r), s0, s1, s2, s3, s4, s5, s6, r);
+  adn[o + 4u].w = STALL_BASE + STALL_LOW * exp(-(e1 - e0) * (e1 - e0) / (max(ar, 1e-9) * STALL_SCALE)); // (a body with no flat panel has none that reads it)
 }
 @compute @workgroup_size(64) fn airP(@builtin(global_invocation_id) gi: vec3<u32>) { // each panel: its square's normal now, and its own speed past the rigid motion, both in the body frame; then its right side
   // (the air through it at its collocation point) and its attached share at its control point
   let k = gi.x; let N = D.a.x;
   if (k >= N) { return; }
   let h = bitcast<vec4<u32>>(apan(k, 0u)); let w = apan(k, 1u); let main = pcs[3u * D.s.x];
-  let p = pcs[h.x]; let g = agr[k]; // build 145: the panel's body now, and its group in the lattice that acts
-  let off = !(pcs[h.y] == p && pcs[h.z] == p && pcs[h.w] == p && g != NONE && select(p == g, p == main, g == agr[N])); // it lifts while its joints lie on one body, its group's (build 137: a part that left the plane, for the design's lattice)
+  let p = pcs[h.x]; let one = pcs[h.y] == p && pcs[h.z] == p && pcs[h.w] == p && !gone(h.x); let g = select(p + 1u, 0u, p == main); // build 145: the panel's body now, while its joints stand on one body of the step, and that body's block of the solved form
+  let off = !one || agr[k] != g; // it lifts while it is in that block
   let b = select(0u, afr(p), !off && p != main); let rt = select(main, p, !off); // its frame: its body's own while it lifts, else the plane's. rt: the frame's least joint
   let R = frR(b); let Rt = transpose(R); let dc = adn[b + 3u].xyz; let vc = adn[b + 4u].xyz; let om = adn[b + 5u].xyz; let x0 = xP(rt);
   let d0 = dif(xP(h.x), x0); let d1 = dif(xP(h.y), x0); let d2 = dif(xP(h.z), x0); let d3 = dif(xP(h.w), x0);
@@ -2422,54 +2430,74 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
   let nb = Rt * nw; var Vb = Rt * V;
   let uC = frU(b, apan(k, 3u).xyz) - Vb; let uP = frU(b, apan(k, 5u).xyz) - Vb; let un = dot(uP, nb); let ut = length(uP - un * nb);
   let fill = apan(k, 6u).w * paperOn(bitcast<u32>(apan(k, 9u).w)); // build 136: the panel's paper that still holds. A panel with none holds no flow (build 94's dead panel, build 92)
-  var ws = attached(un, ut, k);
+  var ws = attached(un, ut, k, b);
   if (off) { // build 137: a part that left flies on its own, each of its squares a flat plate in the air (airF with no attached share). Its own speed here is such that airF's air past its
     // control point is the wind less the square's own velocity there
     Vb = frU(b, apan(k, 5u).xyz) - Rt * (S.wind.xyz - (w.x * vel[h.x].xyz + w.y * vel[h.y].xyz + w.z * vel[h.z].xyz + w.w * vel[h.w].xyz)); ws = 0.0;
   }
   adn[adyn(k, 0u)] = vec4<f32>(nb, select(-dot(uC, nb), 0.0, fill == 0.0 || off)); adn[adyn(k, 1u)] = vec4<f32>(Vb, ws); adn[adyn(k, 2u)] = vec4<f32>(nw, fill);
-  adn[adyn(k, 7u)] = vec4<f32>(0.0, 0.0, select(0.0, 1.0, off), bitcast<f32>(b)); // z: 1 for a panel that does not lift, a word of its own (xy: airX's); w: where its frame starts (build 145)
+  adn[adyn(k, 7u)] = vec4<f32>(select(-1.0, f32(g), one && fill > 0.0), 0.0, select(0.0, 1.0, off), bitcast<f32>(b)); // x: the block that it belongs to now, or -1 (airQ); z: 1 for a panel that does not lift; w: where its frame starts (build 145)
 }
-@compute @workgroup_size(64) fn airQ(@builtin(local_invocation_index) li: u32) { // lost paper leaves the lattice (spec 6, build 136): the lowest panel with no paper left that is still in the solved form
-  // leaves it in this step, one panel a step (airX, airY). One workgroup: each thread looks at every 64th panel. D.b.z 1: a snapshot's way back, where the panel with the place D.b.w in the order leaves
-  let N = D.a.x; let back = D.b.z == 1u;
-  var c = 1e9; var mx = 0.0; var w = 0.0; // the lowest panel that waits, the panels that have left, the panels that wait
-  for (var k = li; k < N; k += 64u) {
-    let q = ael[k];
-    if (back) { if (q == D.b.w) { c = min(c, f32(k)); } }
-    else { mx = max(mx, f32(q)); if (q == 0u && (adn[adyn(k, 2u)].w == 0.0 || adn[adyn(k, 7u)].z != 0.0)) { c = min(c, f32(k)); w += 1.0; } } // no paper left, or a part that left the plane (build 137)
+var<workgroup> wql: array<u32, 64>; var<workgroup> wqj: array<u32, 64>; var<workgroup> wqb: array<u32, 64>;
+@compute @workgroup_size(64) fn airQ(@builtin(local_invocation_index) li: u32) { // build 240: which panels change the solved form in this step: the lowest CH of those that must leave it, or, when none must, the lowest CH of those that wait to join. One workgroup: each thread looks at 32 panels in a row (2048 at the most)
+  let N = D.a.x; var lv = 0u; var jn = 0u; var fl = 0u;
+  for (var b = 0u; b < 32u; b++) {
+    let k = 32u * li + b; if (k >= N) { break; } let h = agr[k]; let want = adn[adyn(k, 7u)].x;
+    if (h == NONE) { if (want >= 0.0) { jn |= 1u << b; } } else if (f32(h) != want) { lv |= 1u << b; } else if (h != 0u) { fl = 1u; }
   }
-  wa[li] = vec4<f32>(c, mx, w, 0.0);
+  wql[li] = lv; wqj[li] = jn; wqb[li] = fl;
   workgroupBarrier();
-  for (var s = 32u; s > 0u; s = s >> 1u) {
-    if (li < s) { let a = wa[li]; let b = wa[li + s]; wa[li] = vec4<f32>(min(a.x, b.x), max(a.y, b.y), a.z + b.z, 0.0); }
-    workgroupBarrier();
+  if (li != 0u) { return; }
+  var cl = 0u; var cj = 0u; fl = 0u; for (var i = 0u; i < 64u; i++) { cl += countOneBits(wql[i]); cj += countOneBits(wqj[i]); fl |= wqb[i]; }
+  let kind = select(select(0.0, 2.0, cj > 0u), 1.0, cl > 0u); var at = vec4<f32>(-1.0); var to = vec4<f32>(-1.0); var c = 0u;
+  for (var i = 0u; i < 64u; i++) { var m = select(wqj[i], wql[i], cl > 0u); while (m != 0u && c < CH) { let k = 32u * i + firstTrailingBit(m); m = m & (m - 1u); at[c] = f32(k); to[c] = adn[adyn(k, 7u)].x; c++; } }
+  adn[AQ] = vec4<f32>(kind, f32(cl + cj), f32(fl), 0.0); adn[AQ + 1u] = at; adn[AQ + 2u] = to;
+}
+@compute @workgroup_size(64) fn airX(@builtin(global_invocation_id) gi: vec3<u32>) { // what the change needs of each panel i in the solved form: for a leave its entries with the panels that leave (S_iD and S_Di), for a join the matrix's with the new ones (A_iJ and A_Ji), on the body that each joins
+  let i = gi.x; let N = D.a.x; let kind = adn[AQ].x;
+  if (i >= N || kind == 0.0) { return; }
+  let at = adn[AQ + 1u]; let to = adn[AQ + 2u]; let h = agr[i]; var a = vec4<f32>(0.0); var b = vec4<f32>(0.0);
+  if (h != NONE) { for (var t = 0u; t < CH; t++) {
+    if (at[t] < 0.0) { continue; } let j = u32(at[t]);
+    if (kind == 1.0) { a[t] = asv[i * N + j]; b[t] = asv[j * N + i]; } else if (f32(h) == to[t]) { a[t] = amx[i * N + j].w; b[t] = amx[j * N + i].w; }
+  } }
+  adn[adyn(i, 8u)] = a; adn[adyn(i, 9u)] = b;
+}
+@compute @workgroup_size(64) fn airU(@builtin(global_invocation_id) gi: vec3<u32>) { // a join: the solved form times the new panels' columns, U = S A_:J, and their rows times the solved form, V = A_J: S
+  let i = gi.x; let N = D.a.x;
+  if (i >= N || adn[AQ].x != 2.0) { return; }
+  var u = vec4<f32>(0.0); var v = vec4<f32>(0.0);
+  if (agr[i] != NONE) { for (var k = 0u; k < N; k++) { u += asv[i * N + k] * adn[adyn(k, 8u)]; v += asv[k * N + i] * adn[adyn(k, 9u)]; } }
+  adn[adyn(i, 10u)] = u; adn[adyn(i, 11u)] = v;
+}
+fn inv4(m: array<vec4<f32>, 4>) -> array<vec4<f32>, 4> { // the inverse of a small matrix by rows, a pivot at a time down its diagonal: each pivot of a lattice stays above 0.7 of its panel's own number (test/unit.js), so none needs a swap
+  var a = m;
+  for (var p = 0u; p < 4u; p++) { let d = 1.0 / a[p][p]; a[p][p] = 1.0; a[p] = a[p] * d; for (var s = 0u; s < 4u; s++) { if (s != p) { let c = a[s][p]; a[s][p] = 0.0; a[s] = a[s] - c * a[p]; } } }
+  return a;
+}
+@compute @workgroup_size(64) fn airY(@builtin(global_invocation_id) gi: vec3<u32>) { // the change itself, exact, a thread a row. With D the panels that leave: S_ij - S_iD (S_DD)^-1 S_Dj, and nothing in their own rows and columns. With J the new ones and K = (A_JJ - A_J: S A_:J)^-1: S_ij + U_i K V_j,
+  // -U_i K in their columns, -K V_j in their rows, K between them. So the next solve gives each body the circulation of a lattice of just its own panels. Two new panels on two bodies have no flow between them here
+  let i = gi.x; let N = D.a.x; let kind = adn[AQ].x;
+  if (i >= N || kind == 0.0) { return; }
+  let lv = kind == 1.0; let at = adn[AQ + 1u]; let to = adn[AQ + 2u]; var m: array<vec4<f32>, 4>; var c = 4u;
+  for (var a = 0u; a < 4u; a++) { m[a] = vec4<f32>(0.0); m[a][a] = 1.0; if (at[a] < 0.0) { continue; } let ja = u32(at[a]); if (ja == i) { c = a; }
+    for (var b = 0u; b < 4u; b++) { if (at[b] < 0.0) { continue; } if (lv) { m[a][b] = adn[adyn(ja, 8u)][b]; } else { m[a][b] = select(0.0, amx[ja * N + u32(at[b])].w, to[a] == to[b]); } } }
+  if (!lv) { for (var k = 0u; k < N; k++) { let b = adn[adyn(k, 9u)]; let u = adn[adyn(k, 10u)]; for (var a = 0u; a < 4u; a++) { m[a] -= b[a] * u; } } }
+  var K = inv4(m); let U = adn[adyn(i, select(10u, 8u, lv))]; var q = vec4<f32>(0.0); for (var a = 0u; a < 4u; a++) { q += U[a] * K[a]; } let row = i * N;
+  if (c == 4u && all(q == vec4<f32>(0.0))) { return; } // another body's row, or a panel's that is out
+  if (lv) {
+    for (var j = 0u; j < N; j++) { asw[row + j] = select(asw[row + j] - dot(q, adn[adyn(j, 9u)]), 0.0, c < 4u || any(at == vec4<f32>(f32(j)))); }
+    if (c < 4u) { agw[i] = NONE; }
+    return;
   }
-  if (li == 0u) { let r = wa[0]; adn[AQ] = vec4<f32>(select(-1.0, r.x, r.x < 1e8), select(r.y + 1.0, f32(D.b.w), back), r.z, 0.0); }
+  for (var j = 0u; j < N; j++) { let v = adn[adyn(j, 11u)]; if (c < 4u) { asw[row + j] = -dot(K[c], v); } else { asw[row + j] += dot(q, v); } }
+  for (var a = 0u; a < 4u; a++) { if (at[a] >= 0.0) { asw[row + u32(at[a])] = select(-q[a], K[min(c, 3u)][a], c < 4u); } }
+  if (c < 4u) { agw[i] = u32(to[c]); }
 }
-@compute @workgroup_size(64) fn airX(@builtin(global_invocation_id) gi: vec3<u32>) { // the leaving panel's column and row of the solved form, kept for airY: each panel's own entry of each
-  let i = gi.x; let N = D.a.x; let pf = adn[AQ].x;
-  if (i >= N || pf < 0.0) { return; }
-  let j = u32(pf);
-  adn[adyn(i, 7u)] = vec4<f32>(amx[i * N + j].w, amx[j * N + i].w, adn[adyn(i, 7u)].z, adn[adyn(i, 7u)].w); // z and w: airP's words, kept
-}
-@compute @workgroup_size(64) fn airY(@builtin(global_invocation_id) gi: vec3<u32>) { // the panel leaves the solved form exactly: with S the inverse of the lattice's matrix on the panels still in it, the
-  // inverse without panel j is S_ik - S_ij S_jk / S_jj on every other pair, and nothing is left in j's own row and column. So the next solve gives the others the circulation of a lattice that never
-  // had the panel, and the panel none (build 94's deadSolve gives the same from the whole set at once). A thread a row
-  let i = gi.x; let N = D.a.x; let pf = adn[AQ].x;
-  if (i >= N || pf < 0.0) { return; }
-  let j = u32(pf); let d = adn[adyn(j, 7u)].x; let c = select(adn[adyn(i, 7u)].x / d, 0.0, d == 0.0); let row = i * N;
-  for (var k = 0u; k < N; k++) { let e = amw[row + k]; amw[row + k] = vec4<f32>(e.xyz, select(e.w - c * adn[adyn(k, 7u)].y, 0.0, i == j || k == j)); }
-  if (i == j) { ael[j] = u32(adn[AQ].y); }
-}
-@compute @workgroup_size(64) fn airH(@builtin(global_invocation_id) gi: vec3<u32>) { // home: the plane is whole again, so the solved form is the design's again, with every panel in it. A thread a row
+@compute @workgroup_size(64) fn airH(@builtin(global_invocation_id) gi: vec3<u32>) { // home: the solved form of home's image (proc/air.js's solved), with each panel's place in it. A thread a row
   let i = gi.x; let N = D.a.x;
   if (i >= N) { return; }
-  let row = i * N;
-  for (var k = 0u; k < N; k++) { let e = amw[row + k]; amw[row + k] = vec4<f32>(e.xyz, amp[row + k]); }
-  let A = hmA(); // build 156: the lattice of home's image: amp holds its solved form, and the image its order and its groups (all zeros for the whole plane, as before)
-  ael[i] = hom[A + i]; agw[i] = hom[A + N + i]; agw[N + 2u + i] = hom[A + 2u * N + 2u + i]; agw[2u * N + 2u + i] = hom[A + 3u * N + 2u + i]; // (build 205: the last, the panels' stall onsets) build 145: one group, the plane's (joint 0's), with every panel, and no other group in the list: the design's table, word for word
-  if (i == 0u) { agw[N] = hom[A + 2u * N]; agw[N + 1u] = hom[A + 2u * N + 1u]; }
+  for (var k = 0u; k < N; k++) { asw[i * N + k] = amp[i * N + k]; } agw[i] = hom[hmA() + i];
 }
 @compute @workgroup_size(64) fn airW(@builtin(global_invocation_id) gi: vec3<u32>) { // build 146: each lifting panel's horseshoe in the world, from the plane's least joint, by its body's frame, while the
   // lattice has more than one body
@@ -2487,7 +2515,7 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
   // workgroup memory (spec 14.4: a long loop goes to many threads). A panel that does not lift keeps its own right side (0)
   let i = wg.x; let N = D.a.x; var v = vec3<f32>(0.0);
   let on = i < N && bodies() && adn[adyn(i, 7u)].z == 0.0;
-  if (on) { let g = agr[i]; let P = adn[ax(i, 0u)].xyz; let si = bitcast<u32>(ahs(i, 2u).x); for (var j = li; j < N; j += 64u) { if (agr[j] != g && adn[adyn(j, 7u)].z == 0.0) { v += agv[j] * shoe(P, j, si); } } }
+  if (on) { let g = agr[i]; let P = adn[ax(i, 0u)].xyz; let si = bitcast<u32>(ahs(i, 2u).x); for (var j = li; j < N; j += 64u) { if (agr[j] != g && agr[j] != NONE && adn[adyn(j, 7u)].z == 0.0) { v += agv[j] * shoe(P, j, si); } } }
   wa[li] = vec4<f32>(v, 0.0);
   workgroupBarrier();
   for (var s = 32u; s > 0u; s = s >> 1u) {
@@ -2502,7 +2530,7 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
   let k = wg.x; let N = D.a.x;
   if (k >= N) { return; }
   var g = 0.0; let row = k * N;
-  for (var j = li; j < N; j += 64u) { g += amx[row + j].w * adn[ax(j, 6u)].w; } // the right sides with the other bodies' flow (build 146: airN)
+  for (var j = li; j < N; j += 64u) { g += asv[row + j] * adn[ax(j, 6u)].w; } // the right sides with the other bodies' flow (build 146: airN)
   wa[li] = vec4<f32>(g, 0.0, 0.0, 0.0);
   workgroupBarrier();
   for (var s = 32u; s > 0u; s = s >> 1u) {
@@ -2518,7 +2546,7 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
   // from this step's washing circulations (airG), in the world. A workgroup a panel, as airN
   let i = wg.x; let N = D.a.x; var w = vec3<f32>(0.0);
   let on = i < N && bodies() && adn[adyn(i, 7u)].z == 0.0;
-  if (on) { let g = agr[i]; let P = adn[ax(i, 1u)].xyz; let si = bitcast<u32>(ahs(i, 2u).x); for (var j = li; j < N; j += 64u) { if (agr[j] != g && adn[adyn(j, 7u)].z == 0.0) { w += adn[adyn(j, 3u)].y * shoe(P, j, si); } } }
+  if (on) { let g = agr[i]; let P = adn[ax(i, 1u)].xyz; let si = bitcast<u32>(ahs(i, 2u).x); for (var j = li; j < N; j += 64u) { if (agr[j] != g && agr[j] != NONE && adn[adyn(j, 7u)].z == 0.0) { w += adn[adyn(j, 3u)].y * shoe(P, j, si); } } }
   wa[li] = vec4<f32>(w, 0.0);
   workgroupBarrier();
   for (var s = 32u; s > 0u; s = s >> 1u) {
@@ -2560,13 +2588,13 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
     if (T > 0.0) { nV += select(-1.0, 1.0, Ns >= 0.0) * T / max(apan(k, 5u).w, 0.15); }
   }
   let b = fbase(k); let uc = frU(b, apan(k, 5u).xyz) - adn[adyn(k, 1u)].xyz; let un = dot(uc, n); let t = uc - un * n; let ut = length(t); let sp = length(uc); // build 145: in the panel's own frame
-  let w = select(attached(un, ut, k), 0.0, adn[adyn(k, 7u)].z != 0.0); let area = apan(k, 3u).w; let fill = adn[adyn(k, 2u)].w; let q = 0.5 * rho * (un * un + ut * ut); // the fill in this slot (build 136). A panel of a part that left has no attached share: a flat plate (build 137)
+  let w = select(attached(un, ut, k, b), 0.0, adn[adyn(k, 7u)].z != 0.0); let area = apan(k, 3u).w; let fill = adn[adyn(k, 2u)].w; let q = 0.5 * rho * (un * un + ut * ut); // the fill in this slot (build 136). A panel of a part that left has no attached share: a flat plate (build 137)
   let pl = (1.0 - w) * cn90 * q * area * (un / max(sqrt(un * un + ut * ut), 1e-20)); // the flat plate's share: cn90 q A sin(a), and sin(a) is un over the speed
   var Fn = n * (w * nV + pl);
   if ((fl.x & 2u) != 0u) { Fn = w * kj.xyz + n * pl; }
   let ff = 1.328 / sqrt(max(ut * apan(k, 4u).w / nu, 100.0)) * rho * ut * area; // laminar friction on both sides (Blasius)
   let s2 = select(0.0, un * un / (sp * sp), sp > 1e-9);
-  let ck = fill * (w * rho * ut * length(apan(k, 6u).xyz) * max(0.0, amx[k * D.a.x + k].w) + (1.0 - w) * 0.5 * cn90 * rho * area * sp * (1.0 + s2)); // the solved form's own diagonal as it stands, with the lost panels out of it (build 136)
+  let ck = fill * (w * rho * ut * length(apan(k, 6u).xyz) * max(0.0, asv[k * D.a.x + k]) + (1.0 - w) * 0.5 * cn90 * rho * area * sp * (1.0 + s2)); // the solved form's own diagonal as it stands, with the lost panels out of it (build 136)
   adn[adyn(k, 6u)] = vec4<f32>(frR(b) * (fill * (Fn + ff * t)), ck);
 }
 var<workgroup> pgone: array<atomic<u32>, 64>; // build 168: a prop's band spar has a stick that is not built (airR)

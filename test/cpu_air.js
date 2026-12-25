@@ -4,8 +4,9 @@
 // normal from its own square's joints and its own speed as the frame bends, then build 94's air (proc/lattice.js) in the body frame. Each panel's force goes to its square's joints,
 // at the point where the air applies it. Each stick's drag goes to its two joints, and each covering square's friction to its four. Each joint also gets its damping block
 // (cpu_step.js's airE): the slope of its panels' normal force with their own normal speed, from the lattice's own solved form.
-// Build 145 (Tony's call C at build 144): each body flies on its own lattice. The lattice that acts (act: proc/air.js's blocks, or the design's) gives each panel a group. A panel lifts while
-// its four joints lie on one body, its group's (frame.wgsl's airP), and each group's panels fly in their body's own frame: build 94's air once a group, with every other panel out of the solve.
+// Build 145 (Tony's call C at build 144): each body flies on its own lattice, and its panels fly in their body's own frame: build 94's air once a body, with every other panel out of the solve.
+// Build 240: each panel has a place in the solved form (agr: 0 in the plane's own block, 1 and a body's least joint in the block of a body that broke off, NONE while it is out). It lifts while its four joints stand on that body. Each call lets the lowest CH panels leave that must, or, when none must, takes the lowest CH that
+// wait to join (frame.wgsl's airQ to airY). The solve here is exact for the panels that are in. The page's lattice does the same by itself, so no job and no act belongs to it any more.
 // Build 146: the flow between the bodies from their true places. Each body's solve takes the other bodies' normal wash at its collocation points from their circulations of the call before
 // (agv, one round a call, as the GPU takes one a step), and each bound vortex's force takes the other bodies' flow from this call's circulations: build 94's horseshoes, placed by each body's frame.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
@@ -17,26 +18,20 @@ FBF.cpuAir = (function () {
     for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) P0[i * 3 + c] = St.pos[i * 4 + c];
     for (let k = 0; k < N; k++) { e.fill(0); e[k] = 1; FBF.lattice.luSolve(m.lu, e, col); self[k] = col[k]; for (let i = 0; i < N; i++) inv[i * N + k] = col[i]; } // the solved form, and its diagonal: a panel's circulation for a unit of its own normal wash
     for (let s = 0; s < St.nQ; s++) whole[s] = FBF.energy.paper(St, none, St.nS + 2 * s) + FBF.energy.paper(St, none, St.nS + 2 * s + 1); // a square's two ties' shares when whole: 2, and 1 for a strip with its free edge
-    // Build 136, lost paper: fill0 each panel's fill by design; out: the panels that have left the solve, in order (one a call, as the GPU takes one a step); selfNow: the solved form's diagonal without them
+    // Build 136, lost paper: fill0 each panel's fill by design; agr and S: each panel's place in the solved form, and the form (build 240); want: the block that each belongs to now, or -1; change: what the last call changed
     return { agv: new Float64Array(N), Gn: new Float64Array(N), Xc: new Float64Array(N), Xm: new Float64Array(3 * N), src: new Array(N).fill(null), Cw: new Float64Array(3 * N), Mw: new Float64Array(3 * N), // build 146
-      agr: new Uint32Array(2 * N + 2), stall0: Float32Array.from(m.panels.map((p) => p.alphaS)), stall: Float32Array.from(m.panels.map((p) => p.alphaS)), pfW: new Float64Array(3 * N), ckN: new Float64Array(N), wsN: new Float64Array(N), St: St, L: L, n: n, N: N, P0: P0, self: self, inv: inv, whole: whole, fill0: Float64Array.from(m.panels.map((p) => p.fill)), out: [], dead: null, selfNow: Float64Array.from(self), fillNow: new Float64Array(N), off: new Uint8Array(N), mp: new Float64Array(n), pc: null, pcn: [0, 0, 0], F: new Float64Array(19), f: new Float64Array(3 * n), c: new Float64Array(6 * n), nw: new Float64Array(3 * N), fio: { N: m.panels.map(() => [0, 0, 1]), V: new Float64Array(3 * N), pf: new Float64Array(3 * N) }, vb: [0, 0, 0], wb: [0, 0, 0], R: new Float64Array(9), cm: [0, 0, 0], vcm: [0, 0, 0], om: [0, 0, 0], air: null };
+      agr: new Uint32Array(N), S: Float64Array.from(inv), cu: new Float64Array(N), cv: new Float64Array(N), want: new Float64Array(N), change: { kind: 0, at: [], to: [], wait: 0, cross: false }, stall0: Float32Array.from(m.panels.map((p) => p.alphaS)), stall: Float32Array.from(m.panels.map((p) => p.alphaS)), pfW: new Float64Array(3 * N), ckN: new Float64Array(N), wsN: new Float64Array(N), St: St, L: L, n: n, N: N, P0: P0, self: self, inv: inv, whole: whole, fill0: Float64Array.from(m.panels.map((p) => p.fill)), fillNow: new Float64Array(N), off: new Uint8Array(N), mp: new Float64Array(n), pc: null, pcn: [0, 0, 0], F: new Float64Array(19), f: new Float64Array(3 * n), c: new Float64Array(6 * n), nw: new Float64Array(3 * N), fio: { N: m.panels.map(() => [0, 0, 1]), V: new Float64Array(3 * N), pf: new Float64Array(3 * N) }, vb: [0, 0, 0], wb: [0, 0, 0], R: new Float64Array(9), cm: [0, 0, 0], vcm: [0, 0, 0], om: [0, 0, 0], air: null };
   }
   function held(A, O, s) { return O.brk ? (FBF.energy.paper(A.St, O.brk, A.St.nS + 2 * s) + FBF.energy.paper(A.St, O.brk, A.St.nS + 2 * s + 1)) / A.whole[s] : 1; } // the share of square s's tension field that is still glued, against its share when whole (frame.wgsl's paperOn)
-  const NONE = 0xFFFFFFFF;
-  function deadOf(A, live) { // build 94's dead set for every panel outside live (proc/lattice.js's deadPanels and deadSolve), with the solved form's columns from A.inv; and the diagonal on live without
-    // them, S_kk - S_kD S_DD^-1 S_Dk, for the damping (into A.selfNow)
-    const N = A.N, inL = new Uint8Array(N), dk = []; for (const k of live) inL[k] = 1; for (let k = 0; k < N; k++) if (!inL[k]) dk.push(k);
-    if (!dk.length) { for (const p of live) A.selfNow[p] = A.self[p]; return null; }
-    const k = dk.length, M = new Float64Array(k * k), cols = dk.map((j) => { const c = new Float64Array(N); for (let i = 0; i < N; i++) c[i] = A.inv[i * N + j]; return c; });
-    for (let a = 0; a < k; a++) for (let c = 0; c < k; c++) M[a * k + c] = cols[c][dk[a]];
-    const dead = { dk: Int32Array.from(dk), dS: cols, dLU: FBF.lattice.luDecompose(M, k), dz: new Float64Array(k), dz2: new Float64Array(k) }, y = new Float64Array(k), z = new Float64Array(k);
-    for (const p of live) { for (let b = 0; b < k; b++) y[b] = A.inv[dk[b] * N + p]; FBF.lattice.luSolve(dead.dLU, y, z); let d = A.self[p]; for (let a = 0; a < k; a++) d -= A.inv[p * N + dk[a]] * z[a]; A.selfNow[p] = d; }
-    return dead;
+  const NONE = 0xFFFFFFFF, CH = 4; // CH: the panels that the solved form takes or lets go in a call at the most (frame.wgsl's CH)
+  function change(A, kind, k, g) { // build 240 (frame.wgsl's airX to airY, a panel at a time and in f64): panel k leaves the solved form (kind 1), or joins it in block g (2). With S the form, a the matrix's column of the new panel and r its row on the block: S gains (S a)(r S) / d, d = its own entry less r S a
+    const N = A.N, S = A.S, M = A.L.model.A, agr = A.agr, P = [], u = A.cu, v = A.cv, own = kind === 1 ? agr[k] : g; for (let i = 0; i < N; i++) if (i !== k && agr[i] === own) P.push(i); const n = P.length;
+    if (kind === 1) { const d = S[k * N + k]; for (const i of P) { const c = S[i * N + k] / d; if (c !== 0) for (const j of P) S[i * N + j] -= c * S[k * N + j]; } for (let i = 0; i < N; i++) { S[i * N + k] = 0; S[k * N + i] = 0; } agr[k] = NONE; return; }
+    for (let a = 0; a < n; a++) { const i = P[a]; let p = 0, q = 0; for (let b = 0; b < n; b++) { const j = P[b]; p += S[i * N + j] * M[j * N + k]; q += M[k * N + j] * S[j * N + i]; } u[a] = p; v[a] = q; }
+    let d = M[k * N + k]; for (let a = 0; a < n; a++) d -= M[k * N + P[a]] * u[a];
+    for (let a = 0; a < n; a++) { const c = u[a] / d, o = P[a] * N; for (let b = 0; b < n; b++) S[o + P[b]] += c * v[b]; S[o + k] = -c; } for (let b = 0; b < n; b++) S[k * N + P[b]] = -v[b] / d; S[k * N + k] = 1 / d; agr[k] = g;
   }
-  function act(A, La) { // build 145: the lattice that acts from now (proc/air.js's blocks, or the design's): its groups, and the panels that it leaves out, in their order
-    A.agr = Uint32Array.from(La.agr); A.stall.set(new Float32Array(A.agr.buffer, 4 * FBF.air.FS(A.N), A.N)); const o = []; for (let k = 0; k < A.N; k++) if (La.ael[k]) o[La.ael[k] - 1] = k; A.out = o;
-  }
-  function reset(A) { A.out.length = 0; A.selfNow.set(A.self); A.agr.fill(0); A.stall.set(A.stall0); } // home: every panel in the solve again, in the design's one group (the circulations stay, as the GPU's agv)
+  function home(A, La) { if (La) { A.agr.set(La.agr); FBF.air.solve(A.L, A.agr, A.S); } else { A.agr.fill(0); A.S.set(A.inv); } A.stall.set(A.stall0); A.change = { kind: 0, at: [], to: [], wait: 0, cross: false }; } // home: each panel's place in home's image (proc/air.js's solved), or every panel in the design's one block (the circulations stay, as the GPU's agv)
   function frameOf(A, O, body, wind) { // body's frame (the plane's up to build 144): the turn that carries the design closest to its joints, about its balance point, and its rigid motion
     const n = A.n, x = O.x, v = O.v, ms = O.m, lab = O.pc.lab, mp = A.mp, F = A.F, R = new Float64Array(9);
     for (let i = 0; i < n; i++) mp[i] = lab[i] === body ? ms[i] : 0;
@@ -74,14 +69,16 @@ FBF.cpuAir = (function () {
   function forces(A, O, wind, pull, dif, lift, web, reel, holds) { // wind: the air's velocity in the world. pull (build 156): each prop's pull (N), or none; build 215: or a list, that pull and then for each entry of the props' table what its engine pulls past it (the step's words 19 and 72 to 79). dif (build 167): the trim's differential of the props' pull (the step's word 40), or none. lift (build 213): the float's 12 words of the step's input (words 44 to 55), or none. web (build 214): the crane's string, 16 words (56 to 71), or none. reel (build 218): the spider's webs, 4 words (80 to 83), or none. Fills A.f (each joint's force, N) and A.c (each joint's damping block, N s/m)
     const St = A.St, L = A.L, m = L.model, n = A.n, N = A.N, x = O.x, v = O.v, f = A.f, c = A.c, rho = PHYS.air.rho, nu = PHYS.air.nu, fio = A.fio, agr = A.agr;
     const pc = O.pc; A.pc = pc; // the pieces as the step reads them (build 137, and test/cpu_step.js's searchStep from build 138): the plane is the piece with the most mass
-    let wait = null; // lost paper (build 136): each panel's fill in this slot, the lowest panel with none that is still in the solve leaves it now, and the others with none wait. A panel that does not
-    // lift (build 137: a part that left the plane; build 145: a panel whose joints do not lie on its group's body) leaves the solve the same way, and keeps its paper for its own air
-    for (let k = 0; k < N; k++) {
-      A.fillNow[k] = A.fill0[k] * held(A, O, L.sq[k]);
-      const p = pc.lab[L.host[k * 4]], g = agr[k]; let one = true; for (let e = 1; e < 4; e++) if (pc.lab[L.host[k * 4 + e]] !== p) one = false;
-      A.off[k] = one && g !== NONE && (g === agr[N] ? p === pc.main : p === g) ? 0 : 1;
-      if ((A.fillNow[k] === 0 || A.off[k]) && A.out.indexOf(k) < 0) { if (!wait) { wait = []; A.out.push(k); } else wait.push(k); }
+    for (let k = 0; k < N; k++) { // each panel's fill in this slot (build 136), and the block of the solved form that it belongs to now: that of the body on which its four joints stand, while it has paper. It lifts while it is in that block (builds 137 and 145). Any other flies as a flat plate
+      A.fillNow[k] = A.fill0[k] * held(A, O, L.sq[k]); const j0 = L.host[k * 4], p = pc.lab[j0], g = p === pc.main ? 0 : p + 1; let one = !(O.gone && O.gone[j0]); for (let e = 1; e < 4; e++) if (pc.lab[L.host[k * 4 + e]] !== p) one = false;
+      A.off[k] = one && agr[k] === g ? 0 : 1; A.want[k] = one && A.fillNow[k] > 0 ? g : -1;
     }
+    { const by = new Map(); A.stall.set(A.stall0); for (let k = 0; k < N; k++) if (agr[k] !== NONE) { if (!by.has(agr[k])) by.set(agr[k], []); by.get(agr[k]).push(k); } for (const P of by.values()) FBF.air.onsets(L, P, A.stall); } // each body's own stall onset, from the panels that are in at the call's start (airM)
+    let lv = 0, jn = 0, cross = false; const ch = A.change = { kind: 0, at: [], to: [], wait: 0, cross: false }; // build 240: what changes the solved form in this call (airQ), and the panels that are in it with no flow of their own (wait)
+    for (let k = 0; k < N; k++) if (agr[k] === NONE) { if (A.want[k] >= 0) jn++; } else if (agr[k] !== A.want[k]) lv++; else if (agr[k] !== 0) cross = true; ch.wait = lv + jn; ch.cross = cross; ch.kind = lv ? 1 : jn ? 2 : 0;
+    for (let k = 0; k < N && ch.kind && ch.at.length < CH; k++) if (ch.kind === 1 ? agr[k] !== NONE && agr[k] !== A.want[k] : agr[k] === NONE && A.want[k] >= 0) { ch.at.push(k); ch.to.push(A.want[k]); }
+    for (const k of ch.at) change(A, ch.kind, k, A.want[k]);
+    const wait = []; for (let k = 0; k < N; k++) if (agr[k] !== NONE && (A.off[k] || A.fillNow[k] === 0)) wait.push(k);
     const pl = frameOf(A, O, pc.main, wind); // the plane's frame: the summary's, and the one that the GPU's flat plates use
     A.R.set(pl.R); A.cm[0] = pl.cm[0]; A.cm[1] = pl.cm[1]; A.cm[2] = pl.cm[2]; A.vcm[0] = pl.vcm[0]; A.vcm[1] = pl.vcm[1]; A.vcm[2] = pl.vcm[2]; A.om[0] = pl.om[0]; A.om[1] = pl.om[1]; A.om[2] = pl.om[2];
     A.vb = pl.vb; A.wb = pl.wb; A.pcn = pl.pcn; A.M = pl.M; A.air = null;
@@ -90,20 +87,19 @@ FBF.cpuAir = (function () {
       let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const nl = L.side[k] / Math.sqrt(nx * nx + ny * ny + nz * nz); nx *= nl; ny *= nl; nz *= nl;
       A.nw[k * 3] = nx; A.nw[k * 3 + 1] = ny; A.nw[k * 3 + 2] = nz;
     }
-    const groups = []; for (let k = 0; k < N; k++) if (!A.off[k] && groups.indexOf(agr[k]) < 0) groups.push(agr[k]); groups.sort((a, b) => a - b);
-    A.selfNow.fill(0); // each group's call writes its own panels' diagonal (deadOf); a panel out of the solve has none
-    const frames = new Map(); for (const g of groups) { const body = g === agr[N] ? pc.main : g; frames.set(g, body === pc.main ? pl : frameOf(A, O, body, wind)); }
-    const cross = agr[N + 1] > 0; A.Xc.fill(0); A.Xm.fill(0); fio.Xc = cross ? A.Xc : null; fio.Xm = null; // build 146: the lattice has more than one body
+    const groups = []; for (let k = 0; k < N; k++) if (!A.off[k] && agr[k] !== NONE && groups.indexOf(agr[k]) < 0) groups.push(agr[k]); groups.sort((a, b) => a - b);
+    const frames = new Map(); for (const g of groups) { const body = g === 0 ? pc.main : g - 1; frames.set(g, body === pc.main ? pl : frameOf(A, O, body, wind)); }
+    A.Xc.fill(0); A.Xm.fill(0); fio.Xc = cross ? A.Xc : null; fio.Xm = null; A.pfW.fill(0); A.ckN.fill(0); A.wsN.fill(0); // build 146: cross, a body other than the plane has a panel that lifts
     if (cross) { // each lifting panel's horseshoe in the world, by its body's frame, and its collocation point's normal wash from the other bodies' circulations of the call before
       for (let k = 0; k < N; k++) {
-        A.src[k] = null; if (A.off[k]) continue;
+        A.src[k] = null; if (A.off[k] || agr[k] === NONE) continue;
         const p = m.panels[k], fr = frames.get(agr[k]), wpt = (r) => { const q = fr.toW([r[0] - fr.pcn[0], r[1] - fr.pcn[1], r[2] - fr.pcn[2]]); return [fr.cm[0] + q[0], fr.cm[1] + q[1], fr.cm[2] + q[2]]; };
         const cw = wpt(p.C), mw = wpt(p.M); for (let c3 = 0; c3 < 3; c3++) { A.Cw[k * 3 + c3] = cw[c3]; A.Mw[k * 3 + c3] = mw[c3]; }
         A.src[k] = { Qa: wpt(p.Qa), Qb: wpt(p.Qb), wake: null, wakeA: fr.toW(p.wakeA || p.wake), wakeB: fr.toW(p.wakeB || p.wake), chord: p.chord, shareA: p.shareA, shareB: p.shareB, legCore2: p.legCore2, surf: p.surf };
       }
       const t = [0, 0, 0];
       for (let i = 0; i < N; i++) {
-        if (A.off[i]) continue;
+        if (A.off[i] || agr[i] === NONE) continue;
         let vx = 0, vy = 0, vz = 0; const P = [A.Cw[i * 3], A.Cw[i * 3 + 1], A.Cw[i * 3 + 2]], si = m.panels[i].surf;
         for (let j = 0; j < N; j++) { const q = A.src[j]; if (!q || agr[j] === agr[i] || A.agv[j] === 0) continue; FBF.lattice.horseshoe(P, q, t, q.surf !== si ? q.legCore2 : 0, si); vx += A.agv[j] * t[0]; vy += A.agv[j] * t[1]; vz += A.agv[j] * t[2]; }
         A.Xc[i] = vx * A.nw[i * 3] + vy * A.nw[i * 3 + 1] + vz * A.nw[i * 3 + 2];
@@ -111,7 +107,7 @@ FBF.cpuAir = (function () {
     }
     const groupAir = (g) => { // the group's own lattice in its body's own frame, the other panels out of the solve
       const fr = frames.get(g), cm = fr.cm, vx = fr.vcm[0], vy = fr.vcm[1], vz = fr.vcm[2], om = fr.om, live = [];
-      for (let k = 0; k < N; k++) if (agr[k] === g && A.out.indexOf(k) < 0) live.push(k);
+      for (let k = 0; k < N; k++) if (agr[k] === g) live.push(k);
       for (let k = 0; k < N; k++) { // each panel's normal and its own speed past this frame's rigid motion, in this frame
         const nb = fr.toB(A.nw[k * 3], A.nw[k * 3 + 1], A.nw[k * 3 + 2]), Nk = fio.N[k]; Nk[0] = nb[0]; Nk[1] = nb[1]; Nk[2] = nb[2];
         let fx = 0, fy = 0, fz = 0;
@@ -119,17 +115,16 @@ FBF.cpuAir = (function () {
         const fb = fr.toB(fx, fy, fz); fio.V[k * 3] = fb[0]; fio.V[k * 3 + 1] = fb[1]; fio.V[k * 3 + 2] = fb[2];
       }
       for (let k = 0; k < N; k++) { m.panels[k].fill = agr[k] === g && !A.off[k] ? A.fillNow[k] : 0; m.panels[k].alphaS = A.stall[k]; } // (build 205: each body's own stall onset)
-      const dead = deadOf(A, live), pend = wait ? wait.filter((k) => agr[k] === g) : [];
-      if (dead) { m.dk = dead.dk; m.dS = dead.dS; m.dLU = dead.dLU; m.dz = dead.dz; m.dz2 = dead.dz2; } m.pend = pend.length ? pend : null;
-      const air = FBF.lattice.aero(m, fr.vb, fr.wb, fr.windB, null, null, fio);
-      m.dk = null; m.dS = null; m.dLU = null; m.dz = null; m.dz2 = null; m.pend = null; // the lattice's model as the design made it again: the page's own tables share it
+      const pend = wait.filter((k) => agr[k] === g); m.lc = { on: live, S: A.S }; m.pend = pend.length ? pend : null;
+      fio.pf.fill(0); const air = FBF.lattice.aero(m, fr.vb, fr.wb, fr.windB, null, null, fio); // (a panel with no paper takes no force there, so what a call before left in its place must go)
+      m.lc = null; m.pend = null; // the lattice's model as the design made it again: the page's own tables share it
       return air;
     };
     if (cross) { // the circulations first (one call a body), then each bound vortex's flow from the other bodies' washing circulations of this call (the GPU's airV)
       for (const g of groups) { groupAir(g); for (let k = 0; k < N; k++) if (agr[k] === g && !A.off[k]) { A.Gn[k] = m.G[k]; A.wsN[k] = m.ws[k]; } }
       const t = [0, 0, 0];
       for (let i = 0; i < N; i++) {
-        if (A.off[i]) continue;
+        if (A.off[i] || agr[i] === NONE) continue;
         let wx = 0, wy = 0, wz = 0; const P = [A.Mw[i * 3], A.Mw[i * 3 + 1], A.Mw[i * 3 + 2]], si = m.panels[i].surf;
         for (let j = 0; j < N; j++) { const q = A.src[j]; if (!q || agr[j] === agr[i]) continue; const gw = A.Gn[j] * A.wsN[j] * A.fillNow[j]; if (gw === 0) continue; FBF.lattice.horseshoe(P, q, t, q.surf !== si ? q.legCore2 : 0, si); wx += gw * t[0]; wy += gw * t[1]; wz += gw * t[2]; }
         const wb = frames.get(agr[i]).toB(wx, wy, wz); A.Xm[i * 3] = wb[0]; A.Xm[i * 3 + 1] = wb[1]; A.Xm[i * 3 + 2] = wb[2];
@@ -146,7 +141,7 @@ FBF.cpuAir = (function () {
         const p = m.panels[k], ws = m.ws[k], Fw = fr.toW([fio.pf[k * 3], fio.pf[k * 3 + 1], fio.pf[k * 3 + 2]]), wb = fr.wb, vb = fr.vb, windB = fr.windB;
         const ub = [windB[0] - (vb[0] + wb[1] * p.Pc[2] - wb[2] * p.Pc[1]) - fio.V[k * 3], windB[1] - (vb[1] + wb[2] * p.Pc[0] - wb[0] * p.Pc[2]) - fio.V[k * 3 + 1], windB[2] - (vb[2] + wb[0] * p.Pc[1] - wb[1] * p.Pc[0]) - fio.V[k * 3 + 2]], Nk = fio.N[k];
         const un = ub[0] * Nk[0] + ub[1] * Nk[1] + ub[2] * Nk[2], sp = Math.hypot(ub[0], ub[1], ub[2]), ut = Math.sqrt(Math.max(0, sp * sp - un * un));
-        A.ckN[k] = A.fillNow[k] * (ws * rho * ut * V3.len(p.l) * Math.max(0, A.selfNow[k]) + (1 - ws) * 0.5 * PHYS.plate.cn90 * rho * p.area * sp * (1 + (sp > 1e-9 ? un * un / (sp * sp) : 0)));
+        A.ckN[k] = A.fillNow[k] * (ws * rho * ut * V3.len(p.l) * Math.max(0, A.S[k * N + k]) + (1 - ws) * 0.5 * PHYS.plate.cn90 * rho * p.area * sp * (1 + (sp > 1e-9 ? un * un / (sp * sp) : 0)));
         A.pfW[k * 3] = Fw[0]; A.pfW[k * 3 + 1] = Fw[1]; A.pfW[k * 3 + 2] = Fw[2]; A.wsN[k] = ws;
       }
     }
@@ -218,6 +213,5 @@ FBF.cpuAir = (function () {
     else { const i = R[0] >= R[4] && R[0] >= R[8] ? 0 : R[4] >= R[8] ? 1 : 2, j = (i + 1) % 3, k = (i + 2) % 3, s = 2 * Math.sqrt(1 + R[i * 4] - R[j * 4] - R[k * 4]); q = [0, 0, 0, (R[k * 3 + j] - R[j * 3 + k]) / s]; q[i] = 0.25 * s; q[j] = (R[j * 3 + i] + R[i * 3 + j]) / s; q[k] = (R[k * 3 + i] + R[i * 3 + k]) / s; }
     return q;
   }
-  function home(A, La) { reset(A); if (La) act(A, La); } // build 156: home with the growth's image: the lattice of the plane as home makes it (proc/air.js's blocks of the image), or the design's
-  return { make: make, forces: forces, reset: reset, act: act, home: home, held: held, frameOf: frameOf, quatOf: quatOf };
+  return { make: make, forces: forces, home: home, held: held, CH: CH, frameOf: frameOf, quatOf: quatOf };
 })();

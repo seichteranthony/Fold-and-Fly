@@ -3,7 +3,7 @@ const path = require('path');
 module.exports = function (root, extra) {
   root = root || path.join(__dirname, '..');
   const list = ['shared/build.js', 'shared/consts.js', 'shared/layout.js', 'shared/phys.js', 'shared/vec.js', 'proc/grow.js', 'proc/frame.js', 'proc/lattice.js', 'proc/air.js', 'proc/valley.js', 'proc/world.js', 'proc/pickups.js', 'proc/energy.js', 'proc/blocks.js',
-    'proc/rng.js', 'proc/clock.js', 'proc/inputs.js', 'proc/ring.js', 'proc/slowmo.js', 'proc/motor.js', 'proc/keeper.js', 'proc/leave.js', 'proc/stands.js', 'proc/lvjob.js', 'proc/webs.js', 'test/cpu_step.js', 'test/cpu_air.js'].concat(extra || []);
+    'proc/rng.js', 'proc/clock.js', 'proc/inputs.js', 'proc/ring.js', 'proc/slowmo.js', 'proc/motor.js', 'proc/keeper.js', 'proc/leave.js', 'proc/stands.js', 'proc/webs.js', 'test/cpu_step.js', 'test/cpu_air.js'].concat(extra || []);
   for (const f of list) { try { require(path.join(root, f)); } catch (e) { console.log('skip ' + f + ': ' + String(e.message).slice(0, 120)); } }
   const F = globalThis.FBF;
   F.lab = { sizes: sizes, stateOf: stateOf, setState: setState }; return F;

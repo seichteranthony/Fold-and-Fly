@@ -3,10 +3,9 @@
 // ast, the static table, in vec4s: each panel (PV of them: its square's four joints, its control point's weights on them, its bound vortex's middle's, then its design vectors
 // and numbers in the body frame), each joint's list (its first entry, its panels, its sticks, its covering squares), the lists' entries (a panel and the joint's corner in it; a
 // stick, its other joint and its drag's factor; a covering square), and each covering square (its four joints, its area and its chord).
-// mx: for each pair of panels (row k, column j), the wash of j's horseshoe at k's bound vortex (xyz) and the solved form, the inverse of the lattice's matrix (w).
-// inv: that solved form alone. On the GPU a panel with no paper left leaves mx's solved form (build 136), and home puts inv back.
-// Build 145 (Tony's call C after build 144): each body flies on its own lattice. blocks(Air, St, rec) makes, from a read's record, each group's own solved form (the inverse of the
-// design's lattice matrix on its panels), a slice at a time, for proc/lvjob.js's lattice job. inv64 keeps the design's solved form in f64 for it.
+// mx: for each pair of panels (row k, column j), the wash of j's horseshoe at k's bound vortex (xyz) and the lattice's own matrix, the flow of j's horseshoe through k at its collocation point (w).
+// inv: the design's solved form, the inverse of that matrix. On the GPU the solved form lies in a table of its own (particle/frame.wgsl's asv), and it follows the paper by itself: a panel whose paper is gone or whose square left its body leaves it, and a panel
+// that gets its paper joins the group of the body that it stands on (build 240; airQ to airY). So each body flies on its own lattice (Tony's call C after build 144), and the CPU makes a solved form at the plant alone, for home's image (solved).
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.air = (function () {
   'use strict';
@@ -20,8 +19,10 @@ FBF.air = (function () {
     for (const k of P) { const p = m.panels[k]; if (Math.abs(m.surfaces[p.surf].n[2]) < 0.7) continue; a += p.area; for (const q of p.corners) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; } }
     return a > 0 ? (pl.stallBase + pl.stallLowAR * Math.exp(-(x1 - x0) * (x1 - x0) / a / pl.stallARScale)) * FBF.D2R : NaN;
   }
-  const FS = (N) => 2 * N + 2; // where the panels' stall onsets start in agr (a panel a word, as f32 bits): after the groups, the act's plane, the count of the other groups and their labels
-  function onsets(L, P, F) { const v = onset(L, P); for (const k of P) if (Math.abs(L.model.surfaces[L.model.panels[k].surf].n[2]) >= 0.7) F[k] = v; } // a body's flat panels take its onset, into F (a number a panel). An upright panel keeps its own surface's, the design's
+  const UP = -1e6; // build 240: the second word of an upright panel (spanOf): no flat panel reaches there
+  const flat = (L, k) => Math.abs(L.model.surfaces[L.model.panels[k].surf].n[2]) >= 0.7;
+  function spanOf(L, k) { const p = L.model.panels[k]; if (!flat(L, k)) return [Math.fround(p.alphaS), UP]; let a = Infinity, b = -Infinity; for (const q of p.corners) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); } return [a, b]; } // a flat panel's ends along the span (m). An upright one has its own surface's stall onset, the design's, in their place
+  function onsets(L, P, F) { const v = onset(L, P); for (const k of P) if (flat(L, k)) F[k] = v; } // a body's flat panels take its onset, into F (a number a panel). An upright panel keeps its own surface's, the design's
   // Build 222 (Tony, 2026-12-24, 09:57, on a lean plane: "likely higher drag"): a stick along a paper edge takes the faired drag (PHYS.build.stick.cdEdge) while a square on it still has paper, and the bare one (cd, four times as much) once none has. Up to build 221 it kept the
   // design's, so a plane that lost its coverings flew with less drag. pack: for each stick up to three of its squares, 10 bits each (1023: none), and bit 30 when its drag follows them. It goes with the stick into the joints' lists (particle/frame.wgsl's airJ)
   const BARE = PHYS.build.stick.cd / PHYS.build.stick.cdEdge, LIVE = 0x40000000;
@@ -38,8 +39,8 @@ FBF.air = (function () {
     const L = FBF.lattice.make(B, St), m = L.model, N = L.N, P = m.panels, n = St.n, rho = PHYS.air.rho;
     const inv = new Float64Array(N * N), e = new Float64Array(N), col = new Float64Array(N), self = new Float64Array(N);
     for (let k = 0; k < N; k++) { e.fill(0); e[k] = 1; FBF.lattice.luSolve(m.lu, e, col); for (let i = 0; i < N; i++) inv[i * N + k] = col[i]; self[k] = col[k]; } // the solved form, a column a solve; self: its diagonal, a panel's circulation for a unit of its own normal wash
-    const mx = new Float32Array(Math.max(4, N * N * 4)), inv32 = new Float32Array(Math.max(4, N * N)); // inv32: the design's solved form alone, for the way home (build 136: lost paper changes mx's)
-    for (let i = 0; i < N * N; i++) { mx[i * 4] = m.Wx[i]; mx[i * 4 + 1] = m.Wy[i]; mx[i * 4 + 2] = m.Wz[i]; mx[i * 4 + 3] = inv[i]; inv32[i] = inv[i]; }
+    const mx = new Float32Array(Math.max(4, N * N * 4)), inv32 = new Float32Array(Math.max(4, N * N)); // inv32: the design's solved form
+    for (let i = 0; i < N * N; i++) { mx[i * 4] = m.Wx[i]; mx[i * 4 + 1] = m.Wy[i]; mx[i * 4 + 2] = m.Wz[i]; mx[i * 4 + 3] = m.A[i]; inv32[i] = inv[i]; }
     const onS = pack(St, m), lists = []; for (let j = 0; j < n; j++) lists.push({ p: [], s: [], c: [] });
     for (let k = 0; k < N; k++) for (let c = 0; c < 4; c++) lists[L.host[k * 4 + c]].p.push([k, c]);
     for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], st = m.sticks[St.from[k]], f = 0.25 * rho * st.cd * st.w * st.L; lists[i].s.push([k, j, f]); lists[j].s.push([k, i, f]); } // a stick's cross-flow drag, half to each end
@@ -55,8 +56,8 @@ FBF.air = (function () {
     for (let k = 0; k < N; k++) {
       const p = P[k], o = k * PV * 4, put = (i, a, b, c, d) => { f[o + i * 4] = a; f[o + i * 4 + 1] = b; f[o + i * 4 + 2] = c; f[o + i * 4 + 3] = d; };
       for (let c = 0; c < 4; c++) { u[o + c] = L.host[k * 4 + c]; f[o + 4 + c] = L.w[k * 12 + 8 + c]; f[o + 8 + c] = L.w[k * 12 + 4 + c]; } // its joints, its control point's weights (Pc), its bound vortex's middle's (M)
-      put(3, p.C[0], p.C[1], p.C[2], p.area); put(4, p.M[0], p.M[1], p.M[2], p.chord); put(5, p.Pc[0], p.Pc[1], p.Pc[2], p.cosL); put(6, p.l[0], p.l[1], p.l[2], p.fill); put(7, p.e1[0], p.e1[1], p.e1[2], 0); // (up to build 204 its stall onset in w: agr has it now)
-      put(8, p.alphaW, self[k], L.side[k], 0);
+      put(3, p.C[0], p.C[1], p.C[2], p.area); put(4, p.M[0], p.M[1], p.M[2], p.chord); put(5, p.Pc[0], p.Pc[1], p.Pc[2], p.cosL); put(6, p.l[0], p.l[1], p.l[2], p.fill); const sp = spanOf(L, k); put(7, p.e1[0], p.e1[1], p.e1[2], sp[0]);
+      put(8, p.alphaW, self[k], L.side[k], sp[1]); // build 240: 7 and 8 w: a flat panel's ends along the span, for its body's stall onset (particle/frame.wgsl's airM), or an upright panel's own onset and UP
       if (p.front && first[p.gs] !== k) throw new Error('the air: a leading panel that is not its strip\'s first');
       if (p.control) throw new Error('the air: a panel with a control (the flaps are real paper now)');
       u[o + 36] = (p.front ? 1 : 0) | (p.roundLE ? 2 : 0); u[o + 37] = first[p.gs]; u[o + 38] = count[p.gs]; u[o + 39] = L.sq[k]; // its square in the live structure (build 136: its paper's share that still holds)
@@ -74,54 +75,22 @@ FBF.air = (function () {
     covers.forEach((c, t) => { const o = (off.C + 2 * t) * 4; for (let i = 0; i < 4; i++) u[o + i] = c.j[i]; f[o + 4] = c.area; f[o + 5] = c.chord; u[o + 6] = c.s; }); // and its square (build 136)
     { const at = []; let o = off.T + pj.length; for (const kl of ks) { at.push(o); for (const k of kl) u[(o++) * 4] = k; } pj.forEach((e, t) => { const q = (off.T + t) * 4; u[q] = e[0]; u[q + 1] = ks.length ? at[e[1]] : 0; u[q + 2] = ks.length ? ks[e[1]].length | (St.propTwin ? pj.findIndex((r) => r[1] === St.propTwin[e[1]]) + 1 : 0) << 16 : 0; f[q + 3] = St.propX ? St.propX[e[1]] : 0; }); } // build 166: each prop's joint, and its band spar (build 209: and in the count's high half the table's entry, plus one, of the prop that goes before it, proc/frame.js's propTwin); build 167: w the prop's place along the span (m), for its share of the pull
     const none = new Uint32Array(St.nS + St.nQ), whole = new Float64Array(St.nQ); for (let q = 0; q < St.nQ; q++) whole[q] = FBF.energy.paper(St, none, St.nS + 2 * q) + FBF.energy.paper(St, none, St.nS + 2 * q + 1); // a square's two ties' shares whole
-    const Air = { onS: onS, L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, inv64: inv, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
-    Air.design = { mx: mx, agr: new Uint32Array(3 * N + 2), ael: new Uint32Array(N), m: 0, groups: 1 }; new Float32Array(Air.design.agr.buffer).set(P.map((p) => p.alphaS), FS(N)); // the design's lattice: one group (the plane's, label 0) with every panel, and no other; and each panel's stall onset
-    return Air;
+    return { onS: onS, L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
   }
   const NONE = 0xFFFFFFFF;
   function held(Air, St, mrk, q) { return (FBF.energy.paper(St, mrk, St.nS + 2 * q) + FBF.energy.paper(St, mrk, St.nS + 2 * q + 1)) / Air.whole[q]; } // the share of square q's paper that still holds (frame.wgsl's paperOn)
-  function* blocks(Air, St, rec) { // build 145: each body's own lattice from a read's record (proc/stands.js's record: the marks, each joint's piece, the plane). A panel is in its piece's group
-    // when its four joints lie on one piece that is still in the step (build 153) and its paper holds; any other panel is left out (NONE). A group's solved form is the inverse of the design's lattice matrix on its panels:
-    // from the design's solved form S less the other panels R (S_PP - S_PR S_RR^-1 S_RP) where R is the smaller set, else from the lattice's matrix on the group (A_PP^-1). Both are exact, and
-    // the set's sizes alone choose the way, so the same record gives the same numbers. Returns mx (the design's wash, and each group's solved form, 0 between two groups), agr (the GPU's
-    // table, particle/frame.wgsl's agr: each panel's group, the act's plane, the count of the other groups and their labels, and from build 205 each panel's stall onset), ael (the panels left out, in their order: places 1 to m, the
-    // others 0), m, and the count of groups
-    const N = Air.N, grp = groupsOf(Air, St, rec), by = new Map();
-    for (let k = 0; k < N; k++) if (grp[k] !== NONE) { if (!by.has(grp[k])) by.set(grp[k], []); by.get(grp[k]).push(k); }
-    const mx = Float32Array.from(Air.mx); noSolve(mx, N);
-    const agr = new Uint32Array(3 * N + 2), F = new Float32Array(agr.buffer, 4 * FS(N), N); F.set(Air.L.model.panels.map((p) => p.alphaS)); // each panel's stall onset: its body's (build 205)
-    yield 'groups';
-    for (const g of Array.from(by.keys()).sort((a, b) => a - b)) {
-      const P = by.get(g), R = others(N, P); onsets(Air.L, P, F);
-      if (R.length < P.length) yield* schur(Air.inv64, N, P, R, mx); else yield* direct(Air.L.model.A, N, P, mx);
-    }
-    const ael = new Uint32Array(N); let m = 0; for (let k = 0; k < N; k++) if (grp[k] === NONE) ael[k] = ++m;
-    const labs = Array.from(by.keys()).filter((g) => g !== rec.main).sort((a, b) => a - b); agr.set(grp); agr[N + 1] = labs.length; agr.set(labs, N + 2); // the groups other than the plane's, whose pieces need their own frames (airM)
-    return { mx: mx, agr: agr, ael: ael, m: m, groups: by.size };
+  function groupsOf(Air, St, rec) { // each panel's group in a record of the plane (its marks, each joint's piece, the plane, the gone joints): 0 the plane's, 1 and a body's least joint for a body that broke off, or NONE for a panel with no paper, or whose four joints do not stand on one body. The GPU's codes (particle/frame.wgsl's agr)
+    const N = Air.N, L = Air.L, lab = rec.lab, gone = rec.gone || null, grp = new Uint32Array(N);
+    for (let k = 0; k < N; k++) { const j0 = L.host[k * 4], p = lab[j0]; let one = !(gone && gone[j0]); for (let e = 1; e < 4; e++) if (lab[L.host[k * 4 + e]] !== p) one = false; grp[k] = one && Air.fill0[k] * held(Air, St, rec.mrk, L.sq[k]) > 0 ? (p === rec.main ? 0 : p + 1) : NONE; }
+    return grp;
   }
-  function groupsOf(Air, St, rec) { // each panel's group (its piece's label) or NONE, then the record's plane. Build 153: a panel of a part that left the step (the record's gone joints) has no group, so
-    // that part has no lattice, no frame of its own and no flow to the other bodies: the air flies the bodies that are still in the step
-    const N = Air.N, L = Air.L, lab = rec.lab, gone = rec.gone || null, grp = new Uint32Array(N + 1);
-    for (let k = 0; k < N; k++) { const j0 = L.host[k * 4], p = lab[j0]; let one = !(gone && gone[j0]); for (let e = 1; e < 4; e++) if (lab[L.host[k * 4 + e]] !== p) one = false; grp[k] = one && Air.fill0[k] * held(Air, St, rec.mrk, L.sq[k]) > 0 ? p : NONE; }
-    grp[N] = rec.main; return grp;
+  function solve(L, agr, S) { // build 240: the solved form for the panels' places agr, into S (f32 or f64): for each block the inverse of the lattice's matrix on its panels, and 0 between two blocks and for a panel that is out. Exact, all at once: the GPU's own changes come to the same (particle/frame.wgsl's airY)
+    const N = L.N, A = L.model.A, by = new Map(); S.fill(0); for (let k = 0; k < N; k++) if (agr[k] !== NONE) { if (!by.has(agr[k])) by.set(agr[k], []); by.get(agr[k]).push(k); }
+    for (const P of by.values()) { const n = P.length, M = new Float64Array(n * n), e = new Float64Array(n), x = new Float64Array(n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) M[i * n + j] = A[P[i] * N + P[j]]; const lu = FBF.lattice.luDecompose(M, n);
+      for (let c = 0; c < n; c++) { e.fill(0); e[c] = 1; FBF.lattice.luSolve(lu, e, x); for (let a = 0; a < n; a++) S[P[a] * N + P[c]] = x[a]; } }
+    return S;
   }
-  function noSolve(mx, N) { for (let i = 0; i < N * N; i++) mx[i * 4 + 3] = 0; } // no solved form between any two panels yet
-  function others(N, P) { const inP = new Uint8Array(N), R = []; for (const k of P) inP[k] = 1; for (let k = 0; k < N; k++) if (!inP[k]) R.push(k); return R; }
-  function sub(M, N, a, b) { const na = a.length, nb = b.length, out = new Float64Array(na * nb); for (let i = 0; i < na; i++) for (let j = 0; j < nb; j++) out[i * nb + j] = M[a[i] * N + b[j]]; return out; } // M's rows a and columns b
-  function* schur(S, N, P, R, mx) { // the group's solved form from the design's, a column a slice: S_PP - S_PR (S_RR^-1 S_RP)
-    const nr = R.length, lu = nr ? yield* FBF.lattice.luJob(sub(S, N, R, R), nr) : null, b = new Float64Array(nr), x = new Float64Array(nr);
-    for (let c = 0; c < P.length; c++) { schurCol(S, N, P, R, lu, b, x, c, mx); yield 'block'; }
-  }
-  function schurCol(S, N, P, R, lu, b, x, c, mx) { // column c of the group: S_Pc less S_PR times the solve of S_RR for S_Rc
-    const nr = R.length, pc = P[c];
-    if (nr) { for (let t = 0; t < nr; t++) b[t] = S[R[t] * N + pc]; FBF.lattice.luSolve(lu, b, x); }
-    for (let a = 0; a < P.length; a++) { const pa = P[a], o = pa * N; let v = S[o + pc]; for (let t = 0; t < nr; t++) v -= S[o + R[t]] * x[t]; mx[(o + pc) * 4 + 3] = v; }
-  }
-  function* direct(A, N, P, mx) { // the group's solved form from the lattice's matrix on its panels, a column a slice: A_PP^-1
-    const np = P.length, lu = yield* FBF.lattice.luJob(sub(A, N, P, P), np), e = new Float64Array(np), x = new Float64Array(np);
-    for (let c = 0; c < np; c++) { directCol(lu, P, N, e, x, c, mx); yield 'block'; }
-  }
-  function directCol(lu, P, N, e, x, c, mx) { e.fill(0); e[c] = 1; FBF.lattice.luSolve(lu, e, x); for (let a = 0; a < P.length; a++) mx[(P[a] * N + P[c]) * 4 + 3] = x[a]; } // column c of A_PP^-1
+  function solved(Air, St, rec) { const agr = groupsOf(Air, St, rec); return { agr: agr, S: solve(Air.L, agr, new Float32Array(Air.N * Air.N)) }; } // the lattice of a record's plane, as the GPU holds it: home's image takes it (proc/main.js), and the tests
   function bodyToWorld(alpha, gamma) { // build 94's, with no slip, bank or heading: the body's y along the path's direction (gamma up from level), turned up by the attack
     const d = [0, Math.cos(gamma), Math.sin(gamma)], x0 = [1, 0, 0], z0 = V3.cross(x0, d), Wm = [x0[0], d[0], z0[0], x0[1], d[1], z0[1], x0[2], d[2], z0[2]], ca = Math.cos(alpha), sa = Math.sin(alpha);
     return V3.mm(Wm, [1, 0, 0, 0, ca, -sa, 0, sa, ca]);
@@ -205,5 +174,5 @@ FBF.air = (function () {
     const w = o || last(A, St), T = trim(A.L, (w ? w.M : St.mass) * PHYS.g, w || undefined), th = T.a + T.gam; // the pose: a turn about x by the attack and the path angle together
     return { v: [0, T.V * Math.cos(T.gam), T.V * Math.sin(T.gam)], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: T };
   }
-  return { make: make, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, blocks: blocks, groupsOf: groupsOf, held: held, FS: FS, PV: PV, PH: PH, NONE: NONE };
+  return { make: make, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, solve: solve, solved: solved, onsets: onsets, groupsOf: groupsOf, spanOf: spanOf, held: held, UP: UP, PV: PV, PH: PH, NONE: NONE };
 })();

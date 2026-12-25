@@ -4,7 +4,7 @@ const B = F.grow.plane('one hull'), St = F.frame.make(B), Air = F.air.make(B, St
 const built = F.grown.whole(St), img = F.grown.image(St, built), allp = F.grown.props(St, null), lv = F.air.level(Air.L, St.mass * PHYS.g, { cg: [0, 0, 0], zs: allp.map((j) => P[j * 4 + 2]) }), pull = lv.pull;
 const run = (g) => { let r; do r = g.next(); while (!r.done); return r.value; };
 const vw = F.air.view(Air, St, built), st = F.air.start(Air, St, F.world.numbers(St).Wd, { model: vw.model, cg: img.c, zs: allp.map((j) => P[j * 4 + 2]), pull: pull, M: img.M });
-const O = F.cpuStep.make(St), A = F.cpuAir.make(St, Air.L); O.home = { img: img }; F.cpuStep.home(O, st); F.cpuAir.home(A, run(F.air.blocks(Air, St, img)));
+const O = F.cpuStep.make(St), A = F.cpuAir.make(St, Air.L); O.home = { img: img }; F.cpuStep.home(O, st); F.cpuAir.home(A, F.air.solved(Air, St, img));
 const x0 = Float64Array.from(O.x);
 const live = (a4) => { O.x.set(x0); F.cpuAir.forces(A, O, [0, 0, 0], 0); const Rm = Float64Array.from(A.R);
   for (let f = 0; f < fl.n; f++) { const g = fl.g[f], an = g < 4 ? a4[g] : 0.5 * (a4[0] + a4[1]), t = fl.tip[f], r = fl.root[f], ax = fl.axis[f], d = [P[t * 4] - P[r * 4], P[t * 4 + 1] - P[r * 4 + 1], P[t * 4 + 2] - P[r * 4 + 2]], c = Math.cos(an), s = Math.sin(an), al = ax[0] * d[0] + ax[1] * d[1] + ax[2] * d[2], cr = [ax[1] * d[2] - ax[2] * d[1], ax[2] * d[0] - ax[0] * d[2], ax[0] * d[1] - ax[1] * d[0]];

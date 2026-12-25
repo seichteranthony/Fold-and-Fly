@@ -3,7 +3,7 @@
 const F = require('./lab_load.js')(undefined, ['proc/grown.js', 'proc/trim.js']), PHYS = F.PHYS, h = 1 / F.TIME.rate, D = F.D2R, E = process.env, num = (k, d) => (E[k] === undefined ? d : +E[k]);
 const B = F.grow.plane('matchstick plane'), St = F.frame.make(B), Air = F.air.make(B, St), n = St.n, nS = St.nS, built = E.FORM ? F.grown.whole(St, +E.FORM) : F.grown.start(St), img = F.grown.image(St, built, +(E.FORM || 0));
 const Tr = F.trim.make(St, Air), lv = F.trim.level(Tr, { on: built, c: img.c, M: img.M, mrk: img.mrk }, F.air.design(Air, St).pull), tr = lv.r, st = F.trim.start(tr, F.world.numbers(St).Wd), run = (g) => { let r; do r = g.next(); while (!r.done); return r.value; };
-const O = F.cpuStep.make(St), A = F.cpuAir.make(St, Air.L); O.home = { img: img }; F.cpuStep.home(O, st); F.cpuAir.home(A, run(F.air.blocks(Air, St, img)));
+const O = F.cpuStep.make(St), A = F.cpuAir.make(St, Air.L); O.home = { img: img }; F.cpuStep.home(O, st); F.cpuAir.home(A, F.air.solved(Air, St, img));
 const flap = [tr.d[0], tr.d[1], tr.d[2], tr.d[3], tr.split || 0], P = St.pos, there = (s) => O.brk[nS + s] === 0, mid = (s, c) => [0, 1, 2, 3].reduce((a, e) => a + P[St.sq[s * 8 + e] * 4 + c], 0) / 4;
 let part = -1, at = 0; // the target: the outermost edge of the wing's paper on the right, or the last of the tail's
 { let best = -1e9; for (let s = 0; s < St.nQ; s++) if (there(s)) for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k === 0xFFFFFFFF) continue; const i = St.lnk[k * 4] * 4, j = St.lnk[k * 4 + 1] * 4, sc = E.PART === 'tail' ? -0.5 * (P[i + 1] + P[j + 1]) - 0.1 * Math.abs(mid(s, 0)) : Math.min(P[i], P[j]) + 0.01 * P[i + 2]; if (Math.abs(P[i + 2] - P[j + 2]) < 0.03 && sc > best) { best = sc; part = nS + s; at = e; } } }

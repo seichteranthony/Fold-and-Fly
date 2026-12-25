@@ -8,8 +8,8 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.engine = (function () {
   'use strict';
   const L = FBF.LAYOUT, SV = FBF.SOLVE, DSLOT = 256, DSIZE = 144; // DSIZE: frame.wgsl's Disp, 9 vec4s
-  const BIND = { pos: 2, vel: 3, old: 4, trn: 5, yb: 6, qy: 7, xc: 8, qc: 9, grd: 10, dz: 11, lnk: 12, lne: 13, inc: 14, swl: 15, blt: 16, blm: 17, part: 28, ctl: 29, sum: 30, lnw: 31, mrk: 33, sqr: 34, rst: 35, ast: 36, amx: 37, adn: 38, amw: 39, ael: 40, amp: 41, pcs: 42, agr: 43, agw: 44, agv: 45, pap: 46, hom: 47, jms: 48, pcf: 49 }; // 32: the world (a uniform); 36 to 38: the air (build 131); 39 to 41: the solved form as lost paper changes it (build 136); 42: the pieces (build 137); 46: the paper's flaps (build 148); 49: the end's rigid correction by piece (build 187)
-  const READ = new Set(['jms', 'hom', 'ast', 'amx', 'amp', 'agr', 'rst', 'sqr', 'lnk', 'lne', 'inc', 'swl', 'blt']); // declared read-only in the shader
+  const BIND = { pos: 2, vel: 3, old: 4, trn: 5, yb: 6, qy: 7, xc: 8, qc: 9, grd: 10, dz: 11, lnk: 12, lne: 13, inc: 14, swl: 15, blt: 16, blm: 17, part: 28, ctl: 29, sum: 30, lnw: 31, mrk: 33, sqr: 34, rst: 35, ast: 36, amx: 37, adn: 38, asw: 39, asv: 40, amp: 41, pcs: 42, agr: 43, agw: 44, agv: 45, pap: 46, hom: 47, jms: 48, pcf: 49 }; // 32: the world (a uniform); 36 to 38: the air (build 131); 39 to 41: the solved form as the paper changes it (builds 136 and 240); 42: the pieces (build 137); 46: the paper's flaps (build 148); 49: the end's rigid correction by piece (build 187)
+  const READ = new Set(['jms', 'hom', 'ast', 'amx', 'asv', 'amp', 'agr', 'rst', 'sqr', 'lnk', 'lne', 'inc', 'swl', 'blt']); // declared read-only in the shader
   const CTL = 18 * 16; // the bytes of ctl (build 208: 18 vec4s; the last two hold the start's sums and point of what broke off)
   const KERNELS = { // each kernel's buffers
     pre: ['vel', 'pos', 'old', 'trn', 'mrk', 'rst', 'hom'], touchJ: ['pos', 'vel', 'yb', 'trn', 'sqr', 'xc'], touchS: ['pos', 'vel', 'lnk', 'yb', 'mrk', 'xc'], tdecide: ['pos', 'vel', 'old', 'lnk', 'yb', 'sum', 'pcs'],
@@ -23,8 +23,8 @@ FBF.engine = (function () {
     press: ['pos', 'vel', 'old', 'lnk', 'yb'], over: ['vel', 'sqr', 'mrk', 'pcs', 'yb', 'sum', 'pos', 'lnk'], // over (build 190): overspeed, one workgroup after press. Build 192: the paper's flags, and their count in the summary's word 35. Build 221: the flag of a square out of its shape (pos, lnk)
     papS: ['pos', 'old', 'trn', 'lnk', 'mrk', 'sqr', 'pcs', 'pap'], // papS (build 148): the paper's flaps, after the slot's end. Its 8 buffers are all that a kernel may bind
     sum1: ['pos', 'vel', 'trn', 'part', 'mrk', 'pcs', 'sum', 'lnk'], sum2: ['part', 'sum', 'yb', 'adn'],
-    airA: ['pos', 'vel', 'rst', 'part', 'pcs'], airB: ['part', 'adn', 'vel', 'pcs'], airM: ['agr', 'pcs', 'pos', 'vel', 'rst', 'adn'], airP: ['pos', 'vel', 'ast', 'adn', 'mrk', 'sqr', 'pcs', 'agr'], airW: ['adn', 'ast', 'pcs', 'pos', 'agr'], airN: ['adn', 'ast', 'agr', 'agv'], airG: ['amx', 'ast', 'adn', 'agv'], airV: ['adn', 'ast', 'agr'], airK: ['amx', 'ast', 'adn', 'agr'], airF: ['ast', 'adn', 'amx', 'agr'], airJ: ['pos', 'vel', 'mrk', 'ast', 'adn', 'yb', 'sqr', 'trn'], airR: ['mrk', 'ast', 'yb', 'trn'], haulW: ['pcs', 'inc', 'lnk', 'mrk', 'adn'], haulF: ['pos', 'pcs', 'rst', 'trn', 'adn'], airL: ['pos', 'pcs', 'adn', 'yb', 'vel'], webT: ['pcs', 'inc', 'mrk', 'trn', 'adn', 'lne', 'lnk'], webJ: ['pos', 'pcs', 'adn', 'yb', 'rst'], // the air (build 131), in a step whose input says it acts; airM (build 145): each other body's own frame; airW, airN and airV (build 146): the flow between the bodies
-    airQ: ['adn', 'ael'], airX: ['amx', 'adn'], airY: ['amw', 'adn', 'ael'], airH: ['amw', 'amp', 'ael', 'agw', 'hom'], // lost paper leaves the lattice (build 136): the panel that leaves the solved form in a step, its column and row, the solved form without it; and the design's solved form again at home
+    airA: ['pos', 'vel', 'rst', 'part', 'pcs'], airB: ['part', 'adn', 'vel', 'pcs'], airM: ['agr', 'pcs', 'pos', 'vel', 'rst', 'adn', 'ast'], airP: ['pos', 'vel', 'ast', 'adn', 'mrk', 'sqr', 'pcs', 'agr'], airW: ['adn', 'ast', 'pcs', 'pos'], airN: ['adn', 'ast', 'agr', 'agv'], airG: ['asv', 'ast', 'adn', 'agv'], airV: ['adn', 'ast', 'agr'], airK: ['amx', 'ast', 'adn', 'agr'], airF: ['ast', 'adn', 'asv'], airJ: ['pos', 'vel', 'mrk', 'ast', 'adn', 'yb', 'sqr', 'trn'], airR: ['mrk', 'ast', 'yb', 'trn'], haulW: ['pcs', 'inc', 'lnk', 'mrk', 'adn'], haulF: ['pos', 'pcs', 'rst', 'trn', 'adn'], airL: ['pos', 'pcs', 'adn', 'yb', 'vel'], webT: ['pcs', 'inc', 'mrk', 'trn', 'adn', 'lne', 'lnk'], webJ: ['pos', 'pcs', 'adn', 'yb', 'rst'], // the air (build 131), in a step whose input says it acts; airM (build 145): each other body's own frame; airW, airN and airV (build 146): the flow between the bodies
+    airQ: ['adn', 'agr'], airX: ['adn', 'agr', 'amx', 'asv'], airU: ['adn', 'agr', 'asv'], airY: ['adn', 'amx', 'asw', 'agw'], airH: ['asw', 'amp', 'agw', 'hom'], // the solved form follows the paper (builds 136 and 240): the panels that change it in a step, what the change needs, a join's two products, the change; and home's solved form
     gripJ: ['lnk', 'mrk', 'sqr', 'yb'], // build 237: the birds' holds, after the air, in a step whose input has one
     webS: ['lnk', 'rst', 'mrk', 'pcs', 'pos', 'sqr'], // build 231: the spider's webs go on a chunk's damaged sticks, in a step whose input says so
     cutS: ['lnk', 'rst', 'mrk', 'pcs'], // the double tap's cut (build 141): in a step whose input says so
@@ -105,7 +105,6 @@ FBF.engine = (function () {
     S.touch = [slot([0]), slot([1]), slot([2])]; S.decide = [slot([0]), slot([1]), slot([2])]; // build 180: 2, a round's search (the floor's reach)
     S.pie = [slot([n, 2 * n, 1]), slot([2 * n, n, 0]), slot([n, 2 * n, 0])]; // the pieces' rounds: from one set of labels to the other (where each starts in pcs), and 1 for a step's first round
     S.air = Air ? slot([Air.N, Air.nC, Air.off.P, Air.off.J], [Air.off.E, Air.off.C], [Air.off.T, Air.nP]) : S.gen; // build 156: u, the props' table in ast and their count (airJ) // the air's kernels: the panels, the covering squares, and where the tables start in ast
-    if (Air) { S.airBack = slot([Air.N, Air.nC, Air.off.P, Air.off.J], [Air.off.E, Air.off.C, 1, 0]); E.back = { off: S.airBack, f: slots[slots.length - 1], u: new Uint32Array(slots[slots.length - 1].buffer) }; } // a snapshot's way back to its solved form (solvedFrom): airQ takes the panel whose place in the order is the slot's b.w
     return { S: S, slots: slots };
   }
   function solveList(E, wide, go) { // build 227: the exact solve of the blocks: its first levels (wide of them) a thread a task, in dispatches of their own, the rest in one workgroup, and the wide levels' answers
@@ -152,8 +151,8 @@ FBF.engine = (function () {
     }
     if (Air) { // the air's chain: after pre and before the contacts' search, in each step whose input says the air acts (recordSteps). A step without it records none of them
       const all = E.list, gp = Math.ceil(Air.N / 64); E.list = E.airList;
-      go('airA', S.air, gj, null, 'air'); go('airB', S.air, 1, null, 'air'); go('airM', S.air, gp, null, 'air'); go('airP', S.air, gp, null, 'air'); // airM (build 145): a thread for each group of the lattice other than its plane's
-      go('airQ', S.air, 1, null, 'air'); go('airX', S.air, gp, null, 'air'); go('airY', S.air, gp, null, 'air'); // lost paper leaves the lattice (build 136): at most one panel a step, before the step's solve
+      go('airA', S.air, gj, null, 'air'); go('airB', S.air, 1, null, 'air'); go('airM', S.air, gj, null, 'air'); go('airP', S.air, gp, null, 'air'); // airM (build 145; build 240: a thread a joint): each body's stall onset and frame
+      go('airQ', S.air, 1, null, 'air'); go('airX', S.air, gp, null, 'air'); go('airU', S.air, gp, null, 'air'); go('airY', S.air, gp, null, 'air'); // the solved form follows the paper (builds 136 and 240): at most 4 panels a step, before the step's solve
       go('airW', S.air, gp, null, 'air'); go('airN', S.air, Air.N, null, 'air'); // build 146: the horseshoes in the world, and each right side with the other bodies' wash
       go('airG', S.air, Air.N, null, 'air'); go('airV', S.air, Air.N, null, 'air'); go('airK', S.air, Air.N, null, 'air'); go('airF', S.air, gp, null, 'air'); go('airJ', S.air, gj, null, 'air'); go('airR', S.air, 1, null, 'air'); // airR (build 168): the props' pull, one workgroup. airN and airV (build 146): a workgroup a panel, and airG and airK too from build 195
       E.list = []; go('haulW', S.air, gj, null, 'air'); go('haulF', S.air, gj, null, 'air'); E.airHaul = E.list; // build 239: how each part that is not the plane's own goes home, before the float, in a step whose input has the float's webs
@@ -161,8 +160,7 @@ FBF.engine = (function () {
       E.list = []; go('webT', S.air, gj, null, 'air'); E.airTurn = E.list[0]; // build 218: the webs' turn of the loose joints, before the step's offs, in a step whose input has webs
       E.list = []; go('webJ', S.air, gj, null, 'air'); E.airWeb = E.list[0]; // build 214: the crane's string, after the float, in a step whose input has one
       E.list = []; go('gripJ', S.air, gj, null, 'air'); E.airGrip = E.list[0]; // build 237: the birds' holds
-      E.list = []; go('airH', S.air, gp, null, 'air'); E.airHome = E.list[0]; // the design's solved form again, in a step that takes the plane home
-      E.list = []; go('airQ', S.airBack, 1, null, 'air'); go('airX', S.airBack, gp, null, 'air'); go('airY', S.airBack, gp, null, 'air'); E.airBack = E.list;
+      E.list = []; go('airH', S.air, gp, null, 'air'); E.airHome = E.list[0]; // home's solved form again, in a step that takes the plane home
       E.list = all;
     }  }
   async function create(gpu, St, W, Air) { // the engine for one frame: buffers, pipelines, bind groups, and the step's dispatches; W: the world's numbers (FBF.world.numbers), or none for the frame alone; Air: the air's tables (FBF.air.make), or none for an engine that never runs the air
@@ -175,13 +173,12 @@ FBF.engine = (function () {
     for (const k of ['vel', 'qy', 'qc']) mk(k, n * 16);
     for (const k of ['pos', 'xc', 'trn', 'grd', 'dz']) mk(k, n * 32); // pos, yb, xc: a place's high and low parts
     mk('yb', (17 * n + 4 + 3 * St.nS) * 16); // the predicted places, then the slot's header, the joints' planes, the sticks' points, each joint's 3 vec4s for the air (frame.wgsl's yair), and from build 138 3 for a part's own fit (yfit) and 2 for the joint's own carry (ycar)
-    if (Air) { put('ast', Air.ast); put('amx', Air.mx); mk('adn', (11 + 8 * Air.N + 10 * n + 7 * Air.N) * 16); put('amp', Air.inv); } else { mk('ast', 16); mk('amx', 16); mk('adn', 176); mk('amp', 16); } // the air's tables, and its numbers in a slot (frame.wgsl's AH and AD), then a body's own frame at each joint that is a body's least (AF, build 145); amp: the design's solved form, for the way home (build 136)
-    E.agrBytes = Math.ceil((Air ? 3 * Air.N + 2 : 4) / 4) * 16; mk('agr', E.agrBytes); E.buf.agw = E.buf.agr; // build 145: the lattice's groups (frame.wgsl's agr), all zeros for the design's, and (build 205) each panel's stall onset; agw: its buffer, for home
+    if (Air) { put('ast', Air.ast); put('amx', Air.mx); mk('adn', (13 + 12 * Air.N + 10 * n + 7 * Air.N) * 16); put('amp', Air.inv); put('asv', Air.inv); } else { mk('ast', 16); mk('amx', 16); mk('adn', 208); mk('amp', 16); mk('asv', 16); } E.buf.asw = E.buf.asv; E.asvBytes = Air ? Air.N * Air.N * 4 : 16; // the air's tables, and its numbers in a slot (frame.wgsl's AH and AD), then a body's own frame at each joint that is a body's least (AF, build 145); amp: home's solved form, for the way home (build 136); asv (build 240): the solved form as it stands, a part of the state, and asw its buffer for the kernels that change it
+    E.agrBytes = Math.ceil((Air ? Air.N : 4) / 4) * 16; mk('agr', E.agrBytes); E.buf.agw = E.buf.agr; // build 145: each panel's place in the solved form (frame.wgsl's agr), all zeros for the whole plane; agw: its buffer, for the kernels that change it. A part of the state
     E.agvBytes = Math.max(16, Math.ceil((Air ? Air.N : 1) / 4) * 16); mk('agv', E.agvBytes); // build 146: each panel's circulation in the last step with the air, for the next step's flow between the bodies (a part of the state)
-    E.homWords = E.m + 2 * n + 16 + (Air ? 4 * Air.N + 2 : 0); mk('hom', E.homWords * 4); E.home = null; if (Air) dev.queue.writeBuffer(E.buf.hom, 4 * (E.m + 2 * n + 16 + Air.N), Air.design.agr); // build 156: home's image (frame.wgsl's hom; setHome). All zeros, with the design's stall onsets: the whole plane
+    E.homWords = E.m + 2 * n + 16 + (Air ? Air.N : 0); mk('hom', E.homWords * 4); E.home = null; // build 156: home's image (frame.wgsl's hom; setHome). All zeros: the whole plane
     E.papBytes = Math.max(16, St.nQ * 96); mk('pap', E.papBytes); // build 148: each paper square's flap (frame.wgsl's pap, 6 vec4s a square from build 149), a part of the state. All zeros: no loose corner
     E.pcsBytes = Math.ceil((5 * n + 16 + Math.ceil(n / 64)) / 4) * 16; mk('pcs', E.pcsBytes); // the pieces (frame.wgsl's pieA), a part of the state. All zeros: the whole plane. Build 152: a word a joint more, at the end: 1 for a joint of a part that left the step (frame.wgsl's pcG)
-    E.aelBytes = Math.max(16, Math.ceil((Air ? Air.N : 1) / 4) * 16); mk('ael', E.aelBytes); E.buf.amw = E.buf.amx; // ael: each panel's place in the order in which the panels left the solved form (a part of the state); amw: amx's buffer, for the kernels that change the solved form
     mk('old', 4 * (n * L.old.joint + L.old.last + St.nS * L.old.stick)); mk('mrk', E.mrkWords * 4); put('rst', St.pos); // build 190: mrk holds the marks, then each part's count of builds (frame.wgsl's cntAt), then (build 192) each square's paper flag (poffAt). The step before, then the last slot's time and kind, then each stick's glue flow and its flow a slot before (build 121, shared/layout.js's old), each stick's breaks (spec 5.2) and each paper square's peeled edges, the rest places
     const nF = St.flap ? St.flap.n : 0, At = sqrAt(St), sqr = new Uint32Array(Math.max(4, (At.rows + nF) * 4)), sqf = new Float32Array(sqr.buffer); // a paper square: its corners, its edges' sticks, each edge's paper direction at rest and its face's side (6 vec4s).
     // Then the flaps (build 134): a word for each stick (frame.js's flapWord, 4 a vec4); the joints' gear words (build 176: proc/frame.js's gearKind, 2 bits a joint); and a vec4 for each spar: its crease's axis, and its surface with its rib (build 205)
@@ -207,7 +204,7 @@ FBF.engine = (function () {
     // they belong to the device (gpu.kit), and each further engine on the device takes them as they are: the accept test's own engine, and the engine of another plane (proc/main.js's plant)
     const SB = L.step * 4, names = Object.keys(KERNELS); // SB: a step's inputs in bytes
     if (!gpu.kit || gpu.kit.dev !== dev) {
-      const mod = dev.createShaderModule({ code: webConsts() + FBF.wgsl.frame }), lay = {}, p = {};
+      const mod = dev.createShaderModule({ code: airConsts() + webConsts() + FBF.wgsl.frame }), lay = {}, p = {};
       const ub = (b, size) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: size } });
       for (const k of names) lay[k] = dev.createBindGroupLayout({ entries: [ub(0, SB), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } }))) });
       const stage = (k) => FREE[k] ? { module: mod, entryPoint: FREE[k], constants: { TOUCH: 0 } } : { module: mod, entryPoint: k };
@@ -239,7 +236,7 @@ FBF.engine = (function () {
     q.writeBuffer(E.buf.pos, 0, pos); q.writeBuffer(E.buf.vel, 0, St.vel); q.writeBuffer(E.buf.old, 0, old); q.writeBuffer(E.buf.trn, 0, trn);
     const last = new Float32Array(L.old.last + E.nS * L.old.stick); last[0] = 1 / FBF.TIME.rate; last[2] = 1; q.writeBuffer(E.buf.old, 4 * n * L.old.joint, last); const mk0 = new Uint32Array(E.mrkWords); if (H) mk0.set(H.mrk); q.writeBuffer(E.buf.mrk, 0, mk0); // build 190: and no build counted yet. The last slot: a step of h, and the glue's flow is the bends now (at rest, so none kept yet); no marks, or the image's
     const La = H && E.Air ? H.La : null;
-    q.writeBuffer(E.buf.ael, 0, La ? La.ael : new Uint32Array(E.aelBytes / 4)); if (E.Air) q.writeBuffer(E.buf.amx, 0, La ? La.mx : E.Air.mx); if (E.Air) q.writeBuffer(E.buf.agr, 0, (La || E.Air.design).agr); q.writeBuffer(E.buf.agv, 0, new Uint32Array(E.agvBytes / 4)); // every panel in the solved form, and the solved form the design's (build 136), with its one group (build 145); or the image's lattice
+    if (E.Air) { q.writeBuffer(E.buf.asv, 0, La ? La.S : E.Air.inv); q.writeBuffer(E.buf.agr, 0, La ? La.agr : new Uint32Array(E.Air.N)); } q.writeBuffer(E.buf.agv, 0, new Uint32Array(E.agvBytes / 4)); // the solved form and each panel's place in it: home's image's, or the design's with every panel
     const pcs = new Uint32Array(E.pcsBytes / 4), pap = new Float32Array(E.papBytes / 4);
     if (H) { pcs.set(H.lab, 0); pcs.set(homeHeader(H), 3 * n); pcs.set(H.gone, 3 * n + 16 + Math.ceil(n / 64) + n); for (let s = 0; s < St.nQ; s++) if (H.mrk[E.nS + s] === 255) pap[s * 24 + 3] = 11; } // the image's pieces and gone joints (frame.wgsl's pcG), and no paper on a square that is not built (papS's kind 11)
     q.writeBuffer(E.buf.pcs, 0, pcs); // one piece (build 137)
@@ -247,13 +244,12 @@ FBF.engine = (function () {
   }
   const f32bits = (v) => new Uint32Array(new Float32Array([v]).buffer)[0];
   function homeHeader(H) { const h = new Uint32Array(16); h[0] = H.main; h[3] = f32bits(H.cnt[0]); h[4] = f32bits(H.cnt[1]); h[5] = f32bits(H.cnt[2]); h[6] = H.count; return h; } // the pieces' header as home makes it (frame.wgsl's pieA): the plane, the marks' counts as the summary gives them (f32 bits), so no search starts at home, and the pieces
-  function setHome(E, H) { // build 156: home's image from now on (frame.wgsl's hom, which pre, pieH and airH read in a step that takes the plane home): H, proc/grown.js's image with La, its lattice (proc/air.js's blocks of
+  function setHome(E, H) { // build 156: home's image from now on (frame.wgsl's hom, which pre, pieH and airH read in a step that takes the plane home): H, proc/grown.js's image with La, its lattice (proc/air.js's solved of
     // it); or none for the whole plane. amp takes the image's solved form. The state does not change: the next home, throw, set or load makes the image
     const n = E.n, m = E.m, N = E.Air ? E.Air.N : 0, u = new Uint32Array(Math.ceil(E.homWords / 4) * 4), q = E.dev.queue;
-    if (H) { u.set(H.mrk, 0); u.set(H.lab, m); u.set(H.gone, m + n); u.set(homeHeader(H), m + 2 * n); if (N) u.set(H.La.ael, m + 2 * n + 16); }
-    if (N) u.set((H ? H.La : E.Air.design).agr, m + 2 * n + 16 + N);
+    if (H) { u.set(H.mrk, 0); u.set(H.lab, m); u.set(H.gone, m + n); u.set(homeHeader(H), m + 2 * n); if (N) u.set(H.La.agr, m + 2 * n + 16); }
     q.writeBuffer(E.buf.hom, 0, u);
-    if (N) { let inv = E.Air.inv; if (H) { inv = new Float32Array(N * N); for (let i = 0; i < N * N; i++) inv[i] = H.La.mx[i * 4 + 3]; } q.writeBuffer(E.buf.amp, 0, inv); }
+    if (N) q.writeBuffer(E.buf.amp, 0, H ? H.La.S : E.Air.inv);
     E.home = H || null;
   }
   function writeInputs(E, first, count) { // send the inputs of steps first .. first + count - 1 from the CPU copy, as one or two writes
@@ -270,7 +266,7 @@ FBF.engine = (function () {
       E.dyn[0] = (s % L.slots) * L.slot;
       const air = E.airList.length > 0 && E.slotF[s % L.slots][1] > 0.5; // the step's input: 1 while the air acts
       put(E, ps, E.list[0]); // pre
-      const home = E.slotF[s % L.slots][11] > 1.5; // the step's input: home, or a throw or a set, which go home first (frame.wgsl's pre). Whole again, so the solved form is the design's again (build 136), and the plane is one piece (build 137)
+      const home = E.slotF[s % L.slots][11] > 1.5; // the step's input: home, or a throw or a set, which go home first (frame.wgsl's pre). So the solved form is home's again (build 136), and the plane is one piece (build 137)
       if (home) { if (E.airHome) put(E, ps, E.airHome); put(E, ps, E.pieHome); }
       const cut = E.slotF[s % L.slots][38] > 0.5; // the step's input: a cut (build 141). Its marks stand before the air and the step's glue read them
       if (cut) put(E, ps, E.cutS);
@@ -315,30 +311,14 @@ FBF.engine = (function () {
       s += run; o += run * sz;
     }
   }
-  const STATE = ['pos', 'vel', 'old', 'trn', 'mrk', 'ael', 'pcs', 'agv', 'pap'], SIZE = (E, k) => (k === 'mrk' ? E.mrkWords * 4 : k === 'ael' ? E.aelBytes : k === 'pcs' ? E.pcsBytes : k === 'agv' ? E.agvBytes : k === 'pap' ? E.papBytes : k === 'old' ? 4 * (E.n * L.old.joint + L.old.last + E.nS * L.old.stick) : E.n * { pos: 32, vel: 16, trn: 32 }[k]); // ael (build 136): the order in which panels left the solved form; pcs (build 137): the pieces, and a search that runs
+  const STATE = ['pos', 'vel', 'old', 'trn', 'mrk', 'agr', 'asv', 'pcs', 'agv', 'pap'], SIZE = (E, k) => (k === 'mrk' ? E.mrkWords * 4 : k === 'agr' ? E.agrBytes : k === 'asv' ? E.asvBytes : k === 'pcs' ? E.pcsBytes : k === 'agv' ? E.agvBytes : k === 'pap' ? E.papBytes : k === 'old' ? 4 * (E.n * L.old.joint + L.old.last + E.nS * L.old.stick) : E.n * { pos: 32, vel: 16, trn: 32 }[k]); // agr and asv (build 240): each panel's place in the lattice's solved form, and the form (up to build 239 the order in which the panels had left it, which made it again); pcs (build 137): the pieces, and a search that runs
   function airAt(St) { return (9 * St.n + 4 + 3 * St.nS) * 16; } // build 230: the byte at which yb holds the joints' air, 3 vec4s a joint (frame.wgsl's yair), for the accept test's reads. Build 227 moved it, and the test's own copy of the number read the wrong place
+  function airConsts() { const P = FBF.PHYS.plate, f = (v) => { const t = String(Math.fround(v)); return /[.e]/.test(t) ? t : t + '.0'; }; return 'const STALL_BASE: f32 = ' + f(P.stallBase * FBF.D2R) + '; const STALL_LOW: f32 = ' + f(P.stallLowAR * FBF.D2R) + '; const STALL_SCALE: f32 = ' + f(P.stallARScale) + ';\n'; } // build 240: PHYS.plate's stall onset, ahead of frame.wgsl's text (airM)
   function webConsts() { const W = FBF.PHYS.spider.web, f = (v) => { const t = String(v); return /[.e]/.test(t) ? t : t + '.0'; }; return 'const WEB_PULL: f32 = ' + f(W.pull) + '; const WEB_SIDE: f32 = ' + f(W.side) + '; const WEB_STIFF: f32 = ' + f(W.stiff) + '; const WEB_NEAR: f32 = ' + f(W.near) + '; const WEB_LEAST: f32 = ' + f(W.least) + '; const WEB_MOST: f32 = ' + f(W.most) + '; const WEB_REACH: f32 = ' + f(W.reach) + '; const WEB_TURN: f32 = ' + f(W.turn) + '; const WEB_SWING: f32 = ' + f(W.swing) + '; const WEB_SKEW: f32 = ' + f(W.skew) + '; const WEB_FOLD: f32 = ' + f(W.fold) + '; const WEB_WEAK: f32 = ' + f(W.weak) + '; const WEB_CALM: f32 = ' + f(W.calm) + '; const WEB_CLOSE: f32 = ' + f(W.close) + '; const WEB_BENT: f32 = ' + f(W.bent) + ';\n'; } // build 231: PHYS.spider.web's numbers, ahead of frame.wgsl's text
   function stateSize(E) { let s = 0; for (const k of STATE) s += SIZE(E, k); return s; }
   function stateAt(E, key) { let s = 0; for (const k of STATE) { if (k === key) return s; s += SIZE(E, k); } return -1; } // where a buffer's part starts in the state a snapshot keeps (bytes) // what a snapshot keeps from the GPU: places (high, low), velocities, the step before and the last slot, the turns and their last steps, the marks
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
-  function restoreState(E, bytes, off, La) { E.rig = true; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } if (E.Air) solvedFrom(E, bytes, off + stateAt(E, 'ael'), La || E.Air.design); } // La: the lattice that acted (build 145), the design's when none is given
-  function solvedFrom(E, bytes, at, La) { // the solved form as a snapshot's flight had it (build 136): the block form of the lattice that acted (build 145: proc/air.js's blocks, or the design's) with its
-    // groups, and then each panel that had left after its act leaves again, in the same order (its places after La.m), so the same numbers come back bit for bit. bytes: an ArrayBuffer (at in bytes) or a byte array
-    const N = E.Air.N, q = E.dev.queue, ab = bytes.buffer || bytes, seq = new Uint32Array(ab.slice((bytes.byteOffset || 0) + at, (bytes.byteOffset || 0) + at + N * 4)); let K = 0;
-    q.writeBuffer(E.buf.amx, 0, La.mx); q.writeBuffer(E.buf.agr, 0, La.agr);
-    for (let k = 0; k < N; k++) K = Math.max(K, seq[k]);
-    for (let t = La.m + 1; t <= K; t++) { // a submit a panel: each takes its own place in the order from the dispatch's numbers
-      E.back.u[19] = t; q.writeBuffer(E.buf.disp, E.back.off, E.back.f);
-      const enc = E.dev.createCommandEncoder(), ps = enc.beginComputePass(PD); E.last = null; E.dyn[0] = 0;
-      for (const d of E.airBack) put(E, ps, d);
-      ps.end(); q.submit([enc.finish()]);
-    }
-  }
-  function setLattice(E, La) { // build 145: the lattice that acts from the next step (proc/lvjob.js's lattice instance; Tony's call C at build 144): each body's own solved form with the design's wash,
-    // the panels' groups and the other groups' list, and the order of the panels that it leaves out. Returns the bytes written
-    const q = E.dev.queue; q.writeBuffer(E.buf.amx, 0, La.mx); q.writeBuffer(E.buf.agr, 0, La.agr); q.writeBuffer(E.buf.ael, 0, La.ael);
-    return La.mx.byteLength + La.agr.byteLength + La.ael.byteLength;
-  }
+  function restoreState(E, bytes, off) { E.rig = true; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); }
-  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, solvedFrom: solvedFrom, stateSize: stateSize, stateAt: stateAt, setLattice: setLattice, destroy: destroy, KERNELS: KERNELS };
+  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
 })();
