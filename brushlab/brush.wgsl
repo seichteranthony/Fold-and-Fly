@@ -32,10 +32,13 @@ fn glueShare2(k: u32, e: u32, c: u32) -> f32 { // particle/frame.wgsl's glueShar
   var x = (k * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
   return 1.0 + SCATTER * (2.0 * (f32(x >> 9u) / 8388608.0) - 1.0);
 }
+fn pgap(a: u32, b: u32) -> vec3<f32> { // from joint a to joint b, with the low parts of their places: far down the valley the high part alone misses by a tenth of a millimeter or more, which reads as a pull that no glue holds
+  let o = (old[3u * b].xyz - old[3u * a].xyz) + (old[3u * b + 1u].xyz - old[3u * a + 1u].xyz); let p = (pos[2u * b].xyz - pos[2u * a].xyz) + (pos[2u * b + 1u].xyz - pos[2u * a + 1u].xyz); return mix(o, p, cam.a.x);
+}
 @compute @workgroup_size(64) fn loadC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a stick
   let k = gi.x; let nS = u32(cam.fm.w); if (k >= nS) { return; }
   let m = mrk[k]; let o = 6u * k; if ((m & 64u) != 0u) { ldw[o] = vec4<f32>(0.0, 0.0, 0.0, -1.0); ldw[o + 4u].w = -1.0; return; } // it is not there
-  let lk = lnk[k]; let p = stickEnds(k); let L = bitcast<f32>(lk.z); let pa = pjoint(lk.x); let pb = pjoint(lk.y); let l = distance(pa, pb); let e = (pb - pa) / max(l, 1e-9); let er = flapEnds(k, lne[3u * k].xyz);
+  let lk = lnk[k]; let p = stickEnds(k); let L = bitcast<f32>(lk.z); let ab = pgap(lk.x, lk.y); let l = length(ab); let e = ab / max(l, 1e-9); let er = flapEnds(k, lne[3u * k].xyz);
   let bi = qrot(trn[2u * lk.x], er[0]) - e; let bj = qrot(trn[2u * lk.y], er[1]) - e; let si = glueShare2(k, 0u, 0u); let sj = glueShare2(k, 1u, 0u);
   let f = lne[3u * k].w * (l - L); let ax = select(-f / bru.g.z, f / (bru.g.y * min(si, sj)), f > 0.0); // its pull against its glue, or its push against the wood
   var la = max(length(bi) / (bru.g.x * si), ax); var lb = max(length(bj) / (bru.g.x * sj), ax); if ((m & 39u) != 0u) { la = 0.0; lb = 0.0; } // a broken stick holds no load
@@ -108,7 +111,7 @@ fn toPx(c: vec4<f32>) -> vec2<f32> { return vec2<f32>(0.5, -0.5) * bru.v.xy * c.
   let S = bru.s.x; let rib = s.c.x == K_RIB; let ea = cam.eye.xyz - s.a.xyz; let eb = cam.eye.xyz - s.b.xyz; let da = length(ea); let db = length(eb); let up = select(1.1 * max(s.a.w, s.b.w) + 0.0015, 0.0, s.c.x == K_STICK); // an ink line and a rib move toward the eye, over its own paper
   var A = cam.vp * vec4<f32>(s.a.xyz + ea * (up / da), 1.0); var B = cam.vp * vec4<f32>(s.b.xyz + eb * (up / db), 1.0); let near = 0.05; if (A.w < near && B.w < near) { return o; }
   var u0 = s.u.x; var u1 = s.u.y; if (A.w < near) { let t = (near - A.w) / (B.w - A.w); A = mix(A, B, t); u0 = mix(u0, u1, t); } else if (B.w < near) { let t = (near - B.w) / (A.w - B.w); B = mix(B, A, t); u1 = mix(u1, u0, t); }
-  let pa = toPx(A); let pb = toPx(B); let d = pb - pa; let L = max(length(d), 1e-3); let x = d / L; let y = vec2<f32>(-x.y, x.x); let least = select(1.1, 0.8, rib) * S; let ha = 0.5 * max(s.a.w * cam.eye.w / da, 2.0 * least); let hb = 0.5 * max(s.b.w * cam.eye.w / db, 2.0 * least);
+  let pa = toPx(A); let pb = toPx(B); let d = pb - pa; let L = max(length(d), 1e-3); let x = d / L; let y = vec2<f32>(-x.y, x.x); let far = clamp(cam.eye.w / (min(da, db) * 380.0 * S), 0.0, 1.0); let least = select(select(1.1, 0.8, rib) * max(far, 0.42), 1.25, s.c.x == K_INK) * S; let ha = 0.5 * max(s.a.w * cam.eye.w / da, 2.0 * least); let hb = 0.5 * max(s.b.w * cam.eye.w / db, 2.0 * least);
   var ma = vec2<f32>(0.0); var mb = vec2<f32>(0.0); // the halves of its corners, in its own frame
   if (s.p.w > 0.5) { let C = cam.vp * vec4<f32>(s.p.xyz, 1.0); if (C.w > near) { let e = pa - toPx(C); let l = length(e); if (l > 0.5) { let h = e / l + x; if (length(h) > 0.4) { ma = normalize(vec2<f32>(dot(h, x), dot(h, y))); } } } }
   if (s.n.w > 0.5) { let C = cam.vp * vec4<f32>(s.n.xyz, 1.0); if (C.w > near) { let e = toPx(C) - pb; let l = length(e); if (l > 0.5) { let h = e / l + x; if (length(h) > 0.4) { mb = normalize(vec2<f32>(dot(h, x), dot(h, y))); } } } }

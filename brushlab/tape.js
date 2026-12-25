@@ -39,5 +39,19 @@ FBF.tape = (function () {
       const E1 = K >= 9; for (let d = 0; d < 3; d++) { P[o + d] = 1e-4 * B[b + 2 + d]; P[o + 8 + d] = 1e-4 * B[f + 2 + d]; if (E1) { P[o + 12 + d] = (B[f + 5 + d] + a * (B[b + 5 + d] - B[f + 5 + d])) / 32767; P[o + 20 + d] = (B[f + 8 + d] + a * (B[b + 8 + d] - B[f + 8 + d])) / 32767; } } P[o + 3] = K; } // its frame blends here, so its spin (vec4 4) stays 0
     dev.queue.writeBuffer(E.buf.pap, 0, P); return a;
   }
-  return { parse: parse, world: world, lay: lay, stage: stage, show: show };
+  const FADE = 0.6, qa = new Float64Array(4);
+  function pose(E, T, t, w, th) { // the plane at the moment t (s) of the take T, turned from the way it flew to the heading th (rad from +y toward +x), its middle at the origin, into E.px and E.pq with the share w
+    const n = T.rows; let i = 0, h = n - 2; while (i < h) { const m = (i + h + 1) >> 1; if (T.t[m] <= t) i = m; else h = m - 1; } const a = Math.max(0, Math.min(1, (t - T.t[i]) / (T.t[i + 1] - T.t[i]))), m = T.idx.length, X = T.x, Q = T.q, o0 = i * m * 3, o1 = o0 + m * 3, q0 = i * m * 4, q1 = q0 + m * 4, vx = T.v[i * 3] + a * (T.v[i * 3 + 3] - T.v[i * 3]), vy = T.v[i * 3 + 1] + a * (T.v[i * 3 + 4] - T.v[i * 3 + 1]);
+    const ph = Math.atan2(vx, vy) - th, c = Math.cos(ph), s = Math.sin(ph), zs = Math.sin(ph / 2), zc = Math.cos(ph / 2), px = E.px, pq = E.pq;
+    for (let k = 0; k < m; k++) { const p = o0 + k * 3, r = o1 + k * 3, x = 1e-4 * (X[p] + a * (X[r] - X[p])), y = 1e-4 * (X[p + 1] + a * (X[r + 1] - X[p + 1])), z = 1e-4 * (X[p + 2] + a * (X[r + 2] - X[p + 2])); px[k * 3] += w * (x * c - y * s); px[k * 3 + 1] += w * (x * s + y * c); px[k * 3 + 2] += w * z;
+      const u = q0 + k * 4, v = q1 + k * 4; for (let d = 0; d < 4; d++) qa[d] = (Q[u + d] + a * (Q[v + d] - Q[u + d])) / 16383; const bx = zc * qa[0] - zs * qa[1], by = zc * qa[1] + zs * qa[0], bz = zc * qa[2] + zs * qa[3], bw = zc * qa[3] - zs * qa[2], g = pq[k * 4] * bx + pq[k * 4 + 1] * by + pq[k * 4 + 2] * bz + pq[k * 4 + 3] * bw < 0 ? -w : w; pq[k * 4] += g * bx; pq[k * 4 + 1] += g * by; pq[k * 4 + 2] += g * bz; pq[k * 4 + 3] += g * bw; }
+    for (let k = 0; k < 5; k++) E.flap[k] += w * (T.flap[i * 5 + k] + a * (T.flap[i * 5 + 5 + k] - T.flap[i * 5 + k]));
+  }
+  function carry(E, T, t, at, th, v) { // the take T over and over (its end blends into its start), with the plane's middle at the point at, on the heading th at v m/s: a flight as long as the valley
+    const J = T.idx, m = J.length, L = T.t[T.rows - 1] - FADE, q = t % L, x = q / FADE; if (E.take !== T) { show(E, T, 0); E.px = new Float32Array(m * 3); E.pq = new Float32Array(m * 4); } E.px.fill(0); E.pq.fill(0); E.flap.fill(0); const w = t >= L && x < 1 ? x * x * (3 - 2 * x) : 1; if (w > 0) pose(E, T, q, w, th); if (w < 1) pose(E, T, q + L, 1 - w, th);
+    for (let k = 0; k < 3; k++) E.mid[k] = at[k]; E.vel[0] = v * Math.sin(th); E.vel[1] = v * Math.cos(th); E.vel[2] = 0;
+    for (let k = 0; k < m; k++) { const j = J[k]; for (let d = 0; d < 3; d++) { const x = at[d] + E.px[k * 3 + d], hi = Math.fround(x); E.pos[j * 8 + d] = E.old[j * 12 + d] = hi; E.pos[j * 8 + 4 + d] = E.old[j * 12 + 4 + d] = x - hi; } const a = E.pq[k * 4], b = E.pq[k * 4 + 1], c = E.pq[k * 4 + 2], e = E.pq[k * 4 + 3], l = 1 / Math.sqrt(a * a + b * b + c * c + e * e); E.trn[j * 8] = a * l; E.trn[j * 8 + 1] = b * l; E.trn[j * 8 + 2] = c * l; E.trn[j * 8 + 3] = e * l; }
+    const Q = E.gpu.dev.queue; Q.writeBuffer(E.buf.pos, 0, E.pos); Q.writeBuffer(E.buf.old, 0, E.old); Q.writeBuffer(E.buf.trn, 0, E.trn); E.row = -1; return 0;
+  }
+  return { carry: carry, parse: parse, world: world, lay: lay, stage: stage, show: show };
 })();

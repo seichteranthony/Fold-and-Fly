@@ -9,7 +9,7 @@
 :root[data-dark] { --ink: #ece6da; --paper: #1a150c; --veil: rgba(26, 21, 12, 0.88); }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font: 14px/1.35 system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-button { font: 600 13px/1 system-ui, sans-serif; color: var(--ink); background: var(--veil); border: 1.5px solid var(--ink); border-radius: 9px; min-height: 44px; padding: 0 8px; touch-action: manipulation; }
+button { font: 600 13px/1.1 system-ui, sans-serif; color: var(--ink); background: var(--veil); border: 1.5px solid var(--ink); border-radius: 9px; min-height: 44px; padding: 0 8px; touch-action: manipulation; }
 button:focus-visible, input:focus-visible { outline: 3px solid #c0562a; outline-offset: 2px; }
 button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 button:disabled { opacity: 0.5; }
@@ -28,7 +28,7 @@ label { display: flex; align-items: center; gap: 10px; background: var(--veil); 
 <div id="say" role="status">Loading</div>
 <div id="foot" hidden>
   <label>Time <input id="time" type="range" min="5" max="100" value="100" aria-label="Time, in percent of real time"><output id="timeOut">100%</output></label>
-  <div class="row"><button id="t0" aria-pressed="true">Flight</button><button id="t1" aria-pressed="false">Crash</button><button id="t2" aria-pressed="false">Start plane</button><button id="hold" aria-pressed="false">Hold</button></div>
+  <div class="row"><button id="t0" aria-pressed="true">High flight</button><button id="t1" aria-pressed="false">Flight</button><button id="t2" aria-pressed="false">Crash</button><button id="t3" aria-pressed="false">Start plane</button><button id="hold" aria-pressed="false">Hold</button></div>
   <div class="row"><button id="brush" aria-pressed="true">Brush</button><button id="dark" aria-pressed="false">Dark mode</button><button id="home">Reset view</button><button id="measure">Measure</button></div>
 </div>
 <div id="sheet" hidden><textarea readonly aria-label="The measured numbers"></textarea><div class="row"><button id="copy">Copy my numbers</button><button id="shut">Close</button></div></div>
