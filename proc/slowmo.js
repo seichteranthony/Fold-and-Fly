@@ -27,7 +27,7 @@ FBF.slowmo = (function () {
     const xs = Float64Array.from(Array.from(new Set(Array.from({ length: St.n }, (_, i) => Math.round(St.pos[i * 4] * 1e6)))).sort((a, b) => a - b), (v) => v * 1e-6);
     const mid = new Float64Array(St.nS * 3); for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4] * 4, j = St.lnk[k * 4 + 1] * 4; for (let c = 0; c < 3; c++) mid[k * 3 + c] = 0.5 * (St.pos[i + c] + St.pos[j + c]); }
     const B = FBF.PHYS.build, g = B.glue, w = B.stick.width, area = 4 * w * w; // the four sides that grip an end, one stick width deep (Tony's call 1B at build 112)
-    const fEnd = g.strength * (area + g.endGrain * w * w), eEnd = g.strength * g.strength * g.t / (2 * g.E) * area; // N: a glued end's strength in pull; J: the energy its glue holds at that strength
+    const s = g.strength * g.whole, fEnd = s * (area + g.endGrain * w * w), eEnd = s * s * g.t / (2 * g.E) * area; // N: a glued end's strength in pull; J: the energy its glue holds at that strength. Build 230: at a whole joint, as the first end to let go has it
     return { St: St, xs: xs, mid: mid, fEnd: fEnd, eStick: 2 * eEnd, on: 0, until: 0, t: 0, breaks: -1, guess: 0, depth: 0, from: 0, crashes: 0, order: new Int32Array(St.nS), dep: new Float64Array(St.nS), last: null }; // from: the first step that counts (a reset's)
   }
   function reset(M, C, s) { M.on = 0; M.until = 0; M.t = 0; M.breaks = -1; M.guess = 0; M.depth = 0; M.last = null; M.from = s || 0; if (C) C.goal = 0; } // home, a throw or a set (from step s): no hit holds the slow motion, and the clock eases back to the top pip

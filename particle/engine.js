@@ -18,7 +18,8 @@ FBF.engine = (function () {
     sweep: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'swl', 'pos'], grad: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'grd', 'pos'],
     blkR: ['blt', 'blm', 'pcs'], blkK: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'pos'], blkA: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm'], blkD: ['xc', 'grd', 'yb', 'lnk', 'inc', 'pos', 'blt', 'blm'], blkP: ['blt', 'blm'], blkV: ['blt', 'blm'], blkU: ['blt', 'blm'], blkB: ['blt', 'blm'], blkT: ['blt', 'blm'], blkZ: ['xc', 'dz', 'blt', 'blm'], // build 227: the coarse correction on fixed blocks. blkK and blkD bind 8 buffers, all that a kernel may
     lineW: ['xc', 'qc', 'dz', 'ctl', 'pcf', 'pcs', 'yb'], rsum: ['xc', 'grd', 'pcs', 'pcf', 'yb'], rsolve: ['pcf', 'ctl', 'xc', 'pos', 'yb', 'lnk', 'pcs'], rdz: ['xc', 'dz', 'pcs', 'pcf', 'yb'], lineP: ['xc', 'qc', 'dz', 'yb', 'lnk', 'lne', 'pos', 'pcf'], pickP: ['pcf', 'pcs', 'lnk', 'ctl', 'yb'], commit: ['pos', 'vel', 'old', 'trn', 'xc', 'qc', 'ctl', 'yb'], // rsum, rsolve, rdz (build 183): the end's rigid correction
-    marks: ['pos', 'trn', 'lnk', 'lne', 'mrk', 'yb', 'old', 'sqr'], offs: ['pcs', 'pos', 'trn', 'lnk', 'lne', 'mrk', 'sqr'], // offs (build 189): the sticks that stand too far off their design to glue, after marks
+    glueJ: ['lnk', 'inc', 'mrk', 'yb', 'sqr'], // build 230: what each joint's glue holds, before marks
+    marks: ['pos', 'trn', 'lnk', 'lne', 'mrk', 'yb', 'old', 'sqr'], offs: ['pcs', 'pos', 'trn', 'lnk', 'lne', 'mrk', 'sqr', 'yb'], // offs (build 189): the sticks that stand too far off their design to glue, after marks
     press: ['pos', 'vel', 'old', 'lnk', 'yb'], over: ['vel', 'sqr', 'mrk', 'pcs', 'yb', 'sum', 'pos', 'lnk'], // over (build 190): overspeed, one workgroup after press. Build 192: the paper's flags, and their count in the summary's word 35. Build 221: the flag of a square out of its shape (pos, lnk)
     papS: ['pos', 'old', 'trn', 'lnk', 'mrk', 'sqr', 'pcs', 'pap'], // papS (build 148): the paper's flaps, after the slot's end. Its 8 buffers are all that a kernel may bind
     sum1: ['pos', 'vel', 'trn', 'part', 'mrk', 'pcs', 'sum', 'lnk'], sum2: ['part', 'sum', 'yb', 'adn'],
@@ -47,12 +48,13 @@ FBF.engine = (function () {
     f[89] = C.overspeed.speed; f[90] = Math.round(1e6 / C.overspeed.cap); f[91] = FBF.PHYS.spider.fit.bend; f[99] = FBF.PHYS.spider.fit.gap; // (build 205: a new stick's fit, frame.wgsl's offs)
     // build 190: overspeed's speed (m/s) and its charge's full time (us; frame.wgsl's over)
     f[39] = C.across; // build 221: the part of its shape at which a bare square needs a stick across (frame.wgsl's over)
+    f[47] = C.glue.whole; f[55] = C.glue.cracked; f[63] = C.glue.through; // build 230: how many times its strength a glued end holds at a whole joint and at one with a crack, and the part of a joint's ends that let go from which on it holds no paper (frame.wgsl's glueJ), in the last three capsules' free words
     f[87] = C.glue.critShare; u[75] = Math.round(C.glue.crit * 65536); // build 182: a paper seam's critical fail (frame.wgsl's seamShare): its share of the glue's strength, and how many of 65536 rolls
     f[80] = C.glue.strength * C.stick.width * C.stick.width * (4 + C.glue.endGrain); // the glue's grip on a stick's end in pull: it wraps each end one stick width deep (Tony's call 1B at build 112), so it holds the four sides and the end grain (test/cpu_step.js's brkOf)
     if (!W) return f;
     if (W.caps.length > 8) throw new Error('the world has ' + W.caps.length + ' capsules, and the step holds 8');
     W.caps.forEach((c, i) => { f.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); });
-    f[64] = W.ground; f[65] = W.kw; f[66] = W.kgd; f[67] = W.mu; f[86] = W.roll; u[72] = W.caps.length; u[73] = 1; f[7] = T.under; f[15] = W.leg; f[23] = W.legBack; f[31] = W.legRise; f[39] = C.across; // build 208: the first capsule's free word (frame.wgsl's World). Build 212: the next three's, a leg's stiffness, the speed at which it gives nothing back, and 1 / the time in which a new leg takes its whole share of the weight
+    f[64] = W.ground; f[65] = W.kw; f[66] = W.kgd; f[67] = W.mu; f[86] = W.roll; u[72] = W.caps.length; u[73] = 1; f[7] = T.under; f[15] = W.leg; f[23] = W.legBack; f[31] = W.legRise; f[39] = C.across; f[47] = C.glue.whole; f[55] = C.glue.cracked; f[63] = C.glue.through; // build 208: the first capsule's free word (frame.wgsl's World). Build 212: the next three's, a leg's stiffness, the speed at which it gives nothing back, and 1 / the time in which a new leg takes its whole share of the weight
     f[95] = W.wheel || 0; const M = W.mesh; // build 198: a wheel's radius (its rim touches), and the ground's mesh (frame.wgsl's meshPl)
     if (M) meshData(M, f, u);
     return f;
@@ -65,7 +67,7 @@ FBF.engine = (function () {
   const CD = new Float32Array(64), CU = new Uint32Array(1);
   function setCaps(E) { // build 202: the world's capsules again (the start's tree moves with the world's scale: proc/world.js's treeCaps), before the next submit's steps: floats 0 to 63, and their count (u32 72)
     const W = E.W; if (!W) return; if (W.caps.length > 8) throw new Error('the world has ' + W.caps.length + ' capsules, and the step holds 8');
-    CD.fill(0); W.caps.forEach((c, i) => { CD.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); }); CD[7] = SV.touch.under; CD[15] = W.leg; CD[23] = W.legBack; CD[31] = W.legRise; CD[39] = FBF.PHYS.build.across; CU[0] = W.caps.length;
+    CD.fill(0); W.caps.forEach((c, i) => { CD.set([c.a[0], c.a[1], c.a[2], c.r, c.b[0], c.b[1], c.b[2], 0], i * 8); }); CD[7] = SV.touch.under; CD[15] = W.leg; CD[23] = W.legBack; CD[31] = W.legRise; CD[39] = FBF.PHYS.build.across; CD[47] = FBF.PHYS.build.glue.whole; CD[55] = FBF.PHYS.build.glue.cracked; CD[63] = FBF.PHYS.build.glue.through; CU[0] = W.caps.length;
     E.dev.queue.writeBuffer(E.buf.wld, 0, CD); E.dev.queue.writeBuffer(E.buf.wld, 72 * 4, CU);
   }
   function setMesh(E, M) { // build 199: the ground mesh moves (proc/main.js's patch): its part of the world's uniform again, before the next submit's steps. The wheel's radius stays (float 95)
@@ -127,7 +129,7 @@ FBF.engine = (function () {
     }
     sweepAll();
     go('grad', S.gen, gj, null, 'rigid'); go('rsum', S.gen, gj, null, 'rigid'); go('rsolve', S.gen, gj, null, 'rigid'); go('rdz', S.gen, gj, null, 'rigid'); go('lineP', S.rigidPick, gl, null, 'rigid'); go('pickP', S.rigidPick, gj, null, 'rigid'); go('lineW', S.rigidW, gj, null, 'rigid'); // build 188: rsum, rsolve and pickP a workgroup for 64 joints, each label of them in turn // build 183: the end's rigid correction (frame.wgsl's rsum), with contact code only: a slot that does not touch skips it
-    go('fitA', S.gen, gj, null, 'end'); go('fitB', S.gen, 1, null, 'end'); go('fitP', S.gen, gj, null, 'end'); go('fitC', S.gen, gj, null, 'end'); go('commit', S.gen, gj, null, 'end'); go('marks', S.gen, Math.ceil(E.m / 64), null, 'end'); E.offsAt = E.list.length; go('offs', S.gen, gs, null, 'end'); go('press', S.gen, 1, null, 'end'); go('over', S.gen, 1, null, 'end'); // press after marks: the marks read the slot's moves. Build 190: overspeed after press, from the slot's last velocities
+    go('fitA', S.gen, gj, null, 'end'); go('fitB', S.gen, 1, null, 'end'); go('fitP', S.gen, gj, null, 'end'); go('fitC', S.gen, gj, null, 'end'); go('commit', S.gen, gj, null, 'end'); go('glueJ', S.gen, gj, null, 'end'); go('marks', S.gen, Math.ceil(E.m / 64), null, 'end'); E.offsAt = E.list.length; go('offs', S.gen, gs, null, 'end'); go('press', S.gen, 1, null, 'end'); go('over', S.gen, 1, null, 'end'); // press after marks: the marks read the slot's moves. Build 190: overspeed after press, from the slot's last velocities
     go('papS', S.gen, Math.ceil((E.m - E.nS) / 64), null, 'end'); // build 148: the paper's flaps, from the slot's end and its marks. A thread a square
     E.nStep = E.list.length;
     go('sum1', S.gen, gj, null, 'summary'); go('sum2', S.gen, 1, null, 'summary');
@@ -304,6 +306,7 @@ FBF.engine = (function () {
     }
   }
   const STATE = ['pos', 'vel', 'old', 'trn', 'mrk', 'ael', 'pcs', 'agv', 'pap'], SIZE = (E, k) => (k === 'mrk' ? E.mrkWords * 4 : k === 'ael' ? E.aelBytes : k === 'pcs' ? E.pcsBytes : k === 'agv' ? E.agvBytes : k === 'pap' ? E.papBytes : k === 'old' ? 4 * (E.n * L.old.joint + L.old.last + E.nS * L.old.stick) : E.n * { pos: 32, vel: 16, trn: 32 }[k]); // ael (build 136): the order in which panels left the solved form; pcs (build 137): the pieces, and a search that runs
+  function airAt(St) { return (9 * St.n + 4 + 3 * St.nS) * 16; } // build 230: the byte at which yb holds the joints' air, 3 vec4s a joint (frame.wgsl's yair), for the accept test's reads. Build 227 moved it, and the test's own copy of the number read the wrong place
   function stateSize(E) { let s = 0; for (const k of STATE) s += SIZE(E, k); return s; }
   function stateAt(E, key) { let s = 0; for (const k of STATE) { if (k === key) return s; s += SIZE(E, k); } return -1; } // where a buffer's part starts in the state a snapshot keeps (bytes) // what a snapshot keeps from the GPU: places (high, low), velocities, the step before and the last slot, the turns and their last steps, the marks
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
@@ -326,5 +329,5 @@ FBF.engine = (function () {
     return La.mx.byteLength + La.agr.byteLength + La.ael.byteLength;
   }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); }
-  return { CTL: CTL, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, solvedFrom: solvedFrom, stateSize: stateSize, stateAt: stateAt, setLattice: setLattice, destroy: destroy, KERNELS: KERNELS };
+  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, solvedFrom: solvedFrom, stateSize: stateSize, stateAt: stateAt, setLattice: setLattice, destroy: destroy, KERNELS: KERNELS };
 })();

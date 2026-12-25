@@ -2642,3 +2642,25 @@ Tony, 2026-12-24, 22:20, on the question if the music should have a volume slide
 - **The volumes**: Music and Effects, from off to +6 dB, first in the Sound tab. The sound test page has both on its Everything panel, and its copied numbers name them.
 
 **Checks here**: 245 of 245 unit tests, 379 s. The built page in a simulated browser: each tab shows its own settings alone, both volume sliders move what they name, the last tab is kept, no error. The sound's CPU time is as before: 0.26 ms for a 16.7 ms frame with every part at once.
+
+### Build 230: the clean break (2026-12-24)
+
+Tony, 2026-12-24, 22:01, after he flew build 227: "It's gotta be a little stronger", and "Let's try 2/3rds back to 226, though the damage spreads to everything right now, and I want it to shatter clean kinda without breaking the bulk so much in a light crash." At 22:18: "Stop. What half of what a step does did you delete and why?" (none: Claude had compared the step's times of two different planes at two different speeds of the phone. The right pair, from the logs of builds 224 and 227: 10.3 ms and 8.0 ms a step in flight, 26.6 and 9.7 ms on the ground, 64% and 79% of real time.) At 22:23: "Yeah let's get on either it but some splintering was desirable to keep the carnage feel and blow some panels around."
+
+- **What was wrong**: every glued end had the same strength, so the first shock of a light crash passed the limit all over the wing in one slot of 1 ms (41 ends at once at 6 m/s). Each joint cracked a little and none broke through.
+- **The rule** (spec 6.2): the glue at a joint is one lump. While it is whole, each end there holds 1.5 times the glue's strength. With a crack in it each end that is left holds 0.8 times. Once 60% of its ends let go it holds no paper, so the squares there let go of it. So a sound joint takes more, a joint that starts to go goes whole, the load leaves its neighbors, and the panels round a shattered joint fly off.
+- **The numbers**, from a ladder of crashes of the start plane (393 sticks, 130 squares) on the CPU step, the first 0.2 s: glued ends broken / at how many joints / whole panels off, from 5.0, 5.3 and 5.6 mm:
+
+| The crash | Build 227 | Build 230 |
+|---|---|---|
+| 6 m/s, 45 degrees | 74 / 42 / 0, 69 / 39 / 0, 72 / 41 / 0 | 15 / 8 / 0, 12 / 6 / 0, 9 / 5 / 0 |
+| 7 m/s, 45 degrees | 155 / 79 / 0, 130 / 70 / 0, 135 / 74 / 0 | 84 / 41 / 3, 104 / 48 / 4, 73 / 36 / 1 |
+| 8 m/s, 45 degrees | 105 / 58 / 0, 145 / 75 / 0, 204 / 87 / 0 | 46 / 23 / 1, 58 / 24 / 4 |
+| 10 m/s, straight down | 333 / 128 / 1, 366, 321 | 267 / 99 / 40, 375 / 122 / 49, 276 / 105 / 31 |
+| Two engines at 10 m/s, 60 degrees | 722 | 463 / 183 / 48 |
+
+  A panel counts here once its four edges let go. In the picture a square also flies when its sticks snapped: 0.25 s after the hit 2 and 3 squares fly at 7 m/s (6 and 25 more hang), and 7 and 54 straight down. Build 226 broke 263, 227 and 270 ends in the nosedive and 528 with two engines.
+- **What was tried**: a new crack only at the joint with the highest load among its neighbors (no gain once a sound joint is stronger). A joint next to a crack with the glue's plain strength (the cracks then spread again over the wing). The strength by the share of the glue that is left (fewer clean breaks). A cracked joint at 0.6 (more ends in the nosedive, and a mend at such a joint would hold less).
+- **Mended on the way**: the accept test's air check read the joints' air at a wrong place since build 227.
+
+**Checks here**: 247 of 247 unit tests, 413 s. Each check of the changed kernels alone on the software GPU: the nosedive (149 breaks, 0 differ), a hit, the wheels, the debris, the pieces, the growth, the dice, the tack, the peel, the bent squares, the air (each joint's force within 0.08 uN): all right.
