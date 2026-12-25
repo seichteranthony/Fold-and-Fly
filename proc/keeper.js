@@ -144,7 +144,7 @@ FBF.keeper = (function () {
       if (K[42] === 1 && top(K) > FT.lever) K[42] = 2;
       const d = 1 / T.rate; K[43] = K[42] === 1 ? Math.min(1, K[43] + d / FT.on) : Math.max(0, K[43] - d / (K[42] === 2 ? FT.go : FT.off)); if (K[42] !== 1 && K[43] < 1e-9) { K[42] = 0; K[43] = 0; }
     }
-    const f = K[43], s = f * f * (3 - 2 * f); P.fill(0, 80, 84); if (!(s > 0)) { P.fill(0, 44, 56); return; } if (K[42] === 1) { P[80] = RL.near; P[82] = RL.part; P[83] = RL.grip; } // build 218: while the float carries the plane, the spider's webs bring what broke off to its place in it (PHYS.reel; airL)
+    const f = K[43], s = f * f * (3 - 2 * f); P.fill(0, 80, 84); if (!(s > 0)) { P.fill(0, 44, 56); return; } if (K[42] === 1) { P[80] = RL.near; P[81] = RL.turn; P[82] = RL.part; P[83] = RL.grip; } // build 218: while the float carries the plane, the spider's webs bring what broke off to its place in it (PHYS.reel; airL)
     for (let i = 0; i < 3; i++) P[44 + i] = K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = K[47 + i]; P[52] = FT.speed; P[53] = FT.turn; P[54] = FT.near; P[55] = FT.grip; loose(P, 1 - s); // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
   }
   const CN = P_.crane;
@@ -159,10 +159,10 @@ FBF.keeper = (function () {
     P[56] = K[52]; P[57] = K[53]; P[58] = K[54]; P[59] = K[57]; P[60] = K[60]; P[61] = K[61]; P[62] = K[62]; P[63] = K[58]; P[64] = K[63]; P[65] = K[64]; P[66] = K[65]; P[67] = K[66]; P[68] = K[59]; P[69] = 1 / (CN.r * CN.r); P[70] = 0; P[71] = 0; loose(P, 0);
   }
   function chunk(K, c, P, live) { // build 231 (Tony, 2026-12-24, 22:11: "Rather than webbing the whole plane, the spider webs and fixes the largest near chunk."): the chunk that the spider webs, in a step's words 84 to 91: its box in the design, and 1 while she works on it. The page sends them as inputs of kind 19 (proc/spider.js), so a replay
-    // holds them. K[119]: she works on one. K[120..125]: its box
-    if (!live) K[119] = 0; else if (c && c[84]) { if ((c[84] & 7) === 7) for (let i = 0; i < 6; i++) K[120 + i] = c[85 + i]; if (c[84] & 8) K[119] = c[91] > 0 ? 1 : 0; }
-    if (K[119] === 0) { P.fill(0, 84, 92); return; }
-    for (let i = 0; i < 3; i++) { P[84 + i] = K[120 + i]; P[88 + i] = K[123 + i]; } P[87] = 0; P[91] = 1;
+    // holds them. K[119]: 1 she works on one, 2 (build 239) and the sticks of her segment are free, while what lies beyond them goes home (test/cpu_step.js's putWebs), 3 and every damaged stick is. K[120..125]: its box
+    if (!live) K[119] = 0; else if (c && c[84]) { if ((c[84] & 7) === 7) for (let i = 0; i < 6; i++) K[120 + i] = c[85 + i]; if (c[84] & 8) K[119] = c[91]; }
+    P.fill(0, 108, 116); if (K[119] === 0) { P.fill(0, 84, 92); return; }
+    for (let i = 0; i < 3; i++) { P[84 + i] = K[120 + i]; P[88 + i] = K[123 + i]; } P[87] = K[119] > 1 ? K[119] - 1 : 0; P[91] = 1; if (c && K[119] === 2) for (let i = 0; i < 8; i++) P[108 + i] = c[113 + i];
   }
   function holds(K, c, P, live) { // build 237 (spec 12.5): the birds' holds on the plane in a step, its words 92 to 107 (particle/frame.wgsl's gripJ, biteOf and biteEdges). The page sends them as inputs of kind 20 (proc/birds.js), so a replay holds them. A hold stays from step to step until the bird lets go. K[126..141]: the two holds
     if (!live) K.fill(0, 126, 142); else if (c && c[92]) for (let h = 0; h < 2; h++) { const w = c[92] >> (4 * h), a = 93 + 8 * h, k = 126 + 8 * h; if (w & 1) { K[k] = c[a]; K[k + 1] = c[a + 1]; } if (w & 2) { K[k + 2] = c[a + 2]; K[k + 4] = c[a + 3]; } if (w & 4) { K[k + 5] = c[a + 4]; K[k + 6] = c[a + 5]; } }

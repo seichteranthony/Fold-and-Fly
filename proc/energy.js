@@ -23,7 +23,7 @@ FBF.energy = (function () {
     // wood's strength M, and the break stands sqrt(L^2 - l^2) / 2 beside the line between the joints, so the push is 2 M / sqrt(L^2 - l^2), and at the most what snaps a stick. In steps of 1/256 N, as the GPU keeps it (particle/frame.wgsl's glue0)
     const C = FBF.PHYS.build, M = C.splinters * C.rupture * Math.pow(C.stick.width, 3) / 6; return Math.floor(256 * Math.min(C.pushSnap, 2 * M / Math.sqrt((L - l) * (L + l))) + 0.5) / 256;
   }
-  const TK = new Float64Array(3), WEB = 256; // WEB (build 231): the mark of a damaged stick with one of the spider's webs along it
+  const TK = new Float64Array(3), WEB = 256, FREE = 512; // WEB (build 231): the mark of a damaged stick with one of the spider's webs along it. FREE (build 239): while the float carries the plane and she brings what lies beyond this stick home (test/cpu_step.js's putWebs), it holds nothing, and no paper
   function web(x, out, P, push, pull) { // build 231 (particle/frame.wgsl's tackF and tackE): a web x m past the length that it has in this slot (test/cpu_step.js's glueRest): it pulls and pushes, with PHYS.spider.web.stiff up to its most pull, so it holds its two joints at that length against the air's load. P: its most pull in this slot (webRest), push: the share of that with which it pushes, pull (build 234): 0 for a snapped stick's halves, which only push. out: its energy, its pull, and its stiffness for the block
     const W = FBF.PHYS.spider.web, F = x < 0 ? P * push : P * pull, y = Math.abs(x), xm = F / W.stiff;
     if (y <= xm) { out[0] = 0.5 * W.stiff * x * x; out[1] = W.stiff * x; out[2] = W.stiff; } else { out[0] = F * (y - 0.5 * xm); out[1] = x > 0 ? F : -F; out[2] = F / y; }
@@ -42,9 +42,10 @@ FBF.energy = (function () {
   // (none: 0 and 2), and SPLIT when its glue let go, so that it holds nothing. Its square's two ties then hold as that stick does: each of the two pulls with the stick's own stiffness on its length (St.across: over the paper's). When the square
   // leans one way the one tie pulls, and when it leans the other way the other one pulls, as one stick across pulls and pushes. So the solve has no new law, and with paper on the square no new sum
   const ACROSS = 256, OTHER = 512, SPLIT = 1024, bare = (m) => (m & 255) === 255;
-  function share(St, brk, k) { const m = brk[St.nS + ((k - St.nS) >> 1)]; return m < ACROSS ? paper(St, brk, k) : m & SPLIT ? 0 : St.across[k - St.nS]; } // tie k's stiffness over the paper's own when whole: its paper's share, or that of the stick across
+  const loose = (St, brk, s) => { for (let e = 0; e < 4; e++) { const ks = St.sq[s * 8 + 4 + e]; if (ks !== 0xFFFFFFFF && (brk[ks] & FREE)) return true; } return false; }; // build 239: a square at a stick that is free holds nothing meanwhile, neither its paper nor a stick across it, and it keeps its glue
+  function share(St, brk, k) { const s = (k - St.nS) >> 1, m = brk[St.nS + s]; return loose(St, brk, s) ? 0 : m < ACROSS ? paper(St, brk, k) : m & SPLIT ? 0 : St.across[k - St.nS]; } // tie k's stiffness over the paper's own when whole: its paper's share, or that of the stick across
   const lies = (m, w) => m >= ACROSS && (m & OTHER ? 1 : 0) === w; // does the square of the mark m hold a stick along its tie w
-  function joins(St, brk, k) { const t = k - St.nS, m = brk[St.nS + (t >> 1)]; return m < ACROSS ? paper(St, brk, k) > 0 : (m & SPLIT) === 0 && lies(m, t & 1); } // does tie k join its two joints into one piece: paper that holds, or the stick across from the one to the other
+  function joins(St, brk, k) { const t = k - St.nS, m = brk[St.nS + (t >> 1)]; return loose(St, brk, t >> 1) ? false : m < ACROSS ? paper(St, brk, k) > 0 : (m & SPLIT) === 0 && lies(m, t & 1); } // does tie k join its two joints into one piece: paper that holds, or the stick across from the one to the other
   function paper(St, brk, k) { // paper tie k's share of its square's tension field: half its strips run from edge to edge past one of the
     // other corners, so each half holds while both of its edges are glued (an edge lets go when it peels or its stick snaps). Tie A (corners 0 and 2):
     // edges 0 and 1, and 2 and 3. Tie B (corners 1 and 3): edges 0 and 3, and 1 and 2. brk: each stick's breaks, then each square's peeled edges
@@ -55,7 +56,7 @@ FBF.energy = (function () {
     // breaks (bit 0 its glued end i broken, bit 1 its end j, bit 2 the stick snapped: particle/frame.wgsl's B_I, B_J and B_SNAP), then each square's peeled edges, or none
     const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], L = St.L64[k], ka = St.k64[k] * (k < St.nS ? 1 : gl ? gl.share[k - St.nS] : brk ? share(St, brk, k) : 1), g = O.g, H = O.H, mk = brk && k < St.nS ? brk[k] : 0, wb = gl && gl.on[k] > 0, fd = wb && gl.on[k] === 3, b = wb ? (mk & 36 ? 3 : mk & 3) : mk, dr = gl && gl.drag > 0 && !wb; // wb (build 231): a web holds this stick's place in this slot, a snapped or severed one's too, or lies along this diagonal of a square with no paper (test/cpu_step.js's webRest). fd (build 234): the halves of a snapped stick push on each other in its place. dr: its cracked ends drag
     g.fill(0); H.fill(0);
-    if (b & 36) { O.E = 0; return O; } // a snapped or severed stick holds nothing
+    if ((b & 36) || (mk & FREE)) { O.E = 0; return O; } // a snapped or severed stick holds nothing, nor one that is free for now
     const dx = x[j * 3] - x[i * 3], dy = x[j * 3 + 1] - x[i * 3 + 1], dz = x[j * 3 + 2] - x[i * 3 + 2], l = Math.sqrt(dx * dx + dy * dy + dz * dz), e0 = dx / l, e1 = dy / l, e2 = dz / l;
     const nc = k < St.nS ? (b & 1) + ((b >> 1) & 1) : 0, tk = wb ? web(l - L - gl.u0[k], TK, gl.wp[k], gl.on[k] === 2 ? FBF.PHYS.spider.web.weak : 1, fd ? 0 : 1) : nc && l > L ? tack(l - L, nc, TK) : null; // a cracked stick's tack, or the web in its place
     const kx = wb ? 0 : k >= St.nS ? (l < L ? 0 : ka) : (b & 3) && l > L ? 0 : ka, f = kx * (l - L) + (tk ? tk[1] : 0); // a paper tie pulls but never pushes (Tony at build 117: paper holds no force under compression), and a stick with a cracked end holds push only (Tony's call 2A at build 112: cracked glue cannot pull)
@@ -102,5 +103,5 @@ FBF.energy = (function () {
     O.E = E;
     return O;
   }
-  return { make: make, link: link, rot: rot, share: share, paper: paper, joins: joins, lies: lies, bare: bare, ACROSS: ACROSS, OTHER: OTHER, SPLIT: SPLIT, WEB: WEB, tack: tack, web: web, fold: fold };
+  return { make: make, link: link, rot: rot, share: share, paper: paper, joins: joins, loose: loose, lies: lies, bare: bare, ACROSS: ACROSS, OTHER: OTHER, SPLIT: SPLIT, WEB: WEB, FREE: FREE, tack: tack, web: web, fold: fold };
 })();

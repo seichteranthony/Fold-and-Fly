@@ -2875,3 +2875,34 @@ The crow's caws were 3 dB over the general theme at first, so they have 0.7 of t
 **The CPU time here**, ms for a 16.7 ms frame, on the sound's own thread: the wind, one prop and the stream take 0.062, with a merlin that chatters 0.075, and with a crow that caws 0.075. With five props 0.077, and 0.090 with the merlin. The heaviest moment is as it was (0.19), since it had a wave of birds in it before. The page's own thread takes 0.0004 ms more while a bird is there. The GPU has no part in it.
 
 **Checks here**: 273 of 273 unit tests, 271 s, 5 of them new. The birds and the fire sound the same as before, sample by sample. No kernel changed, so no GPU check ran. Nobody has heard it in the game.
+
+### Build 239: from the fuselage out (2026-12-25)
+
+Tony, 2026-12-25, 12:59, on build 235's two questions (1: how fast a rolled-up wing opens, 2: whether "outside in" means from the root):
+
+"1. C 20 seconds would be fine even. It should come by adjusting the inner edge pont and smoothing the damage out the end.  You might get it mostly into shape and then crane it over. 
+
+2. I was thinking of it rolled outside in. So to correct it you start at the famage closest to the fuselage and each segment pulls the outer in without breaking cause it's rigged with webs.  Starting at the tip would be impossible to clear given the constraints, the inside flat would exceed the diameter.  To unroll we go fuselage out."
+
+- **What build 235 did**: all the folds opened at the same time, each part on the one nearer to the root. In the lab that works, but it is not what he meant.
+- **What stood in the way**: what hangs on cracks alone still counts as a piece of the plane, and the solve moves it by nothing under a weak pull. With one segment pulling and the others holding, the wing stuck 58 mm off its shape. As a piece of its own it moves freely.
+- **From the fuselage out**: her webs hold every damaged stick as it stands, so all that hangs beyond the first damage is rigged as one body. She frees the sticks of that first segment, the body goes home as one with its inner edge first, and she glues the segment. The next segment is the one behind it, out to the tip. The sticks farther out stay free until their turn. In a first version they all held again after each segment, and 35 glued ends and 40 paper edges broke.
+- **Mostly into shape, then the crane**: a plane that lies over is mended as it lies first, and the crane comes once that brings little more.
+- **A second fault, on the GPU alone**: a part of one joint got a turn from the rounding. It broke glue that still held.
+
+**The lab** (the CPU step, the plane with two engines):
+
+| The wreck | Build 235 | Build 239 |
+|---|---|---|
+| A wing rolled up under the plane by four folds of 60 degrees | whole after 4.3 s, 128 parts, 3 of them built twice, 4 breaks | whole after 5.2 s, 126 parts, each built once, nothing broke |
+| The same wing rolled up over the plane | whole after 4.0 s, 121 parts, each built once, 3 breaks | whole after 5.0 s, 120 parts, each built once, 3 breaks |
+| 290 broken parts from a crash, on the wheels' side | whole after 5.3 s, each built once | whole after 5.3 s, each built once, nothing broke |
+| On its back after a hit at 10 m/s | the crane starts at 2.7 s with 259 cracked sticks | the crane starts at 6.9 s with 95 cracked sticks, the frame is whole at 27.5 s |
+
+(The times of the first three count from the moment when the float has the plane.)
+
+- **Two faults of this build's own first tries, which the lab showed**: the haul lost a part's inner edge as soon as her webs held the segment, since it asked for free sticks alone. For the few steps until the pieces' search had joined the part to the plane it turned the part away again (15 ends, 5 paper edges, 11 parts twice in one flight). And while the float took the weight, webs that pulled at full strength or let go at once broke the frame beside the fold.
+- **The number**: while this build was in work Tony's sound conversation shipped build 236 and his birds conversation the builds 237 and 238, so this one is 239. The page has them all. The step's input has 116 words now: the birds' holds are its words 92 to 107, and her list came to the words 108 to 115, with input kind 22.
+- **Seen, not mended**: after the crash on its back one paper square would not hold, though all of its sticks were whole. She tried it 10 times.
+
+**Checks here**: 268 of 268 unit tests, 440 s (all of them after the merge). The software GPU against the CPU step: the growth with the webs that hold, the list, the pieces, the way home and the webs again (0.1 um at the most in those slots, no mark, piece or square different), the contacts and the pieces. The page starts with no error.

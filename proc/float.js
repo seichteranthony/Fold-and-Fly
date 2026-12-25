@@ -81,7 +81,7 @@ FBF.float = (function () {
     // the plane fell on its other side (build 213's phone run). With the throttle past its center she goes on, as in the air
     if (ring.newest < 0 || (K[42] === 1 && Fl.up) || FBF.keeper.top(K) > FT.lever || !FBF.keeper.low(Wn, ring, ring.newest)) return false; const o = FBF.ring.at(ring, ring.newest), f = ring.f; return Math.hypot(f[o + 4], f[o + 5], f[o + 6]) < SLOW;
   }
-  const pace = (K) => (K[42] === 1 ? FBF.PHYS.spider.ground : 1); // build 214 (Tony, 2026-12-23, 21:30: "Stopped onbthe ground engines off, the spider should repair 3x as fast."): how many times as fast as in the air she works, while the float carries the plane
-  const reels = (K) => K[42] === 1; // build 218: do the spider's webs pull the plane into its shape (PHYS.reel; proc/keeper.js's carry): while the float carries it
+  const pace = (K, Wn) => (K[42] === 1 || (FBF.keeper.top(K) <= FT.lever && FBF.keeper.resting(K, Wn)) ? FBF.PHYS.spider.ground : 1); // build 214 (Tony, 2026-12-23, 21:30: "Stopped onbthe ground engines off, the spider should repair 3x as fast."): how many times as fast as in the air she works: at rest on the ground with the throttle at its center or under it (build 239: with no float too, on a plane that lies over)
+  const reels = (K) => K[42] === 1 && K[43] >= 1; // build 218: do the spider's webs pull the plane into its shape (PHYS.reel; proc/keeper.js's carry): while the float carries it with its whole share (build 239)
   return { make: make, reset: reset, waits: waits, pace: pace, reels: reels, stance: stance, pose: pose, plan: plan, missing: missing, rot: rot, clear: clear };
 })();
