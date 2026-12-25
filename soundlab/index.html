@@ -173,7 +173,7 @@ FBF.perf = (function () {
 })();
 
 </script>
-<script>FBF.LAB = '3';</script>
+<script>FBF.LAB = '4';</script>
 <script>
 // ---- file: proc/sound.js
 // The sound (build 226; spec 14): every sound of the crash, the flight, the props and the water, made in code, with no recordings. It came from the sound lab (soundlab/), where Tony tuned it.
@@ -194,14 +194,15 @@ FBF.sound = (function () {
   const NW = 6, NP = 5, NV = 20, NM = 4, NF = 14, NBUB = 56, QN = 4096, NPR = 5, TN = 1024, TS = 6, NZ = 65536; // NZ: the samples of noise made at the start, and each block reads its own part of them, from a place that the dice choose. the wood's and the paper's banks, the voices and their modes, the flutter's voices, the bubbles, the queue, the props, the blade table's length and its steps from soft to hard
   const WOOD = [950, 1240, 1560, 1900, 2650, 3700], PAPER = [900, 1700, 2900, 4600, 7000]; // Hz: the sticks' lengths in the plane, and the paper's folds
   const P0 = { // the sliders' starts: Tony's final numbers from the sound lab (2026-12-24, 17:45: "final numbers ship it with the builder and expose em in the ui"). dB for the volumes, 0 to 1 for the characters, semitones for the tones. tLo, tHi: the game time's two pips, which the options set
-    tLo: 0.13, tHi: 1, pLo: 0.39, pHi: 1, vol: 0,
+    tLo: 0.13, tHi: 1, pLo: 0.39, pHi: 1, vol: 0, mVol: 0,
     cVol: 0.5, cBreak: 0, cCrunch: 0.68, cPaper: 0, cRip: 0.36, cThump: 0, cFlut: 0, cTone: -4,
     fVol: -1, fWind: 0, fPaper: 0, fCreak: 0, fGust: 0.5, fCrisp: 0.45, fTone: 2,
     pVol: -15, pChop: 0.73, pDrift: 0.62, pRattle: 0.57, pTone: 5.5,
     rVol: -0.5, rSize: 0.25, rBab: 0.55, rTone: 0 };
   // the sliders as a page shows them (the game's options: proc/opts.js; the lab: soundlab/page.js), one for each feature that an ear can tell. db: a volume, semi: a tone, mix: from one character to the other, which moves several numbers of this file at once
   const VO = (k, n) => ({ k: k, n: n, t: 'db', min: -36, max: 12 }), TN_ = (k) => ({ k: k, n: 'Tone', t: 'semi', a: 'lower', b: 'higher', min: -24, max: 24 }), MIX = (k, n, a, b) => ({ k: k, n: n, t: 'mix', a: a, b: b, min: 0, max: 1 });
-  const GROUPS = { // for each part of the sound: its volumes, then its characters
+  const GROUPS = { // for each part of the sound: its volumes, then its characters. main (build 229; Tony, 2026-12-24, 22:20: "Volume and effects sliders"): the music against its own level (proc/music.js takes this one), and all the effects together
+    main: [[Object.assign(VO('mVol', 'Music'), { max: 6 }), Object.assign(VO('vol', 'Effects'), { max: 6 })], []],
     crash: [[VO('cVol', 'The whole crash'), VO('cBreak', 'Sticks that break'), VO('cPaper', 'Paper that rips'), VO('cThump', 'The hit on the ground'), VO('cFlut', 'Paper that flutters after')], [MIX('cCrunch', 'Breaks', 'clean snap', 'slow crunch'), MIX('cRip', 'Paper', 'clean snap', 'slow rip'), TN_('cTone')]],
     flight: [[VO('fVol', 'The whole flight'), VO('fWind', 'Wind'), VO('fPaper', 'Paper rustle'), VO('fCreak', 'Frame creak')], [MIX('fGust', 'Air', 'calm', 'gusty'), MIX('fCrisp', 'Paper', 'soft', 'crisp'), TN_('fTone')]],
     props: [[VO('pVol', 'All props')], [MIX('pChop', 'Blades', 'soft hum', 'hard chop'), MIX('pDrift', 'Engines', 'in step', 'apart'), MIX('pRattle', 'Rubber and frame', 'quiet', 'rattle'), TN_('pTone')]],
@@ -455,19 +456,20 @@ FBF.music = (function () {
   // gap: s of silence from one play's end to the next one's start. Under 0: the next play starts so long before the end, over the theme's own fade-out (the battle's last 3.5 s), so the battle's loop has no hole.
   // vol: the share of the file's own level (-14 and -15 LUFS): the general theme stands about 3 dB under a cruise's sounds, the battle about level with them. up, down: s of its fades. anew: it starts from its beginning each time that it comes. All Claude's numbers, but the loops
   const theme = (name, file, gap, vol, up, down, anew) => ({ name: name, file: file, gap: gap, vol: vol, up: up, down: down, anew: anew, a: [null, null], at: -1, wait: 0, lev: 0, run: false, put: -1 }); // a: its players (two, for plays that overlap), at: the newest play's, wait: the silence so far (s), lev: its fade (0 to 1), run: it plays or waits in its silence, put: the volume as last set
-  const M = { general: theme('Drifting Beneath', 'drifting_beneath.webm', 180, 0.32, 2.5, 2.5, false), battle: theme('battle', 'battle.webm', -2.5, 0.5, 0.3, 4, true), attack: false, awake: false, last: 0, from: [SITE], src: 0, why: '' };
+  const M = { general: theme('Drifting Beneath', 'drifting_beneath.webm', 180, 0.32, 2.5, 2.5, false), battle: theme('battle', 'battle.webm', -2.5, 0.5, 0.3, 4, true), attack: false, awake: false, last: 0, from: [SITE], src: 0, why: '', dB: undefined, gain: 1 };
   const ALL = [M.general, M.battle];
   function player(t, i) { let a = t.a[i]; if (a) return a; a = t.a[i] = new Audio(); a.preload = 'auto'; a.onerror = function () { const next = M.from.indexOf(a.base) + 1; if (next < M.from.length) { M.src = Math.max(M.src, next); load(a, t); if (t.run) go(a); } else M.why = 'the music did not load'; }; load(a, t); return a; } // made at a theme's first play, so a page that never needs one never loads it
   function load(a, t) { a.base = M.from[M.src]; a.src = a.base + t.file; }
   function go(a) { const p = a.play(); if (p) p.then(() => { M.why = ''; }, (e) => { if (e && e.name === 'NotAllowedError') { M.awake = false; for (const t of ALL) t.run = false; } }); } // (a browser that wants another touch first gets it: wake)
   function begin(t) { t.at = t.gap < 0 && t.at === 0 ? 1 : 0; t.wait = 0; t.put = -1; const a = player(t, t.at); if (a.currentTime > 0) a.currentTime = 0; go(a); }
   function hold(t) { if (!t.run) return; t.run = false; for (const a of t.a) if (a) a.pause(); }
-  function tick(now, on) { // once each refresh: on, does someone hear it
+  function tick(now, on, dB) { // once each refresh: on, does someone hear it; dB: the options' music volume, over or under the themes' own levels
+    if (dB !== M.dB) { M.dB = dB; M.gain = dB === undefined ? 1 : dB <= -47.9 ? 0 : Math.pow(10, dB / 20); }
     const dt = Math.min(0.1, Math.max(0, (now - M.last) / 1000)); M.last = now; if (!M.awake) return; if (document.hidden) on = false; const want = M.attack ? M.battle : M.general;
     for (const t of ALL) { const goal = on && t === want;
       if (goal && !t.run) { t.run = true; if (t.at < 0) begin(t); else { const a = t.a[t.at]; if (!a.ended) go(a); const b = t.a[1 - t.at]; if (b && !b.ended && b.currentTime > 0) go(b); } } // it comes back where it stopped, in its silence too
       if (!t.run) continue;
-      t.lev = goal ? Math.min(1, t.lev + dt / t.up) : Math.max(0, t.lev - dt / (on ? t.down : STOP)); const v = t.vol * t.lev; if (v !== t.put) { t.put = v; for (const a of t.a) if (a) a.volume = v; }
+      t.lev = goal ? Math.min(1, t.lev + dt / t.up) : Math.max(0, t.lev - dt / (on ? t.down : STOP)); const v = Math.min(1, t.vol * M.gain) * t.lev; if (v !== t.put) { t.put = v; for (const a of t.a) if (a) a.volume = v; }
       if (t.lev === 0 && !goal) { hold(t); if (t.anew) { t.at = -1; for (const a of t.a) if (a && a.currentTime > 0) a.currentTime = 0; } continue; }
       const a = t.a[t.at]; if (a.ended) t.wait += dt; if (t.gap < 0 ? a.ended || a.currentTime >= a.duration + t.gap : a.ended && t.wait >= t.gap) begin(t); } }
   function hush() { for (const t of ALL) hold(t); } // the page is hidden, where no refresh comes: it stops at once, and the next tick takes it up again
@@ -589,7 +591,7 @@ precision mediump float; in vec4 col; out vec4 o; void main() { o = col; }`;
   'use strict';
   const F = globalThis.FBF, SD = F.sound, SP = F.speaker, MU = F.music, SC = F.scene, VW = F.view, PF = F.perf, FN = F.FN, $ = (id) => document.getElementById(id), KEY = 'fbf2.soundlab', LINE = SP.LINE;
   const TABS = [['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['all', 'Everything'], ['river', 'River']];
-  const GROUPS = { all: [['Loudness of each layer', ['crash', 'flight', 'props', 'river'].map((k) => Object.assign({}, SD.GROUPS[k][0][0], { n: k[0].toUpperCase() + k.slice(1) }))]] }; for (const k in SD.GROUPS) GROUPS[k] = [['Loudness', SD.GROUPS[k][0]], ['Feel', SD.GROUPS[k][1]]]; // the sliders of each panel: the game's own (proc/sound.js). A mix moves several numbers at once
+  const GROUPS = { all: [['Volume', SD.GROUPS.main[0]], ['Loudness of each layer', ['crash', 'flight', 'props', 'river'].map((k) => Object.assign({}, SD.GROUPS[k][0][0], { n: k[0].toUpperCase() + k.slice(1) }))]] }; for (const k in SD.GROUPS) if (k !== 'main') GROUPS[k] = [['Loudness', SD.GROUPS[k][0]], ['Feel', SD.GROUPS[k][1]]]; // the sliders of each panel: the game's own (proc/sound.js). A mix moves several numbers at once
   const PAIRS = [{ n: 'Time', lo: 'tLo', hi: 'tHi', min: 0.03, max: 1.2, a: 'Slowest', b: 'Normal', txt: (v) => (v >= 0.1 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%' }, Object.assign({ n: 'Pitch' }, SD.PAIR)]; // the time's range and its starts are the game's own (proc/opts.js)
   const P = Object.assign({}, SD.P0), UI = { panel: 'crash', open: {}, sheet: true, perf: true, music: true }; let Lb = null, Z = null, W = null, A = null, PM = PF.make(), spin = 0, dirty = true;
   const fn = new Float64Array(FN.n), bench = { rows: null, on: false };
@@ -598,7 +600,7 @@ precision mediump float; in vec4 col; out vec4 o; void main() { o = col; }`;
   function load() { try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) { for (const k in P) if (Number.isFinite(o.P && o.P[k])) P[k] = o.P[k]; Object.assign(UI, o.UI); if (!GROUPS[UI.panel]) UI.panel = 'crash'; } } catch (e) { /* the starts */ } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify({ P: P, UI: UI })); } catch (e) { /* this page's life only */ } }
   const show = SD.say;
-  function text() { const o = ['Fold & Fly sound lab ' + F.LAB + ' numbers']; for (const q of PAIRS) o.push(q.n + ': ' + q.a + ' ' + q.txt(P[q.lo]) + ', ' + q.b + ' ' + q.txt(P[q.hi])); for (const [k, n] of TABS) if (k !== 'all') { o.push(n + ':'); for (const g of GROUPS[k]) for (const f of g[1]) o.push('  ' + f.n + ': ' + show(f, P[f.k]) + (P[f.k] === SD.P0[f.k] ? '' : ' (moved)')); } o.push('', 'Times on this device:', lines().join('\n')); if (bench.rows) o.push('', 'Sound, measured panel by panel (ms of CPU for a 16.7 ms frame):', bench.rows.join('\n')); o.push('', 'For the game: ' + JSON.stringify(P), navigator.userAgent); return o.join('\n'); }
+  function text() { const o = ['Fold & Fly sound lab ' + F.LAB + ' numbers']; for (const q of PAIRS) o.push(q.n + ': ' + q.a + ' ' + q.txt(P[q.lo]) + ', ' + q.b + ' ' + q.txt(P[q.hi])); o.push('Volume:'); for (const f of SD.GROUPS.main[0]) o.push('  ' + f.n + ': ' + show(f, P[f.k])); for (const [k, n] of TABS) if (k !== 'all') { o.push(n + ':'); for (const g of GROUPS[k]) for (const f of g[1]) o.push('  ' + f.n + ': ' + show(f, P[f.k]) + (P[f.k] === SD.P0[f.k] ? '' : ' (moved)')); } o.push('', 'Times on this device:', lines().join('\n')); if (bench.rows) o.push('', 'Sound, measured panel by panel (ms of CPU for a 16.7 ms frame):', bench.rows.join('\n')); o.push('', 'For the game: ' + JSON.stringify(P), navigator.userAgent); return o.join('\n'); }
   async function copy() { const t = text(); let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { ok = false; } if (ok) { say('Copied. Paste it to Claude.', 1800); return; } const b = $('copybox'); b.hidden = false; const a = b.querySelector('textarea'); a.value = t; a.focus(); a.select(); }
   let sayT = 0; function say(t, ms) { $('say').textContent = t; clearTimeout(sayT); if (ms) sayT = setTimeout(() => { $('say').textContent = ''; }, ms); }
 
@@ -671,7 +673,7 @@ precision mediump float; in vec4 col; out vec4 o; void main() { o = col; }`;
 
   // ---- the page's loop
   let last = 0, frames = 0; function frame(now) { requestAnimationFrame(frame); const iv = last ? now - last : 16.7; last = now; const t0 = performance.now(), dt = Math.min(0.05, iv / 1000), dpr = Math.min(2, devicePixelRatio || 1), cw = Math.round(innerWidth * dpr), ch = Math.round(innerHeight * dpr), cv = $('view'); W.dp = Math.max(1, 0.8 * dpr); if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
-    const was = Z.run, t = SC.step(Z, P, dt); send(t); MU.tick(now, !!(A && A.plays && UI.music && UI.panel === 'all')); draw(t, dt); if (was === 1 && Z.run === 2 && UI.panel === 'crash') acts(); fn[FN.iv] = iv; fn[FN.cpu] = performance.now() - t0; if (frames++ > 5) PF.frame(PM, fn, 1, iv > 25 ? 1 : 0); if (W.gpu >= 0) { PM.gpu[PM.gi] = W.gpu; PM.gi = (PM.gi + 1) % PM.gpu.length; if (PM.gn < PM.gpu.length) PM.gn++; W.gpu = -1; } monitor(now); }
+    const was = Z.run, t = SC.step(Z, P, dt); send(t); MU.tick(now, !!(A && A.plays && UI.music && UI.panel === 'all'), P.mVol); draw(t, dt); if (was === 1 && Z.run === 2 && UI.panel === 'crash') acts(); fn[FN.iv] = iv; fn[FN.cpu] = performance.now() - t0; if (frames++ > 5) PF.frame(PM, fn, 1, iv > 25 ? 1 : 0); if (W.gpu >= 0) { PM.gpu[PM.gi] = W.gpu; PM.gi = (PM.gi + 1) % PM.gpu.length; if (PM.gn < PM.gpu.length) PM.gn++; W.gpu = -1; } monitor(now); }
   async function boot() { load(); MU.attach('../music/'); say('Loading'); const b64 = $('labdata').textContent.trim(), bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < u.length; i++) u[i] = bin.charCodeAt(i); const buf = await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer(); Lb = SC.parse(buf); Z = SC.make(Lb); W = VW.make($('view')); $('perf').hidden = !UI.perf; touch(); go(UI.panel); say(W.gl ? 'Tap a button to start the sound.' : 'This browser gives no WebGL2, so there is no picture. Tap a button to start the sound.'); $('copybox').querySelector('button').onclick = () => { $('copybox').hidden = true; }; document.addEventListener('visibilitychange', () => { if (!A) return; if (document.hidden) A.ctx.suspend(); else if (A.plays) A.ctx.resume(); }); requestAnimationFrame(frame); globalThis.__lab = { Z: Z, P: P, W: W, get snd() { return A; }, text: text }; }
   boot().catch((e) => { say('The page stopped: ' + (e && e.message || e)); });
 })();

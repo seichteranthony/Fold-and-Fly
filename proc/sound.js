@@ -16,14 +16,15 @@ FBF.sound = (function () {
   const NW = 6, NP = 5, NV = 20, NM = 4, NF = 14, NBUB = 56, QN = 4096, NPR = 5, TN = 1024, TS = 6, NZ = 65536; // NZ: the samples of noise made at the start, and each block reads its own part of them, from a place that the dice choose. the wood's and the paper's banks, the voices and their modes, the flutter's voices, the bubbles, the queue, the props, the blade table's length and its steps from soft to hard
   const WOOD = [950, 1240, 1560, 1900, 2650, 3700], PAPER = [900, 1700, 2900, 4600, 7000]; // Hz: the sticks' lengths in the plane, and the paper's folds
   const P0 = { // the sliders' starts: Tony's final numbers from the sound lab (2026-12-24, 17:45: "final numbers ship it with the builder and expose em in the ui"). dB for the volumes, 0 to 1 for the characters, semitones for the tones. tLo, tHi: the game time's two pips, which the options set
-    tLo: 0.13, tHi: 1, pLo: 0.39, pHi: 1, vol: 0,
+    tLo: 0.13, tHi: 1, pLo: 0.39, pHi: 1, vol: 0, mVol: 0,
     cVol: 0.5, cBreak: 0, cCrunch: 0.68, cPaper: 0, cRip: 0.36, cThump: 0, cFlut: 0, cTone: -4,
     fVol: -1, fWind: 0, fPaper: 0, fCreak: 0, fGust: 0.5, fCrisp: 0.45, fTone: 2,
     pVol: -15, pChop: 0.73, pDrift: 0.62, pRattle: 0.57, pTone: 5.5,
     rVol: -0.5, rSize: 0.25, rBab: 0.55, rTone: 0 };
   // the sliders as a page shows them (the game's options: proc/opts.js; the lab: soundlab/page.js), one for each feature that an ear can tell. db: a volume, semi: a tone, mix: from one character to the other, which moves several numbers of this file at once
   const VO = (k, n) => ({ k: k, n: n, t: 'db', min: -36, max: 12 }), TN_ = (k) => ({ k: k, n: 'Tone', t: 'semi', a: 'lower', b: 'higher', min: -24, max: 24 }), MIX = (k, n, a, b) => ({ k: k, n: n, t: 'mix', a: a, b: b, min: 0, max: 1 });
-  const GROUPS = { // for each part of the sound: its volumes, then its characters
+  const GROUPS = { // for each part of the sound: its volumes, then its characters. main (build 229; Tony, 2026-12-24, 22:20: "Volume and effects sliders"): the music against its own level (proc/music.js takes this one), and all the effects together
+    main: [[Object.assign(VO('mVol', 'Music'), { max: 6 }), Object.assign(VO('vol', 'Effects'), { max: 6 })], []],
     crash: [[VO('cVol', 'The whole crash'), VO('cBreak', 'Sticks that break'), VO('cPaper', 'Paper that rips'), VO('cThump', 'The hit on the ground'), VO('cFlut', 'Paper that flutters after')], [MIX('cCrunch', 'Breaks', 'clean snap', 'slow crunch'), MIX('cRip', 'Paper', 'clean snap', 'slow rip'), TN_('cTone')]],
     flight: [[VO('fVol', 'The whole flight'), VO('fWind', 'Wind'), VO('fPaper', 'Paper rustle'), VO('fCreak', 'Frame creak')], [MIX('fGust', 'Air', 'calm', 'gusty'), MIX('fCrisp', 'Paper', 'soft', 'crisp'), TN_('fTone')]],
     props: [[VO('pVol', 'All props')], [MIX('pChop', 'Blades', 'soft hum', 'hard chop'), MIX('pDrift', 'Engines', 'in step', 'apart'), MIX('pRattle', 'Rubber and frame', 'quiet', 'rattle'), TN_('pTone')]],

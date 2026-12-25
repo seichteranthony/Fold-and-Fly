@@ -223,7 +223,7 @@ FBF.main = (function () {
   }
   function frame(ts) { // one refresh of the screen: the steps on every refresh, the draw on every N-th (Tony's call A at build 126: the ladder's slower rate slows only the draw)
     requestAnimationFrame(frame);
-    F.music.tick(ts, F.hear.H.on && !G.testing); // build 228: Tony's music
+    F.music.tick(ts, F.hear.H.on && !G.testing, F.hear.H.P.mVol); // build 228: Tony's music
     if (!G.run) { F.hear.rest(ts); G.Q.lastDraw = 0; G.Q.lastTs = 0; G.kSince = 0; pipShow(false); if (G.views.length) look(G.views[G.views.length - 1]); return; } // build 198: no bird camera's window over a check's view // a stop (a test, a GPU reset) is no time in the flight: the next frame starts the pacer afresh. Build 179: a check's view shows
     const fn = G.fn, FN = F.FN; fn[FN.ts] = ts; // the frame's numbers cross each call in fn, so none is boxed
     const draw = F.pacer.tick(G.Q, fn);

@@ -108,7 +108,11 @@ button:disabled { opacity: 0.55; }
 .num { position: absolute; left: -6px; right: -6px; bottom: 0; text-align: center; font: 700 14px/15px Georgia, 'Times New Roman', serif; pointer-events: none; white-space: nowrap; text-shadow: 0 0 3px #f7f4ec, 0 0 3px #f7f4ec, 0 0 2px #f7f4ec; } /* build 216 (Tony, 00:37: "Add thrust values so I can understand the throttling and rubber runout."): the thrust now, then the time that its band lasts at it, then its blades */
 .num small { display: block; font: 600 11px/13px Georgia, 'Times New Roman', serif; }
 .num .weak { color: #b5321c; }
-#opts { position: absolute; z-index: 10; right: 6px; top: calc(130px + env(safe-area-inset-top, 0px)); width: min(320px, calc(100vw - 12px)); box-sizing: border-box; pointer-events: auto; background: rgba(247, 244, 236, 0.96); color: #1f2d27; border-radius: 9px; padding: 10px 12px; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); max-height: calc(100vh - 138px); overflow-y: auto; }
+#opts { position: absolute; z-index: 10; right: 6px; top: calc(130px + env(safe-area-inset-top, 0px)); width: min(320px, calc(100vw - 12px)); box-sizing: border-box; pointer-events: auto; background: rgba(247, 244, 236, 0.96); color: #1f2d27; border-radius: 9px; padding: 10px 12px; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); max-height: calc(100vh - 138px); display: flex; flex-direction: column; }
+#optTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid rgba(29, 27, 24, 0.18); flex: none; } /* build 229 (Tony, 2026-12-24, 22:20: "sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc"): a tab for each section of the panel. The tabs and Done stay in place while a tab's settings scroll */
+#optTabs button { flex: 1 1 auto; padding: 6px 8px; min-height: 36px; font-size: 13px; }
+#optTabs button[aria-selected=true] { background: #1f2d27; color: #f7f4ec; }
+#optBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #opts[hidden] { display: none; }
 #opts h3 { margin: 0 0 6px; font: 600 14px system-ui, sans-serif; }
 #opts .nums { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 2px; }
@@ -128,7 +132,7 @@ button:disabled { opacity: 0.55; }
 #opts details { border-top: 1px solid rgba(29, 27, 24, 0.14); padding: 6px 0; }
 #opts summary { font-weight: 600; padding: 4px 0; cursor: pointer; }
 #opts #optSound { margin-bottom: 10px; }
-#opts .end { display: flex; justify-content: flex-end; }
+#opts .end { display: flex; justify-content: flex-end; padding-top: 8px; flex: none; }
 #report { pointer-events: auto; background: #fff; color: #1f2d27; max-height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 8px; border-radius: 6px; margin: 6px 0 0; }
 </style>
 </head>
@@ -139,28 +143,38 @@ button:disabled { opacity: 0.55; }
   <div id="spi" hidden></div>
   <div id="top"><div id="pip" hidden role="button" aria-label="The small viewport. A tap takes a pickup, a long press changes its zoom, and a double tap looks at the characters."><i id="pipSpi" hidden></i><span id="pipSay"></span></div><div id="tbs"><button id="optBtn">Options</button><button id="super" hidden disabled aria-label="Super build"><svg class="gear" viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true"><path d="M-1.95 -7.03 L-1.65 -9.86 L1.65 -9.86 L1.95 -7.03 L3.59 -6.35 L5.81 -8.14 L8.14 -5.81 L6.35 -3.59 L7.03 -1.95 L9.86 -1.65 L9.86 1.65 L7.03 1.95 L6.35 3.59 L8.14 5.81 L5.81 8.14 L3.59 6.35 L1.95 7.03 L1.65 9.86 L-1.65 9.86 L-1.95 7.03 L-3.59 6.35 L-5.81 8.14 L-8.14 5.81 L-6.35 3.59 L-7.03 1.95 L-9.86 1.65 L-9.86 -1.65 L-7.03 -1.95 L-6.35 -3.59 L-8.14 -5.81 L-5.81 -8.14 L-3.59 -6.35 Z"/><circle r="3.1"/></svg><span id="superPc"></span></button><button id="wind" hidden disabled aria-label="Super wind"><svg class="coil" viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true"><path d="M1.40 0.00 L1.44 0.09 L1.47 0.19 L1.49 0.30 L1.51 0.41 L1.52 0.52 L1.52 0.63 L1.51 0.75 L1.49 0.87 L1.47 0.99 L1.43 1.11 L1.38 1.23 L1.33 1.35 L1.26 1.46 L1.19 1.57 L1.11 1.68 L1.01 1.79 L0.91 1.89 L0.80 1.98 L0.68 2.07 L0.55 2.15 L0.42 2.22 L0.27 2.28 L0.12 2.34 L-0.03 2.38 L-0.19 2.42 L-0.35 2.44 L-0.52 2.45 L-0.69 2.45 L-0.87 2.44 L-1.04 2.41 L-1.22 2.37 L-1.39 2.32 L-1.57 2.26 L-1.74 2.18 L-1.91 2.09 L-2.07 1.99 L-2.23 1.88 L-2.38 1.75 L-2.52 1.61 L-2.66 1.46 L-2.79 1.30 L-2.91 1.13 L-3.01 0.95 L-3.11 0.76 L-3.19 0.56 L-3.26 0.35 L-3.32 0.14 L-3.36 -0.08 L-3.39 -0.31 L-3.40 -0.54 L-3.40 -0.77 L-3.38 -1.01 L-3.35 -1.24 L-3.29 -1.47 L-3.23 -1.71 L-3.14 -1.94 L-3.04 -2.16 L-2.92 -2.39 L-2.79 -2.60 L-2.64 -2.81 L-2.47 -3.01 L-2.29 -3.20 L-2.10 -3.38 L-1.89 -3.54 L-1.67 -3.70 L-1.44 -3.84 L-1.19 -3.97 L-0.94 -4.07 L-0.67 -4.17 L-0.40 -4.24 L-0.12 -4.30 L0.16 -4.34 L0.45 -4.36 L0.75 -4.36 L1.04 -4.34 L1.34 -4.31 L1.63 -4.25 L1.93 -4.17 L2.22 -4.07 L2.50 -3.94 L2.78 -3.80 L3.05 -3.64 L3.32 -3.46 L3.57 -3.27 L3.81 -3.05 L4.03 -2.82 L4.24 -2.56 L4.44 -2.30 L4.62 -2.02 L4.78 -1.72 L4.92 -1.41 L5.05 -1.09 L5.15 -0.77 L5.23 -0.43 L5.29 -0.08 L5.32 0.27 L5.33 0.62 L5.32 0.98 L5.28 1.34 L5.22 1.70 L5.14 2.05 L5.03 2.40 L4.89 2.75 L4.74 3.09 L4.55 3.42 L4.35 3.74 L4.12 4.05 L3.87 4.34 L3.61 4.62 L3.32 4.88 L3.01 5.12 L2.68 5.35 L2.34 5.55 L1.98 5.73 L1.61 5.89 L1.23 6.02 L0.83 6.13 L0.43 6.21 L0.02 6.27 L-0.40 6.30 L-0.82 6.30 L-1.24 6.27 L-1.66 6.21 L-2.08 6.13 L-2.49 6.02 L-2.90 5.88 L-3.30 5.71 L-3.70 5.51 L-4.08 5.29 L-4.44 5.04 L-4.79 4.76 L-5.13 4.46 L-5.44 4.14 L-5.74 3.80 L-6.01 3.43 L-6.26 3.04 L-6.49 2.64 L-6.69 2.22 L-6.86 1.78 L-7.00 1.34 L-7.11 0.88 L-7.20 0.41 L-7.25 -0.07 L-7.27 -0.55 L-7.26 -1.03 L-7.21 -1.52 L-7.14 -2.00 L-7.03 -2.48 L-6.89 -2.95 L-6.71 -3.42 L-6.51 -3.88 L-6.27 -4.32 L-6.01 -4.75 L-5.71 -5.16 L-5.39 -5.56 L-5.03 -5.93 L-4.66 -6.28 L-4.25 -6.61 L-3.83 -6.91 L-3.38 -7.19 L-2.92 -7.43 L-2.43 -7.65 L-1.93 -7.83 L-1.42 -7.98 L-0.89 -8.10 L-0.36 -8.18 L0.18 -8.23 L0.73 -8.24 L1.27 -8.21 L1.82 -8.15 L2.37 -8.05 L2.91 -7.92 L3.44 -7.75 L3.96 -7.54 L4.47 -7.30 L4.97 -7.02 L5.44 -6.71 L5.90 -6.37 L6.34 -5.99 L6.75 -5.59 L7.14 -5.15 L7.50 -4.69 L7.83 -4.21 L8.12 -3.70 L8.39 -3.17 L8.62 -2.62 L8.81 -2.06 L8.97 -1.48 L9.09 -0.89 L9.17 -0.29 L9.21 0.32 L9.21 0.93 L9.17 1.54 L9.08 2.15 L8.96 2.76 L8.80 3.36 L8.60 3.95 L8.35 4.52 L8.07 5.09 L7.75 5.63"/></svg><span id="windPc"></span></button></div></div>
   <div id="opts" hidden role="dialog" aria-label="Options">
-    <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide panels</button></div>
-    <div class="seg"><button id="skel">Skeleton</button><button id="full">Full screen</button><button id="accept">Accept test</button></div>
-    <h3>Game speed</h3>
-    <div class="nums"><span>Slowest <b id="optLoTxt"></b></span><span>Normal <b id="optHiTxt"></b></span></div>
-    <div class="pips"><div class="track"><div id="optFill" class="fill"></div></div><input id="optLo" type="range" min="0" max="1000" step="1" aria-label="Slowest slow motion"><input id="optHi" type="range" min="0" max="1000" step="1" aria-label="Normal speed"></div>
-    <h3>Impact time</h3>
-    <div class="nums"><span>Slow motion <b id="optImpLoTxt"></b></span><span>Fly-by <b id="optImpHiTxt"></b></span></div>
-    <div class="pips"><div class="track"><div id="optImpFill" class="fill"></div></div><input id="optImpLo" type="range" min="0" max="1000" step="1" aria-label="Slow motion after the last hit"><input id="optImpHi" type="range" min="0" max="1000" step="1" aria-label="The camera's fly-by"></div>
-    <h3>Camera in and out</h3>
-    <div class="nums"><span>Nearest <b id="optCamLoTxt"></b></span><span>Farthest <b id="optCamHiTxt"></b></span></div>
-    <div class="pips"><div class="track"><div id="optCamFill" class="fill"></div></div><input id="optCamLo" type="range" min="0" max="1000" step="1" aria-label="The camera's nearest"><input id="optCamHi" type="range" min="0" max="1000" step="1" aria-label="The camera's farthest"></div>
-    <h3>Sound</h3>
-    <div class="seg"><button id="optSndOn" aria-pressed="true">On</button><button id="optSndOff" aria-pressed="false">Off</button></div>
-    <div id="optSound"></div>
-    <div class="seg"><button id="optSndCopy">Copy numbers</button><button id="optSndReset">Reset sound</button></div>
-    <h3>World scale</h3>
-    <div class="nums"><span>The valley and its places <b id="optWorldTxt"></b></span></div>
-    <div class="pips"><div class="track"></div><input id="optWorld" class="one" type="range" min="0" max="1000" step="1" aria-label="World scale"></div>
-    <h3>Part limits</h3>
-    <div class="seg"><button id="optLimOn" aria-pressed="true">On</button><button id="optLimOff" aria-pressed="false">Off: free parts</button></div>
-    <h3>Frame rate</h3>
-    <div class="seg"><button id="optAuto" aria-pressed="true">Auto</button><button id="opt30" aria-pressed="false">30 fps</button><button id="opt60" aria-pressed="false">60 fps</button></div>
+    <div id="optTabs" role="tablist"></div>
+    <div id="optBody">
+      <section data-tab="Game" hidden>
+        <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide panels</button><button id="accept">Accept test</button></div>
+        <h3>Game speed</h3>
+        <div class="nums"><span>Slowest <b id="optLoTxt"></b></span><span>Normal <b id="optHiTxt"></b></span></div>
+        <div class="pips"><div class="track"><div id="optFill" class="fill"></div></div><input id="optLo" type="range" min="0" max="1000" step="1" aria-label="Slowest slow motion"><input id="optHi" type="range" min="0" max="1000" step="1" aria-label="Normal speed"></div>
+        <h3>Impact time</h3>
+        <div class="nums"><span>Slow motion <b id="optImpLoTxt"></b></span><span>Fly-by <b id="optImpHiTxt"></b></span></div>
+        <div class="pips"><div class="track"><div id="optImpFill" class="fill"></div></div><input id="optImpLo" type="range" min="0" max="1000" step="1" aria-label="Slow motion after the last hit"><input id="optImpHi" type="range" min="0" max="1000" step="1" aria-label="The camera's fly-by"></div>
+        <h3>Part limits</h3>
+        <div class="seg"><button id="optLimOn" aria-pressed="true">On</button><button id="optLimOff" aria-pressed="false">Off: free parts</button></div>
+      </section>
+      <section data-tab="Sound" hidden>
+        <div class="seg"><button id="optSndOn" aria-pressed="true">On</button><button id="optSndOff" aria-pressed="false">Off</button></div>
+        <div id="optSound"></div>
+        <div class="seg"><button id="optSndCopy">Copy numbers</button><button id="optSndReset">Reset sound</button></div>
+      </section>
+      <section data-tab="Graphics" hidden>
+        <div class="seg"><button id="skel">Skeleton</button><button id="full">Full screen</button></div>
+        <h3>Frame rate</h3>
+        <div class="seg"><button id="optAuto" aria-pressed="true">Auto</button><button id="opt30" aria-pressed="false">30 fps</button><button id="opt60" aria-pressed="false">60 fps</button></div>
+        <h3>Camera in and out</h3>
+        <div class="nums"><span>Nearest <b id="optCamLoTxt"></b></span><span>Farthest <b id="optCamHiTxt"></b></span></div>
+        <div class="pips"><div class="track"><div id="optCamFill" class="fill"></div></div><input id="optCamLo" type="range" min="0" max="1000" step="1" aria-label="The camera's nearest"><input id="optCamHi" type="range" min="0" max="1000" step="1" aria-label="The camera's farthest"></div>
+      </section>
+      <section data-tab="Terrain" hidden>
+        <h3>World scale</h3>
+        <div class="nums"><span>The valley and its places <b id="optWorldTxt"></b></span></div>
+        <div class="pips"><div class="track"></div><input id="optWorld" class="one" type="range" min="0" max="1000" step="1" aria-label="World scale"></div>
+      </section>
+    </div>
     <div class="end"><button id="optDone">Done</button></div>
   </div>
   <div id="gauges"><div id="bands" hidden><i></i><span id="bandsN"></span><span id="bandsE"></span></div><div id="stock" hidden><div><i class="st"></i><span><b id="stockS"></b></span></div><div><i class="pa"></i><span><b id="stockP"></b></span></div><div id="stockBl" hidden><i class="bl"></i><span><b id="stockB"></b></span></div></div><span id="stockE"></span></div>
@@ -175,7 +189,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b228', title: 'The music', date: '2026-12-24' };
+FBF.BUILD = { id: 'b229', title: 'Tabs in the options', date: '2026-12-24' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -3336,12 +3350,15 @@ FBF.slowmo = (function () {
 // - Build 226 (Tony, 2026-12-24, 17:45, with his final numbers from the sound lab: "final numbers ship it with the builder and expose em in the ui"): the sound, on or off, the pitch's two pips, and a
 //   group for each part of it (the crash, the flight, the props, the river) that opens and hides. The sliders are the sound's own list (proc/sound.js's GROUPS). Only a slider that he moved is kept, so
 //   a new start of one that he left alone reaches him. The time's starts are his too: 13% to 100%. Options kept by an older build take them one time (they have no sound in them).
+// - Build 229 (Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."): the panel has tabs. A tab is a
+//   section with a data-tab in shell.html, and nothing here knows their names, so a new tab is a new section there. The tab that he left open opens again. The Sound tab holds everything of the sound,
+//   with the volumes of the music and of the effects first.
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
   'use strict';
   const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
-  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, sound: true, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
+  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, sound: true, tab: '', el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
   const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
   const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
     { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },
@@ -3349,9 +3366,9 @@ FBF.opts = (function () {
     { lo: 'zin', hi: 'zout', min: 0.2, max: 4, txt: times, ids: ['optCamLo', 'optCamHi', 'optCamLoTxt', 'optCamHiTxt', 'optCamFill'] }]; // build 197: the camera's in and out
   const toPos = (P, v) => Math.round(STEPS * Math.log(v / P.min) / Math.log(P.max / P.min)), toVal = (P, p) => P.min * Math.pow(P.max / P.min, p / STEPS);
   function starts() { if (!O.slow) { O.slow = FBF.slowmo.S.hold; O.fly = FBF.rig.S.fly; O.zin = FBF.rig.S.zin; O.zout = FBF.rig.S.zout; } } // build 197: the modules' own starts, the first time
-  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
+  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; if (typeof o.tab === 'string') O.tab = o.tab; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
   function moved() { const P = FBF.hear.H.P, S = FBF.sound.P0, o = {}; for (const k in S) if (k !== 'tLo' && k !== 'tHi' && P[k] !== S[k]) o[k] = P[k]; return o; } // build 226: the sound's sliders that stand elsewhere than at their starts
-  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
+  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, tab: O.tab, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
   function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
   function show() { // the panel's numbers from O
     const E = O.el; if (!E) return;
@@ -3372,13 +3389,17 @@ FBF.opts = (function () {
   function pitch() { const q = FBF.sound.PAIR, r = row('', null), H = FBF.hear.H, lo = pip(r, q.a), hi = pip(r, 'Pitch ' + q.b), fill = r.querySelector('.fill'), nums = r.querySelector('.nums'); nums.innerHTML = '<span></span><span></span>'; const s = nums.querySelectorAll('span');
     const put = () => { const a = toPos(q, H.P[q.lo]), b = toPos(q, H.P[q.hi]); lo.value = String(a); hi.value = String(b); fill.style.left = 100 * a / STEPS + '%'; fill.style.width = 100 * (b - a) / STEPS + '%'; s[0].textContent = q.a + ' ' + q.txt(H.P[q.lo]); s[1].textContent = q.b + ' ' + q.txt(H.P[q.hi]); };
     lo.oninput = function () { H.P[q.lo] = Math.min(toVal(q, +lo.value), H.P[q.hi]); H.dirty = true; put(); save(); }; hi.oninput = function () { H.P[q.hi] = Math.max(toVal(q, +hi.value), H.P[q.lo]); H.dirty = true; put(); save(); }; O.el.snd.push(put); return r; } // the pips never cross
-  const PART = [['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['river', 'River']];
+  const PART = [['main', 'Volume'], ['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['river', 'River']];
   function numbers() { const P = FBF.hear.H.P, q = FBF.sound.PAIR, o = ['Fold & Fly ' + FBF.BUILD.id + ' sound numbers', q.a + ' ' + q.txt(P[q.lo]) + ', ' + q.b + ' ' + q.txt(P[q.hi])]; for (const [k, n] of PART) { o.push(n + ':'); for (const g of FBF.sound.GROUPS[k]) for (const f of g) o.push('  ' + f.n + ': ' + FBF.sound.say(f, P[f.k]) + (P[f.k] === FBF.sound.P0[f.k] ? '' : ' (moved)')); } o.push('', FBF.hear.line(), 'For the game: ' + JSON.stringify(P)); return o.join('\n'); } // the sliders as text, for a message
   function sound($) { const E = O.el, box = $('optSound'); E.snd = []; E.sndOn = $('optSndOn'); E.sndOff = $('optSndOff'); if (!box || !E.sndOn) { E.sndOn = null; return; }
     for (const b of [E.sndOn, E.sndOff]) b.onclick = function () { O.sound = b === E.sndOn; FBF.hear.set(O.sound); show(); save(); };
-    box.appendChild(pitch()); for (const [k, n] of PART) { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = n; d.appendChild(s); for (const g of FBF.sound.GROUPS[k]) for (const f of g) d.appendChild(slider(f, n)); box.appendChild(d); }
+    for (const f of FBF.sound.GROUPS.main[0]) box.appendChild(slider(f, 'Volume')); box.appendChild(pitch()); for (const [k, n] of PART) { if (k === 'main') continue; const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = n; d.appendChild(s); for (const g of FBF.sound.GROUPS[k]) for (const f of g) d.appendChild(slider(f, n)); box.appendChild(d); }
     const c = $('optSndCopy'), z = $('optSndReset'); if (z) z.onclick = function () { FBF.hear.set(O.sound, FBF.sound.P0); apply(); show(); save(); };
     if (c) c.onclick = function () { const t = numbers(), done = (ok) => { c.textContent = ok ? 'Copied' : 'Not copied'; setTimeout(function () { c.textContent = 'Copy numbers'; }, 1600); }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false); }; }
+  function tabs($) { // build 229: a button for each section, in their order
+    const bar = $('optTabs'), body = $('optBody'); if (!bar || !body) return; const all = Array.from(body.querySelectorAll('section[data-tab]')).map((s) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.dataset.tab; b.setAttribute('role', 'tab'); bar.appendChild(b); return { s: s, b: b, n: s.dataset.tab }; });
+    const open = (n) => { for (const t of all) { t.s.hidden = t.n !== n; t.b.setAttribute('aria-selected', t.n === n ? 'true' : 'false'); } O.tab = n; body.scrollTop = 0; };
+    for (const t of all) t.b.onclick = function () { open(t.n); save(); }; if (all.length) open(all.some((t) => t.n === O.tab) ? O.tab : all[0].n); }
   function attach(G, $) { // the options button and its panel (shell.html), for the page G
     O.G = G; load(); apply();
     const E = { btn: $('optBtn'), box: $('opts'), pairs: {}, fps: { 0: $('optAuto'), 30: $('opt30'), 60: $('opt60') }, done: $('optDone') };
@@ -3393,6 +3414,7 @@ FBF.opts = (function () {
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };
     sound($); // build 226
+    tabs($); // build 229
     E.world = $('optWorld'); E.worldTxt = $('optWorldTxt'); // build 199: the world's scale
     if (E.world) E.world.oninput = function () { const SC = FBF.world.VAL.SCALE; O.world = Math.round(100 * SC[0] * Math.pow(SC[1] / SC[0], +E.world.value / STEPS)) / 100; apply(); show(); save(); };
     show();
@@ -5902,14 +5924,15 @@ FBF.sound = (function () {
   const NW = 6, NP = 5, NV = 20, NM = 4, NF = 14, NBUB = 56, QN = 4096, NPR = 5, TN = 1024, TS = 6, NZ = 65536; // NZ: the samples of noise made at the start, and each block reads its own part of them, from a place that the dice choose. the wood's and the paper's banks, the voices and their modes, the flutter's voices, the bubbles, the queue, the props, the blade table's length and its steps from soft to hard
   const WOOD = [950, 1240, 1560, 1900, 2650, 3700], PAPER = [900, 1700, 2900, 4600, 7000]; // Hz: the sticks' lengths in the plane, and the paper's folds
   const P0 = { // the sliders' starts: Tony's final numbers from the sound lab (2026-12-24, 17:45: "final numbers ship it with the builder and expose em in the ui"). dB for the volumes, 0 to 1 for the characters, semitones for the tones. tLo, tHi: the game time's two pips, which the options set
-    tLo: 0.13, tHi: 1, pLo: 0.39, pHi: 1, vol: 0,
+    tLo: 0.13, tHi: 1, pLo: 0.39, pHi: 1, vol: 0, mVol: 0,
     cVol: 0.5, cBreak: 0, cCrunch: 0.68, cPaper: 0, cRip: 0.36, cThump: 0, cFlut: 0, cTone: -4,
     fVol: -1, fWind: 0, fPaper: 0, fCreak: 0, fGust: 0.5, fCrisp: 0.45, fTone: 2,
     pVol: -15, pChop: 0.73, pDrift: 0.62, pRattle: 0.57, pTone: 5.5,
     rVol: -0.5, rSize: 0.25, rBab: 0.55, rTone: 0 };
   // the sliders as a page shows them (the game's options: proc/opts.js; the lab: soundlab/page.js), one for each feature that an ear can tell. db: a volume, semi: a tone, mix: from one character to the other, which moves several numbers of this file at once
   const VO = (k, n) => ({ k: k, n: n, t: 'db', min: -36, max: 12 }), TN_ = (k) => ({ k: k, n: 'Tone', t: 'semi', a: 'lower', b: 'higher', min: -24, max: 24 }), MIX = (k, n, a, b) => ({ k: k, n: n, t: 'mix', a: a, b: b, min: 0, max: 1 });
-  const GROUPS = { // for each part of the sound: its volumes, then its characters
+  const GROUPS = { // for each part of the sound: its volumes, then its characters. main (build 229; Tony, 2026-12-24, 22:20: "Volume and effects sliders"): the music against its own level (proc/music.js takes this one), and all the effects together
+    main: [[Object.assign(VO('mVol', 'Music'), { max: 6 }), Object.assign(VO('vol', 'Effects'), { max: 6 })], []],
     crash: [[VO('cVol', 'The whole crash'), VO('cBreak', 'Sticks that break'), VO('cPaper', 'Paper that rips'), VO('cThump', 'The hit on the ground'), VO('cFlut', 'Paper that flutters after')], [MIX('cCrunch', 'Breaks', 'clean snap', 'slow crunch'), MIX('cRip', 'Paper', 'clean snap', 'slow rip'), TN_('cTone')]],
     flight: [[VO('fVol', 'The whole flight'), VO('fWind', 'Wind'), VO('fPaper', 'Paper rustle'), VO('fCreak', 'Frame creak')], [MIX('fGust', 'Air', 'calm', 'gusty'), MIX('fCrisp', 'Paper', 'soft', 'crisp'), TN_('fTone')]],
     props: [[VO('pVol', 'All props')], [MIX('pChop', 'Blades', 'soft hum', 'hard chop'), MIX('pDrift', 'Engines', 'in step', 'apart'), MIX('pRattle', 'Rubber and frame', 'quiet', 'rattle'), TN_('pTone')]],
@@ -6253,19 +6276,20 @@ FBF.music = (function () {
   // gap: s of silence from one play's end to the next one's start. Under 0: the next play starts so long before the end, over the theme's own fade-out (the battle's last 3.5 s), so the battle's loop has no hole.
   // vol: the share of the file's own level (-14 and -15 LUFS): the general theme stands about 3 dB under a cruise's sounds, the battle about level with them. up, down: s of its fades. anew: it starts from its beginning each time that it comes. All Claude's numbers, but the loops
   const theme = (name, file, gap, vol, up, down, anew) => ({ name: name, file: file, gap: gap, vol: vol, up: up, down: down, anew: anew, a: [null, null], at: -1, wait: 0, lev: 0, run: false, put: -1 }); // a: its players (two, for plays that overlap), at: the newest play's, wait: the silence so far (s), lev: its fade (0 to 1), run: it plays or waits in its silence, put: the volume as last set
-  const M = { general: theme('Drifting Beneath', 'drifting_beneath.webm', 180, 0.32, 2.5, 2.5, false), battle: theme('battle', 'battle.webm', -2.5, 0.5, 0.3, 4, true), attack: false, awake: false, last: 0, from: [SITE], src: 0, why: '' };
+  const M = { general: theme('Drifting Beneath', 'drifting_beneath.webm', 180, 0.32, 2.5, 2.5, false), battle: theme('battle', 'battle.webm', -2.5, 0.5, 0.3, 4, true), attack: false, awake: false, last: 0, from: [SITE], src: 0, why: '', dB: undefined, gain: 1 };
   const ALL = [M.general, M.battle];
   function player(t, i) { let a = t.a[i]; if (a) return a; a = t.a[i] = new Audio(); a.preload = 'auto'; a.onerror = function () { const next = M.from.indexOf(a.base) + 1; if (next < M.from.length) { M.src = Math.max(M.src, next); load(a, t); if (t.run) go(a); } else M.why = 'the music did not load'; }; load(a, t); return a; } // made at a theme's first play, so a page that never needs one never loads it
   function load(a, t) { a.base = M.from[M.src]; a.src = a.base + t.file; }
   function go(a) { const p = a.play(); if (p) p.then(() => { M.why = ''; }, (e) => { if (e && e.name === 'NotAllowedError') { M.awake = false; for (const t of ALL) t.run = false; } }); } // (a browser that wants another touch first gets it: wake)
   function begin(t) { t.at = t.gap < 0 && t.at === 0 ? 1 : 0; t.wait = 0; t.put = -1; const a = player(t, t.at); if (a.currentTime > 0) a.currentTime = 0; go(a); }
   function hold(t) { if (!t.run) return; t.run = false; for (const a of t.a) if (a) a.pause(); }
-  function tick(now, on) { // once each refresh: on, does someone hear it
+  function tick(now, on, dB) { // once each refresh: on, does someone hear it; dB: the options' music volume, over or under the themes' own levels
+    if (dB !== M.dB) { M.dB = dB; M.gain = dB === undefined ? 1 : dB <= -47.9 ? 0 : Math.pow(10, dB / 20); }
     const dt = Math.min(0.1, Math.max(0, (now - M.last) / 1000)); M.last = now; if (!M.awake) return; if (document.hidden) on = false; const want = M.attack ? M.battle : M.general;
     for (const t of ALL) { const goal = on && t === want;
       if (goal && !t.run) { t.run = true; if (t.at < 0) begin(t); else { const a = t.a[t.at]; if (!a.ended) go(a); const b = t.a[1 - t.at]; if (b && !b.ended && b.currentTime > 0) go(b); } } // it comes back where it stopped, in its silence too
       if (!t.run) continue;
-      t.lev = goal ? Math.min(1, t.lev + dt / t.up) : Math.max(0, t.lev - dt / (on ? t.down : STOP)); const v = t.vol * t.lev; if (v !== t.put) { t.put = v; for (const a of t.a) if (a) a.volume = v; }
+      t.lev = goal ? Math.min(1, t.lev + dt / t.up) : Math.max(0, t.lev - dt / (on ? t.down : STOP)); const v = Math.min(1, t.vol * M.gain) * t.lev; if (v !== t.put) { t.put = v; for (const a of t.a) if (a) a.volume = v; }
       if (t.lev === 0 && !goal) { hold(t); if (t.anew) { t.at = -1; for (const a of t.a) if (a && a.currentTime > 0) a.currentTime = 0; } continue; }
       const a = t.a[t.at]; if (a.ended) t.wait += dt; if (t.gap < 0 ? a.ended || a.currentTime >= a.duration + t.gap : a.ended && t.wait >= t.gap) begin(t); } }
   function hush() { for (const t of ALL) hold(t); } // the page is hidden, where no refresh comes: it stops at once, and the next tick takes it up again
@@ -10276,7 +10300,7 @@ FBF.main = (function () {
   }
   function frame(ts) { // one refresh of the screen: the steps on every refresh, the draw on every N-th (Tony's call A at build 126: the ladder's slower rate slows only the draw)
     requestAnimationFrame(frame);
-    F.music.tick(ts, F.hear.H.on && !G.testing); // build 228: Tony's music
+    F.music.tick(ts, F.hear.H.on && !G.testing, F.hear.H.P.mVol); // build 228: Tony's music
     if (!G.run) { F.hear.rest(ts); G.Q.lastDraw = 0; G.Q.lastTs = 0; G.kSince = 0; pipShow(false); if (G.views.length) look(G.views[G.views.length - 1]); return; } // build 198: no bird camera's window over a check's view // a stop (a test, a GPU reset) is no time in the flight: the next frame starts the pacer afresh. Build 179: a check's view shows
     const fn = G.fn, FN = F.FN; fn[FN.ts] = ts; // the frame's numbers cross each call in fn, so none is boxed
     const draw = F.pacer.tick(G.Q, fn);

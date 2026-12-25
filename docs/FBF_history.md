@@ -2633,3 +2633,12 @@ Tony, 2026-12-24, 21:41, in his sound conversation, with two files: "Drifting be
 **The cost**: 0.11 ms of CPU for each 16.7 ms of music to unpack here (one thread), and under 0.001 ms a frame of the page's own thread.
 
 **Checks here**: 243 unit tests, 350 s (9 of them the music's, with a stand-in for the browser's player: the loops, the silence, an attack and its end, the switch, a hidden page, a page with no music folder). The built page in a simulated browser: no error.
+
+### Build 229: tabs in the options (2026-12-24)
+
+Tony, 2026-12-24, 22:20, on the question if the music should have a volume slider: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", and "And all tge sound shit."
+
+- **The tabs** (spec 4.5): Game, Sound, Graphics and Terrain. The settings that stood in one list moved into them. The only new settings are the two volumes that he asked for.
+- **The volumes**: Music and Effects, from off to +6 dB, first in the Sound tab. The sound test page has both on its Everything panel, and its copied numbers name them.
+
+**Checks here**: 245 of 245 unit tests, 379 s. The built page in a simulated browser: each tab shows its own settings alone, both volume sliders move what they name, the last tab is kept, no error. The sound's CPU time is as before: 0.26 ms for a 16.7 ms frame with every part at once.

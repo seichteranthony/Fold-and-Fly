@@ -4,7 +4,7 @@
 import base64, os, re, subprocess, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
 ORDER = [('shared/consts.js', ''), ('proc/perf.js', ''), ('proc/sound.js', ''), ('proc/speaker.js', ''), ('proc/music.js', ''), ('soundlab/scene.js', ''), ('soundlab/view.js', ''), ('soundlab/page.js', '')]
-LAB = '3'
+LAB = '4'
 
 def read(name):
     with open(os.path.join(ROOT, name), encoding='utf-8', newline='') as f:
