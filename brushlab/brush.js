@@ -4,6 +4,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.brush = (function () {
   'use strict';
   const W = { big: 0.0114, mid: 0.0080, small: 0.0054, tiny: 0.0036, hole: 0.0040, stick: 0.0040, loose: 0.0034, prop: 0.13 }; // m, Claude's numbers from the test frame: the outline's width round a surface of more than 60, 36 and 5 squares, of fewer, round a hole, a matchstick's stroke, a loose square's, and a prop's radius
+  const BARE = '\nconst MISTAT = 125.0; fn wooded(p: vec2<f32>) -> vec2<f32> { return vec2<f32>(0.0); }\n'; // a land with no forest (forestlab/paint.wgsl says it for one with a forest)
   const NONE = 0xffff, FLAT = 0.8; // FLAT: two squares with an edge in common are one surface where their outsides turn by less than about 37 degrees
   const hash = (x) => (Math.imul(x + 7, 2654435761) >>> 24) & 255; // each line's own seed
   const wide = (n) => (n > 60 ? W.big : n > 36 ? W.mid : n > 5 ? W.small : W.tiny);
@@ -44,13 +45,13 @@ FBF.brush = (function () {
       o[b + 4] = (r.p | (r.n << 16)) >>> 0; o[b + 5] = (mm(u.w) | (mm(u.w1) << 16)) >>> 0; o[b + 6] = r.sd | (u.sd << 8) | (under(I) ? 65536 : 0); o[b + 7] = (r.kp | (r.kn << 16)) >>> 0; f[b + 8] = r.u0; f[b + 9] = r.u1; f[b + 10] = r.L; f[b + 11] = I.w; f[b + 12] = u.u0; f[b + 13] = u.u1; f[b + 14] = u.L; });
     return { words: o, nF: nF, items: items.length, groups: size.size };
   }
-  function noise(dev) { // 256 by 256, smooth from cell to cell: the bristles and the grain
+  function noise(dev) { // 256 by 256, smooth from cell to cell: the bristles
     const n = 256, d = new Uint8Array(n * n); let s = 12345; for (let i = 0; i < d.length; i++) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; d[i] = s >>> 24; }
     const t = dev.createTexture({ size: [n, n], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }); dev.queue.writeTexture({ texture: t }, d, { bytesPerRow: n }, [n, n]); return t;
   }
   async function create(R, brk) { // R: render/render.js's renderer. brk: the plane's marks at the start
-    const dev = R.dev, E = R.E, St = E.St, U = GPUBufferUsage, C = FBF.PHYS.build, X = { R: R, on: { strokes: true, props: true, paper: true, land: true, sky: true, lines: true, dots: true }, dark: 0, spin: 1, turn: 0, grain: 1, f: new Float32Array(16), jump: 1 };
-    const head = 'const SCATTER = ' + C.glue.scatter.toFixed(6) + '; const STICKW = ' + W.stick.toFixed(5) + '; const LOOSEW = ' + W.loose.toFixed(5) + ';\n', mod = X.mod = dev.createShaderModule({ code: FBF.wgsl.draw + '\n' + head + FBF.wgsl.brush + (FBF.wgsl.land || '') });
+    const dev = R.dev, E = R.E, St = E.St, U = GPUBufferUsage, C = FBF.PHYS.build, X = { R: R, on: { strokes: true, props: true, paper: true, land: true, sky: true, lines: true, dots: true }, dark: 0, spin: 1, turn: 0, f: new Float32Array(16), jump: 1 };
+    const head = 'const SCATTER = ' + C.glue.scatter.toFixed(6) + '; const STICKW = ' + W.stick.toFixed(5) + '; const LOOSEW = ' + W.loose.toFixed(5) + ';\n', mod = X.mod = dev.createShaderModule({ code: FBF.wgsl.draw + '\n' + head + FBF.wgsl.brush + (FBF.wgsl.land ? FBF.wgsl.land + (FBF.wgsl.paint || BARE) : '') });
     X.bend = 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width); X.grip = C.glue.strength * C.stick.width * C.stick.width * (4 + C.glue.endGrain); X.snap = C.pushSnap;
     const cp = (e) => dev.createComputePipelineAsync({ layout: 'auto', compute: { module: mod, entryPoint: e } }), over = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } }, V3 = (o) => ({ arrayStride: 36, attributes: [0, 1, 2].map((i) => ({ shaderLocation: i, offset: 12 * i, format: 'float32x3' })) });
     const rp = (vs, fs, o) => dev.createRenderPipelineAsync({ layout: 'auto', vertex: { module: mod, entryPoint: vs, buffers: o.buf || [] }, fragment: { module: mod, entryPoint: fs, targets: [{ format: R.fmt, blend: o.blend ? over : undefined }] }, primitive: { topology: o.strip ? 'triangle-strip' : 'triangle-list', cullMode: o.cull || 'none', frontFace: 'ccw' }, depthStencil: Object.assign({ format: 'depth24plus', depthWriteEnabled: !o.blend, depthCompare: 'less' }, o.bias ? { depthBias: 2 * o.bias, depthBiasSlopeScale: o.bias, depthBiasClamp: 1e-5 * o.bias } : {}) });
@@ -66,22 +67,22 @@ FBF.brush = (function () {
     const b = E.buf, g = (p, l) => dev.createBindGroup({ layout: X.p[p].getBindGroupLayout(0), entries: l.map(([i, r]) => ({ binding: i, resource: r.usage !== undefined && r.size !== undefined && !r.createView ? { buffer: r } : r })) }), tex = [[32, X.tex.createView()], [33, X.sam]], sh = [[22, R.sview], [23, R.ssam]];
     const pap = [[0, R.cam], [1, b.pos], [2, b.old], [6, b.mrk], [8, b.sqr], [9, b.pap], [10, R.psd], [12, b.rst]];
     X.g = { load: g('load', [[0, R.cam], [1, b.pos], [2, b.old], [3, b.lnk], [4, b.lne], [5, b.trn], [6, b.mrk], [8, b.sqr], [24, X.u], [25, X.ld]]), paper: g('paper', pap.concat([[27, X.qc]])), stroke: g('stroke', [[0, R.cam], [1, b.pos], [2, b.old], [24, X.u], [26, X.ld], [28, X.qc], [29, X.pl], [30, X.sk]]),
-      ink: g('ink', [[0, R.cam], [24, X.u], [31, X.sk]].concat(tex)), out: g('out', pap.concat([[24, X.u]], tex)), ins: g('ins', pap.concat([[24, X.u]], tex)), land: g('land', [[0, R.cam], [24, X.u]].concat(sh, tex)), tile: g('tile', [[0, R.cam], [24, X.u]].concat(sh, tex)), prop: g('prop', [[0, R.cam], [1, b.pos], [2, b.old], [5, b.trn], [24, X.u]].concat(tex)) };
+      ink: g('ink', [[0, R.cam], [24, X.u], [31, X.sk]].concat(tex)), out: g('out', pap.concat([[24, X.u]])), ins: g('ins', pap.concat([[24, X.u]])), land: g('land', [[0, R.cam], [24, X.u]].concat(sh)), tile: g('tile', [[0, R.cam], [24, X.u]].concat(sh)), prop: g('prop', [[0, R.cam], [1, b.pos], [2, b.old], [5, b.trn], [24, X.u]].concat(tex)) };
     X.jump = 1;
   }
   function blades(X) { X.R.dev.queue.writeBuffer(X.pr, 0, X.prop); } // the props and the loose blades as X.prop holds them, X.nP of them
   const VOID = { setPipeline() {}, setBindGroup() {}, setVertexBuffer() {}, draw() {}, end() {} };
-  function draw(X, enc, vp, fn, T) { // the frame in brush. T: t the game time (s), dt its step, ts the two timestamps' writes: the kernels' and the picture's
+  function draw(X, enc, vp, fn, T) { // the frame in brush. T: t the game time (s), dt its step, tc and tr the two timestamps' writes: the kernels' and the picture's. In the game also aim (proc/nav.js's: the view follows the plane) and over(p), what draws last in the same pass
     const R = X.R, E = R.E, St = E.St, u = X.f, P = X.p, G = X.g; let shade = null;
-    FBF.render.draw(R, { beginRenderPass: (d) => (d === R.sdesc ? enc.beginRenderPass(d) : VOID), beginComputePass: () => VOID }, vp, fn); // the renderer's own numbers for the camera, the tiles and the shadow's picture, with no picture drawn
-    u[0] = R.w / 1080; u[1] = T.t; u[2] = T.dt; u[3] = X.dark; u[4] = R.w; u[5] = R.h; u[6] = St.nS; u[7] = X.nF; u[8] = X.bend; u[9] = X.grip; u[10] = X.snap; u[11] = X.jump; X.turn += T.dt * 1.5 * X.spin; u[12] = X.turn; u[13] = X.spin; u[14] = X.grain; X.jump = 0; R.dev.queue.writeBuffer(X.u, 0, u); if (X.L && X.hi) FBF.land.ready(X.L, X.hi, T.t);
+    FBF.render.draw(R, { beginRenderPass: (d) => (d === R.sdesc ? enc.beginRenderPass(d) : VOID), beginComputePass: (d) => (T.aim ? enc.beginComputePass(d) : VOID) }, vp, fn, undefined, T.aim); // the renderer's own numbers for the camera, the tiles and the shadow's picture, with no picture drawn
+    u[0] = R.w / 1080; u[1] = T.t; u[2] = T.dt; u[3] = X.dark; u[4] = R.w; u[5] = R.h; u[6] = St.nS; u[7] = X.nF; u[8] = X.bend; u[9] = X.grip; u[10] = X.snap; u[11] = X.jump; X.turn += T.dt * 1.5 * X.spin; u[12] = X.turn; u[13] = X.spin; X.jump = 0; R.dev.queue.writeBuffer(X.u, 0, u); if (X.L && X.hi) FBF.land.ready(X.L, X.hi, T.t);
     const c = enc.beginComputePass(T.tc ? { timestampWrites: T.tc } : undefined); c.setPipeline(P.load); c.setBindGroup(0, G.load); c.dispatchWorkgroups(Math.ceil(St.nS / 64)); c.setPipeline(P.paper); c.setBindGroup(0, G.paper); c.dispatchWorkgroups(Math.ceil(St.nQ / 64)); c.setPipeline(P.stroke); c.setBindGroup(0, G.stroke); c.dispatchWorkgroups(Math.ceil((St.nS + X.nF + St.nQ) / 64)); if (X.L && X.hi) FBF.land.prep(X.L, c, X.on); c.end();
     const bg = X.dark ? [0.1011, 0.0822, 0.0458] : [0.988, 0.976, 0.953]; R.desc.timestampWrites = T.tr; const cv = R.color.clearValue; R.color.clearValue = { r: bg[0], g: bg[1], b: bg[2], a: 1 }; const p = enc.beginRenderPass(R.desc); R.color.clearValue = cv; R.desc.timestampWrites = undefined;
     if (X.L && X.hi) FBF.land.draw(X.L, p, X.on, R); else if (X.on.land) { p.setPipeline(P.land); p.setBindGroup(0, G.land); p.setVertexBuffer(0, R.wbuf); p.draw(R.gp); const Tr = R.terr; if (Tr) { p.setPipeline(P.tile); p.setBindGroup(0, G.tile); p.setVertexBuffer(0, Tr.buf); for (let i = 0; i < Tr.slots; i++) if (Tr.key[i] !== null) p.draw(Tr.vt, 1, i * Tr.vt); } if (X.more) X.more(p); }
     if (X.on.paper) { p.setPipeline(P.out); p.setBindGroup(0, G.out); p.draw(R.nq * 6); p.setPipeline(P.ins); p.setBindGroup(0, G.ins); p.draw(R.nq * 6); }
     if (X.on.strokes) { p.setPipeline(P.ink); p.setBindGroup(0, G.ink); p.draw(4, X.nK); }
     if (X.on.props && X.nP) { p.setPipeline(P.prop); p.setBindGroup(0, G.prop); p.setVertexBuffer(0, X.pr); p.draw(4, X.nP); }
-    p.end();
+    if (T.over) T.over(p); p.end();
   }
   return { W: W, plan: plan, create: create, shape: shape, blades: blades, draw: draw };
 })();

@@ -49,7 +49,8 @@ Tony, 2026-12-25: "that was a pretty good dark to light transition sunrise kinda
 
 - **The sun** (`SUN` in `lab.js`) rolls from one side of the valley's end to the other in 10 minutes: 40 degrees to each side, from 4.5 degrees under the horizon up to 6 degrees and down again. The angles are Claude's numbers. It turns with the look down the valley, so it stays at the valley's end in every bend.
 - **The shadow line** (`litAt`): each row of the valley casts the shadow of its own four edges on the sun's side. So the line comes down the far wall, crosses the floor and goes up the other wall, as on a sundial. The bends of the valley move it too. In the shadow lies a thin wash of ink and blue, darkest along the line. Just outside it the light is warm.
-- The game's own sun still goes behind the plane and over it (`render/render.js`'s `SKY`: Tony's build 216), and it casts the plane's own shadow here too. Tony, 2026-12-25, on whether that shadow stays ahead of the plane with the sun in front: "Keep it ahead". So these are two lights on purpose: the sun at the valley's end lights the land, and the plane's own light stays behind it.
+- **The plane's own shadow** has a light of its own that stands still (`LAMP` in `render/render.js`, so the game's sources have it too, and the next build shows it). Tony, 2026-12-25: "Take away the sky travel moving light point for the plane shadow strokes, so it's a cleaner height indicator. Put it behind the camera." and, on the sun in front: "Keep it ahead". It stands behind the plane's heading, 5 degrees to its left as the following cam does, and 45 degrees up. So the shadow lies straight under the plane on the screen, as far ahead of it on the ground as the plane is high. It hangs on the heading, so a crash's swing of the camera does not move it (Tony, 2026-12-24: "it's wierd on the camera"). The high flight's view stands lower, so the light stands 29 degrees up there.
+- In the game the sun and the moon still cross the sky as at build 216. The painted sun at the valley's end replaces them when the brush goes in.
 
 ## Close to the ground
 
@@ -58,6 +59,11 @@ Tony, 2026-12-25: "Close to the ground, to preserve the white primary, it should
 - Within about 35 m the paper stays white, and the washes come in with the distance. The road, the stream and the plane are strokes.
 - **The stipple** (`stipC`, `vsDt`) is up to 24,000 points and blades of grass. Each belongs to a cell of a grid on the ground, so it holds to the ground and never slides. There is a grid for each size of cell, each twice the last. A point shows where the ground is dark enough for its own number and where its grid's cells come out at the right size on the screen. So points come and go one by one. The darkness comes from slow blotches, the foot of a wall, the banks, the road's sides, the valley's shadow, its line, and the plane's own shadow.
 - Under the plane the game's own ground mesh draws (`fsNr`), whose triangles the wheels touch.
+
+## The paper and the still strokes
+
+- **No grain on the screen.** Tony, 2026-12-25: "The paper grain feels like a dirty screen kinda." Up to lab 4 one grain lay still over the whole picture while the world moved under it. Now white paper is clean, a stroke's grain is its own bristles, and a wash's pigment (`grainOn`) lies on the ground with the wash. `grainAt` gives a flat 0.5 and stays only for the forest's paint, which still asks for it.
+- **Still strokes**, a button. Tony, 2026-12-25: "Make a setting, I wanna try brush stokes that anchor with the camera instead of the ground, so it's more of a static painting of a scene morphing than flying through a painted landscape." With it on, the marks keep their places before the eye: where a stroke starts and lifts off, its bristles, the washes' blotches and pigment, the points, the sky's washes (`hang` in `land.wgsl`; `H.still` in `land.js`). The scene stays the ground's in both ways: where the lines run, the colors of a place, how dark it is, the shadows, the mist. Off is the start.
 
 ## The broken blades
 

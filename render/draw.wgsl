@@ -20,11 +20,11 @@ struct Cam {
   gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), 0, 0, 0
   pat: vec4<f32>,  // build 199: in the valley, the ground mesh's square (x0, y0, x1, y1), where the terrain draws nothing (fsT): the mesh is the step's own ground there
   fog: vec4<f32>,  // build 199: the terrain's fog to the sky, from x m to y m from the eye
-  sun: vec4<f32>,  // build 216: the way to the sun's or the moon's light (a unit vector; build 223: it turns with the plane's heading), which casts the shadow and light nothing else; w 1 while the paper casts its shadow's outline
+  sun: vec4<f32>,  // build 216: the way to the still light behind the camera that casts the plane's shadow (a unit vector: render.js's LAMP; build 223: it turns with the plane's heading), and lights nothing else; w 1 while the paper casts its shadow's outline
   shu: vec4<f32>,  // where a point p of the world lies on the shadow's picture (smap): across it at dot(p, shu.xyz) + shu.w (0 to 1)
   shv: vec4<f32>,  // and down it
-  shc: vec4<f32>,  // x: the plane's middle along the way to the sun (m): only what lies under it takes the shadow; y: the outline's half width (px); z: how strong it shows; w 0
-  orb: vec4<f32>,  // the disc in the sky at that way: x 0 none, 1 the sun, 2 the moon; y its size (the tangent of its radius); z, w (build 223) the cosine and the sine of the angle over the ground from the light's way to the disc's own
+  shc: vec4<f32>,  // x: the plane's middle along the way to that light (m): only what lies under it takes the shadow; y: the outline's half width (px); z: how strong it shows; w: the way to the disc in the sky, its z
+  orb: vec4<f32>,  // the disc in the sky: x 0 none, 1 the sun, 2 the moon; y its size (the tangent of its radius); z, w the way to it, its x and its y
 }
 @group(0) @binding(0) var<uniform> cam: Cam;
 @group(0) @binding(1) var<storage, read> pos: array<vec4<f32>>; // 2 a joint: the place's high part, its low part (a line needs only the high part)
@@ -65,7 +65,7 @@ struct Aim { // build 208: the numbers of the camera's aim (aimC)
 @group(0) @binding(22) var smap: texture_2d<f32>; // build 216: the paper as the sun sees it (vsS): 1 where paper stops the light
 @group(0) @binding(23) var ssam: sampler;
 fn shadowLine(w: vec3<f32>) -> f32 { // build 216 (Tony, 2026-12-24, 00:54: "We need a shadow boundary vector from a high noon sun or just off so that we cast a shadow just behind us, generally, for depth feeling. Not filled just the outline for now, respecting the current wing coverage and stuff but no stick shadows. Paper."):
-  // and, 01:04: "It's gotta be  chasing light so we can see it when moving."): how strong the outline of the paper's shadow shows at the world's point w. The light is the sun's or the moon's, on their orbit (render.js's sky). The point goes along the sun's way onto the shadow's picture, and eight looks round it, a line's half width away on the screen, find an edge: some see paper, and some see none. So the line follows the ground, it is as wide everywhere on the screen, and where one paper lies over another there is no line
+  // and, 01:04: "It's gotta be  chasing light so we can see it when moving."): how strong the outline of the paper's shadow shows at the world's point w. The light stands still behind the camera (render.js's LAMP). The point goes along the light's way onto the shadow's picture, and eight looks round it, a line's half width away on the screen, find an edge: some see paper, and some see none. So the line follows the ground, it is as wide everywhere on the screen, and where one paper lies over another there is no line
   let q = vec2<f32>(dot(w, cam.shu.xyz) + cam.shu.w, dot(w, cam.shv.xyz) + cam.shv.w); let dx = dpdx(q) * cam.shc.y; let dy = dpdy(q) * cam.shc.y;
   if (cam.sun.w < 0.5 || q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || dot(w, cam.sun.xyz) > cam.shc.x) { return 0.0; }
   var lo = 1.0; var hi = 0.0;
@@ -188,7 +188,7 @@ struct OOut {
 }
 @vertex fn vsO(@builtin(vertex_index) vi: u32) -> OOut { // build 216 (Tony, 2026-12-24, 01:08: "It's just the shadow and a thing on a big orbit in the sky that is occluded by the horizon plus a little"): the sun's or the moon's square, farther off than everything else, so the ground and the plane hide it
   var o: OOut; let k = vi % 6u; o.q = 1.15 * vec2<f32>(select(-1.0, 1.0, k == 1u || k == 2u || k == 4u), select(-1.0, 1.0, k == 2u || k == 4u || k == 5u));
-  let l = cam.sun.xyz; let d = vec3<f32>(l.x * cam.orb.z - l.y * cam.orb.w, l.x * cam.orb.w + l.y * cam.orb.z, l.z); let a = normalize(cross(d, select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 1.0, 0.0), abs(d.z) > 0.99))); let b = cross(a, d);
+  let d = vec3<f32>(cam.orb.zw, cam.shc.w); let a = normalize(cross(d, select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 1.0, 0.0), abs(d.z) > 0.99))); let b = cross(a, d);
   o.p = cam.vp * vec4<f32>(cam.eye.xyz + 100.0 * (d + cam.orb.y * (o.q.x * a + o.q.y * b)), 1.0); o.p.z = 0.999999 * o.p.w;
   if (cam.orb.x < 0.5) { o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); }
   return o;
