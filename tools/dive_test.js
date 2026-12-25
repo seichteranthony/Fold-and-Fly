@@ -2,15 +2,15 @@
 // CPU step with its contacts, with gravity, no catch and no tree, and with the air when AIR=1. Its keel lies along its path, DIVE degrees under the horizon, at V m/s, and its lowest built joint
 // starts GAP over the floor. Each size prints the hit (the first slot that touches, the impact's substeps, how deep a joint went under the floor, the largest push along a stick), the breaks by
 // part, the pieces at the end, the energy (strain, motion, height and the floor's springs: its largest rise in one step's slot), and how it lies at the end: the parts on the floor, the fastest joint.
-// Usage: [STAGE='matchstick plane'] [SIZES='0:0,2,8', or all (build 205: a form, or a form and a ring; tools/lab_load.js's sizes)] [V=5 m/s] [DIVE=45 degrees] [GAP=0.005 m] [AIR=1] [TRACE=0.1 the energy every 0.1 s] [JS=2 the slow motion's least kind, h / 2^JS, build 182] node tools/dive_test.js [seconds of game time, 3]
+// Usage: [STAGE='matchstick plane'] [SIZES='0:0,2,8', or all (build 205: a form, or a form and a ring; tools/lab_load.js's sizes)] [V=5 m/s] [DIVE=45 degrees] [GAP=0.005 m] [AIR=1] [TRACE=0.1 the energy every 0.1 s] [JS=2 the slow motion's least kind, h / 2^JS, build 182] [ROUNDS=8 the solve's rounds, build 227] node tools/dive_test.js [seconds of game time, 3]
 const F = require('./lab_load.js')(undefined, ['proc/grown.js']), g = F.PHYS.g, h = 1 / F.TIME.rate, D = F.D2R;
 const SECS = +(process.argv[2] || 3), STAGE = process.env.STAGE || 'matchstick plane', V = +(process.env.V || 5), DIVE = +(process.env.DIVE || 45) * D, GAP = +(process.env.GAP || 0.005), AIR = !!process.env.AIR, JS = +(process.env.JS || 0);
-const B = F.grow.plane(STAGE), St = F.frame.make(B), Air = F.air.make(B, St), n = St.n, nS = St.nS, P = St.pos, Lv0 = F.levels.make(St), sizes = F.lab.sizes(St, process.env.SIZES || (St.forms > 1 ? '0:0' : '0'));
+const B = F.grow.plane(STAGE), St = F.frame.make(B), Air = F.air.make(B, St), n = St.n, nS = St.nS, P = St.pos, sizes = F.lab.sizes(St, process.env.SIZES || (St.forms > 1 ? '0:0' : '0'));
 const run = (gn) => { let r; do r = gn.next(); while (!r.done); return r.value; }, t0 = Date.now();
 console.log(STAGE + ': ' + n + ' joints, ' + nS + ' sticks, ' + (St.mass * 1000).toFixed(1) + ' g whole; nose first at ' + V + ' m/s, ' + (DIVE / D).toFixed(0) + ' degrees down, the lowest joint ' + (GAP * 1000).toFixed(1) + ' mm over the floor; ' + SECS + ' s of game time, ' + (AIR ? 'with the air' : 'no air'));
 for (const z of sizes) {
   const ring = z.name, img = F.grown.image(St, z.built, z.form), Wn = F.world.numbers(St); Wn.caps = []; Wn.ground = 0; // the floor alone
-  const LvI = F.levels.make(St, { brk: img.mrk, lab: img.lab, gone: img.gone, whisk: Lv0.whisk }), O = F.cpuStep.make(St, Lv0, Wn); O.home = { img: img, Lv: LvI };
+  const O = F.cpuStep.make(St, Wn); O.home = { img: img };
   const on = (i) => !img.gone[i] && img.lab[i] === img.main, th = -DIVE, q = [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], zr = (i) => P[i * 4 + 1] * Math.sin(th) + P[i * 4 + 2] * Math.cos(th); // the keel along the path, nose down
   const low = F.world.sit(St, on, th).low; // build 198: a wheel's rim counts
   F.cpuStep.home(O, { v: [0, V * Math.cos(DIVE), -V * Math.sin(DIVE)], q: q, c: [0, 0, GAP - low] });
@@ -21,6 +21,7 @@ for (const z of sizes) {
   const mid = () => { let m = 0, p = [0, 0, 0]; for (let i = 0; i < n; i++) if (on(i)) { m += O.m[i]; for (let c = 0; c < 3; c++) p[c] += O.m[i] * O.v[i * 3 + c]; } return (Math.hypot(p[0], p[1], p[2]) / m).toFixed(3); }; // build 182: the built plane's balance point's speed (the keeper's stop reads the main piece's)
   const push = { f: 0, k: -1, t: 0 }; // the largest push along a stick in the run (N): E a^2 / L times its squeeze (proc/frame.js's k64)
   const E0 = Et(); let t = 0, calls = 0, first = -1, sub = 0, deep = 0, deepAt = -1, rise = 0, riseAt = -1, finite = true, maxC = 0, prev = E0.all, nextTrace = +(process.env.TRACE || 0);
+  if (process.env.ROUNDS) F.SOLVE.rounds = +process.env.ROUNDS; // ROUNDS=8 (build 227): the solve's rounds, for a converged crash to hold the game's own against
   while (t < SECS - 1e-9) {
     if (A) F.cpuAir.forces(A, O, [0, 0, 0], 0, 0);
     const tr = F.cpuStep.step(O, { acc: [0, 0, -g], air: A, catch: false, js: JS }); calls++; t += tr.dt; if (tr.sub) sub++; // a slot of h, or an impact's substep of h / 2^j

@@ -2597,3 +2597,26 @@ Tony, 2026-12-24, 17:45, in his sound conversation, with the numbers that he had
 **Mended on the way**: a volume of the crash also scaled the flight's rustle. The monitor said "over" in its first seconds, since a sound thread's clock gives whole milliseconds. A plane that starts with loose squares on the ground made them land again.
 
 **Checks here**: 233 unit tests, 511 s (14 of them the sound's): 232 passed, and the one that held the old starts of the game's time was right once it had Tony's 13% and 100%. The built page in a simulated browser with made-up summaries: the start, the roll, a climb, a hit, the slow motion, each option, the switch, Home: no error. No GPU test here: the phone's run is Tony's.
+
+### Build 227: the crash math on the GPU (2026-12-24)
+
+Tony, 2026-12-22, 18:57: "The problem is those long bits on the cpu. That's meant to be figured on gpu. The plane is meant to be like a state machine in a dumb way", and 20:11: "I'm not trying to collapse what we have. I'm trying to integrate the expensive part the cpu is doing into what the GPU is doing." With build 224's log on 2026-12-24 at 18:21, and build 226's log (the sound's build) at 19:47: both fail by the long wing alone.
+
+- **What is new** (spec 6.7): the solve's coarse correction has fixed blocks, made once from the design. The GPU adds up in each round what holds them, from the parts as they stand in that moment, and solves them together exactly. The CPU's job for it (2 s of work after each change, whose result acted 3 s later) is gone, with 13 kernels.
+- **The long wing's dive** is not mended: its cause is the air's lattice, which the CPU still makes. Claude first named the wrong table to Tony, and sent him the correction in the same turn (two things had changed at once in the lab). Build 228 is that step.
+- **The proof** (glued ends broken / sticks snapped / paper squares peeled, on the CPU step):
+
+| The crash | Build 226 | Build 227 | Solved to its end (8 rounds) |
+|---|---|---|---|
+| The start plane at 10 m/s, nose first, from 5.0, 5.3 and 5.6 mm | 263 / 12 / 32, 227 / 13 / 36, 270 / 17 / 45 | 333 / 19 / 53, 366 / 17 / 79, 321 / 11 / 51 | 350 / 18 / 73 |
+| The start plane at 6 m/s, 45 degrees | 68, 64, 61 ends | 75, 70, 73 ends | 126, 123 ends |
+| Two engines at 10 m/s, 60 degrees | 528 / 24 / 54, 563 / 22 / 65, 607 / 15 / 64 | 722 / 18 / 92, 737 / 21 / 115, 916 / 17 / 150 | 972 / 20 / 173 (from 5.0 mm) |
+
+  The same parts break, and the pieces have about the same sizes. More glue breaks in the wing and the tail, because the shock reaches them in the same step.
+
+- **One step against the converged one** (the root mean square of the joints' distance, um, for five states out of crashes of the start plane; the levels' two rounds / the new two rounds / the new one round): 170 / 60 / 93, 200 / 79 / 214, 139 / 47 / 70, 142 / 43 / 65, 84 / 20 / 34. With two engines: 23 / 24 / 28, 18 / 13 / 17, 16 / 12 / 15, 86 / 63 / 69.
+- **What did not work**: blocks of whole cross sections alone broke only half as much glue in a crash at 45 degrees. A loose joint on a slack, cracked stick stepped 0.1 m and made the line search refuse the whole plane's correction: the fading pull had no stiffness in the matrix. A block that a cut went through belonged to the piece with most of its joints, and its other joints then stood still in the plane's own correction: now it belongs to the plane.
+- **The GPU against the CPU step** (the software GPU here, each kernel's own check alone): three free steps within 0.09 um, a hit's eight slots within 0.49 um, on the wheels 0.12 um, the nosedive 0.03 um, the debris 0.05 um, the pieces 0.06 um, the growth's slots within 0.6 um.
+
+**Checks here**: 234 unit tests, 454 s, all right.
+

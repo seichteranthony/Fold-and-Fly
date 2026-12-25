@@ -9,23 +9,23 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.cpuStep = (function () {
   'use strict';
   const SV = FBF.SOLVE, EN = FBF.energy, PRESS = 256; // PRESS: the most pressed points a slot stops (particle/frame.wgsl's press holds a list of 256)
-  function make(St, Lv, W) { // a structure's state at rest, and the scratch the step uses; W: the world (world(St)), or none
-    const n = St.n, NA = FBF.frame.loss.arms.length, O = { St: St, Lv: Lv, Lv0: Lv, W: W || null, ct: null, kind: 0, kindp: 0, dtp: 1 / FBF.TIME.rate, n: n, x: new Float64Array(3 * n), v: new Float64Array(3 * n), xm: new Float64Array(3 * n), vm: new Float64Array(3 * n), gs: new Float64Array(7 * NA * St.nS), gsm: new Float64Array(7 * NA * St.nS), gst: new Float64Array(7 * NA * St.nS), ghNow: true, caught: false, q: new Float64Array(4 * n), w: new Float64Array(3 * n), y: new Float64Array(3 * n), qy: new Float64Array(4 * n), xc: new Float64Array(3 * n), qc: new Float64Array(4 * n), xt: new Float64Array(3 * n), qt: new Float64Array(4 * n), dm: new Float64Array(3 * n), xh: new Float64Array(3 * n), airC: null, g: new Float64Array(6 * n), dz: new Float64Array(6 * n), m: St.jointMass.slice(), L: EN.make(), rotJ: new Float64Array(9 * n), nodeR: new Float64Array(9 * Lv.turns.nn), trace: [], qm: new Float64Array(4 * n), gl: { e: new Float64Array(6 * St.nS), tau: new Float64Array(St.nS), f: 1, share: new Float64Array(St.nT).fill(1) }, brk: new Uint16Array(St.nS + St.nQ), pap: new Float64Array(PP * St.nQ), pc: null }; // pap: each square's flap (build 148: paper below). brk: each stick's breaks (bit 0 end i, bit 1 end j, bit 2 snapped), then each square's peeled edges (bit e: edge e; bit 4 + e with it when a band let the edge go). gl.share: each tie's share of its square for the slot
+  function make(St, W) { // a structure's state at rest, and the scratch the step uses; W: the world (world(St)), or none
+    const n = St.n, NA = FBF.frame.loss.arms.length, B = FBF.blocks.of(St), O = { St: St, B: B, bm: FBF.blocks.room(B), out: new Uint8Array(n), W: W || null, ct: null, kind: 0, kindp: 0, dtp: 1 / FBF.TIME.rate, n: n, x: new Float64Array(3 * n), v: new Float64Array(3 * n), xm: new Float64Array(3 * n), vm: new Float64Array(3 * n), gs: new Float64Array(7 * NA * St.nS), gsm: new Float64Array(7 * NA * St.nS), gst: new Float64Array(7 * NA * St.nS), ghNow: true, caught: false, q: new Float64Array(4 * n), w: new Float64Array(3 * n), y: new Float64Array(3 * n), qy: new Float64Array(4 * n), xc: new Float64Array(3 * n), qc: new Float64Array(4 * n), xt: new Float64Array(3 * n), qt: new Float64Array(4 * n), dm: new Float64Array(3 * n), xh: new Float64Array(3 * n), airC: null, g: new Float64Array(6 * n), dz: new Float64Array(6 * n), m: St.jointMass.slice(), L: EN.make(), trace: [], qm: new Float64Array(4 * n), gl: { e: new Float64Array(6 * St.nS), tau: new Float64Array(St.nS), f: 1, share: new Float64Array(St.nT).fill(1) }, brk: new Uint16Array(St.nS + St.nQ), pap: new Float64Array(PP * St.nQ), pc: null }; // pap: each square's flap (build 148: paper below). brk: each stick's breaks (bit 0 end i, bit 1 end j, bit 2 snapped), then each square's peeled edges (bit e: edge e; bit 4 + e with it when a band let the edge go). gl.share: each tie's share of its square for the slot
+    { const m = new Map(); for (let k = 0; k < B.ns; k++) m.set(B.tab[B.at.slot + 2 * k] * B.nb + B.tab[B.at.slot + 2 * k + 1], k); O.placeOf = (a, b) => { const v = m.get(a * B.nb + b); return v === undefined ? -1 : v; }; } // build 227: the place of the matrix between two blocks, the earlier one first
     O.ys = new Float64Array(3 * n); // build 180: the end of the slot's free move, on which its contacts were searched (touch, and again after each round with the solve's own move)
     O.poff = new Uint8Array(St.nQ); O.poffN = 0; // build 192: each square's paper flag (over), and their count
     O.cnt = new Uint32Array(St.nS + St.nQ); O.over = 0; // build 190: each part's count of builds (particle/frame.wgsl's mrk after the marks), whose dice it rolls (Tony, 2026-12-16, 21:41), and the overspeed's charge in us (pcs's header + 8). Home keeps the counts
     O.gone = new Uint8Array(n); // build 152: 1 for each joint of a part that left the step (particle/frame.wgsl's pieL, and pcs's last region). The step holds it where it is
     O.und = new Float64Array(n); O.unN = new Uint8Array(n); O.sink = new Float64Array(n); // sink (build 212): how far the ground bends each leg at the slot's end (m, straight up): the draw lifts its wheel or pin by it. Build 208: 1 for a joint that the spider built and that still stands under the ground, as the slot starts and as its contacts found it (trn's w on the GPU)
     const mm = new Float64Array(n); O.pc = { lab: new Uint32Array(n), main: 0, count: 1, cnt: [0, 0, 0], run: false, gen: 0, sa: new Uint32Array(n), sb: new Uint32Array(n), mass: new Float64Array(n), of: new Uint8Array(n), mm: mm, mo: { n: n, m: mm } }; // the pieces as the step reads them (build 138): each joint's piece as the last finished search left it, the plane, the count,
-    // the breaks' counts when the search last started, the search's two sets of labels, each piece's mass, and one piece's masses for its fit. Lv0: the design's levels, and Lv: the levels that the step runs on (build 140)
+    // the breaks' counts when the search last started, the search's two sets of labels, each piece's mass, and one piece's masses for its fit. B (build 227): the coarse correction's fixed blocks (proc/blocks.js), and bm the room for their solve
     reset(O);
     return O;
   }
   function reset(O) { // at rest, unturned, still, with the same history: the slot before a step of h
     const St = O.St; O.ct = null; O.ghNow = true; O.caught = false; O.dtp = 1 / FBF.TIME.rate; O.kindp = 0; if (O.brk) O.brk.fill(0); if (O.pap) O.pap.fill(0); O.over = 0; O.poff.fill(0); O.poffN = 0; // build 190: home empties the overspeed's charge (pieH), and keeps the counts of builds. Build 192: and no paper's flag
-    if (O.Lv !== O.Lv0) { O.Lv = O.Lv0; O.nodeR = new Float64Array(9 * O.Lv.turns.nn); } // whole again: the design's levels
     O.pc.lab.fill(0); O.pc.main = 0; O.pc.count = 1; O.pc.cnt = [0, 0, 0]; O.pc.run = false; O.pc.gen = 0; O.gone.fill(0); // one piece, no search ended since home, and no part gone
-    if (O.home) { const H = O.home.img; O.brk.set(H.mrk); O.pc.lab.set(H.lab); O.gone.set(H.gone); O.pc.main = H.main; O.pc.count = H.count; O.pc.cnt = H.cnt.slice(); if (O.Lv !== O.home.Lv) { O.Lv = O.home.Lv; O.nodeR = new Float64Array(9 * O.Lv.turns.nn); } } // build 156 (particle/frame.wgsl's pre and pieH with the engine's hom): home makes the growth's image, the plane as built (proc/grown.js), on that plane's own levels
+    if (O.home) { const H = O.home.img; O.brk.set(H.mrk); O.pc.lab.set(H.lab); O.gone.set(H.gone); O.pc.main = H.main; O.pc.count = H.count; O.pc.cnt = H.cnt.slice(); } // build 156 (particle/frame.wgsl's pre and pieH with the engine's hom): home makes the growth's image, the plane as built (proc/grown.js)
     O.und.fill(0); if (!O.rest0) O.rest0 = new Uint8Array(St.nS + St.nQ); for (let t = 0; t < St.nT; t++) O.gl.share[t] = EN.share(St, O.rest0, St.nS + t); // each tie's share with no break: 1, or a half on a flap's strip
     if (!O.er) O.er = new Float64Array(St.nS * 6); setFlap(O, null); // each stick end's rest direction, with no flap bent
     for (let i = 0; i < O.n; i++) { for (let c = 0; c < 3; c++) { O.x[i * 3 + c] = St.pos[i * 4 + c]; O.v[i * 3 + c] = 0; O.xm[i * 3 + c] = O.x[i * 3 + c]; O.vm[i * 3 + c] = 0; O.w[i * 3 + c] = 0; } O.q[i * 4] = 0; O.q[i * 4 + 1] = 0; O.q[i * 4 + 2] = 0; O.q[i * 4 + 3] = 1; }
@@ -137,10 +137,6 @@ FBF.cpuStep = (function () {
     pc.main = best;
   }
   function settle(O) { let t = 0; do { searchStep(O); t++; } while (O.pc.run && t < 64); return t; } // the search to its end, for breaks set by hand: the steps it took
-  function levelsNow(O, Lv) { // the levels of the structure as it stands (build 140; proc/levels.js's make): from the breaks and the pieces as the step reads them, or Lv where a caller made them for this
-    // structure already. The step runs on them from the next slot on
-    O.Lv = Lv || FBF.levels.make(O.St, { brk: O.brk, lab: O.pc.lab, gone: O.gone, whisk: O.Lv0.whisk }); O.nodeR = new Float64Array(9 * O.Lv.turns.nn); return O.Lv;
-  }
   function fitCarry(O, x, q, y, xo, qo) { // each piece carried by its own rigid move toward y (build 138): the shift and the turn that fit its own joints (the GPU: fitA and fitB for the plane, fitP for every other piece)
     const pc = O.pc, n = O.n;
     for (let r = 0; r < n; r++) { if (pc.lab[r] !== r) continue;
@@ -331,9 +327,8 @@ FBF.cpuStep = (function () {
     for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) { const t = kn * nv[r] * nv[q] + a * ((r === q ? 1 : 0) - nv[r] * nv[q]); TT.Hs[r * 3 + q] = t; TT.H[r * 3 + q] = t + b * hv[r] * hv[q]; } // Hs: the friction's secant stiffness a in every sideways direction (the rigid stop's)
     return TT;
   }
-  let fricOut = null; const NOFR4 = new Float64Array(4); // build 185: the contact rows whose friction the coarse correction's gradient leaves out (coarse), else null
-  function planeT(ct, r, x) { const J = ct.jj[r], out = fricOut !== null && fricOut.has(r); return tterm(x[J * 3], x[J * 3 + 1], x[J * 3 + 2], ct.jn[r * 3], ct.jn[r * 3 + 1], ct.jn[r * 3 + 2], ct.jc[r], ct.jk[r], ct.jl[r], ct.jx0[r * 3], ct.jx0[r * 3 + 1], ct.jx0[r * 3 + 2], out ? NOFR4 : ct.jfr, out ? 0 : r * 4, ct.eps); } // joint plane r
-  function pointT(O, ct, r, x) { const k = ct.es[r], i = O.St.lnk[k * 4], j = O.St.lnk[k * 4 + 1], t = ct.et[r]; return tterm((1 - t) * x[i * 3] + t * x[j * 3], (1 - t) * x[i * 3 + 1] + t * x[j * 3 + 1], (1 - t) * x[i * 3 + 2] + t * x[j * 3 + 2], ct.en[r * 3], ct.en[r * 3 + 1], ct.en[r * 3 + 2], ct.ec[r], ct.ek[r], ct.el[r], ct.ex0[r * 3], ct.ex0[r * 3 + 1], ct.ex0[r * 3 + 2], fricOut !== null && fricOut.has(ct.nj + r) ? NOFR4 : ct.pfr, 0, ct.eps); } // stick point r
+  function planeT(ct, r, x) { const J = ct.jj[r]; return tterm(x[J * 3], x[J * 3 + 1], x[J * 3 + 2], ct.jn[r * 3], ct.jn[r * 3 + 1], ct.jn[r * 3 + 2], ct.jc[r], ct.jk[r], ct.jl[r], ct.jx0[r * 3], ct.jx0[r * 3 + 1], ct.jx0[r * 3 + 2], ct.jfr, r * 4, ct.eps); } // joint plane r
+  function pointT(O, ct, r, x) { const k = ct.es[r], i = O.St.lnk[k * 4], j = O.St.lnk[k * 4 + 1], t = ct.et[r]; return tterm((1 - t) * x[i * 3] + t * x[j * 3], (1 - t) * x[i * 3 + 1] + t * x[j * 3 + 1], (1 - t) * x[i * 3 + 2] + t * x[j * 3 + 2], ct.en[r * 3], ct.en[r * 3 + 1], ct.en[r * 3 + 2], ct.ec[r], ct.ek[r], ct.el[r], ct.ex0[r * 3], ct.ex0[r * 3 + 1], ct.ex0[r * 3 + 2], ct.pfr, 0, ct.eps); } // stick point r
   function linkC(O, k, x, q) { // link k's energy, gradient and 12 by 12 block (EN.link), with its stick's contact between its joints joined: the point's weights 1 - t and t on its ends' places
     const L = EN.link(O.St, k, x, q, O.L, O.St.kg, O.St.kt, O.gl, O.brk), ct = O.ct;
     if (!ct || k >= O.St.nS || ct.srow[k] < 0) return L;
@@ -366,7 +361,7 @@ FBF.cpuStep = (function () {
   function rigidNewton(O, P, c0, c1, c2, M, I, F0, hh, L, wk) { // piece L's six rigid unknowns (a shift and a turn about its middle c), 8 Newton steps on the least G over rigid moves: the inertia's pull (M / hh^2, I / hh^2),
     // each contact's push and friction (tterm, at the point moved by the rigid move), the friction's secant stiffness in the matrix, and F0 (6 numbers: every other term's force on the rigid move at
     // w = 0, or null). The start's rigid stop (rigidStop: F0 null, the inertia's pull back toward the carried shape) and the end's rigid correction (rigidEnd, build 183) both take it. wk (build 187):
-    // the sweep's whisker on each joint's turn (Lv.whisk) times the piece's joints, on the turn's diagonal, so a piece on a line (a lone stick) has a turn to solve too: the end's correction
+    // the sweep's whisker on each joint's turn (proc/blocks.js) times the piece's joints, on the turn's diagonal, so a piece on a line (a lone stick) has a turn to solve too: the end's correction
     const w = new Float64Array(6), H = new Float64Array(36), gg = new Float64Array(6), d = new Float64Array(6), Mr = new Float64Array(9), HM = new Float64Array(9);
     for (let it = 0; it < 8; it++) {
       H.fill(0); for (let a = 0; a < 3; a++) H[a * 7] = M / (hh * hh); for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) H[(3 + a) * 6 + 3 + b] = I[a * 3 + b] / (hh * hh);
@@ -441,7 +436,7 @@ FBF.cpuStep = (function () {
     for (let r = N - 1; r >= 0; r--) { let t = a[r * (N + 1) + N]; for (let k = r + 1; k < N; k++) t -= a[r * (N + 1) + k] * out[k]; out[r] = t / a[r * (N + 1) + r]; }
   }
   function sweep(O, hh) { // the joints by colors: each takes a Newton step on its own six unknowns, halved until its own energy goes down
-    const St = O.St, C = O.Lv.colors, inc = St.inc, x = O.xc, q = O.qc, whisk = O.Lv.whisk;
+    const St = O.St, C = O.B.colors, inc = St.inc, x = O.xc, q = O.qc, whisk = O.B.whisk;
     for (let c = 0; c < C.n; c++) for (let t = C.start[c]; t < C.start[c + 1]; t++) {
       const J = C.list[t], e0 = jointE(O, J, x, q, hh), x0 = x[J * 3], x1 = x[J * 3 + 1], x2 = x[J * 3 + 2]; jq[0] = q[J * 4]; jq[1] = q[J * 4 + 1]; jq[2] = q[J * 4 + 2]; jq[3] = q[J * 4 + 3];
       jointNewton(O, J, x, q, hh);
@@ -485,7 +480,7 @@ FBF.cpuStep = (function () {
     return a < 0.25 ? a : 0.125;
   }
   function jointNewton(O, J, x, q, hh) { // joint J's Newton step on its six unknowns into d6: its links (their sticks' points in them), its planes and its inertia
-    const inc = O.St.inc, mi = O.m[J] / (hh * hh), whisk = O.Lv.whisk;
+    const inc = O.St.inc, mi = O.m[J] / (hh * hh), whisk = O.B.whisk;
     g6.fill(0); H36.fill(0);
     for (let e = inc[J]; e < inc[J + 1]; e++) {
       const k = inc[e] >> 1, end = inc[e] & 1, L = linkC(O, k, x, q), o = end * 6;
@@ -495,43 +490,6 @@ FBF.cpuStep = (function () {
     for (let r = 0; r < 3; r++) { g6[r] += mi * (x[J * 3 + r] - O.y[J * 3 + r]); H36[r * 7] += mi; H36[(r + 3) * 7] += whisk; }
     if (O.airC) airG(O, J, x, hh, g6, 0, H36);
     solve6(H36, g6, d6);
-  }
-  function apart(O) { // build 208 (particle/frame.wgsl's apart): 1 for each joint that takes no part in the coarse correction: a joint that is not in the step, and a joint that broke off the plane while the levels that act still hold it in one piece
-    // with the plane (they come 360 steps after a break's read). Such a part moves by its own rigid fit and its sweeps. Before, the cells that held joints of both turned with neither once the part had moved some 40 mm away, and the plane's own
-    // correction was refused at every length: for 3 s after a break the frame had no long-wave stiffness, so a plane that stood on its gear sagged and broke its legs
-    const n = O.n, lab = O.pc.lab, main = O.pc.main, own = O.Lv.turns.own, out = O.out || (O.out = new Uint8Array(n)); for (let i = 0; i < n; i++) out[i] = O.gone[i] || (lab[i] !== main && own[i] === own[main]) ? 1 : 0; return out;
-  }
-  function turns(O, xd) { // each cell's best-fit turn from rest, top down (the lab's tree_rot), and each joint's: its leaf's. Build 208: from the joints that take part (apart); a cell with none turns with its parent
-    const R = O.Lv.turns, X = O.Lv.X, eu = new Uint32Array(R.ent.buffer), nr = O.nodeR, lean = SV.lean, out = apart(O);
-    for (let t = 0; t < R.nn; t++) {
-      const o = R.info[t * 4], cnt = R.info[t * 4 + 1], par = R.info[t * 4 + 2], leans = R.info[t * 4 + 3] === 1;
-      let c0 = 0, c1 = 0, c2 = 0; for (let e = o; e < o + cnt; e++) { const j = eu[e * 4 + 3]; c0 += X[j * 3]; c1 += X[j * 3 + 1]; c2 += X[j * 3 + 2]; } c0 /= cnt; c1 /= cnt; c2 /= cnt;
-      let d0 = 0, d1 = 0, d2 = 0, ci = 0; for (let e = o; e < o + cnt; e++) { const j = eu[e * 4 + 3]; if (out[j]) continue; ci++; d0 += xd[j * 3]; d1 += xd[j * 3 + 1]; d2 += xd[j * 3 + 2]; } ci = Math.max(ci, 1); d0 /= ci; d1 /= ci; d2 /= ci;
-      Cm.fill(0); let sc = 0;
-      for (let e = o; e < o + cnt; e++) {
-        const j = eu[e * 4 + 3], a = [xd[j * 3] - d0, xd[j * 3 + 1] - d1, xd[j * 3 + 2] - d2], b = [X[j * 3] - c0, X[j * 3 + 1] - c1, X[j * 3 + 2] - c2];
-        sc += b[0] * b[0] + b[1] * b[1] + b[2] * b[2]; if (out[j]) continue;
-        for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) Cm[r * 3 + c] += a[r] * b[c];
-      }
-      const w = (leans ? lean * sc : 0) + 1e-12;
-      for (let k = 0; k < 9; k++) Cm[k] += w * (par === 0xffffffff ? (k % 4 === 0 ? 1 : 0) : nr[par * 9 + k]);
-      bestTurn(Cm, qtmp, 0); qToM(qtmp, 0, nr, t * 9);
-    }
-    for (let i = 0; i < O.n; i++) for (let k = 0; k < 9; k++) O.rotJ[i * 9 + k] = nr[R.jleaf[i] * 9 + k];
-  }
-  function bj(D, nb, v, out, w) { for (let i = 0; i < nb; i++) for (let r = 0; r < 6; r++) { let s = 0; for (let c = 0; c < 6; c++) s += D[i * 36 + r * 6 + c] * v[i * 6 + c]; out[i * 6 + r] = w * s; } } // out = w D^-1 v, D the diagonal blocks' inverses
-  function cyc(O, rv, l) { // one cycle down the rest levels from level l on A_l x = rv, from x = 0 (the lab's cyc)
-    const L = O.Lv.Ls[l], k = O.kind, A = L.Ak[k], nb = A.nr, N = nb * 6; // the slot's kind of level (proc/levels.js's kinds: the nearest step hh)
-    if (!L.P) { const out = new Float64Array(N); bj(L.invk[k], nb, rv, out, 1); return out; } // the top: each piece's own inverse (build 140; the whole plane: one block)
-    const x = new Float64Array(N), t = new Float64Array(N), Ax = new Float64Array(N);
-    const D = L.Dk[k], om = L.wk[k]; bj(D, nb, rv, x, om); // the kind's own smoothing weight on this level (proc/levels.js)
-    FBF.levels.matvec(A, x, Ax); for (let e = 0; e < N; e++) t[e] = rv[e] - Ax[e];
-    const rc = new Float64Array(L.P.nc * 6); FBF.levels.matvec(L.PT, t, rc);
-    const ec = cyc(O, rc, l + 1), pe = new Float64Array(N); FBF.levels.matvec(L.P, ec, pe);
-    for (let e = 0; e < N; e++) x[e] += pe[e];
-    FBF.levels.matvec(A, x, Ax); for (let e = 0; e < N; e++) t[e] = rv[e] - Ax[e];
-    bj(D, nb, t, Ax, om); for (let e = 0; e < N; e++) x[e] += Ax[e];
-    return x;
   }
   function gradient(O, x, q, hh) { // the step's gradient at each joint: its links (in its own order, their sticks' contacts in them), its planes and its inertia
     const St = O.St, inc = St.inc, g = O.g;
@@ -543,71 +501,42 @@ FBF.cpuStep = (function () {
       if (O.airC) airG(O, J, x, hh, g, J * 6, null);
     }
   }
-  function coarse(O, hh, force, st) { // the cell tree's levels carry the stiffness: the gradient turned into each leaf's frame and restricted to the leaves, a cycle (the contacts joined), the correction back, a line search on G
-    // (force: the step's length given, as the GPU took it; st: the accept test's record of the correction and of G at every length).
-    // Build 185 (Tony's A of 2026-12-17, 11:27): each force with its stiffness, or neither. The contacts join the cycle as columns (Woodbury): first each of the first cap contacts along its normal, then each friction
-    // along its two tangents, at its secant stiffness (tterm's Hs) at the places now, the stiffest first, while the cap has room for both. A friction with no room stays out of the gradient here: build 184 found
-    // that a friction's force without its stiffness (up to 8e8 N/m within its slide band in a substep) swung the correction by up to 3 mm for a 0.17 um change of the places. Build 186: unless it slides in
-    // every way it has (coarseCols), as its size is then set by the push
-    const n = O.n, x = O.xc, q = O.qc, g = O.g, R = O.rotJ, L0 = O.Lv.Ls[0], ct = O.ct, cols = coarseCols(O, x);
-    gradient(O, x, q, hh); fricOut = null; turns(O, x);
-    const z = new Float64Array(6 * n);
-    for (let i = 0; i < n; i++) for (let h2 = 0; h2 < 2; h2++) for (let r = 0; r < 3; r++) { let s = 0; for (let c = 0; c < 3; c++) s += R[i * 9 + c * 3 + r] * -g[i * 6 + h2 * 3 + c]; z[i * 6 + h2 * 3 + r] = s; } // rot^T (-g)
-    const out = O.out; for (let i = 0; i < n; i++) if (out[i]) z.fill(0, i * 6, i * 6 + 6); // build 166 (particle/frame.wgsl's restrict0): a joint that is not in the step gives no gradient, as it takes no correction (below). Build 208: nor one of a part that the levels still hold in the plane (apart)
-    const r1 = new Float64Array(L0.P.nc * 6); FBF.levels.matvec(L0.PT, z, r1);
-    const ec = cyc(O, r1, 1), pz = new Float64Array(6 * n);
-    if (ct && cols.length) { // the contacts joined to the cycle exactly (Woodbury): e = Z r - Z U (K^-1 + U^T Z U)^-1 U^T Z r, U the columns at the leaves, Z the cycle (one cycle on each column)
-      const nc = cols.length, nl = L0.P.nc * 6, U = [], ZU = [], kc = new Float64Array(nc);
-      for (let b = 0; b < nc; b++) {
-        z.fill(0); const add = (J, wt, nv) => { for (let r = 0; r < 3; r++) { let sv = 0; for (let c = 0; c < 3; c++) sv += R[J * 9 + c * 3 + r] * wt * nv[c]; z[J * 6 + r] += sv; } }; // rot^T times the column
-        const cb = cols[b]; add(cb.j0, cb.w0, cb.v); if (cb.j1 >= 0) add(cb.j1, cb.w1, cb.v); kc[b] = cb.k;
-        const u = new Float64Array(nl); FBF.levels.matvec(L0.PT, z, u); U.push(u); ZU.push(cyc(O, u, 1));
-      }
-      const S = new Float64Array(nc * nc), rh = new Float64Array(nc), lam = new Float64Array(nc);
-      for (let a = 0; a < nc; a++) { let t = 0; for (let k = 0; k < nl; k++) t += U[a][k] * ec[k]; rh[a] = t; for (let b = 0; b < nc; b++) { let v = 0; for (let k = 0; k < nl; k++) v += U[a][k] * ZU[b][k]; S[a * nc + b] = v + (a === b ? 1 / kc[a] : 0); } }
-      solveN(S, rh, lam, nc);
-      for (let b = 0; b < nc; b++) for (let k = 0; k < nl; k++) ec[k] -= lam[b] * ZU[b][k];
-    }
-    FBF.levels.matvec(L0.P, ec, pz);
-    const dz = O.dz;
-    for (let i = 0; i < n; i++) for (let h2 = 0; h2 < 2; h2++) for (let r = 0; r < 3; r++) { let s = 0; for (let c = 0; c < 3; c++) s += R[i * 9 + r * 3 + c] * pz[i * 6 + h2 * 3 + c]; dz[i * 6 + h2 * 3 + r] = s; } // rot (P e)
-    for (let i = 0; i < n; i++) if (out[i]) dz.fill(0, i * 6, i * 6 + 6); // build 156 (particle/frame.wgsl's prolong0): a joint that is not in the step takes no correction. The levels hold a row for a joint that the growth may bring (proc/levels.js's att)
-    return alongPieces(O, x, q, hh, force, st, piecesOf(O, 1)); // build 188: each piece its own length, a lone joint too: the levels of the whole plane drag a joint whose links broke (spec 9.6)
+  function addBlock(A, o, H, r0, r1, r2, s0, s1, s2, w) { // A (6 by 6 at o) += w R(r)^T H R(s): H's 6 by 6 block between two joints' moves (a shift, then a turn), on the two bodies that carry them. R(r) is a body's shift and turn as the move of its point at r from its center
+    const T = AB; for (let i = 0; i < 6; i++) { const a = H[i * 6], b = H[i * 6 + 1], c = H[i * 6 + 2]; T[i * 6] = a; T[i * 6 + 1] = b; T[i * 6 + 2] = c; T[i * 6 + 3] = H[i * 6 + 3] - b * s2 + c * s1; T[i * 6 + 4] = H[i * 6 + 4] + a * s2 - c * s0; T[i * 6 + 5] = H[i * 6 + 5] - a * s1 + b * s0; }
+    for (let c = 0; c < 6; c++) { const a = T[c], b = T[6 + c], d = T[12 + c]; A[o + c] += w * a; A[o + 6 + c] += w * b; A[o + 12 + c] += w * d; A[o + 18 + c] += w * (T[18 + c] - r2 * b + r1 * d); A[o + 24 + c] += w * (T[24 + c] + r2 * a - r0 * d); A[o + 30 + c] += w * (T[30 + c] - r1 * a + r0 * b); }
   }
-  function coarseAt(O, x, q, hh) { O.xc.set(x); O.qc.set(q); coarse(O, hh, 0); return O.dz.slice(); } // build 185: the coarse correction from the places x and turns q with the slot's y and contacts, no step taken (the unit test's look)
-  function coarseCols(O, x) { // build 185 (particle/frame.wgsl's tdecide and wtan): the coarse correction's columns, each { j0, w0, j1, w1 (the point's joints and weights), v (its way), k (its stiffness) }: the first cap
-    // contacts' normals in the list's order (the joints' planes, then the sticks' points), then the frictions' tangents, two a contact, the stiffest first (the larger of the two), while the cap has room for
-    // both. fricOut: every contact whose friction has no columns (those past the cap's normals too); a contact with no push at the slot's start has no friction. Build 186: a friction with no columns
-    // that slides in every way it has (slides) stays in the gradient, as its size is set by the push, mu l, and its secant stiffness turns only its way: build 185 left the wheels' 10 sliding frictions out of 12
-    const ct = O.ct, cols = []; fricOut = null; if (!ct) return cols;
-    const St = O.St, NT = ct.nj + ct.ne, cap = O.W.cap, P = points(O, x, ct, {}), fx = [], TB = new Float64Array(6), out = apart(O), lab = O.pc.lab, main = O.pc.main, has = new Set(); fricOut = new Set();
-    const at = (r) => r < ct.nj ? [ct.jj[r], 1, -1, 0] : [St.lnk[ct.es[r - ct.nj] * 4], 1 - ct.et[r - ct.nj], St.lnk[ct.es[r - ct.nj] * 4 + 1], ct.et[r - ct.nj]];
-    const list = []; for (const mine of [true, false]) for (let r = 0; r < NT && list.length < cap; r++) { const J = at(r)[0]; if ((lab[J] === main) === mine && !out[J]) { list.push(r); has.add(r); } } // build 208: the plane's own contacts first, then the other pieces', and none of a part that takes no coarse correction (apart). Before, a lost part that lay on the ground could take all 16 places, and the plane's wheels had none
-    for (const r of list) { const a = at(r); cols.push({ j0: a[0], w0: a[1], j1: a[2], w1: a[3], v: [P.nv[r * 3], P.nv[r * 3 + 1], P.nv[r * 3 + 2]], k: P.k[r] }); }
-    for (let r = 0; r < NT; r++) {
-      const o = r < ct.nj ? r : r - ct.nj, l = r < ct.nj ? ct.jl[o] : ct.el[o]; if (!(l > 0)) continue; // no push at the slot's start: no friction
-      const Q = r < ct.nj ? ct.jx0 : ct.ex0, fr = r < ct.nj ? ct.jfr : ct.pfr, fo = r < ct.nj ? o * 4 : 0;
-      const sl = slides(P.p[r * 3] - Q[o * 3], P.p[r * 3 + 1] - Q[o * 3 + 1], P.p[r * 3 + 2] - Q[o * 3 + 2], P.nv[r * 3], P.nv[r * 3 + 1], P.nv[r * 3 + 2], fr, fo, ct.eps);
-      if (!has.has(r)) { if (!sl) fricOut.add(r); continue; }
-      const T = tterm(P.p[r * 3], P.p[r * 3 + 1], P.p[r * 3 + 2], P.nv[r * 3], P.nv[r * 3 + 1], P.nv[r * 3 + 2], P.c[r], P.k[r], l, Q[o * 3], Q[o * 3 + 1], Q[o * 3 + 2], fr, fo, ct.eps);
-      tangents(P.nv[r * 3], P.nv[r * 3 + 1], P.nv[r * 3 + 2], TB); const F2 = (a, b) => { let v = 0; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) v += TB[a * 3 + i] * T.Hs[i * 3 + j] * TB[b * 3 + j]; return v; };
-      const m11 = F2(0, 0), m12 = F2(0, 1), m22 = F2(1, 1), mid = 0.5 * (m11 + m22), dd = Math.sqrt(0.25 * (m11 - m22) * (m11 - m22) + m12 * m12), th = 0.5 * Math.atan2(2 * m12, m11 - m22), c = Math.cos(th), sn = Math.sin(th); // the friction's secant stiffness in the plane's tangents: its two ways and stiffnesses
-      fx.push({ r: r, sl: sl, a1: mid + dd, a2: mid - dd, e1: [c * TB[0] + sn * TB[3], c * TB[1] + sn * TB[4], c * TB[2] + sn * TB[5]], e2: [-sn * TB[0] + c * TB[3], -sn * TB[1] + c * TB[4], -sn * TB[2] + c * TB[5]] });
-    }
-    fx.sort((a, b) => b.a1 - a.a1 || a.r - b.r);
-    for (const f of fx) { if (cols.length + 2 <= cap && f.a2 > 0) { const a = at(f.r); cols.push({ j0: a[0], w0: a[1], j1: a[2], w1: a[3], v: f.e1, k: f.a1 }, { j0: a[0], w0: a[1], j1: a[2], w1: a[3], v: f.e2, k: f.a2 }); } else if (!f.sl) fricOut.add(f.r); }
-    return cols;
+  const AB = new Float64Array(36), H6 = new Float64Array(36), KE = new Float64Array(36);
+  function pieceOfBlocks(O) { // build 227 (particle/frame.wgsl's blkR): each block's own piece: the plane's, if it holds one of its joints, and else the one that holds most of its joints (the least label on a tie). And its center, the place of that piece's first joint in the block.
+    // O.out: 1 for each joint that takes no part in the coarse correction: it is not in the step, or its block belongs to another piece. Such a joint moves by its own rigid fit and its sweeps. So every joint of the plane takes part, whatever broke off
+    const B = O.B, lab = O.pc.lab, main = O.pc.main, gone = O.gone, own = O.own || (O.own = new Int32Array(B.nb)), at = O.ctr || (O.ctr = new Int32Array(B.nb));
+    for (let b = 0; b < B.nb; b++) { let bn = 0, bl = 0; own[b] = -1; for (const i of B.joints[b]) { if (gone[i]) continue; let c = lab[i] === main ? 64 : 0; for (const j of B.joints[b]) if (!gone[j] && lab[j] === lab[i]) c++; if (c > bn || (c === bn && lab[i] < bl)) { bn = c; bl = lab[i]; own[b] = bl; at[b] = i; } } for (const i of B.joints[b]) O.out[i] = gone[i] || lab[i] !== own[b] ? 1 : 0; }
   }
-  const TBs = new Float64Array(6);
-  function slides(u0, u1, u2, n0, n1, n2, fr, fo, eps) { // build 186 (particle/frame.wgsl's slides): a contact's friction slides past its band eps in every way it has, its point moved by u since the slot's start: a wheel's
-    // rolling part along its way and its side part across it each (tterm's), else its whole sideways move. Then its size is set by the push, mu l (f0's slope is 1), and only its way turns
-    const un = u0 * n0 + u1 * n1 + u2 * n2; u0 -= un * n0; u1 -= un * n1; u2 -= un * n2;
-    if (fr[fo] !== fr[fo + 1] && (fr[fo + 2] !== 0 || fr[fo + 3] !== 0)) {
-      tangents(n0, n1, n2, TBs); const fa0 = fr[fo + 2] * TBs[0] + fr[fo + 3] * TBs[3], fa1 = fr[fo + 2] * TBs[1] + fr[fo + 3] * TBs[4], fa2 = fr[fo + 2] * TBs[2] + fr[fo + 3] * TBs[5];
-      return Math.abs(u0 * fa0 + u1 * fa1 + u2 * fa2) >= eps && Math.abs(u0 * (n1 * fa2 - n2 * fa1) + u1 * (n2 * fa0 - n0 * fa2) + u2 * (n0 * fa1 - n1 * fa0)) >= eps;
-    }
-    return Math.sqrt(u0 * u0 + u1 * u1 + u2 * u2) >= eps;
+  function coarse(O, hh, force, st) { // build 227 (proc/blocks.js; particle/frame.wgsl's blkR to blkZ): the coarse correction on fixed blocks. Each block moves as a rigid body, about its center (pieceOfBlocks). The matrix is the sum over what is on, as it stands in this round:
+    // each joint's inertia, the air's damping on it and its contacts on its own block, and each link that crosses between two blocks on the turn and the shift of the one against the other, by the link's own block at its joint in the later one (as that joint's sweep
+    // has it: a move of both blocks as one costs a link nothing). A contact's friction enters with its secant stiffness (tterm's Hs), as its force does. The blocks are solved together exactly, and a line search on G takes the length for each piece.
+    // (force: the step's length given, as the GPU took it; st: the accept test's record of the correction and of G at every length)
+    const n = O.n, St = O.St, x = O.xc, q = O.qc, g = O.g, dz = O.dz, B = O.B, M = O.bm, D = M.D, Y = M.Y, S = M.S, T = B.tab, at = B.at, ct = O.ct, own = O.own, ctr = O.ctr, out = O.out, H = H6, of = B.of, whisk = B.whisk, ih = 1 / hh;
+    gradient(O, x, q, hh); D.fill(0); Y.fill(0); S.fill(0);
+    const far = (i, b, c) => x[i * 3 + c] - x[ctr[b] * 3 + c]; // joint i's place from block b's center
+    for (let i = 0; i < n; i++) { if (out[i]) continue; const b = of[i], r0 = far(i, b, 0), r1 = far(i, b, 1), r2 = far(i, b, 2), mi = O.m[i] * ih * ih; H.fill(0); H[0] = mi; H[7] = mi; H[14] = mi; H[21] = whisk; H[28] = whisk; H[35] = whisk;
+      if (O.airC) { const C = O.airC, o = i * 6; H[0] += ih * C[o]; H[1] += ih * C[o + 1]; H[2] += ih * C[o + 2]; H[6] += ih * C[o + 1]; H[7] += ih * C[o + 3]; H[8] += ih * C[o + 4]; H[12] += ih * C[o + 2]; H[13] += ih * C[o + 4]; H[14] += ih * C[o + 5]; }
+      if (ct) for (let r = ct.first[i]; r < ct.first[i + 1]; r++) { const t = planeT(ct, r, x); for (let a = 0; a < 3; a++) for (let c = 0; c < 3; c++) H[a * 6 + c] += t.Hs[a * 3 + c]; }
+      addBlock(D, 36 * b, H, r0, r1, r2, r0, r1, r2, 1);
+      const o = i * 6, f0 = g[o], f1 = g[o + 1], f2 = g[o + 2]; Y[b * 6] -= f0; Y[b * 6 + 1] -= f1; Y[b * 6 + 2] -= f2; Y[b * 6 + 3] -= g[o + 3] + r1 * f2 - r2 * f1; Y[b * 6 + 4] -= g[o + 4] + r2 * f0 - r0 * f2; Y[b * 6 + 5] -= g[o + 5] + r0 * f1 - r1 * f0; }
+    for (let e = 0; e < B.ne; e++) { const w = at.edge + 5 * e, a = T[w], b = T[w + 1], s = T[w + 2]; KE.fill(0); // edge e, from block a to the later block b: its links' stiffness on b's shift and turn against a's
+      for (let t = T[w + 3]; t < T[w + 4]; t++) { const k = T[t] >> 1, end = T[t] & 1, j = St.lnk[k * 4 + end], i = St.lnk[k * 4 + 1 - end]; if (out[i] && out[j]) continue; const L = EN.link(St, k, x, q, O.L, St.kg, St.kt, O.gl, O.brk).H, one = out[i] || out[j], v = out[j] ? 1 - end : end, J = out[j] ? i : j, u = out[j] ? a : b; for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) H[r * 6 + c] = L[(v * 6 + r) * 12 + v * 6 + c];
+        const r0 = far(J, u, 0), r1 = far(J, u, 1), r2 = far(J, u, 2); addBlock(one ? D : KE, one ? 36 * u : 0, H, r0, r1, r2, r0, r1, r2, 1); } // a link to a joint that takes no part holds its other joint's block as a link to a point that stands
+      const d0 = x[ctr[b] * 3] - x[ctr[a] * 3], d1 = x[ctr[b] * 3 + 1] - x[ctr[a] * 3 + 1], d2 = x[ctr[b] * 3 + 2] - x[ctr[a] * 3 + 2];
+      addBlock(D, 36 * b, KE, 0, 0, 0, 0, 0, 0, 1); addBlock(D, 36 * a, KE, d0, d1, d2, d0, d1, d2, 1); addBlock(S, 36 * s, KE, d0, d1, d2, 0, 0, 0, -1); }
+    if (ct) for (let r = 0; r < ct.ne; r++) { const k = ct.es[r], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], a = of[i], b = of[j], t = ct.et[r], P = pointT(O, ct, r, x), ri = [0, 1, 2].map((c) => far(i, a, c)), rj = [0, 1, 2].map((c) => far(j, b, c)); H.fill(0); for (let u = 0; u < 3; u++) for (let c = 0; c < 3; c++) H[u * 6 + c] = P.Hs[u * 3 + c]; // a stick's point: its joints share its move
+      if (!out[i]) addBlock(D, 36 * a, H, ri[0], ri[1], ri[2], ri[0], ri[1], ri[2], (1 - t) * (1 - t)); if (!out[j]) addBlock(D, 36 * b, H, rj[0], rj[1], rj[2], rj[0], rj[1], rj[2], t * t); if (out[i] || out[j]) continue;
+      if (a === b) { addBlock(D, 36 * a, H, ri[0], ri[1], ri[2], rj[0], rj[1], rj[2], t * (1 - t)); addBlock(D, 36 * a, H, rj[0], rj[1], rj[2], ri[0], ri[1], ri[2], t * (1 - t)); } else { const s = O.placeOf(a, b); if (s >= 0) addBlock(S, 36 * s, H, ri[0], ri[1], ri[2], rj[0], rj[1], rj[2], t * (1 - t)); else addBlock(S, 36 * O.placeOf(b, a), H, rj[0], rj[1], rj[2], ri[0], ri[1], ri[2], t * (1 - t)); } }
+    for (let b = 0; b < B.nb; b++) if (own[b] < 0) for (let r = 0; r < 6; r++) D[36 * b + r * 7] = 1; // a block with no joint in the step
+    FBF.blocks.solve(B, M);
+    for (let i = 0; i < n; i++) { const o = i * 6; if (out[i]) { dz.fill(0, o, o + 6); continue; } const b = of[i], r0 = far(i, b, 0), r1 = far(i, b, 1), r2 = far(i, b, 2), w0 = Y[b * 6 + 3], w1 = Y[b * 6 + 4], w2 = Y[b * 6 + 5]; dz[o] = Y[b * 6] + w1 * r2 - w2 * r1; dz[o + 1] = Y[b * 6 + 1] + w2 * r0 - w0 * r2; dz[o + 2] = Y[b * 6 + 2] + w0 * r1 - w1 * r0; dz[o + 3] = w0; dz[o + 4] = w1; dz[o + 5] = w2; }
+    return alongPieces(O, x, q, hh, force, st, piecesOf(O, 1)); // build 188: each piece its own length, a lone joint too
   }
+  function coarseAt(O, x, q, hh) { O.xc.set(x); O.qc.set(q); pieceOfBlocks(O); coarse(O, hh, 0); return O.dz.slice(); } // build 185: the coarse correction from the places x and turns q with the slot's y and contacts, no step taken (the unit test's look)
   function rigidEnd(O, x, q, hh, force, st) { // build 183 (Tony's A, 2026-12-17: "Find where the crushed plane's weight goes, and fix the push that friction uses, so every crash comes to rest"): the end's
     // rigid correction. In the whole splat's crumpled plane every coarse correction was refused: the levels' rest stiffness, turned by each cell's best fit, no longer matched sticks that the crash
     // had turned within their cells, and its correction stretched them (0.36 J at length 1, for 2 uJ of fall). The sweeps alone move the whole plane too slowly, so each slot ended where it began, 2 N
@@ -629,7 +558,7 @@ FBF.cpuStep = (function () {
   function rigidPieces(O) { return piecesOf(O, 2); } // build 187: the pieces that take the end's rigid correction: two joints or more (a lone joint's own sweep is its whole solve)
   function rigidMove(O, x, q, hh) { // the end's rigid move into O.dz (rigidEnd's), from the places x and turns q with the slot's y and contacts (O.y, O.ct): the accept test runs it on the GPU's own places too.
     // Build 187: each piece's own (rigidPieces), its middle and inertia from its own joints, and its own contacts; O.rig holds each piece's [w (6), c (3), joints] by its label
-    const ct = O.ct, n = O.n, m = O.m, lab = O.pc.lab, gone = O.gone, g = O.g, dz = O.dz, Ls = rigidPieces(O), whisk = O.Lv.whisk;
+    const ct = O.ct, n = O.n, m = O.m, lab = O.pc.lab, gone = O.gone, g = O.g, dz = O.dz, Ls = rigidPieces(O), whisk = O.B.whisk;
     gradient(O, x, q, hh); dz.fill(0); O.rig = new Map();
     const P = points(O, x, ct, {});
     for (const L of Ls) {
@@ -852,6 +781,7 @@ FBF.cpuStep = (function () {
     { const lab = O.pc.lab; to((i) => (lab[i] === main ? tr.b : tr.bo)); }
     const st = inp.keep ? (tr.st = { start: O.xc.slice(), sweep: [], dz: [], tries: [], t0: [], line: [] }) : null; // inp.keep: the solve's places at each stage, each round's correction and its G at every length
     if (inp.stop === 'start') return tr; // (a check of the GPU's parts stops here, or after the first sweep or coarse correction)
+    pieceOfBlocks(O); // build 227: each block's own piece, once a slot
     for (let r = 0; r < SV.rounds; r++) {
       if (st) (st.cts || (st.cts = [])).push(O.ct); // build 180: the contacts that each round takes
       sweep(O, hh); if (st) st.sweep.push(O.xc.slice()); if (inp.stop === 'sweep') return tr;
@@ -1262,5 +1192,5 @@ FBF.cpuStep = (function () {
     for (let i = 0; i < O.n; i++) K += 0.5 * O.m[i] * (O.v[i * 3] ** 2 + O.v[i * 3 + 1] ** 2 + O.v[i * 3 + 2] ** 2);
     return { E: E, K: K };
   }
-  return { over: over, offTest: offTest, offs: offs, piecesOf: piecesOf, rigidPieces: rigidPieces, pieceSums: pieceSums, pieceLineAt: pieceLineAt, coarseAt: coarseAt, segSeg: segSeg, make: make, reset: reset, home: home, step: step, energy: energy, bestTurn: bestTurn, fit: fit, flapJoin: flapJoin, setFlap: setFlap, qToM: qToM, world: world, brkOf: brkOf, peelOf: peelOf, breaks: breaks, lineAt: lineAt, pieces: pieces, searchStep: searchStep, settle: settle, levelsNow: levelsNow, rigidMove: rigidMove, pieceCountsOf: pieceCounts, PP: PP, paperKind: paperKind, shapeOf: shapeOf, acrossOf: acrossOf, squareOf: squareOf, paperLeft: paperLeft, paperHinge: paperHinge, paper: paper, paperCorners: paperCorners, leavePart: leavePart, buildPart: buildPart, takePart: takePart, parts: { G: G, gradient: gradient, turns: turns, cyc: cyc, touch: touch, restart: restart } };
+  return { over: over, offTest: offTest, offs: offs, piecesOf: piecesOf, rigidPieces: rigidPieces, pieceSums: pieceSums, pieceLineAt: pieceLineAt, coarseAt: coarseAt, segSeg: segSeg, make: make, reset: reset, home: home, step: step, energy: energy, bestTurn: bestTurn, fit: fit, flapJoin: flapJoin, setFlap: setFlap, qToM: qToM, world: world, brkOf: brkOf, peelOf: peelOf, breaks: breaks, lineAt: lineAt, pieces: pieces, searchStep: searchStep, settle: settle, rigidMove: rigidMove, pieceCountsOf: pieceCounts, PP: PP, paperKind: paperKind, shapeOf: shapeOf, acrossOf: acrossOf, squareOf: squareOf, paperLeft: paperLeft, paperHinge: paperHinge, paper: paper, paperCorners: paperCorners, leavePart: leavePart, buildPart: buildPart, takePart: takePart, parts: { G: G, gradient: gradient, touch: touch, restart: restart } };
 })();

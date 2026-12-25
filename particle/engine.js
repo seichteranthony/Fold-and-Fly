@@ -1,25 +1,22 @@
 // The particle engine (M1): the frame's state lives here on the GPU, and a step runs as a chain of dispatches (particle/frame.wgsl).
 // All the steps of a frame go in one compute pass. Each kernel has two bind groups with only the buffers it uses, and no two
 // dispatches in a row share a bind group: a dispatch takes its kernel's second group when the dispatch before it used the first
-// (the sweep's colors, the cell tree's depths, and the tests' repeats). On the S20 Ultra's GPU, one bind group kept across dispatches read stale data (build 97), and this way
+// (the sweep's colors, the levels of the blocks' solve, and the tests' repeats). On the S20 Ultra's GPU, one bind group kept across dispatches read stale data (build 97), and this way
 // stayed right (build 98). A pass for each dispatch, build 98's rule, cost about 36 ms a step at build 99. The CPU sends each
 // step's small inputs and gets back each step's summary. The renderer draws from the same buffers (Tony's call 1A).
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.engine = (function () {
   'use strict';
-  const L = FBF.LAYOUT, SV = FBF.SOLVE, DSLOT = 256, DSIZE = 192; // DSIZE: frame.wgsl's Disp, 12 vec4s (build 175: its k holds 9 kinds, so 3 vec4s)
-  const BIND = { pos: 2, vel: 3, old: 4, trn: 5, yb: 6, qy: 7, xc: 8, qc: 9, grd: 10, dz: 11, lnk: 12, lne: 13, inc: 14, swl: 15, tnode: 16, tc0: 17, tent: 18, nodeq: 19, jleaf: 20, p0r: 21, p0rv: 22, p0t: 23, p0tv: 24, lvi: 25, lvv: 26, lvx: 27, part: 28, ctl: 29, sum: 30, lnw: 31, mrk: 33, sqr: 34, rst: 35, ast: 36, amx: 37, adn: 38, amw: 39, ael: 40, amp: 41, pcs: 42, agr: 43, agw: 44, agv: 45, pap: 46, hom: 47, jms: 48, pcf: 49 }; // 32: the world (a uniform); 36 to 38: the air (build 131); 39 to 41: the solved form as lost paper changes it (build 136); 42: the pieces (build 137); 46: the paper's flaps (build 148); 49: the end's rigid correction by piece (build 187)
-  const READ = new Set(['jms', 'hom', 'ast', 'amx', 'amp', 'agr', 'rst', 'sqr', 'lnk', 'lne', 'inc', 'swl', 'tnode', 'tc0', 'tent', 'jleaf', 'p0r', 'p0rv', 'p0t', 'p0tv', 'lvi', 'lvv']); // declared read-only in the shader
-  const LV = ['lvi', 'lvv', 'lvx', 'yb']; // the cycle's kernels: the levels, and the header's count of the batch's vectors
+  const L = FBF.LAYOUT, SV = FBF.SOLVE, DSLOT = 256, DSIZE = 144; // DSIZE: frame.wgsl's Disp, 9 vec4s
+  const BIND = { pos: 2, vel: 3, old: 4, trn: 5, yb: 6, qy: 7, xc: 8, qc: 9, grd: 10, dz: 11, lnk: 12, lne: 13, inc: 14, swl: 15, blt: 16, blm: 17, part: 28, ctl: 29, sum: 30, lnw: 31, mrk: 33, sqr: 34, rst: 35, ast: 36, amx: 37, adn: 38, amw: 39, ael: 40, amp: 41, pcs: 42, agr: 43, agw: 44, agv: 45, pap: 46, hom: 47, jms: 48, pcf: 49 }; // 32: the world (a uniform); 36 to 38: the air (build 131); 39 to 41: the solved form as lost paper changes it (build 136); 42: the pieces (build 137); 46: the paper's flaps (build 148); 49: the end's rigid correction by piece (build 187)
+  const READ = new Set(['jms', 'hom', 'ast', 'amx', 'amp', 'agr', 'rst', 'sqr', 'lnk', 'lne', 'inc', 'swl', 'blt']); // declared read-only in the shader
   const CTL = 18 * 16; // the bytes of ctl (build 208: 18 vec4s; the last two hold the start's sums and point of what broke off)
   const KERNELS = { // each kernel's buffers
-    pre: ['vel', 'pos', 'old', 'trn', 'mrk', 'rst', 'hom'], touchJ: ['pos', 'vel', 'yb', 'trn', 'sqr', 'xc'], touchS: ['pos', 'vel', 'lnk', 'yb', 'mrk', 'xc'], tdecide: ['pos', 'vel', 'old', 'lnk', 'yb', 'sum', 'pcs', 'jleaf'], // (build 208: tdecide and turns read the pieces: 8 buffers each, all that a kernel may bind)
-   
+    pre: ['vel', 'pos', 'old', 'trn', 'mrk', 'rst', 'hom'], touchJ: ['pos', 'vel', 'yb', 'trn', 'sqr', 'xc'], touchS: ['pos', 'vel', 'lnk', 'yb', 'mrk', 'xc'], tdecide: ['pos', 'vel', 'old', 'lnk', 'yb', 'sum', 'pcs'],
     hist: ['pos', 'vel', 'old', 'trn', 'yb'], glue0: ['pos', 'old', 'trn', 'lnk', 'lnw', 'yb', 'mrk', 'sqr'], predict: ['pos', 'vel', 'old', 'trn', 'yb', 'qy', 'pcs'], fitA: ['yb', 'xc', 'part', 'pcs'], fitB: ['part', 'yb', 'ctl', 'pcs'], fitP: ['pcs', 'yb', 'xc'], fitC: ['pcs', 'yb', 'xc'], rstop: ['pos', 'yb', 'lnk', 'ctl', 'pcs'], // fitP, fitC (build 138): each part's own fit, and each joint's own carry
     startG: ['pos', 'trn', 'yb', 'qy', 'ctl', 'lnk', 'lne', 'part'], pick: ['part', 'ctl'], startW: ['pos', 'trn', 'yb', 'qy', 'ctl', 'xc', 'qc'], // pick (build 187): the end's rigid correction picks in pickP
-    sweep: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'swl', 'pos'], grad: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'grd', 'pos'], wtan: ['xc', 'pos', 'yb', 'lnk'], turns: ['xc', 'qc', 'tnode', 'tc0', 'tent', 'nodeq', 'pcs', 'jleaf'], // wtan (build 185): the coarse correction's friction rows
-    restrict0: ['grd', 'nodeq', 'jleaf', 'p0t', 'p0tv', 'lvx', 'pcs'], wcol: ['yb', 'lnk', 'nodeq', 'jleaf', 'p0r', 'p0rv', 'lvx'], ljac0: LV, lres: LV, lrest: LV, lprol: LV, ljac1: LV, // (build 166: restrict0 reads pcs, for the joints that are not in the step)
-    wgram: ['lvx', 'part', 'yb'], wsolve: ['part', 'yb'], wcomb: ['lvx', 'part', 'yb'], prolong0: ['lvx', 'p0r', 'p0rv', 'nodeq', 'jleaf', 'dz', 'pcs'],
+    sweep: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'swl', 'pos'], grad: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'grd', 'pos'],
+    blkR: ['blt', 'blm', 'pcs'], blkK: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'pos'], blkA: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm'], blkD: ['xc', 'grd', 'yb', 'lnk', 'inc', 'pos', 'blt', 'blm'], blkP: ['blt', 'blm'], blkV: ['blt', 'blm'], blkU: ['blt', 'blm'], blkB: ['blt', 'blm'], blkT: ['blt', 'blm'], blkZ: ['xc', 'dz', 'blt', 'blm'], // build 227: the coarse correction on fixed blocks. blkK and blkD bind 8 buffers, all that a kernel may
     lineW: ['xc', 'qc', 'dz', 'ctl', 'pcf', 'pcs', 'yb'], rsum: ['xc', 'grd', 'pcs', 'pcf', 'yb'], rsolve: ['pcf', 'ctl', 'xc', 'pos', 'yb', 'lnk', 'pcs'], rdz: ['xc', 'dz', 'pcs', 'pcf', 'yb'], lineP: ['xc', 'qc', 'dz', 'yb', 'lnk', 'lne', 'pos', 'pcf'], pickP: ['pcf', 'pcs', 'lnk', 'ctl', 'yb'], commit: ['pos', 'vel', 'old', 'trn', 'xc', 'qc', 'ctl', 'yb'], // rsum, rsolve, rdz (build 183): the end's rigid correction
     marks: ['pos', 'trn', 'lnk', 'lne', 'mrk', 'yb', 'old', 'sqr'], offs: ['pcs', 'pos', 'trn', 'lnk', 'lne', 'mrk', 'sqr'], // offs (build 189): the sticks that stand too far off their design to glue, after marks
     press: ['pos', 'vel', 'old', 'lnk', 'yb'], over: ['vel', 'sqr', 'mrk', 'pcs', 'yb', 'sum', 'pos', 'lnk'], // over (build 190): overspeed, one workgroup after press. Build 192: the paper's flags, and their count in the summary's word 35. Build 221: the flag of a square out of its shape (pos, lnk)
@@ -34,14 +31,14 @@ FBF.engine = (function () {
     pieG: ['pcs', 'pos', 'vel', 'old', 'trn', 'mrk', 'inc'], // pieG (build 158): at a search's end, a joint with no built stick goes // the join (builds 154 and 155): in a step whose input names a part, that stick or paper square is built
     pieA: ['pcs', 'sum'], pieI: ['pcs', 'inc', 'lnk', 'mrk', 'sqr'], pieJ: ['pcs', 'inc', 'lnk', 'mrk', 'sqr'], pieD: ['pcs'], pieM: ['pcs', 'pos'], pieE: ['pcs'], pieH: ['pcs', 'hom'] // the pieces (build 137): a search's start, its rounds, its end (the pieces, their masses, the plane); and one piece again at home
   };
-  const FREE = { sweepF: 'sweep', gradF: 'grad', startGF: 'startG', linePF: 'lineP' }; // the same entry point built with TOUCH false: no contact code, for the slots without contacts (frame.wgsl)
+  const FREE = { sweepF: 'sweep', gradF: 'grad', blkKF: 'blkK', blkDF: 'blkD', startGF: 'startG', linePF: 'lineP' }; // the same entry point built with TOUCH false: no contact code, for the slots without contacts (frame.wgsl)
   for (const k in FREE) KERNELS[k] = KERNELS[FREE[k]];
   const MESHV = 1057; // build 198: the ground mesh's heights in the world's uniform, 4 a vec4: (64 + 1)^2 corners (proc/world.js's MESH; frame.wgsl's MESHV)
   const WSIZE = 400 + 16 * MESHV; // the world's uniform: 8 capsules, then the ground and the stiffnesses, the margin and the speeds, the counts, the breaks and the paper's peel, the glue's grip, the paper's own numbers (build 148), the push at which a stick snaps (build 186), the ground's mesh (build 198)
   function sqrAt(St) { const f = St.nQ * 6, g = f + Math.ceil(St.nS / 4); return { flaps: f, gear: g, rows: g + Math.ceil(St.n / 64) }; } // build 176: sqr's parts in vec4s (frame.wgsl's flapWord, gearOf, flapRow): the squares, the sticks' flap words, the joints' gear words, the spars' rows
   function worldData(W) { // the world's uniform from test/cpu_step.js's world() numbers (W null: no world, the frame alone)
     const f = new Float32Array(WSIZE / 4), u = new Uint32Array(f.buffer), T = SV.touch;
-    f[67] = FBF.PHYS.course.friction; f[68] = T.margin; f[69] = T.slide; f[70] = FBF.PHYS.course.stopSpeed; f[71] = T.fine; u[74] = T.cap;
+    f[67] = FBF.PHYS.course.friction; f[68] = T.margin; f[69] = T.slide; f[70] = FBF.PHYS.course.stopSpeed; f[71] = T.fine;
     const C = FBF.PHYS.build; f[76] = 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width); f[77] = C.rupture * Math.pow(C.stick.width, 3) / 6; f[78] = C.glue.scatter; f[79] = FBF.frame.peel; // the glue's break bend (its strength's moment over its stiffness), the wood's moment at break, the glue's scatter, the paper's peel energy
     f[81] = C.glue.tack; f[82] = C.glue.fade; f[83] = C.glue.t; // a broken end's tack, its fade and its rise over the glue's thickness (build 128)
     f[84] = C.paper; f[85] = C.stick.width; // build 148, the paper's flaps: the paper's mass per area, and a stick's width (the sheet's stop on its own body)
@@ -76,33 +73,6 @@ FBF.engine = (function () {
     MD[0] = M.x0; MD[1] = M.y0; MD[2] = M.dg; MU[4] = M.N; MU[5] = 1; MU[6] = M.mode === 1 ? 1 : 0; MD[7] = FBF.PHYS.spider.fit.gap; MD.set(M.h, 8);
     E.dev.queue.writeBuffer(E.buf.wld, 92 * 4, MD);
   }
-  function f32blocks(val, nb) { // f64 6 by 6 blocks (row by row) to f32 as [[A, B], [C, D]]: each 3 by 3 part's 9 numbers by columns, one part after the other (9 vec4s a block; build 196, from 12 with a vec4 a column).
-    // Build 144: a block at a time (f32block), the same copies
-    const out = new Float32Array(nb * 36);
-    for (let b = 0; b < nb; b++) f32block(val, b * 36, out, b * 36);
-    return out;
-  }
-  function f32block(v, i, o, j) { // one block: part (r0, c0) column c row r goes to o[j + part * 9 + c * 3 + r] from v[i + (r0 + r) * 6 + c0 + c] (build 196: 9 numbers a part)
-    for (let part = 0; part < 4; part++) { const r0 = part < 2 ? 0 : 3, c0 = part % 2 === 0 ? 0 : 3, a = i + r0 * 6 + c0, q = j + part * 9; o[q] = v[a]; o[q + 1] = v[a + 6]; o[q + 2] = v[a + 12]; o[q + 3] = v[a + 1]; o[q + 4] = v[a + 7]; o[q + 5] = v[a + 13]; o[q + 6] = v[a + 2]; o[q + 7] = v[a + 8]; o[q + 8] = v[a + 14]; }
-  }
-  function csr(M) { const u = new Uint32Array(M.nr + 1 + M.col.length); u.set(M.ptr, 0); u.set(M.col, M.nr + 1); return u; } // rows, then columns
-  function pack(St, Lv) { const g = packJob(St, Lv); for (;;) { const r = g.next(); if (r.done) return r.value; } } // the levels' data for the GPU at once
-  function* packJob(St, Lv) { // the static data the step reads: links, colors, the cells' turn nodes, P0 and the levels. Build 144: a pause after each kind's blocks, so the game packs new levels a slice a frame (proc/lvjob.js)
-    const Ls = Lv.Ls, P = { lvi: [], lvv: [], lvx: 0 }, lev = [];
-    let iu = 0, iv = 0; const ip = (u) => { const o = iu; P.lvi.push(u); iu += u.length; return o; }, vp = (f, nb) => { const o = iv; P.lvv.push(f32blocks(f, nb)); iv += nb * 9; return o; }; // 9 vec4s a block (build 196)
-    const xo = []; let xv = 0;
-    for (let l = 1; l < Ls.length; l++) { const nc = Ls[l].A.nr; xo[l] = { rv: xv, x: xv + 2 * nc, res: xv + 4 * nc }; xv += 6 * nc; } // each level's rv, x and res: 2 vec4s a cell
-    for (let l = 1; l < Ls.length - 1; l++) {
-      const Lk = Ls[l], A = Lk.A, nr = A.nr, o = { nr: nr, next: Ls[l + 1].A.nr };
-      const a = ip(csr(A)); o.Aptr = a; o.Acol = a + nr + 1; o.Ablk = vp(Lk.Ak[0].val, A.col.length); yield 'pack'; for (let k = 1; k < Lk.Ak.length; k++) { vp(Lk.Ak[k].val, A.col.length); yield 'pack'; } // each kind of slot's blocks in turn, on one pattern (proc/levels.js)
-      o.Astep = A.col.length * 9; o.Dblk = vp(Lk.Dk[0], nr); for (let k = 1; k < Lk.Dk.length; k++) vp(Lk.Dk[k], nr); o.Dstep = nr * 9; // a kind's step in lvv (vec4s)
-      const pt = ip(csr(Lk.PT)); o.PTptr = pt; o.PTcol = pt + Lk.PT.nr + 1; o.PTblk = vp(Lk.PT.val, Lk.PT.col.length);
-      const pp = ip(csr(Lk.P)); o.Pptr = pp; o.Pcol = pp + nr + 1; o.Pblk = vp(Lk.P.val, Lk.P.col.length);
-      lev[l] = o; yield 'pack';
-    }
-    const topL = Ls[Ls.length - 1], topN = topL.A.nr, topBlk = vp(topL.invk[0], topN); for (let k = 1; k < topL.invk.length; k++) vp(topL.invk[k], topN); // the top's inverses for each kind of slot: a block for each piece (the whole plane: one), 9 vec4s a block (build 196)
-    return { lvi: P.lvi, lvv: P.lvv, lvxSize: xv, xo: xo, lev: lev, topBlk: topBlk, topN: topN, top: Ls.length - 1, p0r: csr(Ls[0].P), p0rv: f32blocks(Ls[0].P.val, Ls[0].P.col.length), p0t: csr(Ls[0].PT), p0tv: f32blocks(Ls[0].PT.val, Ls[0].PT.col.length) }; // build 144: lvi and lvv as their parts in order, written one after the other (levelData), with no copy into one array
-  }
   function sweepLanes(St, C) { // the sweep's lanes: each color's joints, whole, packed into workgroups of 64 lanes, a lane a link (a joint with more links than 64 loops over them); a lane holds (joint, the joint's first lane, its lanes, 0)
     const inc = St.inc, wgs = [], first = [], count = [];
     for (let c = 0; c < C.n; c++) {
@@ -118,45 +88,28 @@ FBF.engine = (function () {
     const tab = new Uint32Array(wgs.length * 256); wgs.forEach((w, i) => tab.set(w, i * 256));
     return { tab: tab, first: first, count: count };
   }
-  const ROOM = 1.5, SPARE = 48; // the levels' buffers hold this much more than the design's levels need, and the dispatches' numbers this many more slots (build 140): levels made for a broken frame
-  // have other sizes. Measured on the little box and the big daddy with 2% to 60% of the sticks snapped: at most 1.26 times the design's cells and 1.13 times its blocks (spec 5.7)
-  function levelParts(Lv, Pk) { const T = Lv.turns; return { tnode: [T.info], tc0: [T.c0], tent: [T.ent], jleaf: [T.jlw], p0r: [Pk.p0r], p0rv: [Pk.p0rv], p0t: [Pk.p0t], p0tv: [Pk.p0tv], lvi: Pk.lvi, lvv: Pk.lvv }; } // the levels' data, by buffer
-  function levelNeed(Lv, Pk) { const D = levelParts(Lv, Pk), need = { nodeq: Lv.turns.nn * 16, lvx: Pk.lvxSize * 16 * (1 + SV.touch.cap) }; for (const k in D) { need[k] = 0; for (const a of D[k]) need[k] += a.byteLength; } return need; } // each buffer's bytes (lvx: the cycle's vectors, the gradient's and then each contact's column)
-  function levelData(E, Lv, Pk) { // the levels' data into the engine's buffers
-    const D = levelParts(Lv, Pk);
-    for (const k in D) { let o = 0; for (const a of D[k]) { if (a.byteLength > 0) E.dev.queue.writeBuffer(E.buf[k], o, a); o += a.byteLength; } } // each buffer's parts, one after the other
-  }
-  function setLevels(E, Lv, Pk) { // the engine takes other levels (build 140; proc/levels.js's make for the structure as it stands, or the design's again): their data, the dispatches' numbers and the step's
-    // dispatches. No kernel changes. The steps recorded after this call run on them. Pk: their data for the GPU (packJob's, build 144), or none to pack them here. Build 144: a buffer that the levels
-    // outgrow is made again at their need and ROOM more (and the dispatches' numbers at their slots and SPARE more), and every bind group again with it, so any structure's levels fit. Returns the bytes written
-    Pk = Pk || pack(E.St, Lv); const SL = slotsOf(E, Lv, Pk), need = levelNeed(Lv, Pk), U = GPUBufferUsage; let grew = 0;
-    for (const k in need) if (need[k] > E.room[k]) { E.room[k] = Math.ceil(ROOM * need[k] / 16) * 16; E.buf[k] = E.dev.createBuffer({ size: E.room[k], usage: U.STORAGE | U.COPY_DST | U.COPY_SRC }); grew++; } // the old buffer goes once no bind group and no step holds it
-    if (SL.slots.length * DSLOT > E.dispBytes) { E.dispBytes = (SL.slots.length + SPARE) * DSLOT; E.buf.disp = E.dev.createBuffer({ size: E.dispBytes, usage: U.UNIFORM | U.COPY_DST }); grew++; }
-    if (grew) { bindAll(E); E.grown += grew; }
-    levelData(E, Lv, Pk);
-    SL.slots.forEach((f, i) => E.dev.queue.writeBuffer(E.buf.disp, i * DSLOT, f));
-    listsOf(E, SL.S, Lv, Pk); E.Lv = Lv; E.Pk = Pk;
-    let bytes = SL.slots.length * DSLOT; for (const k in need) bytes += need[k]; return bytes;
-  }
-  function slotsOf(E, Lv, Pk) { // the dispatches' numbers for these levels: one 256-byte slot each, the frame's constants in every slot
-    const St = E.St, Air = E.Air, n = E.n, nA = Lv.Ls[1].A.nr, T = Lv.turns, C = Lv.colors, SW = E.SW;
-    const slots = [], slot = (a, b, u, v, w, k) => { const f = new Float32Array(64), q = new Uint32Array(f.buffer); f[0] = St.kg; f[1] = St.kt; f[2] = Lv.whisk; f[3] = FBF.PHYS.air.rho; f[4] = SV.lean; if (k) f.set(k, 32); f[5] = FBF.frame.loss.up; f[6] = FBF.PHYS.air.nu; f[7] = FBF.PHYS.plate.cn90; FBF.frame.loss.arms.forEach((r, i) => { f[44 + i] = r.tau; }); q[8] = n; q[9] = St.nS; q[10] = St.nL; q[11] = nA; for (const [o, x] of [[12, a], [16, b], [20, u], [24, v], [28, w]]) if (x) for (let k = 0; k < 4; k++) q[o + k] = x[k] || 0; slots.push(f); return (slots.length - 1) * DSLOT; };
-    const S = { gen: slot(), startPick: slot([0, SV.start]), linePick: slot([1, SV.lineHalve + 1]), rigidPick: slot([2, SV.lineHalve + 1]), rigidW: slot([2]), gradC: slot([1]), color: [], depth: [], p0: slot([Pk.xo[1].rv, Pk.xo[1].x]), level: [], top: 0 };
+  function slotsOf(E) { // the dispatches' numbers: one 256-byte slot each, the frame's constants in every slot
+    const St = E.St, Air = E.Air, n = E.n, B = E.B, C = B.colors, SW = E.SW, T = B.tab, at = B.at, mt = B.mat;
+    const slots = [], slot = (a, b, u, v, w) => { const f = new Float32Array(64), q = new Uint32Array(f.buffer); f[0] = St.kg; f[1] = St.kt; f[2] = B.whisk; f[3] = FBF.PHYS.air.rho; f[5] = FBF.frame.loss.up; f[6] = FBF.PHYS.air.nu; f[7] = FBF.PHYS.plate.cn90; FBF.frame.loss.arms.forEach((r, i) => { f[32 + i] = r.tau; }); q[8] = n; q[9] = St.nS; q[10] = St.nL; for (const [o, x] of [[12, a], [16, b], [20, u], [24, v], [28, w]]) if (x) for (let k = 0; k < 4; k++) q[o + k] = x[k] || 0; slots.push(f); return (slots.length - 1) * DSLOT; };
+    const S = { gen: slot(), startPick: slot([0, SV.start]), linePick: slot([1, SV.lineHalve + 1]), rigidPick: slot([2, SV.lineHalve + 1]), rigidW: slot([2]), color: [], level: [], tail: [] };
     if (SV.halve > 4) throw new Error('the sweep tries at most 4 step lengths (one vec4), and FBF.SOLVE.halve is ' + SV.halve);
     for (let c = 0; c < C.n; c++) S.color.push({ off: slot([SW.first[c], SW.count[c], SV.halve]), n: SW.count[c] }); // a color's workgroups in the lane table
-    for (let d = 0; d + 1 < T.levelStart.length; d++) S.depth.push({ off: slot([T.levelStart[d], T.levelStart[d + 1]]), n: T.levelStart[d + 1] - T.levelStart[d] });
-    const LVS = Pk.lvxSize; // a vector's stride in lvx
-    for (let l = 1; l < Pk.top; l++) { const o = Pk.lev[l], x = Pk.xo[l], x1 = Pk.xo[l + 1]; S.level[l] = { off: slot([o.nr, o.Aptr, o.Acol, o.Ablk], [o.Dblk, x.rv, x.x, x.res], [o.PTptr, o.PTcol, o.PTblk, x1.rv], [o.Pptr, o.Pcol, o.Pblk, x1.x], [o.next, LVS, o.Astep, o.Dstep], Lv.Ls[l].wk), nr: o.nr, next: o.next }; } // k: each kind's smoothing weight on the level
-    S.top = slot([Pk.topN, 0, 0, 0], [Pk.topBlk, Pk.xo[Pk.top].rv, Pk.xo[Pk.top].x, Pk.xo[Pk.top].res], null, null, [0, LVS, 0, Pk.topN * 9], new Float32Array(Lv.hk.length).fill(1)); // the top, as a level for ljac0 (build 140): its cells (a piece each), each kind's inverses, and a weight of 1, so x = D^-1 rv is each piece's exact solve
+    // build 227: the blocks' kernels. Where the tables and the matrices start is the same for all of them (frame.wgsl's blkR to blkZ); a level's own numbers are its first task and the one past its last
+    const blk = (a) => slot(a, [at.of, at.block, at.edge, at.lane], [at.level, at.piv, at.slot, at.tgt], [at.con, mt.join, mt.diag, mt.y], [mt.edge, mt.slot, B.nb, mt.hold]), part = (a, b) => ({ off: blk([a, b]), g: Math.ceil((b - a) / 64) }), l6 = (l, k) => T[at.level + 6 * l + k]; S.blk = blk([0]);
+    for (let l = 0; l < B.nl; l++) { S.level.push({ p: part(l6(l, 0), l6(l, 1)), v: part(l6(l, 2), l6(l, 3)), u: part(l6(l, 4), l6(l, 5)) }); S.tail.push(blk([l, B.nl])); } S.tail.push(blk([B.nl, B.nl])); // tail: the levels from l on, in one workgroup
     S.touch = [slot([0]), slot([1]), slot([2])]; S.decide = [slot([0]), slot([1]), slot([2])]; // build 180: 2, a round's search (the floor's reach)
     S.pie = [slot([n, 2 * n, 1]), slot([2 * n, n, 0]), slot([n, 2 * n, 0])]; // the pieces' rounds: from one set of labels to the other (where each starts in pcs), and 1 for a step's first round
     S.air = Air ? slot([Air.N, Air.nC, Air.off.P, Air.off.J], [Air.off.E, Air.off.C], [Air.off.T, Air.nP]) : S.gen; // build 156: u, the props' table in ast and their count (airJ) // the air's kernels: the panels, the covering squares, and where the tables start in ast
     if (Air) { S.airBack = slot([Air.N, Air.nC, Air.off.P, Air.off.J], [Air.off.E, Air.off.C, 1, 0]); E.back = { off: S.airBack, f: slots[slots.length - 1], u: new Uint32Array(slots[slots.length - 1].buffer) }; } // a snapshot's way back to its solved form (solvedFrom): airQ takes the panel whose place in the order is the slot's b.w
-    S.wcol = slot([Pk.xo[1].rv, LVS, nA]); S.wgram = slot([Pk.xo[1].rv, Pk.xo[1].x, LVS, nA]); S.wcomb = slot([Pk.xo[1].x, LVS, nA]);
     return { S: S, slots: slots };
   }
-  function listsOf(E, S, Lv, Pk) { // the step's dispatches in order, for these levels
-    const St = E.St, Air = E.Air, n = E.n, nL = St.nL, nA = Lv.Ls[1].A.nr, cap = SV.touch.cap; E.list = []; E.airList = [];
+  function solveList(E, wide, go) { // build 227: the exact solve of the blocks: its first levels (wide of them) a thread a task, in dispatches of their own, the rest in one workgroup, and the wide levels' answers
+    const S = E.S, w = Math.min(wide, E.B.nl); for (let l = 0; l < w; l++) { const v = S.level[l]; go('blkP', v.p.off, v.p.g, null, 'solve'); if (v.v.g > 0) go('blkV', v.v.off, v.v.g, null, 'solve'); if (v.u.g > 0) go('blkU', v.u.off, v.u.g, null, 'solve'); }
+    if (w < E.B.nl) go('blkT', S.tail[w], 1, null, 'solve'); for (let l = w - 1; l >= 0; l--) go('blkB', S.level[l].p.off, S.level[l].p.g, null, 'solve');
+  }
+  function solveStudy(E, wide) { const l = []; solveList(E, wide, (k, off, groups, bg, fam) => l.push({ p: E.p[k], bg: E.bg[k][0], tw: E.bg[k][1], off: off, g: Math.max(1, groups), k: k, fam: fam })); return l; } // the same with another count of wide levels, for the accept test's profile alone
+  function listsOf(E, S) { // the step's dispatches in order
+    const St = E.St, Air = E.Air, n = E.n, nL = St.nL, B = E.B; E.S = S; E.list = []; E.airList = [];
     const gj = Math.ceil(n / 64), gl = Math.ceil(Math.max(n, nL) / 64), gs = Math.ceil(St.nS / 64), go = (k, off, groups, bg, fam) => E.list.push({ p: E.p[k], bg: E.bg[bg || k][0], tw: E.bg[bg || k][1], off: off, g: Math.max(1, groups), k: k, fam: fam || k });
     go('pre', S.gen, Math.ceil(Math.max(n, E.m) / 64), null, 'pre');
     for (let m = 0; m < 2; m++) { go('touchJ', S.touch[m], gj, null, 'touch'); go('touchS', S.touch[m], gs, null, 'touch'); go('tdecide', S.decide[m], 1, null, 'touch'); } // the step's move, then a substep's own
@@ -164,16 +117,12 @@ FBF.engine = (function () {
     go('glue0', S.gen, Math.ceil(nL / 64), null, 'start'); go('predict', S.gen, gj, null, 'start'); go('fitA', S.gen, gj, 'fitStart', 'start'); go('fitB', S.gen, 1, null, 'start'); go('fitP', S.gen, gj, 'fitPStart', 'start'); go('fitC', S.gen, gj, 'fitCStart', 'start'); go('rstop', S.gen, 1, null, 'start');
     go('startGF', S.startPick, gl, null, 'start'); go('startG', S.startPick, gl, null, 'start'); go('pick', S.startPick, 1, null, 'start'); go('startW', S.gen, gj, null, 'start'); // each pair (startGF, startG and the rest): the kernel without contact code, then with it, and the one for the other kind of slot returns at once
     const sweepAll = () => { S.color.forEach((c) => { if (c.n > 0) { go('sweepF', c.off, c.n, null, 'sweep'); go('sweep', c.off, c.n); } }); };
+    go('blkR', S.blk, Math.ceil(B.nb / 64), null, 'blocks'); // build 227: each block's own piece, once a slot
     for (let r = 0; r < SV.rounds; r++) {
-      sweepAll();
-      go('wtan', S.gen, 1, null, 'grad'); go('gradF', S.gen, gj, null, 'grad'); go('grad', S.gradC, gj); // build 185: the frictions' rows, then the round's gradient with the frictions that have none left out (gradC: D.a.x 1)
-      S.depth.forEach((d) => go('turns', d.off, d.n)); // a workgroup a node
-      go('restrict0', S.p0, Math.ceil(nA / 64), null, 'restrict'); go('wcol', S.wcol, cap, null, 'restrict');
-      for (let l = 1; l < Pk.top; l++) { const v = S.level[l]; go('ljac0', v.off, Math.ceil(v.nr / 64), null, 'cycle'); go('lres', v.off, v.nr, null, 'cycle'); go('lrest', v.off, v.next, null, 'cycle'); } // lres, lrest, lprol: a workgroup a row; each on the slot's batch
-      go('ljac0', S.top, Math.ceil(Pk.topN / 64), null, 'cycle'); // the top: each piece's own inverse (build 140; one cell for the whole plane, where ltop ran the same product)
-      for (let l = Pk.top - 1; l >= 1; l--) { const v = S.level[l]; go('lprol', v.off, v.nr, null, 'cycle'); go('lres', v.off, v.nr, null, 'cycle'); go('ljac1', v.off, Math.ceil(v.nr / 64), null, 'cycle'); }
-      go('wgram', S.wgram, cap * (cap + 1), null, 'cycle'); go('wsolve', S.gen, 1, null, 'cycle'); go('wcomb', S.wcomb, Math.ceil(nA / 64), null, 'cycle'); // wgram: every pair of the cap
-      go('prolong0', S.p0, gj, null, 'prolong'); go('linePF', S.linePick, gl, null, 'line'); go('lineP', S.linePick, gl, null, 'line'); go('pickP', S.linePick, gj, null, 'line'); go('lineW', S.linePick, gj, null, 'line'); // build 188: each piece's own length of the coarse correction
+      sweepAll(); go('gradF', S.gen, gj, null, 'grad'); go('grad', S.gen, gj);
+      go('blkKF', S.blk, B.nw, null, 'blocks'); go('blkK', S.blk, B.nw, null, 'blocks'); go('blkA', S.blk, Math.ceil(B.nb / 64), null, 'blocks'); go('blkDF', S.blk, Math.ceil(B.nb / 64), null, 'blocks'); go('blkD', S.blk, Math.ceil(B.nb / 64), null, 'blocks'); // the edges' stiffness, then the blocks' own matrices
+      solveList(E, SV.wide, go);
+      go('blkZ', S.blk, gj, null, 'solve'); go('linePF', S.linePick, gl, null, 'line'); go('lineP', S.linePick, gl, null, 'line'); go('pickP', S.linePick, gj, null, 'line'); go('lineW', S.linePick, gj, null, 'line'); // build 188: each piece's own length of the coarse correction
       go('touchJ', S.touch[2], gj, null, 'touch'); go('touchS', S.touch[2], gs, null, 'touch'); go('tdecide', S.decide[2], 1, null, 'touch'); // build 180, the floor's reach: the contacts again after each round, on the slot's move and the solve's own move so far
     }
     sweepAll();
@@ -208,16 +157,16 @@ FBF.engine = (function () {
       E.list = []; go('airQ', S.airBack, 1, null, 'air'); go('airX', S.airBack, gp, null, 'air'); go('airY', S.airBack, gp, null, 'air'); E.airBack = E.list;
       E.list = all;
     }  }
-  async function create(gpu, St, Lv, W, Air) { // the engine for one frame: buffers, pipelines, bind groups, and the step's dispatches; W: the world's numbers (FBF.world.numbers), or none for the frame alone; Air: the air's tables (FBF.air.make), or none for an engine that never runs the air
-    const dev = gpu.dev, U = GPUBufferUsage, n = St.n, nL = St.nL, Pk = pack(St, Lv), C = Lv.colors, cap = SV.touch.cap;
+  async function create(gpu, St, W, Air) { // the engine for one frame: buffers, pipelines, bind groups, and the step's dispatches; W: the world's numbers (FBF.world.numbers), or none for the frame alone; Air: the air's tables (FBF.air.make), or none for an engine that never runs the air
+    const dev = gpu.dev, U = GPUBufferUsage, n = St.n, nL = St.nL, B = FBF.blocks.of(St), C = B.colors;
     const E = { dev: dev, n: n, m: St.nS + St.nQ, mrkWords: 2 * (St.nS + St.nQ) + St.nQ, nS: St.nS, // build 192: mrk's words: the marks, each part's count of builds (build 190), each square's paper flag
-      buf: {}, p: {}, bg: {}, mirror: new ArrayBuffer(L.slot * L.slots), dyn: new Uint32Array(2), last: null, slotF: [], slotU: [], dispatches: 0, list: [], airList: [], St: St, Lv: Lv, W: W || null, Air: Air || null, room: {}, grown: 0, SW: null, dispBytes: 0 }; // Lv: the levels that the steps run on (the design's, until setLevels gives others); room: each of the levels' buffers' bytes
+      buf: {}, p: {}, bg: {}, mirror: new ArrayBuffer(L.slot * L.slots), dyn: new Uint32Array(2), last: null, slotF: [], slotU: [], dispatches: 0, list: [], airList: [], St: St, B: B, W: W || null, Air: Air || null, SW: null }; // B: the coarse correction's blocks (proc/blocks.js)
     const mk = (name, size, extra) => { E.buf[name] = dev.createBuffer({ size: Math.max(16, Math.ceil(size / 16) * 16), usage: U.STORAGE | U.COPY_DST | U.COPY_SRC | (extra || 0) }); };
     const put = (name, data) => { mk(name, data.byteLength); dev.queue.writeBuffer(E.buf[name], 0, data); };
     E.buf.params = dev.createBuffer({ size: L.slot * L.slots, usage: U.UNIFORM | U.COPY_DST });
     for (const k of ['vel', 'qy', 'qc']) mk(k, n * 16);
     for (const k of ['pos', 'xc', 'trn', 'grd', 'dz']) mk(k, n * 32); // pos, yb, xc: a place's high and low parts
-    mk('yb', (17 * n + 4 + 3 * St.nS + 33) * 16); // the predicted places, then the slot's header, the joints' planes, the sticks' points, the coarse correction's contacts (room for 16), each joint's 3 vec4s for the air (frame.wgsl's yair), and from build 138 3 for a part's own fit (yfit) and 2 for the joint's own carry (ycar); build 185: the coarse correction's friction rows (16, yt) and its counts (yn)
+    mk('yb', (17 * n + 4 + 3 * St.nS) * 16); // the predicted places, then the slot's header, the joints' planes, the sticks' points, each joint's 3 vec4s for the air (frame.wgsl's yair), and from build 138 3 for a part's own fit (yfit) and 2 for the joint's own carry (ycar)
     if (Air) { put('ast', Air.ast); put('amx', Air.mx); mk('adn', (11 + 8 * Air.N + 10 * n + 7 * Air.N) * 16); put('amp', Air.inv); } else { mk('ast', 16); mk('amx', 16); mk('adn', 176); mk('amp', 16); } // the air's tables, and its numbers in a slot (frame.wgsl's AH and AD), then a body's own frame at each joint that is a body's least (AF, build 145); amp: the design's solved form, for the way home (build 136)
     E.agrBytes = Math.ceil((Air ? 3 * Air.N + 2 : 4) / 4) * 16; mk('agr', E.agrBytes); E.buf.agw = E.buf.agr; // build 145: the lattice's groups (frame.wgsl's agr), all zeros for the design's, and (build 205) each panel's stall onset; agw: its buffer, for home
     E.agvBytes = Math.max(16, Math.ceil((Air ? Air.N : 1) / 4) * 16); mk('agv', E.agvBytes); // build 146: each panel's circulation in the last step with the air, for the next step's flow between the bodies (a part of the state)
@@ -233,19 +182,18 @@ FBF.engine = (function () {
     if (St.gearKind) for (let j = 0; j < n; j++) sqr[At.gear * 4 + (j >> 4)] |= St.gearKind[j] << (2 * (j & 15));
     for (let f = 0; f < nF; f++) { const o = (At.rows + f) * 4; sqf[o] = St.flap.axis[f][0]; sqf[o + 1] = St.flap.axis[f][1]; sqf[o + 2] = St.flap.axis[f][2]; sqr[o + 3] = St.flap.g[f] | ((St.flap.rib[f] + 64) << 3); }
     put('sqr', sqr);
-    if (cap > 16) throw new Error('the coarse correction joins at most 16 contacts on the GPU, and FBF.SOLVE.touch.cap is ' + cap);
     E.buf.wld = dev.createBuffer({ size: WSIZE, usage: U.UNIFORM | U.COPY_DST }); dev.queue.writeBuffer(E.buf.wld, 0, worldData(E.W));
     const SW = sweepLanes(St, C); E.SW = SW;
     const lne3 = new Float32Array(nL * 12); for (let k = 0; k < nL; k++) for (let c = 0; c < 4; c++) lne3[k * 12 + c] = St.lne[k * 4 + c]; // 3 a link: the rest direction and stiffness, then a stick's glue for the step, or a tie's share of its square (glue0 writes them)
     for (let k = St.nS; k < nL; k++) lne3[k * 12 + 4] = 1; // each tie's whole share until the first glue0
     { const jm = new Float32Array(n + nL + St.nT); for (let i = 0; i < n; i++) jm[i] = St.lump[i]; for (let k = 0; k < nL; k++) jm[n + k] = St.mshare[k]; jm.set(St.acrossM, n + nL); put('jms', jm); } // build 170: each joint's own weights, then each link's share of its mass (masJ). Build 221: then, for each paper tie, half the mass of a stick across on its length
     put('lnk', St.lnk); put('lne', lne3); put('inc', St.inc); put('swl', SW.tab); E.buf.lnw = E.buf.lne; // lnw: the same buffer, for glue0 to write
-    { const need = levelNeed(Lv, Pk); for (const k in need) { E.room[k] = k === 'jleaf' ? need[k] : Math.ceil(ROOM * need[k] / 16) * 16; mk(k, E.room[k]); } } // the levels' buffers, with room for other levels (build 140): the cells' turn nodes, P0, the levels and the cycle's vectors
+    put('blt', B.tab); mk('blm', B.mat.size * 16); // build 227: the blocks' tables, and their numbers (no part of the state: each round makes them anew)
     mk('pcf', (12 * n + 2 * St.nL) * 16); // build 187: the end's rigid correction by piece (frame.wgsl's pfS): not a part of the state
     mk('part', Math.max(512, 256 + 5 * Math.ceil(n / 64), 4 * Math.ceil(Math.max(n, St.nL) / 64)) * 16); mk('ctl', CTL); mk('sum', L.sumSlots * L.sum * 4); // build 181: part holds sum1's five partials a workgroup from vec4 256 on
     for (let i = 0; i < L.slots; i++) { E.slotF.push(new Float32Array(E.mirror, i * L.slot, L.step)); E.slotU.push(new Uint32Array(E.mirror, i * L.slot, L.step)); } // views of the CPU copy of the step inputs, made once
-    const SL = slotsOf(E, Lv, Pk), S = SL.S; E.dispBytes = (SL.slots.length + SPARE) * DSLOT;
-    E.buf.disp = dev.createBuffer({ size: E.dispBytes, usage: U.UNIFORM | U.COPY_DST });
+    const SL = slotsOf(E), S = SL.S;
+    E.buf.disp = dev.createBuffer({ size: SL.slots.length * DSLOT, usage: U.UNIFORM | U.COPY_DST });
     SL.slots.forEach((f, i) => dev.queue.writeBuffer(E.buf.disp, i * DSLOT, f));
     // pipelines and bind groups. Build 157: the shader module, the bind group layouts and the pipelines hang on nothing of the frame (its sizes reach the kernels through the inputs), so
     // they belong to the device (gpu.kit), and each further engine on the device takes them as they are: the accept test's own engine, and the engine of another plane (proc/main.js's plant)
@@ -263,14 +211,14 @@ FBF.engine = (function () {
     for (const k of names) E.p[k] = gpu.kit.p[k];
     E.group = (k, swap) => dev.createBindGroup({ layout: layouts[k], entries: [{ binding: 0, resource: { buffer: E.buf.params, offset: 0, size: SB } }, { binding: 1, resource: { buffer: E.buf.disp, offset: 0, size: DSIZE } }, { binding: 32, resource: { buffer: E.buf.wld } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], resource: { buffer: E.buf[swap && swap[b] ? swap[b] : b] } }))) });
     E.names = names; bindAll(E);
-    listsOf(E, S, Lv, Pk); levelData(E, Lv, Pk); E.Pk = Pk; // the step's dispatches, and the levels' data (and that data, which proc/lvjob.js keeps for the design's levels)
+    listsOf(E, S); // the step's dispatches
     load(E, St);
     return E;
   }
   async function study(E, k, consts) { // build 195: kernel k built with these pipeline constants (frame.wgsl's STUDY), for the accept test's profile alone
     const lay = E.layouts[k], entry = FREE[k] || k; return E.dev.createComputePipelineAsync({ layout: E.dev.createPipelineLayout({ bindGroupLayouts: [lay] }), compute: { module: E.mod, entryPoint: entry, constants: consts } });
   }
-  function bindAll(E) { // every bind group, on the buffers as they stand (create, and setLevels after a buffer grew: build 144)
+  function bindAll(E) { // every bind group
     const group = E.group;
     for (const k of E.names) E.bg[k] = [group(k), group(k)]; // two of each, so that no two dispatches in a row share one
     E.bg.fitStart = [group('fitA', { xc: 'pos' }), group('fitA', { xc: 'pos' })]; // the start's fit reads the places before the step
@@ -378,5 +326,5 @@ FBF.engine = (function () {
     return La.mx.byteLength + La.agr.byteLength + La.ael.byteLength;
   }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); }
-  return { CTL: CTL, study: study, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, create: create, packJob: packJob, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, solvedFrom: solvedFrom, stateSize: stateSize, stateAt: stateAt, setLevels: setLevels, setLattice: setLattice, destroy: destroy, KERNELS: KERNELS };
+  return { CTL: CTL, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, solvedFrom: solvedFrom, stateSize: stateSize, stateAt: stateAt, setLattice: setLattice, destroy: destroy, KERNELS: KERNELS };
 })();

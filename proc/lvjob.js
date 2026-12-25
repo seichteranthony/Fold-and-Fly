@@ -1,50 +1,33 @@
-// The structure as it stands, in the game: its levels (build 144) and its lattice (build 145). Spec 5.7, 6 and 14.4; Tony's call A at build 140 (the CPU reads the marks and the pieces when
-// they change, and the values made from them act a fixed time later) and his call C at build 144 (each body flies on its own lattice). One machine, two instances (make, lattice). Each read
-// of the structure (proc/main.js's watch) asks each instance for its value at the step D steps after the read: the levels (proc/levels.js's job, then the engine's packJob) and the lattice's
-// block form (proc/air.js's blocks). Home, a throw and a set make the plane whole again, and need no job: the levels ask for the design's at the step after it, and the lattice takes the
-// design's in that step itself, as the GPU's home does (particle/frame.wgsl's airH). The newest ask takes the place of one that waits. The jobs run in slices on the page's thread, SHARE of
-// each refresh for all of them together. Before the step of an ask, the steps wait for its read and its job, as they wait for a late summary, so every run takes the same values at the same
-// steps. A snapshot keeps the sources of the value that acts and of the ask that waits (save), and a restore makes the same value again (load).
-// Build 156, the values follow the work (spec 5.4; build 155's finding). An ask that waits stays, and a newer read waits behind it (behind: the newest such read alone). When the ask acts, the
-// read behind it becomes the ask, to act the delay after that act: the job has the whole delay, and while the spider builds, new values act once a delay. Build 155's rule (the newest ask
-// takes the waiting one's place) let no levels act until the work ended. The key holds the gone joints and the mark 64 too, so a part that leaves or comes asks for new levels.
+// The lattice of the structure as it stands, in the game (build 145). Spec 5.7, 6 and 14.4; Tony's call A at build 140 (the CPU reads the marks and the pieces when they change, and the values made from them act a fixed time
+// later) and his call C at build 144 (each body flies on its own lattice). Each read of the structure (proc/main.js's watch) asks for the lattice's block form (proc/air.js's blocks) at the step DL steps after the read. Home, a throw
+// and a set make the plane whole again, and need no job: the lattice takes the design's in that step itself, as the GPU's home does (particle/frame.wgsl's airH). The job runs in slices on the page's thread, SHARE of each refresh. Before
+// the step of an ask, the steps wait for its read and its job, as they wait for a late summary, so every run takes the same values at the same steps. A snapshot keeps the sources of the value that acts and of the ask that waits (save),
+// and a restore makes the same value again (load).
+// Build 156, the values follow the work (spec 5.4; build 155's finding). An ask that waits stays, and a newer read waits behind it (behind: the newest such read alone). When the ask acts, the read behind it becomes the ask, to act the
+// delay after that act: the job has the whole delay, and while the spider builds, new values act once a delay. The key holds the gone joints and the mark 64 too, so a part that leaves or comes asks for a new value.
 // Home's value is base: the design's, or the value of home's image when the plane starts small (proc/grown.js; setBase).
+// Builds 144 to 226 had a second instance, the coarse correction's levels (proc/levels.js), whose job took up to 3 s. Build 227 adds that correction up on the GPU in each step (proc/blocks.js).
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.lvjob = (function () {
   'use strict';
-  const D = 360; // steps (3 s of game time) from a read to the step where its levels act. Claude's number: the big daddy's longest job, the whole plane with breaks, takes about 0.6 s of the
-  // CPU here and about 0.85 s on Tony's phone (build 143's ratio of its load times), so about 2.6 s at SHARE of each refresh: 190 steps
   const DL = 48; // steps (0.4 s of game time) from a read to the step where its lattice acts (build 145). Claude's number: the big daddy's lattice job takes about 25 ms of the CPU here, so
   // about 55 ms on Tony's phone (2.2 times, build 144's levels), and about 0.2 s of real time at SHARE of each refresh: 15 steps
-  const SHARE = 1 / 3; // the share of each refresh's time that the jobs may take, together. Claude's number
+  const SHARE = 1 / 3; // the share of each refresh's time that the job may take. Claude's number
   const KEEP = 2; // values made for other structures that an instance keeps, for a restore or a read of the same structure. Claude's number
   const NONE = 0xFFFFFFFF;
   function inst(St, val0, key0, job, keyOf, delay, next, sizes, wait) { // J. design: the design's entry (src null, its key, its value). act: the entry that acts (src null or a read's record, key, val).
     // pend: the ask that waits (at its step, read its read's step or -1, src undefined while the read is out, key, job, val, and its numbers). made: entries made for other structures.
     // log: the asks that acted. job(src): a generator that makes a source's value; keyOf(src): its key (typed arrays: two sources with the same key have the same value); delay: the steps from
-    // a read to its act; next: 1 when home's design acts from the step after home (the levels), 0 when it acts in home's own step (the lattice); sizes(val): the log's words for a value
+    // a read to its act; next: 1 when home's design acts from the step after home, 0 when it acts in home's own step (the lattice); sizes(val): the log's words for a value
     // build 155: wait, the steps from a read until its job begins; now, the step that the gate looked at last (due); jobs, the jobs made; logN, the log's entries ever (the log keeps the newest 64)
     const design = { src: null, key: key0, val: val0 }; // base (build 156): the entry that home makes, the design's or the image's; behind: the newest read that waits behind the ask ({ read, src })
     return { St: St, D: delay, next: next, job: job, keyOf: keyOf, sizes: sizes, design: design, base: design, act: design, pend: null, behind: null, made: [], log: [], drops: 0, now: 0, jobs: 0, logN: 0 };
-  }
-  function make(St, Lv0, Pk0, packJob) { // the levels (build 144): val { Lv, Pk }, the levels and their data for the GPU
-    const job = function* (src) { const Lv = yield* FBF.levels.job(St, { brk: src.mrk, lab: src.lab, gone: src.gone, whisk: Lv0.whisk }); const Pk = yield* packJob(St, Lv); return { Lv: Lv, Pk: Pk }; }; // gone (build 156): a joint that is not in the step is in no cell, and the levels hold a row for it (proc/levels.js's att)
-    return inst(St, { Lv: Lv0, Pk: Pk0 }, null, job, (src) => [links(St, src.mrk), src.lab, src.gone || NOGONE(St)], D, 1, (v) => v.Lv.sizes.join(' '));
-  }
-  let noGone = null; const NOGONE = (St) => (noGone && noGone.length === St.n ? noGone : (noGone = new Uint32Array(St.n))); // a record with no gone table: no joint is gone
-  function links(St, mrk) { // the marks as the levels read them (proc/levels.js; proc/energy.js's link and share). Build 156: with the mark 64 (a stick that is not built, or of a part that left:
-    // particle/frame.wgsl's B_GONE), which takes the stick out of the cells. Build 155: a paper square's word counts only through its two ties' shares of its tension
-    // field. A band's edge that lets go (build 148: bits e and 4 + e) changes the word and no share, and the lab's run made the cut's levels a second time for it
-    const nS = St.nS, nT = St.nT, out = new Uint8Array(nS + nT);
-    for (let k = 0; k < nS; k++) out[k] = mrk[k] & 127;
-    for (let t = 0; t < nT; t++) out[nS + t] = 2 * FBF.energy.share(St, mrk, nS + t);
-    return out;
   }
   function lattice(St, Air) { // the lattice (build 145): val { mx, agr, ael, m, groups } (proc/air.js's blocks). Its key is the panels' groups and the plane: a read that splits no panel's group
     // from the design's finds the design's lattice
     return inst(St, Air.design, [Air.design.agr.subarray(0, Air.N + 1)], (src) => FBF.air.blocks(Air, St, src), (src) => [FBF.air.groupsOf(Air, St, src)], DL, 0, (v) => v.groups + ' groups, ' + v.m + ' out');
   }
-  function same(a, b) { // two keys: null (the levels' design) or lists of typed arrays
+  function same(a, b) { // two keys: null (a design with none) or lists of typed arrays
     if (a === null || b === null) return a === b;
     for (let t = 0; t < a.length; t++) { const x = a[t], y = b[t]; if (x.length !== y.length) return false; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; }
     return true;
@@ -63,7 +46,7 @@ FBF.lvjob = (function () {
   }
   function home(J, s) { // home, a throw or a set in step s: the plane is as home makes it (base). The asks that wait go
     if (J.pend) J.drops++; if (J.behind) J.drops++; J.behind = null;
-    if (J.next) { ask(J, s + 1, -1, J.base.src); return; } // the levels: home's act from step s + 1
+    if (J.next) { ask(J, s + 1, -1, J.base.src); return; } // home's act from step s + 1
     J.act = J.base; J.pend = null; logOf(J, { read: -1, at: s, ms: 0, slices: 0, long: 0, longAt: '', wall: 0, waits: 0 }); // the lattice: home's acts in step s itself, as the GPU's home makes it (airH)
   }
   function whole(rec) { // build 155: the plane whole in a read's record: no mark, no gone joint, one piece. A plane that was mended or grown to its last part is the design again
@@ -87,7 +70,7 @@ FBF.lvjob = (function () {
     P.ms += d; P.slices++; if (d > P.long) { P.long = d; P.longAt = r.done ? 'end' : String(r.value); }
     if (r.done) { P.val = r.value; P.job = null; P.wall = t0 + d - P.t0; }
   }
-  function work(Js, Q) { // slices of the jobs that wait, in the list's order (proc/main.js puts the lattice first: its delay is the shorter), for SHARE of a refresh together (Q: the pacer, its period
+  function work(Js, Q) { // slices of the jobs that wait, in the list's order, for SHARE of a refresh together (Q: the pacer, its period
     // in ms; passed whole, so no number is boxed). At least one slice a call
     let i = 0; while (i < Js.length && !ready(Js[i])) i++;
     if (i === Js.length) return; // no job waits: no clock read (a frame with no job allocates nothing)
@@ -103,7 +86,7 @@ FBF.lvjob = (function () {
   }
   function take(J) { // the ask's value acts now: returns it, and the value that acted before
     const P = J.pend, was = J.act, e = find(J, P.key);
-    if (e && e !== J.design && P.src) e.src = P.src; // build 153: a value made before takes the ask's source, the newer read of the same structure (it may hold a part that left since: the same levels, and other gone joints)
+    if (e && e !== J.design && P.src) e.src = P.src; // build 153: a value made before takes the ask's source, the newer read of the same structure (it may hold a part that left since: the same value, and other gone joints)
     J.act = e || { src: P.src, key: P.key, val: P.val }; keep(J, J.act);
     J.pend = null; logOf(J, P);
     if (J.behind) { const B = J.behind; J.behind = null; ask(J, P.at + J.D, B.read, B.src); } // build 156: the read that waited behind is the ask now, to act the delay after this act
@@ -146,5 +129,5 @@ FBF.lvjob = (function () {
     return J.act;
   }
   function since(J, n0) { return J.log.slice(Math.max(0, J.log.length - (J.logN - n0))); } // the log's entries after the count n0 of J.logN (a test's: the log itself keeps 64)
-  return { D: D, DL: DL, SHARE: SHARE, since: since, links: links, entry: entry, setBase: setBase, make: make, lattice: lattice, same: same, read: read, home: home, landed: landed, work: work, finish: finish, due: due, take: take, reset: reset, newest: newest, words: words, save: save, saveRead: saveRead, load: load };
+  return { DL: DL, SHARE: SHARE, since: since, entry: entry, setBase: setBase, lattice: lattice, same: same, read: read, home: home, landed: landed, work: work, finish: finish, due: due, take: take, reset: reset, newest: newest, words: words, save: save, saveRead: saveRead, load: load };
 })();

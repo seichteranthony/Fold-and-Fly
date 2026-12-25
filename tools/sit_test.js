@@ -5,14 +5,14 @@
 // Usage: [STAGE='matchstick plane'] [SIZES='0:0,1:8,2,8', or all (build 205: a form, or a form and a ring; tools/lab_load.js's sizes)] [DROP=0.0005 m] [WHO=1 names the worst sticks] node tools/sit_test.js [slots, 240]
 const F = require('./lab_load.js')(undefined, ['proc/grown.js']), g = F.PHYS.g, h = 1 / F.TIME.rate, D = F.D2R, C = F.PHYS.build;
 const SLOTS = +(process.argv[2] || 240), STAGE = process.env.STAGE || 'matchstick plane', DROP = +(process.env.DROP || 0.0005), WHO = !!process.env.WHO;
-const B = F.grow.plane(STAGE), St = F.frame.make(B), n = St.n, nS = St.nS, P = St.pos, Lv0 = F.levels.make(St), sizes = F.lab.sizes(St, process.env.SIZES || 'all');
+const B = F.grow.plane(STAGE), St = F.frame.make(B), n = St.n, nS = St.nS, P = St.pos, sizes = F.lab.sizes(St, process.env.SIZES || 'all');
 const bb = 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width), grip = C.glue.strength * C.stick.width * C.stick.width * (4 + C.glue.endGrain), bt = new Float64Array(8); // the glue's break bend and its grip in pull (test/cpu_step.js's brkOf)
 const gearOf = new Map(); St.wheels.forEach((j) => gearOf.set(j, 'wheel at ' + Math.round(St.pos[j * 4] * 1000))); St.pins.forEach((j) => gearOf.set(j, 'pin at ' + Math.round(St.pos[j * 4] * 1000))); // each gear joint's name: its place along the span (mm). Build 174: a plane of hulls has one wheel under each hull, and its first hull's side wheels while it has one engine
 const t0 = Date.now();
 console.log(STAGE + ': ' + n + ' joints, ' + nS + ' sticks, ' + (St.mass * 1000).toFixed(1) + ' g whole; ' + St.wheels.length + ' wheels and ' + St.pins.length + ' pins; ' + SLOTS + ' slots (' + (SLOTS * h).toFixed(1) + ' s), the lowest joint ' + (DROP * 1000).toFixed(1) + ' mm over the floor at the start');
 for (const z of sizes) {
   const ring = z.name, img = F.grown.image(St, z.built, z.form), Wn = F.world.numbers(St); Wn.caps = []; Wn.ground = 0; if (process.env.MU) Wn.mu = +process.env.MU; if (process.env.KGD) Wn.kgd *= +process.env.KGD; // the floor alone (MU: the friction for a study, KGD: the floor's stiffness times this)
-  const LvI = F.levels.make(St, { brk: img.mrk, lab: img.lab, gone: img.gone, whisk: Lv0.whisk }), O = F.cpuStep.make(St, Lv0, Wn); O.home = { img: img, Lv: LvI };
+  const O = F.cpuStep.make(St, Wn); O.home = { img: img };
   const on = (i) => !img.gone[i] && img.lab[i] === img.main, wb = St.wheels.filter(on), w0 = wb[0], p0 = St.pins[0]; // (the first hull's first built wheel and its pin set the pitch: every wheel and pin stands on one floor, build 173. Build 174: the side wheels leave when the second hull's wheel comes, so the first built wheel)
   const S = F.world.sit(St, on), th = S.th, q = S.q, low = S.low; // the pitch that puts the first hull's wheels and pin on one level (build 198: the wheels' rims on it; proc/world.js's sit)
   F.cpuStep.home(O, { v: [0, 0, 0], q: q, c: [0, 0, DROP - low] });

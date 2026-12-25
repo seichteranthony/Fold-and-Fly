@@ -1,5 +1,5 @@
 // The frame's energy, link by link, in f64 on the CPU (call A). The GPU's step has its own copy of this math in WGSL; this one makes the
-// rest levels (proc/levels.js) and runs the CPU step that checks the GPU (test/cpu_step.js). Places x: 3 a joint. Turns q: 4 a joint
+// coarse correction's matrices (proc/blocks.js) and runs the CPU step that checks the GPU (test/cpu_step.js). Places x: 3 a joint. Turns q: 4 a joint
 // (x, y, z, w), each the joint's turn from rest. A stick pulls and pushes along its length (k/2 (l - L)^2), each glued end bends against
 // its joint's turn (kg/2 |R(q) e0 - e|^2), and it twists between its joints (kt/2 tau^2). A paper tie pulls the same way, as build 94's
 // crossing ties of G t on each paper square, but it never pushes: paper holds no force under compression (Tony at build 117), and the
@@ -14,9 +14,9 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.energy = (function () {
   'use strict';
   function tack(dl, nc, out) { // a cracked stick's tack at its stretch dl > 0, shared between its nc cracked ends (particle/frame.wgsl's tackF and tackE): each end's string pulls with the tack T, rising
-    // over the glue's thickness t (ks = T (1 - t / F) / t, so the pull is continuous) and fading to nothing at the fade F. out: the link's energy, its pull, and its stiffness for the block (the fade's is negative: none)
+    // over the glue's thickness t (ks = T (1 - t / F) / t, so the pull is continuous) and fading to nothing at the fade F. out: the link's energy, its pull, and its stiffness for the block
     const G = FBF.PHYS.build.glue, T = G.tack, F = G.fade, t = G.t, ks = T * (1 - t / F) / t, g = dl / nc, x = Math.min(g, F);
-    out[0] = nc * (x <= t ? 0.5 * ks * x * x : 0.5 * ks * t * t + T * ((x - t) - (x * x - t * t) / (2 * F))); out[1] = g <= t ? ks * g : T * Math.max(0, 1 - g / F); out[2] = g <= t ? ks / nc : 0;
+    out[0] = nc * (x <= t ? 0.5 * ks * x * x : 0.5 * ks * t * t + T * ((x - t) - (x * x - t * t) / (2 * F))); out[1] = g <= t ? ks * g : T * Math.max(0, 1 - g / F); out[2] = g <= t ? ks / nc : out[1] / dl; // (build 227: while the pull fades its own slope is negative, so the matrix takes the pull over the stretch. With no stiffness for it a loose joint's step ran past the point where the stick closes, and the whole plane's correction was refused with it)
     return out;
   }
   const TK = new Float64Array(3);

@@ -1,7 +1,7 @@
 // The processing layer's core, on the page's thread (Tony's call 2A): input, the clock, the logic, navigation, snapshots and saves.
 // Each frame it records the physics steps due, the summaries' copy and the draw into one command buffer, and submits it once.
-// Build 144: the levels of the structure as it stands act at fixed steps (proc/lvjob.js): before each step the levels' gate (levels), and after each refresh's submit the job's slices.
-// Build 145: the lattice as it stands too (Tony's call C at build 144: each body flies on its own lattice), a second instance of the same machine, with its own gate (lattice) before the levels'.
+// Build 145: the lattice as it stands acts at fixed steps (Tony's call C at build 144: each body flies on its own lattice; proc/lvjob.js): before each step its gate (lattice), and after each refresh's submit the job's slices. Build 226: the coarse
+// correction's matrices no longer come from such a job. The GPU adds them up in each step (proc/blocks.js).
 // Build 156: the plane starts small and grows (proc/grown.js: home's image; setGrow), on its props' pull (proc/keeper.js), and the spider builds it (proc/spider.js: her parts join the input log
 // from each drawn frame's answer). The Super build button starts her power's run once it is charged (build 157's name: Tony, 2026-12-15; build 163: Tony's "speed build", a gear that spins when it is ready, and it starts full).
 // Build 157: the page's plane is a stage of the growth's family (plant): the game's is the one hull (build 159), and the accept test plants the big daddy for its own flights (Tony, 2026-12-15: "We
@@ -18,7 +18,7 @@ FBF.main = (function () {
   // keep both read stages busy and hold the steps back. So a read waits GAP steps after the one before, and then it takes the newest pieces. Claude's number
   const AGAIN = 30; // build 212: steps (0.25 s of game time) from a read or a look to the next look for the spider (look). Claude's number
   const G = {
-    canvas: null, gpu: null, E: null, R: null, St: null, Lv: null, Wn: null, Air: null, T: null, gen: 0, said: '', awayShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readLook: false, lookAt: -Infinity, J: null, La: null, jobs: null, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; J: the levels' job (build 144)
+    canvas: null, gpu: null, E: null, R: null, St: null, Wn: null, Air: null, T: null, gen: 0, said: '', awayShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readLook: false, lookAt: -Infinity, La: null, jobs: null, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; La: the lattice's job (build 145)
     fn: new Float64Array(F.FN.n), C: F.clock.make(), K: F.keeper.make(), rng: F.rng.make(KP.seed), I: F.inputs.make(4096), ring: F.ring.make(), Q: F.pacer.make(), P: F.perf.make(),
     stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
@@ -58,7 +58,7 @@ FBF.main = (function () {
     if (G.snaps.length === 0) G.snaps.push(F.snapshot.make(G.E), F.snapshot.make(G.E)); // two, so the newest stays whole while the next one fills
   }
   async function build() { // the engine and the renderer on the current device
-    G.E = await F.engine.create(G.gpu, G.St, G.Lv, G.Wn, G.Air);
+    G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air);
     if (G.grow) F.engine.setHome(G.E, G.Gr.img); // build 156: a new device's engine takes home's image again
     G.R = await F.render.ready(F.render.create(G.gpu, G.E));
     makeParts();
@@ -90,8 +90,8 @@ FBF.main = (function () {
     F.snapshot.fill(G.snapPending, G.snapStage.getMappedRange(), G.snapPendingK);
     G.snapStage.unmap(); snapWhole();
   }
-  function snapWhole() { // the snapshot is whole once its GPU part and its levels' and lattice's parts are in (builds 144 and 145)
-    const S = G.snapPending; if (!S.gpuIn || S.lvWait >= 0 || S.laWait >= 0) return;
+  function snapWhole() { // the snapshot is whole once its GPU part and its lattice's part are in (build 145)
+    const S = G.snapPending; if (!S.gpuIn || S.laWait >= 0) return;
     G.snapBusy = false; G.snapNewest = S;
     if (G.onSnap) G.onSnap(G.snapNewest);
   }
@@ -103,7 +103,7 @@ FBF.main = (function () {
     if (g === G.Sx.want && pc === G.Sx.pwant) return spiderLook(s);
     if (g === 0 && pc === 0) { G.Sx.want = 0; G.Sx.pwant = 0; return 0; } // the plane as home made it. Build 158: the step that takes the plane home gives the CPU home's plane itself (fill), so nothing is made here. Up to build 157 this line made it again some steps after that step, and with it the parts that the spider sent in those steps left her copy of the plane: she sent them a second time
     if (s < G.Sx.last + GAP) return 0;
-    for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { G.Sx.want = g; G.Sx.pwant = pc; G.readAt = s; G.Sx.last = s; F.lvjob.read(G.La, s); F.lvjob.read(G.J, s); return 1; } // build 144: the read asks for its levels, D steps on, and (build 145) its lattice, DL steps on
+    for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { G.Sx.want = g; G.Sx.pwant = pc; G.readAt = s; G.Sx.last = s; F.lvjob.read(G.La, s); return 1; } // build 145: the read asks for its lattice, DL steps on
     return 2;
   }
   function spiderLook(s) { // build 212: a look at the marks right after step s, for a spider at rest that waits for a new stick's two joints to come near enough, or whose last part no read shows yet (proc/spider.js's looks): such a stick
@@ -117,26 +117,13 @@ FBF.main = (function () {
     const u = new Uint32Array(rs.buf.getMappedRange()), m = G.E.m, pw = G.E.pcsBytes / 4, rec = F.stands.record(u.subarray(0, m), u.subarray(m, m + pw), rs.step, G.St, u.subarray(m + pw)); // build 192: the marks, the pieces, and each square's paper flag
     rs.buf.unmap(); rs.busy = false; if (rs.look) { F.stands.look(G.Sx, rec); return; } // build 212
     if (rs.step > G.Sx.step) { F.stands.read(G.Sx, rec); F.trim.ask(G.Tr); } // build 161: and the auto trim solves for the plane as it stands now (trimWork)
-    F.lvjob.landed(G.La, rec); F.lvjob.landed(G.J, rec); // build 144: the asks of this read, if they still wait, take its source
-    const S = G.snapPending; if (S && G.snapBusy && (S.lvWait === rs.step || S.laWait === rs.step)) { // and a snapshot that waits for this read takes its record
-      if (S.lvWait === rs.step) S.lvWait = F.lvjob.saveRead(G.J, S.lv, rec); // build 156: a part may wait for a second read, the one behind its ask
-      if (S.laWait === rs.step) S.laWait = F.lvjob.saveRead(G.La, S.la, rec);
+    F.lvjob.landed(G.La, rec); // build 144: the ask of this read, if it still waits, takes its source
+    const S = G.snapPending; if (S && G.snapBusy && S.laWait === rs.step) { // and a snapshot that waits for this read takes its record
+      S.laWait = F.lvjob.saveRead(G.La, S.la, rec); // build 156: a part may wait for a second read, the one behind its ask
       snapWhole();
     }
   }
-  function levels(s, useClock, k) { // build 144: the levels before step s (proc/lvjob.js). 0: as they stand. 2: new levels act from step s, but this submit holds steps already (they go between two
-    // submits), or their read or their job is not done (the steps wait, as for a late summary). Without the clock (a replay, a test) a job runs to its end at once
-    let d = F.lvjob.due(G.J, s);
-    if (d === 0) return 0;
-    if (d === 1 && G.J.pend.val.Lv === G.E.Lv) { F.lvjob.take(G.J); return 0; } // the levels that the engine holds already (home with the design's): nothing to set, so no break
-    if (k > 0) return 2;
-    if (d === 2 && !useClock) { F.lvjob.finish(G.J); d = F.lvjob.due(G.J, s); }
-    if (d === 2) { G.J.pend.waits++; return 2; }
-    const t = F.lvjob.take(G.J);
-    if (t.now.val.Lv !== G.E.Lv) { const t0 = performance.now(), last = G.J.log[G.J.log.length - 1]; last.bytes = F.engine.setLevels(G.E, t.now.val.Lv, t.now.val.Pk); last.setMs = performance.now() - t0; }
-    return 0;
-  }
-  function lattice(s, useClock, k) { // build 145: the lattice before step s (proc/lvjob.js's lattice instance), as levels does for the levels: 0 as it stands, 2 the steps wait or break
+  function lattice(s, useClock, k) { // build 145: the lattice before step s (proc/lvjob.js). 0: as it stands. 2: a new one acts from step s, but this submit holds steps already (it goes between two submits), or its read or its job is not done (the steps wait, as for a late summary). Without the clock (a replay, a test) a job runs to its end at once
     let d = F.lvjob.due(G.La, s);
     if (d === 0) return 0;
     if (d === 1 && G.La.pend.val === G.La.act.val) { F.lvjob.take(G.La); return 0; } // the lattice that acts already: nothing to write, so no break
@@ -154,7 +141,7 @@ FBF.main = (function () {
     const touches = F.inputs.forStep(G.I, s, P, G.fn);
     F.keeper.step(G.K, s, P, G.ring, touches, G.Wn, G.I.c); // the logic: the pull, a throw or the way home on a touch, and the flaps from the controls
     if (G.onStep) G.onStep(s); // build 200: a test's look at the logic of each step it records (the accept test's super wind)
-    if (P[11] > 1.5) { F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.lvjob.home(G.La, s); F.lvjob.home(G.J, s); F.stands.design(G.Sx); G.Sx.step = s; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15]) F.inputs.dropAhead(G.I, s, kd); F.trim.reset(G.Tr, P[11] === 4 && G.Wn.grow ? G.Wn.grow.trim : null, P[11] === 4 && G.Wn.grow ? G.Wn.grow.attack : NaN, P[11] === 4 && G.Wn.grow ? G.Wn.grow.pull0 : NaN, P[11] === 4 && G.Wn.grow ? G.Wn.grow.bank : 0, P[11] === 4 && G.Wn.grow ? G.Wn.grow.dif : 0, P[11] === 4 && G.Wn.grow ? G.Wn.grow.split : 0); if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more) // build 144: home, a throw or a set makes the plane whole in this step: the design's levels act from the next, and (build 145) the design's lattice in this step, as the GPU's home makes it. Build 156: home's values (the start plane's when the growth is on), and the spider starts again at her seat with a full load
+    if (P[11] > 1.5) { F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.lvjob.home(G.La, s); F.stands.design(G.Sx); G.Sx.step = s; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15]) F.inputs.dropAhead(G.I, s, kd); F.trim.reset(G.Tr, P[11] === 4 && G.Wn.grow ? G.Wn.grow.trim : null, P[11] === 4 && G.Wn.grow ? G.Wn.grow.attack : NaN, P[11] === 4 && G.Wn.grow ? G.Wn.grow.pull0 : NaN, P[11] === 4 && G.Wn.grow ? G.Wn.grow.bank : 0, P[11] === 4 && G.Wn.grow ? G.Wn.grow.dif : 0, P[11] === 4 && G.Wn.grow ? G.Wn.grow.split : 0); if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more) // build 144: home, a throw or a set makes the plane whole in this step: the design's levels act from the next, and (build 145) the design's lattice in this step, as the GPU's home makes it. Build 156: home's values (the start plane's when the growth is on), and the spider starts again at her seat with a full load
     U[12] = G.E.n; U[13] = G.E.m; U[14] = s; U[15] = s % L.sumSlots;
     P[41] = F.clock.next(G.C, s); // build 181: the slow motion's least kind for this slot (proc/clock.js), which the GPU's tdecide reads
   }
@@ -170,7 +157,6 @@ FBF.main = (function () {
     let k = 0; const cap = useClock ? Math.min(maxSteps, F.pacer.credit(G.Q, touchSoon())) : maxSteps; // build 182: the slots that the GPU's time allows this refresh (proc/pacer.js's credit)
     while (k < cap && G.C.k < G.stopAt && (!useClock || F.clock.due(G.C)) && gateOk(G.C.k + 1)) {
       if (lattice(G.C.k + 1, useClock, k) === 2) break; // build 145: a new lattice acts from this step: between two submits, once it is made
-      if (levels(G.C.k + 1, useClock, k) === 2) break; // build 144: new levels act from this step: between two submits, once they are made
       const pm = F.inputs.find(G.I, G.C.k + 1, 11); if (pm >= 0) { if (k > 0) break; patchApply(G.I.v[pm * 4 + 1], G.I.v[pm * 4 + 2], G.I.v[pm * 4 + 3]); } // build 199: the ground mesh moves before this step, between two submits
       // (before the watch: a watch that asks for a read after this step, and then a move's break, would leave the read's ask with no read)
       const w = watch(G.C.k + 1); if (w === 2) break; // build 142: a read of the structure that no stage can take yet: the steps wait
@@ -192,7 +178,7 @@ FBF.main = (function () {
     if (snap) {
       const S = G.snaps[G.snaps[0] === G.snapNewest ? 1 : 0], f0 = F.snapshot.record(G.E, enc, G.C.k, G.snapStage);
       F.snapshot.capture(S, G.E, G.C.k, f0, G.K, G.rng, G.Wn.mesh, G.Wn.pk);
-      F.stands.save(G.Sx, S.st); S.lvWait = F.lvjob.save(G.J, S.lv); S.laWait = F.lvjob.save(G.La, S.la); // builds 144 and 145: the reads' schedule, and the levels' and lattice's parts, whole now, or once the read of the ask that waits comes in (readDone)
+      F.stands.save(G.Sx, S.st); S.laWait = F.lvjob.save(G.La, S.la); // builds 144 and 145: the reads' schedule, and the lattice's part, whole now, or once the read of the ask that waits comes in (readDone)
       G.snapPending = S; G.snapPendingK = G.C.k;
       if (G.C.k === G.snapAt) G.snapAt = -1;
     }
@@ -248,7 +234,7 @@ FBF.main = (function () {
     G.kSince += submit(true, T.kmax, draw);
     F.hear.tick(G, fn[FN.now]); // build 226: what this moment sounds like
     pickWatch(); // build 203: the magnet, and the engines' count for the pool
-    F.lvjob.work(G.jobs, G.Q); // build 144: the jobs (the lattice's first: build 145), a share of the refresh together, while the GPU runs the steps
+    F.lvjob.work(G.jobs, G.Q); // build 144: the lattice's job, a share of the refresh, while the GPU runs the steps
     trimWork();
     if (!draw) return;
     fn[FN.iv] = G.Q.dt * 1000; fn[FN.cpu] = performance.now() - fn[FN.now]; F.perf.frame(G.P, fn, G.kSince, G.Q.lastLate); F.pacer.lateFrame(G.Q, G.Q.lastLate); G.kSince = 0; // a drawn frame's steps: all since the draw before. Build 182: on a device with no timestamps the frames' lateness steers the slots a refresh
@@ -488,7 +474,6 @@ FBF.main = (function () {
     patchApply(-2, -2, 0); G.patchSent = null; // build 199: home's flat ground mesh
     F.engine.load(G.E, G.St); F.clock.reset(G.C, 0); F.hear.reset(0); if (G.Sm) F.slowmo.reset(G.Sm); G.K.fill(0); G.rng[0] = KP.seed; F.ring.clear(G.ring); F.inputs.seek(G.I, 1); F.nav.reset();
     F.stands.design(G.Sx); G.Sx.want = 0; G.Sx.pwant = 0; G.Sx.step = -1; G.Sx.last = -Infinity; G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; // the plane whole
-    F.lvjob.reset(G.J); if (G.E.Lv !== G.J.act.val.Lv) F.engine.setLevels(G.E, G.J.act.val.Lv, G.J.act.val.Pk); // and the design's levels (build 144)
     F.lvjob.reset(G.La); // and the design's lattice (build 145: the engine's load wrote it)
     if (G.Wn.pk) F.pickups.reset(G.Wn.pk); pickForget(); G.rankWant = 0; // build 203: and no pickup taken, and no pool yet. Build 219: and the first rank
     F.leave.reset(G.V); F.render.forget(G.R); // and no leave sent (build 150), and the view's history starts again (build 153)
@@ -497,7 +482,7 @@ FBF.main = (function () {
   }
   function setGrow(on) { // build 156: home makes the growth's start plane from now on (proc/grown.js's image), or the whole plane (the accept test's flights). The next fresh, home, throw or set makes it
     const Gr = G.Gr; G.grow = !!on;
-    F.engine.setHome(G.E, on ? Gr.img : null); F.stands.setHome(G.Sx, on ? Gr.img : null); F.lvjob.setBase(G.J, on ? Gr.lv : null); F.lvjob.setBase(G.La, on ? Gr.la : null);
+    F.engine.setHome(G.E, on ? Gr.img : null); F.stands.setHome(G.Sx, on ? Gr.img : null); F.lvjob.setBase(G.La, on ? Gr.la : null);
     G.Wn.grow = on ? Gr.fly : null; G.Sp = F.spider.make(G.St, on ? Gr.rk : Gr.rkWhole, on ? Gr.built : null); G.Fl = F.float.make(G.St); G.Cr = F.crane.make(G.St); G.Sp.pk = G.Wn.pk; G.Sp.carry = on ? Gr.fly.endless : null; // build 204: she takes her parts from the player's inventory. carry: the bands of endless flight at each count of engines, which the counter names (build 219: no engine waits for them any more)
   }
   async function summary0() { // the summary of state 0, which the first steps' logic reads
@@ -519,8 +504,7 @@ FBF.main = (function () {
     if (G.Wn.pk) { F.snapshot.picks(buf, G.Wn.pk); if (G.Gr && G.Gr.fly.margs && G.Wn.pk.bands > 0) G.Gr.fly.motor = F.keeper.motorOf({ pk: G.Wn.pk, grow: G.Gr.fly }); } pickForget(); G.rankWant = 0; // build 203: the flight's band pickups, and the motor on its pool's share; the page's chases and its engines' count start again
     { const pt = F.snapshot.patch(buf), V = F.world.VAL; if (pt.scale !== V.scale) { V.scale = pt.scale; V.want = pt.scale; G.Wn.Wd.valley = null; valleyStarts(); } patchApply(pt.ix, pt.iy, pt.mode); G.patchSent = null; } // build 199: the ground mesh and the world's scale at that step
     F.clock.reset(G.C, k); F.hear.reset(k); if (G.Sm) F.slowmo.reset(G.Sm); F.inputs.seek(G.I, k + 1); F.nav.reset(); G.C.paused = true;
-    G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; F.lvjob.load(G.J, F.snapshot.part(buf, 'levels')); F.stands.load(G.Sx, F.snapshot.part(buf, 'stands'), F.lvjob.newest(G.J)); // build 144: the levels that acted at step k, the asks that waited, and the reads' schedule
-    if (G.E.Lv !== G.J.act.val.Lv) F.engine.setLevels(G.E, G.J.act.val.Lv, G.J.act.val.Pk);
+    G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; F.stands.load(G.Sx, F.snapshot.part(buf, 'stands'), F.lvjob.newest(G.La)); // build 144: the reads' schedule, and the plane as the newest read held it
     F.leave.reset(G.V); F.render.forget(G.R); // build 150: the sender starts again. Build 153: and the view's history, at any step that the flight goes to (build 150 left that to the draw's kernel, which saw only a way back to an older step)
     if (G.Sp) { F.spider.reset(G.Sp, k); F.float.reset(G.Fl); F.crane.reset(G.Cr); } // build 156: and the spider, at her seat with a full load (her state is not in the snapshot; the log holds the parts that she sent)
     F.trim.reset(G.Tr, G.K.subarray(20, 24), NaN, NaN, G.K[36], G.K[37], G.K[40], G.K[F.keeper.TL]); F.trim.ask(G.Tr); // build 161: the trim that acts is the keeper's own from the snapshot, and a new solve looks at the plane as it stands
@@ -530,22 +514,18 @@ FBF.main = (function () {
     setGrow(on); fresh(); await summary0(); await snapNow(); G.snap0 = G.snapNewest.buf.slice(0); restoreFrom(G.snap0);
   }
   async function snapNow() { G.snapAt = G.C.k; G.fn[F.FN.now] = performance.now(); submit(false, 0, false); await idle(); return G.snapNewest; } // a snapshot of the state as it stands
-  async function warmup() { // rehearse every path once before play (spec 14.4): the summary, a snapshot, two steps, a draw, a restore, and the levels' job and upload (build 144), and the lattice's (build 145)
+  async function warmup() { // rehearse every path once before play (spec 14.4): the summary, a snapshot, two steps, a draw, a restore, and the lattice's job and upload (build 145)
     fresh(); await summary0();
     await snapNow(); G.snap0 = G.snapNewest.buf.slice(0);
     G.fn[F.FN.now] = performance.now(); submit(false, 2, true); await idle();
-    levelsOnce();
+    latticeOnce();
     restoreFrom(G.snap0);
   }
-  function levelsOnce() { // build 144: the levels' job, its packing and the upload, once, for the plane cut in half as the double tap cuts it, then the design's levels again. In the page the first job
-    // took twice as long as the next ones, with slices up to 27 ms, and the first upload 222 ms against 15 ms (the software GPU), so a first run in flight would show
+  function latticeOnce() { // build 145: the lattice's job and its upload, once, for the plane cut in half as the double tap cuts it (the restore after this writes the design's again). In the page a first job took twice as long as the next ones, so a first run in flight would show
     const St = G.St, P = St.pos, n = St.n, xs = G.T.xs, k0 = xs.findIndex((v) => Math.abs(v) < 5e-7), x0 = 0.5 * (xs[k0] + xs[k0 + 1]), brk = new Uint32Array(St.nS + St.nQ), lab = new Uint32Array(n);
     for (let k = 0; k < St.nS; k++) if ((P[St.lnk[k * 4] * 4] - x0) * (P[St.lnk[k * 4 + 1] * 4] - x0) < 0) brk[k] = 4; // the sticks that cross the cut's plane snap
     let a = -1, b = -1; for (let i = 0; i < n; i++) { if (P[i * 4] < x0) { if (a < 0) a = i; lab[i] = a; } else { if (b < 0) b = i; lab[i] = b; } } // each half a piece, at its least joint
-    const g = F.levels.job(St, { brk: brk, lab: lab, whisk: G.Lv.whisk }); let r; do r = g.next(); while (!r.done);
-    const pk = F.engine.packJob(St, r.value); let q; do q = pk.next(); while (!q.done);
-    F.engine.setLevels(G.E, r.value, q.value); F.engine.setLevels(G.E, G.J.design.val.Lv, G.J.design.val.Pk);
-    const gl = F.air.blocks(G.Air, St, { step: 0, gen: 1, main: 0, count: 2, mrk: brk, lab: lab }); let t; do t = gl.next(); while (!t.done); // build 145: the lattice's job and its upload too (the restore after this writes the design's again)
+    const gl = F.air.blocks(G.Air, St, { step: 0, gen: 1, main: 0, count: 2, mrk: brk, lab: lab }); let t; do t = gl.next(); while (!t.done);
     F.engine.setLattice(G.E, t.value);
   }
   function save(now, sync) { // the newest whole snapshot into storage: the store copies it at once, then writes a chunk a frame; sync: every chunk now (the page hides)
@@ -614,19 +594,19 @@ FBF.main = (function () {
     return on;
   }
 
-  async function plant(name) { // build 157: the page's plane. A stage of the family (proc/grow.js) becomes the engine's frame, with its levels, its air, its growth (the start plane: its middle), its
+  async function plant(name) { // build 157: the page's plane. A stage of the family (proc/grow.js) becomes the engine's frame, with its blocks, its air, its growth (the start plane: its middle), its
     // jobs and a new engine and renderer on the device, and the flight stands at home in the start plane, paused, as a warm-up leaves it. The game plants its plane (GAME) at its start. The
     // accept test plants the big daddy for its own flights, and the game's plane again at its end. The plane before goes with its GPU buffers, its snapshots and its input log: none of
     // them fits another frame. The engine's pipelines stay (particle/engine.js keeps them with the device)
     const again = !!G.E;
     G.run = false; if (again) await idle();
-    status('Making the ' + name + '\'s frame, its levels and its air...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
-    const B = F.grow.plane(name); G.St = F.frame.make(B); G.Lv = F.levels.make(G.St); G.Wn = F.world.numbers(G.St); // build 130: the frame with the flaps' strips, its box placed on the air's lattice (proc/grow.js's plane)
+    status('Making the ' + name + '\'s frame, its blocks and its air...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
+    const B = F.grow.plane(name); G.St = F.frame.make(B); F.blocks.of(G.St); G.Wn = F.world.numbers(G.St); // build 130: the frame with the flaps' strips, its box placed on the air's lattice (proc/grow.js's plane)
     G.Air = F.air.make(B, G.St); G.Tr = F.trim.make(G.St, G.Air); G.Wn.glide = F.trim.glide(G.Tr, G.Wn.Wd); G.Sx = F.stands.make(G.St); G.Sm = F.slowmo.make(G.St); G.T = F.touch.make(G.St, G.Sx); F.nav.plane(G.St, G.Sx, G.Wn); F.pip.plane(G.St, G.Sx); // build 131: the air's tables for the GPU, and the glide's start at the rigid trim (Tony's call A, 2026-12-11)
     { // build 156: the growth. The start plane (the design's middle), its image for home with its lattice, the order of the parts, each prop's pull (the pull that holds the whole design level), and the start plane's own trim with that pull
       const St = G.St, g = F.PHYS.g, built = F.grown.start(St), img = F.grown.image(St, built, 0), bl = F.air.blocks(G.Air, St, img); let r; do r = bl.next(); while (!r.done); img.La = r.value;
       const zs = (b) => F.grown.props(St, b).map((j) => St.pos[j * 4 + 2]), pull = F.air.design(G.Air, St).pull, vw = F.air.view(G.Air, St, built, img.mrk), lv = F.trim.level(G.Tr, { on: built, c: img.c, M: img.M, mrk: img.mrk }, pull), tr = lv.r; // build 166: a cruise starts in level flight, on the pull that holds the start plane's height (lv.pull). Builds 163 to 165 started on the whole design's own pull, on which the start plane of a plane of hulls sinks
-      G.Gr = { built: built, img: img, rk: F.grown.ranks(St, built), rkWhole: F.grown.ranks(St, F.grown.whole(St)), lv: null, la: null, fly: { name: name, props: F.grown.props(St, built).length, pull: pull, pull0: lv.pull, glideSky: tr.ok ? F.trim.start(tr, G.Wn.Wd) : F.air.start(G.Air, St, G.Wn.Wd, { model: vw.model, cg: img.c, zs: zs(built), pull: pull, M: img.M }), glide: null, trim: tr.ok ? tr.d : [0, 0, 0, 0], bank: tr.ok ? tr.bank : 0, dif: tr.ok ? tr.dif : 0, split: tr.ok ? tr.split : 0, attack: tr.ok ? tr.a : NaN } }; // (dif, build 167: the start plane's props' differential: one prop, so 0) // trim (build 161): the start plane's auto trim, which the keeper takes at a cruise's start. Build 163: a cruise starts at that trim's own flight (its speed, its pitch, its path), and attack is where the first solve's search starts in flight. A start plane with no balance starts at its rigid flight with flat strips, as before
+      G.Gr = { built: built, img: img, rk: F.grown.ranks(St, built), rkWhole: F.grown.ranks(St, F.grown.whole(St)), la: null, fly: { name: name, props: F.grown.props(St, built).length, pull: pull, pull0: lv.pull, glideSky: tr.ok ? F.trim.start(tr, G.Wn.Wd) : F.air.start(G.Air, St, G.Wn.Wd, { model: vw.model, cg: img.c, zs: zs(built), pull: pull, M: img.M }), glide: null, trim: tr.ok ? tr.d : [0, 0, 0, 0], bank: tr.ok ? tr.bank : 0, dif: tr.ok ? tr.dif : 0, split: tr.ok ? tr.split : 0, attack: tr.ok ? tr.a : NaN } }; // (dif, build 167: the start plane's props' differential: one prop, so 0) // trim (build 161): the start plane's auto trim, which the keeper takes at a cruise's start. Build 163: a cruise starts at that trim's own flight (its speed, its pitch, its path), and attack is where the first solve's search starts in flight. A start plane with no balance starts at its rigid flight with flat strips, as before
       { const gt = G.Wn.glide.trim, ma = F.motor.margs(B, St, G.Air, gt), lf = ma.at || [], mo = F.motor.make(ma); G.Gr.fly.motor = mo; G.Gr.fly.margs = ma; G.Gr.fly.eng0 = Math.max(1, F.grown.engines(St, built, null)); G.Gr.fly.mask0 = F.grown.mask(St, built, null); G.Gr.fly.ent = F.grown.places(St).ent; G.Gr.fly.level0 = tr.ok ? tr.level : lv.pull * Math.max(1, G.Gr.fly.props); G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0; G.Gr.fly.lever0 = F.motor.leverFor(mo, lv.pull, mo.full, tr.ok ? tr.V : gt.V);
         const two = lf.length > 1 ? F.motor.carry(ma, lf[1], 2) : 0; G.Gr.fly.endless = lf.map((q, e) => (e === 0 ? Math.ceil(two / 2) : e === 1 ? two : F.motor.carry(ma, lf[e], e + 1))); } // endless (build 206): the bands of endless flight at each count of engines (one engine: half of what two take), which the pool holds at the least with the part limits off
       // Build 205: lf, the level flight of the plane with each count of engines and its cabin (proc/air.js's cruise), for those bands and for what each engine must pull then (needs) // build 203: margs, the motor's numbers; eng0 and bands0, the start's pool (the design's bands for each of the start plane's engines)
@@ -638,10 +618,8 @@ FBF.main = (function () {
       G.snaps = []; G.snapNewest = null; G.snapPending = null; G.snapPendingK = -1; G.snap0 = null; G.snapAt = -1; G.grow = false; G.Sp = null;
     }
     await build();
-    G.J = F.lvjob.make(G.St, G.Lv, G.E.Pk, F.engine.packJob); // build 144: the levels' job, with the design's levels as the engine packed them
-    G.La = F.lvjob.lattice(G.St, G.Air); G.jobs = [G.La, G.J]; // build 145: the lattice's job; the jobs' slices take the lattice's first
-    status('Making the start plane\'s levels...'); await new Promise((r) => setTimeout(r, 0));
-    G.Gr.lv = F.lvjob.entry(G.J, G.Gr.img); G.Gr.la = { src: G.Gr.img, key: G.La.keyOf(G.Gr.img), val: G.Gr.img.La }; setGrow(true); // build 156: home's values for the start plane, made once, and the game starts with it
+    G.La = F.lvjob.lattice(G.St, G.Air); G.jobs = [G.La]; // build 145: the lattice's job
+    G.Gr.la = { src: G.Gr.img, key: G.La.keyOf(G.Gr.img), val: G.Gr.img.La }; setGrow(true); // build 156: home's lattice for the start plane, made once, and the game starts with it
     G.plane = name; F.inputs.clear(G.I); // no input of a flight before acts on this plane
     await warmup();
   }

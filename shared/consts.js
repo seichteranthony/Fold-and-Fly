@@ -68,11 +68,11 @@ FBF.SOLVE = {    // M1's step (spec 5.7; tools/frame_lab.py's step_ngs): BDF2, s
   start: 5,      // the start's points, evenly spaced on the line from the shape carried rigidly toward the predicted places (0) to those places (1); 8 at most
   halve: 4,      // a joint's Newton step tries this many lengths: 1, 1/2, 1/4, 1/8, else no move
   lineHalve: 5,  // a coarse correction tries this many lengths: 1 to 1/16, else no move; 7 at most
-  lean: 0.05,    // a cell's best-fit turn leans this much on its parent's (times the cell's spread)
-  leaf: 12,      // a leaf of the cell tree holds this many sticks at most (build 94)
+  wide: 3,       // build 227: the levels of the blocks' solve that run a thread a task, each in dispatches of its own; the levels after them run in one workgroup (particle/engine.js). Claude's number, until the phone's profile says more
+  leaf: 12,      // a cell of the wing, a tail or a fin, a block of the coarse correction, comes from this many sticks at most (build 94's cell tree)
   whisker: 1e-6, // build 94's whisker on the turns: this share of the largest turn stiffness
   touch: {       // contacts in a world (spec 5.5): a point within margin of a surface on the slot's move is a contact (m); a joint keeps its 3 nearest planes; friction rounds off
-    margin: 0.002, planes: 3, slide: 0.01, cap: 16, // below slide (m/s) of sideways speed; the coarse correction joins the first cap contacts (the joints' order, then the sticks'), 16 at most on the GPU
+    margin: 0.002, planes: 3, slide: 0.01, // below slide (m/s) of sideways speed
     under: 1e-4,   // build 208: m; a joint that the spider built deeper under the ground than this does not touch it until the plane has carried it out (a contact at rest is 5 to 50 um deep)
     fine: 7        // an impact's slot is h / 2^j, j at most fine (build 122): within the margin each approaching contact moves at most one margin a slot, so a 30 m/s approach takes h / 128
   }
