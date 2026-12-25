@@ -39,6 +39,7 @@ struct Step {
   fs: vec4<f32>,   // build 218, the spider's webs on what broke off, while the float carries the plane (airL, webT; FBF.PHYS.reel): how a joint slows near its place in the plane (1/s; 0: no float), 0 (build 235), the most speed of a joint of a part that broke off (m/s), the webs' grip on that speed (1/s)
   ba: vec4<f32>,   // build 231, the chunk that the spider webs (proc/keeper.js's chunk): the low corner of its box (m, in the design); w 0
   bb: vec4<f32>,   // the box's high corner; w 1 while she works on it (0: no chunk)
+  hd: array<vec4<f32>, 4>, // build 237, the birds' two holds (proc/keeper.js's holds), 2 a hold: the part that a bird holds plus 1 (0: none), its place there (on a stick the share of the way from joint i to joint j, on a paper square its edge), the bird's most pull (N), 0; then the load that the part takes from it in the step (N, in the world), 0
 }
 struct World {
   cap: array<vec4<f32>, 16>, // up to 8 capsules: (a, r), (b, 0). Build 208: the first one's last word holds the depth (m) from which the ground lets a joint that the spider built under it pass (FBF.SOLVE.touch.under)
@@ -1344,6 +1345,29 @@ fn holdOf(j: u32) -> f32 { return select(Wd.cap[11].w, Wd.cap[13].w, offAt(j) > 
   if ((mn & B_I) != 0u) { old[g0] = vec4<f32>(vec3<f32>(0.0), old[g0].w); }
   if ((mn & B_J) != 0u) { old[g0 + 1u] = vec4<f32>(0.0); }
 }
+fn bitten(k: u32) -> vec2<f32> { // build 237: a bird's hold on part k (a stick, or the sticks' count plus a square): the beak's place there and its most pull (N; 0: no bird holds it)
+  for (var h = 0u; h < 2u; h++) { let p = S.hd[2u * h]; if (p.x > 0.5 && u32(p.x + 0.5) == k + 1u) { return p.yz; } } return vec2<f32>(0.0);
+}
+fn biteOf(k: u32, m: u32, left: vec2<f32>, t: f32, F: f32) -> u32 { // build 237 (test/cpu_step.js's biteOf): what a beak's pull F breaks on stick k, whose glued ends have left (rad) to go to their break bend. The stick is a beam between two joints that stand, on the glue's springs. The pull at the share t of its length bends it, and its ends with it.
+  // The pull grows until something gives: an end's glue at its bend, or the wood under the beak at its moment. Once one end lets go, the other holds the stick as a lever, and that takes far less
+  let L = bitcast<f32>(lnk[k].z); let kg = D.c.x * glueF(); let g = array<bool, 2>((m & B_I) == 0u, (m & B_J) == 0u); let one = vec2<f32>(t, 1.0 - t) * (L / kg); // one: an end's bend for each N when it alone holds the stick
+  if (g[0] && g[1]) {
+    let c = 2.0 / (lne[3u * k].w * Wd.q.y * Wd.q.y); let a = c * L * t * (1.0 - t) * vec2<f32>(2.0 - t, 1.0 + t); // c = L / (6 E I), with E I = (E A) a^2 / 12; a: the free beam's end angles for each N
+    let p = 1.0 + 2.0 * c * kg; let q = c * kg; let u = vec2<f32>(p * a.x - q * a.y, p * a.y - q * a.x) / (p * p - q * q); let w = L * t * (1.0 - t) - kg * ((1.0 - t) * u.x + t * u.y); // u: the glue's bends for each N, w: the wood's moment under the beak
+    let fi = max(left.x, 0.0) / u.x; let fj = max(left.y, 0.0) / u.y; let fw = Wd.b.y / w; if (F < min(min(fi, fj), fw)) { return 0u; } if (fw < min(fi, fj)) { return B_SNAP; }
+    if (fi <= fj) { return B_I | select(0u, B_J, F * one.y >= left.y); } return B_J | select(0u, B_I, F * one.x >= left.x);
+  }
+  return select(0u, B_I, g[0] && F * one.x >= left.x) | select(0u, B_J, g[1] && F * one.y >= left.y);
+}
+fn biteEdges(s: u32, m: u32, a: vec4<f32>, t: f32, F: f32) -> u32 { // build 237 (test/cpu_step.js's biteEdges): the edges of paper square s that a beak's pull F peels in the slot (a: 1 for each that is glued). Kendall's peel at a right angle: a pull takes an edge off when it passes the glue's peel energy times the width that it peels at once. The edge in the beak
+  // comes off along its whole length. An edge next to a loose one peels from their corner, a stick's width at a time, and at most two edges share the pull. So the paper comes off like a sticker, from the beak's edge to the far one
+  let ed = sqr[SQ * s + 1u]; let g = u32(t + 0.5) & 3u; var o = 0u;
+  for (var e = 0u; e < 4u; e++) {
+    if (a[e] < 0.5) { continue; } let next = a[(e + 1u) & 3u] < 0.5 || a[(e + 3u) & 3u] < 0.5; if (e != g && !next) { continue; }
+    let sh = seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, mrk[cntAt(D.s.y + s)]); if (F >= Wd.b.w * sh * sh * select(bitcast<f32>(lnk[ed[e]].z), 2.0 * Wd.q.y, next)) { o |= 1u << e; }
+  }
+  return o;
+}
 fn marksOf(k: u32, lk: vec4<u32>, b: array<vec4<f32>, 2>) { // the breaks of stick k at the slot's end, from its bends b there
   var m = mrk[k];
   if (webbed(m)) { // build 231 (test/cpu_step.js's breaks): a stick with a web along it. Past its reach the web tears. An end that is still glued lets go when it bends too far
@@ -1362,6 +1386,7 @@ fn marksOf(k: u32, lk: vec4<u32>, b: array<vec4<f32>, 2>) { // the breaks of sti
   let hi = holdOf(lk.x); let hj = holdOf(lk.y); // build 230: by the glue that is left at each joint
   if (!wire && (m & B_I) == 0u && length(b[0].xyz) >= Wd.b.x * glueShare(k, 0u, cn) * hi) { m = m | B_I; } // the bend test (Tony's call 3A at build 121): a glued end breaks at the same bend at any rate (test/cpu_step.js's brkOf)
   if (!wire && (m & B_J) == 0u && length(b[1].xyz) >= Wd.b.x * glueShare(k, 1u, cn) * hj) { m = m | B_J; }
+  if (!wire && (m & (B_I | B_J)) != (B_I | B_J)) { let bt = bitten(k); if (bt.y > 0.0) { m = m | biteOf(k, m, vec2<f32>(Wd.b.x * glueShare(k, 0u, cn) * hi - length(b[0].xyz), Wd.b.x * glueShare(k, 1u, cn) * hj - length(b[1].xyz)), bt.x, bt.y); } } // build 237: a beak on it
   if (!wire && (m & (B_I | B_J)) == 0u) { // both ends still glued: the pull lets go of the weaker end past its grip (Tony's call 1B at build 112: the glue wraps each end one stick width deep), each end's own (the glue's scatter)
     let si = glueShare(k, 0u, cn) * hi; let sj = glueShare(k, 1u, cn) * hj;
     if (lne[3u * k].w * (length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z)) >= Wd.p.x * min(si, sj)) { m = m | select(B_J | B_PJ, B_I | B_PI, si <= sj); }
@@ -1486,6 +1511,7 @@ fn peel(s: u32) { // square s's glued edges at the slot's end (test/cpu_step.js'
     let nf = u4.w * cross(r, u); // the face's outside
     let sh = seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, mrk[cntAt(k)]); if (select(0.0, P * (1.0 - dot(v, u)), P > 0.0 && dot(v, nf) > 0.0) >= Wd.b.w * sh * sh) { m = m | (1u << e); } // build 182: each seam's own dice
   }
+  { let bt = bitten(k); if (bt.y > 0.0) { m = m | biteEdges(s, m, a, bt.x, bt.y); } } // build 237: a beak on it
   // Build 148, the band (test/cpu_step.js's peelOf has the reasons): a square that holds by two edges that face each other, and by no other. The paper pulls along itself, so Kendall's peel keeps
   // its elastic part, P^2 / (2 E t) with E t = 2 k as in the ties' strips. P: the pull of the paper's most stretched line between the two edges, a diagonal (a tie's own strip) or a side from
   // corner to corner. The weaker glue line lets go, by the glue's seeded scatter (edge e is end e & 1 of the square's tie e >> 1), and its peel energy goes with the square of its share
@@ -2587,6 +2613,21 @@ fn rodFree(h: u32) -> bool { // from the end h along the rod: does it end where 
   let xr = xP(pcs[3u * D.s.x]); let r = frR(0u) * (S.wm.xyz - vec3<f32>(adn[0].w, adn[1].w, adn[2].w)); // r: the string's end from the balance point, as the plane's frame (airB's) stands
   let u = ((S.wq.xyz - xr.h) - xr.l) - (adn[3].xyz + r); let l = max(length(u), 1e-6); let vl = -dot(adn[4].xyz + cross(adn[5].xyz, r), u) / l; // vl: how fast the string gets longer
   let t = clamp(S.wq.w + S.wc.w * vl, 0.0, S.wk.x); let o = yair(j); let y = yb[o]; yb[o] = vec4<f32>(y.xyz + (t * q * q * S.wm.w / l) * u, y.w);
+}
+@compute @workgroup_size(64) fn gripJ(@builtin(global_invocation_id) gi: vec3<u32>) { // build 237 (spec 12.5; test/cpu_air.js's holds): a bird's hold, after the air, in a step whose input has one. The load goes into the joints of the part that it holds, and only through glue that still holds: a stick's by
+  // the lever of the beak's place between its two ends, a paper square's through the two joints of the edge that the beak holds, or, once that edge let go, through the joints of its other glued edges alike. So the load ends when the part comes off
+  let j = gi.x; if (j >= D.s.x) { return; } var f = vec3<f32>(0.0);
+  for (var h = 0u; h < 2u; h++) { let p = S.hd[2u * h]; if (p.x > 0.5) { f += holdShare(u32(p.x + 0.5) - 1u, p.y, j) * S.hd[2u * h + 1u].xyz; } }
+  if (any(f != vec3<f32>(0.0))) { let o = yair(j); yb[o] = vec4<f32>(yb[o].xyz + f, yb[o].w); }
+}
+fn holdShare(k: u32, t: f32, j: u32) -> f32 { // the share of a hold's load that joint j takes
+  if (k < D.s.y) {
+    let lk = lnk[k]; let m = mrk[k]; if ((lk.x != j && lk.y != j) || (m & (B_SNAP | B_SEV | B_GONE)) != 0u) { return 0.0; } let a = (m & B_I) == 0u; let b = (m & B_J) == 0u;
+    return select(select(0.0, select(1.0, t, a), b), select(0.0, select(1.0, 1.0 - t, b), a), lk.x == j);
+  }
+  let s = k - D.s.y; let c = sqr[SQ * s]; let ed = sqr[SQ * s + 1u]; let m = mrk[k]; let g = u32(t + 0.5) & 3u; var n = 0.0; var w = 0.0; if (all(c != vec4<u32>(j))) { return 0.0; }
+  for (var e = 0u; e < 4u; e++) { if (ed[e] == NONE || glued(m, e, mrk[min(ed[e], D.s.y - 1u)]) < 0.5) { continue; } let mine = select(0.0, 0.5, c[e] == j || c[(e + 1u) & 3u] == j); if (e == g) { return mine; } n += 1.0; w += mine; }
+  return select(0.0, w / n, n > 0.0);
 }
 const BAREDRAG = 4.0; // PHYS.build.stick.cd over cdEdge (test/unit.js holds them together)
 fn gonePaper(s: u32) -> bool { return s == 1023u || (mrk[D.s.y + s] & 15u) == 15u; } // is there no paper on square s (1023: no square)

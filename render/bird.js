@@ -1,0 +1,271 @@
+// The birds' bodies (build 237; spec 12). A bird has two forms (Tony, 2026-12-25): outside our drawing it is a cartoon on cut paper, and "Inside our drawing, the birds are made of strokes."
+// Its cut paper is a small mesh that the page makes again for each frame from its pose (draw); its strokes are curves along the same wings, tail, body and legs (strokes). render.js's birds draws both.
+// Each stroke stands for one part of the bird: a few feathers of a wing or of the tail, the head, the body or a leg. A part is in one of the two forms or gone (P.ink and P.lost, a bit a part: PART), so a bird can be half paper and half strokes ("Piecemeal is best, so just the individual feather, etc.").
+// How many strokes each part has is the bird's own mix (P.mix, roll): "whatever they have the most of makes them strong", and "what they have the least of makes them weak".
+// The bird's own frame: x to its right, y ahead, z up, in shares of its span (1 is wing tip to wing tip at full spread). Its middle is the origin.
+// A vertex is 24 bytes: its place (3 floats, m), its way out for the ink line round the bird (4 signed bytes), its normal (4 signed bytes) and its color (4 bytes).
+// The colors and the shapes are Claude's drafts, after the real merlin and the real crow, for Tony to keep or change.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.bird = (function () {
+  'use strict';
+  const STRIDE = 24, SIDES = 24;
+  const c = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
+  // a look: rings of the body (y, its middle's z, half its width, half its height) from the tail's root to the brow; the wing's bones and feathers, spread and folded; the tail; the beak; the colors
+  const LOOKS = {
+    merlin: { // a small falcon: pointed wings, a barred tail, a hooked beak, a slate back over a streaked, buff breast
+      rings: [[-0.125, 0.002, 0.010, 0.008], [-0.092, -0.001, 0.028, 0.023], [-0.045, -0.006, 0.045, 0.040], [0.010, -0.009, 0.056, 0.051], [0.060, -0.005, 0.056, 0.052], [0.093, 0.006, 0.046, 0.045], [0.117, 0.018, 0.042, 0.041], [0.143, 0.022, 0.040, 0.038], [0.164, 0.019, 0.030, 0.029], [0.176, 0.014, 0.017, 0.017]],
+      streaks: [[4.3, 105], [4.0, 130], [4.4, 155], [3.4, 100], [3.2, 122], [3.5, 146], [3.1, 168], [2.6, 108], [2.4, 134], [2.6, 158], [1.7, 118], [1.6, 146]], wrist: [0.150, 0.062], hand: [0.105, -0.022], sec: { n: 5, len: 0.128, from: -92, to: -84, w: 0.0235 }, pri: { n: 7, len: [0.130, 0.146, 0.166, 0.186, 0.204, 0.217, 0.212], from: -84, to: -21, w: 0.0185 }, tip: 1,
+      tail: { n: 5, len: 0.172, w: 0.0230, y: -0.112, round: 0.05 }, beak: { len: 0.026, w: 0.0105, hook: 0.018, z: 0.013 }, eye: { y: 0.150, r: 0.0092 }, neck: [0.085, 0.004], leg: { r: 0.0050, toe: 0.026 },
+      col: { back: c(0x5b6a80), rump: c(0x6f7f94), belly: c(0xe6c9a0), streak: c(0x7a5a3c), throat: c(0xf2e8d5), cap: c(0x465263), cheek: c(0xcdb596), stripe: c(0x4a4d55), wing: c(0x55637a), wing2: c(0x3f4a5c), wingTip: c(0x2a313d), under: c(0xb9a78c), bar: c(0xd9c4a0), tail: c(0x6c7b8f), band: c(0x23282f), tailTip: c(0xf0e9da), beak: c(0x39424f), cere: c(0xe8b83a), leg: c(0xe5b437), claw: c(0x23221f), iris: c(0x2b1a10), ring: c(0xecc24a), brow: c(0xefe2c8) },
+    },
+    crow: { // a crow: broad wings with open fingers, a rounded tail, a long stout beak, black with a blue sheen
+      rings: [[-0.122, 0.004, 0.012, 0.010], [-0.088, 0.001, 0.029, 0.025], [-0.040, -0.004, 0.044, 0.040], [0.012, -0.007, 0.052, 0.049], [0.060, -0.002, 0.050, 0.049], [0.094, 0.010, 0.040, 0.041], [0.120, 0.022, 0.036, 0.037], [0.147, 0.026, 0.035, 0.034], [0.170, 0.022, 0.026, 0.025], [0.183, 0.017, 0.016, 0.016]],
+      wrist: [0.165, 0.055], hand: [0.110, 0.000], sec: { n: 5, len: 0.165, from: -92, to: -86, w: 0.0290 }, pri: { n: 7, len: [0.167, 0.174, 0.184, 0.193, 0.194, 0.178, 0.142], from: -86, to: 6, w: 0.0195 }, tip: 0.45,
+      tail: { n: 5, len: 0.172, w: 0.0300, y: -0.108, round: 0.16 }, beak: { len: 0.060, w: 0.0125, hook: 0.007, z: 0.016 }, eye: { y: 0.153, r: 0.0078 }, neck: [0.086, 0.006], leg: { r: 0.0052, toe: 0.030 },
+      col: { back: c(0x343949), rump: c(0x323747), belly: c(0x23242c), streak: c(0x1c1d24), throat: c(0x272933), cap: c(0x353a4c), cheek: c(0x262833), stripe: c(0x262833), wing: c(0x434a66), wing2: c(0x2b3042), wingTip: c(0x1a1c25), under: c(0x3a3d49), bar: c(0x30343f), tail: c(0x2c3040), band: c(0x20222c), tailTip: c(0x2c3040), beak: c(0x1b1b1e), cere: c(0x26262b), leg: c(0x55565f), claw: c(0x2a2a30), iris: c(0x15100c), ring: c(0x4a3a2a) },
+    },
+  };
+
+  function make(tris) { // a buffer for the birds of a frame: room for so many triangles
+    const b = new ArrayBuffer(Math.max(1, tris) * 3 * STRIDE);
+    return { b: b, f: new Float32Array(b), s: new Int8Array(b), u: new Uint8Array(b), cap: Math.max(1, tris) * 3, n: 0 };
+  }
+
+  // the parts, a bit each: up to 8 strokes a wing (0 the leading edge, then inward) and in the tail, the head, the body and the two legs
+  const PART = { right: 0, left: 8, tail: 16, head: 24, body: 25, legR: 26, legL: 27 }, ALL = 0x0fffffff;
+  const MIX = { merlin: { sum: 9, wing: [3, 6], tail: [1, 4], body: [1, 3], legs: [1, 2], own: [4, 3, 1, 1] }, crow: { sum: 10, wing: [4, 6], tail: [2, 4], body: [1, 3], legs: [1, 1], own: [5, 3, 1, 1] } }; // the strokes of one wing, the tail, the body and one leg: how few and how many, and their sum, the same for each bird of a kind, so more of one is less of another. own: the mix of Tony's red sketch over the merlin (2026-12-25)
+  function roll(kind, k) { // the mix of the bird with the seed k: any of the mixes that its kind can have
+    const M = MIX[kind], all = []; for (let w = M.wing[0]; w <= M.wing[1]; w++) for (let t = M.tail[0]; t <= M.tail[1]; t++) for (let b = M.body[0]; b <= M.body[1]; b++) { const l = M.sum - w - t - b; if (l >= M.legs[0] && l <= M.legs[1]) all.push([w, t, b, l]); }
+    const q = all[(Math.imul(k + 1, 2654435761) >>> 0) % all.length]; return { wing: q[0], tail: q[1], body: q[2], legs: q[3] };
+  }
+  const own = (kind) => { const q = MIX[kind].own; return { wing: q[0], tail: q[1], body: q[2], legs: q[3] }; };
+  const group = (i, n, g) => Math.min(g - 1, Math.floor((n - 1 - i) * g / n)); // which of a wing's g strokes stands for its feather i of n (0 the innermost): stroke 0 the outermost
+  let paper = ALL; // the parts of this bird that are cut paper now
+  const cut = (b) => (paper >> b) & 1;
+
+  // the frame that the vertices go through: the bird's three ways in the world (x, y, z), its span and its place
+  const M = new Float64Array(12); let B = null, S = 1;
+  const pn = new Float64Array(3);
+  function put(x, y, z, ox, oy, oz, nx, ny, nz, col) { // a vertex, from the bird's own frame into the buffer
+    if (B.n >= B.cap) return;
+    const i = B.n++, f = i * 6, b = i * STRIDE;
+    B.f[f] = M[9] + S * (M[0] * x + M[3] * y + M[6] * z); B.f[f + 1] = M[10] + S * (M[1] * x + M[4] * y + M[7] * z); B.f[f + 2] = M[11] + S * (M[2] * x + M[5] * y + M[8] * z);
+    way(ox, oy, oz, b + 12); way(nx, ny, nz, b + 16);
+    B.u[b + 20] = col[0]; B.u[b + 21] = col[1]; B.u[b + 22] = col[2]; B.u[b + 23] = 255;
+  }
+  function way(x, y, z, at) { // a unit way of the bird's own frame as three signed bytes in the world's
+    const X = M[0] * x + M[3] * y + M[6] * z, Y = M[1] * x + M[4] * y + M[7] * z, Z = M[2] * x + M[5] * y + M[8] * z, L = Math.sqrt(X * X + Y * Y + Z * Z) || 1;
+    B.s[at] = 127 * X / L; B.s[at + 1] = 127 * Y / L; B.s[at + 2] = 127 * Z / L; B.s[at + 3] = 0;
+  }
+
+  // the head turns about the neck: its pitch (nose up) and its yaw (to its left), more toward the beak
+  const H = { cp: 1, sp: 0, cy: 1, sy: 0, y: 0, z: 0, p: 0, w: 0 };
+  function headAt(o, x, y, z, k) { // a point (or, with k below 0, a way) of the head, turned. k: how much of the head's turn it takes (0 to 1)
+    if (k === 0) { o[0] = x; o[1] = y; o[2] = z; return o; }
+    const a = Math.abs(k), cp = Math.cos(H.p * a), sp = Math.sin(H.p * a), cw = Math.cos(H.w * a), sw = Math.sin(H.w * a), py = k < 0 ? 0 : H.y, pz = k < 0 ? 0 : H.z;
+    const Y = y - py, Z = z - pz, y1 = Y * cp - Z * sp, z1 = Y * sp + Z * cp;
+    o[0] = x * cw - y1 * sw; o[1] = py + x * sw + y1 * cw; o[2] = pz + z1; return o;
+  }
+
+  const V = (n) => { const a = []; for (let i = 0; i < n; i++) a.push(new Float64Array(3)); return a; };
+  const RP = V(16 * SIDES), RN = V(16 * SIDES);
+  const mix = (o, a, b, k) => { o[0] = a[0] + (b[0] - a[0]) * k; o[1] = a[1] + (b[1] - a[1]) * k; o[2] = a[2] + (b[2] - a[2]) * k; return o; };
+
+  const NECK = 5; // the ring where the head starts
+  function body(L) { // the body and the head: the rings, joined, with smooth normals
+    const Q = L.rings, K = L.col, nr = Q.length;
+    for (let i = 0; i < nr; i++) {
+      const r = Q[i], a = Q[Math.max(0, i - 1)], b = Q[Math.min(nr - 1, i + 1)], dy = b[0] - a[0], kh = Math.min(1, Math.max(0, (r[0] - (H.y - 0.02)) / 0.045));
+      for (let s = 0; s < SIDES; s++) {
+        const t = 2 * Math.PI * s / SIDES, sn = Math.sin(t), cs = Math.cos(t), e = i * SIDES + s; // t 0: the top; it goes round over the bird's right side
+        headAt(RP[e], r[2] * sn, r[0], r[1] + r[3] * cs, kh);
+        const nx = sn / Math.max(r[2], 1e-4), nz = cs / Math.max(r[3], 1e-4), nl = Math.hypot(nx, nz), sl = -((b[2] - a[2]) * Math.abs(sn) + (b[3] - a[3]) * Math.abs(cs) + (b[1] - a[1]) * cs) / dy;
+        headAt(RN[e], nx / nl, sl, nz / nl, kh > 0 ? -kh : 0);
+      }
+    }
+    const tint = (i, s) => { // a face's flat color, so the colors meet at a clean edge as on a cartoon: cap, cheek and throat on the head; back, belly and its dark streaks on the body
+      const cs = Math.cos(2 * Math.PI * (s + 0.5) / SIDES); if (i >= NECK) return cs > 0.42 ? K.cap : cs > -0.42 ? K.cheek : K.throat; if (cs > (i > 2 ? 0.12 : -0.12)) return i < 1 ? K.rump : K.back;
+      return K.belly; };
+    for (let i = 0; i + 1 < nr; i++) if (cut(i >= NECK ? PART.head : PART.body)) for (let s = 0; s < SIDES; s++) { const a = i * SIDES + s, b = i * SIDES + (s + 1) % SIDES, d = a + SIDES, e = b + SIDES, c = tint(i, s); ring(a, d, e, c); ring(a, e, b, c); }
+    if (L.streaks && cut(PART.body)) for (const [u, t] of L.streaks) for (const s of [1, -1]) { const i = Math.floor(u), p = Q[i], q = Q[i + 1], k = u - i, a = t * RAD, y = lerp(p[0], q[0], k), out = (w, dy, o) => { const kk = (y + dy - p[0]) / (q[0] - p[0]); o[0] = 1.015 * lerp(p[2], q[2], kk) * s * Math.sin(a + w); o[1] = y + dy; o[2] = lerp(p[1], q[1], kk) + 1.015 * lerp(p[3], q[3], kk) * Math.cos(a + w); return o; }; // the dark drops on a falcon's breast
+      out(0, 0.016, T0); out(0.10, -0.004, T1); out(-0.10, -0.004, T2); out(0, -0.011, T3); headAt(E0, s * Math.sin(a), 0, Math.cos(a), 0); tri(T0, T1, T2, OZ, OZ, OZ, E0, K.streak); tri(T1, T3, T2, OZ, OZ, OZ, E0, K.streak); }
+  }
+  function ring(a, b, d, c) { for (const e of [a, b, d]) { const p = RP[e], n = RN[e]; put(p[0], p[1], p[2], n[0], n[1], n[2], n[0], n[1], n[2], c); } }
+
+  const T0 = new Float64Array(3), T1 = new Float64Array(3), T2 = new Float64Array(3), T3 = new Float64Array(3);
+  function tri(a, b, d, oa, ob, od, n, col) { put(a[0], a[1], a[2], oa[0], oa[1], oa[2], n[0], n[1], n[2], col); put(b[0], b[1], b[2], ob[0], ob[1], ob[2], n[0], n[1], n[2], col); put(d[0], d[1], d[2], od[0], od[1], od[2], n[0], n[1], n[2], col); }
+
+  function tube(a, b, ra, rb, n, col, k) { // a tapered tube from a to b, for a leg, a toe or a beak. k: how much of the head's turn it takes
+    let ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2]; const L = Math.hypot(ax, ay, az) || 1; ax /= L; ay /= L; az /= L;
+    let ux = Math.abs(az) < 0.9 ? -ay : 1, uy = Math.abs(az) < 0.9 ? ax : 0, uz = 0; { const d = ux * ax + uy * ay; ux -= d * ax; uy -= d * ay; uz -= d * az; const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l; }
+    const vx = ay * uz - az * uy, vy = az * ux - ax * uz, vz = ax * uy - ay * ux;
+    for (let s = 0; s < n; s++) {
+      const w = [];
+      for (let q = 0; q < 2; q++) { const t = 2 * Math.PI * (s + q) / n, cs = Math.cos(t), sn = Math.sin(t), nx = ux * cs + vx * sn, ny = uy * cs + vy * sn, nz = uz * cs + vz * sn; w.push([a[0] + ra * nx, a[1] + ra * ny, a[2] + ra * nz], [b[0] + rb * nx, b[1] + rb * ny, b[2] + rb * nz], [nx, ny, nz]); }
+      for (let q = 0; q < 6; q++) { if (q !== 2 && q !== 5) headAt(w[q], w[q][0], w[q][1], w[q][2], k || 0); else if (k) headAt(w[q], w[q][0], w[q][1], w[q][2], -k); }
+      const e = [0, 1, 4, 0, 4, 3], nn = [2, 2, 5, 2, 5, 5]; if (rb <= 1e-6) { e[2] = 3; nn[2] = 5; e.length = 3; }
+      for (let q = 0; q < e.length; q++) { const p = w[e[q]], m = w[nn[q]]; put(p[0], p[1], p[2], m[0], m[1], m[2], m[0], m[1], m[2], col); }
+    }
+  }
+
+  // the wing: a point of its flat plan (x out from the shoulder, y ahead, z above the plan) bends about the shoulder by its beat, and past the wrist by the hand's own beat too. side: 1 the right wing, -1 the left
+  const W = { side: 1, f: 0, h: 0, xw: 0, x: 0, y: 0, z: 0, tw: 0 };
+  function wing(o, x, y, z) {
+    const cf = Math.cos(W.f), sf = Math.sin(W.f); let X, Z; z += W.tw * y; // the wing's twist: its trailing edge lower or higher
+    if (x <= W.xw) { X = x * cf - z * sf; Z = x * sf + z * cf; } else { const g = W.f + W.h, cg = Math.cos(g), sg = Math.sin(g), d = x - W.xw; X = W.xw * cf + d * cg - z * sg; Z = W.xw * sf + d * sg + z * cg; }
+    o[0] = W.side * (W.x + X); o[1] = W.y + y; o[2] = W.z + Z; return o;
+  }
+  const NF = new Float64Array(3), OA = V(8), PA = V(8);
+  function leaf(place, x, y, z, ang, len, w, tip, drop, cols, stops) { // a feather in a flat plan: from its root (x, y, z) along ang (rad from the plan's x), len long, 2 w wide. tip: 1 a point, 0 a round end. drop: how far its tip hangs. cols: its colors from root to tip, one a segment. place: the plan's way into the bird's frame
+    const cx = Math.cos(ang), cy = Math.sin(ang), n = cols.length, wa = [];
+    for (let i = 0; i <= n; i++) { const t = stops[i], hw = w * (t < 0.12 ? 0.45 + 4.5 * t : t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3 * (0.35 + 0.6 * tip)), d = t * len, zz = z - drop * t * t; wa.push(hw); place(PA[0], x + cx * d - cy * hw, y + cy * d + cx * hw, zz); place(PA[1], x + cx * d + cy * hw, y + cy * d - cx * hw, zz);
+      place(PA[2], x + cx * d, y + cy * d, zz + 0.15 * w); // its shaft stands a little over its edges
+      if (i > 0) {
+        for (let q = 0; q < 3; q++) { NF[q] = 0; }
+        const e1x = PA[2][0] - PA[5][0], e1y = PA[2][1] - PA[5][1], e1z = PA[2][2] - PA[5][2];
+        for (let h = 0; h < 2; h++) { // its two vanes
+          const p = PA[h], q = PA[3 + h], sx = p[0] - PA[2][0], sy = p[1] - PA[2][1], sz = p[2] - PA[2][2]; let nx = e1y * sz - e1z * sy, ny = e1z * sx - e1x * sz, nz = e1x * sy - e1y * sx; const l = Math.hypot(nx, ny, nz) || 1, g = (h === 0 ? 1 : -1) * W.side; NF[0] = g * nx / l; NF[1] = g * ny / l; NF[2] = g * nz / l;
+          for (let r = 0; r < 3; r++) { OA[0][r] = p[r] - PA[2][r]; OA[1][r] = q[r] - PA[5][r]; OA[2][r] = i === n ? PA[2][r] - PA[5][r] : 0; OA[3][r] = 0; if (i === n) OA[0][r] += 0.6 * w * (PA[2][r] - PA[5][r]) / (len * (stops[n] - stops[n - 1])); }
+          tri(PA[5], q, p, OA[3], OA[1], OA[0], NF, cols[i - 1]); tri(PA[5], p, PA[2], OA[3], OA[0], OA[2], NF, cols[i - 1]);
+        }
+      }
+      for (let q = 0; q < 3; q++) { PA[3][q] = PA[0][q]; PA[4][q] = PA[1][q]; PA[5][q] = PA[2][q]; }
+    }
+    return wa;
+  }
+  const RAD = Math.PI / 180, lerp = (a, b, k) => a + (b - a) * k;
+  function wings(L, P) { // two wings: a row of secondaries on the arm, a row of primaries on the hand, two rows of coverts over their roots, and the leading edge. P.spread: 1 open, 0 folded along the body
+    const K = L.col, sp = Math.min(1, Math.max(0, P.spread)), fold = 1 - sp, pr = L.pri, se = L.sec, tip = L.tip;
+    for (const side of [1, -1]) {
+      const at = side > 0 ? PART.right : PART.left, g = P.mix.wing, nf = se.n + pr.n; W.side = side; W.f = side > 0 || P.flapL === undefined ? P.flap : P.flapL; W.h = P.hand; W.tw = (P.twist || 0) * sp; W.x = lerp(0.036, 0.030, sp); W.y = lerp(0.052, 0.060, sp); W.z = lerp(0.020, 0.022, sp);
+      const wx = lerp(0.016, L.wrist[0], sp), wy = lerp(0.034, L.wrist[1], sp), hx = wx + lerp(0.006, L.hand[0], sp), hy = wy + lerp(-0.055, L.hand[1], sp); W.xw = wx;
+      const cS = [K.wing2, K.wing2, K.wingTip], cP = [K.wing2, K.wingTip, K.wingTip], st = [0, 0.45, 0.8, 1];
+      for (let i = 0; i < se.n; i++) { if (!cut(at + group(i, nf, g))) continue; const t = (i + 0.5) / se.n, a = lerp(-93 + 2 * t, lerp(se.from, se.to, t), sp), len = se.len * lerp(0.9, 1, t) * lerp(0.92, 1, sp); leaf(wing, wx * t, wy * t - 0.004, -0.0006 * i, a * RAD, len, se.w, 0.1, 0.012, cS, st); }
+      for (let i = 0; i < pr.n; i++) { if (!cut(at + group(se.n + i, nf, g))) continue; const t = i / (pr.n - 1), a = lerp(-92 + 3 * t, lerp(pr.from, pr.to, Math.pow(t, 1.25)), sp); leaf(wing, lerp(wx, hx, t), lerp(wy, hy, t) - 0.003, -0.0006 * (se.n + i), a * RAD, pr.len[i], pr.w * lerp(1.1, 0.95, t), tip, 0.010 + 0.012 * t, cP, st); }
+      const cc = [K.wing, K.wing], c2 = [K.back, K.wing], s2 = [0, 0.6, 1];
+      for (let row = 0; row < 2; row++) { const n = nf - 1; for (let i = 0; i < n; i++) { if (!cut(at + group(i, n, g))) continue; const t = i / (n - 1), arm = t < 0.55, u = arm ? t / 0.55 : (t - 0.55) / 0.45, X = arm ? wx * u : lerp(wx, hx, u), Y = arm ? wy * u : lerp(wy, hy, u), a = arm ? lerp(-93, lerp(se.from, se.to, u), sp) : lerp(-92, lerp(pr.from, pr.to, u), sp), len = (row ? 0.034 : 0.066) * (arm ? 1 : lerp(1, 0.75, u)); leaf(wing, X, Y + 0.004, 0.004 + 0.003 * row - 0.0002 * i, a * RAD, len, 0.0190, 0.05, 0.004, row ? c2 : cc, s2); } }
+      // the leading edge: a tapered roll from the shoulder over the wrist to the hand's end
+      if (cut(at)) { wing(T0, -0.004, -0.006, 0.0); wing(T1, wx, wy, 0.002); wing(T2, hx, hy, 0.001); tube(T0, T1, 0.0145, 0.0095, 6, K.back, 0); tube(T1, T2, 0.0095, 0.0040, 6, K.wing, 0); wing(T3, wx + 0.004, wy + 0.004, 0.002); tube(T1, T3, 0.0095, 0, 6, K.back, 0); }
+    }
+    W.side = 1;
+  }
+  const TL = { y: 0, z: 0, c: 1, s: 0 };
+  function tailPlan(o, x, y, z) { const Y = y - TL.y; o[0] = x; o[1] = TL.y + Y * TL.c - z * TL.s; o[2] = TL.z + Y * TL.s + z * TL.c; return o; }
+  function tail(L, P) { // the tail's fan. P.fan: how far it opens each way (rad); P.tailUp: how far it lifts (rad)
+    const A = L.tail, K = L.col, n = A.n, mid = (n - 1) / 2; TL.y = A.y; TL.z = 0.002; TL.c = Math.cos(-(P.tailUp || 0)); TL.s = Math.sin(-(P.tailUp || 0));
+    const bars = L === LOOKS.merlin, cols = bars ? [K.tail, K.band, K.tail, K.band, K.tail, K.band, K.tailTip] : [K.tail, K.band, K.tail], st = bars ? [0, 0.34, 0.42, 0.56, 0.64, 0.76, 0.94, 1] : [0, 0.5, 0.85, 1];
+    for (let i = 0; i < n; i++) { if (!cut(PART.tail + group(i, n, P.mix.tail))) continue; const q = (i - mid) / mid; leaf(tailPlan, 0.010 * q, A.y, 0.0016 * (mid - Math.abs(i - mid)), -Math.PI / 2 + q * P.fan, A.len * (1 - A.round * q * q), A.w, 0.0, 0.004 + 0.006 * Math.abs(q), cols, st); }
+  }
+  const E0 = new Float64Array(3), E1 = new Float64Array(3);
+  function face(L, P) { // the beak and the eyes
+    if (!cut(PART.head)) return; const K = L.col, b = L.beak, r = L.rings[L.rings.length - 1], y0 = r[0] - 0.006, open = P.open || 0, zc = b.z;
+    const n = 5, up = (t, o) => { o[0] = 0; o[1] = y0 + 0.004 + (b.len + 0.002) * (t - 0.10 * (b.hook / b.len) * t * t * t); o[2] = zc + 0.0025 - b.hook * Math.pow(t, 2.6) + 0.30 * open * b.len * t; return o; }, wide = (t) => b.w * (1 - 0.30 * t - 0.70 * t * t * t);
+    tube([0, y0 - 0.006, zc + 0.0025], up(0.14, U1), b.w * 1.10, wide(0.14) * 1.05, 8, K.cere, 1); // the cere, or the crow's bristles
+    for (let i = 0; i < n; i++) { const t0 = i ? i / n : 0.05, t1 = (i + 1) / n; tube(up(t0, U0), up(t1, U1), wide(t0), i === n - 1 ? 0 : wide(t1), 8, K.beak, 1); } // the upper beak, down to its hook
+    tube([0, y0 + 0.002, zc - 0.0045], [0, y0 + 0.74 * b.len, zc - 0.0060 - 0.75 * open * b.len], b.w * 0.74, 0, 6, K.beak, 1);
+    const ey = L.eye.y, er = L.eye.r; let hw = 0, hz = 0; for (let i = 1; i < L.rings.length; i++) { const p = L.rings[i - 1], q = L.rings[i]; if (ey >= p[0] && ey <= q[0]) { const t = (ey - p[0]) / (q[0] - p[0]); hw = lerp(p[2], q[2], t); hz = lerp(p[1], q[1], t); } }
+    for (const s of [1, -1]) for (let k = 0; k < 3; k++) { // a ring, the dark eye, and its glint, each a small dome that looks out and a little ahead
+      const cz = hz + 0.007, rr = [er * 1.32, er, er * 0.32][k], out = hw * 0.985 + [0.0002, 0.0022, 0.0040][k], col = [K.ring, K.iris, [255, 255, 255]][k], gy = k === 2 ? 0.3 * er : 0, gz = k === 2 ? 0.35 * er : 0, n = 8, nx = s * 0.95, ny = 0.31;
+      const at = (o, u, v, d) => { const X = s * out - (s * 0.31) * u + nx * d, Y = ey + 0.95 * u + ny * d; return headAt(o, X, Y, cz + v, 1); };
+      headAt(E0, nx, ny, 0.1, -1);
+      for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n, d = 2 * Math.PI * (i + 1) / n; at(T0, gy, gz, 0.45 * rr); at(T1, gy + rr * Math.cos(a), gz + rr * Math.sin(a), 0); at(T2, gy + rr * Math.cos(d), gz + rr * Math.sin(d), 0); tri(T0, T1, T2, OZ, OZ, OZ, E0, col); }
+    }
+    if (K.brow) for (const s of [1, -1]) { // a falcon's pale brow over the eye, down toward the beak, and its dark moustache under it
+      headAt(T0, s * (hw * 0.90), ey - 0.022, hz + 0.0215, 1); headAt(T1, s * (hw * 0.97), ey + 0.004, hz + 0.0200, 1); headAt(T2, s * (hw * 0.62), ey + 0.024, hz + 0.0090, 1); tube(T0, T1, 0.0012, 0.0046, 5, K.brow, 0); tube(T1, T2, 0.0046, 0.0016, 5, K.brow, 0);
+      headAt(T0, s * (hw * 0.95), ey + 0.004, hz - 0.0060, 1); headAt(T1, s * (hw * 0.86), ey - 0.003, hz - 0.0240, 1); tube(T0, T1, 0.0040, 0.0010, 5, K.stripe, 0); }
+  }
+  const OZ = new Float64Array(3), U0 = new Float64Array(3), U1 = new Float64Array(3);
+  const F0 = new Float64Array(3), G0 = new Float64Array(3), G1 = new Float64Array(3), G2 = new Float64Array(3);
+  function legs(L, P) { // two legs. P.legs: 0 tucked under the tail, 1 reached out ahead to grab, 2 down to stand. P.down: the way down in the bird's own frame, for a bird that stands
+    const K = L.col, l = P.legs || 0, r = L.leg.r, toe = L.leg.toe, dn = P.down || DN, dz = dn[2], dy = dn[1];
+    for (const s of [1, -1]) { if (!cut(s > 0 ? PART.legR : PART.legL)) continue;
+      const hx = s * 0.021, hy = -0.030, hz = -0.038; G0[0] = hx; G0[1] = hy; G0[2] = hz;
+      if (l === 1) { G1[0] = s * 0.024; G1[1] = hy + 0.040; G1[2] = hz - 0.040; F0[0] = s * 0.026; F0[1] = hy + 0.098; F0[2] = hz - 0.052; } // out ahead
+      else if (l === 2) { G1[0] = s * 0.026; G1[1] = hy + 0.030 * dy + 0.012; G1[2] = hz + 0.030 * dz; F0[0] = s * 0.028; F0[1] = hy + 0.085 * dy; F0[2] = hz + 0.085 * dz; } // down
+      else { G1[0] = s * 0.022; G1[1] = hy - 0.020; G1[2] = hz + 0.002; F0[0] = s * 0.018; F0[1] = hy - 0.060; F0[2] = hz + 0.012; } // tucked back
+      tube(G0, G1, 0.0165, 0.0075, 6, K.belly, 0); tube(G1, F0, r * 1.05, r * 0.85, 5, K.leg, 0);
+      for (let t = 0; t < 4; t++) { // three toes ahead and one behind, each with its claw
+        const a = [-0.45, 0, 0.45, Math.PI][t], ca = Math.cos(a), sa = Math.sin(a), ln = toe * (t === 3 ? 0.7 : t === 1 ? 1.1 : 1); let ux, uy, uz, qx, qy, qz;
+        if (l === 2) { ux = sa; uy = ca * -dz; uz = ca * dy; qx = 0; qy = dy; qz = dz; } else if (l === 1) { ux = sa; uy = 0.55 * ca; uz = 0.83 * ca; if (t === 3) { uy = -0.2; uz = -0.95; } qx = 0; qy = 0.8; qz = -0.5; if (t === 3) { qy = 0.9; qz = 0.3; } } else { ux = 0.5 * sa; uy = -0.85; uz = -0.3 * ca; qx = 0; qy = 0.4; qz = -0.7; }
+        G2[0] = F0[0] + ln * ux; G2[1] = F0[1] + ln * uy; G2[2] = F0[2] + ln * uz; tube(F0, G2, r * 0.8, r * 0.6, 5, K.leg, 0);
+        T3[0] = G2[0] + 0.40 * ln * (0.55 * ux + 0.7 * qx); T3[1] = G2[1] + 0.40 * ln * (0.55 * uy + 0.7 * qy); T3[2] = G2[2] + 0.40 * ln * (0.55 * uz + 0.7 * qz); tube(G2, T3, r * 0.62, 0, 5, K.claw, 0);
+      }
+    }
+  }
+  const DN = [0, 0, -1];
+
+  function beakTip(kind, P, o) { // the beak's tip in the bird's own frame (shares of its span), with its head as the pose turns it: where it bites, and where it carries
+    const L = LOOKS[kind], b = L.beak, r = L.rings[L.rings.length - 1]; head(L, P); return headAt(o, 0, r[0] - 0.006 + 0.86 * b.len, b.z - 0.003, 1);
+  }
+  function head(L, P) { H.y = L.neck[0]; H.z = L.neck[1]; H.p = P.nod || 0; H.w = P.look || 0; }
+  function frame(kind, P) { const L = LOOKS[kind]; S = P.span; for (let i = 0; i < 9; i++) M[i] = P.R[i]; for (let i = 0; i < 3; i++) M[9 + i] = P.at[i]; head(L, P); if (!P.mix) P.mix = own(kind); return L; }
+  function draw(buf, kind, P) { // a bird's cut paper into the buffer. P: its pose: at (its place, m), R (9 numbers: its ways right, ahead and up in the world), span (m), mix, ink and lost (above), and the numbers that the parts read. Its first vertex and its count
+    const L = frame(kind, P), first = buf.n; B = buf; paper = ALL & ~((P.ink || 0) | (P.lost || 0));
+    body(L); face(L, P); tail(L, P); wings(L, P); legs(L, P);
+    B = null; return [first, buf.n - first];
+  }
+
+  // ---- The strokes. A piece is 28 floats (draw.wgsl's KIn): 6 vec4s of the stroke, and the joints that the bird holds
+  const PIECE = 28, WIDE = { wing: 0.040, tail: 0.034, body: 0.032, more: 0.028, leg: 0.021, eye: 0.024 }; // the brush's width at its widest, in shares of the span (Claude's numbers, near the fat strokes of Tony's sketch)
+  function inks(n) { return { f: new Float32Array(n * PIECE), cap: n, n: 0 }; }
+  const G = []; for (let i = 0; i < 64; i++) G.push(new Float64Array(3)); let ng = 0; const Q = []; for (let i = 0; i < 96; i++) Q.push(new Float64Array(4)); // the points that a stroke goes through, and then its fine points with the way along
+  let part = 0; // the part that the stroke belongs to
+  const at3 = (x, y, z) => { const o = G[ng++]; o[0] = x; o[1] = y; o[2] = z; return o; };
+  const world = (o) => { const x = o[0], y = o[1], z = o[2]; for (let k = 0; k < 3; k++) o[k] = M[9 + k] + S * (M[k] * x + M[3 + k] * y + M[6 + k] * z); return o; };
+  function sweep(K, w, seed, dry, fine, from, to) { // the stroke through G's points: smooth between them, fine pieces to each stretch, w wide (m) at its middle. from, to: only the stretches between these two points
+    const n = ng; ng = 0; if (n < 2) return; let m = 0, L = 0; const a = from === undefined ? 0 : from, b = to === undefined ? n - 1 : to;
+    for (let i = a; i < b; i++) { const p0 = G[Math.max(a, i - 1)], p1 = G[i], p2 = G[i + 1], p3 = G[Math.min(b, i + 2)]; for (let k = i === a ? 0 : 1; k <= fine; k++) { const t = k / fine, t2 = t * t, t3 = t2 * t, o = Q[m++]; for (let q = 0; q < 3; q++) o[q] = 0.5 * (2 * p1[q] + (p2[q] - p0[q]) * t + (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q]) * t2 + (3 * p1[q] - p0[q] - 3 * p2[q] + p3[q]) * t3); } }
+    for (let i = 0; i < m; i++) { if (i) L += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1], Q[i][2] - Q[i - 1][2]); Q[i][3] = L; }
+    const wide = (u) => w * (0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, Math.pow(u, 0.8)))), f = K.f;
+    for (let i = 0; i + 1 < m && K.n < K.cap; i++) { const o = K.n++ * PIECE, A = Q[i], B2 = Q[i + 1], C = Q[i - 1], D = Q[i + 2]; for (let q = 0; q < 3; q++) { f[o + q] = A[q]; f[o + 4 + q] = B2[q]; f[o + 8 + q] = C ? C[q] : 0; f[o + 12 + q] = i + 2 < m ? D[q] : 0; } f[o + 3] = wide(A[3] / L); f[o + 7] = wide(B2[3] / L); f[o + 11] = i ? 1 : 0; f[o + 15] = i + 2 < m ? 1 : 0; f[o + 16] = A[3]; f[o + 17] = B2[3]; f[o + 18] = L; f[o + 19] = seed; f[o + 23] = dry; f[o + 27] = part; }
+  }
+  const X0 = new Float64Array(3), X1 = new Float64Array(3), X2 = new Float64Array(3);
+  function rim(L, i, side, eye, share, o) { // the point of the body at ring i that the eye sees on its edge, on one side: where a draftsman's line round the body runs. share: 1 the edge, less: nearer the middle
+    const Q0 = L.rings, r = Q0[i], a = Q0[Math.max(0, i - 1)], b = Q0[Math.min(Q0.length - 1, i + 1)], turn = Math.min(1, Math.max(0, (r[0] - (H.y - 0.02)) / 0.045));
+    headAt(X0, 0, r[0], r[1], turn); headAt(X1, 0, b[0] - a[0], b[1] - a[1], turn > 0 ? -turn : 0); // its middle, and the body's way there
+    let vx = eye[0] - X0[0], vy = eye[1] - X0[1], vz = eye[2] - X0[2]; const sx = X1[1] * vz - X1[2] * vy, sy = X1[2] * vx - X1[0] * vz, sz = X1[0] * vy - X1[1] * vx, l = Math.hypot(sx, sy, sz) || 1, X = sx / l, Z = Math.hypot(sy, sz) / l, w = side * share * Math.hypot(r[2] * X, r[3] * Z);
+    o[0] = X0[0] + w * sx / l; o[1] = X0[1] + w * sy / l; o[2] = X0[2] + w * sz / l; return o;
+  }
+  function strokes(K, kind, P, eye) { // a bird's strokes into K (inks): the parts that are in the drawing now. eye: the eye's place (m), for the line round its body
+    const ink = (P.ink || 0) & ~(P.lost || 0), first = K.n; if (!ink) return [first, 0]; const L = frame(kind, P), has = (b) => ((ink >> b) & 1 ? ((part = b), 1) : 0), m = P.mix, E = X2, sd = (P.seed || 0) * 0.37; let d = 0; ng = 0;
+    for (let k = 0; k < 3; k++) E[k] = 0; for (let q = 0; q < 3; q++) for (let k = 0; k < 3; k++) E[q] += (eye[k] - M[9 + k]) * M[3 * q + k] / S; const e = [E[0], E[1], E[2]];
+    const sp = Math.min(1, Math.max(0, P.spread)), pr = L.pri, se = L.sec, nf = se.n + pr.n;
+    for (const side of [1, -1]) { // a wing: its leading edge out to the tip in one stroke, and then its feathers inward, each from near the shoulder out along the feathers that it stands for
+      const base = side > 0 ? PART.right : PART.left; W.side = side; W.f = side > 0 || P.flapL === undefined ? P.flap : P.flapL; W.h = P.hand; W.tw = (P.twist || 0) * sp; W.x = lerp(0.036, 0.030, sp); W.y = lerp(0.052, 0.060, sp); W.z = lerp(0.020, 0.022, sp);
+      const wx = lerp(0.016, L.wrist[0], sp), wy = lerp(0.034, L.wrist[1], sp), hx = wx + lerp(0.006, L.hand[0], sp), hy = wy + lerp(-0.055, L.hand[1], sp), g = m.wing; W.xw = wx;
+      for (let k = 0; k < g; k++) { if (!has(base + k)) continue; let a = 0, len = 0, rx = 0, ry = 0, n = 0; // its feathers: their root, their way and their length, more by the outer ones
+        for (let i = 0; i < nf; i++) if (group(i, nf, g) === k) { const p = i >= se.n, w = ++n, t = p ? (i - se.n) / (pr.n - 1) : (i + 0.5) / se.n; a += w * (p ? lerp(-92 + 3 * t, lerp(pr.from, pr.to, Math.pow(t, 1.25)), sp) : lerp(-93 + 2 * t, lerp(se.from, se.to, t), sp)); len += w * (p ? pr.len[i - se.n] : se.len * lerp(0.92, 1, sp)); rx += w * (p ? lerp(wx, hx, t) : wx * t); ry += w * (p ? lerp(wy, hy, t) : wy * t); }
+        n = n * (n + 1) / 2; a *= RAD / n; len /= n; rx /= n; ry /= n;
+        if (k === 0) { const t = lerp(-89, pr.to + 5, sp) * RAD, l = pr.len[pr.n - 1]; world(wing(at3(0, 0, 0), 0.004, -0.004, 0.002)); world(wing(at3(0, 0, 0), wx * 0.55, wy * 0.72, 0.004)); world(wing(at3(0, 0, 0), wx, wy, 0.004)); world(wing(at3(0, 0, 0), hx, hy, 0.002)); world(wing(at3(0, 0, 0), hx + 0.55 * l * Math.cos(t), hy + 0.55 * l * Math.sin(t), 0)); world(wing(at3(0, 0, 0), hx + l * Math.cos(t), hy + l * Math.sin(t), -0.010)); sweep(K, S * WIDE.wing, sd + side * (1 + k), 0.55, 4); }
+        else { const c = Math.cos(a), s = Math.sin(a), q = 0.50 + 0.30 * k / g; for (const [u, v, d, h] of [[q, 0.05, -0.016, 0.003], [0.86, 0.22, -0.010, 0.005], [1.00, 0.55, 0, 0.001], [1.05, 1.12, 0, -0.014]]) world(wing(at3(0, 0, 0), rx * u + v * len * c, ry * u + d + v * len * s, h)); sweep(K, S * WIDE.wing * (1 - 0.10 * k / g), sd + side * (1 + k), 0.62, 5); } } }
+    W.side = 1;
+    { const A = L.tail, g = m.tail; TL.y = A.y; TL.z = 0.002; TL.c = Math.cos(-(P.tailUp || 0)); TL.s = Math.sin(-(P.tailUp || 0)); // the tail: a fan of strokes from its root
+      for (let k = 0; k < g; k++) { if (!has(PART.tail + k)) continue; const q = g > 1 ? 1 - 2 * k / (g - 1) : 0, a = -Math.PI / 2 + 1.25 * q * Math.max(P.fan, 0.16), l = A.len * (1.04 - A.round * q * q), c = Math.cos(a), s = Math.sin(a), b = 0.012 * q; world(tailPlan(at3(0, 0, 0), 0.012 * q, A.y + 0.018, 0)); world(tailPlan(at3(0, 0, 0), 0.013 * q + 0.5 * l * c + b, A.y + 0.5 * l * s, 0.002)); world(tailPlan(at3(0, 0, 0), 0.013 * q + l * c, A.y + l * s, -0.006)); sweep(K, S * WIDE.tail * (g > 3 ? 0.88 : 1), sd + 20 + k, 0.62, 6); } }
+    { const nr = L.rings.length, hd = has(PART.head), bd = has(PART.body), b = L.beak, y0 = L.rings[nr - 1][0], put3 = (i, s, sh) => world(rim(L, i, s, e, sh, at3(0, 0, 0)));
+      if (hd || bd) { // one long stroke round the body: from the tail along one side, over the head, round the beak and back along the other side. A part of it that is still paper leaves its stretch out
+        for (let i = 1; i < nr - 1; i++) put3(i, 1, i > NECK ? 1.14 : 1); world(headAt(at3(0, 0, 0), 0, y0 + 0.30 * b.len, b.z + 0.006, 1)); world(headAt(at3(0, 0, 0), 0, y0 + 0.98 * b.len, b.z - 0.55 * b.hook, 1)); world(headAt(at3(0, 0, 0), 0, y0 + 0.62 * b.len, b.z - 0.012 - 0.45 * b.hook - 0.5 * (P.open || 0) * b.len, 1)); for (let i = nr - 2; i >= 1; i--) put3(i, -1, i > NECK ? 1.14 : 1);
+        const n = ng, k = NECK - 1; if (hd && bd) sweep(K, S * WIDE.body, sd + 40, 0.42, 3); else if (hd) sweep(K, S * WIDE.body, sd + 40, 0.42, 3, k, n - 1 - k); else { const keep = []; for (let i = 0; i < n; i++) keep.push([G[i][0], G[i][1], G[i][2]]); sweep(K, S * WIDE.body, sd + 41, 0.26, 3, 0, k); for (let i = 0; i < n; i++) at3(keep[i][0], keep[i][1], keep[i][2]); sweep(K, S * WIDE.body, sd + 42, 0.26, 3, n - 1 - k, n - 1); } }
+      if (bd) for (let q = 1; q < m.body; q++) { const s = q === 1 ? -1 : 1; for (let i = NECK; i >= 1; i--) put3(i, s, q === 1 ? 0.38 : 0.30); sweep(K, S * WIDE.more, sd + 50 + q, 0.70, 3); } // more weight: strokes along its breast and its back
+      if (hd) for (const s of [1, -1]) { const y = L.eye.y; let hw = 0, hz = 0; for (let i = 1; i < nr; i++) { const p = L.rings[i - 1], q = L.rings[i]; if (y >= p[0] && y <= q[0]) { const t = (y - p[0]) / (q[0] - p[0]); hw = lerp(p[2], q[2], t); hz = lerp(p[1], q[1], t); } } // the eye that looks this way: one dab
+        headAt(X0, s * hw * 0.9, y, hz + 0.006, 1); headAt(X1, s * 0.95, 0.31, 0.1, -1); if ((e[0] - X0[0]) * X1[0] + (e[1] - X0[1]) * X1[1] + (e[2] - X0[2]) * X1[2] < 0.05) continue; world(headAt(at3(0, 0, 0), s * hw * 0.95, y - 0.010, hz + 0.003, 1)); world(headAt(at3(0, 0, 0), s * hw * 0.93, y + 0.003, hz + 0.001, 1)); sweep(K, S * WIDE.eye, sd + 60, 0.05, 2); } }
+    { const l = P.legs || 0, dn = P.down || DN, dz = dn[2], dy = dn[1]; for (const s of [1, -1]) { if (!has(s > 0 ? PART.legR : PART.legL)) continue; const hx = s * 0.021, hy = -0.030, hz = -0.030; // a leg: one stroke from the belly to the toes; more grip: a second one for the toes on the other side
+      const J = l === 1 ? [[hx, hy, hz], [s * 0.024, hy + 0.040, hz - 0.044], [s * 0.026, hy + 0.098, hz - 0.056], [s * 0.030, hy + 0.116, hz - 0.082]] : l === 2 ? [[hx, hy, hz], [s * 0.026, hy + 0.030 * dy + 0.012, hz + 0.038 * dz], [s * 0.028, hy + 0.092 * dy, hz + 0.092 * dz], [s * 0.030, hy + 0.092 * dy - 0.034 * dz, hz + 0.092 * dz + 0.034 * dy]] : [[hx, hy, hz - 0.006], [s * 0.022, hy - 0.026, hz - 0.012], [s * 0.020, hy - 0.066, hz - 0.004], [s * 0.022, hy - 0.092, hz - 0.012]];
+      for (const p of J) world(at3(p[0], p[1], p[2])); sweep(K, S * WIDE.leg, sd + 70 + s, 0.22, 4);
+      if (m.legs > 1) { const f = J[2], u = J[3]; for (const p of [[f[0] - s * 0.004, f[1], f[2]], [f[0] + s * 0.020, 0.5 * (f[1] + u[1]) + (l === 2 ? 0.010 : 0), 0.5 * (f[2] + u[2])], [f[0] + s * 0.034, u[1] - (l === 2 ? 0.014 : 0), u[2]]]) world(at3(p[0], p[1], p[2])); sweep(K, S * WIDE.leg, sd + 80 + s, 0.22, 4); } } }
+    return [first, K.n - first];
+  }
+  const SP = inks(400), EYE = [0, 0, 0];
+  function spots(kind, P) { // where each part of a bird is in the world, from its strokes: [the part, x, y, z] each. For what aims at it and what hits it
+    const o = [], all = [1 << PART.head, ALL & ~(1 << PART.head)], ink = P.ink, lost = P.lost; P.lost = 0; for (let k = 0; k < 3; k++) EYE[k] = P.at[k] + 3 * P.span * P.R[6 + k];
+    for (const a of all) { P.ink = a; SP.n = 0; strokes(SP, kind, P, EYE); let was = -1, n = 0, q = null; const end = () => { if (q) { q[1] /= n; q[2] /= n; q[3] /= n; o.push(q); } }; for (let i = 0; i < SP.n; i++) { const f = i * PIECE, b = SP.f[f + 27]; if (b !== was) { end(); was = b; n = 0; q = [b, 0, 0, 0]; } for (let k = 0; k < 3; k++) q[1 + k] += SP.f[f + k]; n++; } end(); }
+    P.ink = ink; P.lost = lost; const seen = new Map(); for (const q of o) if (!seen.has(q[0])) seen.set(q[0], q); return [...seen.values()]; }
+  function box(buf, a, b, h, col) { // a stick (or a string) of the world into the buffer: a bar from a to b with half its width h (m)
+    B = buf; S = 1; M.fill(0); M[0] = M[4] = M[8] = 1; tube(a, b, h, h, 4, col, 0); B = null;
+  }
+  function sheet(buf, q, col) { // a paper square of the world into the buffer: its four corners in turn
+    B = buf; S = 1; M.fill(0); M[0] = M[4] = M[8] = 1; const m = [0, 1, 2].map((i) => (q[0][i] + q[1][i] + q[2][i] + q[3][i]) / 4), o = q.map((p) => [p[0] - m[0], p[1] - m[1], p[2] - m[2]]);
+    const e = [q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]], f = [q[3][0] - q[0][0], q[3][1] - q[0][1], q[3][2] - q[0][2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
+    tri(q[0], q[1], q[2], o[0], o[1], o[2], n, col); tri(q[0], q[2], q[3], o[0], o[2], o[3], n, col); B = null;
+  }
+  return { STRIDE: STRIDE, PIECE: PIECE, LOOKS: LOOKS, PART: PART, ALL: ALL, MIX: MIX, roll: roll, own: own, make: make, inks: inks, draw: draw, strokes: strokes, spots: spots, beakTip: beakTip, box: box, sheet: sheet };
+})();

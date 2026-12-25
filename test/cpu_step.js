@@ -738,6 +738,7 @@ FBF.cpuStep = (function () {
       const x0 = Math.fround(inp.cut), lab = O.pc.lab, main = O.pc.main;
       for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; if ((St.pos[i * 4] - x0) * (St.pos[j * 4] - x0) < 0 && lab[i] === main && lab[j] === main) O.brk[k] |= 4; }
     }
+    O.hd = inp.holds || null; // build 237: the birds' holds (the step's words 92 to 107)
     O.floats = !!inp.reel; if (O.brk && inp.box && inp.box[7] > 0.5) tr.webs = putWebs(O, inp.box, !!inp.reel); // build 231: her webs on the chunk in this box
     setFlap(O, inp.flap || null);
     // a kick changes the marked joints' velocities at the slot's start, now and in BDF2's history (v- + dv), so the momentum changes by exactly the kick's. It leaves the places' history and the
@@ -790,7 +791,7 @@ FBF.cpuStep = (function () {
       O.dtp = dt; tr.restart = true;
     }
     // a held slot: a slot of h, the glue's flow held where it is, the plane predicted where it is with no pull and no turn, and no motion at its end
-    const B = hold ? bdf(h, h) : euler ? EULER : bdf(dt, O.dtp), hh = dt / B.a0; tr.dt = dt; tr.hh = hh; tr.hold = hold; tr.euler = euler; tr.contacts = O.ct ? O.ct.nj + O.ct.ne : 0; O.kind = kind;
+    const B = hold ? bdf(h, h) : euler ? EULER : bdf(dt, O.dtp), hh = dt / B.a0; tr.dt = dt; tr.hh = hh; O.hhb = hh; tr.hold = hold; tr.euler = euler; tr.contacts = O.ct ? O.ct.nj + O.ct.ne : 0; O.kind = kind;
     glueRest(O, B, hh, O.ghNow ? 'now' : hold ? 'hold' : tr.restart ? 'restart' : 'own', dt);
     const gone = O.gone; // build 152: the step holds a joint of a part that left as the catch holds the plane: predicted where it is, with no pull, no air and no turn (predict)
     for (let i = 0; i < n * 3; i++) y[i] = hold || gone[(i / 3) | 0] ? x[i] : -(B.a1 * x[i] + B.a2 * O.xm[i]) / B.a0 - dt / (B.a0 * B.a0) * (B.a1 * v[i] + B.a2 * O.vm[i]) + hh * hh * pull(i); // BDF2's prediction: the solve takes the step hh = dt / a0 from it
@@ -884,6 +885,18 @@ FBF.cpuStep = (function () {
     if (ct && ct.srow[k] >= 0) { const r = ct.srow[k], t = ct.et[r], s = ct.en[r * 3] * ((1 - t) * x[i * 3] + t * x[j * 3]) + ct.en[r * 3 + 1] * ((1 - t) * x[i * 3 + 1] + t * x[j * 3 + 1]) + ct.en[r * 3 + 2] * ((1 - t) * x[i * 3 + 2] + t * x[j * 3 + 2]) - ct.ec[r], f = ct.ek[r] * Math.max(0, -s); out[2] = f * t * (1 - t) * St.L64[k] - mw; out[3] = f; out[4] = t; }
     return out;
   }
+  function bitten(O, k) { if (O.hd) for (let h = 0; h < 2; h++) if (O.hd[8 * h] > 0.5 && Math.round(O.hd[8 * h]) === k + 1) return [O.hd[8 * h + 1], O.hd[8 * h + 2]]; return null; } // build 237 (particle/frame.wgsl's bitten): a bird's hold on part k: the beak's place there and its most pull (N)
+  function biteOf(O, k, m, li, lj, t, F, out) { // build 237 (particle/frame.wgsl's biteOf has the reasons): what a beak's pull F at the share t of stick k breaks, its glued ends li and lj (rad) before their break bend. out: the pulls (N) at which its end i, its end j and the wood under the beak give, for the lab
+    const St = O.St, C = FBF.PHYS.build, L = St.L64[k], a2 = C.stick.width * C.stick.width, kg = St.kg * FBF.frame.glueF(O.hhb || 2 / (3 * FBF.TIME.rate)), gi = !(m & 1), gj = !(m & 2), oi = t * L / kg, oj = (1 - t) * L / kg, mw = C.rupture * Math.pow(C.stick.width, 3) / 6;
+    if (gi && gj) { const c = 2 / (St.k64[k] * a2), ai = c * L * t * (1 - t) * (2 - t), aj = c * L * t * (1 - t) * (1 + t), p = 1 + 2 * c * kg, q = c * kg, d = p * p - q * q, ui = (p * ai - q * aj) / d, uj = (p * aj - q * ai) / d, w = L * t * (1 - t) - kg * ((1 - t) * ui + t * uj), fi = Math.max(li, 0) / ui, fj = Math.max(lj, 0) / uj, fw = mw / w;
+      if (out) { out[0] = fi; out[1] = fj; out[2] = fw; } if (F < Math.min(fi, fj, fw)) return 0; if (fw < Math.min(fi, fj)) return 4; return fi <= fj ? 1 | (F * oj >= lj ? 2 : 0) : 2 | (F * oi >= li ? 1 : 0); }
+    return (gi && F * oi >= li ? 1 : 0) | (gj && F * oj >= lj ? 2 : 0);
+  }
+  function biteEdges(O, s, t, F) { // build 237 (particle/frame.wgsl's biteEdges has the reasons): the edges of paper square s that a beak's pull F peels in the slot
+    const St = O.St, m = O.brk[St.nS + s], g = Math.round(t) & 3, on = [0, 1, 2, 3].map((e) => { const q = St.sq[s * 8 + 4 + e]; return q !== 0xFFFFFFFF && ((m >> e) & 1) === 0 && (O.brk[q] & 36) === 0; }); let o = 0;
+    for (let e = 0; e < 4; e++) { const next = !on[(e + 1) & 3] || !on[(e + 3) & 3]; if (!on[e] || (e !== g && !next)) continue; const sh = FBF.frame.seam(St.nS + 2 * s + (e >> 1), e & 1, O.cnt[St.nS + s]); if (F >= FBF.frame.peel * sh * sh * (next ? 2 * FBF.PHYS.build.stick.width : St.L64[St.sq[s * 8 + 4 + e]])) o |= 1 << e; }
+    return o;
+  }
   const pv = new Float64Array(3), pu = new Float64Array(3), pr = new Float64Array(3); 
   function peelOf(O, s, out) { // square s's peel tests at the slot's end (particle/frame.wgsl's peel): out[e] = edge e's peel less the paper's peel energy (J/m^2), past when 0 or more, and NaN where
     // it does not apply (peeled, its stick snapped, or its stick's glue gone at both ends: the stick then turns with the paper). out[4 + e] holds its pull per width, out[8 + e] cos a, out[12 + e] how
@@ -954,6 +967,7 @@ FBF.cpuStep = (function () {
   function squareOf(O, s) { // the mark of square s at the slot's end (particle/frame.wgsl's peel): its seams that peel (peelOf), those that let go because the square lost its shape (shapeOf), or the stick across it that lets go (acrossOf)
     let m = O.brk[O.St.nS + s]; if ((m & 15) === 15) return acrossOf(O, s) >= 0 ? m | EN.SPLIT : m;
     peelOf(O, s, pt); for (let e = 0; e < 4; e++) if (pt[e] >= 0) m |= (pt[17] === e ? 17 : 1) << e; // build 148: a band's weaker line takes bit 4 + e too, so the counts leave it out (pieceCounts)
+    { const b = bitten(O, O.St.nS + s); if (b) m |= biteEdges(O, s, b[0], b[1]); } // build 237: a beak on it
     for (let e = 0; e < 4; e++) if (O.St.sq[s * 8 + 4 + e] !== 0xFFFFFFFF && (O.thru[O.St.sq[s * 8 + e]] || O.thru[O.St.sq[s * 8 + ((e + 1) & 3)]])) m |= 1 << e; // build 230: a joint with no glued end left holds no paper, so the two edges that meet there let go
     return m | shapeOf(O, s, 0);
   }
@@ -971,6 +985,7 @@ FBF.cpuStep = (function () {
       brkOf(O, k, bt);
       const w = St.wire[k]; // build 212: a wire of the gear is glued along the frame's sticks, so its ends hold. A push of 60 N along it still folds it
       for (let end = 0; end < 2; end++) if (bt[end] >= 0 && !w) m |= 1 << end;
+      if (!w && (m & 3) !== 3) { const b = bitten(O, k); if (b) m |= biteOf(O, k, m, m & 1 ? NaN : -bt[0], m & 2 ? NaN : -bt[1], b[0], b[1]); } // build 237: a beak on it
       if (!(m & 3) && bt[5] >= 0 && !w) m |= bt[6] === 0 ? 1 | 8 : 2 | 16; // the pull, while both ends are still glued: bit 3 (or 4) marks an end that let go in pull, for the counts
       if (bt[2] >= 0 || bt[7] >= 0) m |= 4; // a snap: its contact bends it past the wood's strength, or (build 186) its push along its length passes 60 N
       if (m !== O.brk[k]) { nb++; torn(O, k, m); O.brk[k] = m; }
@@ -1245,5 +1260,5 @@ FBF.cpuStep = (function () {
       for (let t = 0; t < 12; t++) { fit({ n: n, m: W }, P, X, F); const w = new Float64Array(n); let c = 0; for (let i = 0; i < n; i++) if (on[i]) { let d = 0; for (let a = 0; a < 3; a++) { const u = F[3 + a] + F[6 + a * 3] * (P[i * 3] - F[0]) + F[7 + a * 3] * (P[i * 3 + 1] - F[1]) + F[8 + a * 3] * (P[i * 3 + 2] - F[2]) - X[i * 3 + a]; d += u * u; } if (d < near * near) { w[i] = 1; c++; } } kept = Math.max(kept, c); if (c < 4) break; W = w; } }
     return { joints: all, kept: kept, part: list.length ? list[0].length : 0 };
   }
-  return { shapeKept: shapeKept, putWebs: putWebs, webbed: webbed, glueJ: glueJ, holdOf: holdOf, over: over, offTest: offTest, offs: offs, piecesOf: piecesOf, rigidPieces: rigidPieces, pieceSums: pieceSums, pieceLineAt: pieceLineAt, coarseAt: coarseAt, segSeg: segSeg, make: make, reset: reset, home: home, step: step, energy: energy, bestTurn: bestTurn, fit: fit, flapJoin: flapJoin, setFlap: setFlap, qToM: qToM, world: world, brkOf: brkOf, peelOf: peelOf, breaks: breaks, lineAt: lineAt, pieces: pieces, searchStep: searchStep, settle: settle, rigidMove: rigidMove, pieceCountsOf: pieceCounts, PP: PP, paperKind: paperKind, shapeOf: shapeOf, acrossOf: acrossOf, squareOf: squareOf, paperLeft: paperLeft, paperHinge: paperHinge, paper: paper, paperCorners: paperCorners, leavePart: leavePart, buildPart: buildPart, takePart: takePart, parts: { G: G, gradient: gradient, touch: touch, restart: restart } };
+  return { shapeKept: shapeKept, putWebs: putWebs, webbed: webbed, glueJ: glueJ, holdOf: holdOf, biteOf: biteOf, biteEdges: biteEdges, over: over, offTest: offTest, offs: offs, piecesOf: piecesOf, rigidPieces: rigidPieces, pieceSums: pieceSums, pieceLineAt: pieceLineAt, coarseAt: coarseAt, segSeg: segSeg, make: make, reset: reset, home: home, step: step, energy: energy, bestTurn: bestTurn, fit: fit, flapJoin: flapJoin, setFlap: setFlap, qToM: qToM, world: world, brkOf: brkOf, peelOf: peelOf, breaks: breaks, lineAt: lineAt, pieces: pieces, searchStep: searchStep, settle: settle, rigidMove: rigidMove, pieceCountsOf: pieceCounts, PP: PP, paperKind: paperKind, shapeOf: shapeOf, acrossOf: acrossOf, squareOf: squareOf, paperLeft: paperLeft, paperHinge: paperHinge, paper: paper, paperCorners: paperCorners, leavePart: leavePart, buildPart: buildPart, takePart: takePart, parts: { G: G, gradient: gradient, touch: touch, restart: restart } };
 })();

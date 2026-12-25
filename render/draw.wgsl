@@ -241,6 +241,93 @@ struct COut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> }
 }
 @fragment fn fsC(i: COut) -> @location(0) vec4<f32> { return i.c; }
 
+// ---- The birds (build 237). Outside our drawing a bird is a cartoon on cut paper that lies over the page; each part of it that touches something of ours turns into brush strokes in the drawing (Tony, 2026-12-25: "cartoon paper cutouts ... to the standard line art of our drawing", "just the individual feather, etc.")
+// The cutout: its mesh (render/bird.js) goes into a small picture of its own (vsB, fsB), and then that picture lies over the page with its ink edge, its rim of paper and its shadow (vsQ, fsQ)
+struct BOut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>, @location(1) n: vec3<f32>, @location(2) w: vec3<f32> }
+fn birdAt(g: vec4<f32>) -> vec3<f32> { // where a bird that holds on counts its places from: g.xy: two joints of the plane plus 1 (0: none), g.z: the share of the way from the first to the second, so its beak stays on the part that this frame draws
+  if (g.x < 0.5) { return vec3<f32>(0.0); } let a = u32(g.x + 0.5) - 1u; let b = u32(g.y + 0.5) - 1u;
+  return mix(mix(old[3u * a].xyz, pos[2u * a].xyz, cam.a.x), mix(old[3u * b].xyz, pos[2u * b].xyz, cam.a.x), g.z);
+}
+@vertex fn vsB(@location(0) q: vec3<f32>, @location(1) out: vec4<f32>, @location(2) n: vec4<f32>, @location(3) c: vec4<f32>, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>) -> BOut { // each bird two times: its colors, and its ink, the same mesh g.w px wider and a little deeper,
+  // so a line shows round each part. mid: the bird's place; crop: the middle of its picture from there and its half size, in shares of the screen's half (none: straight onto the screen, for what a bird carries: it is of our drawing)
+  let base0 = birdAt(g); var x = q + base0; let e = cam.eye.xyz;
+  if (g.w > 0.0) { let d = distance(x, e); let px = d / cam.eye.w; let l = length(out.xyz); x += (g.w * px / max(l, 1e-6)) * out.xyz * step(0.5, l); x += (select(2.0, 10.0, dot(out.xyz, n.xyz) > 0.5) * g.w * px / d) * (x - e); }
+  let m = cam.vp * vec4<f32>(mid.xyz + base0, 1.0); var o: BOut; o.p = cam.vp * vec4<f32>(x, 1.0); if (crop.z > 0.0) { o.p = vec4<f32>((o.p.xy - (m.xy / m.w + crop.xy) * o.p.w) / crop.zw, o.p.zw); } o.c = vec4<f32>(c.rgb, g.w); o.n = n.xyz; o.w = e - x; return o;
+}
+@fragment fn fsB(i: BOut) -> @location(0) vec4<f32> { // flat color with one step of shade, as a cartoon has it
+  if (i.c.a > 0.0) { return vec4<f32>(0.10, 0.095, 0.09, 1.0); }
+  var n = normalize(i.n); n = select(-n, n, dot(n, i.w) >= 0.0); let l = dot(n, normalize(vec3<f32>(-0.35, -0.5, 0.8)));
+  return vec4<f32>(i.c.rgb * mix(0.74, 1.04, smoothstep(0.02, 0.06, l)), 1.0);
+}
+@group(0) @binding(24) var birdPic: texture_2d<f32>;
+@group(0) @binding(25) var birdSam: sampler;
+@group(0) @binding(26) var birdNoise: texture_2d<f32>; // smooth noise of 256 by 256 for the paper's grain and the brush's hairs: the brush lab's own (brushlab/brush.js's noise)
+struct QOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) t: vec4<f32>, @location(2) @interpolate(flat) w: vec4<f32>, @location(3) @interpolate(flat) z: vec4<f32> }
+@vertex fn vsQ(@builtin(vertex_index) vi: u32, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>, @location(7) tile: vec4<f32>, @location(8) w: vec4<f32>, @location(9) z: vec4<f32>) -> QOut { // tile: the picture's place in birdPic (its corner and its size, 0 to 1). w: the widths of the ink edge, of the paper's rim and of the shadow's soft edge, and how far the shadow falls (px). z: the picture's size on the screen (px), the bird's span (px), its seed
+  let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)); let m = cam.vp * vec4<f32>(mid.xyz + birdAt(g), 1.0); var o: QOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (m.w <= 0.0) { return o; }
+  o.p = vec4<f32>(m.xy / m.w + crop.xy + crop.zw * (2.0 * c - 1.0), 0.0, 1.0); o.q = vec2<f32>(c.x, 1.0 - c.y) * z.xy; o.t = tile; o.w = w; o.z = z; return o;
+}
+fn birdN(u: f32, v: f32) -> f32 { return textureSampleLevel(birdNoise, birdSam2, vec2<f32>(u, v) * 0.00390625, 0.0).r; }
+@group(0) @binding(27) var birdSam2: sampler; // it repeats; birdSam does not
+const FAR = 24.0; // how far the pictures of the distance reach (their own px, 2 of the bird's picture each)
+struct DOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(flat) t: vec4<f32> }
+@vertex fn vsD(@builtin(vertex_index) vi: u32, @location(0) t: vec4<f32>) -> DOut { var o: DOut; o.p = vec4<f32>(4.0 * f32(vi & 1u) - 1.0, 4.0 * f32(vi >> 1u) - 1.0, 0.0, 1.0); o.t = t; return o; } // over one bird's tile. t: the tile's corner and size (px of birdPic)
+@fragment fn fsD(i: DOut) -> @location(0) vec4<f32> { // first along the rows: how far the nearest covered place lies, 1 at FAR or more
+  let S = vec2<f32>(textureDimensions(birdPic)); var d = FAR; for (var k = -24; k <= 24; k++) { let q = 2.0 * (i.p.xy + vec2<f32>(f32(k), 0.0)); if (q.x < i.t.x || q.x > i.t.x + i.t.z) { continue; } let a = textureSampleLevel(birdPic, birdSam, q / S, 0.0).a; if (a > 0.02) { d = min(d, max(0.0, abs(f32(k)) + 0.5 - a)); } }
+  return vec4<f32>(d / FAR, 0.0, 0.0, 1.0);
+}
+@fragment fn fsE(i: DOut) -> @location(0) vec4<f32> { // then down the columns: the straight distance
+  let c = vec2<i32>(i.p.xy); let lo = i32(0.5 * i.t.y); let hi = i32(0.5 * (i.t.y + i.t.w)); var d = FAR * FAR; for (var k = -24; k <= 24; k++) { if (c.y + k < lo || c.y + k > hi) { continue; } let x = textureLoad(birdPic, c + vec2<i32>(0, k), 0).r * FAR; if (x < FAR - 0.1) { d = min(d, x * x + f32(k * k)); } }
+  return vec4<f32>(min(1.0, sqrt(d) / FAR), 0.0, 0.0, 1.0);
+}
+@group(0) @binding(28) var birdFar: texture_2d<f32>;
+fn birdTop(i: QOut) -> f32 { return FAR * i.z.x / (0.5 * i.t.z * f32(textureDimensions(birdPic).x)); } // the farthest that the picture of the distance knows (px on the screen)
+fn birdOff(i: QOut, q: vec2<f32>) -> f32 { // how far a point lies from the bird on the screen (px)
+  let h = 0.5 / vec2<f32>(textureDimensions(birdFar)); let v = textureSampleLevel(birdFar, birdSam, clamp(i.t.xy + i.t.zw * q / i.z.xy, i.t.xy + h, i.t.xy + i.t.zw - h), 0.0).r; return select(v * birdTop(i), 1e5, v > 0.99);
+}
+@fragment fn fsQ(i: QOut) -> @location(0) vec4<f32> {
+  let q = i.q; let own = q * 400.0 / i.z.z + i.z.w * 37.0; // the bird's own paper: 400 parts to its span, so the cut and the grain keep to the bird at any distance
+  let col = textureSampleLevel(birdPic, birdSam, i.t.xy + i.t.zw * q / i.z.xy, 0.0); let d = birdOff(i, q);
+  let top = 0.94 * birdTop(i); let r = min(0.8 * top, i.w.y * (0.80 + 0.40 * birdN(own.x * 0.045, own.y * 0.045))); // the scissors' cut is not quite even
+  let ink = max(col.a, clamp(i.w.x - d + 0.5, 0.0, 1.0)); let a = max(ink, clamp(r - d + 0.5, 0.0, 1.0));
+  let sh = 0.58 * (1.0 - smoothstep(0.0, min(top, r + i.w.z), birdOff(i, q - i.w.w * vec2<f32>(0.5, 0.87)))) + 0.22 * (1.0 - smoothstep(r - 1.0, max(r, min(top, r + 0.55 * i.w.z)), d)); // its shadow falls down and to the right, and a little lies all round where the paper is close over the page
+  let g = 0.6 * birdN(own.x * 2.1, own.y * 2.1) + 0.4 * birdN(own.x * 5.3 + 11.0, own.y * 5.3);
+  var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = mix(c, vec3<f32>(0.085, 0.08, 0.075), ink); c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
+  return vec4<f32>(c * a, a + (1.0 - a) * min(sh, 0.62));
+}
+// The strokes: ribbons that face the eye, the brush lab's own stroke (brushlab/brush.wgsl's vsK and fsK) in plain ink. An instance is one piece of a stroke
+struct KIn {
+  @location(0) a: vec4<f32>, // its start, and its width there (m)
+  @location(1) b: vec4<f32>, // its end, and its width there
+  @location(2) p: vec4<f32>, // the point before its start on the same stroke, and 1 where there is one
+  @location(3) n: vec4<f32>, // the point after its end, and 1 where there is one
+  @location(4) u: vec4<f32>, // how far along the whole stroke it starts and ends (m), the stroke's length (m), its seed
+  @location(5) c: vec4<f32>, // the screen's scale (its width over 1080 px) and its size (px), how dry the brush is
+  @location(6) g: vec4<f32>, // birdAt's
+}
+struct KOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec4<f32>, @location(1) @interpolate(flat) l: vec4<f32>, @location(2) @interpolate(flat) m: vec4<f32>, @location(3) @interpolate(flat) k: vec4<f32> }
+@vertex fn vsV(@builtin(vertex_index) vi: u32, i: KIn) -> KOut {
+  var o: KOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let base0 = birdAt(i.g); let pa3 = i.a.xyz + base0; let pb3 = i.b.xyz + base0; let S = i.c.x; let half = vec2<f32>(0.5, -0.5) * i.c.yz; let ea = cam.eye.xyz - pa3; let eb = cam.eye.xyz - pb3; let da = length(ea); let db = length(eb);
+  let A = cam.vp * vec4<f32>(pa3, 1.0); let B = cam.vp * vec4<f32>(pb3, 1.0); let near = 0.03; if (A.w < near || B.w < near) { return o; }
+  let pa = half * A.xy / A.w; let pb = half * B.xy / B.w; let d = pb - pa; let L = max(length(d), 1e-3); let x = d / L; let y = vec2<f32>(-x.y, x.x); let ha = 0.5 * max(i.a.w * cam.eye.w / da, 1.6 * S); let hb = 0.5 * max(i.b.w * cam.eye.w / db, 1.6 * S);
+  var ma = vec2<f32>(0.0); var mb = vec2<f32>(0.0);
+  if (i.p.w > 0.5) { let C = cam.vp * vec4<f32>(i.p.xyz + base0, 1.0); if (C.w > near) { let e = pa - half * C.xy / C.w; let l = length(e); if (l > 0.3) { let h = e / l + x; if (length(h) > 0.4) { ma = normalize(vec2<f32>(dot(h, x), dot(h, y))); } } } }
+  if (i.n.w > 0.5) { let C = cam.vp * vec4<f32>(i.n.xyz + base0, 1.0); if (C.w > near) { let e = half * C.xy / C.w - pb; let l = length(e); if (l > 0.3) { let h = e / l + x; if (length(h) > 0.4) { mb = normalize(vec2<f32>(dot(h, x), dot(h, y))); } } } }
+  let room = 1.5 * max(ha, hb) + 2.0 * S; let along = mix(-room, L + room, f32(vi & 1u)); let side = f32(vi >> 1u) * 2.0 - 1.0; let q = pa + x * along + y * side * room; let f = clamp(along / L, 0.0, 1.0); let w = mix(A.w, B.w, f);
+  o.p = vec4<f32>(q / half * w, mix(A.z, B.z, f), w); o.q = vec4<f32>(along, side * room, mix(i.u.x, i.u.y, along / L), 0.0); o.l = vec4<f32>(L, ha, hb, S); o.m = vec4<f32>(ma, mb); o.k = vec4<f32>(i.u.z, i.u.w, i.c.w, 0.0); return o;
+}
+fn birdGrain(p: vec2<f32>, S: f32) -> f32 { let q = p / S; let a = 0.6 * birdN(q.x * 0.36, q.y * 0.36) + 0.4 * birdN(q.x * 0.11 + 31.0, q.y * 0.7); return clamp((a - 0.5) * 1.9 + 0.5, 0.0, 1.0); }
+@fragment fn fsV(i: KOut) -> @location(0) vec4<f32> {
+  let S = i.l.w; let x = i.q.x; let L = i.l.x; let len = max(i.k.x, 1e-4); let u = i.q.z / len; let seed = i.k.y; // u: 0 to 1 along the stroke
+  if (dot(i.m.xy, i.m.xy) > 0.5 && dot(i.m.xy, i.q.xy) < 0.0) { discard; } if (dot(i.m.zw, i.m.zw) > 0.5 && dot(i.m.zw, i.q.xy - vec2<f32>(L, 0.0)) >= 0.0) { discard; }
+  let g = birdGrain(i.p.xy, S); let row = seed * 7.3; var h = mix(i.l.y, i.l.z, clamp(x / L, 0.0, 1.0)); let y = i.q.y + (birdN(u * 9.0, row) - 0.5) * select(0.0, 0.22, i.k.z > 0.1) * h; let un = clamp(u, 0.0, 1.0);
+  if (i.k.z > 0.1) { h *= (smoothstep(0.0, 0.30, un) * 0.62 + 0.38) * (1.0 - smoothstep(0.60, 1.0, un) * 0.72) * (1.0 + 0.34 * (birdN(u * 11.0 + 91.0, row + 3.0) - 0.5)); } h = max(h, 0.35 * S);
+  let ex = max(max(-x, x - L), 0.0); let B = length(vec2<f32>(ex, y)) / h; let soft = 1.0 / max(h, 0.5); var a = (1.0 - smoothstep(1.0 - soft * 0.9, 1.0 + soft * 0.6, B)) * min(1.0, h * 1.3); if (a <= 0.003) { discard; }
+  let v = clamp(y / h, -1.0, 1.0) * 0.5 + 0.5; let br = 0.62 * birdN(u * 14.0 + seed * 17.3, v * 10.0 + seed * 3.1) + 0.38 * birdN(u * 52.0 + seed * 5.0, v * 23.0 + 31.0); let dr = i.k.z * (0.15 + 0.75 * smoothstep(0.35, 1.0, un)) * clamp(h / (2.2 * S), 0.25, 1.0);
+  a *= smoothstep(dr - 0.16, dr + 0.16, br + 0.12); a = clamp(a * (0.92 + 0.15 * smoothstep(0.55, 0.95, B) + 0.1 * (br - 0.5)) * 1.04, 0.0, 1.0); a = 0.3 * (clamp(2.0 * a, 0.0, 1.0) * g + clamp(2.0 * a - 1.0, 0.0, 1.0) * (1.0 - g)) + 0.7 * a; // the paper's grain takes the ink on its peaks first
+  return vec4<f32>(vec3<f32>(0.085, 0.075, 0.07) * a, a);
+}
+
 struct HOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: u32 }
 @vertex fn vsH(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) x: vec4<f32>, @location(3) y: vec4<f32>) -> HOut { // build 216 (Tony, 2026-12-24, 01:15: "All kinds of wheels are drawn out of order and pop through."; builds 165 to 215 laid them
   // over the picture as elements of the page): the wheels of the legs and the hamster's wheels as short cylinders in the world, so the paper and the sticks hide them. An instance a wheel (proc/main.js's wheelsDraw). a: its joint, or -1; its kind (0 a leg's wheel, 1 a hamster's, 2 the pale one of a leg that is

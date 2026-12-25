@@ -107,8 +107,8 @@ FBF.main = (function () {
   }
   function spiderLook(s) { // build 212: a look at the marks right after step s, for a spider at rest that waits for a new stick's two joints to come near enough, or whose last part no read shows yet (proc/spider.js's looks): such a stick
     // starts no read of its own. A look changes nothing but her copy of the marks (proc/stands.js), and it takes no part in the reads' schedule, so a replay needs none. 1: a look after step s, 0: none
-    const wait = G.Sp && G.I.live ? F.spider.looks(G.Sp, s) : 0; if (!(wait > 0) || s < G.Sx.last + wait || s < G.lookAt + wait) return 0;
-    for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { G.lookAt = s; G.readAt = s; G.readLook = true; return 1; }
+    const wait = G.Sp && G.I.live ? F.spider.looks(G.Sp, s) : 0, bird = G.I.live && F.birds.S.look >= 0 && s > F.birds.S.look; if (!bird && (!(wait > 0) || s < G.Sx.last + wait || s < G.lookAt + wait)) return 0; // (bird, build 237: after a bird's yank: did the part come off)
+    for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { if (bird) F.birds.S.look = -1; G.lookAt = s; G.readAt = s; G.readLook = true; return 1; }
     return 0;
   }
   function readDone(rs) { // a read of the structure is back: the marks and the pieces after step rs.step. An older read than the plane as it stands holds changes nothing
@@ -182,7 +182,7 @@ FBF.main = (function () {
       if (G.C.k === G.snapAt) G.snapAt = -1;
     }
     const ts = draw && G.gpu.ts;
-    if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; craneView(); const vp = F.nav.frame(fn, G.ring); ghostLines(); craneLines(); wheelsDraw(); { const dt = Math.min(0.1, Math.max(0, G.Q.dt)); SK.t += dt; F.render.shade(G.R, G.R.valley && fn[F.FN.follow] > 0.5 && !!G.Sx, F.nav.at, reachNow(), SK.t, F.nav.nose(G.ring), dt); } F.render.draw(G.R, enc, vp, fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
+    if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; craneView(); const vp = F.nav.frame(fn, G.ring); ghostLines(); craneLines(); wheelsDraw(); F.birdview.draw(G.R, F.nav.eye); { const dt = Math.min(0.1, Math.max(0, G.Q.dt)); SK.t += dt; F.render.shade(G.R, G.R.valley && fn[F.FN.follow] > 0.5 && !!G.Sx, F.nav.at, reachNow(), SK.t, F.nav.nose(G.ring), dt); } F.render.draw(G.R, enc, vp, fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
     const win = draw && pipShow(fn[F.FN.follow] > 0.5) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
     if (win) { const at = F.nav.at, rc = G.pipRect, rel = F.pip.S.who === 1 && spiderAt(SA) ? SA : null; if (rel) for (let i = 0; i < 3; i++) rel[i] -= at[i]; F.render.window(G.R, enc, F.pip.frame(at, fn[F.FN.dt], F.render.floorAt(G.R, fn, at[0] + (rel ? rel[0] : 0), at[1] + (rel ? rel[1] : 0)), rc.w / rc.h, rel), F.pip.eye, fn, rc, ts ? G.wpTs : undefined); }
     const shows = draw && F.render.shows(G.R, enc, G.C.k, ts ? G.vsTs : undefined, F.leave.turn(G.V, G.Sx)); if (shows) enc.copyBufferToBuffer(G.R.vout, 0, st.buf, L.shows, 32); // build 150: what shows in this frame, with the frame's own view, into the frame's answer. Build 153: the frame also looks at one piece, in turn
@@ -234,6 +234,7 @@ FBF.main = (function () {
     G.kSince += submit(true, T.kmax, draw);
     F.hear.tick(G, fn[FN.now]); // build 226: what this moment sounds like
     pickWatch(); // build 203: the magnet, and the engines' count for the pool
+    birdsWatch(); // build 237: the birds
     F.lvjob.work(G.jobs, G.Q); // build 144: the lattice's job, a share of the refresh, while the GPU runs the steps
     trimWork();
     if (!draw) return;
@@ -241,7 +242,7 @@ FBF.main = (function () {
     if (G.Q.N > 1) { F.perf.mid(G.P, G.P.gs, G.P.sn, fn, FN.gpuStep); F.pacer.relax(G.Q, fn); } // at a raised N: the GPU's usual ms a step, for the way back
     F.perf.show(G.P, G, fn);
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(t); } } // the throws' line, and in a cruise the spider's (build 156)
-    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); rankShow();
+    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); rankShow(); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null);
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.awayShown) { G.awayShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
     if (G.snapEvery && G.snapNewest && fn[FN.now] - G.saveTime > F.SNAP.save * 1000) save(fn[FN.now]); // rare: a save every 10 s
   }
@@ -387,6 +388,19 @@ FBF.main = (function () {
     put(el.rankN, String(r)); put(el.rankE, flying() && pk.eng !== r ? pk.eng + ' built' : r === 1 ? 'engine' : 'engines'); el.demote.disabled = r <= 1; el.promote.disabled = !can; el.promote.classList.toggle('ready', go);
     el.promote.title = r < most ? 'Promote: ' + (r + 1) + ' engines' : 'Promote'; el.demote.title = r > 1 ? 'Demote: ' + (r - 1) + (r === 2 ? ' engine' : ' engines') : 'Demote'; for (const b of [el.promote, el.demote]) b.setAttribute('aria-label', b.title);
   }
+  const BW = { dt: 0, k: 0, flying: false, rest: false, V: [0, 0, 0], M: 1, mid: [0, 0, 0], ahead: [0, 1, 0], right: [1, 0, 0], St: null, Sx: null, seed: 0, o: -1, t: 0 }; // build 237: the flight as the birds see it (proc/birds.js's tick), as the newest frame shows the plane
+  BW.at = function (out, x, y, z) { const T = G.T, f = G.ring.f, o = BW.o; F.touch.turn(T, f, o + 20, x, y, z); for (let c = 0; c < 3; c++) out[c] = f[o + 1 + c] + T.age * f[o + 4 + c] + T.w[c]; return out; };
+  BW.ground = (x, y) => F.world.heightAt(G.Wn, x, y); BW.push = (kind, x, y, z) => F.inputs.push(G.I, kind, x, y, z, performance.now());
+  BW.path = function (d) { const V = G.Wn.Wd.valley, A = F.valley.axis(V, Math.max(0, F.valley.station(V, BW.mid[0], BW.mid[1]) + d / V.S)); return [A.x - A.cc * Math.cos(A.th), A.y + A.cc * Math.sin(A.th), A.z, A.th]; }; // the river's middle d m down the valley from the plane
+  function birdsWatch() { // build 237 (spec 12): the birds of a flight in the valley, once a refresh, in the frame's game time. No bird comes in the accept test or in a replay
+    const T = G.T, on = pickOn() && G.I.live && !G.testing && !!T; if (on) F.touch.seen(T, G.ring, G.fn); if (!on || T.o < 0) { if (BW.flying) { BW.flying = false; BW.dt = 1; F.birds.tick(BW); if (G.Sp) G.Sp.held = -1; } G.el.send.disabled = true; return; }
+    G.el.send.disabled = G.C.paused;
+    const f = G.ring.f, o = BW.o = T.o; if (f[o + 20] === 0 && f[o + 21] === 0 && f[o + 22] === 0 && f[o + 23] === 0) return; BW.flying = true; const s = G.fn[F.FN.seen], now = (s >= 0 && F.ring.has(G.ring, s) ? s : G.ring.newest) / F.TIME.rate + T.age; BW.dt = now < BW.t - 1 ? 0 : Math.max(0, Math.min(1, now - BW.t)); BW.t = now < BW.t - 1 ? now : Math.max(BW.t, now); // the clock of what the page shows: the plane's own steps, so a pause, the slow motion and a slow device hold the birds as they hold the plane
+    BW.k = G.C.k; BW.rest = F.keeper.resting(G.K, G.Wn); BW.M = f[o]; BW.St = G.St; BW.Sx = G.Sx; BW.seed = G.birdSeed;
+    for (let c = 0; c < 3; c++) { BW.V[c] = f[o + 4 + c]; BW.mid[c] = f[o + 1 + c] + T.age * f[o + 4 + c]; } F.touch.turn(T, f, o + 20, 0, 1, 0); const l = Math.hypot(T.w[0], T.w[1]) || 1; BW.ahead[0] = T.w[0] / l; BW.ahead[1] = T.w[1] / l; BW.ahead[2] = 0; BW.right[0] = BW.ahead[1]; BW.right[1] = -BW.ahead[0];
+    if (G.K[126] > 0 && F.birds.S.held < 0 && !(BW.free > G.C.k && BW.free <= G.C.k + 60)) { BW.free = G.C.k + 60; BW.push(20, 0, 0, 0); } // a flight that came back from a snapshot while a beak held on: that bird is gone
+    F.birds.tick(BW); if (G.Sp) G.Sp.held = F.birds.S.grip; }
+  function crowTap(x, y) { if (G.testing || !BW.flying || G.C.paused || !F.birdview.tap(x, y)) return false; const pk = G.Wn.pk; return F.birdview.trade({ sticks: pk.sticks, paper: pk.paper, bands: Math.max(0, pk.bands - F.birds.STEP.bands) }, BW, function (on) { G.C.paused = on; }); } // a tap on the crow, or on the goods over it, opens its trade, and the flight waits (it keeps one band at the least)
   function pickTap(x, y) { let best = -1, bd = PKR.tap * PKR.tap; for (let i = 0; i < PKR.n; i++) { const dx = PKR.x[i] - x, dy = PKR.y[i] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = PKR.c[i]; } } return best; } // build 203: the marker nearest a tap, within 44 px (its cell, or -1)
 
   const HUES = [[0, 196, 44, 28], [0.5, 238, 134, 28], [0.62, 228, 188, 44], [1, 84, 150, 62], [2, 44, 130, 158]]; // build 216 (Tony, 2026-12-24, 00:45: "some gentle color fade green to yellow orange to red. Anything in orange (under half) will be hamster queued"): a charge and its color; past full it goes to blue, up to 200%
@@ -476,7 +490,7 @@ FBF.main = (function () {
     F.stands.design(G.Sx); G.Sx.want = 0; G.Sx.pwant = 0; G.Sx.step = -1; G.Sx.last = -Infinity; G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; // the plane whole
     F.lvjob.reset(G.La); // and the design's lattice (build 145: the engine's load wrote it)
     if (G.Wn.pk) F.pickups.reset(G.Wn.pk); pickForget(); G.rankWant = 0; // build 203: and no pickup taken, and no pool yet. Build 219: and the first rank
-    F.leave.reset(G.V); F.render.forget(G.R); // and no leave sent (build 150), and the view's history starts again (build 153)
+    F.birds.reset(); F.leave.reset(G.V); F.render.forget(G.R); // and no leave sent (build 150), and the view's history starts again (build 153)
     if (G.Sp) { F.spider.reset(G.Sp, 0); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (G.grow) G.K[1] = 3; // build 156: the spider at her seat; and the start plane's first flight is the cruise (the three throws at the tree stay the accept test's)
     F.trim.reset(G.Tr, null); // build 161: no trim's solve runs, and the strips' trim is flat until a cruise starts
   }
@@ -505,7 +519,7 @@ FBF.main = (function () {
     { const pt = F.snapshot.patch(buf), V = F.world.VAL; if (pt.scale !== V.scale) { V.scale = pt.scale; V.want = pt.scale; G.Wn.Wd.valley = null; valleyStarts(); } patchApply(pt.ix, pt.iy, pt.mode); G.patchSent = null; } // build 199: the ground mesh and the world's scale at that step
     F.clock.reset(G.C, k); F.hear.reset(k); if (G.Sm) F.slowmo.reset(G.Sm); F.inputs.seek(G.I, k + 1); F.nav.reset(); G.C.paused = true;
     G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; F.stands.load(G.Sx, F.snapshot.part(buf, 'stands'), F.lvjob.newest(G.La)); // build 144: the reads' schedule, and the plane as the newest read held it
-    F.leave.reset(G.V); F.render.forget(G.R); // build 150: the sender starts again. Build 153: and the view's history, at any step that the flight goes to (build 150 left that to the draw's kernel, which saw only a way back to an older step)
+    F.birds.reset(); F.leave.reset(G.V); F.render.forget(G.R); // build 150: the sender starts again. Build 153: and the view's history, at any step that the flight goes to (build 150 left that to the draw's kernel, which saw only a way back to an older step)
     if (G.Sp) { F.spider.reset(G.Sp, k); F.float.reset(G.Fl); F.crane.reset(G.Cr); } // build 156: and the spider, at her seat with a full load (her state is not in the snapshot; the log holds the parts that she sent)
     F.trim.reset(G.Tr, G.K.subarray(20, 24), NaN, NaN, G.K[36], G.K[37], G.K[40], G.K[F.keeper.TL]); F.trim.ask(G.Tr); // build 161: the trim that acts is the keeper's own from the snapshot, and a new solve looks at the plane as it stands
     return k;
@@ -632,6 +646,7 @@ FBF.main = (function () {
     F.perf.attach(G.P, $);
     window.addEventListener('resize', resize);
     G.canvas.addEventListener('pointerdown', function (e) { // a touch: it resumes a paused flight; in a glide it takes the flap it lands near (proc/touch.js); or it goes to the logic: a throw, or home.
+      if (F.birds.S.deal) { F.birdview.shut(false); return; } // build 237: a tap beside the crow's trade closes it, and the crow stays
       if (G.testing) return; // the accept test owns the input while it runs (build 133): a finger on the screen then changed a test's flight
       if (G.C.paused) { G.C.paused = false; G.said = ''; return; }
       if (G.I.live && flying()) F.touch.tapDown(G.T, e.pointerId, e.offsetX, e.offsetY, e.timeStamp); // it may be a tap (build 141: two taps on the plane cut it). The event's own time: a busy frame does not stretch a tap
@@ -643,6 +658,7 @@ FBF.main = (function () {
       F.touch.up(G.T, e.pointerId);
       const W = G.canvas.clientWidth, H = G.canvas.clientHeight, t = e.type === 'pointerup' ? e.timeStamp : Infinity, mine = e.pointerId === G.T.tap[0];
       if (F.touch.tapUp(G.T, e.pointerId, t, W, H) && !G.testing && G.I.live && flying()) { const x0 = F.touch.cutPlace(G.T, G.T.tap[2], G.T.tap[3], W, H, F.nav.vp, G.ring, G.fn); if (x0 === x0) F.inputs.push(G.I, 5, x0, 0, 0, performance.now()); }
+      else if (mine && t !== Infinity && G.T.tap[4] === t && G.I.live && flying() && crowTap(G.T.tap[5], G.T.tap[6])) G.T.tap[4] = -1; // build 237
       else if (mine && t !== Infinity && G.T.tap[4] === t && !G.testing && G.I.live && flying()) { const c = pickTap(G.T.tap[5], G.T.tap[6]); if (c >= 0) { G.T.tap[4] = -1; pickSend(c); } } // build 203: a tap on a band pickup's marker takes it (and it is no first tap of a cut)
     };
     G.canvas.addEventListener('pointerup', lift); G.canvas.addEventListener('pointercancel', lift);
@@ -653,6 +669,8 @@ FBF.main = (function () {
     });
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
     document.addEventListener('fullscreenchange', function () { const on = !!document.fullscreenElement, b = $('full'); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.querySelector('path').setAttribute('d', on ? 'M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20' : 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15'); }); // build 232: a picture on the options' top bar, its corners outward to fill the screen and inward to leave
+    F.birdview.attach($('ui'), G.el.pip); G.birdSeed = Math.floor(Math.random() * 1e6); // build 237: the birds' marks and the crow's trade. The seed: which birds this page's flights meet
+    G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
     $('accept').onclick = function () { F.accept.run({}); };
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
@@ -684,5 +702,5 @@ FBF.main = (function () {
   }
   function grab() { return new Promise(function (res) { G.grabWant = { res: res }; }); } // the next drawn frame, read back (tests only)
   if (G.test) window.__fbf = { G: G, grab: grab }; // the test hook, as build 94's #test
-  return { G: G, boot: boot, GAME: GAME, internals: { G: G, GAME: GAME, sky: SK, WHOLE: F.grow.WHOLE, plant: plant, flying: flying, setGrow: setGrow, regrow: regrow, submit: submit, idle: idle, fresh: fresh, summary0: summary0, restoreFrom: restoreFrom, snapNow: snapNow, readState: readState, recover: recover, status: status, save: save } };
+  return { G: G, boot: boot, GAME: GAME, internals: { G: G, GAME: GAME, sky: SK, birds: birdsWatch, world: BW, crowTap: crowTap, WHOLE: F.grow.WHOLE, plant: plant, flying: flying, setGrow: setGrow, regrow: regrow, submit: submit, idle: idle, fresh: fresh, summary0: summary0, restoreFrom: restoreFrom, snapNow: snapNow, readState: readState, recover: recover, status: status, save: save } };
 })();

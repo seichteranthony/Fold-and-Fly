@@ -25,6 +25,7 @@ FBF.engine = (function () {
     sum1: ['pos', 'vel', 'trn', 'part', 'mrk', 'pcs', 'sum', 'lnk'], sum2: ['part', 'sum', 'yb', 'adn'],
     airA: ['pos', 'vel', 'rst', 'part', 'pcs'], airB: ['part', 'adn', 'vel', 'pcs'], airM: ['agr', 'pcs', 'pos', 'vel', 'rst', 'adn'], airP: ['pos', 'vel', 'ast', 'adn', 'mrk', 'sqr', 'pcs', 'agr'], airW: ['adn', 'ast', 'pcs', 'pos', 'agr'], airN: ['adn', 'ast', 'agr', 'agv'], airG: ['amx', 'ast', 'adn', 'agv'], airV: ['adn', 'ast', 'agr'], airK: ['amx', 'ast', 'adn', 'agr'], airF: ['ast', 'adn', 'amx', 'agr'], airJ: ['pos', 'vel', 'mrk', 'ast', 'adn', 'yb', 'sqr', 'trn'], airR: ['mrk', 'ast', 'yb', 'trn'], airL: ['pos', 'pcs', 'adn', 'yb', 'rst', 'vel'], webT: ['pcs', 'inc', 'mrk', 'trn', 'adn', 'lne', 'lnk'], webJ: ['pos', 'pcs', 'adn', 'yb', 'rst'], // the air (build 131), in a step whose input says it acts; airM (build 145): each other body's own frame; airW, airN and airV (build 146): the flow between the bodies
     airQ: ['adn', 'ael'], airX: ['amx', 'adn'], airY: ['amw', 'adn', 'ael'], airH: ['amw', 'amp', 'ael', 'agw', 'hom'], // lost paper leaves the lattice (build 136): the panel that leaves the solved form in a step, its column and row, the solved form without it; and the design's solved form again at home
+    gripJ: ['lnk', 'mrk', 'sqr', 'yb'], // build 237: the birds' holds, after the air, in a step whose input has one
     webS: ['lnk', 'rst', 'mrk', 'pcs', 'pos', 'sqr'], // build 231: the spider's webs go on a chunk's damaged sticks, in a step whose input says so
     cutS: ['lnk', 'rst', 'mrk', 'pcs'], // the double tap's cut (build 141): in a step whose input says so
     pieL: ['pcs', 'pos', 'vel', 'old', 'trn', 'lnk', 'mrk'], // a part's leave (build 152): in a step whose input names a piece. predict reads the pieces from this build on: a gone joint is held
@@ -158,6 +159,7 @@ FBF.engine = (function () {
       E.list = []; go('airL', S.air, gj, null, 'air'); E.airLift = E.list[0]; // build 213: the float, after the air's chain, in a step whose input gives it a share of the weight
       E.list = []; go('webT', S.air, gj, null, 'air'); E.airTurn = E.list[0]; // build 218: the webs' turn of the loose joints, before the step's offs, in a step whose input has webs
       E.list = []; go('webJ', S.air, gj, null, 'air'); E.airWeb = E.list[0]; // build 214: the crane's string, after the float, in a step whose input has one
+      E.list = []; go('gripJ', S.air, gj, null, 'air'); E.airGrip = E.list[0]; // build 237: the birds' holds
       E.list = []; go('airH', S.air, gp, null, 'air'); E.airHome = E.list[0]; // the design's solved form again, in a step that takes the plane home
       E.list = []; go('airQ', S.airBack, 1, null, 'air'); go('airX', S.airBack, gp, null, 'air'); go('airY', S.airBack, gp, null, 'air'); E.airBack = E.list;
       E.list = all;
@@ -277,13 +279,14 @@ FBF.engine = (function () {
       if (build) for (let k = 0; k < E.grw.length; k++) put(E, ps, E.grw[k]);
       const webs = air && E.slotF[s % L.slots][91] > 0.5; if (webs) put(E, ps, E.webS); // build 231: while she works on a chunk each damaged stick of it gets a web, before the step's glue reads the marks
       if (home || leave || build) put(E, ps, E.masJ); // build 170: the masses of the parts that are there, before the air and the step read them
-      const lift = air && E.slotF[s % L.slots][47] !== 0, reel = (lift && E.slotF[s % L.slots][80] > 0) || (air && E.slotF[s % L.slots][91] > 0.5), web = air && E.slotF[s % L.slots][68] > 0; // the step's input: the float (build 213), the spider's webs (build 218), the crane's string (build 214)
+      const lift = air && E.slotF[s % L.slots][47] !== 0, reel = (lift && E.slotF[s % L.slots][80] > 0) || (air && E.slotF[s % L.slots][91] > 0.5), web = air && E.slotF[s % L.slots][68] > 0, grip = air && (E.slotF[s % L.slots][92] > 0 || E.slotF[s % L.slots][100] > 0); // (build 237: grip, a bird holds on) the step's input: the float (build 213), the spider's webs (build 218), the crane's string (build 214)
       if (air) for (let k = 0; k < E.airList.length; k++) put(E, ps, E.airList[k]);
       if (lift) put(E, ps, E.airLift);
       if (web) put(E, ps, E.airWeb);
+      if (grip) put(E, ps, E.airGrip);
       for (let k = 1; k < E.perStep; k++) { if (reel && k === E.offsAt) put(E, ps, E.airTurn); put(E, ps, E.list[k]); }
       for (let k = 0; k < E.pieList.length; k++) put(E, ps, E.pieList[k]); // the pieces, after the step's summary
-      E.dispatches += E.everyStep + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build ? 1 : 0);
+      E.dispatches += E.everyStep + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (grip ? 1 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build ? 1 : 0);
     }
     ps.end();
   }

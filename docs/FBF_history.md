@@ -2830,3 +2830,22 @@ Tony, 2026-12-25, 11:29, in his sound conversation: "We need a bunch of birdcall
 - **The plane's shadow has a light that stands still** (from Tony's brush conversation, 893ccb8): this is the first page with it. The first cut of this build went out some minutes before with the old light. Its picture was not seen here.
 
 **Checks here**: 261 of 261 unit tests, 264 s. No kernel changed, so no GPU check ran.
+
+### Build 237: the first birds (2026-12-25)
+
+Tony, 2026-12-25, 17:23: "Collect the data and requirements for birds and let's design how they fit into the game and build the crow and one bird that bites a stick or paper off us.
+Ask clarifying questions."
+
+His look for the birds (17:53), his answers (17:56) and his "Solid. Sure send a bird button." (18:29) are in spec 12.9, with the design as built.
+
+- **The bite** is a force and a peel, not a mark that a script sets: a hold loads the joints of the part, and the beak's pull peels the paper edge by edge with the paper's own peel energy. A stick lets go when the pull bends its glue past the break. On the start plane a square comes off in 3 slots and a stick in one, on the CPU step and on the GPU step.
+- **The plane feels it**: the tug is 4% of the plane's weight, and it turned the start plane 7 degrees in 0.7 s when the merlin hung on a wing's tip.
+- **The shake**: the part moves away from the bird's own steady way by 5 cm when the pilot does nothing, and by 12 cm after 0.5 s of a full stroke of a wing's strip. The merlin's neck gives 9 cm.
+- **The lock of the line** (spec 12.9): with build 94's rule the merlin missed by 1.7 m a plane that nobody steered, because the spider was building it.
+- **A fault that the lab found**: the spider mended the tail's square while the merlin still pulled at it. She leaves a part in a beak alone now.
+
+**The cost**: a tick of the birds takes 3 to 5 us on this computer, the cutout's mesh about 0.8 ms and the strokes 0.2 ms, and only while a bird is there. The GPU draws one picture of 512 px and two small passes for a bird in each view. The phone's time is not measured yet.
+
+**Joined**: this was build 235b while Tony flew it. The bent wing (build 235) and the night's sounds with the shadow's still light (build 236) went to the repo in the meantime, so the birds are build 237, on top of both.
+
+**Checks here**: 267 of 267 unit tests, 313 s. On the game's own step in a software GPU: a merlin's bite at the wing and at the tail, the crow's trade, and the growth's check, where the bite peels as on the CPU step.
