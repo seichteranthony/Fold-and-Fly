@@ -3,8 +3,8 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.TIME = {
   rate: 120,     // physics steps a second of game time (build 94)
   scale: 0.6,    // game time at 60% of real time (build 94). Only the lag below takes it now
-  top: 1.02,     // build 217 (Tony, 2026-12-24, 02:31, with a picture of his options: "These are optimal values btw. These should be defaults but not free parts."): the options' two pips of the game's speed at the start, as shares of real time: normal play
-  slow: 0.03,    // and the deepest slow motion
+  top: 1,        // build 226 (Tony, 2026-12-24, 17:45, his final numbers from the sound lab: "Slowest 13%, Normal 100%"). Builds 217 to 225: 1.02 and 0.03. Build 217 (Tony, 2026-12-24, 02:31, with a picture of his options: "These are optimal values btw. These should be defaults but not free parts."): the options' two pips of the game's speed at the start, as shares of real time: normal play
+  slow: 0.13,    // and the deepest slow motion
   kmax: 4,       // at most this many steps in one frame; past it, game time slows and no step is skipped
   inFlight: 4    // at most this many frames on the GPU; past it, the pacer skips a draw and game time waits
 };

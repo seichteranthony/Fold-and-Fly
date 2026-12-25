@@ -124,6 +124,10 @@ button:disabled { opacity: 0.55; }
 #opts .seg + .seg { margin-top: -4px; }
 #opts .seg button { flex: 1; padding: 6px 4px; min-height: 36px; }
 #opts .seg button[aria-pressed=true] { background: #1f2d27; color: #f7f4ec; }
+#opts .ends { display: flex; justify-content: space-between; font-size: 11px; color: #6b6a63; margin: -6px 0 6px; } /* build 226: the two characters that a sound's slider runs between */
+#opts details { border-top: 1px solid rgba(29, 27, 24, 0.14); padding: 6px 0; }
+#opts summary { font-weight: 600; padding: 4px 0; cursor: pointer; }
+#opts #optSound { margin-bottom: 10px; }
 #opts .end { display: flex; justify-content: flex-end; }
 #report { pointer-events: auto; background: #fff; color: #1f2d27; max-height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 8px; border-radius: 6px; margin: 6px 0 0; }
 </style>
@@ -146,6 +150,10 @@ button:disabled { opacity: 0.55; }
     <h3>Camera in and out</h3>
     <div class="nums"><span>Nearest <b id="optCamLoTxt"></b></span><span>Farthest <b id="optCamHiTxt"></b></span></div>
     <div class="pips"><div class="track"><div id="optCamFill" class="fill"></div></div><input id="optCamLo" type="range" min="0" max="1000" step="1" aria-label="The camera's nearest"><input id="optCamHi" type="range" min="0" max="1000" step="1" aria-label="The camera's farthest"></div>
+    <h3>Sound</h3>
+    <div class="seg"><button id="optSndOn" aria-pressed="true">On</button><button id="optSndOff" aria-pressed="false">Off</button></div>
+    <div id="optSound"></div>
+    <div class="seg"><button id="optSndCopy">Copy numbers</button><button id="optSndReset">Reset sound</button></div>
     <h3>World scale</h3>
     <div class="nums"><span>The valley and its places <b id="optWorldTxt"></b></span></div>
     <div class="pips"><div class="track"></div><input id="optWorld" class="one" type="range" min="0" max="1000" step="1" aria-label="World scale"></div>
@@ -167,7 +175,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b225', title: 'Generous at first', date: '2026-12-24' };
+FBF.BUILD = { id: 'b226', title: 'The sound', date: '2026-12-24' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -178,8 +186,8 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.TIME = {
   rate: 120,     // physics steps a second of game time (build 94)
   scale: 0.6,    // game time at 60% of real time (build 94). Only the lag below takes it now
-  top: 1.02,     // build 217 (Tony, 2026-12-24, 02:31, with a picture of his options: "These are optimal values btw. These should be defaults but not free parts."): the options' two pips of the game's speed at the start, as shares of real time: normal play
-  slow: 0.03,    // and the deepest slow motion
+  top: 1,        // build 226 (Tony, 2026-12-24, 17:45, his final numbers from the sound lab: "Slowest 13%, Normal 100%"). Builds 217 to 225: 1.02 and 0.03. Build 217 (Tony, 2026-12-24, 02:31, with a picture of his options: "These are optimal values btw. These should be defaults but not free parts."): the options' two pips of the game's speed at the start, as shares of real time: normal play
+  slow: 0.13,    // and the deepest slow motion
   kmax: 4,       // at most this many steps in one frame; past it, game time slows and no step is skipped
   inFlight: 4    // at most this many frames on the GPU; past it, the pacer skips a draw and game time waits
 };
@@ -1914,8 +1922,10 @@ FBF.valley = (function () {
     const i = Math.floor(s / DS), C = slice(V, i), j = i - C.i0, S = V.S;
     return { x: V.ox + S * C.ax[j], y: V.oy + S * C.ay[j], th: C.th[j], z: V.base + S * C.z0[j], cc: S * C.cc[j], w: S * C.w[j], Wl: S * C.Wl[j], Wr: S * C.Wr[j], D: S * C.D[j], name: placeAt(V, s).name };
   }
+  function water(V, x, y, z) { // build 226: how far the world's point (x, y, z) stands from the stream's water (m): across to its near bank, and up from the floor (proc/hear.js)
+    const xu = (x - V.ox) / V.S, yu = (y - V.oy) / V.S, i = nearest(V, xu, yu), C = slice(V, i), j = i - C.i0, th = C.th[j], u = (yu - C.ay[j]) * Math.sin(th) - (xu - C.ax[j]) * Math.cos(th); return V.S * Math.hypot(Math.max(0, Math.abs(u - C.cc[j]) - 0.5 * C.w[j]), Math.max(0, (z - V.base) / V.S - C.z0[j])); }
   function placeAt(V, s) { let k = 0; while (place(V, k).b <= s) k++; return place(V, k); }
-  return { make: make, height: height, axis: axis, placeAt: placeAt, road: road, site: site, point: point, station: station, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
+  return { make: make, height: height, axis: axis, placeAt: placeAt, road: road, site: site, point: point, water: water, station: station, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
 })();
 
 </script>
@@ -3605,12 +3615,15 @@ FBF.slowmo = (function () {
 //   sticks and paper are free and she waits for no bands (proc/spider.js's S.all), and the pool never holds fewer bands than endless flight takes at its count of engines (proc/main.js's pickWatch).
 //   The accept test runs with the limits on.
 // - Build 214 (Tony, 2026-12-23, 21:30: "Move accept test, full screen, skeleton and restart into options."): the four buttons stand in the panel's first two rows.
+// - Build 226 (Tony, 2026-12-24, 17:45, with his final numbers from the sound lab: "final numbers ship it with the builder and expose em in the ui"): the sound, on or off, the pitch's two pips, and a
+//   group for each part of it (the crash, the flight, the props, the river) that opens and hides. The sliders are the sound's own list (proc/sound.js's GROUPS). Only a slider that he moved is kept, so
+//   a new start of one that he left alone reaches him. The time's starts are his too: 13% to 100%. Options kept by an older build take them one time (they have no sound in them).
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
   'use strict';
   const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
-  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102%, a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
+  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, sound: true, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
   const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
   const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
     { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },
@@ -3618,16 +3631,36 @@ FBF.opts = (function () {
     { lo: 'zin', hi: 'zout', min: 0.2, max: 4, txt: times, ids: ['optCamLo', 'optCamHi', 'optCamLoTxt', 'optCamHiTxt', 'optCamFill'] }]; // build 197: the camera's in and out
   const toPos = (P, v) => Math.round(STEPS * Math.log(v / P.min) / Math.log(P.max / P.min)), toVal = (P, p) => P.min * Math.pow(P.max / P.min, p / STEPS);
   function starts() { if (!O.slow) { O.slow = FBF.slowmo.S.hold; O.fly = FBF.rig.S.fly; O.zin = FBF.rig.S.zin; O.zout = FBF.rig.S.zout; } } // build 197: the modules' own starts, the first time
-  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; } } catch (e) { /* the defaults */ } }
-  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits })); } catch (e) { /* kept for this page's life */ } }
+  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
+  function moved() { const P = FBF.hear.H.P, S = FBF.sound.P0, o = {}; for (const k in S) if (k !== 'tLo' && k !== 'tHi' && P[k] !== S[k]) o[k] = P[k]; return o; } // build 226: the sound's sliders that stand elsewhere than at their starts
+  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
   function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
   function show() { // the panel's numbers from O
     const E = O.el; if (!E) return;
     for (const P of PAIRS) { const e = E.pairs[P.lo]; if (!e) continue; const a = toPos(P, O[P.lo]), b = toPos(P, O[P.hi]); e.lo.value = String(a); e.hi.value = String(b); e.loTxt.textContent = P.txt(O[P.lo]); e.hiTxt.textContent = P.txt(O[P.hi]); e.fill.style.left = (100 * a / STEPS) + '%'; e.fill.style.width = (100 * (b - a) / STEPS) + '%'; }
     for (const k of [0, 30, 60]) E.fps[k].setAttribute('aria-pressed', O.fps === k ? 'true' : 'false');
     if (E.limOn) { E.limOn.setAttribute('aria-pressed', O.limits ? 'true' : 'false'); E.limOff.setAttribute('aria-pressed', O.limits ? 'false' : 'true'); }
+    if (E.sndOn) { E.sndOn.setAttribute('aria-pressed', O.sound ? 'true' : 'false'); E.sndOff.setAttribute('aria-pressed', O.sound ? 'false' : 'true'); for (const put of E.snd) put(); }
     if (E.world) { const SC = FBF.world.VAL.SCALE; E.world.value = String(Math.round(STEPS * Math.log(O.world / SC[0]) / Math.log(SC[1] / SC[0]))); E.worldTxt.textContent = times(O.world) + (O.G && O.G.K[0] !== 0 && O.world !== FBF.world.VAL.scale ? ' (from home)' : ''); }
   }
+  // ---- build 226: the sound's part of the panel, made from the sound's own list of sliders
+  function row(name, ends) { const r = document.createElement('div'); r.innerHTML = '<div class="nums"><span></span><b></b></div><div class="pips"><div class="track"><div class="fill"></div></div></div>' + (ends ? '<div class="ends"><span></span><span></span></div>' : ''); r.querySelector('span').textContent = name; if (ends) { const e = r.querySelectorAll('.ends span'); e[0].textContent = ends[0]; e[1].textContent = ends[1]; } return r; }
+  function pip(r, name, cls) { const i = document.createElement('input'); i.type = 'range'; i.min = '0'; i.max = String(STEPS); i.step = '1'; if (cls) i.className = cls; i.setAttribute('aria-label', name); r.querySelector('.pips').appendChild(i); return i; }
+  function slider(f, part) { // one feature that an ear can tell: a volume, a character or a tone
+    const r = row(f.n, f.a ? [f.a, f.b] : null), i = pip(r, part + ': ' + f.n, 'one'), b = r.querySelector('b'), fill = r.querySelector('.fill'), H = FBF.hear.H, w = f.max - f.min;
+    const put = () => { const x = Math.max(0, Math.min(1, (H.P[f.k] - f.min) / w)); i.value = String(Math.round(STEPS * x)); fill.style.left = '0'; fill.style.width = 100 * x + '%'; b.textContent = FBF.sound.say(f, H.P[f.k]); };
+    i.oninput = function () { let v = f.min + w * +i.value / STEPS; v = f.t === 'mix' ? Math.round(100 * v) / 100 : f.t === 'db' && +i.value <= 2 ? -48 : Math.round(2 * v) / 2; H.P[f.k] = v; H.dirty = true; b.textContent = FBF.sound.say(f, v); fill.style.width = +i.value / STEPS * 100 + '%'; save(); };
+    O.el.snd.push(put); return r; }
+  function pitch() { const q = FBF.sound.PAIR, r = row('', null), H = FBF.hear.H, lo = pip(r, q.a), hi = pip(r, 'Pitch ' + q.b), fill = r.querySelector('.fill'), nums = r.querySelector('.nums'); nums.innerHTML = '<span></span><span></span>'; const s = nums.querySelectorAll('span');
+    const put = () => { const a = toPos(q, H.P[q.lo]), b = toPos(q, H.P[q.hi]); lo.value = String(a); hi.value = String(b); fill.style.left = 100 * a / STEPS + '%'; fill.style.width = 100 * (b - a) / STEPS + '%'; s[0].textContent = q.a + ' ' + q.txt(H.P[q.lo]); s[1].textContent = q.b + ' ' + q.txt(H.P[q.hi]); };
+    lo.oninput = function () { H.P[q.lo] = Math.min(toVal(q, +lo.value), H.P[q.hi]); H.dirty = true; put(); save(); }; hi.oninput = function () { H.P[q.hi] = Math.max(toVal(q, +hi.value), H.P[q.lo]); H.dirty = true; put(); save(); }; O.el.snd.push(put); return r; } // the pips never cross
+  const PART = [['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['river', 'River']];
+  function numbers() { const P = FBF.hear.H.P, q = FBF.sound.PAIR, o = ['Fold & Fly ' + FBF.BUILD.id + ' sound numbers', q.a + ' ' + q.txt(P[q.lo]) + ', ' + q.b + ' ' + q.txt(P[q.hi])]; for (const [k, n] of PART) { o.push(n + ':'); for (const g of FBF.sound.GROUPS[k]) for (const f of g) o.push('  ' + f.n + ': ' + FBF.sound.say(f, P[f.k]) + (P[f.k] === FBF.sound.P0[f.k] ? '' : ' (moved)')); } o.push('', FBF.hear.line(), 'For the game: ' + JSON.stringify(P)); return o.join('\n'); } // the sliders as text, for a message
+  function sound($) { const E = O.el, box = $('optSound'); E.snd = []; E.sndOn = $('optSndOn'); E.sndOff = $('optSndOff'); if (!box || !E.sndOn) { E.sndOn = null; return; }
+    for (const b of [E.sndOn, E.sndOff]) b.onclick = function () { O.sound = b === E.sndOn; FBF.hear.set(O.sound); show(); save(); };
+    box.appendChild(pitch()); for (const [k, n] of PART) { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = n; d.appendChild(s); for (const g of FBF.sound.GROUPS[k]) for (const f of g) d.appendChild(slider(f, n)); box.appendChild(d); }
+    const c = $('optSndCopy'), z = $('optSndReset'); if (z) z.onclick = function () { FBF.hear.set(O.sound, FBF.sound.P0); apply(); show(); save(); };
+    if (c) c.onclick = function () { const t = numbers(), done = (ok) => { c.textContent = ok ? 'Copied' : 'Not copied'; setTimeout(function () { c.textContent = 'Copy numbers'; }, 1600); }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false); }; }
   function attach(G, $) { // the options button and its panel (shell.html), for the page G
     O.G = G; load(); apply();
     const E = { btn: $('optBtn'), box: $('opts'), pairs: {}, fps: { 0: $('optAuto'), 30: $('opt30'), 60: $('opt60') }, done: $('optDone') };
@@ -3641,6 +3674,7 @@ FBF.opts = (function () {
     for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; apply(); show(); save(); };
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };
+    sound($); // build 226
     E.world = $('optWorld'); E.worldTxt = $('optWorldTxt'); // build 199: the world's scale
     if (E.world) E.world.oninput = function () { const SC = FBF.world.VAL.SCALE; O.world = Math.round(100 * SC[0] * Math.pow(SC[1] / SC[0], +E.world.value / STEPS)) / 100; apply(); show(); save(); };
     show();
@@ -6140,10 +6174,366 @@ FBF.perf = (function () {
       (iv > 0 ? Math.round(1000 / iv) : 0) + ' fps (' + Math.round(1000 / G.Q.period) + ' Hz, N ' + G.Q.N + ') · frame ' + iv.toFixed(1) + ' ms · late ' + late + ' of ' + n + (G.Q.skipped ? ' · GPU waits ' + G.Q.skipped : '') + '\n' +
       'CPU ' + cpu.toFixed(2) + ' ms a frame (p95 ' + cpu95.toFixed(2) + ') · GPU ' + (P.gn ? gpu.toFixed(2) + ' ms (draw ' + drw.toFixed(2) + (P.wn ? ', window ' + wpm.toFixed(2) : '') + ')' : 'no timestamps') + ' · ' + (n ? (steps / n).toFixed(2) : 0) + ' steps a frame\n' +
       'answer ' + ans + ' frames, max ' + ansMax + ' (' + ansMs.toFixed(1) + ' ms) · in flight ' + G.inFlight + ' · game time ' + Math.round(P.rate * 100) + '% · step ' + C.k + (C.paused ? ' · paused' : '') + '\n' +
-      'snapshot ' + (G.snapTime ? ((now - G.snapTime) / 1000).toFixed(0) + ' s ago' : 'none') + ' · saved ' + (G.saveTime ? ((now - G.saveTime) / 1000).toFixed(0) + ' s ago' : (FBF.store.ready() ? 'not yet' : 'no storage')) + (G.lostCount ? ' · GPU resets ' + G.lostCount : '');
+      'snapshot ' + (G.snapTime ? ((now - G.snapTime) / 1000).toFixed(0) + ' s ago' : 'none') + ' · saved ' + (G.saveTime ? ((now - G.saveTime) / 1000).toFixed(0) + ' s ago' : (FBF.store.ready() ? 'not yet' : 'no storage')) + (G.lostCount ? ' · GPU resets ' + G.lostCount : '') + '\n' + FBF.hear.line(); // build 226: what the sound costs
   }
   function record(P, cap) { P.rec = { rows: new Float32Array(cap * 8), cap: cap, k: 0, t0: performance.now() }; } // the bench's per-frame rows: time, interval, CPU, steps, late
   return { make: make, frame: frame, answer: answer, attach: attach, show: show, record: record, stat: stat, mean: mean, mid: mid };
+})();
+
+</script>
+<script>
+// ---- file: proc/sound.js
+// The sound (build 226; spec 14): every sound of the crash, the flight, the props and the water, made in code, with no recordings. It came from the sound lab (soundlab/), where Tony tuned it.
+// It runs from this one text in three places: on the page's sound thread (proc/speaker.js), in node (soundlab/check.js renders and measures it, test/unit.js checks it), and in the accept test.
+// The host (proc/hear.js in the game) tells it what the sim does, and the sound follows: the clock and its scale (clock), the state (read: the airspeed, the strain that moves, the props' speeds and
+// pulls, the paper's flow), and the breaks as they come (events). The sliders are the numbers P (set). Nothing is allocated while it plays.
+//
+// Where its numbers come from:
+// - A matchstick (48 mm, 2.1 mm square, aspen) rings at f = 1.57 / L^2 sqrt(E I / (rho A)) with ends that turn: 1.9 kHz. A diagonal of 68 mm rings at 0.95 kHz, and a snapped half at 7.6 kHz.
+// - Crumpled paper clicks with energies on a power law, p(E) ~ E^-1.5 (Houle and Sethna, 1996), so a few clicks are loud and most are faint.
+// - A stick in the wind sheds eddies at 0.2 V / w (Strouhal): 0.38 kHz at 4 m/s.
+// - A bubble rings at 3.26 / r Hz (Minnaert, r in m), decays at 0.13 / r + 0.0072 r^-1.5 a second, and a loud one rises in pitch (van den Doel, 2005).
+// - The nose's thump rings at sqrt(k / m) / 2 pi, the ground's stiffness under the plane's mass: 132 Hz for the small plane, 61 Hz for the large one.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.sound = (function () {
+  'use strict';
+  const B = 64, TAU = 2 * Math.PI, EV = { snap: 1, glue: 2, peel: 3, tap: 4, turn: 5, land: 6, flap: 7, thump: 8 }; // B: the samples between two looks at the controls
+  const NW = 6, NP = 5, NV = 20, NM = 4, NF = 14, NBUB = 56, QN = 4096, NPR = 5, TN = 1024, TS = 6, NZ = 65536; // NZ: the samples of noise made at the start, and each block reads its own part of them, from a place that the dice choose. the wood's and the paper's banks, the voices and their modes, the flutter's voices, the bubbles, the queue, the props, the blade table's length and its steps from soft to hard
+  const WOOD = [950, 1240, 1560, 1900, 2650, 3700], PAPER = [900, 1700, 2900, 4600, 7000]; // Hz: the sticks' lengths in the plane, and the paper's folds
+  const P0 = { // the sliders' starts: Tony's final numbers from the sound lab (2026-12-24, 17:45: "final numbers ship it with the builder and expose em in the ui"). dB for the volumes, 0 to 1 for the characters, semitones for the tones. tLo, tHi: the game time's two pips, which the options set
+    tLo: 0.13, tHi: 1, pLo: 0.39, pHi: 1, vol: 0,
+    cVol: 0.5, cBreak: 0, cCrunch: 0.68, cPaper: 0, cRip: 0.36, cThump: 0, cFlut: 0, cTone: -4,
+    fVol: -1, fWind: 0, fPaper: 0, fCreak: 0, fGust: 0.5, fCrisp: 0.45, fTone: 2,
+    pVol: -15, pChop: 0.73, pDrift: 0.62, pRattle: 0.57, pTone: 5.5,
+    rVol: -0.5, rSize: 0.25, rBab: 0.55, rTone: 0 };
+  // the sliders as a page shows them (the game's options: proc/opts.js; the lab: soundlab/page.js), one for each feature that an ear can tell. db: a volume, semi: a tone, mix: from one character to the other, which moves several numbers of this file at once
+  const VO = (k, n) => ({ k: k, n: n, t: 'db', min: -36, max: 12 }), TN_ = (k) => ({ k: k, n: 'Tone', t: 'semi', a: 'lower', b: 'higher', min: -24, max: 24 }), MIX = (k, n, a, b) => ({ k: k, n: n, t: 'mix', a: a, b: b, min: 0, max: 1 });
+  const GROUPS = { // for each part of the sound: its volumes, then its characters
+    crash: [[VO('cVol', 'The whole crash'), VO('cBreak', 'Sticks that break'), VO('cPaper', 'Paper that rips'), VO('cThump', 'The hit on the ground'), VO('cFlut', 'Paper that flutters after')], [MIX('cCrunch', 'Breaks', 'clean snap', 'slow crunch'), MIX('cRip', 'Paper', 'clean snap', 'slow rip'), TN_('cTone')]],
+    flight: [[VO('fVol', 'The whole flight'), VO('fWind', 'Wind'), VO('fPaper', 'Paper rustle'), VO('fCreak', 'Frame creak')], [MIX('fGust', 'Air', 'calm', 'gusty'), MIX('fCrisp', 'Paper', 'soft', 'crisp'), TN_('fTone')]],
+    props: [[VO('pVol', 'All props')], [MIX('pChop', 'Blades', 'soft hum', 'hard chop'), MIX('pDrift', 'Engines', 'in step', 'apart'), MIX('pRattle', 'Rubber and frame', 'quiet', 'rattle'), TN_('pTone')]],
+    river: [[VO('rVol', 'The water')], [MIX('rSize', 'Size', 'brook', 'river'), MIX('rBab', 'Water', 'rush', 'babble'), TN_('rTone')]] };
+  const PAIR = { lo: 'pLo', hi: 'pHi', min: 0.1, max: 2, a: 'Pitch at slowest', b: 'at normal', txt: (v) => v.toFixed(2) + 'x' }; // the pitch's two pips: at the slowest slow motion, and at normal play
+  const say = (f, v) => (f.t === 'db' ? (v <= -47.9 ? 'off' : (v > 0 ? '+' : '') + v.toFixed(1) + ' dB') : f.t === 'semi' ? (v > 0 ? '+' : '') + v.toFixed(1) + ' semitones' : Math.round(100 * v) + '% ' + f.b); // a slider's number in words
+  const db = (v) => (v <= -47.9 ? 0 : Math.pow(10, v / 20)), semi = (v) => Math.pow(2, v / 12), clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  let TABLE = null; // the blades' push on the air over one pass, TS steps from a soft hum to a hard chop, and the same as an envelope for the air's rush
+  function table() {
+    if (TABLE) return TABLE; const W = new Float32Array(TS * (TN + 1)), E = new Float32Array(TS * (TN + 1));
+    for (let k = 0; k < TS; k++) { const c = 1.2 * Math.pow(2.6, k); let s = 0, mean = 0, eMax = 0; for (let i = 0; i < TN; i++) { const a = TAU * i / TN, v = Math.exp(c * (Math.cos(a) - 1)) * Math.sin(a); W[k * (TN + 1) + i] = v; s += v * v; const e = Math.exp(0.5 * c * (Math.cos(a) - 1)); E[k * (TN + 1) + i] = e; mean += e; eMax = Math.max(eMax, e); }
+      const g = 1 / Math.sqrt(s / TN); let e2 = 0; for (let i = 0; i < TN; i++) { W[k * (TN + 1) + i] *= g; e2 += E[k * (TN + 1) + i] ** 2; } const h = 1 / Math.sqrt(e2 / TN); for (let i = 0; i < TN; i++) E[k * (TN + 1) + i] *= h; W[k * (TN + 1) + TN] = W[k * (TN + 1)]; E[k * (TN + 1) + TN] = E[k * (TN + 1)]; }
+    TABLE = { W: W, E: E }; return TABLE;
+  }
+
+  function make(sr, seed) {
+    table();
+    const S = { sr: sr, seed: (seed || 20261224) | 0, P: Object.assign({}, P0), G: {}, Gt: {}, near: 1, lg0: 0, lg1: 1, cT: 1, fT: 1, pT0: 1, rT: 1, bankAt: -1, every: 0, dgs: 0, // G: the sliders as they act, Gt: where they go (the volumes as shares). near: how loud the stream is where the player is (1 on its bank). u: a block's time over the 1.33 ms that the numbers of chance were made for
+      gate: { crash: 0, flight: 0, props: 0, river: 0 }, on: { crash: 0, flight: 0, props: 0, river: 0 },
+      s: 1, sT: 1, gt: 0, off: 0, pf: 1, n: 0, voices: 0, bubbles: 0, ticks: 0, peak: 0, // s: the clock's scale as the sound has it, sT: as the host has it; gt: game time (s)
+      V: 0, creak: 0, ripple: 0, flowL: 0, flowR: 0, sheets: 0, mass: 0.0482, // the state: m/s, W, W, W/m^2 on each side, squares in the air, kg
+      np: 0, pn: new Float64Array(NPR), pT: new Float64Array(NPR), pb: new Float64Array(NPR).fill(4), pp: new Float64Array(NPR), pw: new Float64Array(NPR), tip: 0, knots: 0, // the props: rev/s, pull (N), blades, place (-1 to 1), band turns a second
+      qT: new Float64Array(QN), qK: new Uint8Array(QN), qA: new Float32Array(QN), qP: new Float32Array(QN), qH: new Float32Array(QN), qn: 0, // the breaks to come: a heap by game time
+      xW: new Float32Array(2 * NW * B), yW: new Float64Array(NW * 8), eW: new Float64Array(NW), wf: new Float64Array(NW).fill(1), pf5: new Float64Array(NP).fill(1), av: new Float64Array(6).fill(0.4), aW: new Float64Array(NW * 2 * 3), // the wood's banks: what hits them, their state, how loud they still are, their numbers
+      xP: new Float32Array(2 * NP * B), yP: new Float64Array(NP * 4), eP: new Float64Array(NP), aP: new Float64Array(NP * 3),
+      cr: new Float64Array(6), ca: new Float64Array(6), // the crunches under way: the small cracks still to come and their loudness: glue left and right, sticks left and right, paper left and right
+      vOn: new Uint8Array(NV), vAt: new Int32Array(NV), vY: new Float64Array(NV * NM * 2), vA: new Float64Array(NV * NM * 3), vG: new Float64Array(NV * 2), vN: new Float64Array(NV * 2), vE: new Float64Array(NV), // a clean snap, a tap, a thump
+      fOn: new Uint8Array(NF), fA: new Float64Array(NF * 8), // a sheet that turns over
+      bOn: new Uint8Array(NBUB), bA: new Float64Array(NBUB * 10), bRate: new Float64Array(5), bMod: new Float64Array(5).fill(0.6), bBand: new Float64Array(5),
+      ck: new Float64Array(4), cN: new Float64Array(4), // the noise of a crack: how loud it still is, left and right, bright and dull
+      flt: new Float64Array(64), co: new Float64Array(64), lfo: new Float64Array(12), lfoT: new Float64Array(12), ph: new Float64Array(NPR * 3), dr: new Float64Array(NPR), drT: new Float64Array(NPR), pnE: new Float64Array(NPR), pTE: new Float64Array(NPR), hull: new Float64Array(8), bW: new Float32Array(TN + 1), bE: new Float32Array(TN + 1), bH: -1, cPh: 0, flap: 0, fph: new Float64Array(2),
+      dL: new Float32Array(B), dR: new Float32Array(B), nz: new Float32Array(NZ), no: 0, look: new Float32Array(2 * 128), li: 0, lg: 1, hold: 1, cut: 1, dc: new Float64Array(4), gs: new Float64Array(24), bl: new Float32Array(B), br: new Float32Array(B), rush: new Float32Array(2 * B), lastTop: 0, cv: 0, hit: 0 };
+    for (const k in P0) { S.G[k] = 0; S.Gt[k] = 0; } S.dt = B / sr; S.u = S.dt / (64 / 48000);  { const g = 4.656612873077393e-10 * Math.sqrt(sr / 48000); let sd = S.seed ^ 0x5bd1e995; for (let i = 0; i < NZ; i++) { sd = (Math.imul(sd, 1664525) + 1013904223) | 0; S.nz[i] = sd * g; } } S.lp = 1 - Math.pow(0.4, 48000 / sr); S.dcr = Math.pow(0.9985, 48000 / sr); S.kSlide = 1 - Math.exp(-S.dt / 0.03); S.kScale = 1 - Math.exp(-S.dt / 0.012); S.kGate = 1 - Math.exp(-S.dt / 0.09); S.kOff = 1 - Math.pow(0.94, S.u); S.kPeak = Math.pow(0.995, S.u); S.rel = Math.exp(-1 / (0.12 * sr)); S.att = 1 - Math.exp(-1 / (0.0004 * sr)); set(S, {}); for (let i = 0; i < 5; i++) S.bBand[i] = [0.35, 0.8, 1.2, 1.9, 0.55][i]; S.first = true; return S;
+  }
+  const rnd = (S) => { S.seed = (Math.imul(S.seed, 1664525) + 1013904223) | 0; return (S.seed >>> 8) * 5.9604644775390625e-8; }; // 0 to 1
+  function gauss(S) { return (rnd(S) + rnd(S) + rnd(S) + rnd(S) - 2) * 1.732; }
+  function poisson(S, m) { if (m <= 0) return 0; if (m > 24) return Math.max(0, Math.round(m + Math.sqrt(m) * gauss(S))); const L = Math.exp(-m); let k = 0, p = 1; do { k++; p *= rnd(S); } while (p > L); return k - 1; }
+
+  // ---- what the host tells it
+  function set(S, p) { // the sliders: their shares, their tones and the pitch's two pips are worked out here, once for each move, and not in each block
+    for (const k in p) if (k in S.P && Number.isFinite(p[k])) S.P[k] = p[k]; const P = S.P, T = S.Gt; for (const n of VOL) T[n] = db(P[n]); for (const n of FEEL) T[n] = P[n];
+    S.cT = semi(P.cTone); S.fT = semi(P.fTone); S.pT0 = semi(P.pTone); S.rT = semi(P.rTone); S.lg0 = Math.log(Math.min(P.tLo, P.tHi)); S.lg1 = Math.log(P.tHi); S.pl0 = Math.log(P.pLo); S.pl1 = Math.log(P.pHi); S.bankAt = -1; }
+  function clock(S, gt, scale, cut) { S.sT = scale; const d = gt - S.gt; if (cut || Math.abs(d) > 0.2) { S.gt = gt; S.off = 0; if (cut) { S.s = scale; } } else S.off = d; } // the host's game time now and its scale. cut: a new start
+  const GATES = ['crash', 'flight', 'props', 'river'], PARTS = ['V', 'creak', 'ripple', 'flowL', 'flowR', 'sheets', 'mass', 'near'], AT = 3 + GATES.length, NPQ = AT + PARTS.length, WORDS = NPQ + 1 + 5 * NPR; // a frame's state as one row of numbers: the game time, its scale, 1 for a new start, the gates, the parts, the count of props, then 5 numbers each
+  function pack(a, t, s, cut, q) { // the host's side: its state q into the row a. q.gate: 1 for each sound that may play. q.props: [turns a second, pull (N), blades, place (-1 left to 1 right), the band's turns a second], q.np of them (all, when it names none)
+    a[0] = t; a[1] = s; a[2] = cut ? 1 : 0; for (let i = 0; i < GATES.length; i++) a[3 + i] = q.gate[GATES[i]]; for (let i = 0; i < PARTS.length; i++) { const v = q[PARTS[i]]; a[AT + i] = v === undefined ? 1 : v; }
+    const n = Math.min(NPR, q.np === undefined ? q.props.length : q.np); a[NPQ] = n; for (let i = 0; i < n; i++) for (let c = 0; c < 5; c++) a[NPQ + 1 + 5 * i + c] = q.props[i][c]; return a; }
+  function read(S, a) { // and the generator's side
+    clock(S, a[0], a[1], a[2] === 1); for (let i = 0; i < GATES.length; i++) S.gate[GATES[i]] = a[3 + i]; for (let i = 0; i < PARTS.length; i++) S[PARTS[i]] = a[AT + i];
+    const n = S.np = a[NPQ]; for (let i = 0; i < NPR; i++) { const o = NPQ + 1 + 5 * i, on = i < n; S.pn[i] = on ? a[o] : 0; S.pT[i] = on ? a[o + 1] : 0; if (on) { S.pb[i] = a[o + 2]; S.pp[i] = a[o + 3]; } S.pw[i] = on ? a[o + 4] : 0; } }
+  function events(S, a) { for (let i = 0; i + 4 < a.length; i += 5) push(S, a[i], a[i + 1], a[i + 2], a[i + 3], a[i + 4]); } // 5 numbers each: game time (s), kind (EV), loudness, place (-1 left to 1 right), and its own dice (0 to 1), so a break stays a snap or a crunch each time that it plays
+  function push(S, t, k, a, p, h) { if (S.qn >= QN) return; let i = S.qn++; while (i > 0) { const u = (i - 1) >> 1; if (S.qT[u] <= t) break; S.qT[i] = S.qT[u]; S.qK[i] = S.qK[u]; S.qA[i] = S.qA[u]; S.qP[i] = S.qP[u]; S.qH[i] = S.qH[u]; i = u; } S.qT[i] = t; S.qK[i] = k; S.qA[i] = a; S.qP[i] = p; S.qH[i] = h; }
+  function pop(S) { const n = --S.qn; if (n <= 0) return; const t = S.qT[n], k = S.qK[n], a = S.qA[n], p = S.qP[n], h = S.qH[n]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= n) break; if (c + 1 < n && S.qT[c + 1] < S.qT[c]) c++; if (S.qT[c] >= t) break; S.qT[i] = S.qT[c]; S.qK[i] = S.qK[c]; S.qA[i] = S.qA[c]; S.qP[i] = S.qP[c]; S.qH[i] = S.qH[c]; i = c; } S.qT[i] = t; S.qK[i] = k; S.qA[i] = a; S.qP[i] = p; S.qH[i] = h; }
+  function hush(S) { S.qn = 0; S.cr.fill(0); S.ca.fill(0); S.ck.fill(0); S.vOn.fill(0); S.fOn.fill(0); S.flowL = 0; S.flowR = 0; S.sheets = 0; } // a new run: nothing of the last crash rings on
+
+  // ---- small parts
+  function wood(S, at, amp, pan, low) { // a small crack in the frame, at the sample `at` of this block: it hits one of the wood's banks, and now and then gives that bank another length of stick, so no note stands out. low: 1 for a long, slow splinter
+    const r = rnd(S), b = Math.min(NW - 1, Math.floor((low ? r * r : r) * NW)), s = rnd(S) < 0.5 ? -amp : amp; S.xW[b * 2 * B + at] += s * (0.5 - 0.5 * pan); S.xW[(b * 2 + 1) * B + at] += s * (0.5 + 0.5 * pan); S.eW[b] = 1; S.ticks++; if (r * 977 % 1 < 0.22) { S.wf[b] = 0.74 + 0.6 * rnd(S); S.bankAt = -1; }
+  }
+  function fold(S, at, amp, pan, tilt) { // one click of paper. tilt: 0 dull to 1 bright
+    const b = Math.min(NP - 1, Math.floor(Math.pow(rnd(S), 1.7 - 1.1 * tilt) * NP)), s = rnd(S) < 0.5 ? -amp : amp, q = at + 1 < B ? at + 1 : at; const l = s * (0.5 - 0.5 * pan), r = s * (0.5 + 0.5 * pan), d = Math.min(1, S.sr / 48000), c0 = 1 - 0.6 * (1 - d), c1 = 0.6 * d; S.xP[b * 2 * B + at] += c0 * l; S.xP[b * 2 * B + q] -= c1 * l; S.xP[(b * 2 + 1) * B + at] += c0 * r; S.xP[(b * 2 + 1) * B + q] -= c1 * r; S.eP[b] = 1; S.ticks++; if (rnd(S) < 0.15) { S.pf5[b] = 0.7 + 0.7 * rnd(S); S.bankAt = -1; } // the click's way back comes 1/48000 s after it at any sample rate
+  }
+  const heavy = (S, top) => Math.min(top, 1 / Math.sqrt(1e-6 + rnd(S))) * 0.6; // a click's loudness on the power law: most faint, a few loud
+  function voice(S, at, amp, pan, f0, ratio, q, hard, dull) { // a ring with its own modes: a clean snap, a tap, a thump. ratio: the modes over the first, hard: the crack's noise, dull: 1 for the ground's thud
+    let v = 0, w = Infinity; for (let i = 0; i < NV; i++) { if (!S.vOn[i]) { v = i; w = -1; break; } if (S.vE[i] < w) { w = S.vE[i]; v = i; } } if (w > amp) return;
+    S.vOn[v] = 1; S.vAt[v] = at; S.vE[v] = amp; S.vG[v * 2] = 0.5 - 0.5 * pan; S.vG[v * 2 + 1] = 0.5 + 0.5 * pan;
+    for (let m = 0; m < NM; m++) { const f = Math.min(0.45 * S.sr, f0 * ratio[m] * S.pf * (1 + 0.03 * gauss(S))), wn = TAU * f / S.sr, r = Math.exp(-Math.PI * f / (q * (1 + 0.25 * m)) / S.sr), o = (v * NM + m) * 3, g = amp * (dull ? 1 / (1 + 1.1 * m) : [1, 0.8, 0.55, 0.35][m]); S.vA[o] = 2 * r * Math.cos(wn); S.vA[o + 1] = -r * r; S.vA[o + 2] = 0; const y = (v * NM + m) * 2; S.vY[y] = g * Math.sin(wn) * (rnd(S) < 0.5 ? -1 : 1); S.vY[y + 1] = 0; }
+    S.vN[v * 2] = amp * hard; S.vN[v * 2 + 1] = Math.exp(-S.pf / ((dull ? 0.006 : 0.0011) * S.sr));
+  }
+  function sheet(S, amp, pan) { // a loose sheet turns over: a short breath of air
+    let v = -1; for (let i = 0; i < NF; i++) if (!S.fOn[i]) { v = i; break; } if (v < 0) return; const o = v * 8, A = S.fA;
+    S.fOn[v] = 1; A[o] = 0; A[o + 1] = 0.045 + 0.05 * rnd(S); A[o + 2] = amp; A[o + 3] = pan; A[o + 4] = 420 + 380 * rnd(S); A[o + 5] = 0; A[o + 6] = 0; A[o + 7] = 0; // its age and its length (game s), loudness, place, its pitch, its filter
+  }
+  const RS = [1, 2.27, 4.02, 6.1], RT = [1, 1.9, 3.4, 5.2], RG = [1, 2.3, 4.6, 7.9];
+
+  function begin(S, at) { // one break of the queue's top starts in this block at the sample `at`
+    const k = S.qK[0], a = S.qA[0], p = clamp(S.qP[0], -1, 1), h = S.qH[0], P = S.P, G = S.G, cv = S.cv; if (S.gate.crash <= 0) { if (!S.on.crash) return; } else if (S.on.crash < 1) S.on.crash = 1; if (k < EV.turn || k === EV.thump) S.hit = 1; // a hit's first crack is as loud as its last
+    if (k === EV.snap) { if (h < P.cCrunch) { const i = p < 0 ? 2 : 3, m = 18 + 26 * h / Math.max(P.cCrunch, 0.01); S.ca[i] = (S.ca[i] * S.cr[i] + a * m) / (S.cr[i] + m); S.cr[i] += m; voice(S, at, cv * a * 0.5 * G.cBreak, p, 620, RT, 9, 0.4, 0); } // a slow crunch: a stick splinters into some dozens of small cracks
+      else { voice(S, at, cv * a * 1.3 * G.cBreak, p, 1900 * (h > 0.8 ? 1.6 : h > 0.6 ? 0.55 : 1), RS, 20, 1.6, 0); S.ck[p < 0 ? 0 : 1] += a * 1.6 * G.cBreak; S.ck[p < 0 ? 2 : 3] += a * 0.8 * G.cBreak; } }
+    else if (k === EV.glue) { if (h < P.cCrunch) { const i = p < 0 ? 0 : 1, m = 5; S.ca[i] = (S.ca[i] * S.cr[i] + a * m) / (S.cr[i] + m); S.cr[i] += m; } else { wood(S, at, cv * a * 2.8 * G.cBreak, p, 0); S.ck[p < 0 ? 0 : 1] += a * 0.5 * G.cBreak; S.ck[p < 0 ? 2 : 3] += a * 0.16 * G.cBreak; } }
+    else if (k === EV.peel) { if (h < P.cRip) { const i = p < 0 ? 4 : 5, m = 60; S.ca[i] = (S.ca[i] * S.cr[i] + a * m) / (S.cr[i] + m); S.cr[i] += m; } else { S.ck[p < 0 ? 0 : 1] += a * 0.4 * G.cPaper; S.ck[p < 0 ? 2 : 3] += a * 0.12 * G.cPaper; for (let j = 0; j < 4; j++) fold(S, Math.min(B - 1, at + j * 3), cv * a * 2.2 * G.cPaper, p, 0.9); } } // a clean snap of the paper, or a slow rip
+    else if (k === EV.tap) voice(S, at, cv * a * 0.8 * G.cBreak, p, 700 + 900 * h, RT, 12, 0.9, 0);
+    else if (k === EV.turn) sheet(S, cv * a * G.cFlut, p);
+    else if (k === EV.land) { for (let j = 0; j < 5; j++) fold(S, Math.min(B - 1, at + 5 * j), cv * a * 1.1 * G.cFlut, p, 0.35); S.ck[p < 0 ? 2 : 3] += 0.10 * a * G.cFlut; }
+    else if (k === EV.flap) { for (let j = 0; j < 3; j++) fold(S, Math.min(B - 1, at + 7 * j), cv * a * 1.0 * G.cFlut, p, 0.55); }
+    else if (k === EV.thump) { voice(S, at, cv * a * 2.6 * G.cThump, p, Math.sqrt(33075 / S.mass) / TAU, RG, 12, 0.8, 1); voice(S, at, cv * a * 1.7 * G.cThump, p, 330 * Math.pow(0.0482 / S.mass, 0.2), RT, 12, 0.5, 1); S.ck[2] += 0.9 * a * G.cThump; S.ck[3] += 0.9 * a * G.cThump; } // the ground takes the plane's speed: its own low ring, the hull's box over it, and the dust
+  }
+
+  function control(S) { // once a block: the clock, the pitch, the sliders, the breaks that are due, and every filter's numbers
+    const P = S.P, G = S.G, Gt = S.Gt, on = S.on, gate = S.gate, dt = S.dt, first = S.first, k = first ? 1 : S.kSlide, kg = first ? 1 : S.kGate; S.s += (S.sT - S.s) * (first ? 1 : S.kScale); const fix = S.off * S.kOff; S.off -= fix; const dg = Math.max(0, S.s * dt + fix), g0 = S.gt; S.gt += dg; S.dg = dg;
+    const u = S.lg1 - S.lg0 > 1e-6 ? clamp((Math.log(Math.max(S.s, 1e-4)) - S.lg0) / (S.lg1 - S.lg0), 0, 1) : 1; S.pf0 = Math.exp(S.pl0 + u * (S.pl1 - S.pl0)); // the pitch between its two pips, by the clock's place between the time's two pips
+    on.crash += (gate.crash - on.crash) * kg; on.flight += (gate.flight - on.flight) * kg; on.props += (gate.props - on.props) * kg; on.river += (gate.river * S.near - on.river) * kg; if (gate.crash === 0 && on.crash < 1e-4) on.crash = 0; if (gate.flight === 0 && on.flight < 1e-4) on.flight = 0; if (gate.props === 0 && on.props < 1e-4) on.props = 0; if (gate.river === 0 && on.river < 1e-4) on.river = 0;
+    for (let i = 0; i < NG; i++) { const n = ALL[i]; G[n] += (Gt[n] - G[n]) * k; } S.first = false; S.cv = 0.5 * G.cVol; // the crash's own loudness goes in with each of its blows, since the flight's rustle rings in the same banks
+    S.pf = S.pf0 * S.cT; const per = B / Math.max(dg, 1e-12);
+    while (S.qn > 0 && S.qT[0] <= S.gt) { begin(S, clamp(Math.floor((S.qT[0] - g0) * per), 0, B - 1)); pop(S); }
+    if (on.crash > 0) { // the crunches under way: their small cracks come in game time, so slow motion pulls them apart. av: they come in bursts, as wood fibers let go
+      const p0 = 0.055 * S.u, kd = Math.pow(0.86, S.u); for (let i = 0; i < 6; i++) if (S.cr[i] > 0.02) { const tau = i < 2 ? 0.022 : i < 4 ? 0.075 : 0.13, av = S.av[i] = rnd(S) < p0 ? Math.min(9, 0.9 / Math.sqrt(1e-3 + rnd(S))) : 0.12 + kd * (S.av[i] - 0.12), m = Math.min(S.cr[i], S.cr[i] * (1 - Math.exp(-dg / tau)) * av), c = Math.min(90, poisson(S, m)), pan = i & 1 ? 0.45 : -0.45, a = S.ca[i]; S.cr[i] -= m; for (let j = 0; j < c; j++) { const q = Math.floor(rnd(S) * B), w = a * heavy(S, 9); if (i < 4) wood(S, q, S.cv * w * (i < 2 ? 0.55 : 0.6) * G.cBreak, pan + 0.4 * (rnd(S) - 0.5), i > 1); else fold(S, q, S.cv * w * 1.5 * G.cPaper, pan + 0.4 * (rnd(S) - 0.5), 0.55); if (i < 4) S.ck[2 + (i & 1)] += w * 0.05 * G.cBreak; } }
+      else S.cr[i] = 0;
+      const fl = Math.min(400, S.flowL + S.flowR); if (fl > 0.01) { const r = 24 * Math.pow(fl, 0.45) * dg, c = Math.min(40, poisson(S, r)), pr = S.flowR / (S.flowL + S.flowR); for (let j = 0; j < c; j++) fold(S, Math.floor(rnd(S) * B), S.cv * 0.3 * heavy(S, 7) * G.cFlut, rnd(S) < pr ? 0.5 : -0.5, 0.45); } }
+    S.dgs += dg; if (S.every-- <= 0) { S.every = 3; lfos(S, S.dgs); if (on.props > 0) drift(S, S.dgs); S.dgs = 0; } // the slow breaths move in tenths of a second, so every fourth block is enough for them
+    if (on.flight > 0) ripple(S, dg); if (on.props > 0) knots(S, dg); if (on.river > 0) brook(S, dg);
+    const calm = on.flight > 0 ? S.fT : on.props > 0 ? S.pT0 : S.cT, pw = S.pf0 * (S.hit > 0.01 ? calm * Math.pow(S.cT / calm, S.hit) : calm); S.hit *= Math.exp(-dg / 0.4); // the banks ring at the flight's tone, and at the crash's while things break
+    if (Math.abs(pw / S.bankAt - 1) > 1e-3) { S.bankAt = pw; const w0 = TAU / S.sr, h0 = -Math.PI / S.sr; // the banks' numbers follow the pitch
+      for (let b = 0; b < NW; b++) for (let m = 0; m < 2; m++) { const f = Math.min(0.45 * S.sr, WOOD[b] * S.wf[b] * (m ? 2.27 : 1) * pw), r = Math.exp(h0 * f / (m ? 9 : 11)), w = w0 * f, o = (b * 2 + m) * 3; S.aW[o] = 2 * r * Math.cos(w); S.aW[o + 1] = -r * r; S.aW[o + 2] = Math.sin(w) * (m ? 0.6 : 1); }
+      for (let b = 0; b < NP; b++) { const f = Math.min(0.42 * S.sr, PAPER[b] * S.pf5[b] * pw), r = Math.exp(h0 * f / 3.2), w = w0 * f, o = b * 3; S.aP[o] = 2 * r * Math.cos(w); S.aP[o + 1] = -r * r; S.aP[o + 2] = Math.sin(w); } }
+  }
+  const VOL = ['vol', 'cVol', 'cBreak', 'cPaper', 'cThump', 'cFlut', 'fVol', 'fWind', 'fPaper', 'fCreak', 'pVol', 'rVol'], FEEL = ['cCrunch', 'cRip', 'fGust', 'fCrisp', 'pChop', 'pDrift', 'pRattle', 'rSize', 'rBab'], ALL = VOL.concat(FEEL), NG = ALL.length;
+  const LT = [2.6, 0.9, 5.2, 0.35, 1.7, 0.22, 3.4, 0.6]; // s of game time: how slowly each of the wind's and the paper's breaths moves
+  function lfos(S, dg) { for (let i = 0; i < LT.length; i++) { const T = LT[i], a = 1 - Math.exp(-dg / T); S.lfoT[i] += (0 - S.lfoT[i]) * a + Math.sqrt(2 * dg / T) * gauss(S); S.lfo[i] += (S.lfoT[i] - S.lfo[i]) * (1 - Math.exp(-dg / (0.35 * T))); } }
+  const brisk = (V) => (V < 5 ? V : 5 + 0.4 * (V - 5)); // the lab's glides flew at 3.5 to 4.5 m/s. In a dive the wind still grows, but it leaves room for the rest
+  function ripple(S, dg) { // the flight's paper and frame: the paper ripples in slow breaths, and a creak slips each time that the strain has moved far enough
+    const G = S.G, V = S.V, on = S.on.flight * G.fVol, gust = G.fGust, slow = clamp(0.55 + 0.75 * gust * S.lfo[2] + 0.35 * S.lfo[1], 0, 2.4), air = Math.pow(brisk(V) / 4, 2), mov = Math.min(2.5, Math.sqrt(S.ripple / 1.5e-5)); S.flap = air * mov * slow; // the paper's strain that moves, over a calm glide's
+    const crisp = G.fCrisp, rate = (900 - 640 * crisp) * air * (0.25 + 0.5 * mov) * slow * slow, c = Math.min(60, poisson(S, rate * dg)); for (let j = 0; j < c; j++) fold(S, Math.floor(rnd(S) * B), 0.21 * (0.45 + 1.1 * crisp) * heavy(S, 2.5 + 9 * crisp) * G.fPaper * on, 1.3 * (rnd(S) - 0.5), 0.12 + 0.75 * crisp);
+    const w = Math.min(1.2, Math.sqrt(S.creak / 1.6e-3)); S.cPh += dg * (3 + 46 * w) * (0.7 + 0.6 * rnd(S)); if (S.cPh > 1) { S.cPh -= Math.floor(S.cPh); if (w > 0.12) { const p = 0.7 * (rnd(S) - 0.5), a = 0.24 * w * G.fCreak * on; wood(S, Math.floor(rnd(S) * B), a * heavy(S, 3.2), p, 1); if (rnd(S) < 0.35) S.hull[4] += 0.5 * a; } }
+  }
+  function knots(S, dg) { // the rubber's knots roll as the band unwinds, and the frame rattles with the blades
+    const G = S.G; let w = 0; for (let i = 0; i < S.np; i++) w += S.pw[i]; const c = Math.min(30, poisson(S, w * 9 * dg)); for (let j = 0; j < c; j++) { const i = Math.floor(rnd(S) * S.np); wood(S, Math.floor(rnd(S) * B), 0.10 * G.pRattle * heavy(S, 5) * S.on.props * G.pVol, 0.8 * S.pp[i], 1); }
+  }
+  function drift(S, dg) { const a = 1 - Math.exp(-dg / 1.3), b = Math.sqrt(2 * dg / 1.3), c = 1 - Math.exp(-dg / 0.5); for (let i = 0; i < S.np; i++) { S.drT[i] += b * gauss(S) - S.drT[i] * a; S.dr[i] += (S.drT[i] - S.dr[i]) * c; } } // no two engines hold the same speed for long
+  const PLACE = [-0.75, -0.2, 0.3, 0.8, 0.05];
+  function brook(S, dg) { // the bubbles: five places in the stream, each with its own size, place and temper
+    const G = S.G, z = G.rSize, pf = S.pf0 * S.rT, rate = (80 + 200 * z) * (0.25 + 1.5 * G.rBab), nyq = 0.42 * S.sr;
+    for (let i = 0; i < 5; i++) { S.bRate[i] += -S.bRate[i] * (1 - Math.exp(-dg / 0.45)) + Math.sqrt(2 * dg / 0.45) * gauss(S); const lively = Math.exp(0.85 * S.bRate[i] * (1 - 0.6 * z)), c = Math.min(8, poisson(S, rate * lively * dg / 5));
+      for (let j = 0; j < c; j++) { let v = -1; for (let q = 0; q < NBUB; q++) if (!S.bOn[q]) { v = q; break; } if (v < 0) break; const rm = 0.00155 * S.bBand[i] * (1 + 2.4 * z), r = clamp(rm * Math.exp(0.5 * gauss(S)), 0.0005, 0.012), f = 3.26 / r * pf, d = (0.13 / r + 0.0072 * Math.pow(r, -1.5)) * pf, x = rnd(S), depth = x * x * x, o = v * 10, A = S.bA; if (f > nyq) continue; // depth: a few loud ones near the surface, and those rise
+        S.bOn[v] = 1; A[o] = TAU * f / S.sr; A[o + 1] = depth > 0.25 ? 0.16 * d : 0; A[o + 2] = Math.exp(-d / S.sr); A[o + 3] = 0; A[o + 4] = 0; A[o + 5] = 0.24 * (0.12 + depth) * Math.pow(r / 0.003, 0.9 - 0.4 * z) * (1 - 0.35 * z); A[o + 6] = clamp(PLACE[i] + 0.25 * gauss(S), -1, 1); A[o + 7] = 0; A[o + 8] = Math.cos(A[o]); A[o + 9] = Math.sin(A[o]); } }
+  }
+
+  function svf(S, i, f, q) { const g = Math.tan(Math.PI * Math.min(f, 0.45 * S.sr) / S.sr), k = 1 / q, o = i * 3; S.co[o] = 1 / (1 + g * (g + k)); S.co[o + 1] = g * S.co[o]; S.co[o + 2] = k; } // a filter's numbers: its place i, the pitch f, its sharpness q
+  function band(S, i, x, xo, y0, y1, l0, l1, r0, r1, z) { // the noise x (from xo on: B samples for the left, then B for the right) through the band filter i, added to y0 and y1, its loudness from l0 to l1 and from r0 to r1 over the block. z: the filter's memory (4 numbers)
+    if (l0 + l1 + r0 + r1 < 1e-5) return; const o = i * 3, a1 = S.co[o], a2 = S.co[o + 1], k = S.co[o + 2], F = S.flt, xr = xo + B, gg = a2 / a1; let s1 = F[z], s2 = F[z + 1], t1 = F[z + 2], t2 = F[z + 3], g = l0 * k, h = r0 * k; const dl = (l1 - l0) * k / B, dr = (r1 - r0) * k / B;
+    for (let j = 0; j < B; j++) { const v1 = a1 * s1 + a2 * (x[xo + j] - s2), v2 = s2 + gg * v1, w1 = a1 * t1 + a2 * (x[xr + j] - t2), w2 = t2 + gg * w1; s1 = 2 * v1 - s1; s2 = 2 * v2 - s2; t1 = 2 * w1 - t1; t2 = 2 * w2 - t2; y0[j] += g * v1; y1[j] += h * w1; g += dl; h += dr; }
+    F[z] = s1; F[z + 1] = s2; F[z + 2] = t1; F[z + 3] = t2;
+  }
+  function pair(x, xo, y0, y1, A, o, Y, z) { // one of the wood's banks, its two modes on both sides at once. The loudness that is left comes back
+    const g = A[o + 2], a1 = A[o], a2 = A[o + 1], h = A[o + 5], b1 = A[o + 3], b2 = A[o + 4]; let p = Y[z], q = Y[z + 1], r = Y[z + 2], s = Y[z + 3], t = Y[z + 4], u = Y[z + 5], v = Y[z + 6], w = Y[z + 7];
+    for (let j = 0; j < B; j++) { const l = x[xo + j], m = x[xo + B + j], c = g * l + a1 * p + a2 * q, d = h * l + b1 * r + b2 * s, e = g * m + a1 * t + a2 * u, f = h * m + b1 * v + b2 * w; q = p; p = c; s = r; r = d; u = t; t = e; w = v; v = f; y0[j] += c + d; y1[j] += e + f; }
+    Y[z] = p; Y[z + 1] = q; Y[z + 2] = r; Y[z + 3] = s; Y[z + 4] = t; Y[z + 5] = u; Y[z + 6] = v; Y[z + 7] = w; return Math.abs(p) + Math.abs(q) + Math.abs(r) + Math.abs(s) + Math.abs(t) + Math.abs(u) + Math.abs(v) + Math.abs(w);
+  }
+  function single(x, xo, y0, y1, A, o, Y, z) { // one of the paper's banks, both sides at once
+    const g = A[o + 2], a1 = A[o], a2 = A[o + 1]; let p = Y[z], q = Y[z + 1], t = Y[z + 2], u = Y[z + 3]; for (let j = 0; j < B; j++) { const c = g * x[xo + j] + a1 * p + a2 * q, e = g * x[xo + B + j] + a1 * t + a2 * u; q = p; p = c; u = t; t = e; y0[j] += c; y1[j] += e; } Y[z] = p; Y[z + 1] = q; Y[z + 2] = t; Y[z + 3] = u; return Math.abs(p) + Math.abs(q) + Math.abs(t) + Math.abs(u);
+  }
+  const FAINT = 2e-5; // 94 dB under the loudest: a bank rests from here on
+
+  function block(S, L, R) { // B samples: every part that plays now, added up
+    control(S); const G = S.G, sr = S.sr, nz = S.nz, on = S.on; L.fill(0); R.fill(0);
+    const no = S.no = Math.floor(rnd(S) * (NZ - 2 * B)); // the noise of this block: B samples for the left, then B for the right. Its level is that of one hertz at 48 kHz, whatever the sample rate
+    // the wood and the paper: the banks ring with what hit them
+    for (let b = 0; b < NW; b++) if (S.eW[b] > 0) { const e = pair(S.xW, b * 2 * B, L, R, S.aW, b * 6, S.yW, b * 8); if (e < FAINT) { S.eW[b] = 0; S.yW.fill(0, b * 8, b * 8 + 8); } else S.eW[b] = e; S.xW.fill(0, b * 2 * B, b * 2 * B + 2 * B); }
+    for (let b = 0; b < NP; b++) if (S.eP[b] > 0) { const e = single(S.xP, b * 2 * B, L, R, S.aP, b * 3, S.yP, b * 4); if (e < FAINT) { S.eP[b] = 0; S.yP.fill(0, b * 4, b * 4 + 4); } else S.eP[b] = e; S.xP.fill(0, b * 2 * B, b * 2 * B + 2 * B); }
+    // the voices: the clean snaps, the taps and the thumps
+    let nv = 0; for (let v = 0; v < NV; v++) if (S.vOn[v]) { nv++; const at = S.vAt[v], gl = S.vG[v * 2], gr = S.vG[v * 2 + 1], A = S.vA, Y = S.vY, o = v * NM * 3, z = v * NM * 2; let e = S.vN[v * 2]; const ed = S.vN[v * 2 + 1]; let pk = 0;
+      if (e > 1e-6) { let q = 0; const lp = S.lp; for (let j = at; j < B; j++) { q += lp * (nz[no + j] * e - q); L[j] += gl * q; R[j] += gr * q; e *= ed; } S.vN[v * 2] = e; pk = e; }
+      for (let m = 0; m < NM; m += 2) { const a1 = A[o + m * 3], a2 = A[o + m * 3 + 1], b1 = A[o + m * 3 + 3], b2 = A[o + m * 3 + 4], y = z + m * 2; let p = Y[y], q = Y[y + 1], r = Y[y + 2], s = Y[y + 3]; for (let j = at; j < B; j++) { const c = a1 * p + a2 * q, d = b1 * r + b2 * s, x = c + d; q = p; p = c; s = r; r = d; L[j] += gl * x; R[j] += gr * x; } Y[y] = p; Y[y + 1] = q; Y[y + 2] = r; Y[y + 3] = s; pk = Math.max(pk, Math.abs(p) + Math.abs(q), Math.abs(r) + Math.abs(s)); }
+      S.vAt[v] = 0; S.vE[v] = pk; if (pk < FAINT) S.vOn[v] = 0; }
+    S.voices = nv; const gs = S.gs, lfo = S.lfo;
+    // a crack's noise, bright and dull, and the paper that flutters
+    if (on.crash > 0) { const pf = S.pf, ck = S.ck, cv = 1.6 * S.cv * on.crash; for (let q = 0; q < 2; q++) { const i = q * 2, l0 = ck[i], r0 = ck[i + 1]; if (l0 + r0 < 1e-5) { ck[i] = 0; ck[i + 1] = 0; continue; } const d = Math.exp(-pf * B / ((q ? 0.011 : 0.0016) * sr)), l1 = l0 * d, r1 = r0 * d; if (q) svf(S, 1, 620 * pf, 0.7); else svf(S, 0, 4300 * pf, 0.8); band(S, q, nz, no, L, R, cv * l0 / (1 + 0.4 * l0), cv * l1 / (1 + 0.4 * l1), cv * r0 / (1 + 0.4 * r0), cv * r1 / (1 + 0.4 * r1), 4 * q); ck[i] = l1; ck[i + 1] = r1; }
+      const fl = 0.095 * S.cv * on.crash * G.cFlut, g1 = fl * Math.pow(Math.min(S.flowL, 300), 0.4) * clamp(0.75 + 0.5 * lfo[3], 0.1, 2), g2 = fl * Math.pow(Math.min(S.flowR, 300), 0.4) * clamp(0.75 + 0.5 * lfo[5], 0.1, 2); if (gs[0] + gs[1] + g1 + g2 > 1e-6) { svf(S, 2, 1150 * pf, 0.9); band(S, 2, nz, no, L, R, gs[0], g1, gs[1], g2, 8); } gs[0] = g1; gs[1] = g2;
+      for (let v = 0; v < NF; v++) if (S.fOn[v]) { const o = v * 8, A = S.fA, x0 = A[o] / A[o + 1]; A[o] += S.dg; const x1 = Math.min(1, A[o] / A[o + 1]), w0 = Math.sin(Math.PI * Math.sqrt(x0)), w1 = Math.sin(Math.PI * Math.sqrt(x1)), f = Math.min(0.19 * sr, A[o + 4] * (1 + 1.6 * Math.sin(Math.PI * x1)) * pf), g = 2 * Math.sin(Math.PI * f / sr), gl = 0.5 - 0.5 * A[o + 3], gr = 0.5 + 0.5 * A[o + 3]; let b1 = A[o + 5], l1 = A[o + 6], e = 0.95 * A[o + 2] * w0 * w0; const de = (0.95 * A[o + 2] * w1 * w1 - e) / B; for (let j = 0; j < B; j++) { l1 += g * b1; b1 += g * (nz[no + j] - l1 - 0.9 * b1); const q = e * b1; e += de; L[j] += gl * q; R[j] += gr * q; } A[o + 5] = b1; A[o + 6] = l1; if (x1 >= 1) S.fOn[v] = 0; }
+    }
+    // the wind: the air over the plane, the eddies of the sticks, and its breath
+    if (on.flight > 0) { const V = Math.max(0.05, S.V), pf = S.pf0 * S.fT, gu = G.fGust, br = Math.exp(gu * (0.46 * lfo[0] + 0.24 * lfo[1])), sw = Math.exp(gu * (0.34 * lfo[0] + 0.18 * lfo[6])), lv = 0.36 * Math.pow(brisk(V) / 4, 2.4) * G.fWind * on.flight * G.fVol * br, fv = 0.2 * V / 0.0021, wl = 1 - 0.35 * gu * lfo[4], wr = 1 + 0.35 * gu * lfo[4], b1 = 0.55 * lv * (1 + 0.4 * gu * lfo[6]), b2 = 0.16 * lv * br;
+      svf(S, 3, 0.42 * fv * sw * pf, 0.6); svf(S, 4, 1.25 * fv * sw * pf, 0.9); svf(S, 5, 5.6 * fv * Math.sqrt(sw) * pf, 0.55);
+      for (let q = 0; q < 3; q++) { const g = q === 0 ? lv : q === 1 ? b1 : b2, l1 = Math.max(0, g * wl), r1 = Math.max(0, g * wr); band(S, 3 + q, nz, no, L, R, gs[2 + q], l1, gs[5 + q], r1, 12 + 4 * q); gs[2 + q] = l1; gs[5 + q] = r1; }
+      const cr = G.fCrisp, ff = 0.2 * V / 0.048, a = 0.085 * (1.15 - 0.6 * cr) * S.flap * G.fPaper * on.flight * G.fVol, fph = S.fph; svf(S, 11, (1000 + 1900 * cr) * pf, 0.65); fph[0] += S.dg * ff * (1 + 0.5 * lfo[3]); fph[1] += S.dg * ff * (1 + 0.5 * lfo[7]); const gl = a * Math.pow(0.5 + 0.5 * Math.sin(TAU * fph[0]), 1 + 3 * cr), gr = a * Math.pow(0.5 + 0.5 * Math.sin(TAU * fph[1]), 1 + 3 * cr); band(S, 11, nz, no, L, R, gs[14], gl, gs[15], gr, 44); gs[14] = gl; gs[15] = gr; } // a paper square between its sticks beats in the wind at 0.2 V / 48 mm, 16 times a second at 4 m/s
+    else { for (let i = 2; i < 8; i++) gs[i] = 0; gs[14] = 0; gs[15] = 0; }
+    if (on.props > 0) props(S, L, R, nz); if (on.river > 0) water(S, L, R, nz);
+  }
+
+  const Q = 4, NQ = B / Q, APART = [0, 0.35, -0.4, 0.75, -0.8]; // the blades' push is slow beside a sample, so it is worked out at every fourth one, and straight between them
+  function props(S, L, R, nz) { // each engine: two rotors that turn against each other. A blade's pass pushes the air, two blades that meet push it twice, and the blades' edges rush
+    const G = S.G, sr = S.sr, T = TABLE, on = S.on.props * G.pVol, tone = S.pT0, pf = S.pf0 * tone, h = clamp(G.pChop, 0, 1) * (TS - 1.001), k = Math.floor(h), hf = h - k, W = S.bW, E = S.bE, dL = S.dL, dR = S.dR, no = S.no, X = S.prop || (S.prop = new Float32Array(5 * (NQ + 1))), hum = on * (0.85 - 0.5 * G.pChop), rush = on * (0.45 + 1.0 * G.pChop), M = NQ + 1; X.fill(0);
+    if (Math.abs(h - S.bH) > 0.004) { S.bH = h; const o0 = k * (TN + 1), o1 = (k + 1) * (TN + 1); for (let i = 0; i <= TN; i++) { W[i] = T.W[o0 + i] * (1 - hf) + T.W[o1 + i] * hf; E[i] = T.E[o0 + i] * (1 - hf) + T.E[o1 + i] * hf; } } // the blade's push for this chop, mixed once when the slider moves
+    let tip = 0, tn = 0; const D = 0.36, a = 1 - Math.exp(-S.dg / 0.45);
+    for (let i = 0; i < NPR; i++) { if (S.pnE[i] === 0 && S.pn[i] === 0) continue; const sp = 1 + 0.10 * G.pDrift * (S.dr[i] * 0.45 + APART[i]); S.pnE[i] += (S.pn[i] - S.pnE[i]) * a; S.pTE[i] += (S.pT[i] - S.pTE[i]) * a; const n = S.pnE[i] * sp; if (S.pnE[i] < 0.2 && S.pn[i] === 0) { S.pnE[i] = 0; continue; } // the blades have weight: a new speed takes about half a second
+      const bl = S.pb[i] / 2, dA = n * bl * S.s * tone / sr * Q, dBb = dA * 1.0009, dC = 2 * dA, amp = 0.065 * Math.pow(Math.max(S.pTE[i], 0.002) / 0.12, 0.55) * Math.pow(n / 13, 0.6), pan = 0.75 * S.pp[i], gl = amp * (0.5 - 0.5 * pan), gr = amp * (0.5 + 0.5 * pan), i3 = i * 3; let a0 = S.ph[i3], b0 = S.ph[i3 + 1], c0 = S.ph[i3 + 2]; tip += Math.PI * n * D * amp; tn += amp;
+      for (let j = 0; j <= NQ; j++) { const x = a0 * TN, u = x | 0, f = x - u, y = b0 * TN, v = y | 0, g = y - v, z = c0 * TN, w = z | 0, q = z - w;
+        const s = W[u] + f * (W[u + 1] - W[u]) + 0.7 * (W[v] + g * (W[v + 1] - W[v])) + 0.45 * (W[w] + q * (W[w + 1] - W[w])), e = E[u] + 0.6 * E[v] + 0.35 * E[w]; X[j] += amp * s; X[M + j] += gl * s; X[2 * M + j] += gr * s; X[3 * M + j] += gl * e; X[4 * M + j] += gr * e; if (j < NQ) { a0 += dA; a0 -= Math.floor(a0); b0 += dBb; b0 -= Math.floor(b0); c0 += dC; c0 -= Math.floor(c0); } }
+      S.ph[i3] = a0; S.ph[i3 + 1] = b0; S.ph[i3 + 2] = c0; }
+    if (tn === 0) return; const vt = tip / tn, fe = Math.max(60, 0.2 * vt / 0.0075) * pf, fh = Math.max(100, 0.2 * vt / 0.0021) * pf; svf(S, 6, fe, 0.7); svf(S, 7, fh, 0.75); // the rush: the eddies of a blade 7.5 mm thick through, and of its 2 mm edge
+    const HU = S.hull, r1 = Math.exp(-Math.PI * 205 * pf / 7 / sr), w1 = TAU * 205 * pf / sr, r2 = Math.exp(-Math.PI * 455 * pf / 7 / sr), w2 = TAU * 455 * pf / sr, a1 = 2 * r1 * Math.cos(w1), a2 = -r1 * r1, g1 = on * 0.6 * (0.5 + G.pRattle) * 2 * (1 - r1) * Math.sin(w1), b1 = 2 * r2 * Math.cos(w2), b2 = -r2 * r2, g2 = on * 0.75 * (0.5 + G.pRattle) * 2 * (1 - r2) * Math.sin(w2); let p = HU[0], q = HU[1], r = HU[2], s = HU[3]; // the hull's paper box hums with the blades
+    const nx = S.rush; for (let i = 0, j = 0; i < NQ; i++) { let t = X[i], l = X[M + i], m = X[2 * M + i], e = X[3 * M + i], f = X[4 * M + i]; const dt = (X[i + 1] - t) / Q, dl = (X[M + i + 1] - l) / Q, dm = (X[2 * M + i + 1] - m) / Q, de = (X[3 * M + i + 1] - e) / Q, df = (X[4 * M + i + 1] - f) / Q;
+      for (let c = 0; c < Q; c++, j++) { const v = g1 * t + a1 * p + a2 * q, w = g2 * t + b1 * r + b2 * s; q = p; p = v; s = r; r = w; L[j] += hum * l + v + w; R[j] += hum * m + v + w; nx[j] = e * nz[no + j]; nx[B + j] = f * nz[no + B + j]; t += dt; l += dl; m += dm; e += de; f += df; } }
+    HU[0] = p; HU[1] = q; HU[2] = r; HU[3] = s; band(S, 6, nx, 0, L, R, 3.4 * rush, 3.4 * rush, 3.4 * rush, 3.4 * rush, 24); band(S, 7, nx, 0, L, R, 2.6 * rush, 2.6 * rush, 2.6 * rush, 2.6 * rush, 28);
+  }
+
+  function water(S, L, R, nz) { // the brook: its bubbles, and the rush of the water between the stones
+    const G = S.G, on = S.on.river * G.rVol, z = G.rSize, bab = G.rBab, pf = S.pf0 * S.rT, A = S.bA, gb = on * (0.4 + 1.2 * bab), lfo = S.lfo, gs = S.gs, no = S.no; let c = 0;
+    for (let v = 0; v < NBUB; v++) if (S.bOn[v]) { c++; const o = v * 10, d = A[o + 2], gl = gb * A[o + 5] * (0.5 - 0.5 * A[o + 6]), gr = gb * A[o + 5] * (0.5 + 0.5 * A[o + 6]); let cw = A[o + 8], sw = A[o + 9], x = A[o + 3], y = A[o + 4]; if (A[o + 1] > 0) { const w = A[o] * (1 + Math.min(1.2, A[o + 1] * A[o + 7])); cw = Math.cos(w); sw = Math.sin(w); } cw *= d; sw *= d; if (A[o + 7] === 0) { x = 1; y = 0; } for (let j = 0; j < B; j++) { const q = x * cw - y * sw; y = x * sw + y * cw; x = q; L[j] += gl * y; R[j] += gr * y; } A[o + 3] = x; A[o + 4] = y; A[o + 7] += S.dt; if (x * x + y * y < 1e-6) S.bOn[v] = 0; }
+    S.bubbles = c; const lv = on * (1.25 - 0.8 * bab), br = 1 + 0.16 * lfo[4]; svf(S, 8, (820 - 430 * z) * pf, 0.6); svf(S, 9, (3300 - 900 * z) * pf, 0.5); svf(S, 10, (230 - 120 * z) * pf, 0.6);
+    for (let m = 0; m < 3; m++) { const g = m === 0 ? lv * (0.045 + 0.15 * z) * br : m === 1 ? lv * (0.045 + 0.13 * z) * (1 + 0.15 * lfo[1]) : lv * 0.3 * z * z * br, l1 = m === 2 ? g : g * (1 - 0.18 * lfo[6]), r1 = m === 2 ? g : g * (1 + 0.18 * lfo[6]); band(S, 8 + m, nz, no, L, R, gs[8 + m], l1, gs[11 + m], r1, 32 + 4 * m); gs[8 + m] = l1; gs[11 + m] = r1; }
+  }
+
+  const TOP = 0.89; // the loudest sample that leaves (-1 dB)
+  function render(S, outL, outR, n) { // n samples, a multiple of B. A soft limiter that looks one block ahead keeps the loudest crash under TOP
+    const L = S.bl, R = S.br, D = S.look, Z = S.dc, rel = S.rel, att = S.att, dc = S.dcr;
+    for (let o = 0; o < n; o += B) { block(S, L, R); const v0 = S.G.vol; let g = S.lg, pk = 0, z0 = Z[0], z1 = Z[1], z2 = Z[2], z3 = Z[3], top = 0;
+      for (let j = 0; j < B; j++) { const l = v0 * L[j], r = v0 * R[j]; z0 = l - z1 + dc * z0; z1 = l; z2 = r - z3 + dc * z2; z3 = r; L[j] = z0; R[j] = z2; const a = z0 < 0 ? -z0 : z0, b = z2 < 0 ? -z2 : z2; if (a > top) top = a; if (b > top) top = b; } Z[0] = z0; Z[1] = z1; Z[2] = z2; Z[3] = z3;
+      if (top <= TOP && S.hold > 0.9999 && g > 0.9999) { g = 1; S.hold = 1; for (let j = 0; j < B; j++) { const x = D[j], y = D[B + j]; D[j] = L[j]; D[B + j] = R[j]; outL[o + j] = x; outR[o + j] = y; } pk = S.lastTop; } // nothing to hold back: the block before leaves as it is
+      else { let hold = S.hold; for (let j = 0; j < B; j++) { const l = L[j], r = R[j], a = Math.max(Math.abs(l), Math.abs(r)), want = a > TOP ? TOP / a : 1; hold = want < hold ? want : 1 - (1 - hold) * rel; g += (hold - g) * att; let x = D[j] * g, y = D[B + j] * g; D[j] = l; D[B + j] = r; if (x > TOP) x = TOP; else if (x < -TOP) x = -TOP; if (y > TOP) y = TOP; else if (y < -TOP) y = -TOP; outL[o + j] = x; outR[o + j] = y; const w = Math.abs(x) > Math.abs(y) ? Math.abs(x) : Math.abs(y); if (w > pk) pk = w; } S.hold = hold; }
+      S.lastTop = top; S.lg = g; if (g < S.cut) S.cut = g; S.peak = Math.max(pk, S.peak * S.kPeak); S.n += B; }
+  }
+  return { make: make, set: set, clock: clock, pack: pack, read: read, events: events, hush: hush, render: render, P0: P0, EV: EV, B: B, WORDS: WORDS, PAIR: PAIR, GROUPS: GROUPS, say: say };
+})();
+
+</script>
+<script>
+// ---- file: proc/speaker.js
+// The sound's way out (build 226): it runs proc/sound.js on the browser's own sound thread (an AudioWorklet), so a slow frame of the page never cuts the sound, and the sound never takes time from a frame.
+// The game (proc/hear.js) and the sound lab (soundlab/page.js) both play through it. The thread gets the generator's own text from the page's script, so there is one generator.
+// It measures what the sound costs: the CPU time of the thread for 1/60 s of sound, against the perf spec's 0.5 ms (docs/Airship_Perf_Spec_v1_0.md, 2). A sound thread has no fine clock in most
+// browsers: it gives whole milliseconds, right only as a mean over some seconds.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.speaker = (function () {
+  'use strict';
+  const RATE = 32000, LINE = 0.5, MARK = '\n// ---- file: proc/sound.js\n'; // RATE: samples a second. What an ear hears of these sounds ends under 16 kHz, and 48000 would cost half as much again. LINE: ms of a 16.7 ms frame
+  const TAKE = `function warm(S, m) { const D = FBF.sound, W = D.make(S.sr, 1), l = new Float32Array(128), r = new Float32Array(128); D.set(W, m.P); D.read(W, m.a); D.clock(W, -0.02, 1, true); D.events(W, m.warm); for (let i = 0; i < 200; i++) D.render(W, l, r, 128); }
+function take(S, m) { const D = FBF.sound; if (m.warm) { warm(S, m); return; } if (m.P) D.set(S, m.P); const a = m.a || m; if (a[2] === 1) D.hush(S); if (m.ev) D.events(S, m.ev); D.read(S, a); }`; // warm: some seconds of a crash that nobody hears, so the browser has its fast code ready before the first hit
+  const THREAD = `const now = globalThis.performance && performance.now ? () => performance.now() : () => Date.now();
+registerProcessor('sound', class extends AudioWorkletProcessor { constructor() { super(); this.S = FBF.sound.make(sampleRate); this.a = 0; this.n = 0; this.w = 0; this.fine = !!(globalThis.performance && performance.now); this.port.onmessage = (e) => take(this.S, e.data); }
+  process(i, o) { const L = o[0][0], R = o[0][1] || L, t = now(); FBF.sound.render(this.S, L, R, L.length); const d = now() - t; this.a += d; if (d > this.w) this.w = d; this.n += L.length; if (this.n >= sampleRate / 4) { this.port.postMessage([this.a, this.n / sampleRate, this.w, this.fine, this.S.peak]); this.a = 0; this.n = 0; this.w = 0; } return true; } });`;
+  function make() { return { ctx: null, node: null, post: null, how: '', why: '', plays: false, a: new Float64Array(FBF.sound.WORDS), ms: -1, n: 0, peak: 0, hist: new Float32Array(125), hi: 0 }; } // ms: the sound's CPU time for 1/60 s, as a mean; hist: its last 30 s or so; how: the thread that it runs on
+  function told(A, d) { const ms = d[0] / d[1] / 60, k = Math.max(d[3] ? 0.35 : 0.06, 1 / ++A.n); A.ms = A.ms < 0 ? ms : A.ms + k * (ms - A.ms); A.peak = d[4]; A.hist[A.hi++ % A.hist.length] = A.ms; }
+  function text() { for (const s of document.scripts) if (s.textContent.startsWith(MARK)) return s.textContent; return ''; } // the generator's own text, from this page
+  async function open(A, first) { // a touch or a key allows sound, so this runs in one. first: what the thread warms up on ({ warm, P, a }), or none
+    if (A.ctx) { play(A, true); return; } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) { A.why = 'this browser has no sound'; return; }
+    try { A.ctx = new C({ latencyHint: 'interactive', sampleRate: RATE }); } catch (e) { A.ctx = new C(); } const ctx = A.ctx; A.plays = true; ctx.resume();
+    try { const u = URL.createObjectURL(new Blob([text(), '\n', TAKE, '\n', THREAD], { type: 'text/javascript' })); await ctx.audioWorklet.addModule(u); A.node = new AudioWorkletNode(ctx, 'sound', { numberOfInputs: 0, outputChannelCount: [2] }); A.node.port.onmessage = (e) => told(A, e.data); A.node.onprocessorerror = () => { A.how = ''; A.why = 'the sound thread stopped'; }; A.post = (m) => A.node.port.postMessage(m); A.how = 'its own thread'; }
+    catch (e) { const S = FBF.sound.make(ctx.sampleRate), take = new Function('FBF', TAKE + '; return take;')(FBF), n = ctx.createScriptProcessor(1024, 0, 2); let a = 0, c = 0; n.onaudioprocess = (ev) => { const t = performance.now(); FBF.sound.render(S, ev.outputBuffer.getChannelData(0), ev.outputBuffer.getChannelData(1), 1024); a += performance.now() - t; c += 1024; if (c >= ctx.sampleRate / 4) { told(A, [a, c / ctx.sampleRate, 0, true, S.peak]); a = 0; c = 0; } }; A.node = n; A.post = (m) => take(S, m); A.how = 'the page\'s thread'; A.why = String(e && e.message || e); } // a page that may start no sound thread (an old browser) plays it on its own
+    if (first) A.post(first); A.node.connect(ctx.destination);
+  }
+  function play(A, on) { if (!A.ctx || A.plays === on) return; A.plays = on; if (on) A.ctx.resume(); else A.ctx.suspend(); } // a sound that is off takes no CPU time
+  function send(A, t, s, cut, q, ev, P) { if (!A.post) return; FBF.sound.pack(A.a, t, s, cut, q); A.post(ev || P ? { a: A.a, ev: ev || null, P: P || null } : A.a); } // a frame's state for the sound: the game time and its scale, cut (1: a new start), the state q; and what comes seldom, the breaks and the sliders
+  return { make: make, open: open, play: play, send: send, LINE: LINE, RATE: RATE };
+})();
+
+</script>
+<script>
+// ---- file: proc/hear.js
+// What the game sounds like (build 226; spec 14): it reads what the sim does and tells the sound (proc/sound.js, on its own thread by proc/speaker.js). Nothing here changes the flight.
+// Tony, 2026-12-24: "We are making the paper rustle, the wind, the water, the multiple props, and the crackle crunch followed by fluttering paper of a hard crash", and, with his final numbers from the
+// sound lab, "ship it with the builder and expose em in the ui".
+// - The breaks: each slot's summary (shared/layout.js) counts the broken glued ends, the snapped sticks and the peeled edges, so each new one is a crack at its own slot's time (look). The summary does
+//   not say which stick broke, so a crack takes its loudness from the spread that the sound lab's two recorded crashes had, and its place from the side of the plane that the hit came to.
+// - The hit: the speed that the ground or a tree takes from the plane in some milliseconds, and the fastest contact of each slot.
+// - The flutter: each square that comes loose (the drawn frame's answer counts them) slows from the plane's speed to a sheet's fall, turns over, and lands. Edges that hang on beat in the wind.
+// - The flight: the airspeed gives the wind. The strain that moves in the frame gives the creak: what the load on the wing changes, on top of what the air shakes loose.
+// - The props: each engine's own speed, pull and blades (proc/motor.js). The stream: how near its water runs to the eye, as a line of sound (its loudness falls with the root of the distance).
+// The sound's clock is the start of the newest slot that the GPU has told, so a slot's cracks spread over the frame that follows, and in slow motion they come apart as the picture does.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.hear = (function () {
+  'use strict';
+  const F = FBF, SD = F.sound, SP = F.speaker, L = F.LAYOUT, EV = SD.EV, NONE = 0xFFFFFFFF, NE = 5, CAP = 3000, NB = 24;
+  const KG = 0.0482, V0 = 3.8, FALL = 1.0, BANK = 3; // KG, V0: the lab's small plane (kg) and its glide (m/s), where the flight's numbers were read. FALL: a paper square's own fall (m/s: 80 g/m^2 with a drag of about 1.3). BANK: the distance to the water (m) up to which the stream has its whole loudness
+  const H = { A: SP.make(), on: true, P: Object.assign({}, SD.P0), dirty: true, // A: the speaker; on: the options' switch; P: the sliders
+    t: 0, dt: 0, from: 0, base: 0, cut: true, glue: 0, snap: 0, peel: 0, edge: 0, m: 0, v: new Float64Array(3), n2: 1, dn: 0, push: 0, peak: 0, peakT: 0, riseT: 0, thumpT: -1, tapT: -1, tapV: 0, tapJ: -1, side: 0, // t: the game time of the newest told slot (s), dt: its time; the counts as last told; the plane's speed then; n2, dn: the wing's load squared (1 at rest), and how fast it changes
+    loose: 0, bT: new Float64Array(NB), bN: new Float64Array(NB), bF: new Float64Array(NB), bV: new Float64Array(NB), bi: 0, // the batches of loose squares: when, how many, how long they fall, how fast they were
+    ev: new Float64Array(5 * CAP), en: 0, until: -1, seed: 1, near: 0, nearN: 0, quiet: -1, frames: 0,
+    q: { gate: { crash: 0, flight: 0, props: 0, river: 0 }, V: 0, creak: 0, ripple: 0, flowL: 0, flowR: 0, sheets: 0, mass: KG, near: 1, np: NE, props: Array.from({ length: NE }, (_, e) => [0, 0, 4, (e - 2) / 2, 0]) } };
+  const EO = { T: 0, nb: 0, n: 0, can: 0, top: 0, P: 0 };
+  const dice = () => { H.seed = (Math.imul(H.seed, 1664525) + 1013904223) | 0; return (H.seed >>> 8) * 5.9604644775390625e-8; }, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  function reset(s) { // home, a throw, a set, a restore or a new flight: the counts start again at step s's summary, and nothing of the last crash rings on
+    H.from = s || 0; H.base = 0; H.cut = true; H.t = 0; H.dt = 0; H.en = 0; H.until = -1; H.push = 0; H.peak = 0; H.thumpT = -1; H.tapT = -1; H.n2 = 1; H.dn = 0; H.loose = -1; H.bN.fill(0); }
+  function crack(t, k, a, p) { if (H.en >= CAP) return; const o = 5 * H.en++, E = H.ev; E[o] = t; E[o + 1] = k; E[o + 2] = a; E[o + 3] = clamp(p, -0.9, 0.9); E[o + 4] = dice(); if (t > H.until) H.until = t; } // one break for the sound: its game time, its kind, its loudness, its place, its own dice (a break is a clean snap or a slow crunch by them)
+  const place = () => H.side + 0.45 * (dice() + dice() - 1);
+  function sideOf(f, o) { // where a contact lies across the view, from the plane's middle: -1 the left end of the plane, 1 the right one
+    const e = F.nav.eye, dx = e[3] - e[0], dy = e[4] - e[1], l = Math.hypot(dx, dy); if (!(l > 1e-6)) return 0; return clamp(((f[o + 28] - f[o + 1]) * dy - (f[o + 29] - f[o + 2]) * dx) / l / Math.max(0.2, f[o + 27]), -0.8, 0.8); }
+  function look(ring, s, Sx) { // step s's summary, in order (main.js's answer)
+    if (s < H.from) return; const o = F.ring.at(ring, s), f = ring.f, u = ring.u, dt = f[o + 12], t0 = H.t, br = f[o + 15], snap = Math.floor(br / 4096), glue = br - 4096 * snap, peel = f[o + 16], edge = f[o + 17], M = f[o]; if (!(dt > 0) || !(M > 0)) return; H.t += dt; H.dt = dt;
+    const vx = f[o + 4], vy = f[o + 5], vz = f[o + 6], v = H.v, hit = u[o + 25] !== NONE, va = hit ? f[o + 26] : 0;
+    if (!H.base) { H.base = 1; H.glue = glue; H.snap = snap; H.peel = peel; H.edge = edge; H.m = M; v[0] = vx; v[1] = vy; v[2] = vz; return; } // a flight's first summary: what is broken already makes no sound
+    if (hit && va > 0.25) H.side = sideOf(f, o);
+    let n = Math.min(400, glue - H.glue); for (let i = 0; i < n; i++) crack(t0 + dt * dice(), EV.glue, Math.min(0.8, 0.11 * Math.pow(1.001 - dice(), -0.22)), place()); // most let go at their own strength, a few with more behind them
+    n = Math.min(200, snap - H.snap); for (let i = 0; i < n; i++) { const r = dice(); crack(t0 + dt * dice(), EV.snap, 1 - 0.6 * r * r * r, place()); }
+    n = Math.min(300, peel - H.peel); for (let i = 0; i < n; i++) { const r = dice(), x = r > 0.8 ? 5 * r - 4 : 0; crack(t0 + dt * dice(), EV.peel, 0.37 + 0.76 * x * x, place()); }
+    n = Math.min(40, edge - H.edge); for (let i = 0; i < n; i++) crack(t0 + dt * dice(), EV.flap, 0.4, place());
+    H.glue = glue; H.snap = snap; H.peel = peel; H.edge = edge;
+    if (va > 0.25) { const j = u[o + 25], own = !Sx || (j < Sx.on.length && Sx.on[j] === 1); if ((j !== H.tapJ && t0 - H.tapT > 0.004) || t0 - H.tapT > 0.05 || va > 1.5 * H.tapV) { crack(t0, EV.tap, Math.min(1, va / 10) * Math.pow(Math.min(1, (own ? M : 0.002) / 0.05), 0.35), H.side); H.tapV = va; H.tapT = t0; H.tapJ = j; } } // the fastest contact of the slot: a stick that knocks on the ground or the wood
+    if (Math.abs(M - H.m) < 1e-6 * M) { const ax = (vx - v[0]) / dt, ay = (vy - v[1]) / dt, az = (vz - v[2]) / dt + F.PHYS.g, a = Math.sqrt(ax * ax + ay * ay + az * az); // (a part that breaks off moves the plane's middle, and that is no push)
+      H.push = H.push * Math.exp(-dt / 0.006) + (hit ? a * dt : 0); thump(t0);
+      const x = Math.min(30, a * a / (F.PHYS.g * F.PHYS.g)), was = H.n2; H.n2 += (x - H.n2) * (1 - Math.exp(-dt / 0.02)); H.dn += (Math.abs(H.n2 - was) / dt - H.dn) * (1 - Math.exp(-dt / 0.15)); }
+    H.m = M; v[0] = vx; v[1] = vy; v[2] = vz;
+  }
+  function thump(t) { // the ground takes the plane's speed in one or some blows. push: the speed (m/s) that it took in the last 6 ms. A blow sounds once it is past its peak, or after 6 ms
+    if (H.push > 0.5) { if (H.peak === 0) H.riseT = t; if (H.push > H.peak) { H.peak = H.push; H.peakT = t; } if ((H.push < 0.8 * H.peak || t - H.riseT > 0.006) && t - H.thumpT > 0.012) { crack(H.riseT, EV.thump, Math.min(1.4, Math.sqrt(0.22 * H.peak) * Math.pow(H.m / KG, 0.18)), 0.4 * H.side); H.thumpT = t; H.peak = H.push; H.riseT = t; } }
+    else { if (H.peak > 0.5 && t - H.thumpT > 0.012) { crack(H.riseT, EV.thump, Math.min(1.4, Math.sqrt(0.22 * H.peak) * Math.pow(H.m / KG, 0.18)), 0.4 * H.side); H.thumpT = t; } H.peak = 0; } }
+  function sheets(n, ring, Wn) { // the drawn frame's count of the loose squares: the new ones fall from here
+    if (!H.base || ring.newest < 0) return; const more = H.loose < 0 ? 0 : n - H.loose; H.loose = n; if (more <= 0) return; const o = F.ring.at(ring, ring.newest), f = ring.f, V = Math.hypot(f[o + 4], f[o + 5], f[o + 6]), up = Wn ? clamp(f[o + 3] - F.world.heightAt(Wn, f[o + 1], f[o + 2]), 0, 60) : 0, T = (up + 0.08) / FALL, b = H.bi = (H.bi + 1) % NB; // (the first count after a new start is what already lies there)
+    H.bT[b] = H.t; H.bN[b] = more; H.bF[b] = T; H.bV[b] = V;
+    for (let i = 0, k = Math.min(60, more); i < k; i++) { const Ti = T * (0.6 + 0.8 * dice()), p = place(); for (let t = 0.25 * dice(); t < Math.min(Ti, 2.5); t += 0.08 + 0.2 * dice()) crack(H.t + t, EV.turn, clamp((0.2 + 0.8 * dice()) * away(V, t), 0, 1), p); if (Ti < 6) crack(H.t + Ti, EV.land, 0.5 * away(V, Ti), p); } } // it turns over about six times a second, as the lab's did
+  const away = (V, t) => 1 / (1 + V * t / 4); // the plane flies on, and what it lost falls behind: at 4 m it has half of its loudness
+  function flutter() { // the power that the air puts into the loose squares and the edges that hang on (W/m^2, as the lab's runs had it), into q
+    const q = H.q; let w = 0, c = 0; for (let b = 0; b < NB; b++) if (H.bN[b] > 0) { const t = H.t - H.bT[b]; if (t > 1.4 * H.bF[b] || t > 8) { H.bN[b] = 0; continue; } const v = FALL + (H.bV[b] - FALL) * Math.exp(-t / 0.25); w += H.bN[b] * 0.44 * v * v * v * away(H.bV[b], t); c += H.bN[b]; }
+    const x = Math.min(12, 0.5 * q.V); w += Math.max(0, H.edge - Math.max(0, H.loose)) * 0.147 * x * x * x; const p = 0.5 + 0.3 * H.side; q.flowL = w * (1 - p); q.flowR = w * p; q.sheets = c; return w; }
+  function hearing(G) { // is there someone to hear it: the switch is on, the page shows, and the game runs
+    return H.on && !document.hidden && !G.testing && !G.C.paused && G.run; }
+  function tick(G, now) { // once each refresh (proc/main.js's frame), after the steps went to the GPU
+    const A = H.A; if (!A.post) { H.en = 0; return; } const q = H.q, gate = q.gate, K = G.K, C = G.C, Wn = G.Wn;
+    if (!hearing(G)) { rest(now); return; } H.quiet = -1; SP.play(A, true);
+    const P = H.P, top = F.clock.top(C), low = Math.min(C.bottom, top); if (P.tLo !== low || P.tHi !== top) { P.tLo = low; P.tHi = top; H.dirty = true; } // the pitch goes with the options' own two pips of the time
+    const fly = K[0] === 1, ring = G.ring; if (ring.newest >= 0) { const o = F.ring.at(ring, ring.newest), f = ring.f; q.V = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]); if (f[o] > 0) q.mass = f[o]; }
+    const v = Math.min(12, q.V) / V0, v3 = v * v * v, size = q.mass / KG; q.creak = 0.008 * q.mass * H.dn + 1.5e-4 * Math.sqrt(size) * v3; q.ripple = 5.6e-6 * Math.pow(size, 0.65) * v3 * (1 + 0.6 * H.dn); // the frame holds about 16 mJ a kg at rest in the air, and half of what the load changes goes through it (the lab's glides: 0.1 to 0.8 mW in the sticks, 6 uW in the paper)
+    const M = Wn && Wn.grow ? Wn.grow.motor : null, KP = F.keeper, turn = fly && K[35] === 1 && !!M; for (let e = 0; e < NE; e++) { const p = q.props[e]; if (turn && ((K[KP.EM] >> e) & 1)) { F.motor.run(M, K[KP.EA + e], K[KP.EX + e] === 1, K[KP.ET + e], K[34], EO, K[KP.EB + e]); p[0] = EO.n; p[1] = EO.T; p[2] = K[KP.EB + e]; p[4] = EO.nb; } else { p[0] = 0; p[1] = 0; p[4] = 0; } }
+    if (H.nearN-- <= 0) { H.nearN = 12; const V = Wn && Wn.Wd ? Wn.Wd.valley : null, e = F.nav.eye; H.near = V && G.R.valley ? 1 / Math.sqrt(Math.max(1, F.valley.water(V, e[0], e[1], e[2]) / BANK)) : 0; } // the stream, as the eye stands to it
+    const w = flutter(); gate.crash = H.t < H.until + 1 || w > 0.05 ? 1 : 0; gate.flight = fly ? 1 : 0; gate.props = fly ? 1 : 0; gate.river = H.near > 0 ? 1 : 0; q.near = H.near;
+    SP.send(A, H.t - H.dt, F.clock.scale(C), H.cut, q, H.en ? H.ev.slice(0, 5 * H.en) : null, H.dirty ? P : null); H.en = 0; H.cut = false; H.dirty = false;
+  }
+  function rest(now) { // nobody hears it: the sound fades, and then the thread stops
+    const A = H.A; H.en = 0; if (!A.plays) return; const t = now === undefined ? performance.now() : now, g = H.q.gate; if (H.quiet < 0) H.quiet = t; g.crash = 0; g.flight = 0; g.props = 0; g.river = 0; SP.send(A, H.t, 1, false, H.q, null, null); if (now === undefined || t - H.quiet > 400) SP.play(A, false); }
+  function wake() { if (!H.on || H.A.ctx) return; SP.open(H.A, { warm: Float64Array.from(trial(1)), P: H.P, a: SD.pack(new Float64Array(SD.WORDS), 0, 1, false, H.q) }); } // the first touch or key: a browser lets a page make sound from then on
+  function attach() { for (const n of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, { passive: true }); document.addEventListener('visibilitychange', function () { if (document.hidden) rest(); }); }
+  function set(on, P) { H.on = on; if (P) for (const k in H.P) if (Number.isFinite(P[k])) H.P[k] = P[k]; H.dirty = true; } // the options (proc/opts.js)
+  function line() { const A = H.A; return 'sound ' + (!H.on ? 'off' : !A.ctx ? 'waits for a touch' : A.why && !A.how ? A.why : A.ms < 0 ? 'starts' : A.ms.toFixed(2) + ' ms a frame (its line ' + SP.LINE.toFixed(2) + (A.ms > SP.LINE ? ', over' : '') + ') on ' + A.how); } // for the metrics' panel (proc/perf.js)
+
+  // ---- the cost of the heaviest moment, on the page's thread with its fine clock (test/accept.js, test/unit.js): five props, the wind and the water, and the large plane's crash in slow motion
+  function trial(size) { const ev = []; let sd = 7; const r = () => { sd = (Math.imul(sd, 1664525) + 1013904223) | 0; return (sd >>> 8) * 5.9604644775390625e-8; }; const put = (n, k, a, T) => { for (let i = 0; i < n * size; i++) ev.push([0.02 + T * r() * r(), k, a * (0.6 + 0.4 * r()), 1.6 * r() - 0.8, r()]); }; put(1575, EV.glue, 0.2, 0.26); put(70, EV.snap, 1, 0.03); put(460, EV.peel, 0.5, 0.5); put(128, EV.tap, 0.6, 0.5); put(458, EV.turn, 0.5, 0.9); put(90, EV.land, 0.5, 1.2); put(3, EV.thump, 1, 0.03); return ev.flat(); } // the counts and the times of the lab's large crash
+  async function cost(P, breathe) { // ms of CPU for a 16.7 ms frame: the mean and the worst frame. The first two of three passes only let the browser ready its fast code
+    const q = { gate: { crash: 1, flight: 1, props: 1, river: 1 }, V: 4, creak: 6e-4, ripple: 1.5e-5, flowL: 60, flowR: 60, sheets: 200, mass: 0.227, near: 1, props: [-1, -0.5, 0, 0.5, 1].map((x) => [14.2, 0.093, 4, x, 3.36]) }, a = new Float64Array(SD.WORDS), n = 512, l = new Float32Array(n), r = new Float32Array(n), dt = n / SP.RATE, out = { ms: 0, worst: 0, peak: 0, bad: 0, first: -1 }, ev = Float64Array.from(trial(1)), N = 150;
+    for (let pass = 0; pass < 3; pass++) { const S = SD.make(SP.RATE, 3); let sum = 0, t = -0.1; out.worst = 0; SD.set(S, P || SD.P0); SD.clock(S, t, 1, true); SD.events(S, ev);
+      for (let f = 0; f < N; f++) { const s = f < 6 ? 1 : f < 110 ? 0.13 : 1; t += s * dt; SD.read(S, SD.pack(a, t, s, false, q)); const t0 = performance.now(); SD.render(S, l, r, n); const e = (performance.now() - t0) / dt / 60; sum += e; if (e > out.worst) out.worst = e;
+        for (let i = 0; i < n; i++) { const x = Math.max(Math.abs(l[i]), Math.abs(r[i])); if (!(x <= 1)) out.bad++; if (x > out.peak) out.peak = x; if (x > 0.3 && out.first < 0) out.first = S.gt; } if (breathe && f % 30 === 29) await breathe(); }
+      out.ms = sum / N; }
+    return out; }
+  return { H: H, reset: reset, look: look, sheets: sheets, tick: tick, rest: rest, attach: attach, wake: wake, set: set, line: line, cost: cost, flutter: flutter };
 })();
 
 </script>
@@ -9872,6 +10262,8 @@ FBF.accept = (function () {
     checks.roll = rlL.ok; if (!rlL.ok) fail('the live roll on the bumps: ' + rlL.line);
     let trL; try { trL = trimCheck(G); } catch (e) { trL = { ok: false, line: 'the auto trim: ' + e.message }; } // build 161: the auto trim's solve on this device's CPU (the flights above fly without it: trimWork waits while a test runs)
     checks.trim = trL.ok; if (!trL.ok) fail('the auto trim on the CPU'); det.push(trL.line);
+    say('the sound, on the CPU...'); let snL; try { snL = await soundCheck(); } catch (e) { snL = { ok: false, over: false, line: 'the sound: ' + e.message }; } // build 226: what the sound costs this device
+    checks.sound = snL.ok; if (!snL.ok) fail('the sound: ' + snL.line); if (snL.over) warn('the sound takes more than its line'); det.push(snL.line);
     let spL = ['the game\'s plane\'s splat: not run']; say('the game\'s plane nose first into the floor, in the game\'s own loop...'); // build 179: the game's plane's splat, on the screen
     try { spL = await throws(G, M, det, Math.max(prof.step, profG.step), 6, 5); } catch (e) { spL = ['the game\'s plane\'s splat: ' + e.message]; }
     G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G);
@@ -9899,6 +10291,7 @@ FBF.accept = (function () {
     sum.push(pieL.line);
     sum.push(groL.line);
     sum.push(trL.line);
+    sum.push(snL.line);
     sum.push(phys.line);
     sum.push(still.line);
     sum.push(prof.line);
@@ -9927,6 +10320,11 @@ FBF.accept = (function () {
     if (opt && opt.bench) { console.log('BENCH ' + JSON.stringify({ bench: 'M1', pass: pass, fps: fps, late: late, frames: frames })); console.log(csv); }
     busy = false;
     return window.__accept;
+  }
+  async function soundCheck() { // build 226: the sound's CPU time on this device, made here on the page's own thread with its fine clock (the sound thread of a phone gives whole milliseconds): five props, the wind, the water and the large
+    // plane's crash at one time, 2.5 s of it. It fails on a number that is none or over full scale, and warns over the perf spec's 0.5 ms of a 16.7 ms frame. The test itself makes no sound
+    const c = await F.hear.cost(F.hear.H.P, () => new Promise((r) => setTimeout(r, 0))), ok = c.bad === 0 && c.peak <= 0.8901 && c.first >= 0, live = F.hear.H.A, LN = F.speaker.LINE;
+    return { ok: ok, over: c.ms > LN, line: 'the sound (build 226), on the CPU: ' + c.ms.toFixed(2) + ' ms for a 16.7 ms frame with every part at once (its line ' + LN.toFixed(2) + (c.ms > LN ? ', OVER' : '') + '), the worst frame ' + c.worst.toFixed(2) + ' ms, peak ' + c.peak.toFixed(2) + ' of full scale' + (ok ? '' : ', WRONG (' + c.bad + ' bad samples)') + ' | in play ' + (live.ms >= 0 ? live.ms.toFixed(2) + ' ms a frame on ' + live.how : 'not heard yet') };
   }
   function trimCheck(G) { // build 161: the auto trim's solve (proc/trim.js) on this device's CPU, for the page's plane: whole, where every strip must stay flat (build 209, a plane of hulls: every strip but the tail's), and with the left wing's outer bay
     // off, where the left strips must go down and the fins must turn. The line shows that solve's angles, its calls of the lattice's air and its time: the game runs it in slices after a read.
@@ -9973,6 +10371,7 @@ FBF.accept = (function () {
     await one('bumps', () => touchCheck(G, det, null, 'bumps')); // build 198: the plane on its wheels down a bumpy fall: the ground's mesh in the step
     await one('roll', () => bumpRoll(G, det)); // build 198: the live roll down the bumpy fall
     await one('trim', async () => trimCheck(G)); // build 161
+    await one('sound', soundCheck); // build 226
     G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false;
     const pass = Object.keys(checks).every((k) => checks[k]);
     return { pass: pass, checks: checks, text: ['FBF ' + F.BUILD.id + ' M1 short test | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + (pass ? 'PASS' : 'FAIL'), ...lines, '', ...det].join('\n') };
@@ -9986,7 +10385,7 @@ FBF.accept = (function () {
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => M.status('Copied: ' + head), sel); else sel();
   }
-  return { run: runTest, short: shortRun, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, slideCheck: slideCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, longFlight: longFlight, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
+  return { run: runTest, short: shortRun, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, slideCheck: slideCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, longFlight: longFlight, trimCheck: trimCheck, soundCheck: soundCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
 })();
 
 </script>
@@ -10064,12 +10463,13 @@ FBF.main = (function () {
     const dv = new DataView(st.buf.getMappedRange());
     for (let i = 0; i < st.k; i++) {
       const s = st.first + i, o = i * L.sum * 4;
-      F.ring.put(G.ring, s, dv, o); G.fn[F.FN.told] = dv.getFloat32(o + 48, true); const fl = dv.getUint32(o + 56, true); G.C.flat = (fl & L.flag.touch) && !(fl & (L.flag.hold | L.flag.hit)) ? 1 : 0; F.clock.learn(G.C, s, G.fn); if (G.Sm) F.slowmo.look(G.Sm, G.ring, s, G.C, G.Sx, G.Wn); // build 181: a hit's slow motion, from its first slot's summary
+      F.ring.put(G.ring, s, dv, o); G.fn[F.FN.told] = dv.getFloat32(o + 48, true); const fl = dv.getUint32(o + 56, true); G.C.flat = (fl & L.flag.touch) && !(fl & (L.flag.hold | L.flag.hit)) ? 1 : 0; F.clock.learn(G.C, s, G.fn); if (G.Sm) F.slowmo.look(G.Sm, G.ring, s, G.C, G.Sx, G.Wn); F.hear.look(G.ring, s, G.Sx); // (build 226: hear, what breaks in this slot for the sound) build 181: a hit's slow motion, from its first slot's summary
       if (dv.getUint32(o + 32, true) !== s) G.badStamps++;
       if (dv.getFloat32(o + 28, true) > 0) G.nonFinite++;
       if (G.onAnswer) G.onAnswer(s);
     }
     if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K); G.Sp.reel = F.float.reels(G.K); F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
+    if (st.shows) F.hear.sheets(dv.getUint32(L.shows + 4, true), G.ring, G.Wn); // build 226: the squares that came loose
     if (st.shows) F.leave.answer(G.V, dv, L.shows, G.I, G.E.n, G.fn, G.C.k, F.float.reels(G.K) || F.keeper.resting(G.K, G.Wn)); // build 150: what the drawn frame showed. A loose square that did not show for the grace leaves, as an input. Build 153: and a cut part
     let gpuMs = -1, stepMs = -1; // the steps' passes, the draw's pass and the pass that says what shows, and for the pacer the frame's GPU time over its steps
     let drawMs = -1, visMs = -1;
@@ -10147,7 +10547,7 @@ FBF.main = (function () {
     const touches = F.inputs.forStep(G.I, s, P, G.fn);
     F.keeper.step(G.K, s, P, G.ring, touches, G.Wn, G.I.c); // the logic: the pull, a throw or the way home on a touch, and the flaps from the controls
     if (G.onStep) G.onStep(s); // build 200: a test's look at the logic of each step it records (the accept test's super wind)
-    if (P[11] > 1.5) { if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.lvjob.home(G.La, s); F.lvjob.home(G.J, s); F.stands.design(G.Sx); G.Sx.step = s; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15]) F.inputs.dropAhead(G.I, s, kd); F.trim.reset(G.Tr, P[11] === 4 && G.Wn.grow ? G.Wn.grow.trim : null, P[11] === 4 && G.Wn.grow ? G.Wn.grow.attack : NaN, P[11] === 4 && G.Wn.grow ? G.Wn.grow.pull0 : NaN, P[11] === 4 && G.Wn.grow ? G.Wn.grow.bank : 0, P[11] === 4 && G.Wn.grow ? G.Wn.grow.dif : 0, P[11] === 4 && G.Wn.grow ? G.Wn.grow.split : 0); if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more) // build 144: home, a throw or a set makes the plane whole in this step: the design's levels act from the next, and (build 145) the design's lattice in this step, as the GPU's home makes it. Build 156: home's values (the start plane's when the growth is on), and the spider starts again at her seat with a full load
+    if (P[11] > 1.5) { F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.lvjob.home(G.La, s); F.lvjob.home(G.J, s); F.stands.design(G.Sx); G.Sx.step = s; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15]) F.inputs.dropAhead(G.I, s, kd); F.trim.reset(G.Tr, P[11] === 4 && G.Wn.grow ? G.Wn.grow.trim : null, P[11] === 4 && G.Wn.grow ? G.Wn.grow.attack : NaN, P[11] === 4 && G.Wn.grow ? G.Wn.grow.pull0 : NaN, P[11] === 4 && G.Wn.grow ? G.Wn.grow.bank : 0, P[11] === 4 && G.Wn.grow ? G.Wn.grow.dif : 0, P[11] === 4 && G.Wn.grow ? G.Wn.grow.split : 0); if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more) // build 144: home, a throw or a set makes the plane whole in this step: the design's levels act from the next, and (build 145) the design's lattice in this step, as the GPU's home makes it. Build 156: home's values (the start plane's when the growth is on), and the spider starts again at her seat with a full load
     U[12] = G.E.n; U[13] = G.E.m; U[14] = s; U[15] = s % L.sumSlots;
     P[41] = F.clock.next(G.C, s); // build 181: the slow motion's least kind for this slot (proc/clock.js), which the GPU's tdecide reads
   }
@@ -10230,7 +10630,7 @@ FBF.main = (function () {
   }
   function frame(ts) { // one refresh of the screen: the steps on every refresh, the draw on every N-th (Tony's call A at build 126: the ladder's slower rate slows only the draw)
     requestAnimationFrame(frame);
-    if (!G.run) { G.Q.lastDraw = 0; G.Q.lastTs = 0; G.kSince = 0; pipShow(false); if (G.views.length) look(G.views[G.views.length - 1]); return; } // build 198: no bird camera's window over a check's view // a stop (a test, a GPU reset) is no time in the flight: the next frame starts the pacer afresh. Build 179: a check's view shows
+    if (!G.run) { F.hear.rest(ts); G.Q.lastDraw = 0; G.Q.lastTs = 0; G.kSince = 0; pipShow(false); if (G.views.length) look(G.views[G.views.length - 1]); return; } // build 198: no bird camera's window over a check's view // a stop (a test, a GPU reset) is no time in the flight: the next frame starts the pacer afresh. Build 179: a check's view shows
     const fn = G.fn, FN = F.FN; fn[FN.ts] = ts; // the frame's numbers cross each call in fn, so none is boxed
     const draw = F.pacer.tick(G.Q, fn);
     fn[FN.now] = performance.now();
@@ -10239,6 +10639,7 @@ FBF.main = (function () {
     F.touch.flush(G.T, G.I, fn, flying()); // the fingers' pulls on the flaps, for the steps of this frame
     scaleApply(); capsSync(); patchFollow(); // build 199: the world's scale at home, and the ground mesh that follows the plane in the valley. Build 202: the start's tree in the step and the picture
     G.kSince += submit(true, T.kmax, draw);
+    F.hear.tick(G, fn[FN.now]); // build 226: what this moment sounds like
     pickWatch(); // build 203: the magnet, and the engines' count for the pool
     F.lvjob.work(G.jobs, G.Q); // build 144: the jobs (the lattice's first: build 145), a share of the refresh together, while the GPU runs the steps
     trimWork();
@@ -10478,7 +10879,7 @@ FBF.main = (function () {
   function idle() { return new Promise(function (res) { (function wait() { if (G.inFlight === 0 && !G.snapBusy && !G.reads.some((r) => r.busy)) res(); else setTimeout(wait, 2); })(); }); } // every answer in, and every read (not used in a frame)
   function fresh() { // the flight's first state, on the CPU and the GPU
     patchApply(-2, -2, 0); G.patchSent = null; // build 199: home's flat ground mesh
-    F.engine.load(G.E, G.St); F.clock.reset(G.C, 0); if (G.Sm) F.slowmo.reset(G.Sm); G.K.fill(0); G.rng[0] = KP.seed; F.ring.clear(G.ring); F.inputs.seek(G.I, 1); F.nav.reset();
+    F.engine.load(G.E, G.St); F.clock.reset(G.C, 0); F.hear.reset(0); if (G.Sm) F.slowmo.reset(G.Sm); G.K.fill(0); G.rng[0] = KP.seed; F.ring.clear(G.ring); F.inputs.seek(G.I, 1); F.nav.reset();
     F.stands.design(G.Sx); G.Sx.want = 0; G.Sx.pwant = 0; G.Sx.step = -1; G.Sx.last = -Infinity; G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; // the plane whole
     F.lvjob.reset(G.J); if (G.E.Lv !== G.J.act.val.Lv) F.engine.setLevels(G.E, G.J.act.val.Lv, G.J.act.val.Pk); // and the design's levels (build 144)
     F.lvjob.reset(G.La); // and the design's lattice (build 145: the engine's load wrote it)
@@ -10510,7 +10911,7 @@ FBF.main = (function () {
     const k = F.snapshot.apply(buf, G.E, G.ring, G.K, G.rng, La.val);
     if (G.Wn.pk) { F.snapshot.picks(buf, G.Wn.pk); if (G.Gr && G.Gr.fly.margs && G.Wn.pk.bands > 0) G.Gr.fly.motor = F.keeper.motorOf({ pk: G.Wn.pk, grow: G.Gr.fly }); } pickForget(); G.rankWant = 0; // build 203: the flight's band pickups, and the motor on its pool's share; the page's chases and its engines' count start again
     { const pt = F.snapshot.patch(buf), V = F.world.VAL; if (pt.scale !== V.scale) { V.scale = pt.scale; V.want = pt.scale; G.Wn.Wd.valley = null; valleyStarts(); } patchApply(pt.ix, pt.iy, pt.mode); G.patchSent = null; } // build 199: the ground mesh and the world's scale at that step
-    F.clock.reset(G.C, k); if (G.Sm) F.slowmo.reset(G.Sm); F.inputs.seek(G.I, k + 1); F.nav.reset(); G.C.paused = true;
+    F.clock.reset(G.C, k); F.hear.reset(k); if (G.Sm) F.slowmo.reset(G.Sm); F.inputs.seek(G.I, k + 1); F.nav.reset(); G.C.paused = true;
     G.readAt = -1; G.readLook = false; G.lookAt = -Infinity; F.lvjob.load(G.J, F.snapshot.part(buf, 'levels')); F.stands.load(G.Sx, F.snapshot.part(buf, 'stands'), F.lvjob.newest(G.J)); // build 144: the levels that acted at step k, the asks that waited, and the reads' schedule
     if (G.E.Lv !== G.J.act.val.Lv) F.engine.setLevels(G.E, G.J.act.val.Lv, G.J.act.val.Pk);
     F.leave.reset(G.V); F.render.forget(G.R); // build 150: the sender starts again. Build 153: and the view's history, at any step that the flight goes to (build 150 left that to the draw's kernel, which saw only a way back to an older step)
@@ -10667,6 +11068,7 @@ FBF.main = (function () {
     });
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
     $('accept').onclick = function () { F.accept.run({}); };
+    F.hear.attach(); // build 226: the sound starts with the first touch
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
     G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.bands = $('bands'); G.el.bandsN = $('bandsN'); G.el.bandsE = $('bandsE'); G.el.stock = $('stock'); G.el.stockT = ['stockS', 'stockP', 'stockE'].map($); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levStick = $('leverStick'); G.el.levHead = $('leverHead'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; G.el.stockB = $('stockB'); G.el.stockBl = $('stockBl'); // build 164: the throttle

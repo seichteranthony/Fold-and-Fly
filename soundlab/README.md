@@ -1,6 +1,6 @@
 # The sound lab
 
-A test page of its own for the sounds of Fold & Fly. Tony, 2026-12-24: "Make a contained test page that harvests a single nose drop run from the test. One each small and large plane." It changes nothing in the main build: it only reads two of its modules as they are (`shared/consts.js`, `proc/perf.js`).
+A test page of its own for the sounds of Fold & Fly. Tony, 2026-12-24: "Make a contained test page that harvests a single nose drop run from the test. One each small and large plane." The game has these sounds since build 226, with Tony's final numbers and the same sliders in its options. This page plays the game's own sound code (`proc/sound.js`, `proc/speaker.js`), so a number that Tony tunes here is right for the game too. It also reads `shared/consts.js` and `proc/perf.js` as they are, and it changes nothing in the main build.
 
 - The page: `soundlab/index.html`, live at `https://seichteranthony.github.io/Fold-and-Fly/soundlab/`. It is one file, so it also works from a download.
 - Every sound is made in code. There are no recordings of sound in it.
@@ -18,8 +18,9 @@ A test page of its own for the sounds of Fold & Fly. Tony, 2026-12-24: "Make a c
 - `harvest_crash.js`: runs the nose drop one time on the CPU step with the air, and keeps each slot's places and breaks. 3 s of game time took 180 s (small) and 295 s (large) on Claude's machine.
 - `harvest_flight.js`: runs the glide the same way, 18 s of game time in 391 s and 360 s.
 - `pack.js`: makes `data/lab.bin` (1 MB) of the raw runs, with the motor's own numbers for 1 to 5 engines.
-- `sound.js`: the generator. The page's sound thread, `check.js` and later the game run the same text. Its host tells it the clock (`clock`), the state (`state`) and the breaks (`events`).
-- `scene.js`: the clock with its slow motion, and what each panel tells the sound. `view.js`: the picture (WebGL2). `page.js`: the controls, the sound thread, the perf monitor.
+- `../proc/sound.js`: the generator. This page, `check.js` and the game run the same text. Its host gives it each frame's clock and state as one row of numbers (`pack`, `read`), and the breaks (`events`). Its `GROUPS` is the list of sliders for this page and for the game's options.
+- `../proc/speaker.js`: the sound thread, at 32000 samples a second, with the measure of its CPU time.
+- `scene.js`: the clock with its slow motion, and what each panel tells the sound. `view.js`: the picture (WebGL2). `page.js`: the controls and the perf monitor.
 - `check.js`: renders each panel in node, writes WAV files and prints levels and CPU times.
 - `build.py`: `python3 -I soundlab/build.py` writes `index.html`.
 
@@ -53,4 +54,4 @@ To harvest again after the plane or the step changes, from the repository's fold
 - The slow motion here holds for 3 s of real time after the hit's burst. The game holds it for its impact time (20 s to start).
 - The recorded flight's flex draws 3 times as large as it is.
 - In the small plane's run one flap (square 247) spins on its hinge without end after the plane lies still. It is a fault of the step, not of the crash. `pack.js` holds such a flap still.
-- The sound follows a recorded run. In the game the breaks come from the GPU's answers, some frames late, so the first sound would come later than here.
+- The sound follows a recorded run. In the game the breaks come live from the GPU's answers (`proc/hear.js`), so the first sound comes some two frames later than here.

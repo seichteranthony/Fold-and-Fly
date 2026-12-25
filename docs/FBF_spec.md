@@ -70,11 +70,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 225 against the game
+### 2.1 Build 226 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 225):
+**Built** (the new code, builds 95 to 226):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -85,6 +85,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The cameras (9.5): the following cam, the crash camera, and the small viewport (the bird camera's window), which orbits the plane while no bird exists and looks at the spider after a double tap (b215). The GPU holds the view on the plane that the frame draws (b208). The eye keeps a free line over the ground to the plane (b224).
 - The ground (9.6): the gear on its springy legs (b212), the float that carries a plane at rest on the ghosts of its missing legs (b213), the spider's crane that winches a plane over which lies on its back or its side (b214), wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and Home.
 - The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. Its picture is Claude's stand-in: tiles colored by kind, and a fog. The sun and the moon cross the sky, and the paper casts the outline of its shadow (b216).
+- The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226). The music is not in yet.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
@@ -99,7 +100,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 
 - The woods and the painting's build-up, the road's tunnels and the rim wind (5).
 - The final look (5.1).
-- Sound (14).
+- The music (14).
 - The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
 
@@ -112,6 +113,8 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 Tony's order after build 200 (2026-12-18, 15:56): "A(with reset) CB". Build 201 was A with the restart. Build 202 was C without its tunnels. Build 203 was B, the band pickups. Build 204 is his answer on the growth (2026-12-22, 08:22 and 08:31): the inventory, the stronger bands, and each engine put up whole. Build 205 is his answer on the two-prop plane's shape (11:40): the plane's forms. After he flew it (16:07: "You about nailed pace and band power. Good job."), build 206 is the part limits' setting (16:10), and build 207 the repairs with what is on board (16:07).
 
 Build 208 is the view in a crash (18:57), with the solve's mends that build 207 found. Builds 209 and 210 are the new fuselages, the booms and the tail (21:04 to 22:33: 9.1 holds his words and the plane as built). Build 211 mends the balance of its wide forms, which his phone run of build 210 showed (9.1). Build 212 is the springy legs (9.6), build 213 the float with its pale ghosts (9.6), and build 214 the crane (9.6). Build 215 is his answer to the crane's question (2026-12-23, 22:38): a throttle for each engine, which turns the plane (9.2, 9.3), with the small viewport's touches (22:49: 9.5) and the buttons below it (22:46: 4.5). It went before the repair because it was the smaller work. Build 216 is his answer to it (2026-12-24, 00:37 to 01:15): the thrust in numbers, the target, the blades, the manager, the screen's new order (9.2, 9.3, 4.5), the shadow with the sun and the moon (5.1), and the wheels in the picture's depth (9.6). Build 217 makes the values of his own options the starts (4.5). Build 218 is the repair in place (6.4, 9.6, 11.2), from his messages of 2026-12-23, 19:54, 21:30 and 21:37. Build 219 is the rest of the message of 21:30, after he played build 213: promote and demote (9.1; the history's record of build 214 has the message whole). Build 220 is the first part of his answer to it (2026-12-24, 09:57; the history's record of build 220 has it whole): the straight way between two counts of engines (9.1). Build 221 is the second part: the paper of a square that bends comes loose, and a stick can hold a bare square (6.2). Build 222 is the third part, the lean plane (9.1). Build 223 is the super build of his message of 2026-12-22, 21:04, with the long wing in place of more engines (2026-12-24, 15:03: 9.1), and the shadow on the plane's heading (15:01: 5.1). Build 224 is his answer to it (17:12): the trim that acts in time, which his phone's log asked for (9.4), the limits of the player's count (9.1), the counters in words (9.3), the paper that slides to its place (6.2), the camera over the ground (9.5) and the buttons' place (4.5). Build 225 is his answer to the bands that the second engine now needs (17:55): generous pickups at first (5.6). The steps 1 to 3 come from his messages of 2026-12-22, 18:57 to 22:26 (the history's record of build 208).
+
+Build 226 is the sound (14), which Tony tuned on a test page of its own (`soundlab/`) in his sound conversation: "final numbers ship it with the builder and expose em in the ui" (17:45). The coarse correction comes after it.
 
 1. **The coarse correction on the GPU** (6.7), in the scope that Tony agreed to on 2026-12-22, 21:04: fixed blocks, whose stiffness the GPU adds up from the parts that are on, inside the step that it already runs. The CPU's job goes. The joints, sticks, glue, breaks, paper, contacts, air and the time step stay. The proof on the small plane comes first: the same crash must break about the same parts as today. If it does not, Claude stops and shows Tony. First step, already measured: the steps of h / 32 and shorter need no coarse correction.
 2. **Two checks in the lab** [Tony, 21:04]: the auto trim at speed while the body flexes ("I bet the body is flexing"), and the damping in a crash ("In crashes the damping is probably still too high, there is no wiggle and come to rest.").
@@ -132,7 +135,7 @@ Build 208 is the view in a crash (18:57), with the solve's mends that build 207 
    - the live dart and the paper phase (10)
    - the growth's design page, shrinkage, storage and materials (9.1)
    - the run: the waiting plane, the stock, the crow's trades, the save of the stock, and the game over (4)
-   - the look and the sound (5.1, 14)
+   - the look and the music (5.1, 14)
    - then, in Tony's order: the grapple (12.6), the story scenes at the landing places, and the crew phase (13)
 
 ### 2.3 Tony's calls that wait for their build
@@ -263,7 +266,7 @@ Today each flight of the matchstick plane starts at rest on the road under a tre
 
 Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoothly scale to an arbitrary number. Make an options menu and put a double pip slider in there. Max is 120%, min is 3% the two pips define the bounds. Also add fixed 30 and 60fps options." And 2026-12-18, 07:45: "Add a slider for impact time", "Both. It's separate ends of a double slider.", and "Add a min max silder for the camera in out travel extents".
 
-**The starts** [b217, Tony, 2026-12-24, 02:31, with a picture of his panel: "These are optimal values btw. These should be defaults but not free parts."]: game speed 3% and 102%, impact time 20 s and 40 s, camera 0.35 and 0.96, world scale 0.5, the part limits on, and a fixed 60 fps. A browser that holds options of its own keeps them. (The starts before: 15% and 60%, 0.8 s and 14 s, 0.45 and 2, 1, and Auto.)
+**The starts** [b217, Tony, 2026-12-24, 02:31, with a picture of his panel: "These are optimal values btw. These should be defaults but not free parts."]: game speed 3% and 102%, impact time 20 s and 40 s, camera 0.35 and 0.96, world scale 0.5, the part limits on, and a fixed 60 fps. A browser that holds options of its own keeps them. [b226, Tony, 2026-12-24, 17:45, the time in his final sound numbers] The game speed starts at 13% and 100% now, and options that an older build saved take these two one time. (The starts before: 15% and 60%, 0.8 s and 14 s, 0.45 and 2, 1, and Auto.)
 
 - **The top right corner** [Tony, 2026-12-23, 21:34: "make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."]: the small viewport (the bird camera's window, 9.5) is 160 by 120 px and stands in the corner with no margin. Left of it stand three buttons, one over the other: Options, the super build (9.1) and the super wind (9.2). From b215 to b223 they stood in a row below it (22:46: "Move the top right buttons below the port. They're obscuring forward."). At b224 they went back [2026-12-24, 17:12: "Move options and the powers around the corner again but make them and the  bands part a little transparent."]: these three buttons, the bands' circle and the counters let the game show through (their ground is half clear [Claude's number]). The options' panel opens under them.
 - The Options button opens a small panel (`proc/opts.js`).
@@ -275,6 +278,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 - **World scale:** one slider from 0.5 to 4 (5.2).
 - **Part limits** [b206, Tony, 2026-12-22, 16:10: "Put a setting in to toggle part count limits. It's a pain to actually collect them for testing."]: on at the start. Off, for tests: sticks and paper are free (the counters show ∞), and the pool holds at the least the bands that endless flight takes at its count of engines (54 bands on one engine, then 108, 168, 280 and 353) [Claude's reading, told to Tony the same day]. With the limits on again the player's own sticks and paper count as before, and the bands stay. The accept test runs with the limits on.
 - **Frame rate:** Auto (the ladder, 15.2), a fixed 30 fps, or a fixed 60 fps.
+- **Sound** [b226, Tony, 2026-12-24, 17:45: "expose em in the ui"]: on or off, the pitch with two pips (at the slowest time and at normal time), and the sliders of the sound test page in four groups that open and close: Crash, Flight, Props and River (14). "Copy numbers" copies them as text, and "Reset sound" sets them back to Tony's own.
 - Each track runs evenly in its logarithm [Claude], and its pips never cross. The starts live in the modules (`shared/consts.js`, `proc/slowmo.js`, `proc/rig.js`), so the game holds them with no options too. The world's scale and the frame rate start in `proc/opts.js`. The options live in the browser's storage (`fbf2.opts`).
 
 ## 5. The world
@@ -585,7 +589,7 @@ Still to build:
 - A tell on the wings: the frame's ink stroke through the paper darkens where the paper pulls against its stick [later, Tony, 2026-12-11: "Stress will be apparent on wings as the pull against the frame darkens the ink strike of the frame through the paper."].
 - In slow motion, the structure's ripple shows exaggerated. [new: b87]
 - Hero shots on impacts. [new: b87. The crash camera (9.5) is their first form]
-- Slow-motion sound deepens and crunches as time slows. [later: b87]
+- Slow-motion sound deepens and crunches as time slows. [built at b226: 14]
 - The paper ripple [b94 in part]: rippling false folds travel over the plane, each a crease with a high center and a small shadow inside it. They show airspeed and the paper's fragility: angular, like wings that shake, a little chaotic, and driven by the forces on each wing part. A traveling "pond ripple" came closer than random creases on each face. On the live structure, the ripple reads each panel's load and bend.
 
 ## 9. The matchstick plane
@@ -1314,8 +1318,21 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
 - Tony makes the music: a calm main track, and a high-energy track for the swarms. The game crossfades between them.
 - The frame's flex rattles and the paper ripples, in a slow, sleepy rhythm.
 - A creak reads the frame's strain. A break lands with a pop or a crunch on its own frame. [perf spec]
-- Slow-motion sound deepens and crunches as time slows. [later]
-- The new code has no sound yet.
+- Slow-motion sound deepens and crunches as time slows. [built at b226]
+- The music is not in yet. Tony has mp3 files for it.
+
+**The sound of the game** [built at b226: `proc/sound.js`, `proc/speaker.js`, `proc/hear.js`]. Tony, 2026-12-24, 17:45: "final numbers ship it with the builder and expose em in the ui." His subject for it: "We are making the paper rustle, the wind, the water, the multiple props, and the crackle crunch followed by fluttering paper of a hard crash." Every sound is made in code, with no recording. It runs on the browser's own sound thread, at 32000 samples a second [Claude's number], and it starts with the first touch, as a browser asks.
+
+- **Wind:** the airspeed. A stick sheds eddies at 0.2 V / 2.1 mm: 380 Hz at 4 m/s. Over 5 m/s it grows more slowly [Claude's number], so a dive leaves room for the rest.
+- **Paper rustle and frame creak:** the strain that moves through the paper and the sticks, from the airspeed, the plane's mass and the load that changes.
+- **Props:** each engine that works, with its own speed, pull, blades, band and place from left to right (9.2).
+- **Water:** bubbles that ring at 3.26 / radius Hz, and the rush between the stones. It is as loud as the stream is near to the eye.
+- **A crash, live:** each glued end, stick and seam that breaks in a step is one sound, at its own game time. The hit thumps with the speed that the ground takes, at the pitch of the plane's mass. Each square that comes loose turns over about six times a second, falls behind the plane, and lands.
+- **Linked sliders** [Tony, 2026-12-24, 15:30: "Groups may emerge that express a feature. If so, link em. So like the way the paper snaps and rustled and tge breaks will have percent chance clean or slow crunch snap breaks etc."]: one slider for each feature that an ear can hear. Breaks go from a clean snap to a slow crunch by percent chance, and paper from a clean snap to a slow rip. The air goes from calm to gusty, and its paper from soft to crisp. Blades go from a soft hum to a hard chop, engines from in step to apart, and the rubber and the frame from quiet to a rattle. The stream goes from a brook to a river, and its water from a rush to a babble.
+- **Time and pitch:** the pitch follows the game's time between two ends, 0.39 at the slowest time and 1.00 at normal time.
+- **Tony's final numbers** (the starts, `P0`): crash +0.5 dB, breaks 68% slow crunch, paper 36% slow rip, tone -4. Flight -1 dB, air 50% gusty, paper 45% crisp, tone +2. Props -15 dB, blades 73% hard chop, engines 62% apart, 57% rattle, tone +5.5. River -0.5 dB, size 25%, 55% babble, tone 0.
+- **The level:** a limiter holds the sum at 0.89 of full scale.
+- **Silent:** in a pause, on a hidden page, in the accept test, and with the switch off. The thread stops then, so it costs nothing.
 
 ## 15. Smooth frames and speed
 
@@ -1342,6 +1359,7 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
 ### 15.3 Budgets on the Galaxy S20 Ultra
 
 - The processing layer: the input, the logic, the overlay and the recording of the frame's commands, within half the frame time at the chosen rate.
+- The sound [b226]: 0.5 ms of CPU for a 16.7 ms frame (the perf spec, 2), on its own thread. The metrics panel shows it, and the accept test measures it and warns over that line.
 - The GPU: at most about 60% load in steady flight, so the big moments have headroom.
 - The particle engine in steady flight (S1): it keeps the game clock at the top pip's speed within its share of the GPU. In a big break (S3, S4) it keeps the slow motion's curve. When it lags, game time slows, and the bench reports how much.
 - **The pace warns, and does not fail** (Tony, 2026-12-18, 07:45: "The game feels smooth. Switch our fail to a warn on the gpu time and let's move on."). Late frames and GPU waits still fail the pace line. At build 196 a slot of the whole plane in a cruise cost about 8.5 ms in its pass, where the top pip's 96 slots a second at 60 fps need about 8.3 ms. The handoff holds the pace's numbers and the ideas left for the day it returns.

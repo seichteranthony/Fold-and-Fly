@@ -2245,6 +2245,8 @@ FBF.accept = (function () {
     checks.roll = rlL.ok; if (!rlL.ok) fail('the live roll on the bumps: ' + rlL.line);
     let trL; try { trL = trimCheck(G); } catch (e) { trL = { ok: false, line: 'the auto trim: ' + e.message }; } // build 161: the auto trim's solve on this device's CPU (the flights above fly without it: trimWork waits while a test runs)
     checks.trim = trL.ok; if (!trL.ok) fail('the auto trim on the CPU'); det.push(trL.line);
+    say('the sound, on the CPU...'); let snL; try { snL = await soundCheck(); } catch (e) { snL = { ok: false, over: false, line: 'the sound: ' + e.message }; } // build 226: what the sound costs this device
+    checks.sound = snL.ok; if (!snL.ok) fail('the sound: ' + snL.line); if (snL.over) warn('the sound takes more than its line'); det.push(snL.line);
     let spL = ['the game\'s plane\'s splat: not run']; say('the game\'s plane nose first into the floor, in the game\'s own loop...'); // build 179: the game's plane's splat, on the screen
     try { spL = await throws(G, M, det, Math.max(prof.step, profG.step), 6, 5); } catch (e) { spL = ['the game\'s plane\'s splat: ' + e.message]; }
     G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G);
@@ -2272,6 +2274,7 @@ FBF.accept = (function () {
     sum.push(pieL.line);
     sum.push(groL.line);
     sum.push(trL.line);
+    sum.push(snL.line);
     sum.push(phys.line);
     sum.push(still.line);
     sum.push(prof.line);
@@ -2300,6 +2303,11 @@ FBF.accept = (function () {
     if (opt && opt.bench) { console.log('BENCH ' + JSON.stringify({ bench: 'M1', pass: pass, fps: fps, late: late, frames: frames })); console.log(csv); }
     busy = false;
     return window.__accept;
+  }
+  async function soundCheck() { // build 226: the sound's CPU time on this device, made here on the page's own thread with its fine clock (the sound thread of a phone gives whole milliseconds): five props, the wind, the water and the large
+    // plane's crash at one time, 2.5 s of it. It fails on a number that is none or over full scale, and warns over the perf spec's 0.5 ms of a 16.7 ms frame. The test itself makes no sound
+    const c = await F.hear.cost(F.hear.H.P, () => new Promise((r) => setTimeout(r, 0))), ok = c.bad === 0 && c.peak <= 0.8901 && c.first >= 0, live = F.hear.H.A, LN = F.speaker.LINE;
+    return { ok: ok, over: c.ms > LN, line: 'the sound (build 226), on the CPU: ' + c.ms.toFixed(2) + ' ms for a 16.7 ms frame with every part at once (its line ' + LN.toFixed(2) + (c.ms > LN ? ', OVER' : '') + '), the worst frame ' + c.worst.toFixed(2) + ' ms, peak ' + c.peak.toFixed(2) + ' of full scale' + (ok ? '' : ', WRONG (' + c.bad + ' bad samples)') + ' | in play ' + (live.ms >= 0 ? live.ms.toFixed(2) + ' ms a frame on ' + live.how : 'not heard yet') };
   }
   function trimCheck(G) { // build 161: the auto trim's solve (proc/trim.js) on this device's CPU, for the page's plane: whole, where every strip must stay flat (build 209, a plane of hulls: every strip but the tail's), and with the left wing's outer bay
     // off, where the left strips must go down and the fins must turn. The line shows that solve's angles, its calls of the lattice's air and its time: the game runs it in slices after a read.
@@ -2346,6 +2354,7 @@ FBF.accept = (function () {
     await one('bumps', () => touchCheck(G, det, null, 'bumps')); // build 198: the plane on its wheels down a bumpy fall: the ground's mesh in the step
     await one('roll', () => bumpRoll(G, det)); // build 198: the live roll down the bumpy fall
     await one('trim', async () => trimCheck(G)); // build 161
+    await one('sound', soundCheck); // build 226
     G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false;
     const pass = Object.keys(checks).every((k) => checks[k]);
     return { pass: pass, checks: checks, text: ['FBF ' + F.BUILD.id + ' M1 short test | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + (pass ? 'PASS' : 'FAIL'), ...lines, '', ...det].join('\n') };
@@ -2359,5 +2368,5 @@ FBF.accept = (function () {
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => M.status('Copied: ' + head), sel); else sel();
   }
-  return { run: runTest, short: shortRun, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, slideCheck: slideCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, longFlight: longFlight, trimCheck: trimCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
+  return { run: runTest, short: shortRun, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, slideCheck: slideCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, longFlight: longFlight, trimCheck: trimCheck, soundCheck: soundCheck, standsCheck: standsCheck, levelsFlight: levelsFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight } }; // parts: for a quick check of one build
 })();

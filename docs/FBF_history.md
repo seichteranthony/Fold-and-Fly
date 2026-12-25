@@ -2583,3 +2583,17 @@ Tony, 2026-12-24, 17:55, on Claude's question of build 224 (the second engine no
 - **The take's input** holds what the pickup held, so a replay takes the same.
 
 **Checks here**: 219 of 219 unit tests, 429 s. The page's own first pickups and a tap on one of them: right, no error.
+
+### Build 226: the sound (2026-12-24)
+
+Tony, 2026-12-24, 17:45, in his sound conversation, with the numbers that he had tuned by ear on the sound test page (`soundlab/`): "final numbers ship it with the builder and expose em in the ui. I thiinnk we probably can merge so this is just in now." On his phone that page took 1.72 ms of CPU a frame for the sound at 13% of the time, against the perf spec's 0.5 ms, on its own thread, at 60 fps with no late frame.
+
+**What is in**: the test page's generator as `proc/sound.js`, its thread as `proc/speaker.js`, and `proc/hear.js`, which tells it what the game does (spec 14). A crash is live: the summaries of the step count its breaks, so no recording plays. The options have the sliders, a switch, a copy and a reset (4.5). The game's time starts at 13% and 100%, his numbers.
+
+**The cost** (mean ms of CPU for a 16.7 ms frame in node here, his numbers, all parts at once): the first generator 0.50 in a cruise and 0.55 in the large crash, the new one 0.14 and 0.19. The new one takes 0.23 to 0.27 at 48000 samples a second: one table of noise, tighter loops, the props' slow parts at every fourth sample, and the sliders' math only when one moves. The rest comes from 32000 samples a second. At 48000 its band levels stay within about 1 dB of the first generator's. At 32000 the top octave, over 10 kHz, is 2 to 5 dB lower.
+
+**The live crash against the test page's recordings** (the CPU step's own nose drops through `proc/hear.js`): the small plane 12 snapped sticks and 241 glued ends (the recording: 12 and 232), the large one 70 and 1630 (70 and 1575). The first loud sample comes 5 ms after the page knows of the hit, about two frames after the step that the picture shows.
+
+**Mended on the way**: a volume of the crash also scaled the flight's rustle. The monitor said "over" in its first seconds, since a sound thread's clock gives whole milliseconds. A plane that starts with loose squares on the ground made them land again.
+
+**Checks here**: 233 unit tests, 511 s (14 of them the sound's): 232 passed, and the one that held the old starts of the game's time was right once it had Tony's 13% and 100%. The built page in a simulated browser with made-up summaries: the start, the roll, a climb, a hit, the slow motion, each option, the switch, Home: no error. No GPU test here: the phone's run is Tony's.

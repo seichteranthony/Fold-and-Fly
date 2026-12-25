@@ -14,12 +14,15 @@
 //   sticks and paper are free and she waits for no bands (proc/spider.js's S.all), and the pool never holds fewer bands than endless flight takes at its count of engines (proc/main.js's pickWatch).
 //   The accept test runs with the limits on.
 // - Build 214 (Tony, 2026-12-23, 21:30: "Move accept test, full screen, skeleton and restart into options."): the four buttons stand in the panel's first two rows.
+// - Build 226 (Tony, 2026-12-24, 17:45, with his final numbers from the sound lab: "final numbers ship it with the builder and expose em in the ui"): the sound, on or off, the pitch's two pips, and a
+//   group for each part of it (the crash, the flight, the props, the river) that opens and hides. The sliders are the sound's own list (proc/sound.js's GROUPS). Only a slider that he moved is kept, so
+//   a new start of one that he left alone reaches him. The time's starts are his too: 13% to 100%. Options kept by an older build take them one time (they have no sound in them).
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
   'use strict';
   const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
-  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102%, a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
+  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, sound: true, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
   const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
   const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
     { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },
@@ -27,16 +30,36 @@ FBF.opts = (function () {
     { lo: 'zin', hi: 'zout', min: 0.2, max: 4, txt: times, ids: ['optCamLo', 'optCamHi', 'optCamLoTxt', 'optCamHiTxt', 'optCamFill'] }]; // build 197: the camera's in and out
   const toPos = (P, v) => Math.round(STEPS * Math.log(v / P.min) / Math.log(P.max / P.min)), toVal = (P, p) => P.min * Math.pow(P.max / P.min, p / STEPS);
   function starts() { if (!O.slow) { O.slow = FBF.slowmo.S.hold; O.fly = FBF.rig.S.fly; O.zin = FBF.rig.S.zin; O.zout = FBF.rig.S.zout; } } // build 197: the modules' own starts, the first time
-  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; } } catch (e) { /* the defaults */ } }
-  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits })); } catch (e) { /* kept for this page's life */ } }
+  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
+  function moved() { const P = FBF.hear.H.P, S = FBF.sound.P0, o = {}; for (const k in S) if (k !== 'tLo' && k !== 'tHi' && P[k] !== S[k]) o[k] = P[k]; return o; } // build 226: the sound's sliders that stand elsewhere than at their starts
+  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
   function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
   function show() { // the panel's numbers from O
     const E = O.el; if (!E) return;
     for (const P of PAIRS) { const e = E.pairs[P.lo]; if (!e) continue; const a = toPos(P, O[P.lo]), b = toPos(P, O[P.hi]); e.lo.value = String(a); e.hi.value = String(b); e.loTxt.textContent = P.txt(O[P.lo]); e.hiTxt.textContent = P.txt(O[P.hi]); e.fill.style.left = (100 * a / STEPS) + '%'; e.fill.style.width = (100 * (b - a) / STEPS) + '%'; }
     for (const k of [0, 30, 60]) E.fps[k].setAttribute('aria-pressed', O.fps === k ? 'true' : 'false');
     if (E.limOn) { E.limOn.setAttribute('aria-pressed', O.limits ? 'true' : 'false'); E.limOff.setAttribute('aria-pressed', O.limits ? 'false' : 'true'); }
+    if (E.sndOn) { E.sndOn.setAttribute('aria-pressed', O.sound ? 'true' : 'false'); E.sndOff.setAttribute('aria-pressed', O.sound ? 'false' : 'true'); for (const put of E.snd) put(); }
     if (E.world) { const SC = FBF.world.VAL.SCALE; E.world.value = String(Math.round(STEPS * Math.log(O.world / SC[0]) / Math.log(SC[1] / SC[0]))); E.worldTxt.textContent = times(O.world) + (O.G && O.G.K[0] !== 0 && O.world !== FBF.world.VAL.scale ? ' (from home)' : ''); }
   }
+  // ---- build 226: the sound's part of the panel, made from the sound's own list of sliders
+  function row(name, ends) { const r = document.createElement('div'); r.innerHTML = '<div class="nums"><span></span><b></b></div><div class="pips"><div class="track"><div class="fill"></div></div></div>' + (ends ? '<div class="ends"><span></span><span></span></div>' : ''); r.querySelector('span').textContent = name; if (ends) { const e = r.querySelectorAll('.ends span'); e[0].textContent = ends[0]; e[1].textContent = ends[1]; } return r; }
+  function pip(r, name, cls) { const i = document.createElement('input'); i.type = 'range'; i.min = '0'; i.max = String(STEPS); i.step = '1'; if (cls) i.className = cls; i.setAttribute('aria-label', name); r.querySelector('.pips').appendChild(i); return i; }
+  function slider(f, part) { // one feature that an ear can tell: a volume, a character or a tone
+    const r = row(f.n, f.a ? [f.a, f.b] : null), i = pip(r, part + ': ' + f.n, 'one'), b = r.querySelector('b'), fill = r.querySelector('.fill'), H = FBF.hear.H, w = f.max - f.min;
+    const put = () => { const x = Math.max(0, Math.min(1, (H.P[f.k] - f.min) / w)); i.value = String(Math.round(STEPS * x)); fill.style.left = '0'; fill.style.width = 100 * x + '%'; b.textContent = FBF.sound.say(f, H.P[f.k]); };
+    i.oninput = function () { let v = f.min + w * +i.value / STEPS; v = f.t === 'mix' ? Math.round(100 * v) / 100 : f.t === 'db' && +i.value <= 2 ? -48 : Math.round(2 * v) / 2; H.P[f.k] = v; H.dirty = true; b.textContent = FBF.sound.say(f, v); fill.style.width = +i.value / STEPS * 100 + '%'; save(); };
+    O.el.snd.push(put); return r; }
+  function pitch() { const q = FBF.sound.PAIR, r = row('', null), H = FBF.hear.H, lo = pip(r, q.a), hi = pip(r, 'Pitch ' + q.b), fill = r.querySelector('.fill'), nums = r.querySelector('.nums'); nums.innerHTML = '<span></span><span></span>'; const s = nums.querySelectorAll('span');
+    const put = () => { const a = toPos(q, H.P[q.lo]), b = toPos(q, H.P[q.hi]); lo.value = String(a); hi.value = String(b); fill.style.left = 100 * a / STEPS + '%'; fill.style.width = 100 * (b - a) / STEPS + '%'; s[0].textContent = q.a + ' ' + q.txt(H.P[q.lo]); s[1].textContent = q.b + ' ' + q.txt(H.P[q.hi]); };
+    lo.oninput = function () { H.P[q.lo] = Math.min(toVal(q, +lo.value), H.P[q.hi]); H.dirty = true; put(); save(); }; hi.oninput = function () { H.P[q.hi] = Math.max(toVal(q, +hi.value), H.P[q.lo]); H.dirty = true; put(); save(); }; O.el.snd.push(put); return r; } // the pips never cross
+  const PART = [['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['river', 'River']];
+  function numbers() { const P = FBF.hear.H.P, q = FBF.sound.PAIR, o = ['Fold & Fly ' + FBF.BUILD.id + ' sound numbers', q.a + ' ' + q.txt(P[q.lo]) + ', ' + q.b + ' ' + q.txt(P[q.hi])]; for (const [k, n] of PART) { o.push(n + ':'); for (const g of FBF.sound.GROUPS[k]) for (const f of g) o.push('  ' + f.n + ': ' + FBF.sound.say(f, P[f.k]) + (P[f.k] === FBF.sound.P0[f.k] ? '' : ' (moved)')); } o.push('', FBF.hear.line(), 'For the game: ' + JSON.stringify(P)); return o.join('\n'); } // the sliders as text, for a message
+  function sound($) { const E = O.el, box = $('optSound'); E.snd = []; E.sndOn = $('optSndOn'); E.sndOff = $('optSndOff'); if (!box || !E.sndOn) { E.sndOn = null; return; }
+    for (const b of [E.sndOn, E.sndOff]) b.onclick = function () { O.sound = b === E.sndOn; FBF.hear.set(O.sound); show(); save(); };
+    box.appendChild(pitch()); for (const [k, n] of PART) { const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = n; d.appendChild(s); for (const g of FBF.sound.GROUPS[k]) for (const f of g) d.appendChild(slider(f, n)); box.appendChild(d); }
+    const c = $('optSndCopy'), z = $('optSndReset'); if (z) z.onclick = function () { FBF.hear.set(O.sound, FBF.sound.P0); apply(); show(); save(); };
+    if (c) c.onclick = function () { const t = numbers(), done = (ok) => { c.textContent = ok ? 'Copied' : 'Not copied'; setTimeout(function () { c.textContent = 'Copy numbers'; }, 1600); }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false); }; }
   function attach(G, $) { // the options button and its panel (shell.html), for the page G
     O.G = G; load(); apply();
     const E = { btn: $('optBtn'), box: $('opts'), pairs: {}, fps: { 0: $('optAuto'), 30: $('opt30'), 60: $('opt60') }, done: $('optDone') };
@@ -50,6 +73,7 @@ FBF.opts = (function () {
     for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; apply(); show(); save(); };
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };
+    sound($); // build 226
     E.world = $('optWorld'); E.worldTxt = $('optWorldTxt'); // build 199: the world's scale
     if (E.world) E.world.oninput = function () { const SC = FBF.world.VAL.SCALE; O.world = Math.round(100 * SC[0] * Math.pow(SC[1] / SC[0], +E.world.value / STEPS)) / 100; apply(); show(); save(); };
     show();

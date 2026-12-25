@@ -247,6 +247,8 @@ FBF.valley = (function () {
     const i = Math.floor(s / DS), C = slice(V, i), j = i - C.i0, S = V.S;
     return { x: V.ox + S * C.ax[j], y: V.oy + S * C.ay[j], th: C.th[j], z: V.base + S * C.z0[j], cc: S * C.cc[j], w: S * C.w[j], Wl: S * C.Wl[j], Wr: S * C.Wr[j], D: S * C.D[j], name: placeAt(V, s).name };
   }
+  function water(V, x, y, z) { // build 226: how far the world's point (x, y, z) stands from the stream's water (m): across to its near bank, and up from the floor (proc/hear.js)
+    const xu = (x - V.ox) / V.S, yu = (y - V.oy) / V.S, i = nearest(V, xu, yu), C = slice(V, i), j = i - C.i0, th = C.th[j], u = (yu - C.ay[j]) * Math.sin(th) - (xu - C.ax[j]) * Math.cos(th); return V.S * Math.hypot(Math.max(0, Math.abs(u - C.cc[j]) - 0.5 * C.w[j]), Math.max(0, (z - V.base) / V.S - C.z0[j])); }
   function placeAt(V, s) { let k = 0; while (place(V, k).b <= s) k++; return place(V, k); }
-  return { make: make, height: height, axis: axis, placeAt: placeAt, road: road, site: site, point: point, station: station, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
+  return { make: make, height: height, axis: axis, placeAt: placeAt, road: road, site: site, point: point, water: water, station: station, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
 })();

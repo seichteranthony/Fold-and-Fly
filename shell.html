@@ -124,6 +124,10 @@ button:disabled { opacity: 0.55; }
 #opts .seg + .seg { margin-top: -4px; }
 #opts .seg button { flex: 1; padding: 6px 4px; min-height: 36px; }
 #opts .seg button[aria-pressed=true] { background: #1f2d27; color: #f7f4ec; }
+#opts .ends { display: flex; justify-content: space-between; font-size: 11px; color: #6b6a63; margin: -6px 0 6px; } /* build 226: the two characters that a sound's slider runs between */
+#opts details { border-top: 1px solid rgba(29, 27, 24, 0.14); padding: 6px 0; }
+#opts summary { font-weight: 600; padding: 4px 0; cursor: pointer; }
+#opts #optSound { margin-bottom: 10px; }
 #opts .end { display: flex; justify-content: flex-end; }
 #report { pointer-events: auto; background: #fff; color: #1f2d27; max-height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 8px; border-radius: 6px; margin: 6px 0 0; }
 </style>
@@ -146,6 +150,10 @@ button:disabled { opacity: 0.55; }
     <h3>Camera in and out</h3>
     <div class="nums"><span>Nearest <b id="optCamLoTxt"></b></span><span>Farthest <b id="optCamHiTxt"></b></span></div>
     <div class="pips"><div class="track"><div id="optCamFill" class="fill"></div></div><input id="optCamLo" type="range" min="0" max="1000" step="1" aria-label="The camera's nearest"><input id="optCamHi" type="range" min="0" max="1000" step="1" aria-label="The camera's farthest"></div>
+    <h3>Sound</h3>
+    <div class="seg"><button id="optSndOn" aria-pressed="true">On</button><button id="optSndOff" aria-pressed="false">Off</button></div>
+    <div id="optSound"></div>
+    <div class="seg"><button id="optSndCopy">Copy numbers</button><button id="optSndReset">Reset sound</button></div>
     <h3>World scale</h3>
     <div class="nums"><span>The valley and its places <b id="optWorldTxt"></b></span></div>
     <div class="pips"><div class="track"></div><input id="optWorld" class="one" type="range" min="0" max="1000" step="1" aria-label="World scale"></div>
