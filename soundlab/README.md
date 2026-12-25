@@ -14,9 +14,9 @@ A test page of its own for the sounds of Fold & Fly. Tony, 2026-12-24: "Make a c
 5. **River**: a water generator, from a brook to a river.
 6. **Birds** (lab 5, Tony, 2026-12-25: "We need a bunch of birdcalls."): one button for each bird of the game (spec 12.1). A tap plays its first call and shows the name, and the next tap plays its other call. "A wave" lets the attackers call by turns.
 7. **Fire** ("And we need fire noise."): one sound from a campfire of matches to one wing on fire and a whole plane on fire.
-8. **Night** ("crickets.and frogs"): the crickets and the frogs, each with a switch to hear it alone.
+8. **Night** ("crickets.and frogs"): the crickets and the frogs, each with a switch to hear it alone. It is calm since lab 6. Tony, 2026-12-25: "The night has way too much going on. The not battle guns blazing part is peaceful zen flying."
 
-The Everything panel has "Birds attack" (with the battle theme), "Fire" and "Night", and a volume for each of the three. **The game does not have these three yet**: they wait for Tony's ear and his yes.
+The Everything panel has "Birds attack" (with the battle theme), "Fire" and "Night", and a volume for each of the three. **The game does not have these three yet**: they wait for Tony's yes. The starts are his numbers of 2026-12-25, except "How busy", which is new in lab 6.
 
 ## Files
 
@@ -28,7 +28,7 @@ The Everything panel has "Birds attack" (with the battle theme), "Fire" and "Nig
 - `../proc/wild.js`: the birds, the fire and the night. It is a part of the generator that only this page holds. The game's `build.py` does not list it, and without it `proc/sound.js` makes the same samples as before, bit for bit.
 - `scene.js`: the clock with its slow motion, and what each panel tells the sound. `view.js`: the picture (WebGL2). `page.js`: the controls and the perf monitor.
 - `check.js`: renders each panel in node, writes WAV files and prints levels and CPU times.
-- `check_wild.js`: renders each bird, the fire and the night in node, measures the sound that comes out, holds it against the published figures below, and prints CPU times.
+- `check_wild.js`: renders each bird, the fire and the night in node, measures the sound that comes out, holds it against the published figures below, checks that the calm night stays calm, and prints CPU times.
 - `build.py`: `python3 -I soundlab/build.py` writes `index.html`.
 
 To harvest again after the plane or the step changes, from the repository's folder: `OUT=/tmp node soundlab/harvest_crash.js 0:0 small 3`, the same with `8 large 3`, `OUT=/tmp node soundlab/harvest_flight.js 0 small 18`, the same with `8 large 18`, then `node soundlab/pack.js /tmp` and the build.
@@ -64,9 +64,11 @@ To harvest again after the plane or the step changes, from the repository's fold
 
 Claude's own numbers, with no published figure found: the golden eagle's real yelps, the merlin's chips, the falcon's wail, the raven's knocking, the crow's rattle, how many notes a second the falcons make, how many crackles a second a fire makes, and every volume.
 
+**The calm night.** The animals take turns: one cricket sings for 4 to 8 s, softly at first and softly at the end, or one frog calls a few times from the far bank. Then nobody sings for some seconds. At the start value nobody sings for 44% of the time, and a quiet spell lasts 4.4 s in the middle case. With lab 5 at Tony's numbers there was no quiet at all: the crickets sang for 99% of the time and the frogs for 93%, even with "How many" at its lowest. The whole night is 14 dB softer in the mean. Each single animal still keeps its published pitch and rhythm.
+
 **How the game starts a call**: an event of five numbers goes to the sound thread: the game time, the call's number, the bird's place (0 to 7), its loudness and a dice from 0 to 1. `FBF.wild.CALL.merlin[0]` is the merlin's attack chatter, `[1]` its chips, and `raven`, `falcon`, `starlings`, `eagle` and `crow` work the same way. Each frame's row (`FBF.wild.pack`) gives where each place is, left to right and in meters, so a call moves with its bird, and it opens the birds, the fire (with its size from 0 to 1) and the night. `soundlab/scene.js` (`cry` and `wild`) shows both, and `FBF.speaker.send` takes them as its last two arguments.
 
-**CPU**, in node on Claude's computer, ms for a 16.7 ms frame: one bird 0.01 to 0.03, a wave of six birds 0.05, a campfire 0.02, a plane on fire 0.03, the night 0.03. Flight, five props and the river take 0.08 without them, and 0.16 with a wave, a burning plane and the night at once. A part that is off costs nothing.
+**CPU**, in node on Claude's computer, ms for a 16.7 ms frame: one bird 0.01 to 0.03, a wave of six birds 0.05, a campfire 0.02, a plane on fire 0.02, the night 0.015. Flight, five props and the river take 0.08 without them, and 0.15 with a wave, a burning plane and the night at once. A part that is off costs nothing. On Tony's phone, with lab 5 and Measure: a wave of birds 0.05, a plane on fire 0.06, the night 0.06, everything in the large crash 0.29 without the three and 0.36 with them. The live sound thread showed 1.42 there.
 
 ## What each linked slider moves
 
@@ -86,7 +88,8 @@ Claude's own numbers, with no published figure found: the golden eagle's real ye
 - **Wood, dry to wet** (fire): fewer and duller crackles, and more hiss.
 - **Flames, steady to lapping** (fire): how deep the flames puff.
 - **Night, cool and slow to warm and fast**: the air's temperature, from 10 to 30 C. The crickets' chirps follow Dolbear's law, and their pulses and the tree crickets' pitch go with them.
-- **How many, a few to a chorus** (night), and **Frogs, high peepers to low bullfrogs**: which frogs sit at the stream, with the ribbit in the middle.
+- **How busy, nearly silent to a chorus** (night): how long the quiet lasts between two singers, how many may sing at the same time, how long a phrase is, how far away they sit, and how loud the far ones are. Up to 36% only one animal sings at a time.
+- **Frogs, high peepers to low bullfrogs** (night): which frogs sit at the stream, with the ribbit in the middle.
 - **Time** and **Pitch** have two ends each: at the slowest time and at normal time. The pitch follows the clock between them. **Tone** moves one panel's pitch.
 
 ## Known limits
