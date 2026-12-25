@@ -18,6 +18,10 @@ A test page of its own for the sounds of Fold & Fly. Tony, 2026-12-24: "Make a c
 
 The Everything panel has "Birds attack" (with the battle theme), "Fire" and "Night", and a volume for each of the three. **The game has these three since build 236** (Tony, 2026-12-25: "Quietly though. Barely below the music, blended witht the props. Birds are a little louder."). The crickets and the frogs sing at night. The calls and the fire wait for the birds and the fires. The starts are his numbers of 2026-12-25, except "How busy" and the three whole volumes, which are Claude's for his words.
 
+9. **Weapons** (lab 8, Tony, 2026-12-25: "Next up is weapons."): the nine guns of the spec (13.6). A tap on a gun plays its load, its shot and its hit, and the next tap plays its next size: the slingshot has four, and the guns that grow have two. "Load", "Shot" and "Hit" play one of the three alone, and "Hit" goes from a bird to wood to the ground. "All nine" plays them in turn.
+
+The Everything panel has "Guns": the crew winds, fires and hits, on two posts of the small plane or five of the large one, and all nine guns come by turns. With "Birds attack" it is a fight under the battle theme. **The game does not have the weapons' sounds yet**: they wait for Tony's yes. Every start is Claude's.
+
 ## Files
 
 - `harvest_crash.js`: runs the nose drop one time on the CPU step with the air, and keeps each slot's places and breaks. 3 s of game time took 180 s (small) and 295 s (large) on Claude's machine.
@@ -26,6 +30,9 @@ The Everything panel has "Birds attack" (with the battle theme), "Fire" and "Nig
 - `../proc/sound.js`: the generator. This page, `check.js` and the game run the same text. Its host gives it each frame's clock and state as one row of numbers (`pack`, `read`), and the breaks (`events`). Its `GROUPS` is the list of sliders for this page and for the game's options.
 - `../proc/speaker.js`: the sound thread, at 32000 samples a second, with the measure of its CPU time.
 - `../proc/wild.js`: the birds, the fire and the night. It is a part of the generator, and `proc/sound.js` makes it where a page holds the file. With the three off, the samples are the same as without it, bit for bit.
+- `../proc/arms.js`: the weapons. It is a part of the generator in the same way, on the pages that hold the file: this one, so far. With no gun at work, or without the file, the samples are the same, bit for bit.
+- `guns.js`: the pictures of the nine guns, in some strokes each.
+- `check_arms.js`: measures the pitches of the guns' parts, holds each size against the one before, measures the fight's loudness, and prints CPU times.
 - `scene.js`: the clock with its slow motion, and what each panel tells the sound. `view.js`: the picture (WebGL2). `page.js`: the controls and the perf monitor.
 - `check.js`: renders each panel in node, writes WAV files and prints levels and CPU times.
 - `check_wild.js`: renders each bird, the fire and the night in node, measures the sound that comes out, holds it against the published figures below, checks that the calm night stays calm, and prints CPU times.
@@ -70,6 +77,30 @@ Claude's own numbers, with no published figure found: the golden eagle's real ye
 
 **CPU**, in node on Claude's computer, ms for a 16.7 ms frame: one bird 0.01 to 0.03, a wave of six birds 0.05, a campfire 0.02, a plane on fire 0.02, the night 0.015. Flight, five props and the river take 0.08 without them, and 0.15 with a wave, a burning plane and the night at once. A part that is off costs nothing. On Tony's phone, with lab 5 and Measure: a wave of birds 0.05, a plane on fire 0.06, the night 0.06, everything in the large crash 0.29 without the three and 0.36 with them. The live sound thread showed 1.42 there.
 
+## The weapons
+
+Every gun is junk, so each sound is built from what its junk does. `node soundlab/check_arms.js` measures the pitches that come out. **No published measurement of any of these guns was found, and nobody has compared them with a recording.** The table names the formula or the figure that a pitch comes from.
+
+| Gun | What sounds | Pitch from | Made here |
+|---|---|---|---|
+| Slingshot | the seed packet crinkles, the band creaks back; it cracks, slaps the fork, and swings | the root of stress / density, over twice the length: 330 Hz for the game's own band | 344 Hz small, 51 Hz across the wing |
+| Blowgun | the pin slides in, a breath; a puff, and the straw's note as the dart leaves | a tube closed at one end, c / 4 (L + 0.6 r): 936 Hz for 90 mm. [A bubble's burst in a gel](https://arxiv.org/pdf/0807.0094) follows the same kind of rule: wavelength 1.6 cm + 2.8 L | 938 Hz |
+| Thimble catapult, pipe cannon | BBs pour in; the arm stops dead and the thimble rings. The cannon: 22 rounds go off in the pipe, and their brass rains down | the same tube rule for the pipe: 283 Hz for 300 mm | 281 Hz |
+| Clothespin crossbow, mousetrap ballista | the engine winds the string, the jaws bite; they clap shut. The trap's bar cracks on its board | a free bar, 1.03 h / L^2 sqrt(E / rho): 3.6 kHz for half a clothespin | 3.75 kHz |
+| Ratchet-wheel gatling, ball turret | a pawl falls from tooth to tooth; the wheel flicks a clip at each tooth, like a card in bicycle spokes | [one click for each of 32 spokes](https://physicsforums.com/threads/calculating-clicks-spoke-card-oscillations-and-rotational-motion.932914/post-5894567): 16 a second at half a turn | 17 a second |
+| Match rocket, a rack | the match slides into its straw; the head scratches, flares, and leaves with a hiss; it bursts and crackles | [a jet is loudest at 0.2 speed / width](https://core.ac.uk/download/76995843.pdf): 3 kHz for 30 m/s out of 2 mm | the hiss starts at 3.3 kHz |
+| Pen-spring mortar | the spring goes down coil by coil, the pen clicks; a boing and the barrel's pop; the capsule splits and its BBs rain | the root of stiffness / mass, over 2: 450 Hz | 445 Hz |
+| Hot glue gun | the trigger, the soft stick; blup; splat, and strings | a drop that closes over its air climbs in pitch | climbs |
+| Magnifying glass | a cloth squeaks, a click; a thin note and a sizzle; the feather crackles and catches | light makes no sound, so its shot is invented | |
+
+Claude's own numbers, with no figure behind them: every loudness, how long each part lasts, the stiffness and the mass of the spring and the stress left in the band, how much lower a bigger gun is, and the hits on feathers, bark and turf.
+
+A bigger size is lower and louder in every gun: 2 to 10 dB for each step. The fight on the large plane, the guns alone, measures -18.6 LUFS, and the battle theme about -21. The crew's fight leaves out the band across the wing, since the player fires that one.
+
+**How the game starts a gun's sound**: `FBF.arms.say(list, t, gun, act, o)` puts one event of 11 numbers at the end of a list, and `FBF.speaker.send` takes the list as its last argument. `gun`: `FBF.arms.GUN.sling` and so on. `act`: `FBF.arms.ACT.load`, `.shot`, `.hit` or `.stop`. `o`: `size` (0 the smallest), `post` (the gun's own number on the plane), `pan` (-1 to 1), `dist` (m from the eye), `len` (s of game time: how long the winding takes, or how long a gatling or the lens holds), `on` (`FBF.arms.ON.bird`, `.wood` or `.ground`, for a hit) and `dice` (0 to 1). For the light slingshot that is one load as the critter starts to draw (`len: 1.2`), one shot as the BB leaves, and one hit where it lands. A shot ends its own gun's load, and a stop silences a gun that was lost. A page also lists `proc/arms.js` between `proc/sound.js` and `proc/speaker.js`.
+
+**CPU**, in node on Claude's computer, ms for a 16.7 ms frame: one gun 0.015 to 0.055 while it loads, fires and hits, the most for the rack of rockets. The large plane's cruise takes 0.085, with a wave of birds 0.14, and with the fight too 0.18. With birds, fire and night it takes 0.16, and with the fight too 0.21. With no gun at work it costs nothing. Measure on the page gives a phone's own times.
+
 ## What each linked slider moves
 
 - **Breaks, clean snap to slow crunch**: the percent chance that a break is a crunch. A clean break is one sharp crack with the stick's own ring. A crunch splinters into 5 to 44 small cracks, spread over 22 ms (glue) or 75 ms (a stick) of game time, lower and in bursts.
@@ -90,6 +121,10 @@ Claude's own numbers, with no published figure found: the golden eagle's real ye
 - **Night, cool and slow to warm and fast**: the air's temperature, from 10 to 30 C. The crickets' chirps follow Dolbear's law, and their pulses and the tree crickets' pitch go with them.
 - **How busy, nearly silent to a chorus** (night): how long the quiet lasts between two singers, how many may sing at the same time, how long a phrase is, how far away they sit, and how loud the far ones are. Up to 36% only one animal sings at a time.
 - **Frogs, high peepers to low bullfrogs** (night): which frogs sit at the stream, with the ribbit in the middle.
+- **Bands, soft thwap to sharp snap** (weapons): the crack of a band that comes back, against its swing and the air that it pushes.
+- **Wood and metal, dull knock to bright clack** (weapons): the pitch, the ring and the crack of every blow, the ratchets and the wheels.
+- **Fire and air, thin fizz to big whoosh** (weapons): the low part and the length of the rockets' flare, their burst, and the pipe cannon's boom.
+- **Hits, soft thud to hard crack** (weapons): the body under the feathers against the shot on the quill.
 - **Time** and **Pitch** have two ends each: at the slowest time and at normal time. The pitch follows the clock between them. **Tone** moves one panel's pitch.
 
 ## Known limits
