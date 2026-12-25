@@ -28,19 +28,24 @@ Live: `brushlab/` on the game's site. Tony, 2026-12-25: "Let's actually just bak
 
 ## The high flight
 
-Tony, 2026-12-25: "Keep going give us a high up flight render over the valley like this", with an ink wash picture (a river between dark cliffs, mist, a red sun). The plane is the recorded flight, played over and over (its end blends into its start) and carried down the game's own valley from station 5120 m to 6900 m, a little over the rim: about 90 m over the river at the start.
+Tony, 2026-12-25: "give us a high up flight render over the valley like this", with an ink wash picture (a river between dark cliffs, mist, a red sun). Then, on the first version, with a blue sketch over it: "As you go higher more color fades in. The screenshot should be a habdfull of fades and colors blotched between the lines I've shown in blue. They are very rough sketch lines highlighting the major lines of the world. The fill of those is more traditional watercolor wash look." and "Make it look like a brush drawn landscape in few strokes."
 
-- `land.js` lays the valley as rows across its axis, straight from `proc/valley.js`'s slices: the floor, each wall at the valley's own 97 heights, and the desert behind the rim. A row stands each 4 m, 2.1 km ahead, in a ring on the GPU. Near rows draw each 4 m, far ones each 8 and 16 m. At 8 m/s two new rows a second join, so the endless valley costs the CPU next to nothing.
-- `land.wgsl` paints them: three washes with their own edges, strokes down the rock, bare paper along a cliff's top, the stipple of tiny lines (dense where the wash is dark), the river with the sky's light in it, the road. Each mark's place comes from the station and the way along the ground, so the paint holds to the land. Its size follows the distance in steps that blend.
-- The mist lies on the floor and thins upward, in banks, so a ridge's foot is lost and its top stands clear. The far land goes blue grey, then into the light.
-- The scrub is up to 72 dabs and blades a row, strewn once as a row joins. It is ground cover, not the trees: those are Tony's.
+The plane is the recorded flight, played over and over (its end blends into its start) and carried down the game's own valley from station 5120 m to 6900 m. It starts about 27 m over the river and climbs for 300 m of the way to a little over the rim.
+
+- `land.js` lays the valley as rows across its axis, straight from `proc/valley.js`'s slices: the floor, each wall at 49 heights, and the desert behind the rim. A row stands each 4 m, 2.1 km ahead, in a ring on the GPU. Near rows draw each 4 m, far ones each 8 and 16 m. At 8 m/s two new rows a second join, so the endless valley costs the CPU next to nothing.
+- **The major lines** (`vsLn`) are twelve ribbons: on each side the inner gorge's rim, two cliffs' tops and the valley's rim, then the stream's banks and the road's sides. A line is as strong as its edge is sharp, so it goes where a cliff ends. Each is a row of long strokes that press down, run dry and lift off.
+- **The outlines** (`vsHu`) stand where the land turns away from the eye: the land's far side draws once more in ink, pushed out by a stroke's width.
+- **The washes** (`fsVl`) are thin layers of paint over white paper (`mixPaint`: each paint takes its part of the light). A dark one starts under each line and fades out below it. Between the lines lie one soft wash and one with a wet edge. Along a line the paper stays bare. Each wash's place comes from the station and the way along the ground, so the paint holds to the land, and its size follows the distance in steps that blend.
+- **Color comes with the height** (`RISE` in `land.js`): grey ink up to 22 m over the floor, then the blue, the green and the ochre, and last the warm reds, all there at 92 m. The two heights are Claude's numbers.
+- The mist is bare paper. It lies on the floor and thins upward, in banks.
 - The far hills are painted on the sky. Nothing in the world stands there.
 - The sun is the game's own disc, 3 degrees up. In this view it follows the look down the valley by 5 s, not the game's 15 s, so that it stays in the narrow picture.
 - The view is the lab's: 21 degrees over the plane, 2.5 times the following cam's distance, looking 300 m down the valley.
+- The first version's scrub, rock strokes and stipple on the land are gone from this view (commit 11c3f51 has them). The clouds keep a little of the stipple.
 
 ## Not in it yet
 
-The painted land in the low flights (there the land is still bare paper with the outline of the shadow), the shadow as denser stipple, the trees, the wheels, the crane and the webs, the one crease that travels over the plane.
+The painted land in the low flights (there the land is still bare paper with the outline of the shadow), the stipple near the ground, the shadow in it, the trees, the wheels, the crane and the webs, the one crease that travels over the plane.
 
 ## Into the main build
 

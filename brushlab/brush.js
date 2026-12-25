@@ -40,7 +40,7 @@ FBF.brush = (function () {
     const t = dev.createTexture({ size: [n, n], format: 'r8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }); dev.queue.writeTexture({ texture: t }, d, { bytesPerRow: n }, [n, n]); return t;
   }
   async function create(R, brk) { // R: render/render.js's renderer. brk: the plane's marks at the start
-    const dev = R.dev, E = R.E, St = E.St, U = GPUBufferUsage, C = FBF.PHYS.build, X = { R: R, on: { strokes: true, props: true, paper: true, land: true, sky: true, scrub: true }, dark: 0, spin: 1, turn: 0, grain: 1, f: new Float32Array(16), jump: 1 };
+    const dev = R.dev, E = R.E, St = E.St, U = GPUBufferUsage, C = FBF.PHYS.build, X = { R: R, on: { strokes: true, props: true, paper: true, land: true, sky: true, lines: true }, dark: 0, spin: 1, turn: 0, grain: 1, f: new Float32Array(16), jump: 1 };
     const head = 'const SCATTER = ' + C.glue.scatter.toFixed(6) + '; const STICKW = ' + W.stick.toFixed(5) + '; const LOOSEW = ' + W.loose.toFixed(5) + ';\n', mod = X.mod = dev.createShaderModule({ code: FBF.wgsl.draw + '\n' + head + FBF.wgsl.brush + (FBF.wgsl.land || '') });
     X.bend = 2 * C.glue.strength * C.glue.t / (C.glue.E * C.stick.width); X.grip = C.glue.strength * C.stick.width * C.stick.width * (4 + C.glue.endGrain); X.snap = C.pushSnap;
     const cp = (e) => dev.createComputePipelineAsync({ layout: 'auto', compute: { module: mod, entryPoint: e } }), over = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } }, V3 = (o) => ({ arrayStride: 36, attributes: [0, 1, 2].map((i) => ({ shaderLocation: i, offset: 12 * i, format: 'float32x3' })) });
