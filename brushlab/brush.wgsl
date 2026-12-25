@@ -14,9 +14,9 @@ struct Stroke { // one piece of a brush stroke: from a to b
   p: vec4<f32>,  // the point before its start on the same stroke, and 1 where there is one
   n: vec4<f32>,  // the point after its end, and 1 where there is one
   u: vec4<f32>,  // how far along the whole stroke it starts and ends (m), the stroke's length (m), its seed
-  c: vec4<f32>,  // its kind (0 ink, 1 an open stick, 2 a rib under paper), its load at its start and at its end, its shake (0 to 1)
+  c: vec4<f32>,  // its kind (0 ink, 1 an open stick, 2 a rib under paper), its load at its start and at its end (ink: how far it stands toward the eye, in its own widths, and to its side, in half widths), its shake (0 to 1)
 }
-const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0;
+const OVER = 5.0; const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0;
 @group(0) @binding(24) var<uniform> bru: Brush;
 @group(0) @binding(25) var<storage, read_write> ldw: array<vec4<f32>>; // 6 a stick: its drawn ends with its load at each, its two middles with its shake and its age since a break (s), then its bends in the draw before
 @group(0) @binding(26) var<storage, read> ldr: array<vec4<f32>>;
@@ -52,11 +52,12 @@ fn pgap(a: u32, b: u32) -> vec3<f32> { // from joint a to joint b, with the low 
 @compute @workgroup_size(64) fn paperB(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a paper square
   let s = gi.x; if (4u * s >= arrayLength(&qcw)) { return; }
   let P = paperOf(s); let c = 0.25 * (P.c0 + P.c1 + P.c2 + P.c3); let nv = psd[s] * cross(P.c2 - P.c0, P.c3 - P.c1);
-  qcw[4u * s] = vec4<f32>(P.c0, select(0.0, select(1.0, 2.0, P.K != 0u), P.on > 0.5)); qcw[4u * s + 1u] = vec4<f32>(P.c1, dot(nv, cam.eye.xyz - c)); qcw[4u * s + 2u] = vec4<f32>(P.c2, f32(P.K)); qcw[4u * s + 3u] = vec4<f32>(P.c3, 0.0);
+  qcw[4u * s] = vec4<f32>(P.c0, select(0.0, select(1.0, 2.0, P.K != 0u), P.on > 0.5)); qcw[4u * s + 1u] = vec4<f32>(P.c1, dot(nv, cam.eye.xyz - c) / max(length(nv) * distance(cam.eye.xyz, c), 1e-12)); qcw[4u * s + 2u] = vec4<f32>(P.c2, f32(P.K)); qcw[4u * s + 3u] = vec4<f32>(P.c3, 0.0);
 }
 fn half16(v: u32, hi: bool) -> u32 { let r = select(v & 0xffffu, v >> 16u, hi); return select(r, 0xffffffffu, r == 0xffffu); }
 fn onSq(s: u32) -> bool { if (s == 0xffffffffu) { return false; } return qcr[4u * s].w == 1.0; } // its paper lies whole on its sticks
 fn faces(s: u32) -> bool { if (s == 0xffffffffu) { return false; } return qcr[4u * s].w == 1.0 && qcr[4u * s + 1u].w > 0.0; } // and its outside faces the eye
+fn cosOf(s: u32) -> f32 { if (!onSq(s)) { return -1.0; } return qcr[4u * s + 1u].w; } // how squarely its outside faces the eye
 fn midSq(s: u32) -> vec3<f32> { return 0.25 * (qcr[4u * s].xyz + qcr[4u * s + 1u].xyz + qcr[4u * s + 2u].xyz + qcr[4u * s + 3u].xyz); }
 fn open(a: u32, b: u32, c: u32, d: u32) -> bool { // the surface of a or b ends at this edge. Its outline shows, but not through another surface (c and d) that goes on over the edge, with the eye on its outside and the first one behind it
   if (!(faces(c) && faces(d))) { return true; } let s = select(b, a, onSq(a)); let p = qcr[4u * c].xyz; let n = cross(qcr[4u * c + 2u].xyz - p, qcr[4u * c + 3u].xyz - qcr[4u * c + 1u].xyz); let e = dot(n, cam.eye.xyz - p); return dot(n, midSq(s) - p) * sign(e) > 0.0;
@@ -70,7 +71,8 @@ const EMPTY = Stroke(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0
     let w0 = pln[4u * q]; let w1 = pln[4u * q + 1u]; let ru = bitcast<vec4<f32>>(pln[4u * q + 2u]); let ou = bitcast<vec4<f32>>(pln[4u * q + 3u]); let i = w0.x & 0xffffu; let j = w0.x >> 16u; let stick = q < nS;
     let s0 = half16(w0.z, false); let s1 = half16(w0.z, true); let s2 = half16(w0.w, false); let s3 = half16(w0.w, true); let A = q; let B = nS + q; // its two places
     let turn = (onSq(s0) && onSq(s1) && faces(s0) != faces(s1)) || (onSq(s2) && onSq(s3) && faces(s2) != faces(s3)); // the surface turns away from the eye here, so this is its edge in the picture
-    let ink = turn || ((onSq(s0) != onSq(s1)) && open(s0, s1, s2, s3)) || ((onSq(s2) != onSq(s3)) && open(s2, s3, s0, s1)); let cover = faces(s0) || faces(s1) || faces(s2) || faces(s3); let seed = f32(w1.z & 0xffu); var sh = 0.0;
+    let c0 = max(cosOf(s0), cosOf(s1)); let c1 = max(cosOf(s2), cosOf(s3)); let corner = onSq(s0) != onSq(s1) && onSq(s2) != onSq(s3); let seen = select(1.0, smoothstep(0.0, 0.06, max(c0, c1)) * mix(1.0, 0.70, smoothstep(0.03, 0.32, min(c0, c1))), corner); // a corner of a solid: no line where both its sides turn away, a full one where one does, and a lighter one where the eye sees both
+    let ink = seen > 0.05 && (turn || ((onSq(s0) != onSq(s1)) && open(s0, s1, s2, s3)) || ((onSq(s2) != onSq(s3)) && open(s2, s3, s0, s1))); let cover = faces(s0) || faces(s1) || faces(s2) || faces(s3); let seed = f32(w1.z & 0xffu); var sh = 0.0;
     var o = EMPTY; var e = EMPTY;
     if (stick) {
       let a = ldr[6u * q]; let b = ldr[6u * q + 1u]; let c = ldr[6u * q + 2u]; let d = ldr[6u * q + 3u]; sh = c.w;
@@ -87,7 +89,8 @@ const EMPTY = Stroke(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0
       }
     }
     if (!stick) { let k = half16(w1.w, false); if (k != 0xffffffffu) { sh = ldr[6u * k + 2u].w; } } // a free edge shakes with the stick that carries its strip
-    if (ink) { let w = select(bitcast<f32>(w1.y), ru.w, turn); let pn = pln[4u * q].y; e = EMPTY; e.a = vec4<f32>(pjoint(i), w); e.b = vec4<f32>(pjoint(j), w); e.p = ptOf(half16(pn, false)); e.n = ptOf(half16(pn, true)); e.u = vec4<f32>(ou.xyz, f32((w1.z >> 8u) & 0xffu) + 100.0); e.c = vec4<f32>(K_INK, 0.0, 0.0, sh); }
+    if (ink) { let w = max(vec2<f32>(f32(w1.y & 0xffffu), f32(w1.y >> 16u)) * 1e-6, vec2<f32>(select(0.0, 0.66 * ru.w, turn))) * seen; let pn = pln[4u * q].y; e = EMPTY; e.a = vec4<f32>(pjoint(i), w.x); e.b = vec4<f32>(pjoint(j), w.y); e.p = ptOf(half16(pn, false)); e.n = ptOf(half16(pn, true)); e.u = vec4<f32>(ou.xyz, f32((w1.z >> 8u) & 0xffu) + 100.0); let Pa = e.a.xyz; let near = select(select(s2, s0, onSq(s0)), select(s3, s1, onSq(s1)), turn && !faces(select(s2, s0, onSq(s0)))); let q = select(near, select(s2, s0, c0 >= c1), corner); let away = -sign(dot(cross(e.b.xyz - Pa, cam.eye.xyz - Pa), midSq(q) - Pa)); // the line stands outside the edge of what the eye sees, so its own paper hides none of it
+      e.c = vec4<f32>(K_INK, select(0.5, 0.1, (w1.z & 0x10000u) != 0u), away * 1.05 * select(1.0, 1.0 - smoothstep(0.02, 0.28, min(c0, c1)), corner), sh); }
     if (stick) { skw[A] = o; } skw[B] = e; return;
   }
   let s = q - nS - nF; let T = 2u * (nS + nF) + 4u * s; if (T + 3u >= arrayLength(&skw)) { return; }
@@ -101,23 +104,26 @@ const EMPTY = Stroke(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0
 struct SOut {
   @builtin(position) p: vec4<f32>,
   @location(0) @interpolate(linear) q: vec4<f32>,    // px along the piece and across it, the way along the whole stroke (m), its load
-  @location(1) @interpolate(flat) l: vec4<f32>,      // the piece's length (px), its half widths at its ends (px), px a meter
+  @location(1) @interpolate(flat) l: vec4<f32>,      // the piece's length (px), its half widths at its ends (px), px a meter (under 0: the hand went from its end to its start)
   @location(2) @interpolate(flat) m: vec4<f32>,      // the ways that halve its corners: at its start, at its end
   @location(3) @interpolate(flat) k: vec4<f32>,      // the stroke's length (m), its seed, its kind, its shake
 }
+fn slant(x: vec2<f32>, y: vec2<f32>, m: vec2<f32>) -> f32 { let d = select(x, m.x * x + m.y * y, dot(m, m) > 0.5); return 0.80 + 0.36 * d.y * d.y; } // the brush lies at a slant in the hand: a line across the picture is thinner than one down it
 fn toPx(c: vec4<f32>) -> vec2<f32> { return vec2<f32>(0.5, -0.5) * bru.v.xy * c.xy / c.w; }
 @vertex fn vsK(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> SOut {
   let s = skr[ii]; var o: SOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (s.a.w <= 0.0) { return o; }
-  let S = bru.s.x; let rib = s.c.x == K_RIB; let ea = cam.eye.xyz - s.a.xyz; let eb = cam.eye.xyz - s.b.xyz; let da = length(ea); let db = length(eb); let up = select(1.1 * max(s.a.w, s.b.w) + 0.0015, 0.0, s.c.x == K_STICK); // an ink line and a rib move toward the eye, over its own paper
+  let S = bru.s.x; let rib = s.c.x == K_RIB; let ea = cam.eye.xyz - s.a.xyz; let eb = cam.eye.xyz - s.b.xyz; let da = length(ea); let db = length(eb); let up = select(select(1.1, s.c.y, s.c.x == K_INK) * max(s.a.w, s.b.w) + 0.0015, 0.0, s.c.x == K_STICK); // an ink line and a rib move toward the eye, over its own paper
   var A = cam.vp * vec4<f32>(s.a.xyz + ea * (up / da), 1.0); var B = cam.vp * vec4<f32>(s.b.xyz + eb * (up / db), 1.0); let near = 0.05; if (A.w < near && B.w < near) { return o; }
   var u0 = s.u.x; var u1 = s.u.y; if (A.w < near) { let t = (near - A.w) / (B.w - A.w); A = mix(A, B, t); u0 = mix(u0, u1, t); } else if (B.w < near) { let t = (near - B.w) / (A.w - B.w); B = mix(B, A, t); u1 = mix(u1, u0, t); }
-  let pa = toPx(A); let pb = toPx(B); let d = pb - pa; let L = max(length(d), 1e-3); let x = d / L; let y = vec2<f32>(-x.y, x.x); let far = clamp(cam.eye.w / (min(da, db) * 380.0 * S), 0.0, 1.0); let least = select(select(1.1, 0.8, rib) * max(far, 0.42), 1.25, s.c.x == K_INK) * S; let ha = 0.5 * max(s.a.w * cam.eye.w / da, 2.0 * least); let hb = 0.5 * max(s.b.w * cam.eye.w / db, 2.0 * least);
-  var ma = vec2<f32>(0.0); var mb = vec2<f32>(0.0); // the halves of its corners, in its own frame
-  if (s.p.w > 0.5) { let C = cam.vp * vec4<f32>(s.p.xyz, 1.0); if (C.w > near) { let e = pa - toPx(C); let l = length(e); if (l > 0.5) { let h = e / l + x; if (length(h) > 0.4) { ma = normalize(vec2<f32>(dot(h, x), dot(h, y))); } } } }
-  if (s.n.w > 0.5) { let C = cam.vp * vec4<f32>(s.n.xyz, 1.0); if (C.w > near) { let e = toPx(C) - pb; let l = length(e); if (l > 0.5) { let h = e / l + x; if (length(h) > 0.4) { mb = normalize(vec2<f32>(dot(h, x), dot(h, y))); } } } }
-  let head = select(1.0, 1.75, s.c.x == K_STICK); let room = head * 1.2 * max(ha, hb) + (2.0 + 14.0 * s.c.w) * S; let t = f32(vi & 1u); let side = f32(vi >> 1u) * 2.0 - 1.0; let along = mix(-room, L + room, t);
+  var pa = toPx(A); var pb = toPx(B); let d = pb - pa; var L = max(length(d), 1e-3); var x = d / L; var y = vec2<f32>(-x.y, x.x); let far = clamp(cam.eye.w / (min(da, db) * 380.0 * S), 0.0, 1.0); let least = select(select(1.1, 0.8, rib) * max(far, 0.42), 1.25, s.c.x == K_INK) * S; var ha = 0.5 * max(s.a.w * cam.eye.w / da, 2.0 * least); var hb = 0.5 * max(s.b.w * cam.eye.w / db, 2.0 * least);
+  var ma = vec2<f32>(0.0); var mb = vec2<f32>(0.0); var ka = 1.0; var kb = 1.0; // the halves of its corners, in its own frame. A sharp corner has none: there both pieces end round
+  if (s.p.w > 0.5) { let C = cam.vp * vec4<f32>(s.p.xyz, 1.0); if (C.w > near) { let e = pa - toPx(C); let l = length(e); if (l > 0.5) { let h = e / l + x; if (length(h) > 1.55) { ma = normalize(vec2<f32>(dot(h, x), dot(h, y))); } else { ka = 0.0; } } } }
+  if (s.n.w > 0.5) { let C = cam.vp * vec4<f32>(s.n.xyz, 1.0); if (C.w > near) { let e = toPx(C) - pb; let l = length(e); if (l > 0.5) { let h = e / l + x; if (length(h) > 1.55) { mb = normalize(vec2<f32>(dot(h, x), dot(h, y))); } else { kb = 0.0; } } } }
+  if (s.c.x == K_INK) { ha *= slant(x, y, ma); hb *= slant(x, y, mb); let na = select(vec2<f32>(0.0, 1.0), vec2<f32>(-ma.y, ma.x) / max(ma.x, 0.5), dot(ma, ma) > 0.5); let nb = select(vec2<f32>(0.0, 1.0), vec2<f32>(-mb.y, mb.x) / max(mb.x, 0.5), dot(mb, mb) > 0.5); let qa = pa + ka * s.c.z * ha * (na.x * x + na.y * y); let qb = pb + kb * s.c.z * hb * (nb.x * x + nb.y * y); let e = qb - qa; let l = length(e);
+    if (l > 1.0 && dot(e, d) > 0.0) { pa = qa; pb = qb; let x1 = e / l; let y1 = vec2<f32>(-x1.y, x1.x); let ra = ma.x * x + ma.y * y; let rb = mb.x * x + mb.y * y; ma = vec2<f32>(dot(ra, x1), dot(ra, y1)); mb = vec2<f32>(dot(rb, x1), dot(rb, y1)); x = x1; y = y1; L = l; } }
+  let head = select(1.0, 1.75, s.c.x == K_STICK); let room = head * 1.2 * max(ha, hb) + (2.0 + 14.0 * s.c.w) * S; let t = f32(vi & 1u); let side = f32(vi >> 1u) * 2.0 - 1.0; let more = select(0.0, OVER * max(ha, hb), s.u.z < 0.0); let along = mix(-room - select(0.0, more, u0 >= -0.9999 * s.u.z), L + room + select(0.0, more, u1 >= -0.9999 * s.u.z), t); // a closed line runs on past the corner where it ends
   let q = pa + x * along + y * side * room; let f = clamp(along / L, 0.0, 1.0); let w = mix(A.w, B.w, f); let z = mix(A.z, B.z, f);
-  o.p = vec4<f32>(q * vec2<f32>(2.0, -2.0) / bru.v.xy * w, z, w); o.q = vec4<f32>(along, side * room, mix(u0, u1, along / L), 0.0); o.l = vec4<f32>(L, ha, hb, L / max(u1 - u0, 1e-5)); o.m = vec4<f32>(ma, mb); o.k = vec4<f32>(s.u.z, s.u.w, s.c.x, s.c.w); o.q.w = mix(s.c.y, s.c.z, f);
+  o.p = vec4<f32>(q * vec2<f32>(2.0, -2.0) / bru.v.xy * w, z, w); o.q = vec4<f32>(along, side * room, mix(u0, u1, along / L), 0.0); o.l = vec4<f32>(L, ha, hb, select(-1.0, 1.0, u1 >= u0) * L / max(abs(u1 - u0), 1e-5)); o.m = vec4<f32>(ma, mb); o.k = vec4<f32>(s.u.z, s.u.w, s.c.x, s.c.w); o.q.w = mix(s.c.y, s.c.z, f);
   return o;
 }
 const INK = vec3<f32>(0.085, 0.075, 0.07); const BRN = vec3<f32>(0.30, 0.185, 0.105); const RED = vec3<f32>(0.74, 0.16, 0.10); const ORANGE = vec3<f32>(0.93, 0.50, 0.10); const PAPER = vec3<f32>(0.988, 0.976, 0.953);
@@ -125,28 +131,41 @@ fn tone(c: vec3<f32>) -> vec3<f32> { // dark mode: black and white change places
   if (bru.s.w < 0.5) { return c; } let d = (c + 1.0 - max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * 0.93 + 0.045; let l = (d.r + d.g + d.b) / 3.0; return clamp(vec3<f32>(l * 1.03) + (d - l) * 1.7, vec3<f32>(0.0), vec3<f32>(1.0));
 }
 fn tex(u: f32, v: f32) -> f32 { return textureSampleLevel(btex, bsam, vec2<f32>(u, v) * 0.00390625, 0.0).r; }
-fn grainAt(p: vec2<f32>) -> f32 { let q = p / bru.s.x; let a = 0.6 * tex(q.x * 0.36, q.y * 0.36) + 0.4 * tex(q.x * 0.11 + 31.0, q.y * 0.7); return clamp((a - 0.5) * 1.9 + 0.5, 0.0, 1.0); } // the paper's grain, fixed to the sheet that the game is drawn on
+fn grainAt(p: vec2<f32>) -> f32 { let q = p / bru.s.x; let a = 0.55 * tex(q.x * 0.374 + q.y * 0.191, q.y * 0.374 - q.x * 0.191) + 0.45 * tex(q.x * 0.120 - q.y * 0.148 + 31.0, q.y * 0.120 + q.x * 0.148); return clamp((a - 0.5) * 1.9 + 0.5, 0.0, 1.0); } // the paper's grain, fixed to the sheet that the game is drawn on. Each layer lies at its own slant, so no weave shows
 fn hash1(x: f32) -> f32 { return fract(sin(x * 12.9898 + 4.1414) * 43758.5453); }
 fn headColor(h: f32) -> vec3<f32> { let i = u32(h) % 5u; if (i == 0u) { return vec3<f32>(0.72, 0.16, 0.10); } if (i == 1u) { return vec3<f32>(0.30, 0.46, 0.27); } if (i == 2u) { return vec3<f32>(0.90, 0.88, 0.80); } if (i == 3u) { return vec3<f32>(0.88, 0.70, 0.22); } return vec3<f32>(0.22, 0.36, 0.55); }
+fn hairs(u: f32, y0: f32, h: f32, seed: f32) -> f32 { let v = clamp(y0 / h, -1.4, 1.4) * 0.5 + 0.5; return 0.62 * tex(u + seed * 17.3, v * clamp(1.1 * h, 3.0, 11.0) + seed * 3.1) + 0.38 * tex(u * 2.7 + seed * 5.0, v * clamp(2.3 * h, 5.0, 24.0) + 31.0); } // the bristles' ink at the way u along a stroke (in bristles' lengths) and y0 px off its line
+fn brush(sH: f32, sT: f32, y0: f32, h: f32, tail: f32, br: f32, seed: f32, dry: f32) -> f32 { // the ink of one stroke of a full brush, at a place sH px from its start and sT px from its end, y0 px off its line, where it is h px wide to each side. br: its bristles' ink there (hairs).
+  // The tip goes down at a slant and presses, the line runs, and then it lifts: it thins to one side, and the bristles part
+  let q = clamp(sT / tail, 0.0, 1.0); let lift = (1.0 - q) * (1.0 - q); let sd = select(-1.0, 1.0, fract(seed * 0.37) > 0.5); let y = y0 + sd * 0.55 * h * lift; let s = sH + 0.55 * sd * y0 + 0.5 * h; let a = clamp(s / (1.7 * h), 0.0, 1.0); let r = (s - 2.4 * h) / (2.0 * h);
+  let w = h * sqrt(max(0.0, 1.0 - (1.0 - a) * (1.0 - a))) * (1.0 + 0.20 * exp(-r * r)) * pow(q, 0.62); if (w <= 0.05 || sT <= 0.0) { return 0.0; }
+  let d = dry + 0.86 * pow(1.0 - q, 1.5) - 0.20; return smoothstep(w + 0.75, w - 0.75, abs(y)) * smoothstep(d - 0.12, d + 0.12, (br - 0.5) * 1.9 + 0.5) * min(1.0, 1.4 * w);
+}
 @fragment fn fsK(i: SOut) -> @location(0) vec4<f32> {
-  let S = bru.s.x; let x = i.q.x; let u = i.q.z; let L = i.l.x; let kind = i.k.z; let seed = i.k.y; let len = max(i.k.x, 1e-4); let sh = i.k.w;
+  let S = bru.s.x; let x = i.q.x; let u = i.q.z; let L = i.l.x; let kind = i.k.z; let seed = i.k.y; let len = max(abs(i.k.x), 1e-4); let sh = i.k.w; let ppm = abs(i.l.w);
   if (dot(i.m.xy, i.m.xy) > 0.5 && dot(i.m.xy, i.q.xy) < 0.0) { discard; } if (dot(i.m.zw, i.m.zw) > 0.5 && dot(i.m.zw, i.q.xy - vec2<f32>(L, 0.0)) >= 0.0) { discard; } // past the line that halves the corner: the next piece's place
-  let g = grainAt(i.p.xy); var y = i.q.y; let ink = kind == K_INK; let rib = kind == K_RIB; let row = seed * 7.3;
-  y += (tex(u * 24.0, row) - 0.5) * select(1.2, 3.2, ink) * S; // the hand's wobble
+  let g = grainAt(i.p.xy); var y = i.q.y * sign(i.l.w); let ink = kind == K_INK; let rib = kind == K_RIB; let row = seed * 7.3;
+  y += (tex(u * 5.0, row) - 0.5) * select(1.0, 2.6, ink) * S; // the hand's slow drift
   var a = 1.0; if (sh > 0.02) { // the shake: the stroke parts at more and more places, and each piece moves by itself
     for (var n = 0u; n < 5u; n++) { let ln = 0.62 / f32(1u << n); let on = smoothstep(0.14 * f32(n), 0.14 * f32(n) + 0.22, sh); if (on <= 0.0) { break; } let c = u / ln + 0.37 * f32(n) + 0.13 * seed; let id = floor(c); let f = c - id; let h = hash1(id * 1.7 + seed + 31.0 * f32(n));
-      y += on * sh * S * ((h - 0.5) * 7.0 + (f - 0.5) * (hash1(h * 91.0) - 0.5) * 9.0 + 2.2 * sin(bru.s.y * (40.0 + 50.0 * h) + 6.28 * h)); let gap = on * 2.2 * S; let to = min(f, 1.0 - f) * ln * i.l.w; a *= smoothstep(gap - S, gap + S, to); }
+      y += on * sh * S * ((h - 0.5) * 7.0 + (f - 0.5) * (hash1(h * 91.0) - 0.5) * 9.0 + 2.2 * sin(bru.s.y * (40.0 + 50.0 * h) + 6.28 * h)); let gap = on * 2.2 * S; let to = min(f, 1.0 - f) * ln * ppm; a *= smoothstep(gap - S, gap + S, to); }
   }
-  let t = clamp(x / L, 0.0, 1.0); let un = clamp(u / len, 0.0, 1.0); var h = mix(i.l.y, i.l.z, t); var dry = 0.30; var t0 = 0.02; var t1 = 0.04; var bn = 10.0; var hd = 0.0;
-  if (kind == K_STICK) { dry = 0.30; t0 = 0.0; t1 = 0.10; bn = 6.0; let end = (len - u) * i.l.w; let hl = min(0.17 * len * i.l.w, 5.0 * h); hd = step(end, hl) * step(S * 1.6, h); if (hd > 0.0) { let r = end / hl; h *= 1.7 * sqrt(max(0.0, 1.0 - (2.0 * r - 1.0) * (2.0 * r - 1.0))); } } else if (rib) { dry = 0.20; t0 = 0.22; t1 = 0.26; bn = 8.0; h *= 0.35 + 0.65 * sin(3.14159 * un); }
-  if (hd < 0.5) { h *= (smoothstep(0.0, max(t0, 1e-3), un) * 0.75 + 0.25) * (1.0 - smoothstep(1.0 - t1, 1.0001, un) * 0.88); h *= 1.0 + 0.55 * (tex(u * 15.0 + 91.0, row + 3.0) - 0.5); }
+  let t = clamp(x / L, 0.0, 1.0); let un = clamp(u / len, 0.0, 1.0); var h = mix(i.l.y, i.l.z, t); let hair = 0.022 * exp2(round(log2(max(ppm, 1.0)))) / S;
+  if (ink) { // an outline: one stroke round its surface. A closed one ends over its own start and lifts off past that corner, so the two ends blend
+    h *= 1.0 + 0.20 * (tex(u * 9.0 + 91.0, row + 3.0) - 0.5); let px = len * ppm; let tail = clamp(0.30 * px, 3.0 * h, 24.0 * h); let ex = max(max(-x, x - L), 0.0); let yy = select(-1.0, 1.0, y >= 0.0) * length(vec2<f32>(ex, y)); // round at a corner's outside
+    if (i.k.x < 0.0) { let yo = select(yy, y, u < 0.0 || u > len); a *= brush(u * ppm, (len - u) * ppm + OVER * h, yo, h, tail, hairs(u * hair, yo, h, seed), seed, 0.02 + 0.10 * un); } else { a *= brush(u * ppm, (len - u) * ppm + 0.6 * h, yy, h, tail, hairs(u * hair, yy, h, seed), seed, 0.02 + 0.10 * un); }
+    if (a <= 0.003) { discard; } a *= mix(1.0, 0.86 + 0.28 * g, 0.5); return vec4<f32>(tone(INK), min(a, 0.97));
+  }
+  var dry = 0.30; var t0 = 0.0; var t1 = 0.10; var bn = 6.0; var hd = 0.0;
+  if (kind == K_STICK) { let end = (len - u) * ppm; let hl = min(0.17 * len * ppm, 5.0 * h); hd = step(end, hl) * step(S * 1.6, h); if (hd > 0.0) { let r = end / hl; h *= 1.7 * sqrt(max(0.0, 1.0 - (2.0 * r - 1.0) * (2.0 * r - 1.0))); } } else { dry = 0.20; t0 = 0.22; t1 = 0.26; bn = 8.0; h *= 0.35 + 0.65 * sin(3.14159 * un); }
+  if (hd < 0.5) { h *= (smoothstep(0.0, max(t0, 1e-3), un) * 0.75 + 0.25) * (1.0 - smoothstep(1.0 - t1, 1.0001, un) * 0.88); h *= 1.0 + 0.30 * (tex(u * 11.0 + 91.0, row + 3.0) - 0.5); }
   h = max(h, 0.35 * S); let ex = max(max(-x, x - L), 0.0); let B = length(vec2<f32>(ex, y)) / h; let soft = 1.0 / max(h, 0.5); a *= (1.0 - smoothstep(1.0 - soft * 0.9, 1.0 + soft * 0.6, B)) * min(1.0, h * 1.3); if (a <= 0.003) { discard; }
-  let v = clamp(y / h, -1.0, 1.0) * 0.5 + 0.5; let br = 0.62 * tex(u * 48.0 + seed * 17.3, v * bn + seed * 3.1) + 0.38 * tex(u * 190.0 + seed * 5.0, v * bn * 2.3 + 31.0); let dr = dry * (0.25 + select(0.95, 0.6, ink) * smoothstep(0.25, 1.0, un)) * clamp(h / (2.2 * S), 0.25, 1.0);
-  if (hd < 0.5) { a *= smoothstep(dr - 0.16, dr + 0.16, br + 0.12); } a = clamp(a * (0.82 + 0.25 * smoothstep(0.55, 0.95, abs(B)) + 0.1 * (br - 0.5)) * 1.04, 0.0, 1.0);
-  a = 0.6 * (clamp(2.0 * a, 0.0, 1.0) * g + clamp(2.0 * a - 1.0, 0.0, 1.0) * (1.0 - g)) + 0.4 * a; // the paper's grain takes the ink on its peaks first
+  let v = clamp(y / h, -1.0, 1.0) * 0.5 + 0.5; let br = 0.62 * tex(u * hair + seed * 17.3, v * bn + seed * 3.1) + 0.38 * tex(u * hair * 3.0 + seed * 5.0, v * bn * 2.3 + 31.0); let dr = dry * (0.25 + 0.95 * smoothstep(0.25, 1.0, un)) * clamp(h / (2.2 * S), 0.25, 1.0);
+  if (hd < 0.5) { a *= smoothstep(dr - 0.16, dr + 0.16, br + 0.12); } a = clamp(a * (0.86 + 0.2 * smoothstep(0.55, 0.95, abs(B)) + 0.1 * (br - 0.5)) * 1.04, 0.0, 1.0);
+  a = 0.4 * (clamp(2.0 * a, 0.0, 1.0) * g + clamp(2.0 * a - 1.0, 0.0, 1.0) * (1.0 - g)) + 0.6 * a; // the paper's grain takes the ink on its peaks first
   var c = INK; let ld = i.q.w;
   if (kind == K_STICK) { let fl = 0.5 + 0.5 * sin(bru.s.y * 38.0); c = mix(BRN, mix(BRN, ORANGE, 0.45 + 0.55 * fl), smoothstep(0.86, 0.92, ld)); c = mix(c, RED, smoothstep(0.93, 0.99, ld)); if (hd > 0.5) { c = headColor(seed * 7.0); } else { c = mix(c, c * 1.35 + 0.06, smoothstep(0.35, 1.0, v)); } }
-  else if (rib) { c = mix(mix(vec3<f32>(0.90, 0.89, 0.86), INK, smoothstep(0.15, 0.9, ld)), RED, smoothstep(0.9, 0.99, ld)); a *= smoothstep(0.12, 0.5, ld); }
+  else { c = mix(mix(vec3<f32>(0.90, 0.89, 0.86), INK, smoothstep(0.15, 0.9, ld)), RED, smoothstep(0.9, 0.99, ld)); a *= smoothstep(0.12, 0.5, ld); }
   return vec4<f32>(tone(c), a);
 }
 
@@ -157,17 +176,27 @@ fn headColor(h: f32) -> vec3<f32> { let i = u32(h) % 5u; if (i == 0u) { return v
 @fragment fn fsTB(i: TOut) -> @location(0) vec4<f32> { let w = i.w; let c = land(i.p.xy, w); if (w.x > cam.pat.x && w.x < cam.pat.z && w.y > cam.pat.y && w.y < cam.pat.w) { discard; } return c; }
 fn land(p: vec2<f32>, w: vec3<f32>) -> vec4<f32> { let g = grainAt(p); let s = shadowLine(w); return vec4<f32>(tone(mix(PAPER * (1.0 - 0.035 * bru.p.z * (1.0 - g)), INK, 0.7 * s * (0.55 + 0.45 * g))), 1.0); }
 
-// ---- The props: "a slowly rotating S inscribed in a circle as one smooth brushstroke." (Dec 18)
-struct ROut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: vec2<f32> }
-@vertex fn vsR(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>) -> ROut { // an instance a prop. a: its joint, its radius (m), its sense of turn, its seed
-  let j = u32(a.x); let q = trn[2u * j]; let r = a.y * 1.12; let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)) * 2.0 - 1.0; let ax = qrot(q, vec3<f32>(1.0, 0.0, 0.0)); let az = qrot(q, vec3<f32>(0.0, 0.0, 1.0)); let ay = qrot(q, vec3<f32>(0.0, 1.0, 0.0));
-  var o: ROut; let at = pjoint(j) + ay * 0.012; o.p = cam.vp * vec4<f32>(at + r * (c.x * ax + c.y * az), 1.0); o.q = c * 1.12; o.k = vec2<f32>(a.z, a.w); return o;
+// ---- The props: "a slowly rotating S inscribed in a circle as one smooth brushstroke." (Dec 18) At rest, and as a piece that broke off: "A single prop blade is a curve of the S as now. Just filled and made from tan woor." (Dec 25)
+struct ROut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: vec3<f32>, @location(2) @interpolate(flat) b: vec4<f32> }
+@vertex fn vsR(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) t: vec4<f32>, @location(3) d: vec4<f32>) -> ROut { // an instance a prop, or a blade that flies by itself. a: its joint (or -1), its radius (m), its sense of turn, its seed.
+  // b: with no joint, its hub's place in the world, and how far it is turned (rad). t: with no joint, its turn (a quaternion). d: from where to where each of its two blades is there (0 the hub, 1 the tip)
+  var q = t; var at = b.xyz; var ph = b.w; var spin = 0.0; if (a.x >= 0.0) { let j = u32(a.x); q = trn[2u * j]; at = pjoint(j) + qrot(q, vec3<f32>(0.0, 0.012, 0.0)); ph = a.z * bru.p.x + a.w; spin = bru.p.y; }
+  let r = a.y * 1.12; let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)) * 2.0 - 1.0; let ax = qrot(q, vec3<f32>(1.0, 0.0, 0.0)); let az = qrot(q, vec3<f32>(0.0, 0.0, 1.0));
+  var o: ROut; o.p = cam.vp * vec4<f32>(at + r * (c.x * ax + c.y * az), 1.0); o.q = c * 1.12; o.k = vec3<f32>(a.w, ph, spin); o.b = d; return o;
 }
-fn dab(d: f32, h: f32, e: f32, u: f32, v: f32, seed: f32, dry: f32) -> f32 { let br = 0.62 * tex(u * 9.0 + seed * 17.3, v * 9.0 + seed * 3.1) + 0.38 * tex(u * 40.0 + seed, v * 21.0 + 31.0); return (1.0 - smoothstep(h - e, h + e, d)) * smoothstep(dry - 0.16, dry + 0.16, br + 0.12); }
+const WOOD = vec3<f32>(0.80, 0.625, 0.41);
 @fragment fn fsR(i: ROut) -> @location(0) vec4<f32> {
-  let e = max(fwidth(i.q.x), fwidth(i.q.y)) * 0.8; let r = length(i.q); let th = atan2(i.q.y, i.q.x); let g = grainAt(i.p.xy); let sd = i.k.y; let spin = bru.p.y; let ph = i.k.x * bru.p.x + sd; let ut = fract((th - 0.4 * i.k.x * bru.p.x) / 6.2831853 + 0.17 * sd);
-  var a = spin * dab(abs(r - 0.965), 0.017 * (0.5 + 0.9 * sin(3.1416 * ut)) + 0.35 * e, e, ut * 6.2, (r - 0.965) / 0.034 + 0.5, sd, 0.28 + 0.3 * ut) * smoothstep(0.0, 0.03, ut) * smoothstep(1.0, 0.93, ut);
-  let q = vec2<f32>(cos(ph) * i.q.x + sin(ph) * i.q.y, cos(ph) * i.q.y - sin(ph) * i.q.x); let up = select(-1.0, 1.0, q.y >= 0.0); let m = q * up; let c = m - vec2<f32>(0.0, 0.49); var d = abs(length(c) - 0.49); if (m.x < 0.0) { d = min(length(m), length(m - vec2<f32>(0.0, 0.98))); } // an S of two half circles
-  let s = 0.5 + 0.5 * up * clamp(m.y / 0.98, 0.0, 1.0); a = max(a, dab(d, 0.034 * (0.35 + 0.65 * sin(3.1416 * s)) + 0.35 * e, e, s * 4.0, select(-d, d, length(c) > 0.49) / 0.068 + 0.5, sd + 3.0, 0.30));
-  a = 0.65 * a * (0.45 + 0.55 * g) + 0.35 * a; if (a < 0.004) { discard; } return vec4<f32>(tone(INK), a * 0.95);
+  let e = max(max(fwidth(i.q.x), fwidth(i.q.y)), 1e-5); let g = grainAt(i.p.xy); let sd = i.k.x; let ph = i.k.y; let spin = i.k.z; let r = length(i.q);
+  let q = vec2<f32>(cos(ph) * i.q.x + sin(ph) * i.q.y, cos(ph) * i.q.y - sin(ph) * i.q.x); let up = select(-1.0, 1.0, q.y >= 0.0); let m = q * up; let c = m - vec2<f32>(0.0, 0.49); let s = clamp(atan2(c.x, -c.y) / 3.14159265, 0.0, 1.0); let d = length(c) - 0.49; // an S of two half circles: s the way along this half, from the hub to the tip, and d how far outside its curve
+  var col = INK; var a = 0.0;
+  if (spin > 0.01) { // it turns: the S and its circle, a brush stroke each
+    let th = fract((atan2(i.q.y, i.q.x) - 0.4 * ph) / 6.2831853 + 0.17 * sd); let k = 6.06 / e; let h = max(0.017 / e, 0.62); let y = (r - 0.965) / e; let br = hairs(th * 9.0, y, h, sd); a = max(brush(th * k, 1e5, y, h * (1.0 - 0.45 * th), 1.0, br, sd, 0.05 + 0.28 * th), brush(1e5, (0.12 - th) * k, y - 0.5 * h, 0.55 * h, 0.10 * k, br, sd, 0.25));
+    let l = 1.54 / e; let S = 0.5 + 0.5 * up * s; let hs = max(0.036 / e, 0.8) * (0.62 + 0.38 * sin(3.1416 * S)); a = max(a, step(0.0, c.x) * brush(S * 2.0 * l, (1.0 - S) * 2.0 * l + 2.0, up * d / e, hs, 0.7 * l, hairs(S * 5.0, up * d / e, hs, sd + 3.0), sd + 3.0, 0.04)); a *= spin * (0.9 + 0.1 * g);
+  }
+  if (spin < 0.99) { // at rest: each blade filled from its curve inward, tan wood with its grain, in a thin line of ink
+    let B = select(i.b.zw, i.b.xy, up > 0.0); let jag = 0.05 * (tex(d * 60.0 + sd * 9.0, 3.0) - 0.5); let W = 0.035 + 0.215 * pow(max(0.0, sin(3.14159 * pow(s, 0.82))), 0.8); let out = max(max(d - 0.028, -W - d), max((B.x + jag * step(0.01, B.x) - s) * 1.54, (s - B.y - jag * step(B.y, 0.99)) * 1.54)); let side = select(1.0, out, c.x >= 0.0);
+    let fill = smoothstep(0.7 * e, -0.7 * e, side); let gr = tex(s * 5.0 + sd * 31.0, (d + 0.6 * W * s) * 95.0 + sd * 7.0); var w = WOOD * (0.90 + 0.22 * gr) * (1.0 - 0.16 * smoothstep(-0.05, -W, d)); w = mix(w, WOOD * vec3<f32>(0.70, 0.60, 0.50), 0.55 * smoothstep(0.70, 0.86, gr)) * (0.96 + 0.06 * g);
+    let ln = max(0.013, 0.9 * e) * (0.7 + 0.7 * tex(s * 7.0 + sd, up * 5.0)); w = mix(w, INK, smoothstep(-ln - 0.6 * e, -ln + 0.6 * e, side)); let hub = select(0.0, smoothstep(0.052 + 0.7 * e, 0.052 - 0.7 * e, r), B.x < 0.01); let k = (1.0 - spin) * max(fill, hub); w = mix(w, INK, hub); col = mix(col, w, k / max(k + a * (1.0 - k), 1e-4)); a = k + a * (1.0 - k);
+  }
+  if (a < 0.004) { discard; } return vec4<f32>(tone(col), min(a, 0.98));
 }

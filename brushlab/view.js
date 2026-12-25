@@ -14,7 +14,7 @@ FBF.view = (function () {
     const crash = T.kind === 'crash', high = T.kind === 'high', want = high ? T.look : crash ? T.az0 === undefined ? (T.az0 = Math.atan2(T.v[0], T.v[1])) : T.az0 : Math.atan2(E.vel[0], E.vel[1]); if (!(C.th === C.th) || C.take !== T) { C.th = want; C.take = T; C.d = fit(St, T, aspect); C.asp = aspect; for (let k = 0; k < 3; k++) C.at[k] = E.mid[k]; } if (C.asp !== aspect) { C.d = fit(St, T, aspect); C.asp = aspect; }
     const k = high ? 1 : 1 - Math.exp(-3 * dt), f = 1 - Math.exp(-40 * dt); C.th += (want - C.th) * k; for (let i = 0; i < 3; i++) C.at[i] += (E.mid[i] - C.at[i]) * f;
     const az = C.th + (high ? 0 : SIDE) + (crash ? 0.95 : 0) + C.yaw, el = Math.max(high ? -0.3 : -0.05, Math.min(1.5, (high ? HIGH.down : DOWN * (crash ? 0.8 : 1)) + C.pit)), d = C.d * C.zoom * (high ? HIGH.back : 1), ce = Math.cos(el); e[0] = C.at[0] - d * ce * Math.sin(az); e[1] = C.at[1] - d * ce * Math.cos(az); e[2] = C.at[2] + d * Math.sin(el); e[3] = C.at[0]; e[4] = C.at[1]; e[5] = C.at[2] + (high ? HIGH.lift : crash ? 0 : -0.05) * d; e[6] = FOV; e[7] = aspect;
-    if (W && !high) e[2] = Math.max(e[2], FBF.world.heightAt(W, e[0], e[1]) + 0.15); FBF.nav.lookAt(V, e); FBF.nav.perspective(P, e, high ? 0.25 : 0.05, high ? 5000 : 900); C.view = V; FBF.nav.mul(C.vp, P, V); return C.vp;
+    if (W && !high) e[2] = Math.max(e[2], FBF.world.heightAt(W, e[0], e[1]) + 0.15); FBF.nav.lookAt(V, e); FBF.nav.perspective(P, e, high ? 0.25 : 0.05, 5000); C.view = V; FBF.nav.mul(C.vp, P, V); return C.vp;
   }
   return { HIGH: HIGH, make: make, frame: frame, fit: fit };
 })();

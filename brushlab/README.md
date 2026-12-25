@@ -12,7 +12,7 @@ Live: `brushlab/` on the game's site. Tony, 2026-12-25: "Let's actually just bak
 | `pack.js` | Packs the raw takes into `data/tape.bin` |
 | `tape.js` | Stands in for the particle engine: it fills the engine's buffers (`pos`, `old`, `trn`, `mrk`, `pap` and the fixed tables) for any moment of a take |
 | `brush.wgsl`, `brush.js` | **The brush.** These two go to `render/` later |
-| `land.wgsl`, `land.js` | **The painted land and its sky**, for a view from high up. These two go to `render/` later too |
+| `land.wgsl`, `land.js` | **The painted land, its sky, its light and its stipple.** These two go to `render/` later too |
 | `view.js`, `lab.js`, `page.js`, `shell.html` | The camera, the run with its GPU timing, the buttons, the page |
 | `build.py` | Writes `index.html` |
 
@@ -20,7 +20,9 @@ Live: `brushlab/` on the game's site. Tony, 2026-12-25: "Let's actually just bak
 
 `brush.js` groups the plane once per shape: which squares make one surface, where its outline runs, which sticks lie in one line. Then three kernels run before each picture: `loadC` reads each stick's bends (its load as a share of what breaks it, by the step's own limits, and its shake), `paperB` each square's corners, and `strokeC` writes the strokes. One draw call paints them. The points come from `render/draw.wgsl`'s own `stickEnds` and `paperOf`, so the brush and the plain drawing stand on the same places.
 
-- An outline runs where a surface ends, where a square is gone, and where the surface turns away from the eye.
+- An outline runs where a surface ends, where a square is gone, and where the surface turns away from the eye. Tony, 2026-12-25: "The plane major solids should look more like they're drawn as a continuous line around, starting and ending at a corner or broad side where the brushwork blends." So the largest surface takes its whole border as one stroke, a smaller one takes what is left of its own, and a stroke that comes round to its start runs on past that corner and lifts off there. The slit beside a flap and a fin's foot inside its hull get no line. Each line stands just outside its edge, so its own paper hides none of it.
+- **The stroke** (`brush` in `brush.wgsl`) is the same for the plane, the props and the land: the tip goes down at a slant and presses, the line runs thinner between the corners, and at the end it thins to one side while the bristles part. A line across the picture is thinner than one down it.
+- **The props:** an S in its circle while they turn. At rest each half of the S is a blade, filled, in tan wood (`fsR`). `vsR` draws a prop on its joint, with each blade whole or broken off, or one loose blade at any place and turn that it is told.
 - A rib under paper shows only by its load: nothing in calm flight, then black, then red.
 - A stick in the open is brown with a colored head, then orange, then red.
 - The shake parts a line into shorter strokes at fixed places, so no cut slides along it.
@@ -32,24 +34,42 @@ Tony, 2026-12-25: "give us a high up flight render over the valley like this", w
 
 The plane is the recorded flight, played over and over (its end blends into its start) and carried down the game's own valley from station 5120 m to 6900 m. It starts about 27 m over the river and climbs for 300 m of the way to a little over the rim.
 
-- `land.js` lays the valley as rows across its axis, straight from `proc/valley.js`'s slices: the floor, each wall at 49 heights, and the desert behind the rim. A row stands each 4 m, 2.1 km ahead, in a ring on the GPU. Near rows draw each 4 m, far ones each 8 and 16 m. At 8 m/s two new rows a second join, so the endless valley costs the CPU next to nothing.
-- **The major lines** (`vsLn`) are twelve ribbons: on each side the inner gorge's rim, two cliffs' tops and the valley's rim, then the stream's banks and the road's sides. A line is as strong as its edge is sharp, so it goes where a cliff ends. Each is a row of long strokes that press down, run dry and lift off.
+- `land.js` lays the valley as rows across its axis, straight from `proc/valley.js`'s slices: the floor, each wall at 49 heights, and the desert behind the rim. A row stands each 4 m, 2.1 km ahead, in a ring on the GPU. Near rows draw each 4 m, far ones each 8 and 16 m. At 8 m/s two new rows a second join, so the endless valley costs the CPU next to nothing. Each row is evened out with the rows round it, so the edges flow.
+- **The major lines** (`vsLn`) are twelve smooth curves: on each side the inner gorge's rim, two cliffs' tops and the valley's rim, then the stream's banks and the road's sides. A line is as strong as its edge is sharp, so it goes where a cliff ends. One stroke after the other runs along it, each over the dry end of the last.
 - **The outlines** (`vsHu`) stand where the land turns away from the eye: the land's far side draws once more in ink, pushed out by a stroke's width.
 - **The washes** (`fsVl`) are thin layers of paint over white paper (`mixPaint`: each paint takes its part of the light). A dark one starts under each line and fades out below it. Between the lines lie one soft wash and one with a wet edge. Along a line the paper stays bare. Each wash's place comes from the station and the way along the ground, so the paint holds to the land, and its size follows the distance in steps that blend.
 - **Color comes with the height** (`RISE` in `land.js`): grey ink up to 22 m over the floor, then the blue, the green and the ochre, and last the warm reds, all there at 92 m. The two heights are Claude's numbers.
 - The mist is bare paper. It lies on the floor and thins upward, in banks.
 - The far hills are painted on the sky. Nothing in the world stands there.
-- The sun is the game's own disc, 3 degrees up. In this view it follows the look down the valley by 5 s, not the game's 15 s, so that it stays in the narrow picture.
 - The view is the lab's: 21 degrees over the plane, 2.5 times the following cam's distance, looking 300 m down the valley.
-- The first version's scrub, rock strokes and stipple on the land are gone from this view (commit 11c3f51 has them). The clouds keep a little of the stipple.
+
+## The light
+
+Tony, 2026-12-25: "that was a pretty good dark to light transition sunrise kinda. Let's make that intentional and do like a shadow line as the sun rolls around the valley end every 10 minutes."
+
+- **The sun** (`SUN` in `lab.js`) rolls from one side of the valley's end to the other in 10 minutes: 40 degrees to each side, from 4.5 degrees under the horizon up to 6 degrees and down again. The angles are Claude's numbers. It turns with the look down the valley, so it stays at the valley's end in every bend.
+- **The shadow line** (`litAt`): each row of the valley casts the shadow of its own four edges on the sun's side. So the line comes down the far wall, crosses the floor and goes up the other wall, as on a sundial. The bends of the valley move it too. In the shadow lies a thin wash of ink and blue, darkest along the line. Just outside it the light is warm.
+- The game's own sun still goes behind the plane and over it (`render/render.js`'s `SKY`: Tony's build 216), and it casts the plane's own shadow here too. The two are not one sun yet.
+
+## Close to the ground
+
+Tony, 2026-12-25: "Close to the ground, to preserve the white primary, it should be more stipple point with the close geometry on strokes."
+
+- Within about 35 m the paper stays white, and the washes come in with the distance. The road, the stream and the plane are strokes.
+- **The stipple** (`stipC`, `vsDt`) is up to 24,000 points and blades of grass. Each belongs to a cell of a grid on the ground, so it holds to the ground and never slides. There is a grid for each size of cell, each twice the last. A point shows where the ground is dark enough for its own number and where its grid's cells come out at the right size on the screen. So points come and go one by one. The darkness comes from slow blotches, the foot of a wall, the banks, the road's sides, the valley's shadow, its line, and the plane's own shadow.
+- Under the plane the game's own ground mesh draws (`fsNr`), whose triangles the wheels touch.
+
+## The broken blades
+
+Tony, 2026-12-25: "The props when off will go in the physics engine and stop against the ground break off, ect, and we will shoot that piece out when a prop breaks for the prop blade visual to draw on. A single prop blade is a curve of the S as now. Just filled and made from tan woor." The physics is not here. `blades` in `lab.js` stands in for it: a stopped blade whose tip is in the ground breaks off there, flies, falls and comes to lie. In the game the particle engine gives those places, and `X.prop` takes them: 16 numbers a prop or a loose blade.
 
 ## Not in it yet
 
-The painted land in the low flights (there the land is still bare paper with the outline of the shadow), the stipple near the ground, the shadow in it, the trees, the wheels, the crane and the webs, the one crease that travels over the plane.
+The trees, the wheels, the crane and the webs, the one crease that travels over the plane, the house by the start, the moon.
 
 ## Into the main build
 
-`FBF.brush.draw` calls `FBF.render.draw` with a stand-in for the command encoder to get the camera's numbers. In the game that becomes a hook in `render/render.js`: its `draw` writes the camera, then paints plain or in brush. The small viewport needs its own bind groups. `brush.shape` runs again when the plane's form changes. The stick's count of builds goes into `glueShare2`. `loadC` takes a stick's length from the high and the low parts of its joints' places (`pgap`): at 5 km the high part alone is off by up to 0.25 mm, which reads as a broken joint. The land's rows are for far off: near the plane the game keeps its own ground mesh, whose triangles the wheels touch, and `land.wgsl`'s paint has to go on it.
+`FBF.brush.draw` calls `FBF.render.draw` with a stand-in for the command encoder to get the camera's numbers. In the game that becomes a hook in `render/render.js`: its `draw` writes the camera, then paints plain or in brush. The small viewport needs its own bind groups. `brush.shape` runs again when the plane's form changes. The stick's count of builds goes into `glueShare2`. `loadC` takes a stick's length from the high and the low parts of its joints' places (`pgap`): at 5 km the high part alone is off by up to 0.25 mm, which reads as a broken joint. `FBF.land` needs the ground mesh and its heights each time it moves (`ready`'s `mesh`).
 
 ## To make it again
 
