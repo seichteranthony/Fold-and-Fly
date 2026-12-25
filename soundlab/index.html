@@ -192,7 +192,7 @@ FBF.perf = (function () {
 })();
 
 </script>
-<script>FBF.LAB = '6';</script>
+<script>FBF.LAB = '7';</script>
 <script>
 // ---- file: proc/sound.js
 // The sound (build 226; spec 14): every sound of the crash, the flight, the props and the water, made in code, with no recordings. It came from the sound lab (soundlab/), where Tony tuned it.
@@ -444,7 +444,7 @@ FBF.sound = (function () {
 // ---- file: proc/wild.js
 // The birds, the fire and the night (sound lab 5; spec 12.1, 13.11, 13.12, 14). Tony, 2026-12-25: "We need a bunch of birdcalls. And we need fire noise. And we need... crickets.and frogs."
 // It is a part of the sound's generator (proc/sound.js): where a page holds this file, the generator makes it (make), gives it the sliders (set), and adds it up in each block (block), under the same
-// limiter, the same clock and the same pitch. The game's page does not hold it yet (build.py's ORDER), so the game sounds as before. The sound lab (soundlab/) holds it, where Tony tunes it.
+// limiter, the same clock and the same pitch. The sound lab (soundlab/) had it first, and the game has it since build 236 (proc/hear.js tells it the sky, the stream, and each bird and fire).
 // Every sound is made in code, with no recordings. One voice makes each animal: a tone with its harmonics that bends, beats and roughens as a throat or a wing does, and a band of hoarse noise beside it.
 // Nothing is allocated while it plays.
 //
@@ -463,10 +463,11 @@ FBF.wild = (function () {
   const NB = 14, NC = 8, NF = 7, NV = NB + NC + NF, KH = 18, NPL = 8, NE = 32, NK = 7, EL = 65536; // the callers (one beak, one voice): birds, crickets, frogs, and all of them; the most harmonics; the places that the host moves; the calls that wait; the crackle's banks; the echo's length in samples
 
   // ---- the sliders, as proc/sound.js has them
-  const P0 = { // the volumes, the feel and the tone are Tony's numbers of 2026-12-25 from the lab. nBusy is Claude's: his "How many" stood at 2%, and the night still had "way too much going on"
-    bVol: 0, bMer: 0, bRav: 0, bFal: 0, bSta: 0, bEag: 0, bCro: 0, bHoar: 0.46, bMood: 0.74, bFar: 0.06, bTone: 0,
-    eVol: 0, eCrack: 0, eRoar: 0, eHiss: 0, ePop: 0.04, eWet: 0.7, eLap: 0.54, eTone: 13,
-    nVol: 0, nCri: 0, nFro: 0, nWarm: 0.08, nBusy: 0.25, nKind: 0.59, nTone: -3 };
+  const P0 = { // the volumes, the feel and the tone are Tony's numbers of 2026-12-25 from the lab. nBusy is Claude's: his "How many" stood at 2%, and the night still had "way too much going on". The three whole volumes are Claude's too, by measured
+    // loudness (BS.1770, through a phone speaker's low cut), for his "Quietly though. Barely below the music, blended witht the props. Birds are a little louder.": the night and a plane on fire lie 3 dB under the general theme, between one prop and five, and a bird's call 3 dB over them, as loud as that theme and 4 dB under the battle's
+    bVol: -8, bMer: 0, bRav: 0, bFal: 0, bSta: 0, bEag: 0, bCro: 0, bHoar: 0.46, bMood: 0.74, bFar: 0.06, bTone: 0,
+    eVol: -3.5, eCrack: 0, eRoar: 0, eHiss: 0, ePop: 0.04, eWet: 0.7, eLap: 0.54, eTone: 13,
+    nVol: 3.5, nCri: 0, nFro: 0, nWarm: 0.08, nBusy: 0.25, nKind: 0.59, nTone: -3 };
   const VO = K.VO, MIX = K.MIX, TN = K.TN;
   const GROUPS = {
     birds: [[VO('bVol', 'All birds'), VO('bMer', 'Merlin'), VO('bRav', 'Raven'), VO('bFal', 'Falcon'), VO('bSta', 'Starlings'), VO('bEag', 'Eagle'), VO('bCro', 'Crow')], [MIX('bHoar', 'Voice', 'clear', 'hoarse'), MIX('bMood', 'Mood', 'calm', 'frantic'), MIX('bFar', 'Distance', 'near', 'far down the valley'), TN('bTone')]],

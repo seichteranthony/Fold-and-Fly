@@ -205,7 +205,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b235', title: 'A bent wing unrolls', date: '2026-12-25' };
+FBF.BUILD = { id: 'b236', title: 'The night, the birds and the fire have their sounds', date: '2026-12-25' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -3399,6 +3399,7 @@ FBF.slowmo = (function () {
 //   with the volumes of the music and of the effects first.
 // - Build 232 (Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."): Full screen stands left of the Game tab, in the panel's top bar. The monitor lies in
 //   the tabs too (proc/perf.js): the frame rate, the graph and its legend in Game, the picture's details and the other numbers in Graphics, and the sound's lines in Sound.
+// - Build 236 (Tony, 2026-12-25, to "with their sliders in the Sound tab?": "Quietly though."): three more groups in the Sound tab, the birds, the fire and the night. The list of sliders is proc/hear.js's GROUPS now, the sound's and the wild's together.
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
@@ -3413,7 +3414,7 @@ FBF.opts = (function () {
   const toPos = (P, v) => Math.round(STEPS * Math.log(v / P.min) / Math.log(P.max / P.min)), toVal = (P, p) => P.min * Math.pow(P.max / P.min, p / STEPS);
   function starts() { if (!O.slow) { O.slow = FBF.slowmo.S.hold; O.fly = FBF.rig.S.fly; O.zin = FBF.rig.S.zin; O.zout = FBF.rig.S.zout; } } // build 197: the modules' own starts, the first time
   function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; if (typeof o.tab === 'string') O.tab = o.tab; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
-  function moved() { const P = FBF.hear.H.P, S = FBF.sound.P0, o = {}; for (const k in S) if (k !== 'tLo' && k !== 'tHi' && P[k] !== S[k]) o[k] = P[k]; return o; } // build 226: the sound's sliders that stand elsewhere than at their starts
+  function moved() { const P = FBF.hear.H.P, S = FBF.hear.P0, o = {}; for (const k in S) if (k !== 'tLo' && k !== 'tHi' && P[k] !== S[k]) o[k] = P[k]; return o; } // build 226: the sound's sliders that stand elsewhere than at their starts
   function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, tab: O.tab, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
   function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
   function show() { // the panel's numbers from O
@@ -3435,12 +3436,12 @@ FBF.opts = (function () {
   function pitch() { const q = FBF.sound.PAIR, r = row('', null), H = FBF.hear.H, lo = pip(r, q.a), hi = pip(r, 'Pitch ' + q.b), fill = r.querySelector('.fill'), nums = r.querySelector('.nums'); nums.innerHTML = '<span></span><span></span>'; const s = nums.querySelectorAll('span');
     const put = () => { const a = toPos(q, H.P[q.lo]), b = toPos(q, H.P[q.hi]); lo.value = String(a); hi.value = String(b); fill.style.left = 100 * a / STEPS + '%'; fill.style.width = 100 * (b - a) / STEPS + '%'; s[0].textContent = q.a + ' ' + q.txt(H.P[q.lo]); s[1].textContent = q.b + ' ' + q.txt(H.P[q.hi]); };
     lo.oninput = function () { H.P[q.lo] = Math.min(toVal(q, +lo.value), H.P[q.hi]); H.dirty = true; put(); save(); }; hi.oninput = function () { H.P[q.hi] = Math.max(toVal(q, +hi.value), H.P[q.lo]); H.dirty = true; put(); save(); }; O.el.snd.push(put); return r; } // the pips never cross
-  const PART = [['main', 'Volume'], ['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['river', 'River']];
-  function numbers() { const P = FBF.hear.H.P, q = FBF.sound.PAIR, o = ['Fold & Fly ' + FBF.BUILD.id + ' sound numbers', q.a + ' ' + q.txt(P[q.lo]) + ', ' + q.b + ' ' + q.txt(P[q.hi])]; for (const [k, n] of PART) { o.push(n + ':'); for (const g of FBF.sound.GROUPS[k]) for (const f of g) o.push('  ' + f.n + ': ' + FBF.sound.say(f, P[f.k]) + (P[f.k] === FBF.sound.P0[f.k] ? '' : ' (moved)')); } o.push('', FBF.hear.line(), 'For the game: ' + JSON.stringify(P)); return o.join('\n'); } // the sliders as text, for a message
+  const PART = [['main', 'Volume'], ['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['river', 'River'], ['birds', 'Birds'], ['fire', 'Fire'], ['night', 'Night']];
+  function numbers() { const P = FBF.hear.H.P, q = FBF.sound.PAIR, o = ['Fold & Fly ' + FBF.BUILD.id + ' sound numbers', q.a + ' ' + q.txt(P[q.lo]) + ', ' + q.b + ' ' + q.txt(P[q.hi])]; for (const [k, n] of PART) { o.push(n + ':'); for (const g of FBF.hear.GROUPS[k]) for (const f of g) o.push('  ' + f.n + ': ' + FBF.sound.say(f, P[f.k]) + (P[f.k] === FBF.hear.P0[f.k] ? '' : ' (moved)')); } o.push('', FBF.hear.line(), 'For the game: ' + JSON.stringify(P)); return o.join('\n'); } // the sliders as text, for a message
   function sound($) { const E = O.el, box = $('optSound'); E.snd = []; E.sndOn = $('optSndOn'); E.sndOff = $('optSndOff'); if (!box || !E.sndOn) { E.sndOn = null; return; }
     for (const b of [E.sndOn, E.sndOff]) b.onclick = function () { O.sound = b === E.sndOn; FBF.hear.set(O.sound); show(); save(); };
-    for (const f of FBF.sound.GROUPS.main[0]) box.appendChild(slider(f, 'Volume')); box.appendChild(pitch()); for (const [k, n] of PART) { if (k === 'main') continue; const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = n; d.appendChild(s); for (const g of FBF.sound.GROUPS[k]) for (const f of g) d.appendChild(slider(f, n)); box.appendChild(d); }
-    const c = $('optSndCopy'), z = $('optSndReset'); if (z) z.onclick = function () { FBF.hear.set(O.sound, FBF.sound.P0); apply(); show(); save(); };
+    for (const f of FBF.hear.GROUPS.main[0]) box.appendChild(slider(f, 'Volume')); box.appendChild(pitch()); for (const [k, n] of PART) { if (k === 'main') continue; const d = document.createElement('details'), s = document.createElement('summary'); s.textContent = n; d.appendChild(s); for (const g of FBF.hear.GROUPS[k]) for (const f of g) d.appendChild(slider(f, n)); box.appendChild(d); }
+    const c = $('optSndCopy'), z = $('optSndReset'); if (z) z.onclick = function () { FBF.hear.set(O.sound, FBF.hear.P0); apply(); show(); save(); };
     if (c) c.onclick = function () { const t = numbers(), done = (ok) => { c.textContent = ok ? 'Copied' : 'Not copied'; setTimeout(function () { c.textContent = 'Copy numbers'; }, 1600); }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false); }; }
   function tabs($) { // build 229: a button for each section, in their order
     const bar = $('optTabs'), body = $('optBody'); if (!bar || !body) return; const all = Array.from(body.querySelectorAll('section[data-tab]')).map((s) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s.dataset.tab; b.setAttribute('role', 'tab'); bar.appendChild(b); return { s: s, b: b, n: s.dataset.tab }; });
@@ -6321,6 +6322,203 @@ FBF.sound = (function () {
 
 </script>
 <script>
+// ---- file: proc/wild.js
+// The birds, the fire and the night (sound lab 5; spec 12.1, 13.11, 13.12, 14). Tony, 2026-12-25: "We need a bunch of birdcalls. And we need fire noise. And we need... crickets.and frogs."
+// It is a part of the sound's generator (proc/sound.js): where a page holds this file, the generator makes it (make), gives it the sliders (set), and adds it up in each block (block), under the same
+// limiter, the same clock and the same pitch. The sound lab (soundlab/) had it first, and the game has it since build 236 (proc/hear.js tells it the sky, the stream, and each bird and fire).
+// Every sound is made in code, with no recordings. One voice makes each animal: a tone with its harmonics that bends, beats and roughens as a throat or a wing does, and a band of hoarse noise beside it.
+// Nothing is allocated while it plays.
+//
+// Where its numbers come from (the lab's README has the sources, and soundlab/check_wild.js holds what is made against them):
+// - Merlin: its pitch climbs at 11 kHz a second to a top of 2.23 kHz. Peregrine falcon: 4 kHz a second to 1.23 kHz.
+// - Raven: long calls of 0.32 s with 0.3 s between them. Its pitch lies near 450 Hz, and it beats some 31 times a second. Crow: 604 Hz in the mean, from 477 to 697, a wobble of 50 Hz, loudest at 1.5 kHz, 0.19 to 0.36 s.
+// - Starlings: harsh notes, loudest at 2.2 to 4.1 kHz, single or two with 70 ms between them, an alarm of up to 7 short wide notes a second, and a noisy, cut-up snarl from 2 to 6 kHz.
+// - Golden eagle: weak, high yelps. No published pitch was found, so theirs is Claude's. The scream that films give an eagle is the red-tailed hawk's: 2 to 3 s, hoarse, high at first and then falling.
+// - Snowy tree cricket: 2.9 kHz, chirps of 2, 3 and 3 pulses at 52 pulses a second (25 C). Its chirps in 13 s and 40 more give the air's Fahrenheit (Dolbear's law). Field cricket: 4.9 kHz, 4 pulses of 23 ms with 16 ms between them.
+// - Pacific tree frog, the "ribbit" of the films: 126 ms, a gap of 57 ms and 53 ms more, in pulses, 88 a second, at 2.26 kHz. Spring peeper: 155 ms at 2.9 kHz. Bullfrog: harmonics of 113 Hz with the first one absent, 0.7 s on, 0.7 s off.
+// - Fire: a flame of the width D (m) puffs at 1.5 / sqrt(D) Hz, and its roar falls with the pitch to the power -2.5. Crackles last 0 to 30 ms between 1.5 and 16 kHz, on the crumpled paper's power law.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.wild = (function () {
+  'use strict';
+  const SD = FBF.sound, K = SD.kit, B = SD.B, TAU = 2 * Math.PI, rnd = K.rnd, gauss = K.gauss, poisson = K.poisson, svf = K.svf, band = K.band, db = K.db, semi = K.semi, clamp = K.clamp;
+  const NB = 14, NC = 8, NF = 7, NV = NB + NC + NF, KH = 18, NPL = 8, NE = 32, NK = 7, EL = 65536; // the callers (one beak, one voice): birds, crickets, frogs, and all of them; the most harmonics; the places that the host moves; the calls that wait; the crackle's banks; the echo's length in samples
+
+  // ---- the sliders, as proc/sound.js has them
+  const P0 = { // the volumes, the feel and the tone are Tony's numbers of 2026-12-25 from the lab. nBusy is Claude's: his "How many" stood at 2%, and the night still had "way too much going on". The three whole volumes are Claude's too, by measured
+    // loudness (BS.1770, through a phone speaker's low cut), for his "Quietly though. Barely below the music, blended witht the props. Birds are a little louder.": the night and a plane on fire lie 3 dB under the general theme, between one prop and five, and a bird's call 3 dB over them, as loud as that theme and 4 dB under the battle's
+    bVol: -8, bMer: 0, bRav: 0, bFal: 0, bSta: 0, bEag: 0, bCro: 0, bHoar: 0.46, bMood: 0.74, bFar: 0.06, bTone: 0,
+    eVol: -3.5, eCrack: 0, eRoar: 0, eHiss: 0, ePop: 0.04, eWet: 0.7, eLap: 0.54, eTone: 13,
+    nVol: 3.5, nCri: 0, nFro: 0, nWarm: 0.08, nBusy: 0.25, nKind: 0.59, nTone: -3 };
+  const VO = K.VO, MIX = K.MIX, TN = K.TN;
+  const GROUPS = {
+    birds: [[VO('bVol', 'All birds'), VO('bMer', 'Merlin'), VO('bRav', 'Raven'), VO('bFal', 'Falcon'), VO('bSta', 'Starlings'), VO('bEag', 'Eagle'), VO('bCro', 'Crow')], [MIX('bHoar', 'Voice', 'clear', 'hoarse'), MIX('bMood', 'Mood', 'calm', 'frantic'), MIX('bFar', 'Distance', 'near', 'far down the valley'), TN('bTone')]],
+    fire: [[VO('eVol', 'The whole fire'), VO('eCrack', 'Crackle'), VO('eRoar', 'Flames'), VO('eHiss', 'Hiss')], [MIX('ePop', 'Crackle', 'small ticks', 'loud pops'), MIX('eWet', 'Wood', 'dry', 'wet'), MIX('eLap', 'Flames', 'steady', 'lapping'), TN('eTone')]],
+    night: [[VO('nVol', 'The whole night'), VO('nCri', 'Crickets'), VO('nFro', 'Frogs')], [MIX('nWarm', 'Night', 'cool and slow', 'warm and fast'), MIX('nBusy', 'How busy', 'nearly silent', 'a chorus'), MIX('nKind', 'Frogs', 'high peepers', 'low bullfrogs'), TN('nTone')]] };
+  const VOLS = ['bVol', 'bMer', 'bRav', 'bFal', 'bSta', 'bEag', 'bCro', 'eVol', 'eCrack', 'eRoar', 'eHiss', 'nVol', 'nCri', 'nFro'], ALL = Object.keys(P0).filter((k) => !/Tone$/.test(k)), NA = ALL.length;
+
+  // ---- the calls. A bird has two: what it says as it comes or circles, and what it says as it attacks, or its other well known one. `id` is the number that a game event gives
+  const BIRDS = [
+    { k: 'merlin', n: 'Merlin', vol: 'bMer', calls: [{ id: 1, n: 'attack chatter' }, { id: 2, n: 'chips' }] },
+    { k: 'raven', n: 'Raven', vol: 'bRav', calls: [{ id: 3, n: 'croak' }, { id: 4, n: 'knocking' }] },
+    { k: 'falcon', n: 'Falcon', vol: 'bFal', calls: [{ id: 5, n: 'attack kaks' }, { id: 6, n: 'wail' }] },
+    { k: 'starlings', n: 'Starlings', vol: 'bSta', calls: [{ id: 7, n: 'flock and wings' }, { id: 8, n: 'attack snarls' }] },
+    { k: 'eagle', n: 'Eagle', vol: 'bEag', calls: [{ id: 9, n: 'film scream' }, { id: 10, n: 'real yelps' }] },
+    { k: 'crow', n: 'Crow', vol: 'bCro', calls: [{ id: 11, n: 'caws' }, { id: 12, n: 'greeting rattle' }] }];
+  const CALL = {}; for (const b of BIRDS) CALL[b.k] = b.calls.map((c) => c.id); // CALL.merlin[0]: the merlin's first call
+  // A note. d: its length (s), g: the silence after it (s), n: how many (least, most), f: its pitch (Hz) and a: its loudness, each at five places from start to end (warp under 1: the first ones come sooner),
+  // at, rl: how fast it starts and ends (s), fm: where the throat rings [Hz, width, loudness], tilt: how fast the harmonics fall, am: how it beats [times a second, how deep], jit: how unsteady its pitch is,
+  // nz: the share of hoarse noise, nb: where that lies [Hz, sharpness], pr, pat, ns: pulses a second, which of them sound (bits) and how many places there are, pd: how fast a pulse dies, arc, loud: the pitch and the loudness over the series
+  const N = (o) => Object.assign({ d: 0.1, g: 0.1, n: [1, 1], a: [0.8, 1, 1, 0.9, 0.7], warp: 1, at: 0.006, rl: 0.02, fm: [[2000, 4000, 1]], tilt: 0.3, am: [0, 0], jit: 0.004, nz: 0, nb: [3000, 1], pr: 0, pat: 0, ns: 0, pd: 4, arc: [1, 1, 1], loud: [1, 1, 1], lv: 1, k: 12 }, o);
+  const NOTE = {
+    merlin: N({ n: [14, 22], d: 0.075, g: 0.058, f: [1800, 2015, 2215, 2230, 1930], a: [0.7, 1, 1, 0.8, 0.4], at: 0.005, rl: 0.018, fm: [[4300, 2600, 1], [2200, 1500, 0.75], [6700, 3000, 0.5]], tilt: 0.2, jit: 0.006, nz: 0.16, nb: [4400, 1], arc: [0.93, 1.02, 0.95], loud: [0.6, 1, 0.6] }),
+    chip: N({ n: [2, 4], d: 0.042, g: 0.2, f: [3300, 3520, 3150, 2700, 2350], a: [0.8, 1, 0.8, 0.45, 0.2], at: 0.003, rl: 0.012, fm: [[3300, 2600, 1], [6800, 3000, 0.35]], jit: 0.004, nz: 0.1, nb: [5000, 1], lv: 1.4 }),
+    raven: N({ n: [3, 4], d: 0.32, g: 0.3, f: [425, 458, 455, 442, 405], a: [0.75, 1, 1, 0.95, 0.6], at: 0.014, rl: 0.05, fm: [[1150, 650, 1], [2300, 1100, 0.45], [480, 380, 0.3]], tilt: 0.25, am: [31, 0.55], jit: 0.02, nz: 0.34, nb: [1500, 0.8], k: 16 }),
+    knock: N({ n: [7, 11], d: 0.045, g: 0.05, f: [985, 950, 915, 890, 870], a: [1, 0.42, 0.16, 0.06, 0.02], at: 0.0015, rl: 0.008, fm: [[950, 420, 1], [2100, 900, 0.45], [3300, 1200, 0.15]], jit: 0.003, nz: 0.12, nb: [2400, 1], arc: [1, 1.02, 0.96], loud: [0.7, 1, 0.8], lv: 1.8 }),
+    falcon: N({ n: [6, 10], d: 0.13, g: 0.115, f: [965, 1095, 1215, 1230, 1050], a: [0.75, 1, 1, 0.9, 0.55], at: 0.006, rl: 0.022, fm: [[2600, 1500, 1], [1250, 900, 0.55], [4000, 1900, 0.55]], tilt: 0.15, am: [68, 0.4], jit: 0.02, nz: 0.36, nb: [2900, 1], arc: [0.96, 1.02, 0.97], loud: [0.8, 1, 0.8] }),
+    wail: N({ n: [2, 3], d: 0.85, g: 0.35, f: [830, 990, 1180, 1330, 1240], a: [0.4, 0.75, 1, 1, 0.55], at: 0.05, rl: 0.1, fm: [[2500, 1400, 1], [1200, 800, 0.7], [3800, 1700, 0.4]], tilt: 0.3, am: [34, 0.22], jit: 0.012, nz: 0.2, nb: [2700, 1] }),
+    flock: N({ d: 0.085, g: 0.07, f: [1040, 1190, 1160, 1060, 960], a: [0.7, 1, 1, 0.8, 0.5], at: 0.006, rl: 0.02, fm: [[3100, 1500, 1], [2100, 900, 0.35]], tilt: 0, am: [105, 0.5], jit: 0.035, nz: 0.6, nb: [3150, 1.5], k: 6 }),
+    slide: N({ d: 0.42, g: 0.2, f: [3900, 3450, 2900, 2350, 1950], a: [0.4, 0.8, 1, 0.8, 0.4], at: 0.03, rl: 0.08, fm: [[3000, 4000, 1]], tilt: 2.5, jit: 0.002, nz: 0.02, k: 2, lv: 0.6 }),
+    alarm: N({ d: 0.04, g: 0.1, f: [1500, 1750, 1600, 1350, 1150], a: [0.9, 1, 0.8, 0.5, 0.2], at: 0.002, rl: 0.014, fm: [[3700, 3400, 1]], tilt: 0, jit: 0.04, nz: 0.85, nb: [3800, 0.7], k: 5 }),
+    snarl: N({ d: 0.38, g: 0.25, f: [1150, 1260, 1230, 1180, 1080], a: [0.6, 1, 1, 0.9, 0.6], at: 0.015, rl: 0.05, fm: [[3600, 2600, 1]], tilt: 0, jit: 0.05, nz: 0.85, nb: [3700, 0.8], pr: 42, pat: 0x7fffffff, ns: 16, pd: 2.6, k: 6 }),
+    scream: N({ n: [1, 1], d: 2.4, f: [2350, 3130, 2960, 2600, 2050], a: [0.7, 1, 0.95, 0.85, 0.5], warp: 0.55, at: 0.03, rl: 0.35, fm: [[2900, 1700, 1], [5700, 2600, 0.4]], tilt: 0.3, am: [92, 0.35], jit: 0.028, nz: 0.42, nb: [3000, 1.6], k: 4, lv: 1.15 }),
+    yelp: N({ n: [5, 7], d: 0.17, g: 0.2, f: [1260, 1610, 1730, 1570, 1280], a: [0.5, 1, 1, 0.75, 0.35], at: 0.012, rl: 0.04, fm: [[1700, 900, 1], [3400, 1500, 0.45]], tilt: 0.4, jit: 0.006, nz: 0.08, nb: [3300, 1], loud: [0.7, 1, 0.8], k: 6 }),
+    caw: N({ n: [3, 5], d: 0.27, g: 0.26, f: [425, 585, 690, 650, 455], a: [0.7, 1, 1, 0.95, 0.6], at: 0.01, rl: 0.04, fm: [[1720, 620, 1], [2900, 1100, 0.35], [640, 380, 0.3], [4600, 2400, 0.1]], tilt: 0.1, am: [50, 0.38], jit: 0.032, nz: 0.27, nb: [1750, 0.9], k: 14 }),
+    rattle: N({ n: [2, 2], d: 0.42, g: 0.4, f: [1220, 1250, 1240, 1220, 1190], a: [0.6, 1, 1, 0.9, 0.6], at: 0.002, rl: 0.03, fm: [[1300, 600, 1], [2600, 900, 0.5]], tilt: 0.2, jit: 0.02, nz: 0.4, nb: [2600, 1], pr: 27, pat: 0x7fffffff, ns: 11, pd: 9, lv: 1.7, k: 5 }),
+    // the night: one note is one chirp or one croak. Their pulses, their pitch and their rests follow the air's warmth (insect)
+    tree: N({ f: [2900, 2900, 2900, 2900, 2900], a: [0.7, 0.95, 1, 1, 1], at: 0.001, rl: 0.001, k: 1, jit: 0.0004, pat: 0b1110111011, ns: 10, pd: 0 }),
+    field: N({ f: [4900, 4920, 4910, 4890, 4870], a: [0.55, 0.85, 1, 1, 1], at: 0.001, rl: 0.001, k: 1, jit: 0.0006, pat: 0b1111, ns: 4, pd: 0 }),
+    peep: N({ d: 0.158, f: [2740, 2830, 2900, 2945, 2975], a: [0.7, 0.9, 1, 1, 0.85], at: 0.012, rl: 0.018, fm: [[2900, 4000, 1]], tilt: 4, k: 2, jit: 0.0015, lv: 0.8 }),
+    ribbit: N({ f: [1108, 1118, 1122, 1140, 1150], a: [0.5, 0.95, 0.9, 1, 1], at: 0.002, rl: 0.004, fm: [[2260, 500, 1], [1130, 300, 0.4], [3390, 600, 0.12]], tilt: 0, k: 3, jit: 0.003, nz: 0.05, nb: [2400, 1.5], pr: 88, pat: 0b11110000011111111111, ns: 20, pd: 3.2, lv: 1.1 }),
+    creak: N({ f: [1085, 1095, 1100, 1105, 1100], a: [0.4, 0.8, 1, 1, 0.9], at: 0.002, rl: 0.004, fm: [[2200, 500, 1], [1100, 300, 0.4], [3300, 600, 0.12]], tilt: 0, k: 3, jit: 0.003, nz: 0.05, nb: [2400, 1.5], pr: 88.6, pat: 0x1fffff, ns: 21, pd: 3.2 }),
+    bull: N({ n: [4, 6], d: 0.7, g: 0.7, f: [108, 113, 114, 112, 106], a: [0.25, 0.8, 1, 0.85, 0.3], at: 0.12, rl: 0.2, k: 16, jit: 0.006, nz: 0.03, nb: [1300, 1], lv: 1.2 }) };
+  for (const k in NOTE) { const o = NOTE[k]; o.H = new Float64Array(KH); if (o === NOTE.bull) { [0.06, 1, 0.56, 0.4, 0.16, 0.08, 0.06, 0.06, 0.1, 0.3, 0.35, 0.35, 0.3, 0.25, 0.18, 0.12].forEach((v, i) => { o.H[i] = v; }); } else for (let q = 0; q < o.k; q++) { const f = (q + 1) * o.f[2]; let w = 0; for (const [F, bw, g] of o.fm) { const x = 2 * (f - F) / bw; w += g / (1 + x * x); } o.H[q] = w * Math.pow(q + 1, -o.tilt); } if (!o.fm.length || o.k === 1) o.H[0] = 1; } // the bullfrog's harmonics as they were measured: the second one the loudest, and a second hill from the tenth to the sixteenth
+  const SONG = [null, NOTE.merlin, NOTE.chip, NOTE.raven, NOTE.knock, NOTE.falcon, NOTE.wail, NOTE.flock, NOTE.alarm, NOTE.scream, NOTE.yelp, NOTE.caw, NOTE.rattle], WHO = [0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6], VOLK = ['', 'bMer', 'bRav', 'bFal', 'bSta', 'bEag', 'bCro']; // a call's number to its note and to its bird
+
+  const GATES = ['birds', 'fire', 'night'], WORDS = GATES.length + 3 + 2 * NPL; // a frame's state as one row: the gates, the fire's size (0: a campfire of matches, 1: a whole plane) and its loudness where the player is, the stream's nearness for the frogs, and each place's [left to right, distance in m]
+  function pack(a, q) { for (let i = 0; i < 3; i++) a[i] = q.gate[GATES[i]]; a[3] = q.size; a[4] = q.fireNear; a[5] = q.near; for (let i = 0; i < NPL; i++) { const p = q.place[i]; a[6 + 2 * i] = p ? p[0] : 0; a[7 + 2 * i] = p ? p[1] : 8; } return a; }
+  function make(sr, seed) {
+    const F = (n) => new Float64Array(n), W = { sr: sr, dice: new Int32Array(1), P: { ...P0 }, G: { ...P0 }, Gt: { ...P0 }, slide: true, first: true, bT: 1, eT: 1, nT: 1,
+      gate: F(3), on: F(3), size: 0, sizeT: 0, fireNear: 1, near: 1, px: F(NPL), pd: F(NPL).fill(8), pxT: F(NPL), pdT: F(NPL).fill(8), co: F(48), flt: F(64), gs: F(16),
+      nOn: new Uint8Array(NV), note: new Array(NV).fill(null), t: F(NV), d: F(NV), ph: F(NV), w: F(NV), ef: F(NV), en: F(NV), am: F(NV), jj: F(NV), bp: F(NV), tp: F(NV), lv: F(NV), dc: F(NV), pan: F(NV), pr: F(NV), H: F(NV * KH), K: new Uint8Array(NV), nc: F(NV * 3), ns: F(NV * 2), // the notes under way: their time and length, the phase and its step, the tone's and the noise's loudness, the beat's phase, the pitch's unrest, the bird's own pitch, tempo and loudness, a beat's own depth, the place, the pulses, the harmonics, the noise's filter and its memory
+      call: new Uint8Array(NB), left: new Int16Array(NB), n: new Int16Array(NB), i: new Int16Array(NB), wait: F(NB), until: F(NB), at: new Uint8Array(NB), age: F(NB), last: new Uint8Array(NB), caL: F(NB), caP: F(NB), caX: F(NB), // the callers: their call, its notes to come, how many in all, which one, the silence before the next, a flock's end, their place, how long they have called, and their own loudness, pitch and way off that place
+      qt: F(NE), qk: new Uint8Array(NE), qp: new Uint8Array(NE), qa: F(NE), qh: F(NE), qn: 0, wing: 0, wingT: 0, wx: 0, wi: 0,
+      cw: F(NC), cr: F(NC), cp: new Int16Array(NC), cl: new Int16Array(NC), ck: 0, br: 0, fw: F(NF), fl: new Int16Array(NF), fk: 0, fq: 0, still: 0, // the crickets: their rests, a chirp's own delay, the chirps that a phrase has left and had, the tree crickets' one beat and the far ones' slow breath. The frogs: the wait inside a series, its calls to come, who called last, and the pond's rest. still: the quiet after each singer, that nobody breaks
+      kx: F(2 * NK * B), ky: F(NK * 4), ke: F(NK), ka: F(NK * 3), kf: F(NK).fill(1), kAt: -1, sn: F(4), av: 0.4, pu: F(3), pa: F(3).fill(1), pf: F(3).fill(1), hs: 0, hs2: 0, // the crackle's banks, a snap's noise, the bursts, the flames' three puffs, the hiss's breath
+      e: F(B), eb: new Float32Array(EL), eo: 0, el: 0, x1: F(700), x2: F(1600), ia: 0, ib: 0, pfx: 1, tail: 0, voices: 0, pops: 0, notes: 0 };
+    W.dice[0] = (seed || 20261225) | 0; W.ec = [0.19, 0.27, 0.37, 0.43, 0.61].map((s) => Math.floor(s * sr)); W.xa = Math.min(699, Math.floor(0.0077 * sr)); W.xb = Math.min(1599, Math.floor(0.0193 * sr)); W.elp = 1 - Math.exp(-TAU * 1700 / sr); for (let i = 0; i < NK; i++) W.kf[i] = 1; set(W, {}); return W; }
+
+  // ---- what the host tells it
+  function set(W, p) { for (const k in p) if (k in W.P && Number.isFinite(p[k])) W.P[k] = p[k]; for (const k of ALL) W.Gt[k] = W.P[k]; for (const k of VOLS) W.Gt[k] = db(W.P[k]); W.bT = semi(W.P.bTone); W.eT = semi(W.P.eTone); W.nT = semi(W.P.nTone); W.kAt = -1; W.slide = true; }
+  function tell(W, a, ev) { for (let i = 0; i < 3; i++) W.gate[i] = a[i]; W.sizeT = a[3]; W.fireNear = a[4]; W.near = a[5]; for (let i = 0; i < NPL; i++) { W.pxT[i] = clamp(a[6 + 2 * i], -1, 1); W.pdT[i] = Math.max(0.5, a[7 + 2 * i]); } if (ev) for (let i = 0; i + 4 < ev.length; i += 5) if (W.qn < NE) { const q = W.qn++; W.qt[q] = ev[i]; W.qk[q] = ev[i + 1]; W.qp[q] = clamp(ev[i + 2], 0, NPL - 1); W.qa[q] = ev[i + 3]; W.qh[q] = ev[i + 4]; } } // the row, and the calls: 5 numbers each: the game time (s), the call's number, its place (0 to 7), its loudness (1: as near), and its own dice (0 to 1)
+  function hush(W) { W.qn = 0; W.nOn.fill(0); W.call.fill(0); W.wingT = 0; } // a new start: no bird of the last one goes on
+
+  // ---- one note
+  function start(W, v, o, pitch, tempo, loud, pan, dist, hoar, pr, d) { // the voice v begins the note o
+    const f = o.f[2] * pitch, top = 0.42 * W.sr, H = W.H, h = v * KH, far = 0.0035 * dist / 8.7; let k = 0, e = 0; for (; k < o.k; k++) { const q = (k + 1) * f; if (q * 1.12 > top) break; const w = o.H[k] * Math.exp(-far * Math.pow(q / 1000, 1.6)); H[h + k] = w; e += w * w; } // the air and the leaves take the high part of a far call: 0.03 dB a meter at 4 kHz, 0.1 at 8 kHz
+    if (!k) return; const dull = Math.exp(-far * Math.pow(o.nb[0] * pitch / 1000, 1.6)); e = Math.sqrt(1 / Math.max(e, 1e-9)); const near = Math.sqrt(1 / (e * e)); for (let q = 0; q < k; q++) H[h + q] *= e; let full = 0; for (let q = 0; q < o.k; q++) full += o.H[q] * o.H[q]; const air = Math.min(1, near / Math.sqrt(full)); // the harmonics share one loudness, less what the air took
+    const nz = Math.min(0.95, o.nz * hoar), tone = Math.sqrt(1 - nz * nz); W.nOn[v] = 1; W.note[v] = o; W.t[v] = 0; W.d[v] = d || (pr ? o.ns / pr : o.d) / tempo; W.K[v] = k; W.bp[v] = pitch; W.pr[v] = pr / 1; W.lv[v] = loud * o.lv * air; W.pan[v] = pan; W.dc[v] = nz > 0 ? nz * dull / air : 0; W.ef[v] = 0; W.en[v] = 0; W.jj[v] = 0; W.am[v] = rnd(W); W.tp[v] = tone; W.w[v] = 0; W.notes++;
+    if (nz > 0) { const g = Math.tan(Math.PI * Math.min(o.nb[0] * pitch * W.pfx, 0.4 * W.sr) / W.sr), q = 1 / o.nb[1], a = 1 / (1 + g * (g + q)); W.nc[v * 3] = a; W.nc[v * 3 + 1] = g * a; W.nc[v * 3 + 2] = q; W.ns[v * 2] = 0; W.ns[v * 2 + 1] = 0; } }
+  const five = (p, u) => { const x = 4 * u, i = x < 3 ? x | 0 : 3, f = x - i; return p[i] + f * (p[i + 1] - p[i]); };
+  function sing(W, v, dg, pf, hoar, gain, echo, nz, no, L, R) { // a block of the voice v
+    const o = W.note[v], d = W.d[v]; let t = W.t[v] + dg; const end = t >= d, u = end ? 1 : o.warp === 1 ? t / d : Math.pow(t / d, o.warp); W.t[v] = t; let a = five(o.a, u); if (t < o.at) a *= t / o.at; const r = d - t; if (r < o.rl) a *= r > 0 ? r / o.rl : 0;
+    if (o.ns) { const x = t * W.pr[v], i = Math.floor(x), p = x - i; if (i >= o.ns || !((o.pat >> i) & 1)) a = 0; else if (o.pd > 0) a *= p < 0.18 ? p / 0.18 : Math.exp(-o.pd * (p - 0.18)); else { const q = p / 0.62; a *= q < 1 ? Math.min(1, 2.6 * Math.sin(Math.PI * Math.min(1, q * 0.94 + 0.06)) * (0.62 + 0.38 * q)) : 0; } } // a frog's pulse strikes and dies, a cricket's tooth-scrape swells for 0.6 of its turn
+    if (o.am[1] > 0) { W.am[v] += dg * o.am[0] * (0.8 + 0.4 * rnd(W)); const x = W.am[v] - Math.floor(W.am[v]), dp = Math.min(0.9, o.am[1] * hoar); a *= 1 - dp * (0.5 - 0.5 * Math.cos(TAU * x)); }
+    W.jj[v] += 0.45 * (gauss(W) * o.jit * (o.jit > 0.005 ? hoar : 1) * 2 - W.jj[v]); const w1 = TAU * Math.min(0.42, five(o.f, u) * W.bp[v] * (1 + W.jj[v]) * pf / W.sr), w0 = W.w[v] || w1; W.w[v] = w1;
+    const lv = W.lv[v] * gain * a, e1 = lv * W.tp[v], n1 = lv * W.dc[v] * (0.7 + 0.6 * rnd(W)), e0 = W.ef[v], n0 = W.en[v], gl = 0.5 - 0.5 * W.pan[v], gr = 0.5 + 0.5 * W.pan[v]; W.ef[v] = e1; W.en[v] = n1; const kn = W.K[v];
+    if (e0 + e1 > 1e-6) { const H = W.H, h = v * KH, ph = W.ph[v], dw = (w1 - w0) / B, wm = w0 + 0.5 * dw, cc = Math.cos(dw), cs = Math.sin(dw), E = W.e, dgn = (e1 - e0) / B; let c = Math.cos(ph), s = Math.sin(ph), dc = Math.cos(wm), ds = Math.sin(wm), g = e0;
+      if (kn === 1) { const h0 = H[h]; dc = Math.cos(0.5 * (w0 + w1)); ds = Math.sin(0.5 * (w0 + w1)); for (let j = 0; j < B; j++) { const y = g * h0 * s; g += dgn; L[j] += gl * y; R[j] += gr * y; E[j] += echo * y; const q = c * dc - s * ds; s = c * ds + s * dc; c = q; } }
+      else if (kn < 4) { const h0 = H[h], h1 = H[h + 1], h2 = kn > 2 ? H[h + 2] : 0; for (let j = 0; j < B; j++) { const c2 = 2 * c, s2 = c2 * s, y = g * (h0 * s + h1 * s2 + h2 * (c2 * s2 - s)); g += dgn; L[j] += gl * y; R[j] += gr * y; E[j] += echo * y; let q = c * dc - s * ds; s = c * ds + s * dc; c = q; q = dc * cc - ds * cs; ds = dc * cs + ds * cc; dc = q; } }
+      else for (let j = 0; j < B; j++) { const c2 = 2 * c; let p = 0, b = s, y = H[h] * s; for (let k = 1; k < kn; k++) { const q = c2 * b - p; p = b; b = q; y += H[h + k] * q; } y *= g; g += dgn; L[j] += gl * y; R[j] += gr * y; E[j] += echo * y; let q = c * dc - s * ds; s = c * ds + s * dc; c = q; q = dc * cc - ds * cs; ds = dc * cs + ds * cc; dc = q; } } // the sines of all harmonics from one turning arrow: sin((k + 1) x) = 2 cos x sin(k x) - sin((k - 1) x)
+    W.ph[v] = (W.ph[v] + B * 0.5 * (w0 + w1)) % TAU;
+    if (n0 + n1 > 1e-6) { const a1 = W.nc[v * 3], a2 = W.nc[v * 3 + 1], kq = W.nc[v * 3 + 2], gg = a2 / a1, E = W.e, m = 2.1 * Math.sqrt(kq), dn = (n1 - n0) * m / B; let z1 = W.ns[v * 2], z2 = W.ns[v * 2 + 1], g = n0 * m; const at = no + ((v * 37) & 63); for (let j = 0; j < B; j++) { const v1 = a1 * z1 + a2 * (nz[at + j] - z2), v2 = z2 + gg * v1; z1 = 2 * v1 - z1; z2 = 2 * v2 - z2; const y = g * v1 * kq; g += dn; L[j] += gl * y; R[j] += gr * y; E[j] += echo * y; } W.ns[v * 2] = z1; W.ns[v * 2 + 1] = z2; }
+    if (end) W.nOn[v] = 0; }
+
+  // ---- the birds
+  const FLOCK = 10; // the starlings that are heard one by one, out of a flock
+  function call(W, k, place, loud, dice) { // a bird begins its call
+    const o = SONG[k]; if (!o) return; const m = W.G.bMood, many = o === NOTE.flock ? FLOCK : o === NOTE.alarm ? 7 : 1;
+    for (let q = 0; q < many; q++) { let v = -1, old = -1; for (let i = 0; i < NB; i++) { if (!W.call[i] && !W.nOn[i]) { v = i; break; } if (W.age[i] > old && (many === 1 || W.call[i] !== k)) { old = W.age[i]; v = i; } } if (v < 0) return; if (many > 1 && (W.call[v] || W.nOn[v])) return; // a single bird takes the voice of the one that has called the longest; a flock takes only what is free
+      const h = many > 1 ? rnd(W) : dice; W.nOn[v] = 0; W.call[v] = k; W.at[v] = place; W.age[v] = 0; W.bp[v] = 1; const n = Math.round((o.n[0] + (o.n[1] - o.n[0]) * h) * (0.65 + 0.9 * m)); W.n[v] = W.left[v] = many > 1 ? 1000 : Math.max(1, n); W.i[v] = 0; W.wait[v] = many > 1 ? 0.6 * rnd(W) : 0; W.until[v] = many > 1 ? (o === NOTE.flock ? 3.6 : 2.4) + 0.8 * rnd(W) : 1e9;
+      W.caL[v] = loud * (many > 1 ? 0.3 + 0.35 * rnd(W) : 1); W.caP[v] = 1 + (many > 1 ? 0.24 : 0.08) * (h - 0.5); W.caX[v] = many > 1 ? 0.75 * (rnd(W) - 0.5) : 0; }
+    if (o === NOTE.flock) { W.wingT = loud; W.wx = place; W.wi = 0; } }
+  function birds(W, dg, pf, nz, no, L, R) {
+    const G = W.G, m = G.bMood, hoar = clamp(2 * G.bHoar + 0.5 * (m - 0.4), 0, 2.2), far = Math.pow(16, G.bFar - 0.25), on = W.on[0] * G.bVol, T = pf * W.bT; W.pfx = T; let n = 0, wet = 0;
+    for (let v = 0; v < NB; v++) { if (!W.nOn[v] && !W.call[v]) continue; W.age[v] += dg; const pl = W.at[v], D = W.pd[pl] * far, close = 14 / (6 + D), k = W.call[v] || W.last[v];
+      if (!W.nOn[v]) { W.wait[v] -= dg; if (W.wait[v] <= 0) { let o = SONG[W.call[v]]; const i = W.i[v]++, x = W.n[v] > 1 && W.n[v] < 999 ? Math.min(1, i / (W.n[v] - 1)) : 0.5, tempo = Math.pow(2, 1.1 * (m - 0.4)), r = rnd(W); let g = o.g, l = 1;
+          if (o === NOTE.flock) { if (r < 0.07) { o = NOTE.slide; g = 0.4; } else g = r < 0.4 ? 0.07 : 0.25 + 0.7 * rnd(W); } else if (o === NOTE.alarm) { if (r < 0.1) { o = NOTE.snarl; g = 0.3; } else g = 0.1 + (r > 0.75 ? 0.35 : 0) * rnd(W); } else l = five3(o.loud, x);
+          const pitch = W.caP[v] * five3(o.arc, x) * (1 + 0.012 * gauss(W)) * (1 + 0.1 * (m - 0.4)); W.last[v] = W.call[v]; start(W, v, o, pitch, tempo, W.caL[v] * l * (0.92 + 0.16 * rnd(W)), clamp(W.px[pl] + W.caX[v], -1, 1), D, hoar, o.pr ? o.pr * tempo : 0, 0); W.wait[v] = g * (0.88 + 0.24 * rnd(W)) / tempo; W.left[v]--; if (W.left[v] <= 0 || W.age[v] > W.until[v]) W.call[v] = 0; } }
+      if (W.nOn[v]) { W.pan[v] += 0.2 * (clamp(W.px[pl] + W.caX[v], -1, 1) - W.pan[v]); n++; const e = D / (D + 45), g = 0.32 * on * close * G[VOLK[WHO[k]]]; wet = 1; sing(W, v, dg, T, hoar, g, 0.9 * e * Math.sqrt(1 / close) , nz, no, L, R); } }
+    W.voices = n; if (wet) W.tail = 2.6;
+    // the flock's wings: hundreds of beats run together into one soft rush that swells as the flock turns
+    if (W.wingT > 0) { W.wi += dg; if (W.wi > 3.4) W.wingT = 0; } W.wing += (W.wingT * (0.5 + 0.5 * Math.sin(2.1 * W.wi - 0.6)) - W.wing) * (1 - Math.exp(-dg / 0.35)); const gs = W.gs; if (W.wing > 1e-4 || gs[0] > 1e-6) { const D = W.pd[W.wx] * far, g = 0.075 * on * G.bSta * W.wing * (14 / (6 + D)) * (0.8 + 0.4 * rnd(W)), x = W.px[W.wx], g0 = gs[0] + 0.25 * (g * (1 - 0.6 * x) - gs[0]), g1 = gs[1] + 0.25 * (g * (1 + 0.6 * x) - gs[1]); svf(W, 0, (720 + 420 * W.wing) * T, 0.55); band(W, 0, nz, no, L, R, gs[0], g0, gs[1], g1, 0); gs[0] = g0; gs[1] = g1; } }
+  const five3 = (p, x) => (x < 0.5 ? p[0] + 2 * x * (p[1] - p[0]) : p[1] + (2 * x - 1) * (p[2] - p[1]));
+  function valley(W, L, R) { // the call comes back from the valley's sides: two short loops blur it as the trees do, and four late ones come from the left and the right
+    const E = W.e, D = W.eb, M = EL - 1, c = W.ec, X = W.x1, Y = W.x2, na = W.xa, nb = W.xb, lp = W.elp; let o = W.eo, l = W.el, a = W.ia | 0, b = W.ib | 0, pk = 0;
+    for (let j = 0; j < B; j++) { let x = E[j]; const p = X[a], q = x - 0.62 * p; X[a] = q; x = p + 0.62 * q; if (++a >= na) a = 0; const r = Y[b], s = x - 0.55 * r; Y[b] = s; x = r + 0.55 * s; if (++b >= nb) b = 0; l += lp * (x + 0.34 * D[(o - c[4]) & M] - l); D[o & M] = l; L[j] += 0.62 * D[(o - c[0]) & M] + 0.42 * D[(o - c[3]) & M]; R[j] += 0.56 * D[(o - c[1]) & M] + 0.46 * D[(o - c[2]) & M]; o++; if (l > pk) pk = l; } W.eo = o & M; W.el = l; W.ia = a; W.ib = b; if (pk > 1e-5) W.tail = Math.max(W.tail, 0.7); }
+
+  // ---- the night
+  // Tony, 2026-12-25: "The night has way too much going on. The not battle guns blazing part is peaceful zen flying." So the animals take turns: one sings a short phrase, then nobody does for some seconds, then another one does from
+  // somewhere else. "How busy" sets how long the quiet lasts and how many may sing at the same time, up to a whole chorus
+  const FROG = [0.05, 0.42, 0.3, 0.55, 0.62, 0.15, 0.8], FPAN = [-0.55, 0.35, 0.75, -0.2, -0.85, 0.1, 0.55], CPAN = [0.55, -0.5, 0.15, -0.9, -0.65, 0.9, 0.45, -0.25]; // each frog's own place on the way from the peepers to the bullfrogs, and where they and the crickets sit
+  function dusk(W) { const c = 1 - W.P.nBusy; W.cp.fill(0); W.cr.fill(0); W.fl.fill(0); for (let i = 0; i < NC; i++) W.cw[i] = c * (4 + 5 * i); W.cw[0] = 0.5; W.cw[4] = 13 * c; W.fq = 0.4 + 8 * c; W.still = 0; } // the night opens with one cricket, and the first frog comes some seconds later
+  function lull(W, rest) { W.still = rest * (1.5 + 3.5 * rnd(W)); } // a singer has ended: nobody sings for a while
+  function night(W, dg, pf, nz, no, L, R) {
+    const G = W.G, T = 10 + 20 * G.nWarm, warm = Math.max(0.12, (T - 4.8) / 20.2), on = W.on[2] * G.nVol, busy = G.nBusy, calm = 1 - busy, cri = on * G.nCri, fro = on * G.nFro * W.near, tn = pf * W.nT, gs = W.gs, chirps = Math.max(0.35, (1.8 * T + 32 - 40) / 13); W.pfx = tn; // T: the air in C. A cricket's muscles run on its warmth: the pulses go to nothing near 4.8 C, and the chirps follow Dolbear's law
+    const rest = 3.2 * Math.pow(calm, 2.5), cap = 1 + Math.floor(7.5 * busy * busy); let up = 0; W.still -= dg; // rest: how far the quiet stretches. cap: how many may sing at the same time
+    if (cri > 1e-5) { for (let i = 0; i < NC; i++) if (W.cp[i] > 0 || W.nOn[NB + i]) up++; } else for (let i = 0; i < NC; i++) { W.cp[i] = 0; W.nOn[NB + i] = 0; } if (fro > 1e-5) { for (let i = 0; i < NF; i++) if (W.fl[i] > 0 || W.nOn[NB + NC + i]) up++; } else for (let i = 0; i < NF; i++) { W.fl[i] = 0; W.nOn[NB + NC + i] = 0; }
+    if (fro > 1e-5) { // the pond: one frog calls a few times from the far bank, and now and then another one answers
+      const kd = G.nKind; let near = 0; for (let i = 0; i < NF; i++) if (W.nOn[NB + NC + i] && W.note[NB + NC + i] !== NOTE.bull) near++; W.fq -= dg;
+      if (W.fq <= 0 && W.still <= 0 && up < cap) { let i = Math.floor(NF * rnd(W)); if (i === W.fk) i = (i + 1 + Math.floor(3 * rnd(W))) % NF; if (W.fl[i] <= 0 && !W.nOn[NB + NC + i]) { const x = FROG[i] + 1.5 * (kd - 0.45); W.fl[i] = (x < 0.33 || x >= 0.9 ? 2 : 1) + Math.floor(2.3 * rnd(W) + busy * busy * (3 + 6 * rnd(W))); W.fw[i] = 0; W.fk = i; up++; } W.fq = rest * (11 + 13 * rnd(W)) + 0.25 + 0.5 * rnd(W); }
+      for (let i = 0; i < NF; i++) { const v = NB + NC + i; if (W.nOn[v]) { sing(W, v, dg, tn, 1, fro, 0.18 + 0.2 * calm, nz, no, L, R); W.tail = Math.max(W.tail, 1.4); if (!W.nOn[v] && W.fl[i] <= 0) { if (rnd(W) < 0.35 * calm) { W.fq = 1.1 + 1.6 * rnd(W); W.still = 0.9; } else lull(W, rest); } continue; } if (W.fl[i] <= 0) continue; W.fw[i] -= dg; if (W.fw[i] > 0) continue; if (near > 1 + busy && rnd(W) < 0.7) { W.fw[i] = 0.06 + 0.12 * rnd(W); continue; } // in a chorus a frog waits for the end of its neighbor's call
+        const x = FROG[i] + 1.5 * (kd - 0.45), own = 1 + 0.05 * FPAN[i], dist = 3 + 2 * i + 12 * calm, l = 0.16 / (1 + 0.28 * i) * (1 - 0.45 * calm), o = x < 0.33 ? NOTE.peep : x < 0.9 ? (rnd(W) < 0.22 ? NOTE.creak : NOTE.ribbit) : NOTE.bull; W.fl[i]--;
+        start(W, v, o, own * (1 + 0.006 * gauss(W)), 1, l, FPAN[i], dist, 1, o.pr, o.pr ? 0 : o.d * (0.94 + 0.12 * rnd(W))); W.fw[i] = o === NOTE.bull ? o.g : (o === NOTE.peep ? 0.75 : o === NOTE.creak ? 0.76 : 1.0) * (0.85 + 0.35 * rnd(W)); near++; } }
+    if (cri > 1e-5 || gs[2] > 1e-6) { W.ck += dg * chirps; const beat = W.ck >= 1; if (beat) W.ck -= 1; const n = Math.round(0.6 + 3.4 * busy); // the tree crickets keep one beat among them, as real ones do. n: how many of each kind there are
+      if (cri > 1e-5) for (let i = 0; i < NC; i++) { const v = NB + i, tree = i < 4, q = i & 3; if (q >= n && W.cp[i] <= 0 && !W.nOn[v]) continue;
+        if (W.nOn[v]) { sing(W, v, dg, tn, 1, cri, 0.1 * calm, nz, no, L, R); if (!W.nOn[v] && W.cp[i] <= 0) lull(W, rest); continue; }
+        if (W.cp[i] <= 0) { W.cw[i] -= dg; if (W.cw[i] > 0 || W.still > 0 || up >= cap) continue; up++; W.cp[i] = W.cl[i] = Math.max(3, Math.round((4 + 4 * rnd(W) + busy * busy * (14 + 16 * rnd(W))) * (tree ? chirps : 2.4 * warm))); W.cr[i] = 0; W.cw[i] = rest * ((tree ? 7 : 15) + (tree ? 8 : 14) * rnd(W)) + 0.3 + 1.5 * rnd(W); if (!tree) W.cr[i] = 0.05; } // a phrase begins: 4 to 8 s of chirps in a calm night
+        if (tree && beat) W.cr[i] = 0.004 + 0.03 * q * (0.4 + rnd(W)); if (W.cr[i] <= 0) continue; W.cr[i] -= dg; if (W.cr[i] > 0) continue;
+        const p = (W.cl[i] - W.cp[i] + 0.5) / W.cl[i], swell = 1 - 0.6 * calm * (1 - Math.sin(Math.PI * p)), far = 4 + 10 * calm; W.cp[i]--; // the phrase comes up softly and goes down softly
+        if (tree) start(W, v, NOTE.tree, (1 + 0.02 * (T - 25)) * (1 + 0.012 * (q - 1.5)), 1, 0.08 / (1 + 0.8 * q) * swell, CPAN[i], far, 1, 52 * warm, 0); else { start(W, v, NOTE.field, (1 + 0.002 * (T - 25)) * (1 + 0.025 * (q - 1)), 1, (q ? 0.055 : 0.095 - 0.045 * calm) / (1 + 0.5 * q) * swell, CPAN[i], far, 1, 25.6 * warm, 0); W.cr[i] = (1 / 2.4 - 4 / 25.6) / warm * (0.96 + 0.05 * q + 0.03 * rnd(W)); } }
+      // the ones far away run together: two narrow bands, hardly there in a calm night, that breathe slowly. In a chorus they swell with the beat
+      W.br = (W.br + dg / 12) % 1; const m = Math.pow(busy, 1.5), x = (1 - 0.28 * busy * (1 - Math.cos(TAU * (W.ck - 0.25)))) * (1 - 0.35 * calm * (1 - Math.cos(TAU * W.br))), b1 = cri * (0.002 + 0.028 * m) * x, b2 = cri * (0.0011 + 0.022 * m) * x; svf(W, 1, 2900 * (1 + 0.02 * (T - 25)) * tn, 16); svf(W, 2, 4850 * tn, 14); band(W, 1, nz, no, L, R, gs[2], b1, gs[3], 0.9 * b1, 4); band(W, 2, nz, no, L, R, gs[4], b2, gs[5], b2, 8); gs[2] = b1; gs[3] = 0.9 * b1; gs[4] = b2; gs[5] = b2; } }
+
+  // ---- the fire
+  const RING = [760, 1300, 2050, 3100, 4600, 6700, 9600], RQ = [5, 4, 3.6, 3.2, 3, 2.6, 2.2]; // Hz: where a small stick, a splinter and a cell of the wood ring as they burst
+  function pop(W, at, amp, pan, bright) { // one crackle: a pocket of steam bursts its cell. A few cracks within some milliseconds, and the louder ones wake the whole stick
+    const n = 1 + Math.floor(3.2 * rnd(W) * Math.min(1.6, 0.5 + amp)); let j = at, a = amp; for (let q = 0; q < n; q++) { const b = clamp(Math.floor(NK * Math.pow(rnd(W), 1.25 - 0.8 * bright)), 0, NK - 1), s = rnd(W) < 0.5 ? -a : a; W.kx[2 * b * B + j] += s * (0.5 - 0.5 * pan); W.kx[(2 * b + 1) * B + j] += s * (0.5 + 0.5 * pan); W.ke[b] = 1; if (rnd(W) < 0.25) { W.kf[b] = 0.8 + 0.45 * rnd(W); W.kAt = -1; } j = Math.min(B - 1, j + 2 + Math.floor(26 * rnd(W))); a *= 0.4 + 0.5 * rnd(W); }
+    if (amp > 0.9) { const s = 0.75 * amp * (rnd(W) < 0.5 ? -1 : 1); W.kx[at] += s * (0.5 - 0.5 * pan); W.kx[B + at] += s * (0.5 + 0.5 * pan); W.ke[0] = 1; } W.sn[0] += 0.12 * amp * (0.5 - 0.5 * pan); W.sn[1] += 0.12 * amp * (0.5 + 0.5 * pan); W.pops++; }
+  function fire(W, dg, pf, nz, no, L, R) {
+    const G = W.G, z = W.size += (W.sizeT - W.size) * (1 - Math.exp(-dg / 0.5)), on = W.on[1] * G.eVol * W.fireNear, tn = pf * W.eT, D = 0.06 * Math.pow(20, z), wet = G.eWet, gs = W.gs, sr = W.sr; // D: the fire's width, from 6 cm for a campfire of matches to 1.2 m for a plane
+    // the crackle: in bursts, as the heat reaches the next cells
+    W.av = rnd(W) < 1 - Math.exp(-dg / 0.16) ? Math.min(7, 0.75 / Math.sqrt(2e-2 + rnd(W))) : 0.15 + Math.exp(-dg / 0.09) * (W.av - 0.15); const rate = 26 * Math.pow(9, z) * (1.15 - 0.6 * wet), c = Math.min(12, poisson(W, rate * W.av * dg)), top = 1.2 + 12 * G.ePop * G.ePop, bright = clamp(0.62 - 0.3 * wet - 0.12 * z, 0, 1), lo = (0.42 + 0.25 * (1 - G.ePop)) * (1 + 0.5 * z);
+    for (let q = 0; q < c; q++) { const x = lo * Math.min(top, 0.8 / Math.sqrt(1 / (top * top) + rnd(W))); pop(W, Math.floor(rnd(W) * B), 3 * x / (3 + x), clamp((0.35 + 0.45 * z) * 3.2 * (rnd(W) - 0.5), -0.95, 0.95), bright); } // most of them faint, a few loud, and the loudest held a little, so a pop does not push the rest down in the limiter
+    const low = Math.pow(0.72, z) * 1.12, pw = tn * low; if (Math.abs(pw / W.kAt - 1) > 1e-3) { W.kAt = pw; for (let b = 0; b < NK; b++) { const f = Math.min(0.44 * sr, RING[b] * W.kf[b] * pw), r = Math.exp(-Math.PI * f / (RQ[b] * sr)), w = TAU * f / sr, o = b * 3; W.ka[o] = 2 * r * Math.cos(w); W.ka[o + 1] = -r * r; W.ka[o + 2] = Math.sin(w); } }
+    const cg = 0.5 * on * G.eCrack; for (let b = 0; b < NK; b++) if (W.ke[b] > 0) W.ke[b] = ring(W, b, cg, L, R);
+    if (W.sn[0] + W.sn[1] > 1e-5) { const e = Math.exp(-B * pf / (0.004 * sr)), s0 = W.sn[0], s1 = W.sn[1]; svf(W, 3, 5200 * pw, 0.6); band(W, 3, nz, no, L, R, cg * s0, cg * s0 * e, cg * s1, cg * s1 * e, 12); W.sn[0] = s0 * e; W.sn[1] = s1 * e; }
+    // the flames: three tongues that puff at the rate of their width. Each one swells as it draws air and drops as it breaks off
+    const fp = 1.5 / Math.sqrt(D), lap = G.eLap; let l = 0, r = 0; for (let i = 0; i < 3; i++) { W.pu[i] += dg * fp * W.pf[i]; if (W.pu[i] >= 1) { W.pu[i] -= Math.floor(W.pu[i]); W.pf[i] = (0.75 + 0.5 * rnd(W)) * (1 + 0.13 * (i - 1)); W.pa[i] = 0.35 + 1.1 * rnd(W); } const p = W.pu[i], e = (p < 0.7 ? Math.pow(p / 0.7, 1.6) : Math.pow((1 - p) / 0.3, 1.2)) * W.pa[i], x = 1 - lap + 2.1 * lap * e; l += x * (i === 0 ? 0.6 : i === 1 ? 0.33 : 0.12); r += x * (i === 2 ? 0.6 : i === 1 ? 0.33 : 0.12); }
+    const roar = 1.5 * on * G.eRoar * (0.10 + 0.42 * z), f0 = 130 * Math.pow(1.2 / D, 0.4) * tn, l1 = roar * l, r1 = roar * r; flame(W, f0, nz, no, L, R, gs[6], l1, gs[7], r1); gs[6] = l1; gs[7] = r1;
+    // the hiss: steam that leaves the wet ends, in a slow breath
+    W.hs += (gauss(W) * 1.2 - W.hs) * (1 - Math.exp(-dg / 0.35)) * 0.6; const h = clamp(0.35 + 1.6 * W.hs, 0.03, 2.2); W.hs2 += (h * h - W.hs2) * (1 - Math.exp(-dg / 0.12)); const hg = on * G.eHiss * (0.004 + 0.05 * wet * wet + 0.012 * wet) * (0.7 + 0.9 * z) * W.hs2; svf(W, 7, 6300 * Math.min(1.3, tn), 0.55); band(W, 7, nz, no, L, R, gs[12], hg, gs[13], 0.8 * hg, 28); gs[12] = hg; gs[13] = 0.8 * hg; }
+  function flame(W, f0, nz, no, L, R, l0, l1, r0, r1) { // the flames' roar: noise that falls with the pitch to the power -2.5 above f0 (a low pass falls with the power -4 and a band with -2, and a quarter of the band beside the low pass lies between them)
+    if (l0 + l1 + r0 + r1 < 1e-6) return; const g = Math.tan(Math.PI * Math.min(f0, 0.4 * W.sr) / W.sr), k = 1.7, a1 = 1 / (1 + g * (g + k)), a2 = g * a1, m = 0.28 * k, F = W.flt, no2 = no + B, dl = (l1 - l0) / B, dr = (r1 - r0) / B; let s1 = F[16], s2 = F[17], t1 = F[18], t2 = F[19], u = l0, v = r0;
+    for (let j = 0; j < B; j++) { const p = a1 * s1 + a2 * (nz[no + j] - s2), q = s2 + g * p, x = a1 * t1 + a2 * (nz[no2 + j] - t2), y = t2 + g * x; s1 = 2 * p - s1; s2 = 2 * q - s2; t1 = 2 * x - t1; t2 = 2 * y - t2; L[j] += u * (q + m * p); R[j] += v * (y + m * x); u += dl; v += dr; } F[16] = s1; F[17] = s2; F[18] = t1; F[19] = t2; }
+  function ring(W, b, g, L, R) { // one of the crackle's banks, on both sides. The loudness that is left comes back, or 0 when it rests
+    const o = b * 3, a1 = W.ka[o], a2 = W.ka[o + 1], b0 = g * W.ka[o + 2], X = W.kx, x0 = 2 * b * B, x1 = x0 + B, Y = W.ky, z = b * 4; let p = Y[z], q = Y[z + 1], u = Y[z + 2], w = Y[z + 3]; for (let j = 0; j < B; j++) { const y = X[x0 + j] + a1 * p + a2 * q, v = X[x1 + j] + a1 * u + a2 * w; q = p; p = y; w = u; u = v; L[j] += b0 * y; R[j] += b0 * v; X[x0 + j] = 0; X[x1 + j] = 0; } const e = Math.abs(p) + Math.abs(q) + Math.abs(u) + Math.abs(w); if (e < 2e-5) { Y[z] = Y[z + 1] = Y[z + 2] = Y[z + 3] = 0; return 0; } Y[z] = p; Y[z + 1] = q; Y[z + 2] = u; Y[z + 3] = w; return e; }
+
+  function block(W, S, L, R) { // a block of all of it, added to L and R. S: the generator that it belongs to, for its clock, its pitch and its noise
+    const on = W.on, dg = S.dg, k = W.first ? 1 : S.kGate; let any = W.tail > 0 || W.qn > 0; if (on[2] === 0 && W.gate[2] > 0) dusk(W); for (let i = 0; i < 3; i++) { on[i] += (W.gate[i] - on[i]) * k; if (W.gate[i] === 0 && on[i] < 1e-4) on[i] = 0; if (on[i] > 0) any = true; } W.first = false; if (!any) return; // nothing of it plays, so it costs nothing
+    if (W.slide) { W.slide = false; const G = W.G, T = W.Gt, ks = S.n ? S.kSlide : 1; for (let i = 0; i < NA; i++) { const n = ALL[i], d = T[n] - G[n]; if (d < 1e-6 && d > -1e-6) G[n] = T[n]; else { G[n] += d * ks; W.slide = true; } } }
+    for (let i = 0; i < NPL; i++) { W.px[i] += 0.08 * (W.pxT[i] - W.px[i]); W.pd[i] += 0.08 * (W.pdT[i] - W.pd[i]); }
+    for (let i = 0; i < W.qn;) { if (W.qt[i] <= S.gt) { if (W.gate[0] > 0) { if (W.call.every(idle)) { const p = W.qp[i]; W.px[p] = W.pxT[p]; W.pd[p] = W.pdT[p]; } call(W, W.qk[i], W.qp[i], W.qa[i], W.qh[i]); } const n = --W.qn; W.qt[i] = W.qt[n]; W.qk[i] = W.qk[n]; W.qp[i] = W.qp[n]; W.qa[i] = W.qa[n]; W.qh[i] = W.qh[n]; } else i++; }
+    const pf = S.pf0, nz = S.nz, no = Math.floor(rnd(W) * (nz.length - 3 * B)); W.e.fill(0); if (on[0] > 0) birds(W, dg, pf, nz, no, L, R); if (on[2] > 0) night(W, dg, pf, nz, no, L, R); if (on[1] > 0) fire(W, dg, pf, nz, no, L, R); if (W.tail > 0) { valley(W, L, R); W.tail -= S.dt; } }
+  const idle = (x) => x === 0;
+  function warm(W) { const a = pack(new Float64Array(WORDS), { gate: { birds: 1, fire: 1, night: 1 }, size: 1, fireNear: 1, near: 1, place: [] }), ev = []; for (let k = 1; k < SONG.length; k++) ev.push(-1, k, 0, 1, 0.5); tell(W, a, ev); } // everything at once, for a thread that only readies its fast code
+  return { make: make, set: set, tell: tell, pack: pack, hush: hush, block: block, warm: warm, P0: P0, GROUPS: GROUPS, BIRDS: BIRDS, CALL: CALL, NOTE: NOTE, WORDS: WORDS, PLACES: NPL };
+})();
+
+</script>
+<script>
 // ---- file: proc/speaker.js
 // The sound's way out (build 226): it runs proc/sound.js on the browser's own sound thread (an AudioWorklet), so a slow frame of the page never cuts the sound, and the sound never takes time from a frame.
 // The game (proc/hear.js) and the sound lab (soundlab/page.js) both play through it. The thread gets the generator's own text from the page's script, so there is one generator.
@@ -6362,21 +6560,27 @@ registerProcessor('sound', class extends AudioWorkletProcessor { constructor() {
 // - The flutter: each square that comes loose (the drawn frame's answer counts them) slows from the plane's speed to a sheet's fall, turns over, and lands. Edges that hang on beat in the wind.
 // - The flight: the airspeed gives the wind. The strain that moves in the frame gives the creak: what the load on the wing changes, on top of what the air shakes loose.
 // - The props: each engine's own speed, pull and blades (proc/motor.js). The stream: how near its water runs to the eye, as a line of sound (its loudness falls with the root of the distance).
+// - The night (build 236, proc/wild.js; Tony, 2026-12-25: "crickets.and frogs", then "peaceful zen flying" and "Quietly though. Barely below the music, blended witht the props. Birds are a little louder."): the crickets and the
+//   frogs come up with the moon and go down with it. The frogs are as near as the stream, the crickets as the ground.
+// - The birds and the fires have their sounds ready, and their code only says so: call(k, i, x, y, z, loud) when a bird calls, move(i, x, y, z) as it flies, burn(size, x, y, z) while something burns.
 // The sound's clock is the start of the newest slot that the GPU has told, so a slot's cracks spread over the frame that follows, and in slow motion they come apart as the picture does.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.hear = (function () {
   'use strict';
-  const F = FBF, SD = F.sound, SP = F.speaker, L = F.LAYOUT, EV = SD.EV, NONE = 0xFFFFFFFF, NE = 5, CAP = 3000, NB = 24;
+  const F = FBF, SD = F.sound, WD = F.wild, SP = F.speaker, L = F.LAYOUT, EV = SD.EV, NONE = 0xFFFFFFFF, NE = 5, CAP = 3000, NB = 24;
   const KG = 0.0482, V0 = 3.8, FALL = 1.0, BANK = 3; // KG, V0: the lab's small plane (kg) and its glide (m/s), where the flight's numbers were read. FALL: a paper square's own fall (m/s: 80 g/m^2 with a drag of about 1.3). BANK: the distance to the water (m) up to which the stream has its whole loudness
-  const H = { A: SP.make(), on: true, P: Object.assign({}, SD.P0), dirty: true, // A: the speaker; on: the options' switch; P: the sliders
+  const GRASS = 10, RISE = [-0.155, 0.145], HEARTH = 3, RING = 9; // Claude's numbers. GRASS: the eye's height over the ground (m) up to which the crickets have their whole loudness. RISE: the moon's height (the sine of its angle) as it comes over the edge, and where the night has its whole loudness. HEARTH: the same as BANK for a fire. RING: game s that the birds' part stays open after a call begins
+  const P0 = Object.assign({}, SD.P0, WD.P0), GROUPS = Object.assign({}, SD.GROUPS, WD.GROUPS); // every slider's start, and every part's sliders (proc/opts.js)
+  const H = { A: SP.make(), on: true, P: Object.assign({}, P0), dirty: true, // A: the speaker; on: the options' switch; P: the sliders
     t: 0, dt: 0, from: 0, base: 0, cut: true, glue: 0, snap: 0, peel: 0, edge: 0, m: 0, v: new Float64Array(3), n2: 1, dn: 0, push: 0, peak: 0, peakT: 0, riseT: 0, thumpT: -1, tapT: -1, tapV: 0, tapJ: -1, side: 0, // t: the game time of the newest told slot (s), dt: its time; the counts as last told; the plane's speed then; n2, dn: the wing's load squared (1 at rest), and how fast it changes
     loose: 0, bT: new Float64Array(NB), bN: new Float64Array(NB), bF: new Float64Array(NB), bV: new Float64Array(NB), bi: 0, // the batches of loose squares: when, how many, how long they fall, how fast they were
     ev: new Float64Array(5 * CAP), en: 0, until: -1, seed: 1, near: 0, nearN: 0, quiet: -1, frames: 0,
+    grass: 0, at: new Float64Array(3 * WD.PLACES), callT: -1, calls: [], fire: -1, fx: new Float64Array(3), wa: new Float64Array(WD.WORDS), wb: new Float64Array(WD.WORDS).fill(NaN), wq: { gate: { birds: 0, fire: 0, night: 0 }, size: 0, fireNear: 1, near: 0, place: Array.from({ length: WD.PLACES }, () => [0, 8]) }, // grass: how near the ground is; at: where each bird is (m); callT: the last call's time; calls: the calls to tell; fire: how large a fire burns (under 0: none), and fx where; wq: their state, wa: it as a row, wb: the row as last told
     q: { gate: { crash: 0, flight: 0, props: 0, river: 0 }, V: 0, creak: 0, ripple: 0, flowL: 0, flowR: 0, sheets: 0, mass: KG, near: 1, np: NE, props: Array.from({ length: NE }, (_, e) => [0, 0, 4, (e - 2) / 2, 0]) } };
   const EO = { T: 0, nb: 0, n: 0, can: 0, top: 0, P: 0 };
   const dice = () => { H.seed = (Math.imul(H.seed, 1664525) + 1013904223) | 0; return (H.seed >>> 8) * 5.9604644775390625e-8; }, clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   function reset(s) { // home, a throw, a set, a restore or a new flight: the counts start again at step s's summary, and nothing of the last crash rings on
-    H.from = s || 0; H.base = 0; H.cut = true; H.t = 0; H.dt = 0; H.en = 0; H.until = -1; H.push = 0; H.peak = 0; H.thumpT = -1; H.tapT = -1; H.n2 = 1; H.dn = 0; H.loose = -1; H.bN.fill(0); }
+    H.from = s || 0; H.base = 0; H.cut = true; H.t = 0; H.dt = 0; H.en = 0; H.until = -1; H.push = 0; H.peak = 0; H.thumpT = -1; H.tapT = -1; H.n2 = 1; H.dn = 0; H.loose = -1; H.bN.fill(0); H.calls.length = 0; H.callT = -1; }
   function crack(t, k, a, p) { if (H.en >= CAP) return; const o = 5 * H.en++, E = H.ev; E[o] = t; E[o + 1] = k; E[o + 2] = a; E[o + 3] = clamp(p, -0.9, 0.9); E[o + 4] = dice(); if (t > H.until) H.until = t; } // one break for the sound: its game time, its kind, its loudness, its place, its own dice (a break is a clean snap or a slow crunch by them)
   const place = () => H.side + 0.45 * (dice() + dice() - 1);
   function sideOf(f, o) { // where a contact lies across the view, from the plane's middle: -1 the left end of the plane, 1 the right one
@@ -6408,36 +6612,47 @@ FBF.hear = (function () {
   function flutter() { // the power that the air puts into the loose squares and the edges that hang on (W/m^2, as the lab's runs had it), into q
     const q = H.q; let w = 0, c = 0; for (let b = 0; b < NB; b++) if (H.bN[b] > 0) { const t = H.t - H.bT[b]; if (t > 1.4 * H.bF[b] || t > 8) { H.bN[b] = 0; continue; } const v = FALL + (H.bV[b] - FALL) * Math.exp(-t / 0.25); w += H.bN[b] * 0.44 * v * v * v * away(H.bV[b], t); c += H.bN[b]; }
     const x = Math.min(12, 0.5 * q.V); w += Math.max(0, H.edge - Math.max(0, H.loose)) * 0.147 * x * x * x; const p = 0.5 + 0.3 * H.side; q.flowL = w * (1 - p); q.flowR = w * p; q.sheets = c; return w; }
+  // ---- the birds, the fires and the night (build 236)
+  function move(i, x, y, z) { const o = 3 * i; H.at[o] = x; H.at[o + 1] = y; H.at[o + 2] = z; } // the bird at the place i (0 to 7) is at (x, y, z) now
+  function call(k, i, x, y, z, loud) { if (!H.A.post || H.calls.length >= 60) return; move(i, x, y, z); H.calls.push(H.t, k, i, loud === undefined ? 1 : loud, dice()); H.callT = H.t; } // it begins the call k (FBF.wild.CALL.merlin[0]: the merlin's first one)
+  function burn(size, x, y, z) { H.fire = size; if (size >= 0) { H.fx[0] = x; H.fx[1] = y; H.fx[2] = z; } } // a fire of the size 0 (a campfire of matches) to 1 (a whole plane) burns there. Under 0: it is out
+  function ear(X, o, p) { const e = F.nav.eye, dx = e[3] - e[0], dy = e[4] - e[1], l = Math.hypot(dx, dy) || 1, x = X[o] - e[0], y = X[o + 1] - e[1], z = X[o + 2] - e[2], d = Math.max(0.5, Math.hypot(x, y, z)); p[0] = clamp(1.7 * (x * dy - y * dx) / l / d, -0.9, 0.9); p[1] = d; return d; } // where the eye hears the point: left to right, and how far (m)
+  const hearth = [0, 0];
+  function wild(G, V) { // their state for this frame. V: the valley, or null
+    const w = H.wq, g = w.gate, S = G.R.shade, moon = V && G.R.valley && S && S.light[3] === 2 ? clamp((S.light[2] - RISE[0]) / (RISE[1] - RISE[0]), 0, 1) : 0; g.night = moon * H.grass; w.near = g.night > 0 ? Math.min(1, H.near / H.grass) : 0;
+    g.birds = H.callT >= 0 && H.t - H.callT < RING ? 1 : 0; if (g.birds) for (let i = 0; i < WD.PLACES; i++) ear(H.at, 3 * i, w.place[i]); g.fire = H.fire >= 0 ? 1 : 0; if (g.fire) { w.size = Math.min(1, H.fire); w.fireNear = Math.min(1, HEARTH / ear(H.fx, 0, hearth)); } }
+  function news() { // their row, when it says something new
+    const a = WD.pack(H.wa, H.wq), b = H.wb; let d = H.calls.length > 0; for (let i = 0; i < a.length && !d; i++) if (!(Math.abs(a[i] - b[i]) < 1e-3)) d = true; if (d) b.set(a); return d ? a : null; }
   function hearing(G) { // is there someone to hear it: the switch is on, the page shows, and the game runs
     return H.on && !document.hidden && !G.testing && !G.C.paused && G.run; }
   function tick(G, now) { // once each refresh (proc/main.js's frame), after the steps went to the GPU
-    const A = H.A; if (!A.post) { H.en = 0; return; } const q = H.q, gate = q.gate, K = G.K, C = G.C, Wn = G.Wn;
+    const A = H.A; if (!A.post) { H.en = 0; H.calls.length = 0; return; } const q = H.q, gate = q.gate, K = G.K, C = G.C, Wn = G.Wn;
     if (!hearing(G)) { rest(now); return; } H.quiet = -1; SP.play(A, true);
     const P = H.P, top = F.clock.top(C), low = Math.min(C.bottom, top); if (P.tLo !== low || P.tHi !== top) { P.tLo = low; P.tHi = top; H.dirty = true; } // the pitch goes with the options' own two pips of the time
     const fly = K[0] === 1, ring = G.ring; if (ring.newest >= 0) { const o = F.ring.at(ring, ring.newest), f = ring.f; q.V = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]); if (f[o] > 0) q.mass = f[o]; }
     const v = Math.min(12, q.V) / V0, v3 = v * v * v, size = q.mass / KG; q.creak = 0.008 * q.mass * H.dn + 1.5e-4 * Math.sqrt(size) * v3; q.ripple = 5.6e-6 * Math.pow(size, 0.65) * v3 * (1 + 0.6 * H.dn); // the frame holds about 16 mJ a kg at rest in the air, and half of what the load changes goes through it (the lab's glides: 0.1 to 0.8 mW in the sticks, 6 uW in the paper)
     const M = Wn && Wn.grow ? Wn.grow.motor : null, KP = F.keeper, turn = fly && K[35] === 1 && !!M; for (let e = 0; e < NE; e++) { const p = q.props[e]; if (turn && ((K[KP.EM] >> e) & 1)) { F.motor.run(M, K[KP.EA + e], K[KP.EX + e] === 1, K[KP.ET + e], K[34], EO, K[KP.EB + e]); p[0] = EO.n; p[1] = EO.T; p[2] = K[KP.EB + e]; p[4] = EO.nb; } else { p[0] = 0; p[1] = 0; p[4] = 0; } }
-    if (H.nearN-- <= 0) { H.nearN = 12; const V = Wn && Wn.Wd ? Wn.Wd.valley : null, e = F.nav.eye; H.near = V && G.R.valley ? 1 / Math.sqrt(Math.max(1, F.valley.water(V, e[0], e[1], e[2]) / BANK)) : 0; } // the stream, as the eye stands to it
-    const w = flutter(); gate.crash = H.t < H.until + 1 || w > 0.05 ? 1 : 0; gate.flight = fly ? 1 : 0; gate.props = fly ? 1 : 0; gate.river = H.near > 0 ? 1 : 0; q.near = H.near;
-    SP.send(A, H.t - H.dt, F.clock.scale(C), H.cut, q, H.en ? H.ev.slice(0, 5 * H.en) : null, H.dirty ? P : null); H.en = 0; H.cut = false; H.dirty = false;
+    const V = Wn && Wn.Wd ? Wn.Wd.valley : null; if (H.nearN-- <= 0) { H.nearN = 12; const e = F.nav.eye; H.grass = V && G.R.valley ? 1 / Math.sqrt(Math.max(1, (e[2] - F.world.heightAt(Wn, e[0], e[1])) / GRASS)) : 0; H.near = V && G.R.valley ? 1 / Math.sqrt(Math.max(1, F.valley.water(V, e[0], e[1], e[2]) / BANK)) : 0; } // the stream, as the eye stands to it
+    wild(G, V); const w = flutter(); gate.crash = H.t < H.until + 1 || w > 0.05 ? 1 : 0; gate.flight = fly ? 1 : 0; gate.props = fly ? 1 : 0; gate.river = H.near > 0 ? 1 : 0; q.near = H.near;
+    SP.send(A, H.t - H.dt, F.clock.scale(C), H.cut, q, H.en ? H.ev.slice(0, 5 * H.en) : null, H.dirty ? P : null, news(), H.calls.length ? H.calls.slice() : null); H.en = 0; H.cut = false; H.dirty = false; H.calls.length = 0;
   }
   function rest(now) { // nobody hears it: the sound fades, and then the thread stops
-    const A = H.A; H.en = 0; if (!A.plays) return; const t = now === undefined ? performance.now() : now, g = H.q.gate; if (H.quiet < 0) H.quiet = t; g.crash = 0; g.flight = 0; g.props = 0; g.river = 0; SP.send(A, H.t, 1, false, H.q, null, null); if (now === undefined || t - H.quiet > 400) SP.play(A, false); }
+    const A = H.A; H.en = 0; H.calls.length = 0; if (!A.plays) return; const t = now === undefined ? performance.now() : now, g = H.q.gate, u = H.wq.gate; u.birds = 0; u.fire = 0; u.night = 0; if (H.quiet < 0) H.quiet = t; g.crash = 0; g.flight = 0; g.props = 0; g.river = 0; SP.send(A, H.t, 1, false, H.q, null, null, news(), null); if (now === undefined || t - H.quiet > 400) SP.play(A, false); }
   function wake() { if (!H.on || H.A.ctx) return; SP.open(H.A, { warm: Float64Array.from(trial(1)), P: H.P, a: SD.pack(new Float64Array(SD.WORDS), 0, 1, false, H.q) }); } // the first touch or key: a browser lets a page make sound from then on
   function attach() { for (const n of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, { passive: true }); document.addEventListener('visibilitychange', function () { if (document.hidden) rest(); }); }
   function set(on, P) { H.on = on; if (P) for (const k in H.P) if (Number.isFinite(P[k])) H.P[k] = P[k]; H.dirty = true; } // the options (proc/opts.js)
   function line() { const A = H.A; return 'sound ' + (!H.on ? 'off' : !A.ctx ? 'waits for a touch' : A.why && !A.how ? A.why : A.ms < 0 ? 'starts' : A.ms.toFixed(2) + ' ms a frame (its line ' + SP.LINE.toFixed(2) + (A.ms > SP.LINE ? ', over' : '') + ') on ' + A.how); } // for the options' Sound tab (proc/perf.js)
 
-  // ---- the cost of the heaviest moment, on the page's thread with its fine clock (test/accept.js, test/unit.js): five props, the wind and the water, and the large plane's crash in slow motion
+  // ---- the cost of the heaviest moment, on the page's thread with its fine clock (test/accept.js, test/unit.js): five props, the wind and the water, the large plane's crash in slow motion, and, from build 236 on, a wave of birds, the plane on fire and the night with them
   function trial(size) { const ev = []; let sd = 7; const r = () => { sd = (Math.imul(sd, 1664525) + 1013904223) | 0; return (sd >>> 8) * 5.9604644775390625e-8; }; const put = (n, k, a, T) => { for (let i = 0; i < n * size; i++) ev.push([0.02 + T * r() * r(), k, a * (0.6 + 0.4 * r()), 1.6 * r() - 0.8, r()]); }; put(1575, EV.glue, 0.2, 0.26); put(70, EV.snap, 1, 0.03); put(460, EV.peel, 0.5, 0.5); put(128, EV.tap, 0.6, 0.5); put(458, EV.turn, 0.5, 0.9); put(90, EV.land, 0.5, 1.2); put(3, EV.thump, 1, 0.03); return ev.flat(); } // the counts and the times of the lab's large crash
   async function cost(P, breathe) { // ms of CPU for a 16.7 ms frame: the mean and the worst frame. The first two of three passes only let the browser ready its fast code
-    const q = { gate: { crash: 1, flight: 1, props: 1, river: 1 }, V: 4, creak: 6e-4, ripple: 1.5e-5, flowL: 60, flowR: 60, sheets: 200, mass: 0.227, near: 1, props: [-1, -0.5, 0, 0.5, 1].map((x) => [14.2, 0.093, 4, x, 3.36]) }, a = new Float64Array(SD.WORDS), n = 512, l = new Float32Array(n), r = new Float32Array(n), dt = n / SP.RATE, out = { ms: 0, worst: 0, peak: 0, bad: 0, first: -1 }, ev = Float64Array.from(trial(1)), N = 150;
-    for (let pass = 0; pass < 3; pass++) { const S = SD.make(SP.RATE, 3); let sum = 0, t = -0.1; out.worst = 0; SD.set(S, P || SD.P0); SD.clock(S, t, 1, true); SD.events(S, ev);
+    const q = { gate: { crash: 1, flight: 1, props: 1, river: 1 }, V: 4, creak: 6e-4, ripple: 1.5e-5, flowL: 60, flowR: 60, sheets: 200, mass: 0.227, near: 1, props: [-1, -0.5, 0, 0.5, 1].map((x) => [14.2, 0.093, 4, x, 3.36]) }, a = new Float64Array(SD.WORDS), n = 512, l = new Float32Array(n), r = new Float32Array(n), dt = n / SP.RATE, out = { ms: 0, worst: 0, peak: 0, bad: 0, first: -1 }, ev = Float64Array.from(trial(1)), N = 150, wr = WD.pack(new Float64Array(WD.WORDS), { gate: { birds: 1, fire: 1, night: 1 }, size: 1, fireNear: 1, near: 1, place: [[-0.5, 3], [0.4, 5]] }), calls = []; for (let i = 0; i < 10; i++) calls.push(0.02 + 0.09 * i, [1, 5, 8, 3, 9, 2, 7, 4, 10, 6][i], i & 1, 0.8, 0.5);
+    for (let pass = 0; pass < 3; pass++) { const S = SD.make(SP.RATE, 3); let sum = 0, t = -0.1; out.worst = 0; SD.set(S, P || P0); SD.clock(S, t, 1, true); SD.events(S, ev); WD.tell(S.wild, wr, calls);
       for (let f = 0; f < N; f++) { const s = f < 6 ? 1 : f < 110 ? 0.13 : 1; t += s * dt; SD.read(S, SD.pack(a, t, s, false, q)); const t0 = performance.now(); SD.render(S, l, r, n); const e = (performance.now() - t0) / dt / 60; sum += e; if (e > out.worst) out.worst = e;
         for (let i = 0; i < n; i++) { const x = Math.max(Math.abs(l[i]), Math.abs(r[i])); if (!(x <= 1)) out.bad++; if (x > out.peak) out.peak = x; if (x > 0.3 && out.first < 0) out.first = S.gt; } if (breathe && f % 30 === 29) await breathe(); }
       out.ms = sum / N; }
     return out; }
-  return { H: H, reset: reset, look: look, sheets: sheets, tick: tick, rest: rest, attach: attach, wake: wake, set: set, line: line, cost: cost, flutter: flutter };
+  return { H: H, P0: P0, GROUPS: GROUPS, call: call, move: move, burn: burn, reset: reset, look: look, sheets: sheets, tick: tick, rest: rest, attach: attach, wake: wake, set: set, line: line, cost: cost, flutter: flutter };
 })();
 
 </script>

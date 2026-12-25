@@ -16,7 +16,7 @@ A test page of its own for the sounds of Fold & Fly. Tony, 2026-12-24: "Make a c
 7. **Fire** ("And we need fire noise."): one sound from a campfire of matches to one wing on fire and a whole plane on fire.
 8. **Night** ("crickets.and frogs"): the crickets and the frogs, each with a switch to hear it alone. It is calm since lab 6. Tony, 2026-12-25: "The night has way too much going on. The not battle guns blazing part is peaceful zen flying."
 
-The Everything panel has "Birds attack" (with the battle theme), "Fire" and "Night", and a volume for each of the three. **The game does not have these three yet**: they wait for Tony's yes. The starts are his numbers of 2026-12-25, except "How busy", which is new in lab 6.
+The Everything panel has "Birds attack" (with the battle theme), "Fire" and "Night", and a volume for each of the three. **The game has these three since build 236** (Tony, 2026-12-25: "Quietly though. Barely below the music, blended witht the props. Birds are a little louder."). The crickets and the frogs sing at night. The calls and the fire wait for the birds and the fires. The starts are his numbers of 2026-12-25, except "How busy" and the three whole volumes, which are Claude's for his words.
 
 ## Files
 
@@ -25,7 +25,7 @@ The Everything panel has "Birds attack" (with the battle theme), "Fire" and "Nig
 - `pack.js`: makes `data/lab.bin` (1 MB) of the raw runs, with the motor's own numbers for 1 to 5 engines.
 - `../proc/sound.js`: the generator. This page, `check.js` and the game run the same text. Its host gives it each frame's clock and state as one row of numbers (`pack`, `read`), and the breaks (`events`). Its `GROUPS` is the list of sliders for this page and for the game's options.
 - `../proc/speaker.js`: the sound thread, at 32000 samples a second, with the measure of its CPU time.
-- `../proc/wild.js`: the birds, the fire and the night. It is a part of the generator that only this page holds. The game's `build.py` does not list it, and without it `proc/sound.js` makes the same samples as before, bit for bit.
+- `../proc/wild.js`: the birds, the fire and the night. It is a part of the generator, and `proc/sound.js` makes it where a page holds the file. With the three off, the samples are the same as without it, bit for bit.
 - `scene.js`: the clock with its slow motion, and what each panel tells the sound. `view.js`: the picture (WebGL2). `page.js`: the controls and the perf monitor.
 - `check.js`: renders each panel in node, writes WAV files and prints levels and CPU times.
 - `check_wild.js`: renders each bird, the fire and the night in node, measures the sound that comes out, holds it against the published figures below, checks that the calm night stays calm, and prints CPU times.
@@ -66,7 +66,7 @@ Claude's own numbers, with no published figure found: the golden eagle's real ye
 
 **The calm night.** The animals take turns: one cricket sings for 4 to 8 s, softly at first and softly at the end, or one frog calls a few times from the far bank. Then nobody sings for some seconds. At the start value nobody sings for 44% of the time, and a quiet spell lasts 4.4 s in the middle case. With lab 5 at Tony's numbers there was no quiet at all: the crickets sang for 99% of the time and the frogs for 93%, even with "How many" at its lowest. The whole night is 14 dB softer in the mean. Each single animal still keeps its published pitch and rhythm.
 
-**How the game starts a call**: an event of five numbers goes to the sound thread: the game time, the call's number, the bird's place (0 to 7), its loudness and a dice from 0 to 1. `FBF.wild.CALL.merlin[0]` is the merlin's attack chatter, `[1]` its chips, and `raven`, `falcon`, `starlings`, `eagle` and `crow` work the same way. Each frame's row (`FBF.wild.pack`) gives where each place is, left to right and in meters, so a call moves with its bird, and it opens the birds, the fire (with its size from 0 to 1) and the night. `soundlab/scene.js` (`cry` and `wild`) shows both, and `FBF.speaker.send` takes them as its last two arguments.
+**How the game starts a call**: an event of five numbers goes to the sound thread: the game time, the call's number, the bird's place (0 to 7), its loudness and a dice from 0 to 1. `FBF.wild.CALL.merlin[0]` is the merlin's attack chatter, `[1]` its chips, and `raven`, `falcon`, `starlings`, `eagle` and `crow` work the same way. Each frame's row (`FBF.wild.pack`) gives where each place is, left to right and in meters, so a call moves with its bird, and it opens the birds, the fire (with its size from 0 to 1) and the night. `soundlab/scene.js` (`cry` and `wild`) shows both, and `FBF.speaker.send` takes them as its last two arguments. In the game `proc/hear.js` does this: its `call`, `move` and `burn` take a place in the world.
 
 **CPU**, in node on Claude's computer, ms for a 16.7 ms frame: one bird 0.01 to 0.03, a wave of six birds 0.05, a campfire 0.02, a plane on fire 0.02, the night 0.015. Flight, five props and the river take 0.08 without them, and 0.15 with a wave, a burning plane and the night at once. A part that is off costs nothing. On Tony's phone, with lab 5 and Measure: a wave of birds 0.05, a plane on fire 0.06, the night 0.06, everything in the large crash 0.29 without the three and 0.36 with them. The live sound thread showed 1.42 there.
 

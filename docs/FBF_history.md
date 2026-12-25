@@ -2805,3 +2805,27 @@ And at 10:55, while this build was in work: "Idk man this is almost so close to 
 **In the air** the three cracked wings of build 234's record are whole as soon as before.
 
 **Checks here**: 253 of 253 unit tests, 519 s. The software GPU against the CPU step: the growth with the webs in the air, on a bent and a folded tail on the ground, and the haul (0.4 um at the most, no mark, piece or square different).
+
+### Build 236: the night, the birds and the fire have their sounds (2026-12-25)
+
+Tony, 2026-12-25, 11:29, in his sound conversation: "We need a bunch of birdcalls. And we need fire noise. And we need... crickets.and frogs." At 15:00, with the sound lab's page on his phone and his numbers: "The night has way too much going on. The not battle guns blazing part is peaceful zen flying." At 15:11, asked whether they go in the game with their sliders in the Sound tab: "Quietly though. Barely below the music, blended witht the props. Birds are a little louder."
+
+- **What is in**: `proc/wild.js` from the sound lab. The crickets and the frogs sing at night. The birds' calls and the fire are ready, and wait for the birds and the fires in the game. The Sound tab has three more groups, with 26 sliders.
+- **Why the night was too busy**: at the lowest "How many" the crickets still sang for 99% of the time and the frogs for 93%. Now the animals take turns, with some seconds of quiet between them. That slider is now "How busy".
+- **The loudness**, measured by BS.1770 through a low cut at 500 Hz, as a phone's speaker plays it:
+
+| Sound | LUFS |
+|---|---|
+| The battle theme | -22.9 |
+| A wave of birds | -24.8 |
+| The general theme | -26.8 |
+| One bird's call, the mean of all twelve | -27 |
+| Five props | -27.0 |
+| A plane on fire | -29.9 |
+| The night | -30.2 |
+| One prop | -36.9 |
+
+- **The CPU time here**, ms for a 16.7 ms frame: the heaviest moment (the large crash with five props, the wind and the water) 0.15 before, and 0.20 with a wave of birds, a fire and the night on top. The night alone takes 0.02. With no night, no bird and no fire they take nothing. The page's own thread takes 0.001 ms.
+- **What was there sounds the same**: with the three off, the old and the new generator make the same samples.
+
+**Checks here**: 259 of 259 unit tests, 271 s. No kernel changed, so no GPU check ran.
