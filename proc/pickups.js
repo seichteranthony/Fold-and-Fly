@@ -14,6 +14,8 @@
 // each at least (Tony, 2026-12-15: "They start with a handful of sticks and paper"): one load of hers
 // Build 216 (Tony, 2026-12-24, 00:37: "Each engine gets a blade count with its charge.", and 2026-12-18, 19:56: "Prop pickups go up to 16, one full prop."): prop blades, 2 to 16 in pairs, one pickup in each 50 m. The cells are 8.3 m long now, six in 50 m, so the other kinds stand as
 // close as before. The blades go into the player's own count (Wn.pk's blades), and the keeper puts them onto the engines (proc/keeper.js's fit). Home, Restart and a lost engine keep them, as they keep the bands
+// Build 225 (Tony, 2026-12-24, 17:55, on the bands that the second engine needs since build 224: "A. But be generous at first with the drips."): while the player's count is one engine, the pickups that come into view are the big ones, in the mix of what is still missing for the second engine (gift). The page
+// decides each one when it first shows, so no number changes on the screen, and it counts on half of those that hang ahead. Once the second engine's bands and parts are on board or hang ahead, the pickups are the valley's own again. The take's input holds what the pickup held, so a replay takes the same
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.pickups = (function () {
   'use strict';
@@ -31,6 +33,13 @@ FBF.pickups = (function () {
     let d = draw(61, n - 2); for (const x of a < b ? [a, b] : [b, a]) if (d >= x) d++; return i === d ? 3 : 1;
   }
   function size(V, c) { const k = kind(V, c), by = PICK.by[k], n = Math.round(PICK.most[k] / by); return by * (1 + Math.min(n - 1, Math.floor(n * FBF.valley.hash2(c, 41, V.seed)))); } // how many it holds: 1 to 10 bands, 5 to 50 sticks, 5 to 75 squares, each count as likely
+  const GN = new Float64Array(3), GIFT = { ask: [2, 0, 1], share: 0.5 }; // build 225: the place of each kind (bands, sticks, paper) in the spider's S.ask, and the share of the pickups ahead that the page counts on (Claude's number)
+  function gift(V, c, ask, hang) { // build 225: what the pickup in cell c holds while ask (the sticks, the squares and the bands: proc/spider.js's S.ask) is missing and hang (of the same three) hangs ahead already: 100 times its kind and its count, or 0: as the valley has it. The kinds come in the mix of the pickups that are missing of each, by the cell's own draw, and the count is from the upper half of its kind's sizes
+    let all = 0; for (let k = 0; k < 3; k++) all += GN[k] = Math.max(0, ask[GIFT.ask[k]] - GIFT.share * hang[GIFT.ask[k]]) / (0.75 * PICK.most[k]); if (!(all > 0)) return 0;
+    let d = all * FBF.valley.hash2(c, 67, V.seed), best = 0; while (best < 2 && (d >= GN[best] || GN[best] === 0)) { d -= GN[best]; best++; } while (GN[best] === 0) best--;
+    const by = PICK.by[best], n = Math.round(PICK.most[best] / by); return 100 * best + by * (n - Math.floor(0.5 * n * FBF.valley.hash2(c, 41, V.seed)));
+  }
+  const kindOf = (V, c, g) => (g > 0 ? Math.floor(g / 100) : kind(V, c)), sizeOf = (V, c, g) => (g > 0 ? g % 100 : size(V, c)); // the pickup in cell c with its gift g (0: none)
   function cellOf(s) { return Math.floor((s - FBF.valley.SITE.s - PICK.from) / PICK.cell); } // the cell at station s (m of the valley's own)
   function make() { return { base: 0, bits: new Uint32Array(PICK.win / 32), n: 0, bands: 0, eng: 1, sticks: 0, paper: 0, form: 0, blades: 0, rank: 1 }; } // a flight's takes (the window's first cell, its bits, the count), its pool (the bands and the engines), and (build 204) its inventory: the sticks and the squares that are not on the plane, and (build 205) the form that the spider works toward (proc/spider.js). rank (build 219): the engines that the player wants
   function clear(P) { P.base = 0; P.bits.fill(0); P.n = 0; } // a new cruise: every pickup in its place. The pool's bands stay (Tony, 2026-12-15: "Rubber bands are generally not lost"), and so does the inventory (build 204)
@@ -60,5 +69,5 @@ FBF.pickups = (function () {
     if (m >= d) { o.x = tx; o.y = ty; o.z = tz; return true; }
     o.x += dx * m / d; o.y += dy * m / d; o.z += dz * m / d; return false;
   }
-  return { PICK: PICK, at: at, kind: kind, size: size, hand: hand, spend: spend, cellOf: cellOf, make: make, clear: clear, reset: reset, taken: taken, take: take, save: save, load: load, gain: gain, cells: cells, chase: chase };
+  return { PICK: PICK, at: at, kind: kind, size: size, gift: gift, kindOf: kindOf, sizeOf: sizeOf, GIFT: GIFT, hand: hand, spend: spend, cellOf: cellOf, make: make, clear: clear, reset: reset, taken: taken, take: take, save: save, load: load, gain: gain, cells: cells, chase: chase };
 })();

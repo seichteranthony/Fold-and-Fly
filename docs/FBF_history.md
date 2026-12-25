@@ -2572,3 +2572,14 @@ Tony, 2026-12-24, 17:12, with build 223's log (every line right but the long win
 **Checks here**: 218 of 218 unit tests, 457 s. The page's start and the count's limits on the page: no error. The check of the sliding paper and the one of a square that bends, alone in the browser here: right. The lab flights above.
 
 **Calls that later calls replaced**: a player who promotes a plane at any time (build 219), and at the start for 3 or 5 engines (2026-12-23, 21:30), can do so now only within the bands and the parts on board. The count that stays after a loss (09:57: "The target plane build stays.") stays as long as the parts on board can build that plane.
+
+### Build 225: generous at first (2026-12-24)
+
+Tony, 2026-12-24, 17:55, on Claude's question of build 224 (the second engine now needs 83 bands more than a flight starts with, about 380 m of flight: A: the band rule for every engine, B: the second engine needs parts alone): "A. But be generous at first with the drips."
+
+- **What is new** (spec 5.6): while the player's count is one engine, the pickups that come into view are the big ones, in the mix of what is still missing for the second engine. The page decides each one when it first shows, so no number changes on the screen. It counts on half of those that hang ahead, so the gifts end by themselves once the second engine's bands and parts are on board or nearly so.
+- **What it brings** (worked out over 40 valleys at his world scale, at 3.4 m/s): the second engine can go up after 37 s in place of 115 s for a player who takes every pickup, after 70 s in place of 234 s for one who takes half, and after 103 s in place of 363 s for one who takes a third. The pool then holds 94 to 101 bands, so the third engine (122) stays a stage of its own.
+- **After a bad crash** that leaves one engine and few parts the gifts come back, until the second engine can go up again.
+- **The take's input** holds what the pickup held, so a replay takes the same.
+
+**Checks here**: 219 of 219 unit tests, 429 s. The page's own first pickups and a tap on one of them: right, no error.

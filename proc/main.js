@@ -324,13 +324,19 @@ FBF.main = (function () {
   }
   const WQ = new Float64Array(3);
 
-  const PKR = { pend: [], eng: -1, had: 0, offAt: 0, ver: -1, free: false, mag: new Map(), n: 0, x: new Float64Array(64), y: new Float64Array(64), c: new Int32Array(64), cells: new Int32Array(2), pt: new Float64Array(3), tap: 44 }; // build 203: the band
+  const PKR = { pend: [], eng: -1, had: 0, offAt: 0, ver: -1, free: false, mag: new Map(), n: 0, x: new Float64Array(64), y: new Float64Array(64), c: new Int32Array(64), cells: new Int32Array(2), pt: new Float64Array(3), tap: 44, gift: new Map(), hang: new Float64Array(3) }; // build 203: the band
   // pickups on the page (build 204: of bands, sticks and paper): the takes sent and not yet taken, the engines (their places as bits) that the steps know or will know (-1: none sent in this flight), had the engines' places on the plane at the last look and the structure's version that gave it, the
   // magnet's chases, the markers shown (their places on the screen and their cells), and a tap's reach (px: build 94's)
-  function pickForget() { PKR.pend.length = 0; PKR.eng = -1; PKR.had = 0; PKR.offAt = 0; PKR.mag.clear(); } // no cruise, or a flight that went back to a snapshot
+  function pickForget() { PKR.pend.length = 0; PKR.eng = -1; PKR.had = 0; PKR.offAt = 0; PKR.mag.clear(); PKR.gift.clear(); } // no cruise, or a flight that went back to a snapshot
   function pickOn() { const Wn = G.Wn, gl = Wn && Wn.grow ? Wn.grow.glide : null; return !!(Wn && Wn.pk && gl && gl.valley && flying() && G.ring && G.ring.newest >= 0); } // a cruise in the valley
+  function giftOf(c) { // build 225 (Tony, 2026-12-24, 17:55: "be generous at first with the drips."): what the pickup in cell c holds (proc/pickups.js's gift), decided once, when it first shows. Only while the player's count is one engine: what is missing for the second one comes first
+    let g = PKR.gift.get(c); if (g !== undefined) return g; g = 0; const S = G.Sp, pk = G.Wn.pk;
+    if (!G.testing && S && S.pk && G.grow && (G.rankWant || pk.rank) === 1 && G.T && G.T.o >= 0 && !rankMay()) { const f = G.ring.f, o = G.T.o, V = G.Wn.Wd.valley, now = F.pickups.cellOf(F.valley.station(V, f[o + 1], f[o + 2])), H = PKR.hang; H.fill(0);
+      for (const [q, w] of PKR.gift) if (q >= now && !F.pickups.taken(pk, q)) { const k = F.pickups.kindOf(V, q, w); if (k < 3) H[F.pickups.GIFT.ask[k]] += F.pickups.sizeOf(V, q, w); } g = F.pickups.gift(V, c, S.ask, H); }
+    PKR.gift.set(c, g); return g;
+  }
   function pickSend(c, m) { // a take of the pickup in cell c: once, as an input (kind 13) at the next step to record, and its marker pops at once (m: the magnet's chase that arrived)
-    if (PKR.pend.indexOf(c) >= 0) return; PKR.pend.push(c); F.inputs.push(G.I, 13, c, 0, 0, performance.now());
+    if (PKR.pend.indexOf(c) >= 0) return; PKR.pend.push(c); F.inputs.push(G.I, 13, c, giftOf(c), 0, performance.now());
     if (m && G.el.pkBox && G.T && G.canvas) { F.touch.screen(G.T, F.nav.vp, m.x, m.y, m.z, G.canvas.clientWidth, G.canvas.clientHeight); if (G.T.s[2] > 1e-6) for (let i = 0; i < PKR.n; i++) if (PKR.c[i] === c) { PKR.x[i] = G.T.s[0]; PKR.y[i] = G.T.s[1]; } } // the arrival's place
     for (let i = 0; i < PKR.n; i++) if (PKR.c[i] === c && G.el.pkBox) { const e = document.createElement('div'); e.className = G.el.pks[i].className + ' pop'; e.style.transform = 'translate(' + PKR.x[i].toFixed(1) + 'px,' + PKR.y[i].toFixed(1) + 'px)'; const b = document.createElement('b'); b.style.transform = G.el.pks[i].firstChild.style.transform; const ii = document.createElement('i'), u = document.createElement('u'); u.textContent = G.el.pks[i].firstChild.lastChild.textContent; b.appendChild(ii); b.appendChild(u); e.appendChild(b); G.el.pkBox.appendChild(e); setTimeout(function () { e.remove(); }, 400); break; }
   }
@@ -362,7 +368,7 @@ FBF.main = (function () {
           const d = Math.hypot(pt[0] - bx, pt[1] - by, pt[2] - bz); if (d > R) continue;
           F.touch.screen(Tt, F.nav.vp, pt[0], pt[1], pt[2], W, Hh); const sx = Tt.s[0], sy = Tt.s[1]; if (Tt.s[2] <= 1e-6 || sx < -20 || sx > W + 20 || sy < -20 || sy > Hh + 20) continue;
           while (el.pks.length <= n) { const e = document.createElement('div'); e.className = 'pick'; e.hidden = true; const b = document.createElement('b'), ii = document.createElement('i'), u = document.createElement('u'); b.appendChild(ii); b.appendChild(u); e.appendChild(b); el.pkBox.appendChild(e); el.pks.push(e); } // i: Tony's band (his sheet's 2,2), u: its count
-          const e = el.pks[n], r = Math.max(7, Math.min(16, 240 / Math.max(d, 1))), z = String(F.pickups.size(V, c)), cl = KINDS[F.pickups.kind(V, c)]; if (e.className !== cl) e.className = cl; e.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)'; e.firstChild.style.transform = 'scale(' + (r / 16).toFixed(3) + ')'; if (e.firstChild.lastChild.textContent !== z) e.firstChild.lastChild.textContent = z; if (e.hidden) e.hidden = false;
+          const e = el.pks[n], r = Math.max(7, Math.min(16, 240 / Math.max(d, 1))), g = giftOf(c), z = String(F.pickups.sizeOf(V, c, g)), cl = KINDS[F.pickups.kindOf(V, c, g)]; if (e.className !== cl) e.className = cl; e.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px)'; e.firstChild.style.transform = 'scale(' + (r / 16).toFixed(3) + ')'; if (e.firstChild.lastChild.textContent !== z) e.firstChild.lastChild.textContent = z; if (e.hidden) e.hidden = false;
           PKR.x[n] = sx; PKR.y[n] = sy; PKR.c[n] = c; n++; } } }
     for (let i = n; i < el.pks.length; i++) if (!el.pks[i].hidden) el.pks[i].hidden = true;
     PKR.n = n;
