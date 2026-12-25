@@ -5,15 +5,15 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.speaker = (function () {
   'use strict';
-  const RATE = 32000, LINE = 0.5, MARK = '\n// ---- file: proc/sound.js\n'; // RATE: samples a second. What an ear hears of these sounds ends under 16 kHz, and 48000 would cost half as much again. LINE: ms of a 16.7 ms frame
-  const TAKE = `function warm(S, m) { const D = FBF.sound, W = D.make(S.sr, 1), l = new Float32Array(128), r = new Float32Array(128); D.set(W, m.P); D.read(W, m.a); D.clock(W, -0.02, 1, true); D.events(W, m.warm); for (let i = 0; i < 200; i++) D.render(W, l, r, 128); }
-function take(S, m) { const D = FBF.sound; if (m.warm) { warm(S, m); return; } if (m.P) D.set(S, m.P); const a = m.a || m; if (a[2] === 1) D.hush(S); if (m.ev) D.events(S, m.ev); D.read(S, a); }`; // warm: some seconds of a crash that nobody hears, so the browser has its fast code ready before the first hit
+  const RATE = 32000, LINE = 0.5, MARK = ['sound', 'wild'].map((n) => '\n// ---- file: proc/' + n + '.js\n'); // MARK: the scripts that the thread runs, the second one only where the page holds it (proc/wild.js). RATE: samples a second. What an ear hears of these sounds ends under 16 kHz, and 48000 would cost half as much again. LINE: ms of a 16.7 ms frame
+  const TAKE = `function warm(S, m) { const D = FBF.sound, W = D.make(S.sr, 1), l = new Float32Array(128), r = new Float32Array(128); D.set(W, m.P); D.read(W, m.a); D.clock(W, -0.02, 1, true); D.events(W, m.warm); if (W.wild) FBF.wild.warm(W.wild); for (let i = 0; i < 200; i++) D.render(W, l, r, 128); }
+function take(S, m) { const D = FBF.sound; if (m.warm) { warm(S, m); return; } if (m.P) D.set(S, m.P); const a = m.a || m; if (a[2] === 1) D.hush(S); if (m.ev) D.events(S, m.ev); D.read(S, a); if (m.w && S.wild) FBF.wild.tell(S.wild, m.w, m.we); }`; // warm: some seconds of a crash that nobody hears, so the browser has its fast code ready before the first hit
   const THREAD = `const now = globalThis.performance && performance.now ? () => performance.now() : () => Date.now();
 registerProcessor('sound', class extends AudioWorkletProcessor { constructor() { super(); this.S = FBF.sound.make(sampleRate); this.a = 0; this.n = 0; this.w = 0; this.fine = !!(globalThis.performance && performance.now); this.port.onmessage = (e) => take(this.S, e.data); }
   process(i, o) { const L = o[0][0], R = o[0][1] || L, t = now(); FBF.sound.render(this.S, L, R, L.length); const d = now() - t; this.a += d; if (d > this.w) this.w = d; this.n += L.length; if (this.n >= sampleRate / 4) { this.port.postMessage([this.a, this.n / sampleRate, this.w, this.fine, this.S.peak]); this.a = 0; this.n = 0; this.w = 0; } return true; } });`;
   function make() { return { ctx: null, node: null, post: null, how: '', why: '', plays: false, a: new Float64Array(FBF.sound.WORDS), ms: -1, n: 0, peak: 0, hist: new Float32Array(125), hi: 0 }; } // ms: the sound's CPU time for 1/60 s, as a mean; hist: its last 30 s or so; how: the thread that it runs on
   function told(A, d) { const ms = d[0] / d[1] / 60, k = Math.max(d[3] ? 0.35 : 0.06, 1 / ++A.n); A.ms = A.ms < 0 ? ms : A.ms + k * (ms - A.ms); A.peak = d[4]; A.hist[A.hi++ % A.hist.length] = A.ms; }
-  function text() { for (const s of document.scripts) if (s.textContent.startsWith(MARK)) return s.textContent; return ''; } // the generator's own text, from this page
+  function text() { let o = ''; for (const m of MARK) for (const s of document.scripts) if (s.textContent.startsWith(m)) { o += s.textContent + '\n'; break; } return o; } // the generator's own text, from this page
   async function open(A, first) { // a touch or a key allows sound, so this runs in one. first: what the thread warms up on ({ warm, P, a }), or none
     if (A.ctx) { play(A, true); return; } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) { A.why = 'this browser has no sound'; return; }
     try { A.ctx = new C({ latencyHint: 'interactive', sampleRate: RATE }); } catch (e) { A.ctx = new C(); } const ctx = A.ctx; A.plays = true; ctx.resume();
@@ -22,6 +22,6 @@ registerProcessor('sound', class extends AudioWorkletProcessor { constructor() {
     if (first) A.post(first); A.node.connect(ctx.destination);
   }
   function play(A, on) { if (!A.ctx || A.plays === on) return; A.plays = on; if (on) A.ctx.resume(); else A.ctx.suspend(); } // a sound that is off takes no CPU time
-  function send(A, t, s, cut, q, ev, P) { if (!A.post) return; FBF.sound.pack(A.a, t, s, cut, q); A.post(ev || P ? { a: A.a, ev: ev || null, P: P || null } : A.a); } // a frame's state for the sound: the game time and its scale, cut (1: a new start), the state q; and what comes seldom, the breaks and the sliders
+  function send(A, t, s, cut, q, ev, P, w, we) { if (!A.post) return; FBF.sound.pack(A.a, t, s, cut, q); A.post(ev || P || w ? { a: A.a, ev: ev || null, P: P || null, w: w || null, we: we || null } : A.a); } // a frame's state for the sound: the game time and its scale, cut (1: a new start), the state q; and what comes seldom, the breaks and the sliders. w, we: the birds, the fire and the night, and the calls that begin (proc/wild.js's pack and tell)
   return { make: make, open: open, play: play, send: send, LINE: LINE, RATE: RATE };
 })();
