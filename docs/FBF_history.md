@@ -2703,3 +2703,21 @@ Tony, 2026-12-25, 07:33, in his sound conversation: "Put full screen on the top 
 - **The Sound tab** has the lines of the sound's cost and of the music.
 - **The panel on the game is gone.** Hide panels hides the status line alone now, so it reads Hide status.
 - The graph's green and red looked alike to some color-blind eyes. They are a blue-green and an orange now, which passed a check.
+
+### Build 233: the sound takes less time (2026-12-25)
+
+Tony, 2026-12-25, 08:27, with build 232 on his phone: "It gets up to 1.01 ms in a crash. Double the 0.5 and parks around. 0.8ms. I think it will be fine, it all sounds really good. Unless there are simple optimizations that won't reduce the quality."
+
+- **What took the time**: with every part at once a crash is two thirds of it, and in it the sticks' rings, the loose sheets, the banks and the clicks, each about as much. And the state's sliders lay in the browser engine's slow form, which every block read.
+- **What changed**: the sliders' state in the fast form, and at rest while no slider moves. The sums in f64. A voice's four modes in one loop, the high two at rest once they are faint. The sheets' filter and the limiter with less waiting.
+- **The time here**, ms of CPU for a 16.7 ms frame, build 232 and build 233 in turn in one run:
+
+| Part | Build 232 | Build 233 |
+|---|---|---|
+| Everything, in the crash | 0.38 | 0.31 |
+| The crash alone | 0.26 | 0.19 |
+| The flight | 0.055 | 0.042 |
+| Five props | 0.077 | 0.062 |
+| The river | 0.058 | 0.037 |
+
+- **The sound is the same**: both generators from one seed, sample by sample, over 7 s: the difference is 83 dB or more under the crash, and 141 dB or more under the flight, the props and the river.
