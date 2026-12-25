@@ -1191,6 +1191,7 @@ Sources: Tony's calls of 2026-12-19 and 2026-12-21, and the weapons doc (the Doc
   - **Light**: a small gun on a small turret at a crew pod (13.3). It takes no mount.
   - **Medium** (Tony, 2026-12-24, 22:32: "Make and populate medium guns/ categories."): half a mount, so two fit on one mount where a heavy would go (13.4). [Claude's reading: these are the "two light" of the general rule, named medium so they stay apart from the crew pods' lights.]
   - **Heavy**: strapped onto a mount, one to a mount (13.4).
+  - **The sizes in real life** (Tony, 2026-12-24, 23:05): "Medium is like shoulder shit up to man portable lmg thing. Heavy is stuff that has wheels or bolts to the ground."
   - **Structural**: built into the plane's frame. [Claude's reading: these are the guns whose turret changes their pylon by a push, a displace or a promote (13.4), so they are the "cool hull integrations of wierd found weapons" of 2026-12-21. The pipe cannon is one.] Some are fired by the player with an aim box.
   - [Claude's reading, to fit "Kick is real": every gun's kick is real. A hand or light gun's kick goes into the critter's arms or its small turret, and a heavy's into its mount. A structural gun's kick is big enough to move the whole plane.]
 - **Legendaries alone may bend the physics**, for the joke.
