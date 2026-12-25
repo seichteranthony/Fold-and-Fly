@@ -1,0 +1,29 @@
+// The forest lab's page: its buttons, the fingers on the picture, and the frame loop. The work is in forestlab/lab.js.
+(function () {
+  'use strict';
+  const F = FBF, $ = (id) => document.getElementById(id), say = (t) => { $('say').textContent = t; }, press = (id, on) => $(id).setAttribute('aria-pressed', on ? 'true' : 'false'); let Z = null, busy = false, last = 0, fps = 0, dead = false, lineAt = 0;
+  const size = () => { const c = $('view'), d = Math.min(window.devicePixelRatio || 1, 3), w = Math.max(1, Math.round(c.clientWidth * d)), h = Math.max(1, Math.round(c.clientHeight * d)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; }; // the game's own size of picture (proc/main.js)
+  function loop(now) {
+    if (dead) return; requestAnimationFrame(loop); if (busy) { last = now; return; } const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; const c = size(); try { F.forest.frame(Z, c.width, c.height, dt); } catch (e) { fail(e); return; } $('veil').style.opacity = String(Z.veil);
+    if (dt > 0) fps += (1 / dt - fps) * 0.05; if (now - lineAt > 200) { lineAt = now; const g = Z.gms; $('line').textContent = 'GPU ' + (g === g ? g.toFixed(2) + ' ms a picture' : Z.q ? '...' : 'gives no time here') + ' · ' + Math.round(fps) + ' fps\n' + F.forest.now(Z); }
+  }
+  function fail(e) { dead = true; $('foot').hidden = true; say('The page stopped: ' + String((e && e.message) || e).slice(0, 300)); }
+  function fingers() { // one finger turns the view, two bring it nearer
+    const c = $('view'), P = new Map(); const gap = () => { const a = [...P.values()]; return Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); }; let g0 = 0, z0 = 1;
+    c.addEventListener('pointerdown', (e) => { c.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2) { g0 = gap(); z0 = Z.C.zoom; } });
+    c.addEventListener('pointermove', (e) => { const p = P.get(e.pointerId); if (!p) return; if (P.size === 1) { Z.C.yaw += (e.clientX - p[0]) * 0.007; Z.C.pit = Math.max(-0.6, Math.min(1.1, Z.C.pit + (e.clientY - p[1]) * 0.005)); } P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 2 && g0 > 0) Z.C.zoom = Math.max(0.4, Math.min(3, z0 * g0 / Math.max(20, gap()))); });
+    for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, (e) => { P.delete(e.pointerId); g0 = 0; }); c.addEventListener('wheel', (e) => { e.preventDefault(); Z.C.zoom = Math.max(0.4, Math.min(3, Z.C.zoom * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+  }
+  const off = (on) => { for (const b of document.querySelectorAll('#foot button, #foot input')) b.disabled = on; };
+  async function measure() { busy = true; const c = size(); off(true); say('Measuring. Keep the page open.'); try { const m = await F.forest.measure(Z, c.width, c.height, (k, n) => say('Measuring. ' + k + ': ' + n.trim())); $('sheet').querySelector('textarea').value = F.forest.report(Z, m, c.width, c.height); say(''); $('sheet').hidden = false; } catch (e) { fail(e); } off(false); busy = false; marks(); }
+  function marks() { for (let i = 0; i < 3; i++) press('t' + i, Z.i === i); press('hold', Z.pause); press('dark', !!Z.X.dark); }
+  async function boot() {
+    const b = atob($('tape').textContent.trim()), u = new Uint8Array(b.length); for (let i = 0; i < u.length; i++) u[i] = b.charCodeAt(i); const takes = F.tape.parse(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    const gpu = await F.gpu.open(size()); gpu.dev.lost.then((i) => fail('the GPU was lost (' + i.message + ')')); gpu.dev.addEventListener('uncapturederror', (e) => fail(e.error)); say('Planting the forest'); await new Promise((r) => setTimeout(r, 30)); Z = await F.forest.make(gpu, takes); FBF.forestZ = Z;
+    for (let i = 0; i < 3; i++) $('t' + i).onclick = () => { Z.C.yaw = 0; Z.C.pit = 0; F.forest.pick(Z, i); marks(); }; $('hold').onclick = () => { Z.pause = !Z.pause; marks(); }; $('dark').onclick = () => { Z.X.dark = Z.X.dark ? 0 : 1; document.documentElement.toggleAttribute('data-dark', !!Z.X.dark); marks(); };
+    $('home').onclick = () => { Z.C.yaw = 0; Z.C.pit = 0; Z.C.zoom = 1; }; $('time').oninput = () => { Z.speed = +$('time').value / 100; $('timeOut').textContent = $('time').value + '%'; }; $('measure').onclick = measure; $('shut').onclick = () => { $('sheet').hidden = true; };
+    $('copy').onclick = async () => { const t = $('sheet').querySelector('textarea'); try { await navigator.clipboard.writeText(t.value); } catch (e) { t.select(); document.execCommand('copy'); } $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy my numbers'; }, 1500); };
+    fingers(); marks(); $('foot').hidden = false; say(''); last = performance.now(); requestAnimationFrame(loop);
+  }
+  boot().catch(fail);
+})();

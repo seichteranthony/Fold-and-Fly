@@ -1,0 +1,97 @@
+// The forest in brush. It goes after land.wgsl in one module, so it paints with the plane's ink, the land's paper, washes and mist. forestlab/paint.js fills its tables.
+// The rules (spec 5.1 and Tony, 2026-12-25): "Make it look like a brush drawn landscape in few strokes.", "Close to the ground, to preserve the white primary, it should be more stipple point with the close geometry on strokes.", "As you go higher more color fades in.",
+// "yeah like the game. The stipple grasses, the shaded sands." So wood is ink on white paper, leaves and blossom are a few dabs with a hint of their color, and the color comes with the height, by the land's own rule (lnd.fl.w).
+// Three draws: the far trees, each a blob and a strike in one sprite. The lines of the trees ahead, each limb one stroke. Their dabs.
+struct Wood { m: vec4<f32>, o: vec4<f32> } // the crowns' map: its corner (m), 1 over its size, 1 where there is one; the way to the light over the ground, the color that blossom and leaves keep near the ground, 0
+@group(0) @binding(60) var<uniform> wdu: Wood;
+@group(0) @binding(61) var<storage, read> wpn: array<vec4<f32>>; // 2 a point of a line: its place and its radius (m); its way along its stroke (m), the stroke's length (under 0 at its last point, 0: no line), 8 times what it is and its kind, its seed
+@group(0) @binding(62) var<storage, read> wpg: array<vec4<f32>>; // the pages to draw, far ones first: the first of 32 lines, or of 16 dabs; how far their pass has grown (0 to 1); how much of it the next pass has taken over; the bark's detail
+@group(0) @binding(63) var<storage, read> wtr: array<vec4<f32>>; // 3 a tree: its foot and its height; its crown's radius, its trunk's, its kind, its seed; its lean (m a m), where its crown begins, how open it stands
+@group(0) @binding(64) var<storage, read> wsp: array<vec2<f32>>; // the far trees to draw, far ones first: the tree, and how much of it shows
+@group(0) @binding(65) var<storage, read> wdb: array<vec4<f32>>; // 2 a dab: its place and its size (m); its seed, how high it sits in the crown (0 to 1), its kind, 0
+@group(0) @binding(66) var wat: texture_2d<f32>; // the dabs' shapes
+@group(0) @binding(67) var wmp: texture_2d<f32>; // the crowns from above: shade, fallen blossom
+@group(0) @binding(68) var wsm: sampler;
+const MISTAT = 14.0; // m past which the mist starts among trees
+fn wooded(p: vec2<f32>) -> vec2<f32> { let q = (p - wdu.m.xy) * wdu.m.z; if (wdu.m.w < 0.5 || min(q.x, q.y) <= 0.0 || max(q.x, q.y) >= 1.0) { return vec2<f32>(0.0); } let e = min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)); return textureSampleLevel(wmp, wsm, q, 0.0).rg * smoothstep(0.0, 0.08, e); }
+const BROWN = vec3<f32>(0.135, 0.105, 0.085);
+fn hint(kind: i32) -> vec3<f32> { if (kind == 0) { return P_ROSE; } if (kind == 1) { return 0.75 * P_GREEN + 0.10 * P_OCHRE; } if (kind == 2) { return 0.45 * P_GREEN + 0.55 * P_OCHRE; } return 0.65 * P_GREEN + 0.30 * P_RUST; }
+fn leafy(kind: i32, much: f32, grey: f32) -> vec3<f32> { let C = lnd.fl.w; return WHITE * exp(-(much * mix(wdu.o.z * select(1.0, 1.7, kind == 0), 1.0, smoothstep(0.0, 0.7, C)) * hint(kind) + grey * mix(1.0, 0.45, C) * P_GREY)); } // the paint of a crown: a hint of its color near the ground, all of it from high up
+fn mistOf(w: vec3<f32>) -> vec2<f32> { return mistAt(w, lnd.fl.x, 0.5, 1.0); }
+
+// ---- Pass 0: "a fading in blob and a strike"
+struct BlOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) c: vec4<f32>, @location(2) @interpolate(flat) f: vec4<f32>, @location(3) @interpolate(flat) k: vec4<f32>, @location(4) @interpolate(flat) m: vec2<f32> }
+@vertex fn vsBl(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BlOut {
+  let e = wsp[ii]; let t = 3u * u32(e.x); let A = wtr[t]; let B = wtr[t + 1u]; let L = wtr[t + 2u]; var o: BlOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let S = bru.s.x; let zc = 0.5 * (L.z + A.w); let mid = A.xyz + vec3<f32>(L.xy * zc, zc); let v = cam.eye.xyz - mid; let d = length(v); let near = v / d * min(B.x, 0.4 * d);
+  let c = cam.vp * vec4<f32>(mid + near, 1.0); let f = cam.vp * vec4<f32>(A.xyz, 1.0); let tp = cam.vp * vec4<f32>(A.xyz + vec3<f32>(L.xy * A.w, A.w), 1.0); if (min(c.w, min(f.w, tp.w)) < 0.5) { return o; } let P = toPx(c); let Fp = toPx(f) - P; let Tp = toPx(tp) - P; let F = cam.eye.w / d; let down = abs(v.z) / d;
+  let rx = max(B.x * F, 1.6 * S); let ry = max(max(0.5 * (A.w - L.z) * sqrt(max(0.0, 1.0 - down * down)) * F, B.x * down * F), 1.6 * S); let lo = min(vec2<f32>(-1.25 * rx, -1.25 * ry), min(Fp, Tp) - 2.0 * S); let hi = max(vec2<f32>(1.25 * rx, 1.25 * ry), max(Fp, Tp) + 2.0 * S); let q = mix(lo, hi, vec2<f32>(f32(vi & 1u), f32(vi >> 1u)));
+  o.p = vec4<f32>((P + q) * vec2<f32>(2.0, -2.0) / bru.v.xy * c.w, c.z, c.w); o.q = q; o.c = vec4<f32>(rx, ry, e.y, d); o.f = vec4<f32>(Fp, mix(Fp, Tp, 0.86)); o.k = vec4<f32>(B.z, B.w, B.y * F, L.w); o.m = mistOf(mid); return o;
+}
+@fragment fn fsBl(i: BlOut) -> @location(0) vec4<f32> {
+  let S = bru.s.x; let kind = i32(i.k.x); let sd = i.k.y; let e = i.q / i.c.xy; let at = vec2<f32>(fract(sd * 0.00137), fract(sd * 0.0091)); let T = textureSampleLevel(ltex, lsam, at + e * 0.19, 1.0); let U = textureSampleLevel(ltex, lsam, at.yx + e * 0.47, 1.0); let n = 0.6 * T.r + 0.4 * U.b;
+  let edge = 0.98 + 1.5 * (n - 0.5) - length(e); let soft = clamp(1.6 * S / min(i.c.x, i.c.y), 0.02, 0.7); let in0 = smoothstep(-0.5 * soft, 0.5 * soft, edge); let rim = in0 * smoothstep(0.17, 0.02, edge) * smoothstep(6.0 * S, 16.0 * S, i.c.x); let low = smoothstep(-0.2, 0.9, e.y + 1.4 * (U.r - 0.5)); // the blob: one wash, dark along its wet edge and toward its foot
+  let grow = i.c.z; let wash = in0 * (0.34 + 0.30 * low + 0.42 * rim) * smoothstep(0.0, 1.0, grow); var c = leafy(kind, 0.95 * (0.6 + 0.8 * T.b) , 0.16 + 0.42 * low + 0.35 * rim);
+  let ab = i.f.zw - i.f.xy; let l = max(length(ab), 1e-3); let x = ab / l; let r = i.q - i.f.xy; let u = dot(r, x); let y = x.x * r.y - x.y * r.x + 1.2 * S * (tex(u * 0.35 / S, sd) - 0.5); let un = clamp(u / l, 0.0, 1.0); let h = max(i.k.z * (1.0 - 0.7 * un), 0.55 * S); let br = tex(u * 0.5 / S + sd, y / h * 3.0); // the strike: the trunk in one pull of the brush, up from the foot
+  var st = smoothstep(h + 0.6, h - 0.6, abs(y)) * step(0.0, u) * step(u, l) * smoothstep(0.95 * un * un - 0.25, 0.95 * un * un + 0.15, br) * min(1.0, i.k.z / (0.30 * S)); let opened = smoothstep(select(2.6, 1.4, kind == 2) * S, select(6.0, 3.6, kind == 2) * S, h); let skin = smoothstep(0.9 * S + 0.7, 0.9 * S - 0.7, h - abs(y)); st *= mix(1.0, 0.45, in0 * smoothstep(0.1, 0.5, edge)) * grow;
+  let far = 1.0 - 0.8 * i.m.y; let low2 = skyLow(vec3<f32>(lnd.fw.xy, 0.0)); c = veil(c, i.m, low2); let ink = mix(veil(BROWN, i.m, low2), veil(WHITE * exp(-select(0.34, 0.06, kind == 2) * (0.4 + 1.2 * br * step(y, 0.0)) * P_GREY), i.m, low2), opened * (1.0 - skin)); let a = st + wash * (1.0 - st); if (a < 0.006) { discard; } return vec4<f32>(tone(mix(c, ink, st / a)), a * mix(1.0, far, 0.6));
+}
+
+// ---- Passes 1 to 4: the lines. A stroke is a smooth curve through its points, as wide as the wood there. It draws itself from its root to its tip as its pass comes in. Thin wood is a pull of ink. As it comes near, the stroke opens: two lines with white paper between them, then the bark
+struct LmOut {
+  @builtin(position) p: vec4<f32>,
+  @location(0) @interpolate(linear) y: vec2<f32>, // px across the stroke, its half width there (px)
+  @location(1) u: vec4<f32>,                      // the way along the stroke (m), the wood's radius (m), the eye's way round it (turns), the height over the foot
+  @location(2) m: vec2<f32>,                      // the mist
+  @location(3) @interpolate(flat) k: vec4<f32>,   // what it is, its kind, its seed, the stroke's length (m)
+  @location(4) @interpolate(flat) g: vec4<f32>,   // how far it has grown, the bark's detail, the side of the light (-1 to 1), how thin it is (1: as wide as it draws)
+}
+@vertex fn vsLm(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> LmOut {
+  var o: LmOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let pg = wpg[ii]; let i = 2u * (u32(pg.x) + vi / 6u); let c = vi % 6u; let Q = wpn[i + 1u]; if (Q.y <= 0.0) { return o; } let A = wpn[i]; let B = wpn[i + 2u]; let R = wpn[i + 3u]; let S = bru.s.x;
+  let ca = cam.vp * vec4<f32>(A.xyz, 1.0); let cb = cam.vp * vec4<f32>(B.xyz, 1.0); if (min(ca.w, cb.w) < 0.12) { return o; } let ab = B.xyz - A.xyz; var ta = ab; var tb = ab; if (Q.x > 0.0) { ta = 0.5 * (B.xyz - wpn[i - 2u].xyz); } if (R.y > 0.0) { tb = 0.5 * (wpn[i + 4u].xyz - A.xyz); }
+  let t = f32(c >> 1u) * 0.5; let side = f32(c & 1u) * 2.0 - 1.0; let t2 = t * t; let t3 = t2 * t; let P = (2.0 * t3 - 3.0 * t2 + 1.0) * A.xyz + (t3 - 2.0 * t2 + t) * ta + (3.0 * t2 - 2.0 * t3) * B.xyz + (t3 - t2) * tb; let dq = (6.0 * t2 - 6.0 * t) * (A.xyz - B.xyz) + (3.0 * t2 - 4.0 * t + 1.0) * ta + (3.0 * t2 - 2.0 * t) * tb;
+  let v = cam.eye.xyz - P; let d = length(v); let q = cam.vp * vec4<f32>(P, 1.0); let q1 = cam.vp * vec4<f32>(P + 0.02 * d * normalize(dq), 1.0); let g = toPx(q1) - toPx(q); let l = length(g); let x = select(vec2<f32>(0.0, -1.0), g / max(l, 1e-4), l > 0.02); let y = vec2<f32>(-x.y, x.x);
+  let what = floor(Q.z / 8.0); let kind = Q.z - 8.0 * what; let r = mix(A.w, B.w, t); let u = mix(Q.x, abs(R.x), t); let len = Q.y; let trunk = what < 0.5; let gone = pg.y * len * 1.02; let tip = select(clamp((gone - u) / (0.30 * len + 0.05), 0.0, 1.0), 1.0, trunk); let w = r * cam.eye.w / d; let least = 0.62 * S; let h = max(w, least) * sqrt(tip); let room = h + 1.2 * S;
+  o.p = vec4<f32>((toPx(q) + y * side * room) * vec2<f32>(2.0, -2.0) / bru.v.xy * q.w, q.z, q.w); o.y = vec2<f32>(side * room, h); let out = normalize(vec3<f32>(v.xy, 0.001)); let ax = normalize(dq); let ref0 = normalize(cross(ax, select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), abs(ax.z) > 0.8))); let ref1 = cross(ax, ref0); let vn = v / d; o.u = vec4<f32>(u, r, atan2(dot(vn, ref1), dot(vn, ref0)) / 6.2831853, 0.0);
+  let across = normalize(cross(vn, ax)); let sy = sign(dot(toPx(cam.vp * vec4<f32>(P + across * 0.02 * d, 1.0)) - toPx(q), y)); o.m = mistOf(P); o.k = vec4<f32>(what, kind, Q.w, len); o.g = vec4<f32>(select(1.0, pg.y, trunk), pg.w, clamp(1.6 * sy * dot(across, vec3<f32>(wdu.o.xy, 0.25)), -1.0, 1.0), min(1.0, w / least)); return o;
+}
+struct Mk { f: vec2<f32>, h: vec4<f32> }
+fn cellOf(a: f32, u: f32, n: f32, c: f32, sd: f32) -> Mk { let q = vec2<f32>(a * n, u / c); let i = floor(q); let w = i.x - n * floor(i.x / n); return Mk(q - i - 0.5, hash3(i32(w), i32(i.y), i32(sd) + i32(n))); } // the bark's marks: n places round the trunk, one each c m along it
+fn cut(a: f32, u: f32, r: f32, n: f32, c: f32, sd: f32, half: f32, px: f32, fill: f32) -> f32 { // a short pull of ink across the trunk
+  let M = cellOf(a, u + min(0.4 * c, 0.02) * sin(6.2831853 * a * 3.0), n, c, sd); if (M.h.w > fill) { return 0.0; } let w = 6.2831853 * r / n; let L = w * (0.18 + 0.30 * M.h.x); let x = (M.f.x + 0.3 * (M.h.y - 0.5)) * w / L; let y = (M.f.y + 0.6 * (M.h.z - 0.5)) * c + 0.25 * half * sin(9.0 * x); let t = half * (0.5 + M.h.y) * sqrt(max(0.0, 1.0 - x * x)); return smoothstep(t + 0.6 * px, t - 0.6 * px, abs(y)) * min(1.0, 1.6 * t / px);
+}
+fn crack(a: f32, u: f32, r: f32, n: f32, c: f32, sd: f32, half: f32, px: f32, fill: f32, turn: f32) -> f32 { // a pull along it
+  let b = a + turn * u + 0.010 * sin(u * 17.0 + 40.0 * a) + 0.006 * sin(u * 41.0); let M = cellOf(b, u + c * hash1(floor((b - floor(b)) * n) * 3.7 + sd), n, c, sd); if (M.h.w > fill) { return 0.0; } let w = 6.2831853 * r / n; let y = M.f.y / (0.26 + 0.22 * M.h.x); let x = (M.f.x + 0.35 * (M.h.y - 0.5)) * w; let t = half * (0.5 + M.h.z) * sqrt(max(0.0, 1.0 - y * y)); return smoothstep(t + 0.6 * px, t - 0.6 * px, abs(x)) * min(1.0, 1.6 * t / px);
+}
+@fragment fn fsLm(i: LmOut) -> @location(0) vec4<f32> {
+  let S = bru.s.x; let what = i32(i.k.x); let kind = i32(i.k.y); let sd = i.k.z; let len = i.k.w; let u = i.u.x; let r = i.u.y; let h = i.y.y; if (h < 0.05) { discard; } let ppm = h / max(r, 1e-4); let un = clamp(u / len, 0.0, 1.0); let y = i.y.x + (tex(u * 21.0 + sd, sd * 1.7) - 0.5) * min(0.35 * h, 2.4 * S); // the hand's slow drift
+  let white = kind == 1000; let wide = smoothstep(select(3.4, 2.0, kind == 2) * S, select(8.0, 5.0, kind == 2) * S, h); let hair = 0.03 * exp2(round(log2(max(ppm, 1.0)))) / S; let br = hairs(u * hair, y, h, sd); var a = smoothstep(h + 0.7, h - 0.7, abs(y)); if (a < 0.004) { discard; }
+  let low2 = skyLow(vec3<f32>(lnd.fw.xy, 0.0)); let ink = veil(BROWN, i.m, low2); let dry = select(0.02 + 0.34 * un * un, 0.10 + 0.25 * un, what == 2) + 0.25 * i.m.x; let pull = smoothstep(dry - 0.16, dry + 0.16, (br - 0.5) * 1.8 + 0.55); // one pull of the brush: full at its root, dry toward its tip
+  if (wide <= 0.0) { let k = a * pull * i.g.w * select(0.94, 0.80, what > 2); if (k * i.g.x < 0.02) { discard; } return vec4<f32>(tone(ink), k * i.g.x); }
+  let v = clamp(y / h, -1.0, 1.0); let lit = v * i.g.z; let px = 1.0 / ppm; let at = i.u.z + asin(v) / 6.2831853; let foreshort = sqrt(max(0.0, 1.0 - v * v)); let e = h - abs(y); // px in from its edge
+  let dark = lit < 0.0; let wl = select(1.25, 2.5, dark) * S * (0.55 + 0.9 * tex(u * 13.0 + 7.0 * sd, select(3.0, 9.0, dark))) * mix(1.0, 1.35, smoothstep(10.0 * S, 60.0 * S, h)); let gap = select(smoothstep(0.30, 0.42, tex(u * 9.0 + sd * 3.0, 51.0)), 1.0, dark); var line = smoothstep(wl + 0.7, wl - 0.7, e) * gap; // its two lines. The one toward the light leaves off in places
+  // the shade: one dry pull of thin ink down the side away from the light, and the ring of dark at the foot
+  let sw = smoothstep(-0.05, -0.62, lit + 0.55 * (br - 0.5)) * (1.0 - 0.65 * smoothstep(0.30, 0.62, tex(u * 5.0 + sd, v * 9.0 + 77.0))); var grey = 0.0; var bark = 0.0; let det = smoothstep(9.0 * S, 26.0 * S, h) * i.g.y;
+  if (kind == 0) { grey = 0.11 + 0.50 * sw; bark = max(cut(at, u, r, 9.0, 0.050, sd, 0.0050, px, 0.75), 0.8 * cut(at, u, r, 5.0, 0.115, sd + 5.0, 0.0085, px, 0.7)); } // cherry: a smooth dark skin with lines across
+  else if (kind == 1) { grey = 0.05 + 0.44 * sw; bark = max(crack(at, u, r, 17.0, 0.24, sd, 0.0065, px, 0.8, 0.32), crack(at, u, r, 17.0, 0.24, sd + 3.0, 0.0060, px, 0.55, -0.32)); } // elm: ridges that cross
+  else if (kind == 2) { grey = 0.26 * sw + 0.30 * smoothstep(0.7, 0.0, u) * step(f32(what), 0.5); bark = max(cut(at, u, r, 6.0, 0.085, sd, 0.0060, px, 0.62), cut(at, u, r, 2.0, 0.62, sd + 9.0, 0.032, px, 0.75)); bark = max(bark, smoothstep(0.55, 0.0, u) * step(f32(what), 0.5) * crack(at, u, r, 11.0, 0.16, sd, 0.008, px, 0.8, 0.0)); } // birch: white, with short black lines and the scars of old limbs
+  else if (kind == 3) { grey = 0.07 + 0.50 * sw; bark = max(crack(at, u, r, 19.0, 0.30, sd, 0.0085, px, 0.86, 0.0), 0.7 * cut(at, u, r, 15.0, 0.13, sd + 2.0, 0.0035, px, 0.4)); } // oak: deep furrows
+  else { grey = 0.03 + 0.40 * sw; bark = crack(at, u, r, 11.0, 0.55, sd, 0.0055, px, 0.6, 0.02); } // dead wood: bare and pale, with long cracks
+  bark *= det * mix(0.35, 1.0, max(sw, smoothstep(0.35, -0.5, lit))) * smoothstep(0.10, 0.45, foreshort); let moss = det * select(0.0, 1.0, what == 0 || what == 3) * smoothstep(1.1, 0.0, u) * smoothstep(0.52, 0.70, tex(u * 60.0 + sd, at * 160.0)) * smoothstep(0.1, -0.5, lit);
+  var body = WHITE * exp(-(grey * (0.72 + 0.6 * br) * P_GREY + 0.10 * P_OCHRE * f32(kind != 2) + 0.45 * moss * P_GREEN + 0.25 * lnd.fl.w * (0.4 + grey) * P_RUST)); body = veil(body, i.m, low2); let k = clamp(max(line, 0.92 * bark), 0.0, 1.0);
+  let c = mix(mix(ink, body, wide), ink, k); a *= mix(max(pull, 0.0), 1.0, wide) * i.g.x; if (a < 0.02) { discard; } return vec4<f32>(tone(c), a);
+}
+
+// ---- The dabs: blossom and leaves. A few large washes first, one a limb, then the branches' clumps, then the sprays at the twigs with each petal and leaf
+struct DbOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) t: vec4<f32>, @location(2) @interpolate(flat) k: vec4<f32>, @location(3) @interpolate(flat) m: vec2<f32> }
+@vertex fn vsDb(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> DbOut {
+  var o: DbOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let pg = wpg[ii]; let i = 2u * (u32(pg.x) + vi / 4u); let c = vi % 4u; let A = wdb[i]; if (A.w <= 0.0) { return o; } let B = wdb[i + 1u]; let lv = pg.w; let kind = i32(B.z); let h = hash1(B.x * 0.37 + 0.1); let turn = smoothstep(0.55 * h, 0.55 * h + 0.45, pg.y); let v = cam.eye.xyz - A.xyz; let d = length(v); if (turn <= 0.0 || d < 0.5) { return o; }
+  let q = cam.vp * vec4<f32>(A.xyz, 1.0); if (q.w < 0.4) { return o; } let S = bru.s.x; let r = A.w * cam.eye.w / d * mix(0.55, 1.0, turn) * mix(1.0, 0.9, pg.z); if (r < 0.8 * S) { return o; } let k = vec2<f32>(f32(c & 1u), f32(c >> 1u)) * 2.0 - 1.0; let a = select(6.2831853 * h, 0.5 * (h - 0.5), kind == 2) + 0.45 * atan2(v.y, v.x); let x = vec2<f32>(cos(a), sin(a)); let s = vec2<f32>(k.x * x.x - k.y * x.y, k.x * x.y + k.y * x.x) * vec2<f32>(1.0, 0.86); // it turns a little as the eye goes by
+  o.p = vec4<f32>((toPx(q) + s * r) * vec2<f32>(2.0, -2.0) / bru.v.xy * q.w, q.z, q.w); o.q = k; let tile = floor(h * 3.99) + select(0.0, 4.0, lv < 2.5); o.t = vec4<f32>(tile / 8.0, f32(kind) / 4.0, r, d); o.k = vec4<f32>(turn * smoothstep(0.9, 2.4, d), pg.z, B.y, lv); o.m = mistOf(A.xyz); return o;
+}
+@fragment fn fsDb(i: DbOut) -> @location(0) vec4<f32> {
+  let S = bru.s.x; let kind = i32(i.t.y * 4.0 + 0.5); let uv = i.t.xy + (i.q * 0.485 + 0.5) * vec2<f32>(0.125, 0.25); let T = textureSampleLevel(wat, wsm, uv, clamp(log2(64.0 / max(i.t.z, 1.0)), 0.0, 4.0)); let near = i.k.w > 2.5; let g = i.k.x; let left = 1.0 - i.k.y; // left: what the next pass has not taken over
+  let cov = smoothstep(0.44, 0.56, T.r) * step(T.g * 0.8, g); let n = textureSampleLevel(ltex, lsam, i.q * 0.13 + vec2<f32>(i.k.z, i.t.z * 0.0) + i.t.xy, 1.0).r; let ed = 0.86 + 1.2 * (n - 0.5) - length(i.q); let wash = smoothstep(0.0, 0.10, ed) * smoothstep(1.0, 0.86, length(i.q)) * smoothstep(2.0, 5.0, i.t.w); let low = 1.0 - i.k.z; let low2 = skyLow(vec3<f32>(lnd.fw.xy, 0.0));
+  var a = 0.0; var c = WHITE; if (near) { a = cov * 0.92; c = leafy(kind, 0.35 + 1.0 * T.g, select(0.03 + 0.10 * T.g, 0.20 + 0.75 * T.g * T.g, kind != 0) + 0.25 * low * (1.0 - T.g)); let ink = T.b * smoothstep(14.0 * S, 34.0 * S, i.t.z); c = mix(c, BROWN, 0.85 * ink); a = max(a, 0.8 * ink); a *= g; }
+  else { let w = wash * g * mix(0.14, 0.24, low) * mix(0.40, 1.0, left); let s = cov * g * left * smoothstep(7.0 * S, 18.0 * S, i.t.z); a = max(w, 0.80 * s); c = mix(leafy(kind, 0.9, 0.15 + 0.35 * low), leafy(kind, 0.55 + 0.8 * T.g, 0.12 + 0.55 * low * T.g), s); }
+  a *= 1.0 - 0.7 * i.m.y; if (a < 0.01) { discard; } return vec4<f32>(tone(veil(c, i.m, low2)), a);
+}
