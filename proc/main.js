@@ -629,7 +629,7 @@ FBF.main = (function () {
     G.canvas = $('cv'); G.el.status = $('status');
     G.el.pip = $('pip'); G.el.pipSpi = $('pipSpi'); G.el.pipSay = $('pipSay'); // build 198: the bird camera's window
     if (G.el.pip) { ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => G.el.pip.addEventListener(n, (e) => pipTouch(e, i))); G.el.pip.addEventListener('contextmenu', (e) => e.preventDefault()); if (window.ResizeObserver) new ResizeObserver(function () { pipPlace(); }).observe($('top')); }
-    F.perf.attach(G.P, $('ui'));
+    F.perf.attach(G.P, $);
     window.addEventListener('resize', resize);
     G.canvas.addEventListener('pointerdown', function (e) { // a touch: it resumes a paused flight; in a glide it takes the flap it lands near (proc/touch.js); or it goes to the logic: a throw, or home.
       if (G.testing) return; // the accept test owns the input while it runs (build 133): a finger on the screen then changed a test's flight
@@ -652,6 +652,7 @@ FBF.main = (function () {
       if (document.hidden) { G.hides++; G.hidAt = t; if (G.hidFirst < 0) G.hidFirst = t; G.hidLog.push([t, -1]); if (G.hidLog.length > 64) G.hidLog.shift(); save(t, true); } else if (G.hidAt >= 0) { G.hidMs += t - G.hidAt; G.hidAt = -1; if (G.hidLog.length) G.hidLog[G.hidLog.length - 1][1] = t; } // build 203: and each time hidden, for the accept test's limits (test/accept.js's vis)
     });
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
+    document.addEventListener('fullscreenchange', function () { const on = !!document.fullscreenElement, b = $('full'); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.querySelector('path').setAttribute('d', on ? 'M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20' : 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15'); }); // build 232: a picture on the options' top bar, its corners outward to fill the screen and inward to leave
     $('accept').onclick = function () { F.accept.run({}); };
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
@@ -663,14 +664,14 @@ FBF.main = (function () {
     G.spX = 0; G.spY = 0; G.spOn = false; G.supShown = -2; G.windShown = -9; // build 156: the spider's marker, and her Super build (build 157's name). Build 200: the super wind's button
     G.el.sup.onclick = function () { if (!G.testing && !G.C.paused && flying() && G.Sp) F.spider.superBuild(G.Sp, G.C.k); };
     if (G.el.wind) G.el.wind.onclick = function () { if (!G.testing && !G.C.paused && flying()) F.inputs.push(G.I, 12, 0, 0, 0, performance.now()); }; // build 200: a press of the super wind, into the log at the next step to record; the logic takes it while it is ready
-    { const st = $('status'), rep = $('report'), bS = $('hidePanels'), bR = $('hideReport'), mem = (v) => { try { if (v === undefined) return localStorage.getItem('fbf.hidePanels') === '1'; localStorage.setItem('fbf.hidePanels', v ? '1' : '0'); } catch (e) { return false; } return v; }; // build 167: the metrics' panel at the top (proc/perf.js) and the status panel hide and show again, and the accept report on its own (Tony: "two panels of metrics covering my page. Make them hideable"). The panels' choice stays across visits
-      const showS = (off) => { st.hidden = off; if (G.P.el) G.P.el.hidden = off; bS.textContent = off ? 'Show panels' : 'Hide panels'; bS.setAttribute('aria-pressed', off ? 'true' : 'false'); };
+    { const st = $('status'), rep = $('report'), bS = $('hidePanels'), bR = $('hideReport'), mem = (v) => { try { if (v === undefined) return localStorage.getItem('fbf.hidePanels') === '1'; localStorage.setItem('fbf.hidePanels', v ? '1' : '0'); } catch (e) { return false; } return v; }; // build 167: the status panel hides and shows again (build 232: the metrics' panel is in the options now), and the accept report on its own (Tony: "two panels of metrics covering my page. Make them hideable"). The panels' choice stays across visits
+      const showS = (off) => { st.hidden = off; bS.textContent = off ? 'Show status' : 'Hide status'; bS.setAttribute('aria-pressed', off ? 'true' : 'false'); };
       showS(mem() === true); bS.onclick = function () { const off = !st.hidden; showS(off); mem(off); };
       bR.onclick = function () { const off = !rep.hidden; rep.hidden = off; bR.textContent = off ? 'Show report' : 'Hide report'; bR.setAttribute('aria-pressed', off ? 'true' : 'false'); }; } // (the accept test shows its new report and this button: test/accept.js)
     G.el.home = $('home'); G.el.home.onclick = function () { if (!G.testing && !G.C.paused && G.K[0] !== 0) F.inputs.push(G.I, 4, 0, 0, 0, performance.now()); }; // home from any flight (build 135): a cruise has no other end
     await F.store.open();
     status('Opening the GPU...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
-    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); return; }
+    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     await plant(GAME); // build 157: the game's plane
     watchLoss(G.gpu.dev);
     const saved = await F.store.get('flight'), why = saved ? F.snapshot.check(saved, G.E) : 'none';

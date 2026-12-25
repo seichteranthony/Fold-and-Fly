@@ -2692,3 +2692,14 @@ Tony, 2026-12-24, 22:01, after he flew build 227: "the spider has to repair bent
 **In the page's own loop** (the software GPU, a cut at rest on the road): her webs went on 4 steps after the cut, the wing's end was home after 0.39 s of game time, and she had glued it on 40 steps later, before the float took the plane.
 
 **Checks here**: 250 of 250 unit tests, 468 s. The software GPU against the CPU step: the growth's check with six slots of webs in flight (within 3.2 um, no mark, piece or square different), the step, the nosedive and the pieces.
+
+### Build 232: the monitor in the options (2026-12-25)
+
+Tony, 2026-12-25, 07:33, in his sound conversation: "Put full screen on the top bar nest to game, rather than in the settings.  Graphics settings should also show the rendering details, resolution, and most of the perf monitor stuff. Game shows the graph and frame rate." Claude read "Game" as the game's screen. At 07:34: "No game options gets the perf visual and a legend."
+
+- **Full screen** is a picture button on the options' top bar, left of the Game tab.
+- **The Game tab** has the frame rate, the graph and its legend. Each color has its number.
+- **The Graphics tab** has a list of 29 rows: the picture's details (new: the resolution, the pixel scale, the GPU's name, the color format, the samples, the shadow, the sticks, squares and triangles), the times, and the simulation.
+- **The Sound tab** has the lines of the sound's cost and of the music.
+- **The panel on the game is gone.** Hide panels hides the status line alone now, so it reads Hide status.
+- The graph's green and red looked alike to some color-blind eyes. They are a blue-green and an orange now, which passed a check.

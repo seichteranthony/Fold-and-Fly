@@ -1,10 +1,13 @@
-// The perf overlay and the bench record (the perf spec's P0): the frame-time graph, the CPU and GPU times, the GPU's answer delay,
+// The monitor and the bench record (the perf spec's P0): the frame-time graph, the CPU and GPU times, the GPU's answer delay,
 // the game clock's rate and the pools in use. The text updates four times a second; the frame loop only writes numbers into rings.
+// Build 232 (Tony, 2026-12-25, 07:33 and 07:34: "Graphics settings should also show the rendering details, resolution, and most of the perf monitor stuff. Game shows the graph and frame rate.",
+// "No game options gets the perf visual and a legend."): the monitor lies in the options and no longer on the game. The Game tab has the frame rate, the graph and its legend, the Graphics tab the
+// picture's details and the rest of the numbers, and the Sound tab the lines of the sound and of the music. Only the open tab's part is worked out, and nothing while the options are shut.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.perf = (function () {
   'use strict';
   const N = 240, FN = FBF.FN;
-  function make() { return { iv: new Float32Array(N), cpu: new Float32Array(N), steps: new Uint8Array(N), late: new Uint8Array(N), i: 0, filled: 0, gpu: new Float32Array(N), gi: 0, gn: 0, gs: new Float32Array(N), si: 0, sn: 0, dr: new Float32Array(N), di: 0, dn: 0, vs: new Float32Array(N), vi: 0, vn: 0, wp: new Float32Array(N), wi: 0, wn: 0, ansF: new Float32Array(N), ansMs: new Float32Array(N), ai: 0, an: 0, sort: new Float32Array(N), mo: new Float64Array(3), last: 0, el: null, cv: null, txt: null, rec: null, ideal0: 0, target0: 0, rate: 1 }; }
+  function make() { return { iv: new Float32Array(N), cpu: new Float32Array(N), steps: new Uint8Array(N), late: new Uint8Array(N), i: 0, filled: 0, gpu: new Float32Array(N), gi: 0, gn: 0, gs: new Float32Array(N), si: 0, sn: 0, dr: new Float32Array(N), di: 0, dn: 0, vs: new Float32Array(N), vi: 0, vn: 0, wp: new Float32Array(N), wi: 0, wn: 0, ansF: new Float32Array(N), ansMs: new Float32Array(N), ai: 0, an: 0, sort: new Float32Array(N), mo: new Float64Array(3), last: 0, box: null, cv: null, fps: null, key: null, list: null, snd: null, rows: null, rec: null, ideal0: 0, target0: 0, rate: 1 }; }
   function frame(P, fn, steps, late) { // the frame's interval and CPU time (ms) at fn[FN.iv] and fn[FN.cpu]
     const ivMs = fn[FN.iv], cpuMs = fn[FN.cpu], i = P.i; P.iv[i] = ivMs; P.cpu[i] = cpuMs; P.steps[i] = steps; P.late[i] = late; P.i = (i + 1) % N; if (P.filled < N) P.filled++;
     if (P.rec && P.rec.k < P.rec.cap) { const r = P.rec, o = r.k * 8; r.rows[o] = performance.now() - r.t0; r.rows[o + 1] = ivMs; r.rows[o + 2] = cpuMs; r.rows[o + 3] = steps; r.rows[o + 4] = late; r.k++; }
@@ -13,30 +16,45 @@ FBF.perf = (function () {
   function stat(P, a, n, q) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } return n ? s[Math.min(n - 1, Math.floor(q * (n - 1)))] : 0; } // a quantile, with no allocation
   function mid(P, a, n, out, o) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } out[o] = n ? s[n >> 1] : 0; } // the median into out[o], with no allocation: the usual value, which a burst of heavy frames does not move
   function mean(a, n, out, o) { let s = 0; for (let i = 0; i < n; i++) s += a[i]; out[o] = n ? s / n : 0; } // into out[o]: a return would box the number
-  function attach(P, parent) {
-    const el = document.createElement('div'); el.id = 'perf';
-    const cv = document.createElement('canvas'); cv.width = 300; cv.height = 70;
-    const txt = document.createElement('pre');
-    el.appendChild(cv); el.appendChild(txt); parent.appendChild(el);
-    P.el = el; P.cv = cv; P.txt = txt;
+  const TOP = 35, COL = { frame: '#00a888', late: '#e76624', cpu: '#338ced', line: '#f7f4ec' }; // the graph's height in ms and its colors, which a color-blind eye tells apart too (build 232)
+  const KEYS = [['frame', 'Frame time'], ['cpu', 'CPU time'], ['late', 'Late frame'], ['line', 'Aim']]; // the legend, each with its number
+  function attach(P, $) { // the monitor's places in the options (shell.html)
+    P.box = $('opts'); P.cv = $('perfGraph'); P.fps = $('perfFps'); P.list = $('perfList'); P.snd = $('perfSound'); const k = $('perfKey'); if (!P.box || !P.cv || !P.fps || !P.list || !P.snd || !k) { P.box = null; return; }
+    P.key = {}; for (const [n, t] of KEYS) { const e = document.createElement('div'), i = document.createElement('i'), b = document.createElement('b'); i.className = n; i.style.background = COL[n]; e.appendChild(i); e.appendChild(document.createTextNode(t + ' ')); e.appendChild(b); k.appendChild(e); P.key[n] = b; }
+    $('perfBuild').textContent = 'Build ' + FBF.BUILD.id;
   }
-  function show(P, G, fn) { // four times a second (the frame's time at fn[FN.now])
+  const open = (el) => !el.closest('section').hidden, put = (el, t) => { if (el.textContent !== t) el.textContent = t; }, whole = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
+  function graph(P, per) { // the last frames, a bar each: its time from the frame before, and its CPU time in front of it
+    const x = P.cv.getContext('2d'), W = P.cv.width, H = P.cv.height, u = H / TOP, w = W / N, y = H - per * u; x.clearRect(0, 0, W, H);
+    for (let j = 0; j < P.filled; j++) { const k = (P.i - P.filled + j + N) % N, f = Math.min(H, P.iv[k] * u), c = Math.min(H, P.cpu[k] * u), bx = j * w; x.fillStyle = P.late[k] ? COL.late : COL.frame; x.fillRect(bx, H - f, w + 0.5, f); x.fillStyle = COL.cpu; x.fillRect(bx, H - c, w + 0.5, c); }
+    x.strokeStyle = COL.line; x.lineWidth = 2; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke();
+  }
+  function lines(P, G, now, t) { // the Graphics tab: a word is a heading, a pair is a name and its value. t: the frame's means (show)
+    const C = G.C, Q = G.Q, E = G.E, R = G.R, d = R ? FBF.render.facts(R) : null, dpr = window.devicePixelRatio || 1, rc = G.pipRect, ago = (at) => ((now - at) / 1000).toFixed(0) + ' s ago', n = P.filled;
+    return ['Picture', ['Resolution', G.canvas.width + ' x ' + G.canvas.height + ' px'], ['Pixel scale', Math.min(dpr, 3).toFixed(2) + 'x' + (dpr > 3 ? ' (the screen has ' + dpr.toFixed(2) + 'x)' : '')], ['Small viewport', rc.w > 1 ? rc.w + ' x ' + rc.h + ' px' : 'off'],
+      ['Screen', Math.round(1000 / Q.period) + ' Hz, ' + (Q.N > 1 ? 'a picture every ' + Q.N + ' refreshes' : 'a picture every refresh')], ['GPU', G.gpu ? G.gpu.name : 'no WebGPU here'], ['Colors and depth', G.gpu ? G.gpu.fmt + ', ' + (d ? d.depth : '') : ''],
+      ['Samples a pixel', d ? d.samples + ', the shadow ' + d.shadeSamples : ''], ['Shadow', d && d.shade ? d.shade + ' x ' + d.shade + ' px' : 'off'], ['Plane', d ? whole(d.sticks) + ' sticks, ' + whole(d.squares) + ' paper squares' : ''], ['World', d ? whole(d.tris) + ' triangles' : ''],
+      'Time', ['Frame', t.iv.toFixed(1) + ' ms'], ['Late frames', t.late + ' of ' + n], ['CPU', t.cpu.toFixed(2) + ' ms a frame'], ['CPU, 95% under', stat(P, P.cpu, n, 0.95).toFixed(2) + ' ms'], ['GPU', P.gn ? t.gpu.toFixed(2) + ' ms a frame' : 'gives no times'],
+      ['GPU, the picture', P.dn ? t.draw.toFixed(2) + ' ms' : 'gives no times'], ['GPU, small viewport', P.wn ? t.win.toFixed(2) + ' ms' : 'gives no times'], ['Waits for the GPU', String(Q.skipped)],
+      ['GPU answer', stat(P, P.ansF, P.an, 0.5) + ' frames, ' + stat(P, P.ansMs, P.an, 0.5).toFixed(1) + ' ms'], ['Slowest answer', stat(P, P.ansF, P.an, 1) + ' frames'], ['Answers on the way', String(G.inFlight)],
+      'Simulation', ['Game time', Math.round(P.rate * 100) + '%' + (C.paused ? ', paused' : '')], ['Steps a frame', n ? (t.steps / n).toFixed(2) : '0'], ['Step', whole(C.k)], ['Joints', E ? whole(E.n) : ''], ['GPU jobs a step', E ? whole(E.everyStep) : ''],
+      ['Snapshot', G.snapTime ? ago(G.snapTime) : 'none'], ['Saved', G.saveTime ? ago(G.saveTime) : FBF.store.ready() ? 'not yet' : 'no storage'], ['GPU resets', String(G.lostCount || 0)]];
+  }
+  function write(P, L) { // the rows are made one time. After that only a value that changed is written
+    if (!P.rows) P.rows = L.map((r) => { if (typeof r === 'string') { const h = document.createElement('h3'); h.textContent = r; P.list.appendChild(h); return null; } const e = document.createElement('div'), s = document.createElement('span'), b = document.createElement('b'); s.textContent = r[0]; e.appendChild(s); e.appendChild(b); P.list.appendChild(e); return b; });
+    for (let i = 0; i < L.length; i++) if (P.rows[i]) put(P.rows[i], L[i][1]);
+  }
+  function show(P, G, fn) { // four times a second while the options are open (the frame's time at fn[FN.now])
     const now = fn[FN.now];
-    if (!P.el || P.el.hidden || now - P.last < 250) return; // (build 167: a hidden panel draws nothing)
-    P.last = now;
-    const x = P.cv.getContext('2d'), W = P.cv.width, H = P.cv.height, per = G.Q.period * G.Q.N;
-    x.clearRect(0, 0, W, H);
-    x.strokeStyle = 'rgba(255,255,255,0.35)'; x.beginPath(); x.moveTo(0, H - per * 2); x.lineTo(W, H - per * 2); x.stroke();
-    for (let j = 0; j < P.filled; j++) { const k = (P.i - P.filled + j + N) % N, f = P.iv[k], c = P.cpu[k], bx = j * W / N; x.fillStyle = P.late[k] ? '#e05a4a' : '#6cc27a'; x.fillRect(bx, H - Math.min(H, f * 2), W / N + 0.5, Math.min(H, f * 2)); x.fillStyle = '#5aa0e0'; x.fillRect(bx, H - Math.min(H, c * 2), W / N + 0.5, Math.min(H, c * 2)); }
-    const n = P.filled, mo = P.mo; mean(P.wp, P.wn, mo, 0); const wpm = mo[0]; mean(P.dr, P.dn, mo, 0); const drw = mo[0]; mean(P.iv, n, mo, 0); mean(P.cpu, n, mo, 1); mean(P.gpu, P.gn, mo, 2); const iv = mo[0], cpu = mo[1], cpu95 = stat(P, P.cpu, n, 0.95), gpu = mo[2], ans = stat(P, P.ansF, P.an, 0.5), ansMax = stat(P, P.ansF, P.an, 1), ansMs = stat(P, P.ansMs, P.an, 0.5); // wpm (build 198): the bird camera's window's pass
-    let late = 0, steps = 0; for (let j = 0; j < n; j++) { late += P.late[j]; steps += P.steps[j]; }
-    const C = G.C, di = C.ideal - P.ideal0, dt = C.target - P.target0; if (di > 0.05) { P.rate = dt / di; P.ideal0 = C.ideal; P.target0 = C.target; }
-    P.txt.textContent =
-      'FBF ' + FBF.BUILD.id + ' · M1 frame · ' + (G.E ? G.E.n + ' joints, ' + G.E.nS + ' sticks, ' + G.E.everyStep + ' dispatches a step' : '') + '\n' +
-      (iv > 0 ? Math.round(1000 / iv) : 0) + ' fps (' + Math.round(1000 / G.Q.period) + ' Hz, N ' + G.Q.N + ') · frame ' + iv.toFixed(1) + ' ms · late ' + late + ' of ' + n + (G.Q.skipped ? ' · GPU waits ' + G.Q.skipped : '') + '\n' +
-      'CPU ' + cpu.toFixed(2) + ' ms a frame (p95 ' + cpu95.toFixed(2) + ') · GPU ' + (P.gn ? gpu.toFixed(2) + ' ms (draw ' + drw.toFixed(2) + (P.wn ? ', window ' + wpm.toFixed(2) : '') + ')' : 'no timestamps') + ' · ' + (n ? (steps / n).toFixed(2) : 0) + ' steps a frame\n' +
-      'answer ' + ans + ' frames, max ' + ansMax + ' (' + ansMs.toFixed(1) + ' ms) · in flight ' + G.inFlight + ' · game time ' + Math.round(P.rate * 100) + '% · step ' + C.k + (C.paused ? ' · paused' : '') + '\n' +
-      'snapshot ' + (G.snapTime ? ((now - G.snapTime) / 1000).toFixed(0) + ' s ago' : 'none') + ' · saved ' + (G.saveTime ? ((now - G.saveTime) / 1000).toFixed(0) + ' s ago' : (FBF.store.ready() ? 'not yet' : 'no storage')) + (G.lostCount ? ' · GPU resets ' + G.lostCount : '') + '\n' + FBF.hear.line() + '\n' + FBF.music.line(); // build 226: what the sound costs. Build 228: where the music stands
+    if (!P.box || P.box.hidden || now - P.last < 250) return;
+    const C = G.C; if (now - P.last > 1000) { P.ideal0 = C.ideal; P.target0 = C.target; } // the options were shut: the game time's rate counts from now
+    P.last = now; const di = C.ideal - P.ideal0; if (di > 0.05) { P.rate = (C.target - P.target0) / di; P.ideal0 = C.ideal; P.target0 = C.target; }
+    if (open(P.snd)) { put(P.snd, FBF.hear.line() + '\n' + FBF.music.line()); return; } // build 226: what the sound costs. Build 228: where the music stands
+    const game = open(P.cv), list = open(P.list); if (!game && !list) return;
+    const n = P.filled, m = P.mo, t = { iv: 0, cpu: 0, gpu: 0, draw: 0, win: 0, late: 0, steps: 0 }; mean(P.iv, n, m, 0); t.iv = m[0]; mean(P.cpu, n, m, 0); t.cpu = m[0]; for (let j = 0; j < n; j++) { t.late += P.late[j]; t.steps += P.steps[j]; }
+    if (game) { const per = G.Q.period * G.Q.N; graph(P, per); put(P.fps, (t.iv > 0 ? Math.round(1000 / t.iv) : 0) + ' fps'); put(P.key.frame, t.iv.toFixed(1) + ' ms'); put(P.key.cpu, t.cpu.toFixed(2) + ' ms'); put(P.key.late, t.late + ' of ' + n); put(P.key.line, per.toFixed(1) + ' ms'); return; }
+    mean(P.gpu, P.gn, m, 0); t.gpu = m[0]; mean(P.dr, P.dn, m, 0); t.draw = m[0]; mean(P.wp, P.wn, m, 0); t.win = m[0]; // win (build 198): the bird camera's window's pass
+    write(P, lines(P, G, now, t));
   }
   function record(P, cap) { P.rec = { rows: new Float32Array(cap * 8), cap: cap, k: 0, t0: performance.now() }; } // the bench's per-frame rows: time, interval, CPU, steps, late
   return { make: make, frame: frame, answer: answer, attach: attach, show: show, record: record, stat: stat, mean: mean, mid: mid };

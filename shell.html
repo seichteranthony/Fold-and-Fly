@@ -8,10 +8,6 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #f2e6d6; }
 #cv { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #f2eee4; }
-#perf { position: absolute; left: 6px; top: calc(168px + env(safe-area-inset-top, 0px)); background: rgba(20, 22, 30, 0.72); border-radius: 6px; padding: 6px; max-width: calc(100vw - 12px); box-sizing: border-box; }
-@media (max-height: 560px) { #perf { left: 200px; top: calc(4px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 374px); } } /* build 215: on a phone held sideways the metrics stand left of the small viewport */
-#perf canvas { display: block; width: 300px; height: 70px; max-width: 100%; }
-#perf pre { margin: 4px 0 0; white-space: pre-wrap; font: inherit; }
 #top { position: absolute; right: 0; top: env(safe-area-inset-top, 0px); display: flex; flex-direction: row-reverse; gap: 3px; align-items: flex-start; } /* build 214 (Tony, 2026-12-23, 21:34: "put the super build and super wind power buttons left of the small viewport, and make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."). Builds 215 to 223 had the buttons in a row under it (22:46: "They're obscuring forward."). Build 224 (2026-12-24, 17:12: "Move options and the powers around the corner again but make them and the bands part a little transparent."): left of it again, a little transparent, as the bands and the parts are */
 #tbs { display: flex; flex-direction: column; gap: 3px; padding-top: 3px; }
 #tbs button { height: 37px; min-height: 0; min-width: 52px; padding: 0 4px; gap: 2px; font-size: 13px; justify-content: center; pointer-events: auto; background: rgba(247, 244, 236, 0.5); border-color: rgba(31, 45, 39, 0.28); }
@@ -109,8 +105,11 @@ button:disabled { opacity: 0.55; }
 .num small { display: block; font: 600 11px/13px Georgia, 'Times New Roman', serif; }
 .num .weak { color: #b5321c; }
 #opts { position: absolute; z-index: 10; right: 6px; top: calc(130px + env(safe-area-inset-top, 0px)); width: min(320px, calc(100vw - 12px)); box-sizing: border-box; pointer-events: auto; background: rgba(247, 244, 236, 0.96); color: #1f2d27; border-radius: 9px; padding: 10px 12px; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); max-height: calc(100vh - 138px); display: flex; flex-direction: column; }
-#optTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid rgba(29, 27, 24, 0.18); flex: none; } /* build 229 (Tony, 2026-12-24, 22:20: "sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc"): a tab for each section of the panel. The tabs and Done stay in place while a tab's settings scroll */
-#optTabs button { flex: 1 1 auto; padding: 6px 8px; min-height: 36px; font-size: 13px; }
+#optTop { display: flex; gap: 4px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid rgba(29, 27, 24, 0.18); flex: none; } /* build 232 (Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."): Full screen, and then the tabs */
+#optTop #full { flex: none; width: 36px; min-height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
+#full svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#optTabs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; } /* build 229 (Tony, 2026-12-24, 22:20: "sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc"): a tab for each section of the panel. The tabs and Done stay in place while a tab's settings scroll */
+#optTabs button { flex: 1 1 auto; padding: 6px 5px; min-height: 36px; font-size: 13px; }
 #optTabs button[aria-selected=true] { background: #1f2d27; color: #f7f4ec; }
 #optBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #opts[hidden] { display: none; }
@@ -132,6 +131,18 @@ button:disabled { opacity: 0.55; }
 #opts details { border-top: 1px solid rgba(29, 27, 24, 0.14); padding: 6px 0; }
 #opts summary { font-weight: 600; padding: 4px 0; cursor: pointer; }
 #opts #optSound { margin-bottom: 10px; }
+#opts .rate { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: #6b6a63; margin: 0 0 4px; } /* build 232: the monitor (proc/perf.js): the frame rate, the graph and its legend in the Game tab, and the list in the Graphics tab */
+#perfFps { font: 700 20px/1.2 system-ui, sans-serif; color: #1f2d27; }
+#perfGraph { display: block; width: 100%; height: 72px; background: #1f2d27; border-radius: 6px; }
+#perfKey { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 12px; margin: 6px 0 12px; }
+#perfKey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+#perfKey i.line { height: 2px; vertical-align: 4px; outline: 4px solid #1f2d27; margin: 0 10px 0 4px; width: 8px; }
+#perfList h3 { margin: 10px 0 4px; }
+#perfList div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; line-height: 1.6; }
+#perfList span { flex: none; color: #55544d; }
+#perfList b, #perfKey b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#perfList b { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+#perfSound { font-size: 12px; white-space: pre-line; color: #55544d; margin: 0 0 10px; }
 #opts .end { display: flex; justify-content: flex-end; padding-top: 8px; flex: none; }
 #report { pointer-events: auto; background: #fff; color: #1f2d27; max-height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 8px; border-radius: 6px; margin: 6px 0 0; }
 </style>
@@ -143,10 +154,13 @@ button:disabled { opacity: 0.55; }
   <div id="spi" hidden></div>
   <div id="top"><div id="pip" hidden role="button" aria-label="The small viewport. A tap takes a pickup, a long press changes its zoom, and a double tap looks at the characters."><i id="pipSpi" hidden></i><span id="pipSay"></span></div><div id="tbs"><button id="optBtn">Options</button><button id="super" hidden disabled aria-label="Super build"><svg class="gear" viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true"><path d="M-1.95 -7.03 L-1.65 -9.86 L1.65 -9.86 L1.95 -7.03 L3.59 -6.35 L5.81 -8.14 L8.14 -5.81 L6.35 -3.59 L7.03 -1.95 L9.86 -1.65 L9.86 1.65 L7.03 1.95 L6.35 3.59 L8.14 5.81 L5.81 8.14 L3.59 6.35 L1.95 7.03 L1.65 9.86 L-1.65 9.86 L-1.95 7.03 L-3.59 6.35 L-5.81 8.14 L-8.14 5.81 L-6.35 3.59 L-7.03 1.95 L-9.86 1.65 L-9.86 -1.65 L-7.03 -1.95 L-6.35 -3.59 L-8.14 -5.81 L-5.81 -8.14 L-3.59 -6.35 Z"/><circle r="3.1"/></svg><span id="superPc"></span></button><button id="wind" hidden disabled aria-label="Super wind"><svg class="coil" viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true"><path d="M1.40 0.00 L1.44 0.09 L1.47 0.19 L1.49 0.30 L1.51 0.41 L1.52 0.52 L1.52 0.63 L1.51 0.75 L1.49 0.87 L1.47 0.99 L1.43 1.11 L1.38 1.23 L1.33 1.35 L1.26 1.46 L1.19 1.57 L1.11 1.68 L1.01 1.79 L0.91 1.89 L0.80 1.98 L0.68 2.07 L0.55 2.15 L0.42 2.22 L0.27 2.28 L0.12 2.34 L-0.03 2.38 L-0.19 2.42 L-0.35 2.44 L-0.52 2.45 L-0.69 2.45 L-0.87 2.44 L-1.04 2.41 L-1.22 2.37 L-1.39 2.32 L-1.57 2.26 L-1.74 2.18 L-1.91 2.09 L-2.07 1.99 L-2.23 1.88 L-2.38 1.75 L-2.52 1.61 L-2.66 1.46 L-2.79 1.30 L-2.91 1.13 L-3.01 0.95 L-3.11 0.76 L-3.19 0.56 L-3.26 0.35 L-3.32 0.14 L-3.36 -0.08 L-3.39 -0.31 L-3.40 -0.54 L-3.40 -0.77 L-3.38 -1.01 L-3.35 -1.24 L-3.29 -1.47 L-3.23 -1.71 L-3.14 -1.94 L-3.04 -2.16 L-2.92 -2.39 L-2.79 -2.60 L-2.64 -2.81 L-2.47 -3.01 L-2.29 -3.20 L-2.10 -3.38 L-1.89 -3.54 L-1.67 -3.70 L-1.44 -3.84 L-1.19 -3.97 L-0.94 -4.07 L-0.67 -4.17 L-0.40 -4.24 L-0.12 -4.30 L0.16 -4.34 L0.45 -4.36 L0.75 -4.36 L1.04 -4.34 L1.34 -4.31 L1.63 -4.25 L1.93 -4.17 L2.22 -4.07 L2.50 -3.94 L2.78 -3.80 L3.05 -3.64 L3.32 -3.46 L3.57 -3.27 L3.81 -3.05 L4.03 -2.82 L4.24 -2.56 L4.44 -2.30 L4.62 -2.02 L4.78 -1.72 L4.92 -1.41 L5.05 -1.09 L5.15 -0.77 L5.23 -0.43 L5.29 -0.08 L5.32 0.27 L5.33 0.62 L5.32 0.98 L5.28 1.34 L5.22 1.70 L5.14 2.05 L5.03 2.40 L4.89 2.75 L4.74 3.09 L4.55 3.42 L4.35 3.74 L4.12 4.05 L3.87 4.34 L3.61 4.62 L3.32 4.88 L3.01 5.12 L2.68 5.35 L2.34 5.55 L1.98 5.73 L1.61 5.89 L1.23 6.02 L0.83 6.13 L0.43 6.21 L0.02 6.27 L-0.40 6.30 L-0.82 6.30 L-1.24 6.27 L-1.66 6.21 L-2.08 6.13 L-2.49 6.02 L-2.90 5.88 L-3.30 5.71 L-3.70 5.51 L-4.08 5.29 L-4.44 5.04 L-4.79 4.76 L-5.13 4.46 L-5.44 4.14 L-5.74 3.80 L-6.01 3.43 L-6.26 3.04 L-6.49 2.64 L-6.69 2.22 L-6.86 1.78 L-7.00 1.34 L-7.11 0.88 L-7.20 0.41 L-7.25 -0.07 L-7.27 -0.55 L-7.26 -1.03 L-7.21 -1.52 L-7.14 -2.00 L-7.03 -2.48 L-6.89 -2.95 L-6.71 -3.42 L-6.51 -3.88 L-6.27 -4.32 L-6.01 -4.75 L-5.71 -5.16 L-5.39 -5.56 L-5.03 -5.93 L-4.66 -6.28 L-4.25 -6.61 L-3.83 -6.91 L-3.38 -7.19 L-2.92 -7.43 L-2.43 -7.65 L-1.93 -7.83 L-1.42 -7.98 L-0.89 -8.10 L-0.36 -8.18 L0.18 -8.23 L0.73 -8.24 L1.27 -8.21 L1.82 -8.15 L2.37 -8.05 L2.91 -7.92 L3.44 -7.75 L3.96 -7.54 L4.47 -7.30 L4.97 -7.02 L5.44 -6.71 L5.90 -6.37 L6.34 -5.99 L6.75 -5.59 L7.14 -5.15 L7.50 -4.69 L7.83 -4.21 L8.12 -3.70 L8.39 -3.17 L8.62 -2.62 L8.81 -2.06 L8.97 -1.48 L9.09 -0.89 L9.17 -0.29 L9.21 0.32 L9.21 0.93 L9.17 1.54 L9.08 2.15 L8.96 2.76 L8.80 3.36 L8.60 3.95 L8.35 4.52 L8.07 5.09 L7.75 5.63"/></svg><span id="windPc"></span></button></div></div>
   <div id="opts" hidden role="dialog" aria-label="Options">
-    <div id="optTabs" role="tablist"></div>
+    <div id="optTop"><button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15"/></svg></button><div id="optTabs" role="tablist"></div></div>
     <div id="optBody">
       <section data-tab="Game" hidden>
-        <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide panels</button><button id="accept">Accept test</button></div>
+        <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide status</button><button id="accept">Accept test</button></div>
+        <div class="rate"><b id="perfFps"></b><span id="perfBuild"></span></div>
+        <canvas id="perfGraph" width="720" height="144" role="img" aria-label="The time of each of the last 240 frames"></canvas>
+        <div id="perfKey"></div>
         <h3>Game speed</h3>
         <div class="nums"><span>Slowest <b id="optLoTxt"></b></span><span>Normal <b id="optHiTxt"></b></span></div>
         <div class="pips"><div class="track"><div id="optFill" class="fill"></div></div><input id="optLo" type="range" min="0" max="1000" step="1" aria-label="Slowest slow motion"><input id="optHi" type="range" min="0" max="1000" step="1" aria-label="Normal speed"></div>
@@ -158,16 +172,18 @@ button:disabled { opacity: 0.55; }
       </section>
       <section data-tab="Sound" hidden>
         <div class="seg"><button id="optSndOn" aria-pressed="true">On</button><button id="optSndOff" aria-pressed="false">Off</button></div>
+        <div id="perfSound"></div>
         <div id="optSound"></div>
         <div class="seg"><button id="optSndCopy">Copy numbers</button><button id="optSndReset">Reset sound</button></div>
       </section>
       <section data-tab="Graphics" hidden>
-        <div class="seg"><button id="skel">Skeleton</button><button id="full">Full screen</button></div>
+        <div class="seg"><button id="skel">Skeleton</button></div>
         <h3>Frame rate</h3>
         <div class="seg"><button id="optAuto" aria-pressed="true">Auto</button><button id="opt30" aria-pressed="false">30 fps</button><button id="opt60" aria-pressed="false">60 fps</button></div>
         <h3>Camera in and out</h3>
         <div class="nums"><span>Nearest <b id="optCamLoTxt"></b></span><span>Farthest <b id="optCamHiTxt"></b></span></div>
         <div class="pips"><div class="track"><div id="optCamFill" class="fill"></div></div><input id="optCamLo" type="range" min="0" max="1000" step="1" aria-label="The camera's nearest"><input id="optCamHi" type="range" min="0" max="1000" step="1" aria-label="The camera's farthest"></div>
+        <div id="perfList"></div>
       </section>
       <section data-tab="Terrain" hidden>
         <h3>World scale</h3>

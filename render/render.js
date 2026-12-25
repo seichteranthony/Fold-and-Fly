@@ -309,5 +309,9 @@ FBF.render = (function () {
     R.dev.queue.writeBuffer(R.vis, 0, R.zero, 0, 2 * R.nq); R.dev.queue.writeBuffer(R.visj, 0, R.zero, 0, Math.ceil(R.E.n / 4) * 4);
   }
   function destroy(R) { if (R.whbuf) { R.whbuf.destroy(); R.whbuf = null; R.whn = 0; } if (R.stex) { R.stex.destroy(); R.sms.destroy(); R.stex = null; } if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
-  return { create: create, ready: ready, resize: resize, draw: draw, shade: shade, SHADE: SHADE, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, crane: crane, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
+  function facts(R) { // build 232: what one picture holds, for the options' Graphics tab (proc/perf.js)
+    const T = R.terr; let v = R.valley ? R.gp + R.wn - R.gn : R.wn; if (R.valley && T && T.ready) for (let i = 0; i < T.slots; i++) if (T.key[i] !== null) v += T.vt;
+    return { sticks: R.E.nS, squares: R.paper ? R.nq : 0, tris: v / 3, depth: '24-bit depth', samples: 1, shade: R.stex || R.base ? SHADE.size : 0, shadeSamples: 4 };
+  }
+  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, shade: shade, SHADE: SHADE, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, crane: crane, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();

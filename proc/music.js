@@ -33,6 +33,6 @@ FBF.music = (function () {
     if (/^https?:$/.test(location.protocol)) M.from = [beside, SITE]; for (const n of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, { passive: true }); document.addEventListener('visibilitychange', function () { if (document.hidden) hush(); }); }
   function birds(on) { M.attack = !!on; }
   const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-  function line() { const t = M.attack ? M.battle : M.general, a = t.at < 0 ? null : t.a[t.at]; return 'music ' + (M.why ? M.why : !t.run || !a ? (M.awake ? 'off' : 'waits for a touch') : a.ended ? 'silent, ' + clock(Math.max(0, t.gap - t.wait)) + ' left' : t.name + ' ' + clock(a.currentTime) + (a.duration > 0 ? ' of ' + clock(a.duration) : '')); } // for the metrics' panel (proc/perf.js)
+  function line() { const t = M.attack ? M.battle : M.general, a = t.at < 0 ? null : t.a[t.at]; return 'music ' + (M.why ? M.why : !t.run || !a ? (M.awake ? 'off' : 'waits for a touch') : a.ended ? 'silent, ' + clock(Math.max(0, t.gap - t.wait)) + ' left' : t.name + ' ' + clock(a.currentTime) + (a.duration > 0 ? ' of ' + clock(a.duration) : '')); } // for the options' Sound tab (proc/perf.js)
   return { M: M, tick: tick, hush: hush, wake: wake, attach: attach, birds: birds, line: line };
 })();

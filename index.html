@@ -8,10 +8,6 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: #f2e6d6; }
 #cv { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #f2eee4; }
-#perf { position: absolute; left: 6px; top: calc(168px + env(safe-area-inset-top, 0px)); background: rgba(20, 22, 30, 0.72); border-radius: 6px; padding: 6px; max-width: calc(100vw - 12px); box-sizing: border-box; }
-@media (max-height: 560px) { #perf { left: 200px; top: calc(4px + env(safe-area-inset-top, 0px)); max-width: calc(100vw - 374px); } } /* build 215: on a phone held sideways the metrics stand left of the small viewport */
-#perf canvas { display: block; width: 300px; height: 70px; max-width: 100%; }
-#perf pre { margin: 4px 0 0; white-space: pre-wrap; font: inherit; }
 #top { position: absolute; right: 0; top: env(safe-area-inset-top, 0px); display: flex; flex-direction: row-reverse; gap: 3px; align-items: flex-start; } /* build 214 (Tony, 2026-12-23, 21:34: "put the super build and super wind power buttons left of the small viewport, and make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."). Builds 215 to 223 had the buttons in a row under it (22:46: "They're obscuring forward."). Build 224 (2026-12-24, 17:12: "Move options and the powers around the corner again but make them and the bands part a little transparent."): left of it again, a little transparent, as the bands and the parts are */
 #tbs { display: flex; flex-direction: column; gap: 3px; padding-top: 3px; }
 #tbs button { height: 37px; min-height: 0; min-width: 52px; padding: 0 4px; gap: 2px; font-size: 13px; justify-content: center; pointer-events: auto; background: rgba(247, 244, 236, 0.5); border-color: rgba(31, 45, 39, 0.28); }
@@ -109,8 +105,11 @@ button:disabled { opacity: 0.55; }
 .num small { display: block; font: 600 11px/13px Georgia, 'Times New Roman', serif; }
 .num .weak { color: #b5321c; }
 #opts { position: absolute; z-index: 10; right: 6px; top: calc(130px + env(safe-area-inset-top, 0px)); width: min(320px, calc(100vw - 12px)); box-sizing: border-box; pointer-events: auto; background: rgba(247, 244, 236, 0.96); color: #1f2d27; border-radius: 9px; padding: 10px 12px; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); max-height: calc(100vh - 138px); display: flex; flex-direction: column; }
-#optTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid rgba(29, 27, 24, 0.18); flex: none; } /* build 229 (Tony, 2026-12-24, 22:20: "sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc"): a tab for each section of the panel. The tabs and Done stay in place while a tab's settings scroll */
-#optTabs button { flex: 1 1 auto; padding: 6px 8px; min-height: 36px; font-size: 13px; }
+#optTop { display: flex; gap: 4px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid rgba(29, 27, 24, 0.18); flex: none; } /* build 232 (Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."): Full screen, and then the tabs */
+#optTop #full { flex: none; width: 36px; min-height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
+#full svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#optTabs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; } /* build 229 (Tony, 2026-12-24, 22:20: "sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc"): a tab for each section of the panel. The tabs and Done stay in place while a tab's settings scroll */
+#optTabs button { flex: 1 1 auto; padding: 6px 5px; min-height: 36px; font-size: 13px; }
 #optTabs button[aria-selected=true] { background: #1f2d27; color: #f7f4ec; }
 #optBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #opts[hidden] { display: none; }
@@ -132,6 +131,18 @@ button:disabled { opacity: 0.55; }
 #opts details { border-top: 1px solid rgba(29, 27, 24, 0.14); padding: 6px 0; }
 #opts summary { font-weight: 600; padding: 4px 0; cursor: pointer; }
 #opts #optSound { margin-bottom: 10px; }
+#opts .rate { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: #6b6a63; margin: 0 0 4px; } /* build 232: the monitor (proc/perf.js): the frame rate, the graph and its legend in the Game tab, and the list in the Graphics tab */
+#perfFps { font: 700 20px/1.2 system-ui, sans-serif; color: #1f2d27; }
+#perfGraph { display: block; width: 100%; height: 72px; background: #1f2d27; border-radius: 6px; }
+#perfKey { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 12px; margin: 6px 0 12px; }
+#perfKey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+#perfKey i.line { height: 2px; vertical-align: 4px; outline: 4px solid #1f2d27; margin: 0 10px 0 4px; width: 8px; }
+#perfList h3 { margin: 10px 0 4px; }
+#perfList div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; line-height: 1.6; }
+#perfList span { flex: none; color: #55544d; }
+#perfList b, #perfKey b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#perfList b { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+#perfSound { font-size: 12px; white-space: pre-line; color: #55544d; margin: 0 0 10px; }
 #opts .end { display: flex; justify-content: flex-end; padding-top: 8px; flex: none; }
 #report { pointer-events: auto; background: #fff; color: #1f2d27; max-height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 8px; border-radius: 6px; margin: 6px 0 0; }
 </style>
@@ -143,10 +154,13 @@ button:disabled { opacity: 0.55; }
   <div id="spi" hidden></div>
   <div id="top"><div id="pip" hidden role="button" aria-label="The small viewport. A tap takes a pickup, a long press changes its zoom, and a double tap looks at the characters."><i id="pipSpi" hidden></i><span id="pipSay"></span></div><div id="tbs"><button id="optBtn">Options</button><button id="super" hidden disabled aria-label="Super build"><svg class="gear" viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true"><path d="M-1.95 -7.03 L-1.65 -9.86 L1.65 -9.86 L1.95 -7.03 L3.59 -6.35 L5.81 -8.14 L8.14 -5.81 L6.35 -3.59 L7.03 -1.95 L9.86 -1.65 L9.86 1.65 L7.03 1.95 L6.35 3.59 L8.14 5.81 L5.81 8.14 L3.59 6.35 L1.95 7.03 L1.65 9.86 L-1.65 9.86 L-1.95 7.03 L-3.59 6.35 L-5.81 8.14 L-8.14 5.81 L-6.35 3.59 L-7.03 1.95 L-9.86 1.65 L-9.86 -1.65 L-7.03 -1.95 L-6.35 -3.59 L-8.14 -5.81 L-5.81 -8.14 L-3.59 -6.35 Z"/><circle r="3.1"/></svg><span id="superPc"></span></button><button id="wind" hidden disabled aria-label="Super wind"><svg class="coil" viewBox="-12 -12 24 24" width="28" height="28" aria-hidden="true"><path d="M1.40 0.00 L1.44 0.09 L1.47 0.19 L1.49 0.30 L1.51 0.41 L1.52 0.52 L1.52 0.63 L1.51 0.75 L1.49 0.87 L1.47 0.99 L1.43 1.11 L1.38 1.23 L1.33 1.35 L1.26 1.46 L1.19 1.57 L1.11 1.68 L1.01 1.79 L0.91 1.89 L0.80 1.98 L0.68 2.07 L0.55 2.15 L0.42 2.22 L0.27 2.28 L0.12 2.34 L-0.03 2.38 L-0.19 2.42 L-0.35 2.44 L-0.52 2.45 L-0.69 2.45 L-0.87 2.44 L-1.04 2.41 L-1.22 2.37 L-1.39 2.32 L-1.57 2.26 L-1.74 2.18 L-1.91 2.09 L-2.07 1.99 L-2.23 1.88 L-2.38 1.75 L-2.52 1.61 L-2.66 1.46 L-2.79 1.30 L-2.91 1.13 L-3.01 0.95 L-3.11 0.76 L-3.19 0.56 L-3.26 0.35 L-3.32 0.14 L-3.36 -0.08 L-3.39 -0.31 L-3.40 -0.54 L-3.40 -0.77 L-3.38 -1.01 L-3.35 -1.24 L-3.29 -1.47 L-3.23 -1.71 L-3.14 -1.94 L-3.04 -2.16 L-2.92 -2.39 L-2.79 -2.60 L-2.64 -2.81 L-2.47 -3.01 L-2.29 -3.20 L-2.10 -3.38 L-1.89 -3.54 L-1.67 -3.70 L-1.44 -3.84 L-1.19 -3.97 L-0.94 -4.07 L-0.67 -4.17 L-0.40 -4.24 L-0.12 -4.30 L0.16 -4.34 L0.45 -4.36 L0.75 -4.36 L1.04 -4.34 L1.34 -4.31 L1.63 -4.25 L1.93 -4.17 L2.22 -4.07 L2.50 -3.94 L2.78 -3.80 L3.05 -3.64 L3.32 -3.46 L3.57 -3.27 L3.81 -3.05 L4.03 -2.82 L4.24 -2.56 L4.44 -2.30 L4.62 -2.02 L4.78 -1.72 L4.92 -1.41 L5.05 -1.09 L5.15 -0.77 L5.23 -0.43 L5.29 -0.08 L5.32 0.27 L5.33 0.62 L5.32 0.98 L5.28 1.34 L5.22 1.70 L5.14 2.05 L5.03 2.40 L4.89 2.75 L4.74 3.09 L4.55 3.42 L4.35 3.74 L4.12 4.05 L3.87 4.34 L3.61 4.62 L3.32 4.88 L3.01 5.12 L2.68 5.35 L2.34 5.55 L1.98 5.73 L1.61 5.89 L1.23 6.02 L0.83 6.13 L0.43 6.21 L0.02 6.27 L-0.40 6.30 L-0.82 6.30 L-1.24 6.27 L-1.66 6.21 L-2.08 6.13 L-2.49 6.02 L-2.90 5.88 L-3.30 5.71 L-3.70 5.51 L-4.08 5.29 L-4.44 5.04 L-4.79 4.76 L-5.13 4.46 L-5.44 4.14 L-5.74 3.80 L-6.01 3.43 L-6.26 3.04 L-6.49 2.64 L-6.69 2.22 L-6.86 1.78 L-7.00 1.34 L-7.11 0.88 L-7.20 0.41 L-7.25 -0.07 L-7.27 -0.55 L-7.26 -1.03 L-7.21 -1.52 L-7.14 -2.00 L-7.03 -2.48 L-6.89 -2.95 L-6.71 -3.42 L-6.51 -3.88 L-6.27 -4.32 L-6.01 -4.75 L-5.71 -5.16 L-5.39 -5.56 L-5.03 -5.93 L-4.66 -6.28 L-4.25 -6.61 L-3.83 -6.91 L-3.38 -7.19 L-2.92 -7.43 L-2.43 -7.65 L-1.93 -7.83 L-1.42 -7.98 L-0.89 -8.10 L-0.36 -8.18 L0.18 -8.23 L0.73 -8.24 L1.27 -8.21 L1.82 -8.15 L2.37 -8.05 L2.91 -7.92 L3.44 -7.75 L3.96 -7.54 L4.47 -7.30 L4.97 -7.02 L5.44 -6.71 L5.90 -6.37 L6.34 -5.99 L6.75 -5.59 L7.14 -5.15 L7.50 -4.69 L7.83 -4.21 L8.12 -3.70 L8.39 -3.17 L8.62 -2.62 L8.81 -2.06 L8.97 -1.48 L9.09 -0.89 L9.17 -0.29 L9.21 0.32 L9.21 0.93 L9.17 1.54 L9.08 2.15 L8.96 2.76 L8.80 3.36 L8.60 3.95 L8.35 4.52 L8.07 5.09 L7.75 5.63"/></svg><span id="windPc"></span></button></div></div>
   <div id="opts" hidden role="dialog" aria-label="Options">
-    <div id="optTabs" role="tablist"></div>
+    <div id="optTop"><button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15"/></svg></button><div id="optTabs" role="tablist"></div></div>
     <div id="optBody">
       <section data-tab="Game" hidden>
-        <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide panels</button><button id="accept">Accept test</button></div>
+        <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide status</button><button id="accept">Accept test</button></div>
+        <div class="rate"><b id="perfFps"></b><span id="perfBuild"></span></div>
+        <canvas id="perfGraph" width="720" height="144" role="img" aria-label="The time of each of the last 240 frames"></canvas>
+        <div id="perfKey"></div>
         <h3>Game speed</h3>
         <div class="nums"><span>Slowest <b id="optLoTxt"></b></span><span>Normal <b id="optHiTxt"></b></span></div>
         <div class="pips"><div class="track"><div id="optFill" class="fill"></div></div><input id="optLo" type="range" min="0" max="1000" step="1" aria-label="Slowest slow motion"><input id="optHi" type="range" min="0" max="1000" step="1" aria-label="Normal speed"></div>
@@ -158,16 +172,18 @@ button:disabled { opacity: 0.55; }
       </section>
       <section data-tab="Sound" hidden>
         <div class="seg"><button id="optSndOn" aria-pressed="true">On</button><button id="optSndOff" aria-pressed="false">Off</button></div>
+        <div id="perfSound"></div>
         <div id="optSound"></div>
         <div class="seg"><button id="optSndCopy">Copy numbers</button><button id="optSndReset">Reset sound</button></div>
       </section>
       <section data-tab="Graphics" hidden>
-        <div class="seg"><button id="skel">Skeleton</button><button id="full">Full screen</button></div>
+        <div class="seg"><button id="skel">Skeleton</button></div>
         <h3>Frame rate</h3>
         <div class="seg"><button id="optAuto" aria-pressed="true">Auto</button><button id="opt30" aria-pressed="false">30 fps</button><button id="opt60" aria-pressed="false">60 fps</button></div>
         <h3>Camera in and out</h3>
         <div class="nums"><span>Nearest <b id="optCamLoTxt"></b></span><span>Farthest <b id="optCamHiTxt"></b></span></div>
         <div class="pips"><div class="track"><div id="optCamFill" class="fill"></div></div><input id="optCamLo" type="range" min="0" max="1000" step="1" aria-label="The camera's nearest"><input id="optCamHi" type="range" min="0" max="1000" step="1" aria-label="The camera's farthest"></div>
+        <div id="perfList"></div>
       </section>
       <section data-tab="Terrain" hidden>
         <h3>World scale</h3>
@@ -189,7 +205,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b231', title: 'The spider webs a chunk', date: '2026-12-25' };
+FBF.BUILD = { id: 'b232', title: 'The monitor in the options', date: '2026-12-25' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -3103,7 +3119,11 @@ FBF.render = (function () {
     R.dev.queue.writeBuffer(R.vis, 0, R.zero, 0, 2 * R.nq); R.dev.queue.writeBuffer(R.visj, 0, R.zero, 0, Math.ceil(R.E.n / 4) * 4);
   }
   function destroy(R) { if (R.whbuf) { R.whbuf.destroy(); R.whbuf = null; R.whn = 0; } if (R.stex) { R.stex.destroy(); R.sms.destroy(); R.stex = null; } if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
-  return { create: create, ready: ready, resize: resize, draw: draw, shade: shade, SHADE: SHADE, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, crane: crane, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
+  function facts(R) { // build 232: what one picture holds, for the options' Graphics tab (proc/perf.js)
+    const T = R.terr; let v = R.valley ? R.gp + R.wn - R.gn : R.wn; if (R.valley && T && T.ready) for (let i = 0; i < T.slots; i++) if (T.key[i] !== null) v += T.vt;
+    return { sticks: R.E.nS, squares: R.paper ? R.nq : 0, tris: v / 3, depth: '24-bit depth', samples: 1, shade: R.stex || R.base ? SHADE.size : 0, shadeSamples: 4 };
+  }
+  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, shade: shade, SHADE: SHADE, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, crane: crane, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();
 
 </script>
@@ -3371,6 +3391,8 @@ FBF.slowmo = (function () {
 // - Build 229 (Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."): the panel has tabs. A tab is a
 //   section with a data-tab in shell.html, and nothing here knows their names, so a new tab is a new section there. The tab that he left open opens again. The Sound tab holds everything of the sound,
 //   with the volumes of the music and of the effects first.
+// - Build 232 (Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."): Full screen stands left of the Game tab, in the panel's top bar. The monitor lies in
+//   the tabs too (proc/perf.js): the frame rate, the graph and its legend in Game, the picture's details and the other numbers in Graphics, and the sound's lines in Sound.
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
@@ -5975,13 +5997,16 @@ FBF.pacer = (function () {
 </script>
 <script>
 // ---- file: proc/perf.js
-// The perf overlay and the bench record (the perf spec's P0): the frame-time graph, the CPU and GPU times, the GPU's answer delay,
+// The monitor and the bench record (the perf spec's P0): the frame-time graph, the CPU and GPU times, the GPU's answer delay,
 // the game clock's rate and the pools in use. The text updates four times a second; the frame loop only writes numbers into rings.
+// Build 232 (Tony, 2026-12-25, 07:33 and 07:34: "Graphics settings should also show the rendering details, resolution, and most of the perf monitor stuff. Game shows the graph and frame rate.",
+// "No game options gets the perf visual and a legend."): the monitor lies in the options and no longer on the game. The Game tab has the frame rate, the graph and its legend, the Graphics tab the
+// picture's details and the rest of the numbers, and the Sound tab the lines of the sound and of the music. Only the open tab's part is worked out, and nothing while the options are shut.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.perf = (function () {
   'use strict';
   const N = 240, FN = FBF.FN;
-  function make() { return { iv: new Float32Array(N), cpu: new Float32Array(N), steps: new Uint8Array(N), late: new Uint8Array(N), i: 0, filled: 0, gpu: new Float32Array(N), gi: 0, gn: 0, gs: new Float32Array(N), si: 0, sn: 0, dr: new Float32Array(N), di: 0, dn: 0, vs: new Float32Array(N), vi: 0, vn: 0, wp: new Float32Array(N), wi: 0, wn: 0, ansF: new Float32Array(N), ansMs: new Float32Array(N), ai: 0, an: 0, sort: new Float32Array(N), mo: new Float64Array(3), last: 0, el: null, cv: null, txt: null, rec: null, ideal0: 0, target0: 0, rate: 1 }; }
+  function make() { return { iv: new Float32Array(N), cpu: new Float32Array(N), steps: new Uint8Array(N), late: new Uint8Array(N), i: 0, filled: 0, gpu: new Float32Array(N), gi: 0, gn: 0, gs: new Float32Array(N), si: 0, sn: 0, dr: new Float32Array(N), di: 0, dn: 0, vs: new Float32Array(N), vi: 0, vn: 0, wp: new Float32Array(N), wi: 0, wn: 0, ansF: new Float32Array(N), ansMs: new Float32Array(N), ai: 0, an: 0, sort: new Float32Array(N), mo: new Float64Array(3), last: 0, box: null, cv: null, fps: null, key: null, list: null, snd: null, rows: null, rec: null, ideal0: 0, target0: 0, rate: 1 }; }
   function frame(P, fn, steps, late) { // the frame's interval and CPU time (ms) at fn[FN.iv] and fn[FN.cpu]
     const ivMs = fn[FN.iv], cpuMs = fn[FN.cpu], i = P.i; P.iv[i] = ivMs; P.cpu[i] = cpuMs; P.steps[i] = steps; P.late[i] = late; P.i = (i + 1) % N; if (P.filled < N) P.filled++;
     if (P.rec && P.rec.k < P.rec.cap) { const r = P.rec, o = r.k * 8; r.rows[o] = performance.now() - r.t0; r.rows[o + 1] = ivMs; r.rows[o + 2] = cpuMs; r.rows[o + 3] = steps; r.rows[o + 4] = late; r.k++; }
@@ -5990,30 +6015,45 @@ FBF.perf = (function () {
   function stat(P, a, n, q) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } return n ? s[Math.min(n - 1, Math.floor(q * (n - 1)))] : 0; } // a quantile, with no allocation
   function mid(P, a, n, out, o) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } out[o] = n ? s[n >> 1] : 0; } // the median into out[o], with no allocation: the usual value, which a burst of heavy frames does not move
   function mean(a, n, out, o) { let s = 0; for (let i = 0; i < n; i++) s += a[i]; out[o] = n ? s / n : 0; } // into out[o]: a return would box the number
-  function attach(P, parent) {
-    const el = document.createElement('div'); el.id = 'perf';
-    const cv = document.createElement('canvas'); cv.width = 300; cv.height = 70;
-    const txt = document.createElement('pre');
-    el.appendChild(cv); el.appendChild(txt); parent.appendChild(el);
-    P.el = el; P.cv = cv; P.txt = txt;
+  const TOP = 35, COL = { frame: '#00a888', late: '#e76624', cpu: '#338ced', line: '#f7f4ec' }; // the graph's height in ms and its colors, which a color-blind eye tells apart too (build 232)
+  const KEYS = [['frame', 'Frame time'], ['cpu', 'CPU time'], ['late', 'Late frame'], ['line', 'Aim']]; // the legend, each with its number
+  function attach(P, $) { // the monitor's places in the options (shell.html)
+    P.box = $('opts'); P.cv = $('perfGraph'); P.fps = $('perfFps'); P.list = $('perfList'); P.snd = $('perfSound'); const k = $('perfKey'); if (!P.box || !P.cv || !P.fps || !P.list || !P.snd || !k) { P.box = null; return; }
+    P.key = {}; for (const [n, t] of KEYS) { const e = document.createElement('div'), i = document.createElement('i'), b = document.createElement('b'); i.className = n; i.style.background = COL[n]; e.appendChild(i); e.appendChild(document.createTextNode(t + ' ')); e.appendChild(b); k.appendChild(e); P.key[n] = b; }
+    $('perfBuild').textContent = 'Build ' + FBF.BUILD.id;
   }
-  function show(P, G, fn) { // four times a second (the frame's time at fn[FN.now])
+  const open = (el) => !el.closest('section').hidden, put = (el, t) => { if (el.textContent !== t) el.textContent = t; }, whole = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
+  function graph(P, per) { // the last frames, a bar each: its time from the frame before, and its CPU time in front of it
+    const x = P.cv.getContext('2d'), W = P.cv.width, H = P.cv.height, u = H / TOP, w = W / N, y = H - per * u; x.clearRect(0, 0, W, H);
+    for (let j = 0; j < P.filled; j++) { const k = (P.i - P.filled + j + N) % N, f = Math.min(H, P.iv[k] * u), c = Math.min(H, P.cpu[k] * u), bx = j * w; x.fillStyle = P.late[k] ? COL.late : COL.frame; x.fillRect(bx, H - f, w + 0.5, f); x.fillStyle = COL.cpu; x.fillRect(bx, H - c, w + 0.5, c); }
+    x.strokeStyle = COL.line; x.lineWidth = 2; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke();
+  }
+  function lines(P, G, now, t) { // the Graphics tab: a word is a heading, a pair is a name and its value. t: the frame's means (show)
+    const C = G.C, Q = G.Q, E = G.E, R = G.R, d = R ? FBF.render.facts(R) : null, dpr = window.devicePixelRatio || 1, rc = G.pipRect, ago = (at) => ((now - at) / 1000).toFixed(0) + ' s ago', n = P.filled;
+    return ['Picture', ['Resolution', G.canvas.width + ' x ' + G.canvas.height + ' px'], ['Pixel scale', Math.min(dpr, 3).toFixed(2) + 'x' + (dpr > 3 ? ' (the screen has ' + dpr.toFixed(2) + 'x)' : '')], ['Small viewport', rc.w > 1 ? rc.w + ' x ' + rc.h + ' px' : 'off'],
+      ['Screen', Math.round(1000 / Q.period) + ' Hz, ' + (Q.N > 1 ? 'a picture every ' + Q.N + ' refreshes' : 'a picture every refresh')], ['GPU', G.gpu ? G.gpu.name : 'no WebGPU here'], ['Colors and depth', G.gpu ? G.gpu.fmt + ', ' + (d ? d.depth : '') : ''],
+      ['Samples a pixel', d ? d.samples + ', the shadow ' + d.shadeSamples : ''], ['Shadow', d && d.shade ? d.shade + ' x ' + d.shade + ' px' : 'off'], ['Plane', d ? whole(d.sticks) + ' sticks, ' + whole(d.squares) + ' paper squares' : ''], ['World', d ? whole(d.tris) + ' triangles' : ''],
+      'Time', ['Frame', t.iv.toFixed(1) + ' ms'], ['Late frames', t.late + ' of ' + n], ['CPU', t.cpu.toFixed(2) + ' ms a frame'], ['CPU, 95% under', stat(P, P.cpu, n, 0.95).toFixed(2) + ' ms'], ['GPU', P.gn ? t.gpu.toFixed(2) + ' ms a frame' : 'gives no times'],
+      ['GPU, the picture', P.dn ? t.draw.toFixed(2) + ' ms' : 'gives no times'], ['GPU, small viewport', P.wn ? t.win.toFixed(2) + ' ms' : 'gives no times'], ['Waits for the GPU', String(Q.skipped)],
+      ['GPU answer', stat(P, P.ansF, P.an, 0.5) + ' frames, ' + stat(P, P.ansMs, P.an, 0.5).toFixed(1) + ' ms'], ['Slowest answer', stat(P, P.ansF, P.an, 1) + ' frames'], ['Answers on the way', String(G.inFlight)],
+      'Simulation', ['Game time', Math.round(P.rate * 100) + '%' + (C.paused ? ', paused' : '')], ['Steps a frame', n ? (t.steps / n).toFixed(2) : '0'], ['Step', whole(C.k)], ['Joints', E ? whole(E.n) : ''], ['GPU jobs a step', E ? whole(E.everyStep) : ''],
+      ['Snapshot', G.snapTime ? ago(G.snapTime) : 'none'], ['Saved', G.saveTime ? ago(G.saveTime) : FBF.store.ready() ? 'not yet' : 'no storage'], ['GPU resets', String(G.lostCount || 0)]];
+  }
+  function write(P, L) { // the rows are made one time. After that only a value that changed is written
+    if (!P.rows) P.rows = L.map((r) => { if (typeof r === 'string') { const h = document.createElement('h3'); h.textContent = r; P.list.appendChild(h); return null; } const e = document.createElement('div'), s = document.createElement('span'), b = document.createElement('b'); s.textContent = r[0]; e.appendChild(s); e.appendChild(b); P.list.appendChild(e); return b; });
+    for (let i = 0; i < L.length; i++) if (P.rows[i]) put(P.rows[i], L[i][1]);
+  }
+  function show(P, G, fn) { // four times a second while the options are open (the frame's time at fn[FN.now])
     const now = fn[FN.now];
-    if (!P.el || P.el.hidden || now - P.last < 250) return; // (build 167: a hidden panel draws nothing)
-    P.last = now;
-    const x = P.cv.getContext('2d'), W = P.cv.width, H = P.cv.height, per = G.Q.period * G.Q.N;
-    x.clearRect(0, 0, W, H);
-    x.strokeStyle = 'rgba(255,255,255,0.35)'; x.beginPath(); x.moveTo(0, H - per * 2); x.lineTo(W, H - per * 2); x.stroke();
-    for (let j = 0; j < P.filled; j++) { const k = (P.i - P.filled + j + N) % N, f = P.iv[k], c = P.cpu[k], bx = j * W / N; x.fillStyle = P.late[k] ? '#e05a4a' : '#6cc27a'; x.fillRect(bx, H - Math.min(H, f * 2), W / N + 0.5, Math.min(H, f * 2)); x.fillStyle = '#5aa0e0'; x.fillRect(bx, H - Math.min(H, c * 2), W / N + 0.5, Math.min(H, c * 2)); }
-    const n = P.filled, mo = P.mo; mean(P.wp, P.wn, mo, 0); const wpm = mo[0]; mean(P.dr, P.dn, mo, 0); const drw = mo[0]; mean(P.iv, n, mo, 0); mean(P.cpu, n, mo, 1); mean(P.gpu, P.gn, mo, 2); const iv = mo[0], cpu = mo[1], cpu95 = stat(P, P.cpu, n, 0.95), gpu = mo[2], ans = stat(P, P.ansF, P.an, 0.5), ansMax = stat(P, P.ansF, P.an, 1), ansMs = stat(P, P.ansMs, P.an, 0.5); // wpm (build 198): the bird camera's window's pass
-    let late = 0, steps = 0; for (let j = 0; j < n; j++) { late += P.late[j]; steps += P.steps[j]; }
-    const C = G.C, di = C.ideal - P.ideal0, dt = C.target - P.target0; if (di > 0.05) { P.rate = dt / di; P.ideal0 = C.ideal; P.target0 = C.target; }
-    P.txt.textContent =
-      'FBF ' + FBF.BUILD.id + ' · M1 frame · ' + (G.E ? G.E.n + ' joints, ' + G.E.nS + ' sticks, ' + G.E.everyStep + ' dispatches a step' : '') + '\n' +
-      (iv > 0 ? Math.round(1000 / iv) : 0) + ' fps (' + Math.round(1000 / G.Q.period) + ' Hz, N ' + G.Q.N + ') · frame ' + iv.toFixed(1) + ' ms · late ' + late + ' of ' + n + (G.Q.skipped ? ' · GPU waits ' + G.Q.skipped : '') + '\n' +
-      'CPU ' + cpu.toFixed(2) + ' ms a frame (p95 ' + cpu95.toFixed(2) + ') · GPU ' + (P.gn ? gpu.toFixed(2) + ' ms (draw ' + drw.toFixed(2) + (P.wn ? ', window ' + wpm.toFixed(2) : '') + ')' : 'no timestamps') + ' · ' + (n ? (steps / n).toFixed(2) : 0) + ' steps a frame\n' +
-      'answer ' + ans + ' frames, max ' + ansMax + ' (' + ansMs.toFixed(1) + ' ms) · in flight ' + G.inFlight + ' · game time ' + Math.round(P.rate * 100) + '% · step ' + C.k + (C.paused ? ' · paused' : '') + '\n' +
-      'snapshot ' + (G.snapTime ? ((now - G.snapTime) / 1000).toFixed(0) + ' s ago' : 'none') + ' · saved ' + (G.saveTime ? ((now - G.saveTime) / 1000).toFixed(0) + ' s ago' : (FBF.store.ready() ? 'not yet' : 'no storage')) + (G.lostCount ? ' · GPU resets ' + G.lostCount : '') + '\n' + FBF.hear.line() + '\n' + FBF.music.line(); // build 226: what the sound costs. Build 228: where the music stands
+    if (!P.box || P.box.hidden || now - P.last < 250) return;
+    const C = G.C; if (now - P.last > 1000) { P.ideal0 = C.ideal; P.target0 = C.target; } // the options were shut: the game time's rate counts from now
+    P.last = now; const di = C.ideal - P.ideal0; if (di > 0.05) { P.rate = (C.target - P.target0) / di; P.ideal0 = C.ideal; P.target0 = C.target; }
+    if (open(P.snd)) { put(P.snd, FBF.hear.line() + '\n' + FBF.music.line()); return; } // build 226: what the sound costs. Build 228: where the music stands
+    const game = open(P.cv), list = open(P.list); if (!game && !list) return;
+    const n = P.filled, m = P.mo, t = { iv: 0, cpu: 0, gpu: 0, draw: 0, win: 0, late: 0, steps: 0 }; mean(P.iv, n, m, 0); t.iv = m[0]; mean(P.cpu, n, m, 0); t.cpu = m[0]; for (let j = 0; j < n; j++) { t.late += P.late[j]; t.steps += P.steps[j]; }
+    if (game) { const per = G.Q.period * G.Q.N; graph(P, per); put(P.fps, (t.iv > 0 ? Math.round(1000 / t.iv) : 0) + ' fps'); put(P.key.frame, t.iv.toFixed(1) + ' ms'); put(P.key.cpu, t.cpu.toFixed(2) + ' ms'); put(P.key.late, t.late + ' of ' + n); put(P.key.line, per.toFixed(1) + ' ms'); return; }
+    mean(P.gpu, P.gn, m, 0); t.gpu = m[0]; mean(P.dr, P.dn, m, 0); t.draw = m[0]; mean(P.wp, P.wn, m, 0); t.win = m[0]; // win (build 198): the bird camera's window's pass
+    write(P, lines(P, G, now, t));
   }
   function record(P, cap) { P.rec = { rows: new Float32Array(cap * 8), cap: cap, k: 0, t0: performance.now() }; } // the bench's per-frame rows: time, interval, CPU, steps, late
   return { make: make, frame: frame, answer: answer, attach: attach, show: show, record: record, stat: stat, mean: mean, mid: mid };
@@ -6362,7 +6402,7 @@ FBF.hear = (function () {
   function wake() { if (!H.on || H.A.ctx) return; SP.open(H.A, { warm: Float64Array.from(trial(1)), P: H.P, a: SD.pack(new Float64Array(SD.WORDS), 0, 1, false, H.q) }); } // the first touch or key: a browser lets a page make sound from then on
   function attach() { for (const n of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, { passive: true }); document.addEventListener('visibilitychange', function () { if (document.hidden) rest(); }); }
   function set(on, P) { H.on = on; if (P) for (const k in H.P) if (Number.isFinite(P[k])) H.P[k] = P[k]; H.dirty = true; } // the options (proc/opts.js)
-  function line() { const A = H.A; return 'sound ' + (!H.on ? 'off' : !A.ctx ? 'waits for a touch' : A.why && !A.how ? A.why : A.ms < 0 ? 'starts' : A.ms.toFixed(2) + ' ms a frame (its line ' + SP.LINE.toFixed(2) + (A.ms > SP.LINE ? ', over' : '') + ') on ' + A.how); } // for the metrics' panel (proc/perf.js)
+  function line() { const A = H.A; return 'sound ' + (!H.on ? 'off' : !A.ctx ? 'waits for a touch' : A.why && !A.how ? A.why : A.ms < 0 ? 'starts' : A.ms.toFixed(2) + ' ms a frame (its line ' + SP.LINE.toFixed(2) + (A.ms > SP.LINE ? ', over' : '') + ') on ' + A.how); } // for the options' Sound tab (proc/perf.js)
 
   // ---- the cost of the heaviest moment, on the page's thread with its fine clock (test/accept.js, test/unit.js): five props, the wind and the water, and the large plane's crash in slow motion
   function trial(size) { const ev = []; let sd = 7; const r = () => { sd = (Math.imul(sd, 1664525) + 1013904223) | 0; return (sd >>> 8) * 5.9604644775390625e-8; }; const put = (n, k, a, T) => { for (let i = 0; i < n * size; i++) ev.push([0.02 + T * r() * r(), k, a * (0.6 + 0.4 * r()), 1.6 * r() - 0.8, r()]); }; put(1575, EV.glue, 0.2, 0.26); put(70, EV.snap, 1, 0.03); put(460, EV.peel, 0.5, 0.5); put(128, EV.tap, 0.6, 0.5); put(458, EV.turn, 0.5, 0.9); put(90, EV.land, 0.5, 1.2); put(3, EV.thump, 1, 0.03); return ev.flat(); } // the counts and the times of the lab's large crash
@@ -6414,7 +6454,7 @@ FBF.music = (function () {
     if (/^https?:$/.test(location.protocol)) M.from = [beside, SITE]; for (const n of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, { passive: true }); document.addEventListener('visibilitychange', function () { if (document.hidden) hush(); }); }
   function birds(on) { M.attack = !!on; }
   const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
-  function line() { const t = M.attack ? M.battle : M.general, a = t.at < 0 ? null : t.a[t.at]; return 'music ' + (M.why ? M.why : !t.run || !a ? (M.awake ? 'off' : 'waits for a touch') : a.ended ? 'silent, ' + clock(Math.max(0, t.gap - t.wait)) + ' left' : t.name + ' ' + clock(a.currentTime) + (a.duration > 0 ? ' of ' + clock(a.duration) : '')); } // for the metrics' panel (proc/perf.js)
+  function line() { const t = M.attack ? M.battle : M.general, a = t.at < 0 ? null : t.a[t.at]; return 'music ' + (M.why ? M.why : !t.run || !a ? (M.awake ? 'off' : 'waits for a touch') : a.ended ? 'silent, ' + clock(Math.max(0, t.gap - t.wait)) + ' left' : t.name + ' ' + clock(a.currentTime) + (a.duration > 0 ? ' of ' + clock(a.duration) : '')); } // for the options' Sound tab (proc/perf.js)
   return { M: M, tick: tick, hush: hush, wake: wake, attach: attach, birds: birds, line: line };
 })();
 
@@ -10869,7 +10909,7 @@ FBF.main = (function () {
     G.canvas = $('cv'); G.el.status = $('status');
     G.el.pip = $('pip'); G.el.pipSpi = $('pipSpi'); G.el.pipSay = $('pipSay'); // build 198: the bird camera's window
     if (G.el.pip) { ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => G.el.pip.addEventListener(n, (e) => pipTouch(e, i))); G.el.pip.addEventListener('contextmenu', (e) => e.preventDefault()); if (window.ResizeObserver) new ResizeObserver(function () { pipPlace(); }).observe($('top')); }
-    F.perf.attach(G.P, $('ui'));
+    F.perf.attach(G.P, $);
     window.addEventListener('resize', resize);
     G.canvas.addEventListener('pointerdown', function (e) { // a touch: it resumes a paused flight; in a glide it takes the flap it lands near (proc/touch.js); or it goes to the logic: a throw, or home.
       if (G.testing) return; // the accept test owns the input while it runs (build 133): a finger on the screen then changed a test's flight
@@ -10892,6 +10932,7 @@ FBF.main = (function () {
       if (document.hidden) { G.hides++; G.hidAt = t; if (G.hidFirst < 0) G.hidFirst = t; G.hidLog.push([t, -1]); if (G.hidLog.length > 64) G.hidLog.shift(); save(t, true); } else if (G.hidAt >= 0) { G.hidMs += t - G.hidAt; G.hidAt = -1; if (G.hidLog.length) G.hidLog[G.hidLog.length - 1][1] = t; } // build 203: and each time hidden, for the accept test's limits (test/accept.js's vis)
     });
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
+    document.addEventListener('fullscreenchange', function () { const on = !!document.fullscreenElement, b = $('full'); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.querySelector('path').setAttribute('d', on ? 'M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20' : 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15'); }); // build 232: a picture on the options' top bar, its corners outward to fill the screen and inward to leave
     $('accept').onclick = function () { F.accept.run({}); };
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
@@ -10903,14 +10944,14 @@ FBF.main = (function () {
     G.spX = 0; G.spY = 0; G.spOn = false; G.supShown = -2; G.windShown = -9; // build 156: the spider's marker, and her Super build (build 157's name). Build 200: the super wind's button
     G.el.sup.onclick = function () { if (!G.testing && !G.C.paused && flying() && G.Sp) F.spider.superBuild(G.Sp, G.C.k); };
     if (G.el.wind) G.el.wind.onclick = function () { if (!G.testing && !G.C.paused && flying()) F.inputs.push(G.I, 12, 0, 0, 0, performance.now()); }; // build 200: a press of the super wind, into the log at the next step to record; the logic takes it while it is ready
-    { const st = $('status'), rep = $('report'), bS = $('hidePanels'), bR = $('hideReport'), mem = (v) => { try { if (v === undefined) return localStorage.getItem('fbf.hidePanels') === '1'; localStorage.setItem('fbf.hidePanels', v ? '1' : '0'); } catch (e) { return false; } return v; }; // build 167: the metrics' panel at the top (proc/perf.js) and the status panel hide and show again, and the accept report on its own (Tony: "two panels of metrics covering my page. Make them hideable"). The panels' choice stays across visits
-      const showS = (off) => { st.hidden = off; if (G.P.el) G.P.el.hidden = off; bS.textContent = off ? 'Show panels' : 'Hide panels'; bS.setAttribute('aria-pressed', off ? 'true' : 'false'); };
+    { const st = $('status'), rep = $('report'), bS = $('hidePanels'), bR = $('hideReport'), mem = (v) => { try { if (v === undefined) return localStorage.getItem('fbf.hidePanels') === '1'; localStorage.setItem('fbf.hidePanels', v ? '1' : '0'); } catch (e) { return false; } return v; }; // build 167: the status panel hides and shows again (build 232: the metrics' panel is in the options now), and the accept report on its own (Tony: "two panels of metrics covering my page. Make them hideable"). The panels' choice stays across visits
+      const showS = (off) => { st.hidden = off; bS.textContent = off ? 'Show status' : 'Hide status'; bS.setAttribute('aria-pressed', off ? 'true' : 'false'); };
       showS(mem() === true); bS.onclick = function () { const off = !st.hidden; showS(off); mem(off); };
       bR.onclick = function () { const off = !rep.hidden; rep.hidden = off; bR.textContent = off ? 'Show report' : 'Hide report'; bR.setAttribute('aria-pressed', off ? 'true' : 'false'); }; } // (the accept test shows its new report and this button: test/accept.js)
     G.el.home = $('home'); G.el.home.onclick = function () { if (!G.testing && !G.C.paused && G.K[0] !== 0) F.inputs.push(G.I, 4, 0, 0, 0, performance.now()); }; // home from any flight (build 135): a cruise has no other end
     await F.store.open();
     status('Opening the GPU...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
-    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); return; }
+    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     await plant(GAME); // build 157: the game's plane
     watchLoss(G.gpu.dev);
     const saved = await F.store.get('flight'), why = saved ? F.snapshot.check(saved, G.E) : 'none';

@@ -20,6 +20,8 @@
 // - Build 229 (Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."): the panel has tabs. A tab is a
 //   section with a data-tab in shell.html, and nothing here knows their names, so a new tab is a new section there. The tab that he left open opens again. The Sound tab holds everything of the sound,
 //   with the volumes of the music and of the effects first.
+// - Build 232 (Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."): Full screen stands left of the Game tab, in the panel's top bar. The monitor lies in
+//   the tabs too (proc/perf.js): the frame rate, the graph and its legend in Game, the picture's details and the other numbers in Graphics, and the sound's lines in Sound.
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
