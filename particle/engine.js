@@ -177,6 +177,7 @@ FBF.engine = (function () {
     }  }
   async function create(gpu, St, W, Air) { // the engine for one frame: buffers, pipelines, bind groups, and the step's dispatches; W: the world's numbers (FBF.world.numbers), or none for the frame alone; Air: the air's tables (FBF.air.make), or none for an engine that never runs the air
     const dev = gpu.dev, U = GPUBufferUsage, n = St.n, nL = St.nL, B = FBF.blocks.of(St), C = B.colors;
+    if (St.nS + St.nQ > 4096) throw new Error('the frame has ' + (St.nS + St.nQ) + ' parts, and the stones of the step (build 245: rkD) hold 4096');
     const E = { dev: dev, n: n, m: St.nS + St.nQ, mrkWords: 2 * (St.nS + St.nQ) + St.nQ, nS: St.nS, // build 192: mrk's words: the marks, each part's count of builds (build 190), each square's paper flag
       buf: {}, p: {}, bg: {}, mirror: new ArrayBuffer(L.slot * L.slots), dyn: new Uint32Array(2), last: null, slotF: [], slotU: [], dispatches: 0, rig: true, list: [], airList: [], St: St, B: B, W: W || null, Air: Air || null, SW: null }; // B: the coarse correction's blocks (proc/blocks.js)
     const mk = (name, size, extra) => { E.buf[name] = dev.createBuffer({ size: Math.max(16, Math.ceil(size / 16) * 16), usage: U.STORAGE | U.COPY_DST | U.COPY_SRC | (extra || 0) }); };

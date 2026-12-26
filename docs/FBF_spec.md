@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 244 against the game
+### 2.1 Build 245 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 244):
+**Built** (the new code, builds 95 to 245):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -87,7 +87,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The ground (9.6): the gear on its springy legs (b212), the float that carries a plane at rest on the ghosts of its missing legs (b213), the spider's crane that winches a plane over which lies on its back or its side (b214), wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and Home.
 - The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. Its picture is Claude's stand-in: tiles colored by kind, and a fog. The sun and the moon cross the sky, and the paper casts the outline of its shadow (b216).
 - The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238), and so does the raven (b243). The other birds' calls wait for those birds, the fire's sound waits for a fire, and the nine guns' sounds (b242) wait for the first gun.
-- The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243).
+- The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243), with levels 1 to 10 (b245).
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
@@ -1260,7 +1260,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 - **The button "Send a bird"** in the options (Tony, 18:29: "Sure send a bird button."): for tests.
 - **Claude's picks that wait for Tony**: the wing's tip first and the tail later, the bird flies off with the part and drops it when it is hit, the crow beside the plane, and birds after a minute at any height.
 
-### 12.10 The raven, as built [b243]
+### 12.10 The raven, as built [b243, its levels b245]
 
 Tony, 2026-12-25, 18:03: "Add the calls and do another bird." Then, on which one (18:04): "Raven, it's a good one cause it has a clear hit mark to tune the looks on that."
 
@@ -1274,8 +1274,17 @@ Tony, 2026-12-25, 18:03: "Add the calls and do another bird." Then, on which one
 - **Its strokes**: 12, in the wings, the tail, the body and the legs, by its own dice as the others (12.9): 19 mixes.
 - **The first contact**: the stone alone touches our drawing, so the stone alone turns into strokes, with a splash of ink and red. The raven stays cut paper until a shot hits it. [Claude's reading of Tony's answer above, told to him]
 - **A shot at it while it aims**: it loses its stones and breaks off that pass.
-- **When**: it is the third in the turn of merlin, crow and raven. The button "Send a bird" brings the raven first, then the merlin, then the crow. A plane at rest gets the crow. [Claude's order]
+- **When**: it is the third in the turn of merlin, crow and raven. The button "Send a bird" brings the ravens first (b245: level 10, then level 1), then the merlin, then the crow. A plane at rest gets the crow. [Claude's order]
 - **Its calls**: the knocking and the croak of b236 (14), as Tony's sound conversation made them.
+- **Its levels** [b245]. Tony, 2026-12-25, 19:49, after a flight with the raven of b243: "That's a lv 1,  that could never kill my lv 1 plane maybe. show me a lv 10." So the raven above is level 1, and a level 10 must be able to kill the start plane. Every number here is Claude's.
+  - **The body**: 15% of level 1's span more with each level, and the weight goes with the cube: 1.8 m and 4 kg at level 1, 4.2 m and 53 kg at level 10. It flies faster by the root of its size and keeps further away by the same factor, so it fits the picture.
+  - **The strokes**: one more with each level, 12 at level 1 and 21 at level 10.
+  - **The rock**: 65% of level 1's radius more with each level. At level 10 it is 26 cm wide and weighs 24 kg (15 to 37 kg by the raven's body strokes). A stone too wide for one foot takes both, so a bird of a high level brings one a pass.
+  - **The aim**: the higher the level, the nearer to the middle of the plane, where the wing sits on the body. It aims only at paper with nothing over it, so the ring never lies hidden under a wing. The ring is as wide as the rock needs.
+  - **The way out is the same**: the same height over the plane (4.5 m), so the same second to turn away.
+  - **The look**: a burnt match in the feathers of its head for each level over the first (what is left of the planes that it broke), ragged feathers, and from level 6 on a scar over the right eye.
+  - **What a hit costs**: on the start plane each of ten hits near the middle broke 100 to 300 glued ends. The plane came down each time that the run went on to the ground, and in most of them its nose broke off. The plane with five engines stayed in one piece under a rock of 15 kg, with 50 to 150 of its 755 squares gone.
+  - **When**: "Send a bird" brings the raven of level 10 first, then the one of level 1, the merlin and the crow. The birds that come by themselves stay at level 1 until Tony says when higher levels come.
 
 ## 13. The crew phase: the hidden twist [new: Tony's calls of 2026-12-02 to 2026-12-25]
 

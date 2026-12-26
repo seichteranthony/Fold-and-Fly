@@ -3041,3 +3041,21 @@ He was right on both, and Claude's hold of build 240 was the main cause. There w
 - **One round against two**: the largest difference over 260 to 1080 steps is 0.1 degree and 0.01 m/s, on the start plane, on five engines in a climbing turn and on the long wing's super build. On a plane whose outer wing hangs on a hinge it is 0.3 degrees. No stick more breaks. The step takes a third less time on the CPU. On his phone Claude expects about 90% of real time. His log will say.
 
 **Checks here**: 297 of 297 unit tests, 450 s, 9 of them new. The software GPU against the CPU: the air's forces within 4.0e-6 of the largest. The page's own loop with a finger on it: the sign's name, its percent and the strips are right on the wing, the tail, a fin, off the plane, and on the way to a strip. The accept test ran on no phone before the push.
+
+### Build 245: a raven of level 10 (2026-12-25)
+
+Tony, 2026-12-25, 19:49, on build 243's raven: "That's a lv 1,  that could never kill my lv 1 plane maybe. show me a lv 10." Claude showed him the bird beside level 1 and a pass from the game in pictures. At 20:42 he said: "Push it live".
+
+**What is new** (spec 12.10): the raven has levels from 1 to 10. A level sets its size, and its weight, its speed, its strokes, its rock and its aim follow from that. Level 1 is build 243's raven. No setting is new: "Send a bird" brings level 10 first.
+
+**The step changed**, because a rock of 26 cm meets far more at once than a stone of 4 cm:
+
+- A stone met 6 parts in a slot at the most. Now it meets up to 96, each part once, and the search stops as soon as nothing more is in the way.
+- A stone met a square of paper only when its middle stood over the square. Now a wide stone also meets the nearest place of the square's rim.
+- What broke off inside the rock stayed behind in the air. Now each loose joint that the rock has inside takes the rock's speed, by its own mass, and the rock loses that much.
+
+**What it took to kill the start plane**: a stone of 5.4 kg (16 cm) made it fall in each of six tries, but five times the plane stayed in one piece. At 15 kg most hits broke the plane in two, but one left the nose on and the plane glided down. So level 10 has 24 kg in the middle case, and it aims near the plane's middle.
+
+**A fault that the pictures showed**: the first aim at the middle took a square of the body under the wing, and the ring lay hidden there. The raven aims only at paper with nothing over it now.
+
+**Checks here**: 298 of 298 unit tests, one of them new, in 106 s as four parts at the same time. The software GPU against the CPU: 60 stones from 50 g to 40 kg on the game's plane, 1082 broken parts, none different, within 1.9 um. The accept test's own checks of the air's step, the peel, the slide, the stick across, the slack sticks, the catch, the camera's aim, the wheels and the growth (near the ground, as at build 243) pass. The raven of level 10 flew its pass in the page's loop, on this build with build 244's controls too: it hit where its ring lay, and the plane came down in pieces. A turn after the ring was red made it miss (flown before the join with build 244). The Accept test ran on no phone before the push.
