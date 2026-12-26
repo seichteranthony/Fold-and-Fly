@@ -31,7 +31,7 @@ Tony's order, 2026-12-25 ("Yes, that order"):
 
 - `ORDER` in `steps.js` is that list. Each step has a price: the ms that it took on Tony's phone. The prices are Claude's reading of his runs.
 - `ready` in `land.js` asks for the steps in that order. `take` gives as many as the time still allows. `some` is for what each picture needs again (lines, trees, leaves): the near ones come first, and their share changes slowly, so nothing flickers.
-- The GPU's own clock says what a picture really took, and that sets what a price is worth on this phone at this moment (`saw`).
+- The GPU's own clock says what a picture really took, and that sets what a price is worth on this phone at this moment (`saw`). A price goes up only while pictures come late, because a phone slows its GPU's clock down when there is little to do.
 - The time for a picture is 5 ms here and 10 ms on the forest page. Both are Claude's numbers until the physics' own share is known.
 - **What stays:** the washes and the sky (next section) and the stipple's points. At a new place nothing is there yet, so the painting starts from white paper: the plane, the lines, the washes from near to far with a wet edge, the stipple, the sky. With 5 ms it is complete after 6 or 7 pictures. That is a tenth of a second, so the lab's Time slider slows the painting of a new place down too: at 5% it takes about 1.5 seconds at 60 pictures a second.
 
