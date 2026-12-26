@@ -112,7 +112,7 @@ FBF.nav = (function () {
         sides(aspect, course, dtReal, st[12] > 0.5 || !fr.on || odd); fr.on = true; for (let c = 0; c < 3; c++) { pv[c] = st[c] + fr.W[c]; fr.piv[c] = pv[c]; fr.mid[c] = st[c] + fr.J[c]; } // build 241
         vv[0] = A[3]; vv[1] = A[4]; vv[2] = A[5];
         const gz = pl.Wn ? FBF.world.heightAt(pl.Wn, pv[0], pv[1]) : pl.ground; // build 199: the ground under the plane (the valley's, or home's flat ground)
-        const R = FBF.rig.frame(e, pv, course, vh, vv, fr.L, ring, pl.I, dtReal, half, st[12] > 0.5, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull], pl.Wn ? hz : null, fr.s, fr.off, fit[6]); // build 182: the crash's count and depth from proc/slowmo.js
+        const R = FBF.rig.frame(e, pv, course, vh, vv, fr.L, ring, pl.I, dtReal, half, st[12] > 0.5, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull], pl.Wn ? hz : null, fr.s, fr.off, fit[6], pl.Wn && pl.Wn.wood ? pl.Wn.wood : null); // build 182: the crash's count and depth from proc/slowmo.js
         const sx = -Math.sin(R.az) * fr.s, sy = Math.cos(R.az) * fr.s; e[0] += sx; e[3] += sx; e[1] += sy; e[4] += sy; // the view's shift to its right that frames the plane between its free sides
       }
     } else { fr.on = false; // M1's world: behind the plane and to its left, looking ahead into the tree's fork, with a gentle sweep that swings 0.45 rad either way

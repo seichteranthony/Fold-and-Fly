@@ -187,17 +187,36 @@ Tony, 2026-12-26: "Pickups next". The rule is spec 5.6's: pickups sit around the
 - The page has none of the game's other parts: no spider, no repairs, no pickups, no birds, no sound. `brushgame/` has them all.
 - The valley's origin moves to the forest's middle by whole meters. Far from the origin the 5-prop plane comes unglued in still air (found 2026-12-26 on build 240's own step: 0 broken ends near the origin, 30 in 2 s at 857 m). That is a fault of the step and not of the forest.
 
+## The view past the trunks
+
+Tony, 2026-12-26: "1. Then 3." (the camera first, then the trees that fall). Before this the view passed through a trunk that stood between the eye and the plane.
+
+- The eye goes round such a trunk, on the side with the shorter way, and comes back once the line is clear. It does not come nearer to the plane, and the steps of the physics do not wait for it. The rule is `aside` in `proc/rig.js`. It asks `woods.trunks` for the trunks near the line, and it looks a quarter of a second ahead.
+- Only the trunks count. The view still passes through branches, crowns and deadfalls.
+- A world with no woods (`Wn.wood` null) has none of this, so the main game's view stays the same.
+- For a page with these woods in it (`brushgame/`): nothing to add. Its next build takes `proc/rig.js`, `proc/nav.js`, `forestlab/woods.js` and `forestlab/limbs.js` as they stand here.
+- What still hides the plane: when the eye must change to the other side, it goes across the trunk once, and quickly.
+- How long a trunk hid the plane, in made-up flights through these woods (`test/unit_cover.js` has the short forms):
+
+| case | before | now |
+|---|---|---|
+| planned ways through the lanes, 168 s | 0% | 0% |
+| the plane lies near trunks | 7.3% | 0% |
+| hard turns, up to 109 degrees a second, 645 s | 5.0%, once for 1.6 s | 2.5%, at most 0.8 s |
+| a crash into a trunk and the 40 s after it | 5.7%, once for 5.5 s | 1.0%, at most 0.5 s |
+
 ## Claude's numbers, not Tony's
 
 The 1.5 s, where the live plane starts, and the weak wood's 1/30.
+
+The view: 0.4 m past a trunk's bark, the quarter of a second ahead, and how fast the eye goes round.
 
 The 0.9 m, the border's 4.5 m, the 10 m to the old trees, how much taller an old tree is, the distances of the passes, 5% and 7%, how much color a crown keeps near the ground (20%, blossom 34%), each kind's habit in `tree.js`, and the heights where the color comes in. Those are the brush lab's 22 m and 92 m times the world's scale, so 11 m and 46 m here.
 
 ## Not in it yet
 
 - Bark panels, and the splat into a crack. Trees that fall.
-- The view passes through a trunk that stands between the eye and the plane.
-- Wind. Seasons that roll by themselves with the flight.
+- Wind.
 - The far trees draw to 420 m. Past that none stand.
 
 ## To make it again
