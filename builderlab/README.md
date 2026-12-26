@@ -20,7 +20,7 @@ The place for the plane builder, where the player sets the layout of the plane a
 Shape A comes from the game's own generator with new numbers, so these commands give its results again:
 
 ```
-A='{"tips":{"bays":5,"rise":15,"sweep":25},"tailArm":5}'
+A='{"tips":{"bays":5,"rise":15,"sweep":25},"tailArm":5,"keelAhead":9,"keel":9,"keelMin":9}'
 node tools/forms_study.js 0,1,2,3,4,5,6,7,8 "$A"
 node tools/dive_out.js 1.67 0 0,1,2,3,4,5,6,7,8 12 "$A"
 ```

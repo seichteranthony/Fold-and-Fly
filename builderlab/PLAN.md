@@ -31,7 +31,7 @@ So the plan has two parts: a better default shape, and then the handles.
    - B: a different list.
    - Claude's pick: A. New controls need Tony's yes.
 
-One more question is open in the channel: who changes the default shape, this channel or the build chat. Step 1 waits for that answer. Steps 2 to 4 do not.
+Who changes the shape is clear. Tony, 2026-12-25, in the build chat: "Ill have a different tobot redesign the plane." Claude's reading: this channel does it.
 
 ## The shape
 
@@ -44,15 +44,18 @@ A bay is one matchstick, 48 mm. The table shows the plane with 5 engines.
 | Sweep | 3 bays, 20° | 5 bays, 25° | all, 20° |
 | Lean of the wing ends | 15° | 15° | 20° |
 | Tail behind the wing | 3 bays | 5 bays | 5 bays |
-| Length | 0.84 m | 0.94 m | 1.17 m |
+| Nose ahead of the wing | 8 bays | 9 bays | 8 bays |
+| Length | 0.84 m | 0.98 m | 1.17 m |
 | Span | 1.70 m | 1.71 m | 1.60 m |
-| Weight | 227 g | 234 g | 234 g |
-| Balance margin | 0.07 | 0.06 | 0.15 |
+| Weight | 227 g | 236 g | 234 g |
+| Balance margin | 0.07 | 0.10 | 0.15 |
 
-- **Balance:** both shapes fly level at every size, and both come out of a dive at 1.67 times their speed. The margin stays over the spec's 0.05.
+- **Balance:** both shapes fly level with 1 to 5 engines, and both come out of a dive at 1.67 times their speed. Each keeps a margin over 0.06, the limit in the game's own test.
+- **The nose of shape A:** with today's nose, a plane with 5 engines and no cabin went under that limit. One more bay of nose fixes it. That bay also gives a longer band spar.
 - **Engine out:** the fins need less travel than today, 10 degrees at most. Today they need up to 11.
 - **Roll:** with still strips, a plane with two engines or more still rolls slowly into a turn. The wing's own hold stops that, as it does today. Both shapes roll more slowly than today's plane.
-- **The limit:** this study used a stiff plane on the CPU. It says nothing about bends and breaks. Tony's phone tests those in step 1.
+- **Strength:** shape A breaks more than today's plane. After a straight nosedive at 10 m/s with 1 engine, 52% of its joints still stand together, and today 85%. The game's limit is 45%. So step 1 must also make the longer body stronger.
+- **The limit of the study:** the balance and the dives used a stiff plane on the CPU. Shape B has no crash test yet, and its study left out the planes with no cabin. No shape flew on Tony's phone yet.
 
 ## The handles
 
@@ -74,8 +77,8 @@ Later: the crew's posts, the gun places, and the slider that holds a size.
 Each step is small and has its own test. The tests here use the small planes. Tony's phone runs the accept test.
 
 1. **The new default shape**
-   - Work: new numbers for the plane, and a small change to the long wing.
-   - Test: the balance and dive study at each size, and the unit tests.
+   - Work: new numbers for the plane, a stronger body, and a small change to the long wing.
+   - Test: the balance and dive study at each size, the nosedive, and the unit tests.
    - Phone: the accept test, then a flight with 1, 3 and 5 engines.
 2. **The plane maker** (in this folder)
    - Work: one file that makes a plane of one size from a layout.
@@ -110,7 +113,7 @@ So the one large change is a plane maker that makes one size at a time. A trial 
 
 ## How the spider changes the plane
 
-![Three engines, from today's plane to shape A: 458 sticks come off, 494 go on, 800 stay](pictures/change.png)
+![Three engines, from today's plane to shape A: 495 sticks come off, 552 go on, 763 stay](pictures/change.png)
 
 A stick that has the same place in both layouts stays. The spider changes only the red and the green sticks, with the rules that she has today.
 
@@ -154,6 +157,8 @@ Where two calls differ, the later one holds.
 - **2026-12-23:** the player promotes and demotes the plane. This replaced growth that started by itself.
 - **2026-12-24:** the player's plane stays the target after a loss, and both sides change equally.
 - **2026-12-25:** "Redesign the plane some. I think we lost our wing sweep entirely, and the tail goes way back." Claude's reading: more sweep, and a tail farther back.
+- **2026-12-25, later:** "we might upgrade to a plane builder. Ill have a different tobot redesign the plane."
+- **2026-12-26:** "Create a subfolder and a plan for the builder."
 
 ## How it comes into the game
 
