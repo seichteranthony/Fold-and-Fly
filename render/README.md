@@ -10,6 +10,9 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `grove.js` | The trees, as a part that plugs in. It is the only file here that knows the forest's files. Without it the hook flies with no trees |
 | `chest.js` | The birds' chests (build 262): the drawn chest with its count, what was in it, and the flight of a new one. It draws with the pen of `dials.js` |
 | `dials.js` | The instruments: the round piece with the map, the compass, the bands and the engines, the altitude's line, the two lines of the right margin and the pie. HTML and SVG alone, from the newest step's numbers |
+| `gilt.js` | The shine on the instruments: the gold ring, the glass, the leaf, the paints of the page and the stars |
+| `hand.js` | The page's font, made at the start from the letters of `quill.js` |
+| `match.js` | The throttles' matches: their pictures, and how a match stands that leans |
 | `quill.js` | The page's own brush: strokes, digits and letters as filled SVG shapes, for the instruments |
 | `globe.js` | The map in the compass, a ball with the valley on it |
 | `coil.js` | The altitude's scale as one line, with its coils and the loop round the number |
@@ -100,6 +103,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+Build 270, gold leaf and real matches: the same 119 steps end in the same state as in build 269, and all 394 unit tests pass. No phone has run it at its commit.
 
 Build 268, Chris in his wheels: no kernel and no input changed, and all 391 unit tests pass. No phone has run it at its commit.
 
