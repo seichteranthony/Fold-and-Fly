@@ -299,6 +299,7 @@ FBF.keeper = (function () {
     if (P[47] !== 0) return 2; // the float carries the plane, and its webs pull lost parts back (word 80): a plane with all of its legs broken came up and was mended the same with one round, at the same steps
     if (K[QL] > 0 && s - K[QL] < HOP) return 2;
     const v = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]); if (!(FBF.world.gap(Wn, f[o + 1], f[o + 2], f[o + 3]) - f[o + 27] > CLEAR + SOON * v)) return 0;
+    if (Wn.wood && Wn.wood.meets(Wn.box, ring, q, 2 * FBF.TIME.lag / FBF.TIME.rate)) return 0; // and no wood of a forest on the plane's way: from the summary's step to this one, and as long again
     return f[o + 31] > 0 ? 2 : 1; }
   const NAMES = ['barely', 'solid', 'fast', 'glide', 'splat'];
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many), deg = (d) => (d > 0 ? '+' : '') + d + '\u00b0';

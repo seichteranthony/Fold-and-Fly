@@ -167,22 +167,25 @@ FBF.world = (function () {
   function throwVelocity(Wd, speed) { // a throw at speed (m/s) along the throw's direction, aimed up so that it reaches the arms at home's height: up by g t / 2, t the time across the gap
     const t = Wd.W.gap / speed, d = Wd.dir; return [d[0] * speed, d[1] * speed, d[2] * speed + 0.5 * FBF.PHYS.g * t];
   }
+  function boxOf(St) { // how far the plane reaches from its balance point, in the design's axes (m): the lowest x, y and z, then the highest. One box for all of the frame's forms, each round its own balance point
+    const b = [0, 0, 0, 0, 0, 0], P = St.pos, m = St.jointMass; for (let f = 0; f < (St.forms || 1); f++) { const on = (i) => !St.fmJ || ((St.fmJ[i] >> f) & 1) === 1, c = [0, 0, 0]; let M = 0; for (let i = 0; i < St.n; i++) if (on(i)) { M += m[i]; for (let a = 0; a < 3; a++) c[a] += m[i] * P[i * 4 + a]; }
+      for (let i = 0; i < St.n; i++) if (on(i)) for (let a = 0; a < 3; a++) { const d = P[i * 4 + a] - c[a] / M; if (d < b[a]) b[a] = d; if (d > b[3 + a]) b[3 + a] = d; } }
+    return b;
+  }
   function slotOf(h, dmax) { // an impact's slot (build 122): h / 2^j for the least j (at most FBF.SOLVE.touch.fine) with h / 2^j <= dmax, the longest slot that each approaching contact allows; returns j
     let j = 0, d = h; const fine = FBF.SOLVE.touch.fine; while (d > dmax && j < fine) { d *= 0.5; j++; } return j;
   }
   function numbers(St) { // the world's numbers for the step (the particle engine and test/cpu_step.js): the capsules and the ground, wood on bark as stiff as a stick along its length (E a^2 / L), the ground
     // softer by the square of the contact times, the friction, the contact rules (FBF.SOLVE.touch), the stop speed, and the finest slot of an impact (h / 2^fine)
     const Wd = make(St), C = FBF.PHYS.build, P = FBF.PHYS, T = FBF.SOLVE.touch, kw = C.wood * C.stick.width * C.stick.width / C.stick.length; Wd.nFork = Wd.caps.length; valleyOf(Wd); // build 202: and the start's tree (valleyOf puts it in)
-    return { caps: Wd.caps, ground: Wd.ground, mesh: Wd.mesh, wheel: C.gear.radius, leg: C.gear.leg, legBack: C.gear.back, legRise: 1 / C.gear.rise, kw: kw, kgd: kw * (C.contactTime / C.groundTime) * (C.contactTime / C.groundTime), mu: P.course.friction, roll: P.course.wheel, g: P.g, margin: T.margin, K: T.planes, slide: T.slide, stop: P.course.stopSpeed, fine: T.fine, Wd: Wd, pk: FBF.pickups ? FBF.pickups.make() : null }; // build 203: pk, a flight's band pickups (proc/pickups.js) // build 198: the mesh, and a wheel's radius (its rim touches)
+    return { caps: Wd.caps, ground: Wd.ground, mesh: Wd.mesh, wheel: C.gear.radius, leg: C.gear.leg, legBack: C.gear.back, legRise: 1 / C.gear.rise, kw: kw, kgd: kw * (C.contactTime / C.groundTime) * (C.contactTime / C.groundTime), mu: P.course.friction, roll: P.course.wheel, g: P.g, margin: T.margin, K: T.planes, slide: T.slide, stop: P.course.stopSpeed, fine: T.fine, Wd: Wd, box: boxOf(St), pk: FBF.pickups ? FBF.pickups.make() : null }; // build 203: pk, a flight's band pickups (proc/pickups.js) // build 198: the mesh, and a wheel's radius (its rim touches)
   }
   const GP = new Float64Array(4);
-  function gap(Wd, x, y, z) { // build 181: from the point (x, y, z) to the scene's nearest surface (m): the ground (build 198: its mesh), a capsule's wood, or a line of a forest's wood near the plane's way (forestlab/limbs.js: 8 floats a line, the ends and the thickness at them)
+  function gap(Wd, x, y, z) { // build 181: from the point (x, y, z) to the scene's nearest surface (m): the ground (build 198: its mesh) or a capsule's wood. A forest's wood says itself whether the plane's way meets it (forestlab/limbs.js's meets)
     let g = z - Wd.ground; if (Wd.mesh) { const m = meshPlane(Wd.mesh, x, y, z - Wd.ground, 0, GP); if (m) g = m[3]; else if (Wd.mesh.mode === 1) g = z - heightAt(Wd, x, y); } // build 199: the valley's own height outside the mesh
     for (let i = 0; i < Wd.caps.length; i++) { const c = Wd.caps[i], a = c.a, b = c.b, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], L2 = ux * ux + uy * uy + uz * uz;
       let t = L2 > 0 ? ((x - a[0]) * ux + (y - a[1]) * uy + (z - a[2]) * uz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
       const dx = x - a[0] - t * ux, dy = y - a[1] - t * uy, dz = z - a[2] - t * uz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - c.r; if (d < g) g = d; }
-    if (Wd.wood) { const f = Wd.wood.f; for (let i = 0; i < Wd.wood.n; i++) { const o = 8 * i, dx = f[o + 4] - f[o], dy = f[o + 5] - f[o + 1], dz = f[o + 6] - f[o + 2], qx = x - f[o], qy = y - f[o + 1], qz = z - f[o + 2]; let s = (qx * dx + qy * dy + qz * dz) / (dx * dx + dy * dy + dz * dz + 1e-12); s = s < 0 ? 0 : s > 1 ? 1 : s;
-      const ex = qx - s * dx, ey = qy - s * dy, ez = qz - s * dz, d = Math.sqrt(ex * ex + ey * ey + ez * ez) - f[o + 3]; if (d < g) g = d; } }
     return g;
   }
   return { make: make, numbers: numbers, throwVelocity: throwVelocity, slotOf: slotOf, gap: gap, W: W, MESH: MESH, mesh: mesh, bumps: bumps, heightAt: heightAt, meshPlane: meshPlane, closest: closest, tri: tri, sit: sit, patch: patch, patchFor: patchFor, valleyOf: valleyOf, valleyStart: valleyStart, roadStart: roadStart, treeCaps: treeCaps, TREE: TREE, VAL: VAL, PATCH: PATCH, stepZ: stepZ };

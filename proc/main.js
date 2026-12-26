@@ -137,7 +137,7 @@ FBF.main = (function () {
     const r = G.ring; if (r.newest < 0 || !G.Wn) return false; const o = F.ring.at(r, r.newest), f = r.f;
     if (r.newest < G.touchAt) G.touchAt = -1e9; if (r.u[o + 14] & L.flag.touch) { G.touchAt = r.newest; return false; } if (r.newest - G.touchAt < 30) return false; // build 247: a plane that hopped off the ground a moment ago comes back with no hit. Before, each hop of a rolling plane held the page to one slot a refresh, half of the game's speed
     const v = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]), ahead = G.C.tSub - G.C.tKnown + T.kmax * F.clock.h;
-    return F.world.gap(G.Wn, f[o + 1], f[o + 2], f[o + 3]) - f[o + 27] < v * ahead + F.SOLVE.touch.margin;
+    return F.world.gap(G.Wn, f[o + 1], f[o + 2], f[o + 3]) - f[o + 27] < v * ahead + F.SOLVE.touch.margin || (!!G.Wn.wood && G.Wn.wood.meets(G.Wn.box, r, r.newest, ahead)); // and a forest's wood on the plane's way (forestlab/limbs.js)
   }
   function submit(useClock, maxSteps, draw) { // the one path that records steps, a snapshot and a draw, and submits them: the frame loop, the warm-up and the replay all use it (its time at G.fn[FN.now], set by the caller)
     const dev = G.gpu.dev, first = G.C.k + 1, fn = G.fn, now = fn[F.FN.now];
