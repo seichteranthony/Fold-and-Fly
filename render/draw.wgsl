@@ -259,11 +259,14 @@ fn birdAt(g: vec4<f32>) -> vec3<f32> { // where a bird that holds on counts its 
   if (g.x < 0.5) { return vec3<f32>(0.0); } let a = u32(g.x + 0.5) - 1u; let b = u32(g.y + 0.5) - 1u;
   return mix(mix(old[3u * a].xyz, pos[2u * a].xyz, cam.a.x), mix(old[3u * b].xyz, pos[2u * b].xyz, cam.a.x), g.z);
 }
-@vertex fn vsB(@location(0) q: vec3<f32>, @location(1) out: vec4<f32>, @location(2) n: vec4<f32>, @location(3) c: vec4<f32>, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>) -> BOut { // each bird two times: its colors, and its ink, the same mesh g.w px wider and a little deeper,
+struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's turn and size, and its place, in rows: a mesh stays in the bird's own frame, and its vertices name their row of the table in their fourth byte of color
+@group(0) @binding(29) var<uniform> birdTurn: array<BTurn, 64>;
+@vertex fn vsB(@location(0) q0: vec3<f32>, @location(1) out0: vec4<f32>, @location(2) n0: vec4<f32>, @location(3) c: vec4<f32>, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>) -> BOut { // each bird two times: its colors, and its ink, the same mesh g.w px wider and a little deeper,
   // so a line shows round each part. mid: the bird's place; crop: the middle of its picture from there and its half size, in shares of the screen's half (none: straight onto the screen, for what a bird carries: it is of our drawing)
+  let T = birdTurn[u32(c.a * 255.0 + 0.5)]; let turn = transpose(mat3x3<f32>(T.x.xyz, T.y.xyz, T.z.xyz)); let size = length(T.x.xyz); let q = turn * q0 + vec3<f32>(T.x.w, T.y.w, T.z.w); let out = turn * out0.xyz / size; let n = turn * n0.xyz / size;
   let base0 = birdAt(g); var x = q + base0; let e = cam.eye.xyz;
-  if (g.w > 0.0) { let d = distance(x, e); let px = d / cam.eye.w; let l = length(out.xyz); x += (g.w * px / max(l, 1e-6)) * out.xyz * step(0.5, l); x += (select(2.0, 10.0, dot(out.xyz, n.xyz) > 0.5) * g.w * px / d) * (x - e); }
-  let m = cam.vp * vec4<f32>(mid.xyz + base0, 1.0); var o: BOut; o.p = cam.vp * vec4<f32>(x, 1.0); if (crop.z > 0.0) { o.p = vec4<f32>((o.p.xy - (m.xy / m.w + crop.xy) * o.p.w) / crop.zw, o.p.zw); } o.c = vec4<f32>(c.rgb, g.w); o.n = n.xyz; o.w = e - x; return o;
+  if (g.w > 0.0) { let d = distance(x, e); let px = d / cam.eye.w; let l = length(out); x += (g.w * px / max(l, 1e-6)) * out * step(0.5, l); x += (select(2.0, 10.0, dot(out, n) > 0.5) * g.w * px / d) * (x - e); }
+  let m = cam.vp * vec4<f32>(mid.xyz + base0, 1.0); var o: BOut; o.p = cam.vp * vec4<f32>(x, 1.0); if (crop.z > 0.0) { o.p = vec4<f32>((o.p.xy - (m.xy / m.w + crop.xy) * o.p.w) / crop.zw, o.p.zw); } o.c = vec4<f32>(c.rgb, g.w); o.n = n; o.w = e - x; return o;
 }
 @fragment fn fsB(i: BOut) -> @location(0) vec4<f32> { // flat color with one step of shade, as a cartoon has it
   if (i.c.a > 0.0) { return vec4<f32>(0.10, 0.095, 0.09, 1.0); }
@@ -280,15 +283,17 @@ struct QOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear)
 }
 fn birdN(u: f32, v: f32) -> f32 { return textureSampleLevel(birdNoise, birdSam2, vec2<f32>(u, v) * 0.00390625, 0.0).r; }
 @group(0) @binding(27) var birdSam2: sampler; // it repeats; birdSam does not
-const FAR = 24.0; // how far the pictures of the distance reach (their own px, 2 of the bird's picture each)
-struct DOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(flat) t: vec4<f32> }
-@vertex fn vsD(@builtin(vertex_index) vi: u32, @location(0) t: vec4<f32>) -> DOut { var o: DOut; o.p = vec4<f32>(4.0 * f32(vi & 1u) - 1.0, 4.0 * f32(vi >> 1u) - 1.0, 0.0, 1.0); o.t = t; return o; } // over one bird's tile. t: the tile's corner and size (px of birdPic)
-@fragment fn fsD(i: DOut) -> @location(0) vec4<f32> { // first along the rows: how far the nearest covered place lies, 1 at FAR or more
-  let S = vec2<f32>(textureDimensions(birdPic)); var d = FAR; for (var k = -24; k <= 24; k++) { let q = 2.0 * (i.p.xy + vec2<f32>(f32(k), 0.0)); if (q.x < i.t.x || q.x > i.t.x + i.t.z) { continue; } let a = textureSampleLevel(birdPic, birdSam, q / S, 0.0).a; if (a > 0.02) { d = min(d, max(0.0, abs(f32(k)) + 0.5 - a)); } }
-  return vec4<f32>(d / FAR, 0.0, 0.0, 1.0);
+const FAR = 32.0; // how far the pictures of the distance reach (their own px, 2 of the bird's picture each)
+struct DOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(flat) t: vec4<f32>, @location(1) @interpolate(flat) n: i32 }
+@vertex fn vsD(@builtin(vertex_index) vi: u32, @location(0) t: vec4<f32>, @location(1) r: vec4<f32>) -> DOut { var o: DOut; o.p = vec4<f32>(4.0 * f32(vi & 1u) - 1.0, 4.0 * f32(vi >> 1u) - 1.0, 0.0, 1.0); o.t = t; o.n = i32(r.x); return o; } // over one bird's tile. t: the tile's corner and size (px of birdPic). r.x: how far this bird's rim and shadow reach (at most FAR)
+fn birdHas(x: f32, y: f32, t: vec4<f32>, S: vec2<f32>) -> f32 { if (x < t.x || x > t.x + t.z) { return 0.0; } return textureSampleLevel(birdPic, birdSam, vec2<f32>(x, y) / S, 0.0).a; }
+@fragment fn fsD(i: DOut) -> @location(0) vec4<f32> { // first along the rows: how far the nearest covered place lies, 1 at FAR or more. Build 251: from the place itself outward, and it stops at the first one that it meets, so a covered place reads once in place of 49 times
+  let S = vec2<f32>(textureDimensions(birdPic)); let q = 2.0 * i.p.xy; for (var k = 0; k <= i.n; k++) { let f = 2.0 * f32(k); var a = birdHas(q.x + f, q.y, i.t, S); if (k > 0) { a = max(a, birdHas(q.x - f, q.y, i.t, S)); } if (a > 0.02) { return vec4<f32>(min(1.0, max(0.0, f32(k) + 0.5 - a) / FAR), 0.0, 0.0, 1.0); } }
+  return vec4<f32>(1.0, 0.0, 0.0, 1.0);
 }
-@fragment fn fsE(i: DOut) -> @location(0) vec4<f32> { // then down the columns: the straight distance
-  let c = vec2<i32>(i.p.xy); let lo = i32(0.5 * i.t.y); let hi = i32(0.5 * (i.t.y + i.t.w)); var d = FAR * FAR; for (var k = -24; k <= 24; k++) { if (c.y + k < lo || c.y + k > hi) { continue; } let x = textureLoad(birdPic, c + vec2<i32>(0, k), 0).r * FAR; if (x < FAR - 0.1) { d = min(d, x * x + f32(k * k)); } }
+@fragment fn fsE(i: DOut) -> @location(0) vec4<f32> { // then down the columns: the straight distance, until no further row can be nearer
+  let c = vec2<i32>(i.p.xy); let lo = i32(0.5 * i.t.y); let hi = i32(0.5 * (i.t.y + i.t.w)); var d = FAR * FAR; for (var k = 0; k <= i.n; k++) { let kk = f32(k * k); if (kk >= d) { break; }
+    if (c.y + k <= hi) { let x = textureLoad(birdPic, c + vec2<i32>(0, k), 0).r * FAR; if (x < FAR - 0.1) { d = min(d, x * x + kk); } } if (k > 0 && c.y - k >= lo) { let x = textureLoad(birdPic, c - vec2<i32>(0, k), 0).r * FAR; if (x < FAR - 0.1) { d = min(d, x * x + kk); } } }
   return vec4<f32>(min(1.0, sqrt(d) / FAR), 0.0, 0.0, 1.0);
 }
 @group(0) @binding(28) var birdFar: texture_2d<f32>;
@@ -313,12 +318,13 @@ struct KIn {
   @location(2) p: vec4<f32>, // the point before its start on the same stroke, and 1 where there is one
   @location(3) n: vec4<f32>, // the point after its end, and 1 where there is one
   @location(4) u: vec4<f32>, // how far along the whole stroke it starts and ends (m), the stroke's length (m), its seed
-  @location(5) c: vec4<f32>, // the screen's scale (its width over 1080 px) and its size (px), how dry the brush is
+  @location(5) c: vec4<f32>, // w: how dry the brush is
   @location(6) g: vec4<f32>, // birdAt's, and the part that the stroke stands for, or a mark's paint
 }
+@group(0) @binding(30) var<uniform> birdScreen: vec4<f32>; // the view's scale (its width over 1080 px) and its size (px)
 struct KOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec4<f32>, @location(1) @interpolate(flat) l: vec4<f32>, @location(2) @interpolate(flat) m: vec4<f32>, @location(3) @interpolate(flat) k: vec4<f32> }
 @vertex fn vsV(@builtin(vertex_index) vi: u32, i: KIn) -> KOut {
-  var o: KOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let base0 = birdAt(i.g); let pa3 = i.a.xyz + base0; let pb3 = i.b.xyz + base0; let S = i.c.x; let half = vec2<f32>(0.5, -0.5) * i.c.yz; let ea = cam.eye.xyz - pa3; let eb = cam.eye.xyz - pb3; let da = length(ea); let db = length(eb);
+  var o: KOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let base0 = birdAt(i.g); let pa3 = i.a.xyz + base0; let pb3 = i.b.xyz + base0; let S = birdScreen.x; let half = vec2<f32>(0.5, -0.5) * birdScreen.yz; let ea = cam.eye.xyz - pa3; let eb = cam.eye.xyz - pb3; let da = length(ea); let db = length(eb);
   let A = cam.vp * vec4<f32>(pa3, 1.0); let B = cam.vp * vec4<f32>(pb3, 1.0); let near = 0.03; if (A.w < near || B.w < near) { return o; }
   let pa = half * A.xy / A.w; let pb = half * B.xy / B.w; let d = pb - pa; let L = max(length(d), 1e-3); let x = d / L; let y = vec2<f32>(-x.y, x.x); let ha = 0.5 * max(i.a.w * cam.eye.w / da, 1.6 * S); let hb = 0.5 * max(i.b.w * cam.eye.w / db, 1.6 * S);
   var ma = vec2<f32>(0.0); var mb = vec2<f32>(0.0);

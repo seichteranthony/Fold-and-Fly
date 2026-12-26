@@ -2240,7 +2240,6 @@ Tony answered build 144's question with "C." (6): each body flies on its own lat
 
 - **A new leg lifts the plane onto it** (Claude, build 212) holds today only with the throttle over its center. Under it the float carries the plane, and its legs clear the ground.
 
-
 ### Build 214: the crane (2026-12-23)
 
 **Tony's phone log of build 213** (19:13): the accept test failed by two checks, the valley and the float. Everything else was right: 30 fps, 12.08 ms of the GPU a frame, the float's two slots 0.117 and 0.102 um from the CPU step, and the start on the road (19.23 m, off the ground after 2.52 s).
@@ -3173,3 +3172,46 @@ Build 249's lab flights showed that a bird of level 10 fell more often than one 
 **From main**: a step near a tree does all of the crash work only for wood on the plane's way (7d3fb66), and that is in the page from this build on.
 
 **Checks here**: 341 of 341 unit tests, one of them new. A falcon of level 10 came on the page's own loop, was hit 4 times, stayed up, and no error came. The step itself did not change. No phone ran the build before the push.
+
+### Build 251, its first part: the golden eagle (2026-12-26)
+
+Tony, 2026-12-26, 00:11: "Push and continue." Build 248 went live, and the eagle came next: the last of the birds before the waves (spec 12.13).
+
+**The strike.** One ball as wide as an eagle's open foot would have to be to take half of the big plane's tail (1.4 m) would take the wing with it. So the two feet do different work: one cuts the tail beside its middle, and one rips out along it. Both come from steps that were there: the merlin's snap (`jaw`, `mouth`, `mouthful`) and the falcon's fists (`fists`, `throwBall`).
+
+**The warning is one code now** (`warns`) for the falcon and the eagle.
+
+**The picture.** The first eagle squared up 1.7 m over the plane, and a phone held upright showed its feet alone. It squares up a meter lower than the plane now. The first crown was of propeller blades, and it looked like a war bonnet, so it is a crown of gold paper.
+
+### Build 251, its second part: the waves (2026-12-26)
+
+Tony, 2026-12-26, 00:11: "Push and continue." The waves are the last part of "Build more birds. Then the waves." (spec 12.14).
+
+**The rules stand alone** in `proc/waves.js`, with no bird in them, so a test rolls thousands of waves in a second. The birds' own flights did not change: a wave only says who comes, who waits, and whose turn it is.
+
+**A level has its price.** With free levels, wave 20 of build 94's pool had 19 birds of level 3 on average. That is too many for a phone to draw and for a pilot to read. With the price it has 7.
+
+**One line at a time.** Build 57's call was "Each bird keeps its own cycle and timing". That stands, but the marks can show one line, and two red lines from two sides leave no way out. So a bird that is ready holds its place until the other one's strike is over.
+
+**The V.** It first followed the river, and the first bend took it out of a phone's narrow picture. It comes straight from the place where the pilot first saw it now.
+
+**The save** holds the number of the wave in its header, beside the ground's mode. A save of build 249 has 0 there, so it goes on at wave 1.
+
+### Build 251, its third part: the speed, and the phone's picture (2026-12-26)
+
+Tony, 2026-12-26, 01:02: "Keep making it all better first. And do a performance check."
+
+**The birds' pictures were the largest waste.** They lay side by side in one texture of 3584 by 1024 px, a row for each view. A phone's GPU works on a whole texture in tiles, so each of the six passes cleared or loaded, and then stored, all of it: 17 to 21 million pixels in a frame, eight times the screen. The pictures that a frame needs fill 0.05 to 0.15 million. Small textures for each view, and the smallest that fits, bring it to 1.2 to 2.3 million.
+
+**The meshes were made again in each frame**, all of them, also for a bird of 20 px, and also behind the camera. The table of turns lets a mesh stay as it is while its bird flies on. A vertex of the body takes a third of the time now, because its ways are packed once. The throwaway numbers of a frame fell to about a quarter.
+
+**A stone that missed slowed the physics** until it lay on the ground: a stone in the step always asked for all rounds. A step in the open takes about half of the time of one with all rounds on Tony's phone.
+
+**A phone's page hides the top of the picture.** All of the pictures of the waves up to then showed the game without the page's own controls. With them drawn in, the V flew in behind the small viewport. The test's camera also had the wrong time, so it trailed behind the plane, and the birds seemed to be out of view more than they are. `wave_gpu.js` gives it the right time now.
+
+**Found on the way**: the falcon began its next pass without asking for its turn, so three birds could attack at once. The crow stood 7 cm over the ground, since its height was taken for a bird of 1 m.
+
+**From main**: build 250's tougher big birds. In a wave the first slingshot now beats small birds alone (spec 12.14).
+
+**Checks here**: 330 of 330 unit tests. Waves 12 and 21 and a flock flew on the page's own loop on a software GPU with no error. The step changed: a ball of a bird that is far from the plane runs in the short step too. No phone ran the build yet, and the eagle's hit on the plane with five engines waits for Tony's phone.
+

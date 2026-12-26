@@ -8,7 +8,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.bird = (function () {
   'use strict';
-  const STRIDE = 24, SIDES = 24;
+  const STRIDE = 24, SIDES = 24, TURNS = 64;
   const c = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
   // a look: rings of the body (y, its middle's z, half its width, half its height) from the tail's root to the brow; the wing's bones and feathers, spread and folded; the tail; the beak; the colors
   const LOOKS = {
@@ -37,6 +37,12 @@ FBF.bird = (function () {
       tail: { n: 7, len: 0.196, w: 0.0235, y: -0.114, round: 0.34, wedge: 1 }, beak: { len: 0.072, w: 0.0155, hook: 0.017, z: 0.016 }, eye: { y: 0.156, r: 0.0084 }, neck: [0.088, 0.004], leg: { r: 0.0058, toe: 0.034 }, bristle: 1, hackle: [[0.132, -0.012, 0.052], [0.108, -0.024, 0.060], [0.082, -0.037, 0.054]], lid: 1,
       col: { back: c(0x34334a), rump: c(0x2e2c40), belly: c(0x22212b), streak: c(0x17161d), throat: c(0x3c3a55), cap: c(0x403d5e), cheek: c(0x292837), stripe: c(0x292837), wing: c(0x474468), wing2: c(0x2c2a42), wingTip: c(0x181720), under: c(0x33323f), bar: c(0x2c2b38), tail: c(0x272538), band: c(0x1a1922), tailTip: c(0x2f2d44), beak: c(0x26262b), cere: c(0x17171b), leg: c(0x3a3a42), claw: c(0x1c1c20), iris: c(0x120d0a), ring: c(0x6b5a48), hackle: c(0x55517a), lid: c(0x59557c) },
     },
+    eagle: { // build 251: a golden eagle, the boss of the waves: long broad wings with six free fingers, a mane of gold over its neck, a great hooked beak, an angry lid, feathered legs and black talons. An amber eye with a small pupil. From level 2 on it wears a crown of gold paper
+      rings: [[-0.128, 0.004, 0.014, 0.012], [-0.094, 0.000, 0.034, 0.030], [-0.044, -0.008, 0.053, 0.049], [0.012, -0.012, 0.063, 0.060], [0.064, -0.006, 0.062, 0.061], [0.098, 0.008, 0.052, 0.053], [0.124, 0.020, 0.044, 0.045], [0.150, 0.024, 0.039, 0.037], [0.172, 0.021, 0.030, 0.029], [0.185, 0.016, 0.020, 0.020]],
+      wrist: [0.178, 0.064], hand: [0.118, -0.016], sec: { n: 7, len: 0.156, from: -93, to: -86, w: 0.0235 }, pri: { n: 8, len: [0.158, 0.166, 0.178, 0.196, 0.214, 0.222, 0.212, 0.176], from: -86, to: 2, w: 0.0158 }, tip: 0.7,
+      tail: { n: 7, len: 0.168, w: 0.0255, y: -0.116, round: 0.12 }, beak: { len: 0.050, w: 0.0185, hook: 0.032, z: 0.015 }, eye: { y: 0.154, r: 0.0118 }, pupil: 1, neck: [0.090, 0.004], leg: { r: 0.0088, toe: 0.046, boot: 1.55 }, mane: 1, lid: 2, crown: 1,
+      col: { back: c(0x6a4a33), rump: c(0x75543c), belly: c(0x573d2c), streak: c(0x3b291e), throat: c(0x8a5c2c), cap: c(0xe0a240), cheek: c(0xb57a32), stripe: c(0x3b291e), wing: c(0x73533b), wing2: c(0x4d3728), wingTip: c(0x2a1e18), under: c(0x6b5142), bar: c(0x73533b), tail: c(0x5a4231), band: c(0x2f221b), tailTip: c(0xa58a68), beak: c(0x30333d), cere: c(0xf4c02f), leg: c(0xf2b72d), claw: c(0x17161a), iris: c(0xffa81e), ring: c(0x1c1009), lid: c(0x6a4524), mane: c(0xf0b552), mane2: c(0xc98a37) },
+    },
     starlings: { // build 248: one starling of the flock: a plump body, short wings like two triangles, a square stub of a tail, a long straight yellow beak, a purple head, a teal gloss on its back, and pale spots all over. low: it has few flat faces, because up to 24 of them fly at once
       rings: [[-0.122, 0.003, 0.014, 0.012], [-0.075, -0.001, 0.042, 0.037], [-0.015, -0.008, 0.063, 0.059], [0.045, -0.006, 0.063, 0.060], [0.088, 0.006, 0.050, 0.050], [0.118, 0.017, 0.044, 0.044], [0.150, 0.020, 0.037, 0.036], [0.174, 0.016, 0.017, 0.017]], low: 1, sides: 10, head: 4,
       streaks: [[3.45, 106], [3.30, 140], [3.5, 170], [2.65, 98], [2.5, 124], [2.65, 152], [1.75, 110], [1.7, 140], [1.8, 166], [2.75, 42], [2.1, 58], [1.7, 30], [3.35, 60]],
@@ -48,12 +54,14 @@ FBF.bird = (function () {
 
   function make(tris) { // a buffer for the birds of a frame: room for so many triangles
     const b = new ArrayBuffer(Math.max(1, tris) * 3 * STRIDE);
-    return { b: b, f: new Float32Array(b), s: new Int8Array(b), u: new Uint8Array(b), cap: Math.max(1, tris) * 3, n: 0 };
+    const turn = new Float32Array(12 * TURNS); turn[0] = turn[5] = turn[10] = 1; return { b: b, f: new Float32Array(b), s: new Int8Array(b), u: new Uint8Array(b), i: new Int32Array(b), cap: Math.max(1, tris) * 3, n: 0, turn: turn, turns: 1 };
   }
+  // Build 251: a mesh stays in its bird's own frame, and the GPU puts it into the world by the bird's turn in this table (draw.wgsl's vsB). So a small bird keeps its mesh for a few frames while it flies on. Place 0 changes nothing: it is for what already lies in the world
+  function turn(buf, k, P) { const T = buf.turn, o = 12 * k; for (let i = 0; i < 3; i++) { for (let q = 0; q < 3; q++) T[o + 4 * i + q] = P.span * P.R[3 * q + i]; T[o + 4 * i + 3] = P.at[i]; } if (k >= buf.turns) buf.turns = k + 1; }
 
   // the parts, a bit each: up to 8 strokes a wing (0 the leading edge, then inward) and in the tail, the head, the body and the two legs
   const PART = { right: 0, left: 8, tail: 16, head: 24, body: 25, legR: 26, legL: 27 }, ALL = 0x0fffffff;
-  const MIX = { starlings: { sum: 7, wing: [2, 4], tail: [1, 3], body: [1, 2], legs: [1, 2], own: [3, 2, 1, 1] }, merlin: { sum: 9, wing: [3, 6], tail: [1, 4], body: [1, 3], legs: [1, 2], own: [4, 3, 1, 1], top: [8, 7, 4, 2], best: [7, 6, 3, 2] }, crow: { sum: 10, wing: [4, 6], tail: [2, 4], body: [1, 3], legs: [1, 1], own: [5, 3, 1, 1] }, falcon: { sum: 11, wing: [4, 7], tail: [1, 4], body: [1, 3], legs: [1, 2], own: [5, 2, 2, 2], top: [8, 7, 5, 2], best: [8, 5, 5, 2] }, raven: { sum: 12, wing: [4, 7], tail: [2, 5], body: [1, 3], legs: [1, 2], own: [6, 3, 2, 1], top: [8, 8, 5, 2], best: [8, 7, 4, 2] } }; // top and best (build 245): the most strokes of each part, and the kind's own mix, at level 10. A bird has one stroke more with each level // the strokes of one wing, the tail, the body and one leg: how few and how many, and their sum, the same for each bird of a kind, so more of one is less of another. own: the mix of Tony's red sketch over the merlin (2026-12-25)
+  const MIX = { eagle: { sum: 13, wing: [5, 7], tail: [2, 5], body: [2, 3], legs: [1, 2], own: [6, 3, 2, 2], top: [8, 8, 5, 2], best: [8, 7, 5, 2] }, starlings: { sum: 7, wing: [2, 4], tail: [1, 3], body: [1, 2], legs: [1, 2], own: [3, 2, 1, 1] }, merlin: { sum: 9, wing: [3, 6], tail: [1, 4], body: [1, 3], legs: [1, 2], own: [4, 3, 1, 1], top: [8, 7, 4, 2], best: [7, 6, 3, 2] }, crow: { sum: 10, wing: [4, 6], tail: [2, 4], body: [1, 3], legs: [1, 1], own: [5, 3, 1, 1] }, falcon: { sum: 11, wing: [4, 7], tail: [1, 4], body: [1, 3], legs: [1, 2], own: [5, 2, 2, 2], top: [8, 7, 5, 2], best: [8, 5, 5, 2] }, raven: { sum: 12, wing: [4, 7], tail: [2, 5], body: [1, 3], legs: [1, 2], own: [6, 3, 2, 1], top: [8, 8, 5, 2], best: [8, 7, 4, 2] } }; // top and best (build 245): the most strokes of each part, and the kind's own mix, at level 10. A bird has one stroke more with each level // the strokes of one wing, the tail, the body and one leg: how few and how many, and their sum, the same for each bird of a kind, so more of one is less of another. own: the mix of Tony's red sketch over the merlin (2026-12-25)
   const lvl = (level) => (Math.max(1, level || 1) - 1) / 9; // build 245 (Tony, 2026-12-25, 19:49: "That's a lv 1 ... show me a lv 10."): 0 for a bird of level 1, 1 for one of level 10
   function roll(kind, k, level) { // the mix of the bird with the seed k: any of the mixes that its kind can have at that level
     const M = MIX[kind], f = M.top ? lvl(level) : 0, sum = M.sum + (M.top ? Math.max(1, level || 1) - 1 : 0), most = (r, i) => (M.top ? Math.ceil(r[1] + f * (M.top[i] - r[1]) - 1e-9) : r[1]), W9 = most(M.wing, 0), T9 = most(M.tail, 1), B9 = most(M.body, 2), all = []; for (let w = M.wing[0]; w <= W9; w++) for (let t = M.tail[0]; t <= T9; t++) for (let b = M.body[0]; b <= B9; b++) { const l = sum - w - t - b; if (l >= M.legs[0] && l <= M.legs[1]) all.push([w, t, b, l]); }
@@ -66,19 +74,17 @@ FBF.bird = (function () {
   const cut = (b) => (paper >> b) & 1;
 
   // the frame that the vertices go through: the bird's three ways in the world (x, y, z), its span and its place
-  const M = new Float64Array(12); let B = null, S = 1;
-  const pn = new Float64Array(3);
-  function put(x, y, z, ox, oy, oz, nx, ny, nz, col) { // a vertex, from the bird's own frame into the buffer
-    if (B.n >= B.cap) return;
-    const i = B.n++, f = i * 6, b = i * STRIDE;
-    B.f[f] = M[9] + S * (M[0] * x + M[3] * y + M[6] * z); B.f[f + 1] = M[10] + S * (M[1] * x + M[4] * y + M[7] * z); B.f[f + 2] = M[11] + S * (M[2] * x + M[5] * y + M[8] * z);
-    way(ox, oy, oz, b + 12); way(nx, ny, nz, b + 16);
-    B.u[b + 20] = col[0]; B.u[b + 21] = col[1]; B.u[b + 22] = col[2]; B.u[b + 23] = 255;
+  const M = new Float64Array(12); let B = null, S = 1, slot = 0; // slot: the vertices' place in the table of turns (0: they go into the world here)
+  function put(x, y, z, out, n, c) { // a vertex, from the bird's own frame into the buffer: its place, two ways (way's) and its color (ink's)
+    if (B.n >= B.cap) return; const f = 6 * B.n++, A = B.f, I = B.i;
+    if (slot) { A[f] = x; A[f + 1] = y; A[f + 2] = z; } else { A[f] = M[9] + S * (M[0] * x + M[3] * y + M[6] * z); A[f + 1] = M[10] + S * (M[1] * x + M[4] * y + M[7] * z); A[f + 2] = M[11] + S * (M[2] * x + M[5] * y + M[8] * z); }
+    I[f + 3] = out; I[f + 4] = n; I[f + 5] = c;
   }
-  function way(x, y, z, at) { // a unit way of the bird's own frame as three signed bytes in the world's
-    const X = M[0] * x + M[3] * y + M[6] * z, Y = M[1] * x + M[4] * y + M[7] * z, Z = M[2] * x + M[5] * y + M[8] * z, L = Math.sqrt(X * X + Y * Y + Z * Z) || 1;
-    B.s[at] = 127 * X / L; B.s[at + 1] = 127 * Y / L; B.s[at + 2] = 127 * Z / L; B.s[at + 3] = 0;
+  function way(x, y, z) { // a way as three signed bytes in a word, one unit long
+    if (!slot) { const X = M[0] * x + M[3] * y + M[6] * z, Y = M[1] * x + M[4] * y + M[7] * z; z = M[2] * x + M[5] * y + M[8] * z; x = X; y = Y; } const l = x * x + y * y + z * z, k = l > 0 ? 127 / Math.sqrt(l) : 0;
+    return ((k * x) & 255) | (((k * y) & 255) << 8) | (((k * z) & 255) << 16);
   }
+  const tone = (c) => c[0] | (c[1] << 8) | (c[2] << 16) | (slot << 24); // a color and the vertices' place in the table, in a word
 
   // the head turns about the neck: its pitch (nose up) and its yaw (to its left), more toward the beak
   const H = { cp: 1, sp: 0, cy: 1, sy: 0, y: 0, z: 0, p: 0, w: 0 };
@@ -102,46 +108,45 @@ FBF.bird = (function () {
         const t = 2 * Math.PI * s / SD, sn = Math.sin(t), cs = Math.cos(t), e = i * SD + s; // t 0: the top; it goes round over the bird's right side
         headAt(RP[e], r[2] * sn, r[0], r[1] + r[3] * cs, kh);
         const nx = sn / Math.max(r[2], 1e-4), nz = cs / Math.max(r[3], 1e-4), nl = Math.hypot(nx, nz), sl = -((b[2] - a[2]) * Math.abs(sn) + (b[3] - a[3]) * Math.abs(cs) + (b[1] - a[1]) * cs) / dy;
-        headAt(RN[e], nx / nl, sl, nz / nl, kh > 0 ? -kh : 0);
+        headAt(RN[e], nx / nl, sl, nz / nl, kh > 0 ? -kh : 0); RW[e] = way(RN[e][0], RN[e][1], RN[e][2]);
       }
     }
     const tint = (i, s) => { // a face's flat color, so the colors meet at a clean edge as on a cartoon: cap, cheek and throat on the head; back, belly and its dark streaks on the body
       const cs = Math.cos(2 * Math.PI * (s + 0.5) / SD); if (i >= NK && L.hood) return cs > [0.55, 0.30, -0.80, -0.10][i - NK] ? K.cap : K.throat; /* a hood, and the wide moustache that hangs from it under the eye */ if (i >= NK) return cs > 0.42 ? K.cap : cs > -0.42 ? K.cheek : K.throat; if (cs > (i > 2 ? 0.12 : -0.12)) return i < 1 ? K.rump : K.back;
       return K.belly; };
-    for (let i = 0; i + 1 < nr; i++) if (cut(i >= NK ? PART.head : PART.body)) for (let s = 0; s < SD; s++) { const a = i * SD + s, b = i * SD + (s + 1) % SD, d = a + SD, e = b + SD, c = tint(i, s); ring(a, d, e, c); ring(a, e, b, c); }
+    for (let i = 0; i + 1 < nr; i++) if (cut(i >= NK ? PART.head : PART.body)) for (let s = 0; s < SD; s++) { const a = i * SD + s, b = i * SD + (s + 1) % SD, d = a + SD, e = b + SD, c = tone(tint(i, s)); ring(a, d, e, c); ring(a, e, b, c); }
     if (L.streaks && cut(PART.body)) for (const [u, t, bar] of L.streaks) for (const s of [1, -1]) { const i = Math.floor(u), p = Q[i], q = Q[i + 1], k = u - i, a = t * RAD, y = lerp(p[0], q[0], k), out = (w, dy, o) => { const kk = (y + dy - p[0]) / (q[0] - p[0]); o[0] = (bar ? 1.035 : 1.015) * lerp(p[2], q[2], kk) * s * Math.sin(a + w); o[1] = y + dy; o[2] = lerp(p[1], q[1], kk) + (bar ? 1.035 : 1.015) * lerp(p[3], q[3], kk) * Math.cos(a + w); return o; }; // the dark drops on a falcon's breast
       if (bar) { out(0, 0.0058, T0); out(0.215, -0.002, T1); out(-0.215, -0.002, T2); out(0, -0.0022, T3); } else { out(0, 0.016, T0); out(0.10, -0.004, T1); out(-0.10, -0.004, T2); out(0, -0.011, T3); } // or its cross bars
        headAt(E0, s * Math.sin(a), 0, Math.cos(a), 0); tri(T0, T1, T2, OZ, OZ, OZ, E0, K.streak); tri(T1, T3, T2, OZ, OZ, OZ, E0, K.streak); }
   }
-  function ring(a, b, d, c) { for (const e of [a, b, d]) { const p = RP[e], n = RN[e]; put(p[0], p[1], p[2], n[0], n[1], n[2], n[0], n[1], n[2], c); } }
+  const RW = new Int32Array(16 * SIDES), TW = new Int32Array(8); // the ways of the body's points and of a tube's, each made once
+  function ring(a, b, d, c) { const p = RP[a], q = RP[b], r = RP[d]; put(p[0], p[1], p[2], RW[a], RW[a], c); put(q[0], q[1], q[2], RW[b], RW[b], c); put(r[0], r[1], r[2], RW[d], RW[d], c); }
 
   const T0 = new Float64Array(3), T1 = new Float64Array(3), T2 = new Float64Array(3), T3 = new Float64Array(3);
-  function tri(a, b, d, oa, ob, od, n, col) { put(a[0], a[1], a[2], oa[0], oa[1], oa[2], n[0], n[1], n[2], col); put(b[0], b[1], b[2], ob[0], ob[1], ob[2], n[0], n[1], n[2], col); put(d[0], d[1], d[2], od[0], od[1], od[2], n[0], n[1], n[2], col); }
+  function tri(a, b, d, oa, ob, od, n, col) { const w = way(n[0], n[1], n[2]), c = tone(col); put(a[0], a[1], a[2], oa === OZ ? 0 : way(oa[0], oa[1], oa[2]), w, c); put(b[0], b[1], b[2], ob === OZ ? 0 : way(ob[0], ob[1], ob[2]), w, c); put(d[0], d[1], d[2], od === OZ ? 0 : way(od[0], od[1], od[2]), w, c); }
 
   function tube(a, b, ra, rb, n, col, k) { // a tapered tube from a to b, for a leg, a toe or a beak. k: how much of the head's turn it takes
     let ax = b[0] - a[0], ay = b[1] - a[1], az = b[2] - a[2]; const L = Math.hypot(ax, ay, az) || 1; ax /= L; ay /= L; az /= L;
     let ux = Math.abs(az) < 0.9 ? -ay : 1, uy = Math.abs(az) < 0.9 ? ax : 0, uz = 0; { const d = ux * ax + uy * ay; ux -= d * ax; uy -= d * ay; uz -= d * az; const l = Math.hypot(ux, uy, uz); ux /= l; uy /= l; uz /= l; }
     const vx = ay * uz - az * uy, vy = az * ux - ax * uz, vz = ax * uy - ay * ux;
-    for (let s = 0; s < n; s++) {
-      const w = [];
-      for (let q = 0; q < 2; q++) { const t = 2 * Math.PI * (s + q) / n, cs = Math.cos(t), sn = Math.sin(t), nx = ux * cs + vx * sn, ny = uy * cs + vy * sn, nz = uz * cs + vz * sn; w.push([a[0] + ra * nx, a[1] + ra * ny, a[2] + ra * nz], [b[0] + rb * nx, b[1] + rb * ny, b[2] + rb * nz], [nx, ny, nz]); }
-      for (let q = 0; q < 6; q++) { if (q !== 2 && q !== 5) headAt(w[q], w[q][0], w[q][1], w[q][2], k || 0); else if (k) headAt(w[q], w[q][0], w[q][1], w[q][2], -k); }
-      const e = [0, 1, 4, 0, 4, 3], nn = [2, 2, 5, 2, 5, 5]; if (rb <= 1e-6) { e[2] = 3; nn[2] = 5; e.length = 3; }
-      for (let q = 0; q < e.length; q++) { const p = w[e[q]], m = w[nn[q]]; put(p[0], p[1], p[2], m[0], m[1], m[2], m[0], m[1], m[2], col); }
-    }
+    for (let q = 0; q < n; q++) { const t = 2 * Math.PI * q / n, cs = Math.cos(t), sn = Math.sin(t), nx = ux * cs + vx * sn, ny = uy * cs + vy * sn, nz = uz * cs + vz * sn;
+      headAt(TA[q], a[0] + ra * nx, a[1] + ra * ny, a[2] + ra * nz, k || 0); headAt(TB[q], b[0] + rb * nx, b[1] + rb * ny, b[2] + rb * nz, k || 0); headAt(TN, nx, ny, nz, k ? -k : 0); TW[q] = way(TN[0], TN[1], TN[2]); }
+    const c = tone(col); for (let q = 0; q < n; q++) { const e = (q + 1) % n, a0 = TA[q], b0 = TB[q], a1 = TA[e], b1 = TB[e], w0 = TW[q], w1 = TW[e]; put(a0[0], a0[1], a0[2], w0, w0, c); put(b0[0], b0[1], b0[2], w0, w0, c); if (rb > 1e-6) { put(b1[0], b1[1], b1[2], w1, w1, c); put(a0[0], a0[1], a0[2], w0, w0, c); put(b1[0], b1[1], b1[2], w1, w1, c); } put(a1[0], a1[1], a1[2], w1, w1, c); }
   }
+  const TA = V(8), TB = V(8), TN = new Float64Array(3);
 
   // the wing: a point of its flat plan (x out from the shoulder, y ahead, z above the plan) bends about the shoulder by its beat, and past the wrist by the hand's own beat too. side: 1 the right wing, -1 the left
-  const W = { side: 1, f: 0, h: 0, xw: 0, x: 0, y: 0, z: 0, tw: 0 };
+  const W = { side: 1, f: 0, h: 0, xw: 0, x: 0, y: 0, z: 0, tw: 0, cf: 1, sf: 0, cg: 1, sg: 0 };
+  function beat() { W.cf = Math.cos(W.f); W.sf = Math.sin(W.f); W.cg = Math.cos(W.f + W.h); W.sg = Math.sin(W.f + W.h); } // once W.f and W.h stand
   function wing(o, x, y, z) {
-    const cf = Math.cos(W.f), sf = Math.sin(W.f); let X, Z; z += W.tw * y; // the wing's twist: its trailing edge lower or higher
-    if (x <= W.xw) { X = x * cf - z * sf; Z = x * sf + z * cf; } else { const g = W.f + W.h, cg = Math.cos(g), sg = Math.sin(g), d = x - W.xw; X = W.xw * cf + d * cg - z * sg; Z = W.xw * sf + d * sg + z * cg; }
+    let X, Z; z += W.tw * y; // the wing's twist: its trailing edge lower or higher
+    if (x <= W.xw) { X = x * W.cf - z * W.sf; Z = x * W.sf + z * W.cf; } else { const d = x - W.xw; X = W.xw * W.cf + d * W.cg - z * W.sg; Z = W.xw * W.sf + d * W.sg + z * W.cg; }
     o[0] = W.side * (W.x + X); o[1] = W.y + y; o[2] = W.z + Z; return o;
   }
   const NF = new Float64Array(3), OA = V(8), PA = V(8);
   function leaf(place, x, y, z, ang, len, w, tip, drop, cols, stops) { // a feather in a flat plan: from its root (x, y, z) along ang (rad from the plan's x), len long, 2 w wide. tip: 1 a point, 0 a round end. drop: how far its tip hangs. cols: its colors from root to tip, one a segment. place: the plan's way into the bird's frame
-    const cx = Math.cos(ang), cy = Math.sin(ang), n = cols.length, wa = [];
-    for (let i = 0; i <= n; i++) { const t = stops[i], hw = w * (t < 0.12 ? 0.45 + 4.5 * t : t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3 * (0.35 + 0.6 * tip)), d = t * len, zz = z - drop * t * t; wa.push(hw); place(PA[0], x + cx * d - cy * hw, y + cy * d + cx * hw, zz); place(PA[1], x + cx * d + cy * hw, y + cy * d - cx * hw, zz);
+    const cx = Math.cos(ang), cy = Math.sin(ang), n = cols.length;
+    for (let i = 0; i <= n; i++) { const t = stops[i], hw = w * (t < 0.12 ? 0.45 + 4.5 * t : t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3 * (0.35 + 0.6 * tip)), d = t * len, zz = z - drop * t * t; place(PA[0], x + cx * d - cy * hw, y + cy * d + cx * hw, zz); place(PA[1], x + cx * d + cy * hw, y + cy * d - cx * hw, zz);
       place(PA[2], x + cx * d, y + cy * d, zz + 0.15 * w); // its shaft stands a little over its edges
       if (i > 0) {
         for (let q = 0; q < 3; q++) { NF[q] = 0; }
@@ -154,18 +159,18 @@ FBF.bird = (function () {
       }
       for (let q = 0; q < 3; q++) { PA[3][q] = PA[0][q]; PA[4][q] = PA[1][q]; PA[5][q] = PA[2][q]; }
     }
-    return wa;
   }
   const RAD = Math.PI / 180, lerp = (a, b, k) => a + (b - a) * k;
   function wings(L, P) { // two wings: a row of secondaries on the arm, a row of primaries on the hand, two rows of coverts over their roots, and the leading edge. P.spread: 1 open, 0 folded along the body
     const K = L.col, sp = Math.min(1, Math.max(0, P.spread)), fold = 1 - sp, pr = L.pri, se = L.sec, tip = L.tip;
     for (const side of [1, -1]) {
       const at = side > 0 ? PART.right : PART.left, g = P.mix.wing, nf = se.n + pr.n; W.side = side; W.f = side > 0 || P.flapL === undefined ? P.flap : P.flapL; W.h = P.hand; W.tw = (P.twist || 0) * sp; W.x = lerp(0.036, 0.030, sp); W.y = lerp(0.052, 0.060, sp); W.z = lerp(0.020, 0.022, sp);
-      const wx = lerp(0.016, L.wrist[0], sp), wy = lerp(0.034, L.wrist[1], sp), hx = wx + lerp(0.006, L.hand[0], sp), hy = wy + lerp(-0.055, L.hand[1], sp); W.xw = wx;
+      const wx = lerp(0.016, L.wrist[0], sp), wy = lerp(0.034, L.wrist[1], sp), hx = wx + lerp(0.006, L.hand[0], sp), hy = wy + lerp(-0.055, L.hand[1], sp); W.xw = wx; beat();
       const cS = L.low ? [K.wing2, K.wingTip] : [K.wing2, K.wing2, K.wingTip], cP = L.low ? cS : [K.wing2, K.wingTip, K.wingTip], st = L.low ? [0, 0.72, 1] : [0, 0.45, 0.8, 1];
       for (let i = 0; i < se.n; i++) { if (!cut(at + group(i, nf, g))) continue; const t = (i + 0.5) / se.n, a = lerp(-93 + 2 * t, lerp(se.from, se.to, t), sp), len = se.len * lerp(0.9, 1, t) * lerp(0.92, 1, sp) * torn(i + (side > 0 ? 20 : 40)); leaf(wing, wx * t, wy * t - 0.004, -0.0006 * i, a * RAD, len, se.w, 0.1, 0.012, cS, st); }
       for (let i = 0; i < pr.n; i++) { if (!cut(at + group(se.n + i, nf, g))) continue; const t = i / (pr.n - 1), a = lerp(-92 + 3 * t, lerp(pr.from, pr.to, Math.pow(t, 1.25)), sp); leaf(wing, lerp(wx, hx, t), lerp(wy, hy, t) - 0.003, -0.0006 * (se.n + i), a * RAD, pr.len[i] * torn(i + (side > 0 ? 60 : 80)), pr.w * lerp(1.1, 0.95, t), tip, 0.010 + 0.012 * t, cP, st); }
       const cc = L.low ? [K.wing] : [K.wing, K.wing], c2 = [K.back, K.wing], s2 = L.low ? [0, 1] : [0, 0.6, 1];
+      if (L.low === 2) { if (cut(at)) { leaf(wing, wx * 0.45, wy * 0.6 + 0.004, 0.004, lerp(-93, se.from, sp) * RAD, 0.062, 0.62 * wx + 0.012, 0.05, 0.004, cc, s2); wing(T0, -0.004, -0.006, 0.0); wing(T1, wx, wy, 0.002); wing(T2, hx, hy, 0.001); tube(T0, T1, 0.0145, 0.0095, 3, K.back, 0); tube(T1, T2, 0.0095, 0.0040, 3, K.wing, 0); } continue; } // a tiny bird: one covert and a thin leading edge
       for (let row = 0; row < (L.low ? 1 : 2); row++) { const n = nf - 1; for (let i = 0; i < n; i++) { if (!cut(at + group(i, n, g))) continue; const t = i / (n - 1), arm = t < 0.55, u = arm ? t / 0.55 : (t - 0.55) / 0.45, X = arm ? wx * u : lerp(wx, hx, u), Y = arm ? wy * u : lerp(wy, hy, u), a = arm ? lerp(-93, lerp(se.from, se.to, u), sp) : lerp(-92, lerp(pr.from, pr.to, u), sp), len = (row ? 0.034 : 0.066) * (arm ? 1 : lerp(1, 0.75, u)); leaf(wing, X, Y + 0.004, 0.004 + 0.003 * row - 0.0002 * i, a * RAD, len, 0.0190, 0.05, 0.004, row ? c2 : cc, s2); } }
       if (L.aces && P.level > 1) for (let i = side > 0 ? 0 : 1; i < P.level - 1; i += 2) { const q = i >> 1, X = wx * 0.42 + 0.036 * q, Y = lerp(wy * 0.6, hy, Math.min(1, X / hx)) - 0.040; for (const z of sp > 0.9 ? [0.0110, -0.0085] : [-0.0085]) { wing(T0, X, Y + 0.022, z); wing(T1, X + 0.0125, Y - 0.012, z); wing(T2, X - 0.0125, Y - 0.012, z); wing(T3, X, Y - 0.004, z); wing(E0, 0, 0, 1); wing(E1, 0, 0, 0); for (let r = 0; r < 3; r++) E0[r] = (E0[r] - E1[r]) * (z > 0 ? 1 : -1); tri(T0, T1, T3, OZ, OZ, OZ, E0, ACE); tri(T0, T3, T2, OZ, OZ, OZ, E0, ACE); } } // a fighter's marks: a paper dart for each level over the first, over and under its wings in turn
       // the leading edge: a tapered roll from the shoulder over the wrist to the hand's end
@@ -183,13 +188,17 @@ FBF.bird = (function () {
   const E0 = new Float64Array(3), E1 = new Float64Array(3);
   function face(L, P) { // the beak and the eyes
     if (!cut(PART.head)) return; const K = L.col, b = L.beak, r = L.rings[L.rings.length - 1], y0 = r[0] - 0.006, open = P.open || 0, zc = b.z;
+    if (L.low === 2) { // a tiny bird: a beak, two dark eyes, and what its level put on its head
+      U0[0] = 0; U0[1] = y0 - 0.004; U0[2] = zc; U1[0] = 0; U1[1] = y0 + 0.92 * b.len; U1[2] = zc - 0.8 * b.hook; tube(U0, U1, b.w * 1.05, 0, 4, K.beak, 1); const ey = L.eye.y, er = 1.3 * L.eye.r; let hw = 0, hz = 0; for (let i = 1; i < L.rings.length; i++) { const p = L.rings[i - 1], q = L.rings[i]; if (ey >= p[0] && ey <= q[0]) { const t = (ey - p[0]) / (q[0] - p[0]); hw = lerp(p[2], q[2], t); hz = lerp(p[1], q[1], t); } }
+      for (const s of [1, -1]) { headAt(E0, s * 0.95, 0.31, 0.1, -1); headAt(T0, s * hw * 1.06, ey - er, hz + 0.007 - er, 1); headAt(T1, s * hw * 1.06, ey + er, hz + 0.007 - er, 1); headAt(T2, s * hw * 1.02, ey, hz + 0.007 + er, 1); tri(T0, T1, T2, OZ, OZ, OZ, E0, L.pupil ? K.iris : K.ring); }
+      if (P.level > 1 && L.hackle) trophies(P.level - 1, (a, b) => tube(a, b, 0.0036, 0.0036, 3, WOOD, 0.8)); if (P.level > 1 && L.crown) crown(P.level - 1, (a, b, d, e, t, n) => { headAt(E0, n[0], n[1], n[2], -1); headAt(T0, a[0], a[1], a[2], 1); headAt(T1, b[0], b[1], b[2], 1); headAt(T2, t[0], t[1], t[2], 1); tri(T0, T1, T2, OZ, OZ, OZ, E0, GOLD); }); return; }
     const n = L.low ? 2 : 5, m8 = L.low ? 5 : 8, up = (t, o) => { o[0] = 0; o[1] = y0 + 0.004 + (b.len + 0.002) * (t - 0.10 * (b.hook / b.len) * t * t * t); o[2] = zc + 0.0025 - b.hook * Math.pow(t, 2.6) + 0.30 * open * b.len * t; return o; }, wide = (t) => b.w * (1 - 0.30 * t - 0.70 * t * t * t);
     if (!L.low) tube([0, y0 - 0.006, zc + 0.0025], up(0.14, U1), b.w * 1.10, wide(0.14) * 1.05, 8, K.cere, 1); // the cere, or the crow's bristles
     for (let i = 0; i < n; i++) { const t0 = i ? i / n : 0.05, t1 = (i + 1) / n; tube(up(t0, U0), up(t1, U1), wide(t0), i === n - 1 ? 0 : wide(t1), m8, K.beak, 1); } // the upper beak, down to its hook
     tube([0, y0 + 0.002, zc - 0.0045], [0, y0 + 0.74 * b.len, zc - 0.0060 - 0.75 * open * b.len], b.w * 0.74, 0, L.low ? 4 : 6, K.beak, 1);
     const ey = L.eye.y, er = L.eye.r; let hw = 0, hz = 0; for (let i = 1; i < L.rings.length; i++) { const p = L.rings[i - 1], q = L.rings[i]; if (ey >= p[0] && ey <= q[0]) { const t = (ey - p[0]) / (q[0] - p[0]); hw = lerp(p[2], q[2], t); hz = lerp(p[1], q[1], t); } }
     for (const s of [1, -1]) for (let k = 0; k < 3; k++) { // a ring, the dark eye, and its glint, each a small dome that looks out and a little ahead
-      const cz = hz + 0.007, rr = [er * 1.32, er, er * 0.32][k], out = hw * 0.985 + [0.0002, 0.0022, 0.0040][k], col = [K.ring, K.iris, [255, 255, 255]][k], gy = k === 2 ? 0.3 * er : 0, gz = k === 2 ? 0.35 * er : 0, n = L.low ? (k === 2 ? 3 : 6) : 8, nx = s * 0.95, ny = 0.31;
+      const cz = hz + 0.007, rr = [er * 1.32, er, er * (L.pupil ? 0.46 : 0.32)][k], out = hw * 0.985 + [0.0002, 0.0022, 0.0040][k], col = [K.ring, K.iris, L.pupil ? K.ring : [255, 255, 255]][k], gy = k === 2 ? (L.pupil ? 0.05 : 0.3) * er : 0, gz = k === 2 ? (L.pupil ? -0.18 : 0.35) * er : 0, n = L.low ? (k === 2 ? 3 : 6) : 8, nx = s * 0.95, ny = 0.31;
       const at = (o, u, v, d) => { const X = s * out - (s * 0.31) * u + nx * d, Y = ey + 0.95 * u + ny * d; return headAt(o, X, Y, cz + v, 1); };
       headAt(E0, nx, ny, 0.1, -1);
       for (let i = 0; i < n; i++) { const a = 2 * Math.PI * i / n, d = 2 * Math.PI * (i + 1) / n; at(T0, gy, gz, 0.45 * rr); at(T1, gy + rr * Math.cos(a), gz + rr * Math.sin(a), 0); at(T2, gy + rr * Math.cos(d), gz + rr * Math.sin(d), 0); tri(T0, T1, T2, OZ, OZ, OZ, E0, col); }
@@ -198,18 +207,23 @@ FBF.bird = (function () {
       headAt(T0, s * (hw * 0.90), ey - 0.022, hz + 0.0215, 1); headAt(T1, s * (hw * 0.97), ey + 0.004, hz + 0.0200, 1); headAt(T2, s * (hw * 0.62), ey + 0.024, hz + 0.0090, 1); tube(T0, T1, 0.0012, 0.0046, 5, K.brow, 0); tube(T1, T2, 0.0046, 0.0016, 5, K.brow, 0);
       headAt(T0, s * (hw * 0.95), ey + 0.004, hz - 0.0060, 1); headAt(T1, s * (hw * 0.86), ey - 0.003, hz - 0.0240, 1); tube(T0, T1, 0.0040, 0.0010, 5, K.stripe, 0); }
     if (L.lid) for (const s of [1, -1]) { // a raven's heavy lid over the upper half of its eye, lower toward the beak: it looks down on everybody
-      const cz = hz + 0.007, rr = er * 1.42, nx = s * 0.95, ny = 0.31, at = (o, u, v, d) => { const X = s * (hw * 0.985 + 0.0046) - (s * 0.31) * u + nx * d, Y = ey + 0.95 * u + ny * d; return headAt(o, X, Y, cz + v, 1); }; headAt(E0, nx, ny, 0.4, -1); at(T0, 0, 0.10 * rr, 0.5 * er);
-      for (let i = 0; i < 6; i++) { const a = Math.PI * (-0.10 + 1.16 * i / 6), d = Math.PI * (-0.10 + 1.16 * (i + 1) / 6); at(T1, rr * Math.cos(a), rr * Math.sin(a), 0); at(T2, rr * Math.cos(d), rr * Math.sin(d), 0); tri(T0, T1, T2, OZ, OZ, OZ, E0, K.lid); } }
+      const cz = hz + 0.007, rr = er * 1.42, nx = s * 0.95, ny = 0.31, at = (o, u, v, d) => { const X = s * (hw * 0.985 + 0.0046) - (s * 0.31) * u + nx * d, Y = ey + 0.95 * u + ny * d; return headAt(o, X, Y, cz + v, 1); }; headAt(E0, nx, ny, 0.4, -1); const g0 = L.lid === 2 ? -0.17 : -0.10, g1 = L.lid === 2 ? 0.96 : 1.16; /* 2: an eagle's, low over the front of its eye: it is angry */ at(T0, L.lid === 2 ? 0.16 * rr : 0, (L.lid === 2 ? 0.40 : 0.10) * rr, 0.5 * er);
+      for (let i = 0; i < 6; i++) { const a = Math.PI * (g0 + g1 * i / 6), d = Math.PI * (g0 + g1 * (i + 1) / 6); at(T1, rr * Math.cos(a), rr * Math.sin(a), 0); at(T2, rr * Math.cos(d), rr * Math.sin(d), 0); tri(T0, T1, T2, OZ, OZ, OZ, E0, K.lid); } }
     if (P.level > 1 && L.beads) for (let i = 0; i < P.level - 1; i++) { // build 248: a merlin's necklace, a paper square of a plane that it bit for each level over the first
       const n = P.level - 1, a = n > 1 ? 2.1 * (2 * i / (n - 1) - 1) : 0, sn = Math.sin(a), cs = Math.cos(a), x = 0.054 * sn, z = 0.004 - 0.055 * cs, w = 0.0125; for (const [q, u, v] of [[T0, -w, 0], [T1, w, 0], [T2, w, 1], [T3, -w, 1]]) headAt(q, x + u * cs + 0.4 * v * w * sn, 0.098 + 0.9 * v * w, z + u * sn - 2 * w * v * (0.3 + 0.7 * Math.abs(cs)) * (cs > -0.3 ? 1 : 0.2), 0.3); headAt(E0, 0.5 * sn, 0.8, -0.5 * cs, 0); tri(T0, T1, T2, OZ, OZ, OZ, E0, ACE); tri(T0, T2, T3, OZ, OZ, OZ, E0, ACE); }
     if (P.level > 1 && L.hackle) { trophies(P.level - 1, (a, b, m) => { tube(a, b, 0.0030, 0.0030, 4, WOOD, 0.8); tube(m, [0, 1, 2].map((q) => b[q] + 0.10 * (b[q] - m[q])), 0.0034, 0.0034, 4, CHAR, 0.8); tube([0, 1, 2].map((q) => b[q] - 0.02 * (b[q] - a[q])), [0, 1, 2].map((q) => b[q] + 0.13 * (b[q] - a[q])), 0.0062, 0.0050, 6, CHAR, 0.8); });
       if (P.level > 5) for (const q of [[0.040, 0.046, 0.022, 0.016], [-0.004, -0.014, -0.030, -0.036]]) { headAt(T0, hw * 0.98, ey + q[1] * 0.45, hz + q[0], 1); headAt(T1, hw * 1.09, ey + q[3] * 0.45, hz + q[2], 1); tube(T0, T1, q[0] > 0 ? 0.0012 : 0.0040, q[0] > 0 ? 0.0040 : 0.0012, 5, SCAR, 0); } } // a scar over its right eye
+    if (L.mane) for (let row = 0; row < 3; row++) for (let i = 0; i < 7 - (row & 1); i++) { // an eagle's golden mane: three rows of pointed feathers over the back and the sides of its neck
+      const a = 1.75 * (2 * i / (6 - (row & 1)) - 1), sn = Math.sin(a), cs = Math.cos(a), y = 0.142 - 0.026 * row, w = 0.0175, l = 0.056 + 0.006 * ((i * 5 + row * 3) % 4), ra = 0.0445 + 0.006 * row, zz = 0.016 - 0.005 * row, lift = 0.013 + 0.004 * row, k = 0.75 - 0.2 * row; headAt(E0, sn, -0.15, cs, -k); headAt(T0, ra * sn - w * cs, y, zz + ra * cs + w * sn, k); headAt(T1, ra * sn + w * cs, y, zz + ra * cs - w * sn, k); headAt(T2, (ra + lift) * sn, y - l, zz + (ra + lift) * cs - 0.006, k); tri(T0, T1, T2, OZ, OZ, OZ, E0, (i + row) & 1 ? K.mane : K.mane2); }
+    if (P.level > 1 && L.crown) crown(P.level - 1, (a, b, d, e, t, n) => { headAt(E0, n[0], n[1], n[2], -1); headAt(T0, a[0], a[1], a[2], 1); headAt(T1, b[0], b[1], b[2], 1); headAt(T2, d[0], d[1], d[2], 1); headAt(T3, e[0], e[1], e[2], 1); tri(T0, T1, T2, OZ, OZ, OZ, E0, GOLD); tri(T0, T2, T3, OZ, OZ, OZ, E0, GOLD); headAt(T0, t[0], t[1], t[2], 1); tri(T3, T2, T0, OZ, OZ, OZ, E0, GOLD); tube(t, [t[0], t[1], t[2] + 0.0085], 0.0044, 0.0030, 4, RED9, 1); });
     if (L.bristle) tube([0, y0 - 0.010, zc + 0.0080], up(0.42, U1), b.w * 0.80, 0, 6, K.cap, 1); // the bristles over its beak
     if (L.hackle) L.hackle.forEach((h, i) => { for (const q of i === 1 ? [0, 1, -1] : [0.55, -0.55]) { const w = 0.017, x = q * 0.020; headAt(E0, 0.6 * q, -0.2, -0.8, 0); headAt(T0, x - w * 0.5, h[0] + 0.012, h[1] + 0.006 * Math.abs(q), 0.6); headAt(T1, x + w * 0.5, h[0] + 0.012, h[1] + 0.006 * Math.abs(q), 0.6); headAt(T2, x * 1.35, h[0] - 0.7 * h[2], h[1] - 0.52 * h[2], 0.4); tri(T0, T1, T2, OZ, OZ, OZ, E0, i === 1 ? K.hackle : K.throat); } }); // its shaggy throat
   }
-  const ACE = c(0xfaf5e8), WOOD = c(0xd9b47c), CHAR = c(0x2a2523), SCAR = c(0xd8c9bd);
+  const RED9 = c(0xd23c2c), GOLD = c(0xf6cf4a), ACE = c(0xfaf5e8), WOOD = c(0xd9b47c), CHAR = c(0x2a2523), SCAR = c(0xd8c9bd);
   function trophies(n, put9) { // build 245: burnt matches in the feathers of its head and its neck, one for each level over the first: what is left of the planes that it broke. put9(foot, tip, where its burnt end starts)
     for (let i = 0; i < n; i++) { const q = n > 1 ? 2 * i / (n - 1) - 1 : 0, back = i & 1 ? 1 : 0, l = 0.062 + 0.018 * (i * 7 % 5) / 4 - 0.012 * Math.abs(q), a = 1.05 * q, y = 0.128 - 0.030 * back, z = 0.052 - 0.010 * Math.abs(q), f = [0.026 * Math.sin(a), y, z], t = [f[0] + l * Math.sin(a), y - l * (0.42 + 0.30 * back), z + l * Math.cos(a) * 0.92]; put9(f, t, [0, 1, 2].map((k) => f[k] + 0.62 * (t[k] - f[k]))); } }
+  function crown(n, point) { // build 251: an eagle's crown of gold paper, with a point and a match head for each level over the first. point(two corners of its foot, the two over them, its tip, its way out)
+    const lean = 0.20, at = (a, z, l) => { const x = l * Math.sin(a), y = l * Math.cos(a), h = z - lean * y; return [x, 0.134 + y - lean * z, 0.0555 + h]; }; for (let i = 0; i < n; i++) { const a = 2 * Math.PI * (i - 0.5) / n, b = 2 * Math.PI * (i + 0.5) / n, m = 0.5 * (a + b); point(at(a, 0, 0.0290), at(b, 0, 0.0290), at(b, 0.014, 0.0315), at(a, 0.014, 0.0315), at(m, 0.040, 0.0365), [Math.sin(m), Math.cos(m), 0.1]); } }
   const OZ = new Float64Array(3), U0 = new Float64Array(3), U1 = new Float64Array(3);
   const F0 = new Float64Array(3), G0 = new Float64Array(3), G1 = new Float64Array(3), G2 = new Float64Array(3);
   function legs(L, P) { // two legs. P.legs: 0 tucked under the tail, 1 reached out ahead to grab, 2 down to stand, 3 round a stone, 4 clenched to hit. P.down: the way down in the bird's own frame, for a bird that stands
@@ -221,7 +235,7 @@ FBF.bird = (function () {
       else if (l === 4) { G1[0] = s * 0.024; G1[1] = hy + 0.036; G1[2] = hz - 0.030; F0[0] = s * 0.021; F0[1] = hy + 0.082; F0[2] = hz - 0.052; } // out ahead and low, clenched: a falcon hits with its fists
       else if (l === 3) { G1[0] = s * 0.030; G1[1] = hy + 0.014; G1[2] = hz - 0.016; F0[0] = s * (w2 ? 0.92 * w2 + r : 0.036); F0[1] = hy - 0.002; F0[2] = hz - 0.040; } // down under its belly, round a stone
       else { G1[0] = s * 0.022; G1[1] = hy - 0.020; G1[2] = hz + 0.002; F0[0] = s * 0.018; F0[1] = hy - 0.060; F0[2] = hz + 0.012; } // tucked back
-      tube(G0, G1, 0.0165, 0.0075, 6, K.belly, 0); tube(G1, F0, r * 1.05, r * 0.85, 5, K.leg, 0);
+      { const bt = L.leg.boot || 1; if (L.low === 2) { tube(G0, F0, 0.0120 * bt, r, 3, K.leg, 0); continue; } tube(G0, G1, 0.0165 * bt, 0.0075 * bt, 6, K.belly, 0); } tube(G1, F0, r * 1.05, r * 0.85, 5, K.leg, 0);
       for (let t = 0; t < 4; t++) { // three toes ahead and one behind, each with its claw
         const a = [-0.45, 0, 0.45, Math.PI][t], ca = Math.cos(a), sa = Math.sin(a), ln = toe * (t === 3 ? 0.7 : t === 1 ? 1.1 : 1); let ux, uy, uz, qx, qy, qz;
         if (l === 2) { ux = sa; uy = ca * -dz; uz = ca * dy; qx = 0; qy = dy; qz = dz; } else if (w2) { ux = -s * 0.30; uy = 0.80 * (t === 3 ? -1 : sa); uz = t === 3 ? -0.55 : -0.95 + 0.35 * Math.abs(sa); qx = -s * 0.9; qy = -0.3 * uy; qz = -0.35; } else if (l === 3) { ux = 0.62 * sa; uy = 0.62 * ca; uz = -0.55; qx = -0.75 * sa; qy = -0.75 * ca; qz = -0.65; } else if (l === 4) { ux = 0.50 * sa; uy = t === 3 ? -0.10 : 0.62 * ca; uz = t === 3 ? -0.62 : -0.20; qx = -0.8 * sa; qy = t === 3 ? 0.9 : -0.9; qz = t === 3 ? -0.2 : -0.9; } else if (l === 1) { ux = sa; uy = 0.55 * ca; uz = 0.83 * ca; if (t === 3) { uy = -0.2; uz = -0.95; } qx = 0; qy = 0.8; qz = -0.5; if (t === 3) { qy = 0.9; qz = 0.3; } } else { ux = 0.5 * sa; uy = -0.85; uz = -0.3 * ca; qx = 0; qy = 0.4; qz = -0.7; }
@@ -237,10 +251,17 @@ FBF.bird = (function () {
   }
   function head(L, P) { H.y = L.neck[0]; H.z = L.neck[1]; H.p = P.nod || 0; H.w = P.look || 0; }
   function frame(kind, P) { const L = LOOKS[kind]; S = P.span; for (let i = 0; i < 9; i++) M[i] = P.R[i]; for (let i = 0; i < 3; i++) M[9 + i] = P.at[i]; head(L, P); if (!P.mix) P.mix = own(kind); LV = MIX[kind].top ? lvl(P.level) : 0; return L; }
+  const LOW = [{}, {}]; // build 251: each look with few flat faces, for a bird that is small on the screen (P.low 1), and with as few as its outline needs, for one that is tiny (2): a wave has many of them
+  function few(kind, L, low) { // the look of a kind with fewer faces, made once
+    const O = LOW[low - 1]; if (O[kind]) return O[kind]; if (low === 1) return (O[kind] = L.low ? L : Object.assign({}, L, { low: 1, sides: 10 }));
+    const nr = L.rings.length, NK = neckOf(L), at = []; for (let i = 0; i < nr; i++) if (i === 0 || i === nr - 1 || i === NK || (i < NK ? i % 2 === 0 : (i - NK) % 2 === 0)) at.push(i);
+    const thin = (A, n) => { const a = A.len, big = 0.92 * A.n / n; return Object.assign({}, A, { n: n, w: A.w * big, len: Array.isArray(a) ? Array.from({ length: n }, (_, i) => a[Math.round(i * (A.n - 1) / (n - 1))]) : a }); }; // fewer and wider feathers, to the same outline
+    return (O[kind] = Object.assign({}, L, { low: 2, sides: 6, rings: at.map((i) => L.rings[i]), head: at.indexOf(NK), hood: 0, streaks: null, sec: thin(L.sec, 2), pri: thin(L.pri, 4), tail: Object.assign(thin(L.tail, 3), { bars: 0 }), aces: 0, beads: 0, lid: 0, bristle: 0 }));
+  }
   function draw(buf, kind, P) { // a bird's cut paper into the buffer. P: its pose: at (its place, m), R (9 numbers: its ways right, ahead and up in the world), span (m), mix, ink and lost (above), and the numbers that the parts read. Its first vertex and its count
-    const L = frame(kind, P), first = buf.n; B = buf; paper = ALL & ~((P.ink || 0) | (P.lost || 0));
+    const L0 = frame(kind, P), L = P.low ? few(kind, L0, P.low) : L0, first = buf.n; B = buf; slot = P.slot || 0; if (slot) turn(buf, slot, P); paper = ALL & ~((P.ink || 0) | (P.lost || 0));
     body(L); face(L, P); tail(L, P); wings(L, P); legs(L, P);
-    B = null; return [first, buf.n - first];
+    B = null; slot = 0; return [first, buf.n - first];
   }
 
   // ---- The strokes. A piece is 28 floats (draw.wgsl's KIn): 6 vec4s of the stroke, and the joints that the bird holds
@@ -250,12 +271,13 @@ FBF.bird = (function () {
   let part = 0; // the part that the stroke belongs to
   const at3 = (x, y, z) => { const o = G[ng++]; o[0] = x; o[1] = y; o[2] = z; return o; };
   const world = (o) => { const x = o[0], y = o[1], z = o[2]; for (let k = 0; k < 3; k++) o[k] = M[9 + k] + S * (M[k] * x + M[3 + k] * y + M[6 + k] * z); return o; };
+  const FAT = Float64Array.from({ length: 65 }, (_, i) => 0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, Math.pow(i / 64, 0.8)))); // how wide the brush stands along a stroke, thin at both ends
   function sweep(K, w, seed, dry, fine, from, to) { // the stroke through G's points: smooth between them, fine pieces to each stretch, w wide (m) at its middle. from, to: only the stretches between these two points
     const n = ng; ng = 0; if (n < 2) return; let m = 0, L = 0; const a = from === undefined ? 0 : from, b = to === undefined ? n - 1 : to;
     for (let i = a; i < b; i++) { const p0 = G[Math.max(a, i - 1)], p1 = G[i], p2 = G[i + 1], p3 = G[Math.min(b, i + 2)]; for (let k = i === a ? 0 : 1; k <= fine; k++) { const t = k / fine, t2 = t * t, t3 = t2 * t, o = Q[m++]; for (let q = 0; q < 3; q++) o[q] = 0.5 * (2 * p1[q] + (p2[q] - p0[q]) * t + (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q]) * t2 + (3 * p1[q] - p0[q] - 3 * p2[q] + p3[q]) * t3); } }
     for (let i = 0; i < m; i++) { if (i) L += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1], Q[i][2] - Q[i - 1][2]); Q[i][3] = L; }
-    const wide = (u) => w * (0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, Math.pow(u, 0.8)))), f = K.f;
-    for (let i = 0; i + 1 < m && K.n < K.cap; i++) { const o = K.n++ * PIECE, A = Q[i], B2 = Q[i + 1], C = Q[i - 1], D = Q[i + 2]; for (let q = 0; q < 3; q++) { f[o + q] = A[q]; f[o + 4 + q] = B2[q]; f[o + 8 + q] = C ? C[q] : 0; f[o + 12 + q] = i + 2 < m ? D[q] : 0; } f[o + 3] = wide(A[3] / L); f[o + 7] = wide(B2[3] / L); f[o + 11] = i ? 1 : 0; f[o + 15] = i + 2 < m ? 1 : 0; f[o + 16] = A[3]; f[o + 17] = B2[3]; f[o + 18] = L; f[o + 19] = seed; f[o + 23] = dry; f[o + 27] = part; }
+    const wide = (u) => { const x = 64 * Math.min(1, u), i = Math.min(63, x | 0); return w * (FAT[i] + (FAT[i + 1] - FAT[i]) * (x - i)); }, f = K.f; let wa = m > 1 ? wide(0) : 0, wb = 0;
+    for (let i = 0; i + 1 < m && K.n < K.cap; i++, wa = wb) { wb = wide(Q[i + 1][3] / L); const o = K.n++ * PIECE, A = Q[i], B2 = Q[i + 1], C = Q[i - 1], D = Q[i + 2]; for (let q = 0; q < 3; q++) { f[o + q] = A[q]; f[o + 4 + q] = B2[q]; f[o + 8 + q] = C ? C[q] : 0; f[o + 12 + q] = i + 2 < m ? D[q] : 0; } f[o + 3] = wa; f[o + 7] = wb; f[o + 11] = i ? 1 : 0; f[o + 15] = i + 2 < m ? 1 : 0; f[o + 16] = A[3]; f[o + 17] = B2[3]; f[o + 18] = L; f[o + 19] = seed; f[o + 23] = dry; f[o + 27] = part; }
   }
   const X0 = new Float64Array(3), X1 = new Float64Array(3), X2 = new Float64Array(3);
   function rim(L, i, side, eye, share, o) { // the point of the body at ring i that the eye sees on its edge, on one side: where a draftsman's line round the body runs. share: 1 the edge, less: nearer the middle
@@ -270,7 +292,7 @@ FBF.bird = (function () {
     const NK = neckOf(L), brush = L.low ? (k, w, q, dry, fine, a, b) => sweep(k, w, q, dry, 2, a, b) : sweep, sp = Math.min(1, Math.max(0, P.spread)), pr = L.pri, se = L.sec, nf = se.n + pr.n;
     for (const side of [1, -1]) { // a wing: its leading edge out to the tip in one stroke, and then its feathers inward, each from near the shoulder out along the feathers that it stands for
       const base = side > 0 ? PART.right : PART.left; W.side = side; W.f = side > 0 || P.flapL === undefined ? P.flap : P.flapL; W.h = P.hand; W.tw = (P.twist || 0) * sp; W.x = lerp(0.036, 0.030, sp); W.y = lerp(0.052, 0.060, sp); W.z = lerp(0.020, 0.022, sp);
-      const wx = lerp(0.016, L.wrist[0], sp), wy = lerp(0.034, L.wrist[1], sp), hx = wx + lerp(0.006, L.hand[0], sp), hy = wy + lerp(-0.055, L.hand[1], sp), g = m.wing; W.xw = wx;
+      const wx = lerp(0.016, L.wrist[0], sp), wy = lerp(0.034, L.wrist[1], sp), hx = wx + lerp(0.006, L.hand[0], sp), hy = wy + lerp(-0.055, L.hand[1], sp), g = m.wing; W.xw = wx; beat();
       for (let k = 0; k < g; k++) { if (!has(base + k)) continue; let a = 0, len = 0, rx = 0, ry = 0, n = 0; // its feathers: their root, their way and their length, more by the outer ones
         for (let i = 0; i < nf; i++) if (group(i, nf, g) === k) { const p = i >= se.n, w = ++n, t = p ? (i - se.n) / (pr.n - 1) : (i + 0.5) / se.n; a += w * (p ? lerp(-92 + 3 * t, lerp(pr.from, pr.to, Math.pow(t, 1.25)), sp) : lerp(-93 + 2 * t, lerp(se.from, se.to, t), sp)); len += w * (p ? pr.len[i - se.n] : se.len * lerp(0.92, 1, sp)); rx += w * (p ? lerp(wx, hx, t) : wx * t); ry += w * (p ? lerp(wy, hy, t) : wy * t); }
         n = n * (n + 1) / 2; a *= RAD / n; len /= n; rx /= n; ry /= n;
@@ -285,6 +307,7 @@ FBF.bird = (function () {
         const n = ng, k = NK - 1; if (hd && bd) brush(K, S * WIDE.body, sd + 40, 0.42, 3); else if (hd) brush(K, S * WIDE.body, sd + 40, 0.42, 3, k, n - 1 - k); else { const keep = []; for (let i = 0; i < n; i++) keep.push([G[i][0], G[i][1], G[i][2]]); brush(K, S * WIDE.body, sd + 41, 0.26, 3, 0, k); for (let i = 0; i < n; i++) at3(keep[i][0], keep[i][1], keep[i][2]); brush(K, S * WIDE.body, sd + 42, 0.26, 3, n - 1 - k, n - 1); } }
       if (bd) for (let q = 1; q < m.body; q++) { const s = q & 1 ? -1 : 1, sh = [0, 0.38, 0.30, 0.72, 0.66][q]; for (let i = NK; i >= 1; i--) put3(i, s, sh); brush(K, S * WIDE.more, sd + 50 + q, 0.70, 3); } // more weight: strokes along its breast and its back
       if (hd && P.level > 1 && L.hackle) trophies(P.level - 1, (a, b) => { world(headAt(at3(0, 0, 0), a[0], a[1], a[2], 0.8)); world(headAt(at3(0, 0, 0), b[0], b[1], b[2], 0.8)); brush(K, S * 0.011, sd + 90 + 7 * a[0], 0.05, 2); });
+      if (hd && P.level > 1 && L.crown) { crown(P.level - 1, (a, b, d, e, t) => { for (const q of [e, t]) world(headAt(at3(0, 0, 0), q[0], q[1], q[2], 1)); }); brush(K, S * 0.0105, sd + 91, 0.08, 2); }
       if (hd) for (const s of [1, -1]) { const y = L.eye.y; let hw = 0, hz = 0; for (let i = 1; i < nr; i++) { const p = L.rings[i - 1], q = L.rings[i]; if (y >= p[0] && y <= q[0]) { const t = (y - p[0]) / (q[0] - p[0]); hw = lerp(p[2], q[2], t); hz = lerp(p[1], q[1], t); } } // the eye that looks this way: one dab
         headAt(X0, s * hw * 0.9, y, hz + 0.006, 1); headAt(X1, s * 0.95, 0.31, 0.1, -1); if ((e[0] - X0[0]) * X1[0] + (e[1] - X0[1]) * X1[1] + (e[2] - X0[2]) * X1[2] < 0.05) continue; world(headAt(at3(0, 0, 0), s * hw * 0.95, y - 0.010, hz + 0.003, 1)); world(headAt(at3(0, 0, 0), s * hw * 0.93, y + 0.003, hz + 0.001, 1)); brush(K, S * WIDE.eye, sd + 60, 0.05, 2); } }
     { const l = P.legs || 0, dn = P.down || DN, dz = dn[2], dy = dn[1]; for (const s of [1, -1]) { if (!has(s > 0 ? PART.legR : PART.legL)) continue; const hx = s * 0.021, hy = -0.030, hz = -0.030; // a leg: one stroke from the belly to the toes; more grip: a second one for the toes on the other side
@@ -326,6 +349,7 @@ FBF.bird = (function () {
     const o = [], all = [1 << PART.head, ALL & ~(1 << PART.head)], ink = P.ink, lost = P.lost; P.lost = 0; for (let k = 0; k < 3; k++) EYE[k] = P.at[k] + 3 * P.span * P.R[6 + k];
     for (const a of all) { P.ink = a; SP.n = 0; strokes(SP, kind, P, EYE); let was = -1, n = 0, q = null; const end = () => { if (q) { q[1] /= n; q[2] /= n; q[3] /= n; o.push(q); } }; for (let i = 0; i < SP.n; i++) { const f = i * PIECE, b = SP.f[f + 27]; if (b !== was) { end(); was = b; n = 0; q = [b, 0, 0, 0]; } for (let k = 0; k < 3; k++) q[1 + k] += SP.f[f + k]; n++; } end(); }
     P.ink = ink; P.lost = lost; const seen = new Map(); for (const q of o) if (!seen.has(q[0])) seen.set(q[0], q); return [...seen.values()]; }
+  function lay(k) { slot = k; } // the boxes and sheets from now on lie in the frame of place k of the table of turns (0: in the world)
   function box(buf, a, b, h, col) { // a stick (or a string) of the world into the buffer: a bar from a to b with half its width h (m)
     B = buf; S = 1; M.fill(0); M[0] = M[4] = M[8] = 1; tube(a, b, h, h, 4, col, 0); B = null;
   }
@@ -334,5 +358,5 @@ FBF.bird = (function () {
     const e = [q[1][0] - q[0][0], q[1][1] - q[0][1], q[1][2] - q[0][2]], f = [q[3][0] - q[0][0], q[3][1] - q[0][1], q[3][2] - q[0][2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
     tri(q[0], q[1], q[2], o[0], o[1], o[2], n, col); tri(q[0], q[2], q[3], o[0], o[2], o[3], n, col); B = null;
   }
-  return { STRIDE: STRIDE, PIECE: PIECE, LOOKS: LOOKS, PART: PART, ALL: ALL, MIX: MIX, roll: roll, own: own, make: make, inks: inks, draw: draw, strokes: strokes, spots: spots, beakTip: beakTip, GRIP: GRIP, footAt: footAt, fistAt: fistAt, stone: stone, stoneInk: stoneInk, hoop: hoop, splash: splash, RED: RED, OCHRE: OCHRE, INK: INK, box: box, sheet: sheet };
+  return { STRIDE: STRIDE, PIECE: PIECE, LOOKS: LOOKS, PART: PART, ALL: ALL, MIX: MIX, roll: roll, own: own, make: make, turn: turn, TURNS: TURNS, inks: inks, draw: draw, strokes: strokes, spots: spots, beakTip: beakTip, GRIP: GRIP, footAt: footAt, fistAt: fistAt, stone: stone, stoneInk: stoneInk, hoop: hoop, splash: splash, RED: RED, OCHRE: OCHRE, INK: INK, box: box, sheet: sheet, lay: lay };
 })();

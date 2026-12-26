@@ -159,7 +159,7 @@ FBF.engine = (function () {
     { // build 247 (Tony, 2026-12-25, 21:55: "Fix whatever is late first. Do a perf scan."): the list of a step that flies free (word 71 at 1), with no kernel that has nothing to do there: no search for contacts and no kernel of theirs, no rigid stop and no
       // rigid correction, the start at the carried shape (in every step of the study's flights the search for the best start took that one) and the whole of the one coarse correction (its line search took all of it, each time). The same numbers as the long list, bit for bit
       const no = new Set(['pre', 'touchJ', 'touchS', 'tdecide', 'rstop', 'startGF', 'startG', 'pick', 'sweep', 'grad', 'blkK', 'blkD', 'linePF', 'lineP', 'pickP', 'press']), all = E.list; E.list = []; go('tdecide', S.decide[3], 1, null, 'touch');
-      E.calm = E.list.concat(all.filter((d, i) => i < E.moreAt || i >= E.moreTo).filter((d) => d.fam !== 'rigid' && !no.has(d.k))); E.list = all; E.calmWood = E.calm.findIndex((d) => d.k === 'over');
+      E.calm = E.list.concat(all.filter((d, i) => i < E.moreAt || i >= E.moreTo).filter((d) => d.fam !== 'rigid' && !no.has(d.k))); E.list = all; E.calmWood = E.calm.findIndex((d) => d.k === 'over'); E.calmRock = E.calm.findIndex((d) => d.k === 'papS'); // (build 251: a stone that is far from the plane falls on in these steps too)
     }
     { // the pieces (build 137), after each step's summary: a search's start, four rounds, and its end. With no search they return at once
       const all = E.list; E.list = [];
@@ -313,7 +313,7 @@ FBF.engine = (function () {
       if (web) put(E, ps, E.airWeb);
       if (grip) put(E, ps, E.airGrip);
       if (webs) put(E, ps, E.webS); // build 231: while she works on a chunk each damaged stick of it gets a web, before the step's glue reads the marks. Build 239: in each step in which the float carries the plane, and once more after it, so no stick stays free. After the air, which takes the marks as the last step left them (test/cpu_step.js's putWebs)
-      const one = way > 1.5; if (calm) for (let k = 0; k < E.calm.length; k++) { if (E.wooded && k === E.calmWood) { put(E, ps, E.woods[0]); put(E, ps, E.woods[1]); } put(E, ps, E.calm[k]); }
+      const one = way > 1.5; if (calm) for (let k = 0; k < E.calm.length; k++) { if (E.wooded && k === E.calmWood) { put(E, ps, E.woods[0]); put(E, ps, E.woods[1]); } if (rock && k === E.calmRock) put(E, ps, E.rockS); put(E, ps, E.calm[k]); }
       else for (let k = 1; k < E.perStep; k++) { if (one) { if (k === E.moreAt) k = E.moreTo; if (k === E.rigidAt) k = E.rigidTo; } if (reel && k === E.offsAt) put(E, ps, E.airTurn); if (rock && k === E.papAt) put(E, ps, E.rockS); if (E.wooded && k === E.woodAt) { put(E, ps, E.woods[0]); put(E, ps, E.woods[1]); } put(E, ps, E.list[k]); }
       for (let k = 0; k < E.pieList.length; k++) put(E, ps, E.pieList[k]); // the pieces, after the step's summary
       E.dispatches += (calm ? E.calm.length + E.pieList.length : E.everyStep - (one ? E.moreTo - E.moreAt + E.rigidTo - E.rigidAt : 0)) + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (haul ? E.airHaul.length : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (grip ? 1 : 0) + (rock ? 1 : 0) + (E.wooded ? 2 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build || load ? 1 : 0);
