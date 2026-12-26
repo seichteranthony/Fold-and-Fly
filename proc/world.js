@@ -176,11 +176,13 @@ FBF.world = (function () {
     return { caps: Wd.caps, ground: Wd.ground, mesh: Wd.mesh, wheel: C.gear.radius, leg: C.gear.leg, legBack: C.gear.back, legRise: 1 / C.gear.rise, kw: kw, kgd: kw * (C.contactTime / C.groundTime) * (C.contactTime / C.groundTime), mu: P.course.friction, roll: P.course.wheel, g: P.g, margin: T.margin, K: T.planes, slide: T.slide, stop: P.course.stopSpeed, fine: T.fine, Wd: Wd, pk: FBF.pickups ? FBF.pickups.make() : null }; // build 203: pk, a flight's band pickups (proc/pickups.js) // build 198: the mesh, and a wheel's radius (its rim touches)
   }
   const GP = new Float64Array(4);
-  function gap(Wd, x, y, z) { // build 181: from the point (x, y, z) to the scene's nearest surface (m): the ground (build 198: its mesh), or a capsule's wood
+  function gap(Wd, x, y, z) { // build 181: from the point (x, y, z) to the scene's nearest surface (m): the ground (build 198: its mesh), a capsule's wood, or a line of a forest's wood near the plane's way (forestlab/limbs.js: 8 floats a line, the ends and the thickness at them)
     let g = z - Wd.ground; if (Wd.mesh) { const m = meshPlane(Wd.mesh, x, y, z - Wd.ground, 0, GP); if (m) g = m[3]; else if (Wd.mesh.mode === 1) g = z - heightAt(Wd, x, y); } // build 199: the valley's own height outside the mesh
     for (let i = 0; i < Wd.caps.length; i++) { const c = Wd.caps[i], a = c.a, b = c.b, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], L2 = ux * ux + uy * uy + uz * uz;
       let t = L2 > 0 ? ((x - a[0]) * ux + (y - a[1]) * uy + (z - a[2]) * uz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
       const dx = x - a[0] - t * ux, dy = y - a[1] - t * uy, dz = z - a[2] - t * uz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - c.r; if (d < g) g = d; }
+    if (Wd.wood) { const f = Wd.wood.f; for (let i = 0; i < Wd.wood.n; i++) { const o = 8 * i, dx = f[o + 4] - f[o], dy = f[o + 5] - f[o + 1], dz = f[o + 6] - f[o + 2], qx = x - f[o], qy = y - f[o + 1], qz = z - f[o + 2]; let s = (qx * dx + qy * dy + qz * dz) / (dx * dx + dy * dy + dz * dz + 1e-12); s = s < 0 ? 0 : s > 1 ? 1 : s;
+      const ex = qx - s * dx, ey = qy - s * dy, ez = qz - s * dz, d = Math.sqrt(ex * ex + ey * ey + ez * ez) - f[o + 3]; if (d < g) g = d; } }
     return g;
   }
   return { make: make, numbers: numbers, throwVelocity: throwVelocity, slotOf: slotOf, gap: gap, W: W, MESH: MESH, mesh: mesh, bumps: bumps, heightAt: heightAt, meshPlane: meshPlane, closest: closest, tri: tri, sit: sit, patch: patch, patchFor: patchFor, valleyOf: valleyOf, valleyStart: valleyStart, roadStart: roadStart, treeCaps: treeCaps, TREE: TREE, VAL: VAL, PATCH: PATCH, stepZ: stepZ };

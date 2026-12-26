@@ -4,7 +4,7 @@
   const F = FBF, $ = (id) => document.getElementById(id), say = (t) => { $('say').textContent = t; }, press = (id, on) => $(id).setAttribute('aria-pressed', on ? 'true' : 'false'); let Z = null, busy = false, last = 0, fps = 0, dead = false, lineAt = 0, next = null, test = false;
   const size = () => { const c = $('view'), d = Math.min(window.devicePixelRatio || 1, 3), w = Math.max(1, Math.round(c.clientWidth * d)), h = Math.max(1, Math.round(c.clientHeight * d)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; }; // the game's own size of picture (proc/main.js)
   function loop(now) {
-    if (dead) return; requestAnimationFrame(loop); if (busy) { last = now; return; } F.sample.start(); const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)), was = last; last = now; const c = size(); try { F.forest.frame(Z, c.width, c.height, dt, now); } catch (e) { fail(e); return; } F.sample.done((now - was) / 1000); $('veil').style.opacity = String(Z.veil); if (next) { const f = next; next = null; f(); }
+    if (dead) return; requestAnimationFrame(loop); if (busy) { last = now; return; } F.sample.start(); const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)), was = last; last = now; const c = size(); try { F.forest.frame(Z, c.width, c.height, dt, now); } catch (e) { fail(e); return; } F.sample.done((now - was) / 1000); F.grip.show(Z.G.T, Z.G.ring, Z.G.fn, F.nav.vp, c.clientWidth, c.clientHeight, now / 1000, live() && !test && !Z.wait && F.fly.flying(Z.G)); $('veil').style.opacity = String(Z.veil); if (next) { const f = next; next = null; f(); }
     if (dt > 0) fps += (1 / dt - fps) * 0.05; if (now - lineAt > 200) { lineAt = now; const g = Z.gms; $('line').textContent = Z.i === 3 ? Math.round(fps) + ' fps. ' + F.forest.now(Z) : 'GPU ' + (g === g ? g.toFixed(2) + ' ms a picture' : Z.q ? '...' : 'gives no time here') + ' · ' + Math.round(fps) + ' fps\n' + F.forest.now(Z); }
   }
   function fail(e) { dead = true; $('foot').hidden = true; say('The page stopped: ' + String((e && e.message) || e).slice(0, 300)); }
@@ -12,9 +12,9 @@
   function wait(on) { Z.wait = on; say(on ? HINT : ''); } // the plane waits in the air for the first tap
   function gas(v) { $('gas').value = String(v); $('gasOut').textContent = v + '%'; }
   function hands() { // the game's own touch controls (proc/touch.js): a finger near the trailing edge of a wing, the tail or a fin takes it
-    const c = $('view'), G = Z.G, at = (f, e) => f(G.T, e.pointerId, e.offsetX, e.offsetY, c.clientWidth, c.clientHeight, F.nav.vp, F.nav.eye, G.ring, G.fn);
+    const c = $('view'), G = Z.G, at = (f, e) => f(G.T, e.pointerId, e.offsetX, e.offsetY, c.clientWidth, c.clientHeight, F.nav.vp, F.nav.eye, G.ring, G.fn, performance.now() / 1000);
     c.addEventListener('pointerdown', (e) => { if (!live() || test) return; if (Z.wait) wait(false); if (F.fly.flying(G) && at(F.touch.down, e)) c.setPointerCapture(e.pointerId); }); c.addEventListener('pointermove', (e) => { if (live()) at(F.touch.move, e); }); for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, (e) => { if (live()) F.touch.up(G.T, e.pointerId); });
-    $('gas').oninput = () => { const v = +$('gas').value; $('gasOut').textContent = v + '%'; F.inputs.push(G.I, 10, 0, v / 100, 0, performance.now()); }; $('again').onclick = () => { F.fly.again(G); gas(50); wait(false); };
+    F.grip.attach($('grip')); $('gas').oninput = () => { const v = +$('gas').value; $('gasOut').textContent = v + '%'; F.inputs.push(G.I, 10, 0, v / 100, 0, performance.now()); }; $('again').onclick = () => { F.fly.again(G); gas(50); wait(false); };
   }
   function fingers() { // one finger turns the view, two bring it nearer
     const c = $('view'), P = new Map(); const gap = () => { const a = [...P.values()]; return Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); }; let g0 = 0, z0 = 1;

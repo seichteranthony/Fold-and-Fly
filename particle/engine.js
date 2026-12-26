@@ -8,11 +8,11 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.engine = (function () {
   'use strict';
   const L = FBF.LAYOUT, SV = FBF.SOLVE, DSLOT = 256, DSIZE = 144; // DSIZE: frame.wgsl's Disp, 9 vec4s
-  const BIND = { pos: 2, vel: 3, old: 4, trn: 5, yb: 6, qy: 7, xc: 8, qc: 9, grd: 10, dz: 11, lnk: 12, lne: 13, inc: 14, swl: 15, blt: 16, blm: 17, part: 28, ctl: 29, sum: 30, lnw: 31, mrk: 33, sqr: 34, rst: 35, ast: 36, amx: 37, adn: 38, asw: 39, asv: 40, amp: 41, pcs: 42, agr: 43, agw: 44, agv: 45, pap: 46, hom: 47, jms: 48, pcf: 49, wod: 50 }; // 32: the world (a uniform); 36 to 38: the air (build 131); 39 to 41: the solved form as the paper changes it (builds 136 and 240); 42: the pieces (build 137); 46: the paper's flaps (build 148); 49: the end's rigid correction by piece (build 187)
+  const BIND = { pos: 2, vel: 3, old: 4, trn: 5, yb: 6, qy: 7, xc: 8, qc: 9, grd: 10, dz: 11, lnk: 12, lne: 13, inc: 14, swl: 15, blt: 16, blm: 17, part: 28, ctl: 29, sum: 30, lnw: 31, mrk: 33, sqr: 34, rst: 35, ast: 36, amx: 37, adn: 38, asw: 39, asv: 40, amp: 41, pcs: 42, agr: 43, agw: 44, agv: 45, pap: 46, hom: 47, jms: 48, pcf: 49, wod: 50, wst: 51 }; // 32: the world (a uniform); 36 to 38: the air (build 131); 39 to 41: the solved form as the paper changes it (builds 136 and 240); 42: the pieces (build 137); 46: the paper's flaps (build 148); 49: the end's rigid correction by piece (build 187)
   const READ = new Set(['wod', 'jms', 'hom', 'ast', 'amx', 'asv', 'amp', 'agr', 'rst', 'sqr', 'lnk', 'lne', 'inc', 'swl', 'blt']); // declared read-only in the shader
   const CTL = 18 * 16; // the bytes of ctl (build 208: 18 vec4s; the last two hold the start's sums and point of what broke off)
   const KERNELS = { // each kernel's buffers
-    pre: ['vel', 'pos', 'old', 'trn', 'mrk', 'rst', 'hom'], touchJ: ['pos', 'vel', 'yb', 'trn', 'sqr', 'xc', 'wod'], touchS: ['pos', 'vel', 'lnk', 'yb', 'mrk', 'xc', 'wod'], tdecide: ['pos', 'vel', 'old', 'lnk', 'yb', 'sum', 'pcs'],
+    pre: ['vel', 'pos', 'old', 'trn', 'mrk', 'rst', 'hom'], touchJ: ['pos', 'vel', 'yb', 'trn', 'sqr', 'xc', 'wod', 'wst'], touchS: ['pos', 'vel', 'lnk', 'yb', 'mrk', 'xc', 'wod', 'wst'], tdecide: ['pos', 'vel', 'old', 'lnk', 'yb', 'sum', 'pcs', 'wst'], // wst (the forest's limbs that bend and break): their 8 buffers are all that a kernel may bind
     hist: ['pos', 'vel', 'old', 'trn', 'yb', 'pcs'], glue0: ['pos', 'old', 'trn', 'lnk', 'lnw', 'yb', 'mrk', 'sqr'], predict: ['pos', 'vel', 'old', 'trn', 'yb', 'qy', 'pcs'], fitA: ['yb', 'xc', 'part', 'pcs'], fitB: ['part', 'yb', 'ctl', 'pcs'], fitP: ['pcs', 'yb', 'xc'], fitC: ['pcs', 'yb', 'xc'], rstop: ['pos', 'yb', 'lnk', 'ctl', 'pcs'], // fitP, fitC (build 138): each part's own fit, and each joint's own carry
     startG: ['pos', 'trn', 'yb', 'qy', 'ctl', 'lnk', 'lne', 'part'], pick: ['part', 'ctl'], startW: ['pos', 'trn', 'yb', 'qy', 'ctl', 'xc', 'qc'], // pick (build 187): the end's rigid correction picks in pickP
     sweep: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'swl', 'pos'], grad: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'grd', 'pos'],
@@ -20,7 +20,8 @@ FBF.engine = (function () {
     lineW: ['xc', 'qc', 'dz', 'ctl', 'pcf', 'pcs', 'yb'], rsum: ['xc', 'grd', 'pcs', 'pcf', 'yb'], rsolve: ['pcf', 'ctl', 'xc', 'pos', 'yb', 'lnk', 'pcs'], rdz: ['xc', 'dz', 'pcs', 'pcf', 'yb'], lineP: ['xc', 'qc', 'dz', 'yb', 'lnk', 'lne', 'pos', 'pcf'], pickP: ['pcf', 'pcs', 'lnk', 'ctl', 'yb'], commit: ['pos', 'vel', 'old', 'trn', 'xc', 'qc', 'ctl', 'yb'], // rsum, rsolve, rdz (build 183): the end's rigid correction
     glueJ: ['lnk', 'inc', 'mrk', 'yb', 'sqr'], // build 230: what each joint's glue holds, before marks
     marks: ['pos', 'trn', 'lnk', 'lne', 'mrk', 'yb', 'old', 'sqr'], offs: ['pcs', 'pos', 'trn', 'lnk', 'lne', 'mrk', 'sqr', 'yb'], // offs (build 189): the sticks that stand too far off their design to glue, after marks
-    press: ['pos', 'vel', 'old', 'lnk', 'yb'], over: ['vel', 'sqr', 'mrk', 'pcs', 'yb', 'sum', 'pos', 'lnk'], // over (build 190): overspeed, one workgroup after press. Build 192: the paper's flags, and their count in the summary's word 35. Build 221: the flag of a square out of its shape (pos, lnk)
+    woodF: ['pos', 'old', 'lnk', 'yb', 'wst'], woodV: ['wod', 'yb', 'wst'], // the push on the limbs near the plane's way, and their swing and breaks, before press, in a step with wood on the way
+    press: ['pos', 'vel', 'old', 'lnk', 'yb', 'wst'], over: ['vel', 'sqr', 'mrk', 'pcs', 'yb', 'sum', 'pos', 'lnk'], // over (build 190): overspeed, one workgroup after press. Build 192: the paper's flags, and their count in the summary's word 35. Build 221: the flag of a square out of its shape (pos, lnk)
     rockS: ['pos', 'vel', 'old', 'lnk', 'lne', 'sqr', 'mrk', 'pcs'], // rockS (build 243): the raven's stones, after over, in a step while one is in play
     papS: ['pos', 'old', 'trn', 'lnk', 'mrk', 'sqr', 'pcs', 'pap'], // papS (build 148): the paper's flaps, after the slot's end. Its 8 buffers are all that a kernel may bind
     sum1: ['pos', 'vel', 'trn', 'part', 'mrk', 'pcs', 'sum', 'lnk'], sum2: ['part', 'sum', 'yb', 'adn', 'old'],
@@ -79,13 +80,19 @@ FBF.engine = (function () {
     MD[0] = M.x0; MD[1] = M.y0; MD[2] = M.dg; MU[4] = M.N; MU[5] = 1; MU[6] = M.mode === 1 ? 1 : 0; MD[7] = FBF.PHYS.spider.fit.gap; MD.set(M.h, 8);
     E.dev.queue.writeBuffer(E.buf.wld, 92 * 4, MD);
   }
-  const WOODN = 512, WOODB = WOODN / 16, WD = new Float32Array(4 * WOODB + 8 * WOODN); // the wood's lines that the step holds at the most, and the balls round each 16 of them (frame.wgsl's wod). A world has them only when it says so (W.wood)
-  function setWood(E, f, n) { // the wood's lines near the plane's way (f: 8 floats a line: a, r, b, 0; n of them) into the step's world, before the next submit's steps
+  const WOODN = 512, WOODB = WOODN / 16, WOODL = WOODB + 2 * WOODN, WOODU = 1024, WSW = 16, WD = new Float32Array(4 * WOODL), WR = new Float32Array(8 * WOODN), WF = new Uint8Array(WOODN), WZ = new Uint32Array(WSW * WOODN); // the wood's lines that the step holds at the most, and the balls round each 16 of them (frame.wgsl's wod). Then the limbs' own numbers from vec4 WOODL on, and WSW words for each limb as it stands (wst). A world has them only when it says so (W.wood)
+  function setWood(E, f, n) { // the wood's lines near the plane's way (f: 8 floats a line: a, r, b, the limb's place plus 1 or 0 for wood that stands still; n of them) into the step's world, before the next submit's steps
     if (n > WOODN) throw new Error(n + ' lines of wood, and the step holds ' + WOODN); const o = 4 * WOODB;
     for (let g = 0; 16 * g < n; g++) { // the ball round each 16: the middle of their box, and the radius that holds them with their wood, a little wide for f32
       const a = 16 * g, b = Math.min(n, a + 16); let r = 0; for (let k = 0; k < 3; k++) { let lo = Infinity, hi = -Infinity; for (let i = a; i < b; i++) for (let e = 0; e < 8; e += 4) { const v = f[8 * i + e + k]; if (v < lo) lo = v; if (v > hi) hi = v; } WD[4 * g + k] = 0.5 * (lo + hi); }
       for (let i = a; i < b; i++) for (let e = 0; e < 8; e += 4) { const x = f[8 * i + e] - WD[4 * g], y = f[8 * i + e + 1] - WD[4 * g + 1], z = f[8 * i + e + 2] - WD[4 * g + 2], d = Math.sqrt(x * x + y * y + z * z) + f[8 * i + 3]; if (d > r) r = d; } WD[4 * g + 3] = r + 1e-3; }
-    for (let i = 0; i < 8 * n; i++) WD[o + i] = f[i]; if (n > 0) E.dev.queue.writeBuffer(E.buf.wod, 0, WD, 0, o + 8 * n); CU[0] = n; E.dev.queue.writeBuffer(E.buf.wld, 74 * 4, CU);
+    for (let i = 0; i < 8 * n; i++) WD[o + i] = f[i]; if (n > 0) E.dev.queue.writeBuffer(E.buf.wod, 0, WD, 0, o + 8 * n); CU[0] = n; E.dev.queue.writeBuffer(E.buf.wld, 74 * 4, CU); E.wooded = n > 0;
+  }
+  function setLimb(E, s, k, m, most, ax, up, where, fresh) { // the limb at place s: its spring k (N/m) and its mass m (kg; 0: the place is free) where its line stands, how far it bends there before it breaks (m), the unit way along it, the place of the line under it plus 1 (0: none), and the place at which it breaks plus 1. fresh: it starts at rest and whole. sendLimbs sends it
+    const o = 8 * s; WR[o] = k; WR[o + 1] = m; WR[o + 2] = most; WR[o + 4] = ax[0]; WR[o + 5] = ax[1]; WR[o + 6] = ax[2]; WR[o + 7] = up + WOODU * where; if (s < E.limb[0]) E.limb[0] = s; if (s > E.limb[1]) E.limb[1] = s; if (fresh) WF[s] = 1;
+  }
+  function sendLimbs(E) { // the changed limbs, before the next submit's steps: one write of their numbers, and one for each run of places that start at rest
+    const q = E.dev.queue, a = E.limb[0], b = E.limb[1]; if (b < a) return; q.writeBuffer(E.buf.wod, 16 * (WOODL + 2 * a), WR, 8 * a, 8 * (b - a + 1)); for (let s = a; s <= b; s++) if (WF[s]) { let e = s; while (e < b && WF[e + 1]) e++; WF.fill(0, s, e + 1); q.writeBuffer(E.buf.wst, 4 * WSW * s, WZ, 0, WSW * (e - s + 1)); s = e; } E.limb[0] = WOODN; E.limb[1] = -1;
   }
   function sweepLanes(St, C) { // the sweep's lanes: each color's joints, whole, packed into workgroups of 64 lanes, a lane a link (a joint with more links than 64 loops over them); a lane holds (joint, the joint's first lane, its lanes, 0)
     const inc = St.inc, wgs = [], first = [], count = [];
@@ -142,7 +149,7 @@ FBF.engine = (function () {
     if (SV.rounds < 2) E.moreAt = E.list.length; E.moreTo = E.list.length;
     sweepAll();
     go('grad', S.gen, gj, null, 'rigid'); go('rsum', S.gen, gj, null, 'rigid'); go('rsolve', S.gen, gj, null, 'rigid'); go('rdz', S.gen, gj, null, 'rigid'); go('lineP', S.rigidPick, gl, null, 'rigid'); go('pickP', S.rigidPick, gj, null, 'rigid'); go('lineW', S.rigidW, gj, null, 'rigid'); // build 188: rsum, rsolve and pickP a workgroup for 64 joints, each label of them in turn // build 183: the end's rigid correction (frame.wgsl's rsum), with contact code only: a slot that does not touch skips it
-    go('fitA', S.gen, gj, null, 'end'); go('fitB', S.gen, 1, null, 'end'); go('fitP', S.gen, gj, null, 'end'); go('fitC', S.gen, gj, null, 'end'); go('commit', S.gen, gj, null, 'end'); go('glueJ', S.gen, gj, null, 'end'); go('marks', S.gen, Math.ceil(E.m / 64), null, 'end'); E.offsAt = E.list.length; go('offs', S.gen, gs, null, 'end'); go('press', S.gen, 1, null, 'end'); go('over', S.gen, 1, null, 'end'); // press after marks: the marks read the slot's moves. Build 190: overspeed after press, from the slot's last velocities
+    go('fitA', S.gen, gj, null, 'end'); go('fitB', S.gen, 1, null, 'end'); go('fitP', S.gen, gj, null, 'end'); go('fitC', S.gen, gj, null, 'end'); go('commit', S.gen, gj, null, 'end'); go('glueJ', S.gen, gj, null, 'end'); go('marks', S.gen, Math.ceil(E.m / 64), null, 'end'); E.offsAt = E.list.length; go('offs', S.gen, gs, null, 'end'); E.woodAt = E.list.length; go('press', S.gen, 1, null, 'end'); go('over', S.gen, 1, null, 'end'); // press after marks: the marks read the slot's moves. Build 190: overspeed after press, from the slot's last velocities
     E.papAt = E.list.length; go('papS', S.gen, Math.ceil((E.m - E.nS) / 64), null, 'end'); // build 148: the paper's flaps, from the slot's end and its marks. A thread a square
     E.nStep = E.list.length;
     go('sum1', S.gen, gj, null, 'summary'); go('sum2', S.gen, 1, null, 'summary');
@@ -154,6 +161,7 @@ FBF.engine = (function () {
       go('pieM', S.gen, gj, null, 'pieces'); go('pieD', S.gen, gj, null, 'pieces'); go('pieG', S.gen, gj, null, 'pieces'); go('pieE', S.gen, 1, null, 'pieces'); E.pieList = E.list; // build 143: pieM before pieD, while the joints hold their old pieces
       E.list = []; go('pieH', S.gen, gj, null, 'pieces'); E.pieHome = E.list[0]; // one piece again, in a step that takes the plane home
       E.list = []; go('webS', S.gen, gs, null, 'webs'); E.webS = E.list[0]; // build 231
+      E.list = []; go('woodF', S.gen, Math.max(gj, gs), null, 'wood'); go('woodV', S.gen, WOODN / 64, null, 'wood'); E.woods = E.list; E.wooded = false; E.limb = [WOODN, -1]; // the limbs' push, swing and breaks
       E.list = []; go('rockS', S.gen, 1, null, 'stones'); E.rockS = E.list[0]; // build 243: the raven's stones
       E.list = []; go('cutS', S.gen, gs, null, 'cut'); E.cutS = E.list[0]; // the double tap's cut (build 141), in a step whose input says so
       E.list = []; go('pieL', S.gen, Math.max(gj, gs), null, 'leave'); E.pieLv = E.list[0]; // a part's leave (build 152), in a step whose input names a piece: a thread for each joint and for each stick
@@ -201,7 +209,7 @@ FBF.engine = (function () {
     for (let f = 0; f < nF; f++) { const o = (At.rows + f) * 4; sqf[o] = St.flap.axis[f][0]; sqf[o + 1] = St.flap.axis[f][1]; sqf[o + 2] = St.flap.axis[f][2]; sqr[o + 3] = St.flap.g[f] | ((St.flap.rib[f] + 64) << 3); }
     put('sqr', sqr);
     E.buf.wld = dev.createBuffer({ size: WSIZE, usage: U.UNIFORM | U.COPY_DST }); dev.queue.writeBuffer(E.buf.wld, 0, worldData(E.W));
-    mk('wod', W && W.wood ? WD.byteLength : 16); if (W && W.wood && W.wood.n > 0) setWood(E, W.wood.f, W.wood.n); // the wood near the plane's way: 16 bytes in a world with none
+    mk('wst', W && W.wood ? 4 * (WSW * WOODN + 4) : 16); mk('wod', W && W.wood ? 16 * (WOODL + 2 * WOODN) : 16); if (W && W.wood && W.wood.n > 0) setWood(E, W.wood.f, W.wood.n); // the wood near the plane's way: 16 bytes in a world with none
     const SW = sweepLanes(St, C); E.SW = SW;
     const lne3 = new Float32Array(nL * 12); for (let k = 0; k < nL; k++) for (let c = 0; c < 4; c++) lne3[k * 12 + c] = St.lne[k * 4 + c]; // 3 a link: the rest direction and stiffness, then a stick's glue for the step, or a tie's share of its square (glue0 writes them)
     for (let k = St.nS; k < nL; k++) lne3[k * 12 + 4] = 1; // each tie's whole share until the first glue0
@@ -300,9 +308,9 @@ FBF.engine = (function () {
       if (grip) put(E, ps, E.airGrip);
       if (webs) put(E, ps, E.webS); // build 231: while she works on a chunk each damaged stick of it gets a web, before the step's glue reads the marks. Build 239: in each step in which the float carries the plane, and once more after it, so no stick stays free. After the air, which takes the marks as the last step left them (test/cpu_step.js's putWebs)
       const calm = E.slotF[s % L.slots][71] > 0.5; // build 244: the step's input: free flight, with one round of the solve (proc/keeper.js's calm)
-      for (let k = 1; k < E.perStep; k++) { if (calm && k === E.moreAt) k = E.moreTo; if (reel && k === E.offsAt) put(E, ps, E.airTurn); if (rock && k === E.papAt) put(E, ps, E.rockS); put(E, ps, E.list[k]); }
+      for (let k = 1; k < E.perStep; k++) { if (calm && k === E.moreAt) k = E.moreTo; if (reel && k === E.offsAt) put(E, ps, E.airTurn); if (rock && k === E.papAt) put(E, ps, E.rockS); if (E.wooded && k === E.woodAt) { put(E, ps, E.woods[0]); put(E, ps, E.woods[1]); } put(E, ps, E.list[k]); }
       for (let k = 0; k < E.pieList.length; k++) put(E, ps, E.pieList[k]); // the pieces, after the step's summary
-      E.dispatches += E.everyStep - (calm ? E.moreTo - E.moreAt : 0) + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (haul ? E.airHaul.length : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (grip ? 1 : 0) + (rock ? 1 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build || load ? 1 : 0);
+      E.dispatches += E.everyStep - (calm ? E.moreTo - E.moreAt : 0) + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (haul ? E.airHaul.length : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (grip ? 1 : 0) + (rock ? 1 : 0) + (E.wooded ? 2 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build || load ? 1 : 0);
     }
     ps.end();
   }
@@ -337,5 +345,5 @@ FBF.engine = (function () {
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); }
-  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, WOODN: WOODN, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
+  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
 })();

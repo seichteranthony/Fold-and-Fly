@@ -274,11 +274,26 @@ FBF.cpuStep = (function () {
   }
   const MP = new Float64Array(4);
   function legK(W, v, i, c) { const up = v[i * 3] * c[0] + v[i * 3 + 1] * c[1] + v[i * 3 + 2] * c[2]; return Math.min(1, Math.max(0.05, 1 - up / W.legBack)); } // build 212 (particle/frame.wgsl's legK): the share of its stiffness that a leg gives in this slot. It gives back less the faster it springs out (its joint's velocity at the slot's start), so a hard landing does not throw the plane
-  function woodCaps(L) { const o = []; for (let i = 0; i < 8 * L.n; i += 8) o.push({ a: [L.f[i], L.f[i + 1], L.f[i + 2]], r: L.f[i + 3], b: [L.f[i + 4], L.f[i + 5], L.f[i + 6]] }); return o; } // the wood's lines near the plane's way (particle/engine.js's setWood), as capsules
+  function woodCaps(L) { const o = []; for (let i = 0; i < 8 * L.n; i += 8) o.push({ a: [L.f[i], L.f[i + 1], L.f[i + 2]], r: L.f[i + 3], b: [L.f[i + 4], L.f[i + 5], L.f[i + 6]], limb: L.limbs && L.f[i + 7] > 0.5 ? L.limbs[Math.round(L.f[i + 7]) - 1] : null }); return o; } // the wood's lines near the plane's way (particle/engine.js's setWood), as capsules
+  // The wood that bends and breaks (particle/frame.wgsl's limbOf, giveW, giveK, softOf, woodF and woodV have the reasons). A wood's line may name a limb of W.wood.limbs: { k, m, most, ax, up, at }, its spring (N/m) and its mass (kg) at the line, how far it bends there before it breaks (m), the way along it, the limbs (their places plus 1, 0: none) under it and at which it breaks. Its state, made here: u, v, gone (1 it broke here, 2 it went with what broke), N the points that press on it, acc, f
+  const WODZ = 0.1, NONE3 = [0, 0, 0];
+  function limbOf(L, dt) { // how the limb L swings by itself in the slot (du) and how far a newton moves it (w)
+    if (!L) return null; if (!L.u) { L.u = [0, 0, 0]; L.v = [0, 0, 0]; L.gone = 0; L.N = 0; L.acc = 0; L.f = [0, 0, 0]; } const a = dt * L.k / L.m, den = 1 + dt * 2 * WODZ * Math.sqrt(L.k / L.m) + dt * a; L.du = L.u.map((u, c) => dt / den * (L.v[c] - a * u)); L.w = Math.max(1, L.N) * dt * dt / (L.m * den); return L;
+  }
+  function limbHit(L, n0, n1, n2, v0, v1, v2, kw) { // the contact with the normal n on the limb L, its point at the speed v: [the spring of wood and limb in one, 1 when the limb is so light that it is no hit]
+    const c = n0 * L.ax[0] + n1 * L.ax[1] + n2 * L.ax[2], w = L.w * (1 - c * c), va = Math.max(0, -(n0 * (v0 - L.v[0]) + n1 * (v1 - L.v[1]) + n2 * (v2 - L.v[2]))), C = FBF.PHYS.build; return [kw / (1 + kw * w), va / FBF.TIME.rate < w * 4 * (C.rupture * Math.pow(C.stick.width, 3) / 6) / 0.1 ? 1 : 0];
+  }
+  function limbsMove(O, dt, hold) { // after the slot's solve, before restart: the push on each limb, its swing, and what breaks
+    const all = O.W && O.W.wood && O.W.wood.limbs; if (!all) return; const ct = O.ct, St = O.St, x = O.x, xm = O.xm; for (const L of all) limbOf(L, dt);
+    if (ct && !hold) { for (let r = 0; r < ct.nj; r++) { const L = ct.jm[r]; if (!L) continue; const J = ct.jj[r]; let q = -ct.jc[r]; for (let c = 0; c < 3; c++) q += ct.jn[r * 3 + c] * x[J * 3 + c]; if (q < 0) for (let c = 0; c < 3; c++) L.f[c] += ct.jk[r] * q * ct.jn[r * 3 + c]; }
+      for (let e = 0; e < ct.ne; e++) { const L = ct.em[e]; if (!L) continue; const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e]; let q = -ct.ec[e]; for (let c = 0; c < 3; c++) q += ct.en[e * 3 + c] * ((1 - t) * x[i * 3 + c] + t * x[j * 3 + c]); if (q < 0) for (let c = 0; c < 3; c++) L.f[c] += ct.ek[e] * q * ct.en[e * 3 + c]; } }
+    for (const L of all) { const f = L.f; L.f = [0, 0, 0]; if (L.gone) continue; const al = f[0] * L.ax[0] + f[1] * L.ax[1] + f[2] * L.ax[2], a = dt * L.k / L.m, den = 1 + dt * 2 * WODZ * Math.sqrt(L.k / L.m) + dt * a; for (let c = 0; c < 3; c++) { L.v[c] = (L.v[c] + dt / L.m * (f[c] - al * L.ax[c]) - a * L.u[c]) / den; L.u[c] += dt * L.v[c]; } if (Math.hypot(L.u[0], L.u[1], L.u[2]) >= L.most && L.at) limbOf(all[L.at - 1], dt).gone |= 1; }
+    for (const L of all) for (let t = L, k = 0; t && k < 32; k++) { if (t.gone & 1) { L.gone |= 2; break; } t = t.up ? all[t.up - 1] : null; }
+  }
   function touch(O, x, y, dt, z) { // the slot's contacts on the move from x (now) to y: each joint's planes (the ground's and the capsules', its K nearest), and each stick's point on the nearest capsule that
     // (build 180) z, when given: the solve's places so far, a second move from x that the search covers too (the floor's reach: a joint that bounces up finds no floor on its free move, and the solve drove one 37 mm into it)
     // meets it between its joints (5 samples of the move); each normal faces where the point is now; lambda: the push at the slot's start, for friction; eps: the slide speed times the slot's time. null when nothing touches
-    O.unN.fill(0); const W = O.W, St = O.St, n = O.n, caps = W.wood && W.wood.n > 0 ? W.caps.concat(woodCaps(W.wood)) : W.caps, mg = W.margin, pa = new Float64Array(3), J = { jj: [], jn: [], jc: [], jk: [], jx0: [], jl: [], jfr: [], leg: [], es: [], et: [], en: [], ec: [], ek: [], ex0: [], el: [] }, cand = [];
+    O.unN.fill(0); const W = O.W, St = O.St, n = O.n, caps = W.wood && W.wood.n > 0 ? W.caps.concat(woodCaps(W.wood)) : W.caps, mg = W.margin, pa = new Float64Array(3), J = { jj: [], jn: [], jc: [], jk: [], jx0: [], jl: [], jfr: [], leg: [], jm: [], js: [], es: [], et: [], en: [], ec: [], ek: [], ex0: [], el: [], em: [], esoft: [] }, cand = [], limbs = W.wood && W.wood.limbs; for (const cp of caps) limbOf(cp.limb, dt);
     for (let i = 0; i < n; i++) {
       if (O.gone[i]) continue; // build 208: a joint that is not in the step touches nothing. Before, a part that had left on the ground still touched it, and kept the plane's slots on the ground's way while it lay in the ground's mesh
       const x0 = x[i * 3], x1 = x[i * 3 + 1], x2 = x[i * 3 + 2], y0 = y[i * 3], y1 = y[i * 3 + 1], y2 = y[i * 3 + 2]; cand.length = 0;
@@ -290,38 +305,40 @@ FBF.cpuStep = (function () {
       else if (mp) { const m0 = mp[0], m1 = mp[1], m2 = mp[2], h = mp[3], gap = h + Math.min(0, m0 * (y0 - x0) + m1 * (y1 - x1) + m2 * (y2 - x2), z ? m0 * (z[i * 3] - x0) + m1 * (z[i * 3 + 1] - x1) + m2 * (z[i * 3 + 2] - x2) : Infinity); if (gap < mg) cand.push([m0, m1, m2, m0 * x0 + m1 * x1 + m2 * x2 - h, kn, gap, 1]); } // its plane lies h under the joint along its normal
       else if (!W.mesh || W.mesh.mode !== 1) { const gap = Math.min(x2, y2, z ? z[i * 3 + 2] : Infinity) - W.ground - rw; if (gap < mg) cand.push([0, 0, 1, W.ground + rw, kn, gap, 1]); } // 1: the ground's plane (build 199: in the valley no ground lies outside the mesh)
       for (const cp of caps) {
-        const d = Math.min(segSeg(x0, x1, x2, y0, y1, y2, cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2])[2], z ? segSeg(x0, x1, x2, z[i * 3], z[i * 3 + 1], z[i * 3 + 2], cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2])[2] : Infinity);
+        const L = cp.limb; if (L && L.gone) continue; const [u0, u1, u2] = L ? L.u : NONE3, [g0, g1, g2] = L ? L.du : NONE3, a0 = x0 - u0, a1 = x1 - u1, a2 = x2 - u2; // the limb's own frame: the wood at rest, and the joint's way less the limb's
+        const d = Math.min(segSeg(a0, a1, a2, y0 - u0 - g0, y1 - u1 - g1, y2 - u2 - g2, cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2])[2], z ? segSeg(a0, a1, a2, z[i * 3] - u0 - g0, z[i * 3 + 1] - u1 - g1, z[i * 3 + 2] - u2 - g2, cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2])[2] : Infinity);
         if (!(d < cp.r + rw + mg)) continue;
-        axisPoint(x0, x1, x2, cp, pa); let n0 = x0 - pa[0], n1 = x1 - pa[1], n2 = x2 - pa[2]; const ln = Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2);
+        axisPoint(a0, a1, a2, cp, pa); let n0 = a0 - pa[0], n1 = a1 - pa[1], n2 = a2 - pa[2]; const ln = Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2);
         if (ln > 1e-12) { n0 /= ln; n1 /= ln; n2 /= ln; } else { const m0 = y0 - x0, m1 = y1 - x1, m2 = y2 - x2, ml = Math.max(Math.sqrt(m0 * m0 + m1 * m1 + m2 * m2), 1e-12); n0 = -m0 / ml; n1 = -m1 / ml; n2 = -m2 / ml; }
-        cand.push([n0, n1, n2, n0 * pa[0] + n1 * pa[1] + n2 * pa[2] + cp.r + rw, W.kw, d - cp.r - rw, 0]);
+        const T = L ? limbHit(L, n0, n1, n2, O.v[i * 3], O.v[i * 3 + 1], O.v[i * 3 + 2], W.kw) : null; cand.push([n0, n1, n2, n0 * (pa[0] + u0 + g0) + n1 * (pa[1] + u1 + g1) + n2 * (pa[2] + u2 + g2) + cp.r + rw, T ? T[0] : W.kw, d - cp.r - rw, 0, L, T ? T[1] : 0]);
       }
       if (!cand.length) continue;
       const order = cand.map((c, k) => k).sort((a, b) => cand[a][5] - cand[b][5] || a - b); // nearest first, ties in the found order (the lab's stable sort)
-      for (let r = 0; r < Math.min(W.K, order.length); r++) { const c = cand[order[r]]; if (c[6]) J.ground = true; J.jj.push(i); J.jn.push(c[0], c[1], c[2]); J.jc.push(c[3]); J.jk.push(c[4] * (gk && c[6] ? legK(W, O.v, i, c) : 1)); c[4] = J.jk[J.jk.length - 1]; J.jx0.push(x0, x1, x2); J.leg.push(gk && c[6] ? 1 : 0); J.jl.push(c[4] * Math.max(0, -(c[0] * x0 + c[1] * x1 + c[2] * x2 - c[3]))); frOf(O, i, c[0], c[1], c[2], J.jfr); }
+      for (let r = 0; r < Math.min(W.K, order.length); r++) { const c = cand[order[r]]; if (c[6]) J.ground = true; J.jj.push(i); J.jn.push(c[0], c[1], c[2]); J.jc.push(c[3]); J.jk.push(c[4] * (gk && c[6] ? legK(W, O.v, i, c) : 1)); c[4] = J.jk[J.jk.length - 1]; J.jx0.push(x0, x1, x2); J.leg.push(gk && c[6] ? 1 : 0); J.jm.push(c[7] || null); J.js.push(c[8] || 0); if (c[7]) { const e = z || y, o = i * 3; if (c[0] * e[o] + c[1] * e[o + 1] + c[2] * e[o + 2] < c[3]) c[7].acc++; } J.jl.push(c[4] * Math.max(0, -(c[0] * x0 + c[1] * x1 + c[2] * x2 - c[3]))); frOf(O, i, c[0], c[1], c[2], J.jfr); }
     }
     const best = new Map();
     for (let ci = 0; ci < caps.length; ci++) {
-      const cp = caps[ci];
+      const cp = caps[ci], L = cp.limb; if (L && L.gone) continue; const [u0, u1, u2] = L ? L.u : NONE3, [g0, g1, g2] = L ? L.du : NONE3;
       for (let k = 0; k < St.nS; k++) {
         if (O.brk && (O.brk[k] & (36 | EN.FREE))) continue; // a snapped or severed stick has no body between its joints, nor one that is free (particle/frame.wgsl's touchS)
         const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; let dm = Infinity, tm = 0;
         for (const e of z ? [y, z] : [y]) for (const f of [0, 0.25, 0.5, 0.75, 1]) { // the free move's 5 samples, then (build 180) the solve's
-          const r = segSeg(x[i * 3] + f * (e[i * 3] - x[i * 3]), x[i * 3 + 1] + f * (e[i * 3 + 1] - x[i * 3 + 1]), x[i * 3 + 2] + f * (e[i * 3 + 2] - x[i * 3 + 2]), x[j * 3] + f * (e[j * 3] - x[j * 3]), x[j * 3 + 1] + f * (e[j * 3 + 1] - x[j * 3 + 1]), x[j * 3 + 2] + f * (e[j * 3 + 2] - x[j * 3 + 2]), cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2]);
+          const r = segSeg(x[i * 3] - u0 + f * (e[i * 3] - x[i * 3] - g0), x[i * 3 + 1] - u1 + f * (e[i * 3 + 1] - x[i * 3 + 1] - g1), x[i * 3 + 2] - u2 + f * (e[i * 3 + 2] - x[i * 3 + 2] - g2), x[j * 3] - u0 + f * (e[j * 3] - x[j * 3] - g0), x[j * 3 + 1] - u1 + f * (e[j * 3 + 1] - x[j * 3 + 1] - g1), x[j * 3 + 2] - u2 + f * (e[j * 3 + 2] - x[j * 3 + 2] - g2), cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2]);
           if (r[2] < dm) { dm = r[2]; tm = r[0]; }
         }
         if (dm < cp.r + mg && tm > 0.02 && tm < 0.98) { const o = best.get(k); if (!o || dm - cp.r < o[0]) best.set(k, [dm - cp.r, ci, tm]); }
       }
     }
     for (const k of [...best.keys()].sort((a, b) => a - b)) {
-      const [, ci, t] = best.get(k), cp = caps[ci], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], p0 = (1 - t) * x[i * 3] + t * x[j * 3], p1 = (1 - t) * x[i * 3 + 1] + t * x[j * 3 + 1], p2 = (1 - t) * x[i * 3 + 2] + t * x[j * 3 + 2];
-      axisPoint(p0, p1, p2, cp, pa); let n0 = p0 - pa[0], n1 = p1 - pa[1], n2 = p2 - pa[2]; const ln = Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2);
+      const [, ci, t] = best.get(k), cp = caps[ci], L = cp.limb, [u0, u1, u2] = L ? L.u : NONE3, [g0, g1, g2] = L ? L.du : NONE3, i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], p0 = (1 - t) * x[i * 3] + t * x[j * 3], p1 = (1 - t) * x[i * 3 + 1] + t * x[j * 3 + 1], p2 = (1 - t) * x[i * 3 + 2] + t * x[j * 3 + 2];
+      axisPoint(p0 - u0, p1 - u1, p2 - u2, cp, pa); let n0 = p0 - u0 - pa[0], n1 = p1 - u1 - pa[1], n2 = p2 - u2 - pa[2]; const ln = Math.sqrt(n0 * n0 + n1 * n1 + n2 * n2);
       if (ln < 1e-12) { const m0 = (1 - t) * (y[i * 3] - x[i * 3]) + t * (y[j * 3] - x[j * 3]), m1 = (1 - t) * (y[i * 3 + 1] - x[i * 3 + 1]) + t * (y[j * 3 + 1] - x[j * 3 + 1]), m2 = (1 - t) * (y[i * 3 + 2] - x[i * 3 + 2]) + t * (y[j * 3 + 2] - x[j * 3 + 2]), ml = Math.max(Math.sqrt(m0 * m0 + m1 * m1 + m2 * m2), 1e-12); n0 = -m0 / ml; n1 = -m1 / ml; n2 = -m2 / ml; } else { n0 /= ln; n1 /= ln; n2 /= ln; }
-      const c = n0 * pa[0] + n1 * pa[1] + n2 * pa[2] + cp.r;
-      J.es.push(k); J.et.push(t); J.en.push(n0, n1, n2); J.ec.push(c); J.ek.push(W.kw); J.ex0.push(p0, p1, p2); J.el.push(W.kw * Math.max(0, -(n0 * p0 + n1 * p1 + n2 * p2 - c)));
+      const c = n0 * (pa[0] + u0 + g0) + n1 * (pa[1] + u1 + g1) + n2 * (pa[2] + u2 + g2) + cp.r, V = O.v, T = L ? limbHit(L, n0, n1, n2, (1 - t) * V[i * 3] + t * V[j * 3], (1 - t) * V[i * 3 + 1] + t * V[j * 3 + 1], (1 - t) * V[i * 3 + 2] + t * V[j * 3 + 2], W.kw) : null, kk = T ? T[0] : W.kw; J.em.push(L || null); J.esoft.push(T ? T[1] : 0); if (L) { const e = z || y; if (n0 * ((1 - t) * e[i * 3] + t * e[j * 3]) + n1 * ((1 - t) * e[i * 3 + 1] + t * e[j * 3 + 1]) + n2 * ((1 - t) * e[i * 3 + 2] + t * e[j * 3 + 2]) < c) L.acc++; }
+      J.es.push(k); J.et.push(t); J.en.push(n0, n1, n2); J.ec.push(c); J.ek.push(kk); J.ex0.push(p0, p1, p2); J.el.push(kk * Math.max(0, -(n0 * p0 + n1 * p1 + n2 * p2 - c)));
     }
+    if (limbs) for (const L of limbs) if (L.u) { L.N = L.acc; L.acc = 0; } // the points on each limb, for the next search
     if (!J.jj.length && !J.es.length) return null;
-    const ct = { ground: !!J.ground, nj: J.jj.length, ne: J.es.length, jj: Int32Array.from(J.jj), jn: Float64Array.from(J.jn), jc: Float64Array.from(J.jc), jk: Float64Array.from(J.jk), jx0: Float64Array.from(J.jx0), jl: Float64Array.from(J.jl), leg: Uint8Array.from(J.leg), jfr: Float64Array.from(J.jfr), es: Int32Array.from(J.es), et: Float64Array.from(J.et), en: Float64Array.from(J.en), ec: Float64Array.from(J.ec), ek: Float64Array.from(J.ek), ex0: Float64Array.from(J.ex0), el: Float64Array.from(J.el), eps: W.slide * dt, mu: W.mu, pfr: Float64Array.of(W.mu, W.mu, 0, 0), first: new Int32Array(n + 1), srow: new Int32Array(St.nS).fill(-1) };
+    const ct = { ground: !!J.ground, nj: J.jj.length, ne: J.es.length, jj: Int32Array.from(J.jj), jn: Float64Array.from(J.jn), jc: Float64Array.from(J.jc), jk: Float64Array.from(J.jk), jx0: Float64Array.from(J.jx0), jl: Float64Array.from(J.jl), leg: Uint8Array.from(J.leg), jm: J.jm, js: J.js, em: J.em, esoft: J.esoft, jfr: Float64Array.from(J.jfr), es: Int32Array.from(J.es), et: Float64Array.from(J.et), en: Float64Array.from(J.en), ec: Float64Array.from(J.ec), ek: Float64Array.from(J.ek), ex0: Float64Array.from(J.ex0), el: Float64Array.from(J.el), eps: W.slide * dt, mu: W.mu, pfr: Float64Array.of(W.mu, W.mu, 0, 0), first: new Int32Array(n + 1), srow: new Int32Array(St.nS).fill(-1) };
     for (let r = 0; r < ct.nj; r++) ct.first[ct.jj[r] + 1]++; for (let i = 0; i < n; i++) ct.first[i + 1] += ct.first[i]; // each joint's planes: rows first[i] .. first[i + 1] - 1
     for (let r = 0; r < ct.ne; r++) ct.srow[ct.es[r]] = r;
     return ct;
@@ -767,17 +784,18 @@ FBF.cpuStep = (function () {
         if (inp.catch && ct.ground) hold = true; // the catch (Tony's call A at build 119): with the catch on, the first slot whose move reaches the ground holds the plane where it is, and so does every slot after it until home
         const mine = (J) => O.pc.lab[J] === O.pc.main, mid = (J, nv) => mine(J) ? -(nv[0] * vm[0] + nv[1] * vm[1] + nv[2] * vm[2]) : -Infinity; // build 208 (particle/frame.wgsl's tdecide): the plane's middle is the plane's own pieces', and its speed counts for the plane's own contacts alone. Before, a lost
         // part's contact took the plane's speed too: a square that only lay on the ground made every slot an impact's while the plane flew on
+        const along = (L, nv) => (L ? nv[0] * L.v[0] + nv[1] * L.v[1] + nv[2] * L.v[2] : 0); // a limb's own speed along the normal: the approach is the speed against it
         let fast = -Infinity, M = 0; const vm = [0, 0, 0]; // each contact's approach: the faster of its point's speed into its plane and the plane's middle's
         for (let i = 0; i < n; i++) { if (!mine(i)) continue; M += O.m[i]; for (let c = 0; c < 3; c++) vm[c] += O.m[i] * v[i * 3 + c]; } for (let c = 0; c < 3; c++) vm[c] /= M;
-        for (let r = 0; r < ct.nj; r++) { if (ct.leg[r]) continue; const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); fast = Math.max(fast, -(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), mid(J, nv)); }
-        for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let a = 0; for (let c = 0; c < 3; c++) a -= nv[c] * ((1 - t) * v[i * 3 + c] + t * v[j * 3 + c]); fast = Math.max(fast, a, mid(i, nv)); }
+        for (let r = 0; r < ct.nj; r++) { if (ct.leg[r] || ct.js[r]) continue; const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); fast = Math.max(fast, Math.max(-(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), mid(J, nv)) + along(ct.jm[r], nv)); }
+        for (let e = 0; e < ct.ne; e++) { if (ct.esoft[e]) continue; const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let a = 0; for (let c = 0; c < 3; c++) a -= nv[c] * ((1 - t) * v[i * 3 + c] + t * v[j * 3 + c]); fast = Math.max(fast, Math.max(a, mid(i, nv)) + along(ct.em[e], nv)); }
         impact = fast > W.stop && !hold;
         if (impact) { // an impact (build 122): the slot is h / 2^j, the longest in which each approaching contact moves at most its height over its plane at the slot's start, or one
           // margin once it is within the margin: dt <= max(s0, margin) / v, v its approach. The hit's solve keeps up with the hit only while it moves that little in a slot: with h / 5 its 2 rounds
           // ended 3 to 10 mm from the converged solve (Newton's), with h / 40 at 5 m/s within 0.3 mm
           let dmax = Infinity;
-          for (let r = 0; r < ct.nj; r++) { if (ct.leg[r]) continue; const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); const va = Math.max(-(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), mid(J, nv)); if (va > 0) dmax = Math.min(dmax, Math.max(nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r], W.margin) / va); }
-          for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let a = 0, s0 = -ct.ec[e]; for (let c = 0; c < 3; c++) { a -= nv[c] * ((1 - t) * v[i * 3 + c] + t * v[j * 3 + c]); s0 += nv[c] * ((1 - t) * x[i * 3 + c] + t * x[j * 3 + c]); } const va = Math.max(a, mid(i, nv)); if (va > 0) dmax = Math.min(dmax, Math.max(s0, W.margin) / va); }
+          for (let r = 0; r < ct.nj; r++) { if (ct.leg[r] || ct.js[r]) continue; const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); const va = Math.max(-(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), mid(J, nv)) + along(ct.jm[r], nv); if (va > 0) dmax = Math.min(dmax, Math.max(nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r], W.margin) / va); }
+          for (let e = 0; e < ct.ne; e++) { if (ct.esoft[e]) continue; const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let a = 0, s0 = -ct.ec[e]; for (let c = 0; c < 3; c++) { a -= nv[c] * ((1 - t) * v[i * 3 + c] + t * v[j * 3 + c]); s0 += nv[c] * ((1 - t) * x[i * 3 + c] + t * x[j * 3 + c]); } const va = Math.max(a, mid(i, nv)) + along(ct.em[e], nv); if (va > 0) dmax = Math.min(dmax, Math.max(s0, W.margin) / va); }
           jImp = FBF.world.slotOf(h, dmax);
         }
       }
@@ -837,7 +855,7 @@ FBF.cpuStep = (function () {
     for (let i = 0; i < n * 3; i++) { const vn = hold ? 0 : (B.a0 * O.xt[i] + B.a1 * x[i] + B.a2 * O.xm[i]) / dt; O.xm[i] = x[i]; O.vm[i] = hold ? 0 : v[i]; x[i] = O.xt[i]; v[i] = vn; }
     for (let i = 0; i < n; i++) { if (hold) { O.w[i * 3] = 0; O.w[i * 3 + 1] = 0; O.w[i * 3 + 2] = 0; } else qlog(O.qt, i * 4, O.q, i * 4, O.w, i * 3); for (let c = 0; c < 4; c++) O.q[i * 4 + c] = O.qt[i * 4 + c]; }
     if (W) for (let i = 0; i < n; i++) O.und[i] = !O.unN[i] ? 0 : St.gearKind && St.gearKind[i] ? Math.max(0, O.und[i] - dt * W.legRise) : 1; else O.und.fill(0); // build 208: a joint out of the ground touches it as every joint does. Build 212: a new leg's share of the weight grows
-    O.sink.fill(0); if (O.ct && !hold) tr.pressed = restart(O); // a pressed point stops along its plane's normal, now and in the history
+    limbsMove(O, dt, hold); O.sink.fill(0); if (O.ct && !hold) tr.pressed = restart(O, dt); // a pressed point stops along its plane's normal, now and in the history
     flow(O, hh); // the glue's flows at the slot's end, before the breaks (the bend test does not read them, but the next slot's guess does)
     O.dtp = dt; O.kindp = kind; O.caught = hold;
     tr.breaks = O.brk ? breaks(O) : 0; // O.brk null: a check against the lab, which has no breaks
@@ -850,21 +868,21 @@ FBF.cpuStep = (function () {
     O.trace.push(tr);
     return tr;
   }
-  function restart(O) { // after the solve (spec 5.7, build 119): a point pressed into its plane (past it at the slot's end) keeps no motion along the plane's normal, now and in BDF2's history, which
+  function restart(O, dt) { // after the solve (spec 5.7, build 119): a point pressed into its plane (past it at the slot's end) keeps no motion along the plane's normal, now and in BDF2's history, which
     // restarts along it. BDF2 holds a motion's last change in its history: a point stopped at a plane would fly back (half its speed at once, more after), and a loose joint bounces higher at each
     // touch. Each pressed point's normal motion goes by an impulse at the point, shared by its joints' weights and masses (a joint's plane: the joint; a stick's point: 1 - t and t on its ends), for
     // the velocity now, the velocity in the history and the move over the slot. One pass in order: the joints' planes in the joints' order, then the sticks' points in the sticks' order, the first
     // PRESS of them (particle/frame.wgsl's press). Points that share a joint are each exact in their turn
     const ct = O.ct, St = O.St, x = O.x, m = O.m, R = [];
-    for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3), s = nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r]; if (s < 0) { if (ct.leg[r]) O.sink[J] = -s / nv[2]; else R.push([J, J, 1, 0, nv]); } }
-    for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let s = -ct.ec[e]; for (let c = 0; c < 3; c++) s += nv[c] * ((1 - t) * x[i * 3 + c] + t * x[j * 3 + c]); if (s < 0) R.push([i, j, 1 - t, t, nv]); }
+    for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3), s = nv[0] * x[J * 3] + nv[1] * x[J * 3 + 1] + nv[2] * x[J * 3 + 2] - ct.jc[r]; if (s < 0) { if (ct.leg[r]) O.sink[J] = -s / nv[2]; else R.push([J, J, 1, 0, nv, ct.jm[r]]); } }
+    for (let e = 0; e < ct.ne; e++) { const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let s = -ct.ec[e]; for (let c = 0; c < 3; c++) s += nv[c] * ((1 - t) * x[i * 3 + c] + t * x[j * 3 + c]); if (s < 0) R.push([i, j, 1 - t, t, nv, ct.em[e]]); }
     const N = Math.min(R.length, PRESS), d = O.dm;
     for (let a = 0; a < 3 * O.n; a++) d[a] = x[a] - O.xm[a]; // the move over the slot
     for (let p = 0; p < N; p++) {
-      const [i, j, wi, wj, nv] = R[p], A = wi * wi / m[i] + (i === j ? 0 : wj * wj / m[j]);
+      const [i, j, wi, wj, nv, L] = R[p], vw = L ? nv[0] * L.v[0] + nv[1] * L.v[1] + nv[2] * L.v[2] : 0, A = wi * wi / m[i] + (i === j ? 0 : wj * wj / m[j]);
       for (const V of [O.v, O.vm, d]) {
         let u = 0; for (let c = 0; c < 3; c++) u += nv[c] * (wi * V[i * 3 + c] + wj * V[j * 3 + c]);
-        const lam = -u / A; for (let c = 0; c < 3; c++) { V[i * 3 + c] += wi * lam * nv[c] / m[i]; if (i !== j) V[j * 3 + c] += wj * lam * nv[c] / m[j]; }
+        const lam = ((vw && V === d ? vw * dt : vw) - u) / A; for (let c = 0; c < 3; c++) { V[i * 3 + c] += wi * lam * nv[c] / m[i]; if (i !== j) V[j * 3 + c] += wj * lam * nv[c] / m[j]; }
       }
     }
     for (let a = 0; a < 3 * O.n; a++) O.xm[a] = x[a] - d[a];
@@ -1331,5 +1349,5 @@ FBF.cpuStep = (function () {
       for (let t = 0; t < 12; t++) { fit({ n: n, m: W }, P, X, F); const w = new Float64Array(n); let c = 0; for (let i = 0; i < n; i++) if (on[i]) { let d = 0; for (let a = 0; a < 3; a++) { const u = F[3 + a] + F[6 + a * 3] * (P[i * 3] - F[0]) + F[7 + a * 3] * (P[i * 3 + 1] - F[1]) + F[8 + a * 3] * (P[i * 3 + 2] - F[2]) - X[i * 3 + a]; d += u * u; } if (d < near * near) { w[i] = 1; c++; } } kept = Math.max(kept, c); if (c < 4) break; W = w; } }
     return { joints: all, kept: kept, part: list.length ? list[0].length : 0 };
   }
-  return { rocks: rocks, rockStick: rockStick, rockPaper: rockPaper, RKN: RKN, RKW: RKW, shapeKept: shapeKept, putWebs: putWebs, webbed: webbed, glueJ: glueJ, holdOf: holdOf, biteOf: biteOf, biteEdges: biteEdges, over: over, offTest: offTest, offs: offs, piecesOf: piecesOf, rigidPieces: rigidPieces, pieceSums: pieceSums, pieceLineAt: pieceLineAt, coarseAt: coarseAt, segSeg: segSeg, make: make, reset: reset, home: home, step: step, energy: energy, bestTurn: bestTurn, fit: fit, flapJoin: flapJoin, setFlap: setFlap, qToM: qToM, world: world, brkOf: brkOf, peelOf: peelOf, breaks: breaks, lineAt: lineAt, pieces: pieces, searchStep: searchStep, settle: settle, rigidMove: rigidMove, pieceCountsOf: pieceCounts, PP: PP, paperKind: paperKind, shapeOf: shapeOf, acrossOf: acrossOf, squareOf: squareOf, paperLeft: paperLeft, paperHinge: paperHinge, paper: paper, paperCorners: paperCorners, leavePart: leavePart, buildPart: buildPart, takePart: takePart, parts: { G: G, gradient: gradient, touch: touch, restart: restart } };
+  return { rocks: rocks, rockStick: rockStick, rockPaper: rockPaper, RKN: RKN, RKW: RKW, shapeKept: shapeKept, putWebs: putWebs, webbed: webbed, glueJ: glueJ, holdOf: holdOf, biteOf: biteOf, biteEdges: biteEdges, over: over, offTest: offTest, offs: offs, piecesOf: piecesOf, rigidPieces: rigidPieces, pieceSums: pieceSums, pieceLineAt: pieceLineAt, coarseAt: coarseAt, segSeg: segSeg, make: make, reset: reset, home: home, step: step, energy: energy, bestTurn: bestTurn, fit: fit, flapJoin: flapJoin, setFlap: setFlap, qToM: qToM, world: world, brkOf: brkOf, peelOf: peelOf, breaks: breaks, lineAt: lineAt, pieces: pieces, searchStep: searchStep, settle: settle, rigidMove: rigidMove, pieceCountsOf: pieceCounts, PP: PP, paperKind: paperKind, shapeOf: shapeOf, acrossOf: acrossOf, squareOf: squareOf, paperLeft: paperLeft, paperHinge: paperHinge, paper: paper, paperCorners: paperCorners, leavePart: leavePart, buildPart: buildPart, takePart: takePart, parts: { G: G, gradient: gradient, touch: touch, restart: restart, limbsMove: limbsMove } };
 })();

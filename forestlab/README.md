@@ -23,12 +23,13 @@ Live: `forestlab/` on the game's site. It replaces the first forest page, a copy
 | `store.js` | The growth on the CPU: the queue of what gets built, the store, and the lists of what to draw |
 | `paint.js`, `paint.wgsl` | The painter: the pipelines, the bind groups and the draws. It reads the growth's tables and changes nothing in them |
 | `limbs.js` | The wood that the plane may hit, for the step |
+| `bend.js` | The wood that bends and breaks: each limb's spring and mass for the step, the bends in the picture, and what falls |
 | `sample.js` | The Measure button |
 | `fly.js` | The live plane: a small flight loop on the game's own modules |
 | `lab.js`, `page.js`, `shell.html` | The scenes, the GPU timing, the page |
 | `build.py` | Writes `index.html` |
 
-The brush, the land, the sky, the camera and the tape are the brush lab's (`brushlab/`, lab 8, commit 6fb3f30). The step and the controls are build 243's.
+The brush, the land, the sky, the camera and the tape are the brush lab's (`brushlab/`, lab 8, commit 6fb3f30). The step, the controls and the sign of a finger on the plane are build 245's.
 
 ## How a tree builds up
 
@@ -79,7 +80,7 @@ Tony's phone (Galaxy S20 Ultra, 1080 x 2033) on lab 4, 2026-12-26: 28.8 ms a pic
 
 ## Measure
 
-The button samples every part of a frame and lists the parts by cost. First the picture: three scenes as a ladder, from empty pictures to all of it, one part more on each step, at the full size and at a quarter of the pixels (in brackets). Then the live flight: the plane flies on with no hand on it until it hits a tree, on the screen and in real time. It gives the GPU's time a step with no wood near, with wood on the way and in contact, where a step goes, the CPU's time for each part of a frame, and the late frames.
+The button samples every part of a frame and lists the parts by cost. First the picture: three scenes as a ladder, from empty pictures to all of it, one part more on each step, at the full size and at a quarter of the pixels (in brackets). Then the live flight: the plane flies on with no hand on it until it hits a tree, on the screen and in real time. It gives the GPU's time a step in free flight (one round of the solve, build 244), near the wood or the ground (all rounds) and in contact, where a step near the wood goes, the CPU's time for each part of a frame, and the late frames.
 
 ## The lanes
 
@@ -95,9 +96,22 @@ The spec (5.4): "Only stuff we might hit enters the gpu physics sim, and only th
 - Every 6 steps `limbs.js` takes the plane's newest place, its speed and how its course turns, and lays out its path for 1.5 s of game time. Each painted line of wood that comes within the plane's own reach of that path (its farthest joint, and 0.31 m for how far it can bend off the path until the next look) goes to the step.
 - The lines are the painter's own points (`D.A`), so the plane hits what the page shows. The step holds 512. On the planned way through the forest it held 7 in the middle look and 110 at the most (770 looks), and each line that the plane could reach in the next 0.25 s was there (1,093 of 1,093).
 - One look costs 0.06 ms in the middle and 0.23 ms at 99% on the machine that built this page.
-- Wood of 7 mm across or more stops the plane. Thinner twigs and the leaves let it through: a twig 0.5 m long and that thin breaks at the force that breaks a stick of the plane, both of the same wood.
-- In the shared files: `particle/frame.wgsl` (touchJ and touchS loop over the scene's capsules and then these lines), `particle/engine.js` (`setWood`), `test/cpu_step.js`. With no wood the step gives build 242's result to the last bit, on a software GPU, in the air and in two crashes, and so does the CPU step in a nosedive. No phone has checked it.
-- Limbs do not bend or break, and trees do not fall yet.
+- Every line counts, down to the twigs. Leaves let the plane through.
+- In the shared files: `particle/frame.wgsl` (`touchJ` and `touchS` loop over the scene's capsules and then these lines), `particle/engine.js` (`setWood`), `test/cpu_step.js`, and `proc/world.js`: `gap`, the way to the nearest surface, counts the lines too. So a step near wood takes all rounds of the solve, and a step in free flight between the trees takes one (`proc/keeper.js`'s `calm`, build 244).
+
+## The wood bends and breaks
+
+Tony, 2026-12-26, on how strong the trees' wood is: the weak wood, so the plane also breaks branches as thick as a thumb, and each one costs it speed.
+
+- **A limb in the step.** Each line on the plane's way that is no trunk is one spring and one mass at its own place (`bend.js`'s `row`). The spring is the beam between that place and the trunk, thicker toward the trunk. The mass is the stroke's own wood. It breaks when it bends as far as its weakest place bears.
+- **The contact.** The contact's plane takes the limb's swing and its give (`limbOf`, `giveK`), so the solve and the limb find the same push. A trunk's give is nothing, so a trunk is as hard as before. A twig gives nearly all. A limb so light that it cannot snap a stick of the plane is no hit, and the slot stays whole.
+- **After the solve** two kernels run, only while wood is on the way: `woodF` adds up the push on each limb, and `woodV` swings it and breaks it. What hung on a broken place is gone from the next slot on.
+- **How weak.** `WEAK` in `bend.js` is 1/30 of real wood, for the strength and the stiffness, so the wood bends as far as real wood before it breaks. A tenth was not enough: a branch 20 mm thick needs 14 N there, the wing brings about 5, and the branch cut the wing and stood. At 1/30 it breaks, and the plane falls from 3.7 to about 3.1 m/s and loses a stick or some glue. A branch 28 mm thick stands. All of these numbers come from single hits on a software GPU.
+- **The picture.** The painter does not change. The CPU reads the limbs back with the step's answers and moves the points and the dabs of the trees that the plane touches in the painter's own tables (`pose`). The trees' own shape (`D.A`) never changes.
+- **What breaks off** falls with its branches and leaves by a formula, turns level, and stays on the ground. A tree that builds up again keeps its breaks. A new flight makes every tree whole.
+- **The cost.** Two dispatches a step while wood is on the way, 36 and 8 workgroups. The phone has not timed them yet: Measure lists them as their own part. On the CPU: 0.01 ms for a look and 0.08 ms for the picture in the middle, 0.7 and 0.4 at 99%, on the machine that built this page.
+- **In the shared files:** `particle/frame.wgsl` (`wst`, `limbOf`, `woodF`, `woodV`, and the limbs in `touchJ`, `touchS`, `tdecide` and `press`), `particle/engine.js` (`setLimb`, `sendLimbs`), `test/cpu_step.js` (`limbOf`, `limbHit`, `limbsMove`). With no limb the GPU step gives build 245's result to the last bit in the air, in free flight with one round, and in a crash, on a software GPU, and so does the CPU step in a crash. With three limbs that give, the CPU step and the GPU step agree on their bends within 2% over 12 slots of a hit. No phone has checked it.
+- Not built: a limb that is hit does not push the thicker wood that carries it, a push along a limb does not move it, friction does not bend it, and trees do not fall.
 
 ## The live plane
 
@@ -107,13 +121,13 @@ The spec (5.4): "Only stuff we might hit enters the gpu physics sim, and only th
 
 ## Claude's numbers, not Tony's
 
-The 1.5 s, the 7 mm (from a twig's length of 0.5 m), and where the live plane starts.
+The 1.5 s, where the live plane starts, and the weak wood's 1/30.
 
 The 0.9 m, the distances of the passes, 5% and 7%, how much color a crown keeps near the ground (20%, blossom 34%), each kind's habit in `tree.js`, and the heights where the color comes in. Those are the brush lab's 22 m and 92 m times the world's scale, so 11 m and 46 m here.
 
 ## Not in it yet
 
-- Bark panels, bending and breaking limbs, and the splat into a crack.
+- Bark panels, and the splat into a crack. Trees that fall.
 - The view passes through a trunk that stands between the eye and the plane.
 - Wind. Seasons that roll by themselves with the flight.
 - The far trees draw to 420 m. Past that none stand.
