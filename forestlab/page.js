@@ -8,7 +8,7 @@
     if (dt > 0) fps += (1 / dt - fps) * 0.05; if (now - lineAt > 200) { lineAt = now; const g = Z.gms; $('line').textContent = Z.i === 3 ? Math.round(fps) + ' fps. ' + F.forest.now(Z) : 'GPU ' + (g === g ? g.toFixed(2) + ' ms a picture' : Z.q ? '...' : 'gives no time here') + ' · ' + Math.round(fps) + ' fps\n' + F.forest.now(Z); }
   }
   function fail(e) { dead = true; $('foot').hidden = true; say('The page stopped: ' + String((e && e.message) || e).slice(0, 300)); if (next) { const f = next; next = null; f(e || new Error('no reason given')); } }
-  const live = () => Z.i === 3, HINT = 'Tap to fly. Drag the edge of a wing or of the tail to steer.';
+  const live = () => Z.i === 3, HINT = 'Forest lab ' + F.FORESTLAB + '. Tap to fly. Drag the edge of a wing or of the tail to steer.';
   function wait(on) { Z.wait = on; say(on ? HINT : ''); } // the plane waits in the air for the first tap
   function gas(v) { $('gas').value = String(v); $('gasOut').textContent = v + '%'; }
   function hands() { // the game's own touch controls (proc/touch.js): a finger near the trailing edge of a wing, the tail or a fin takes it
