@@ -3492,3 +3492,19 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **What changed** (spec 9.3). The ring round a throttle's match head is gone. The band's charge is in the paper round the hole: 36 small folds that all lean to one side, as paper does that something twists. They stand in color from the top round: a quarter of them at an empty band, all of them from a full one on. The colors are the ring's: green over yellow and orange to red, and blue-green past 100%. The folds that are not charged stay as pale creases. While the hamster winds a band, its folds turn. The head and the stick show whole now.
 
 **Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 395 of 395 unit tests, with a new one for the folds. No phone has run it at its commit.
+
+### Build 272: Charlotte in place of her dot (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 15:58: "Let's have all the characters and the hamster properly implemented." The spider built and mended the plane, and a black dot marked her place. After build 145 Tony wanted "a small spider climbing around the plane and web swinging occasionally. This is the busy focus darting about the plane at quick but not too fast speed, guiding the eye to building actions and damage". On the pictures of this build, at 17:22: "Put Charlotte in".
+
+**What changed** (spec 11.2).
+
+- **Her body**, small, gray and brown with pale marks down her back, in the three looks of Pip's setting.
+- **Her ways**: she walks along the plane's sticks at build 94's 4.5 m/s to each part that she builds, glues or takes off, and she is there while the work lasts. On some long ways she leaps on a thread, over the plane or under it.
+- **Her rest**: with no work she rides on a thread behind the tail's end.
+- **Her dot** shows only while her body would be under 14 px tall.
+- **The small viewport** calls her Charlotte.
+
+**Not in it** [Claude]: her weight, her pilot, her feathers and her house.
+
+**Checks here.** 396 of 396 unit tests, one of them new. Watched in the page on the software GPU: she built 20 parts of a wing at her own pace and 84 in a super build. No kernel, no input and nothing in the engine step changed. No phone has run it at its commit.

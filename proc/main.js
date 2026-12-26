@@ -277,7 +277,7 @@ FBF.main = (function () {
   function gunDraw() { // the first gun (proc/gunner.js): the critter aims and fires and his shots fly in this frame's game time, then the strokes of all that go to the renderer. In a cruise of the game alone, and not in the accept test
     const N = G.Gun; if (!N) return; if (!flying() || G.testing || !G.grow || G.ring.newest < 0 || !G.T) { if (N.n > 0 || N.S.list.length) { F.gunner.clear(N); N.seat = null; N.n = 0; F.render.strokes(G.R, N.v, 0); } return; }
     F.touch.seen(G.T, G.ring, G.fn); if (G.T.o < 0) return; const s = G.fn[F.FN.seen], now = (s >= 0 && F.ring.has(G.ring, s) ? s : G.ring.newest) / F.TIME.rate + G.T.age; F.gunner.flock(N, BW.flying && G.arena !== 1 ? BW : null, /* (build 267: he holds his fire in the combat test's single fights) */ Math.max(0, Math.min(0.1, now - BW.t))); F.gunner.tick(N, G.C.target, G.Wn, G.Sx, G.ring.f, G.T.o, G.T.age, gunKick);
-    const W = G.Crew, n = F.gunner.strokes(N, F.nav.eye, F.opts.O.pip), HB = F.grow.HULL, side = Math.hypot(HB.BW, HB.BH); F.crew.tick(W, G.C.target, G.K, G.Sx, G.ring.f, G.T.o, G.T.age, HAD, (G.St.places || (G.St.places = F.grown.places(G.St))).of, F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), WHEEL.grow * side * side / (2 * HB.BH) / 1000, G.Wn.grow ? G.Wn.grow.motor : null); F.render.strokes(G.R, W.v, F.crew.strokes(W, N.v, n, F.nav.eye, F.opts.O.pip)); // and the crew, with his strokes
+    const W = G.Crew, n = F.gunner.strokes(N, F.nav.eye, F.opts.O.pip), HB = F.grow.HULL, side = Math.hypot(HB.BW, HB.BH); F.crew.tick(W, G.C.target, G.K, G.Sx, G.ring.f, G.T.o, G.T.age, HAD, (G.St.places || (G.St.places = F.grown.places(G.St))).of, F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), WHEEL.grow * side * side / (2 * HB.BH) / 1000, G.Wn.grow ? G.Wn.grow.motor : null, G.Sp, G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0 ? G.Cr.at : null); F.render.strokes(G.R, W.v, F.crew.strokes(W, N.v, n, F.nav.eye, F.opts.O.pip)); // and the crew, with his strokes
   }
   function gunnerAt(out) { const N = G.Gun; if (!N || !N.seat || !flying()) return false; for (let i = 0; i < 3; i++) out[i] = N.at[i]; return true; } // his hands' place in the world (m), for the small viewport
   const TW = [0, 0, 0];
@@ -451,10 +451,11 @@ FBF.main = (function () {
   }
   const SA = new Float64Array(3), SB = new Float64Array(3);
   function spiderAt(out) { // build 215: her place in the world (m) as the newest frame shows the plane, into out: at her crane while she builds it, works it or packs it (build 214), else on the frame. False with no flight
-    const S = G.Sp, Tt = G.T; if (!S || !Tt || !flying() || !G.grow || G.testing) return false; F.touch.seen(Tt, G.ring, G.fn); if (Tt.o < 0) return false;
+    const S = G.Sp, Tt = G.T; if (!S || !Tt || !flying() || !G.grow || G.testing) return false; F.touch.seen(Tt, G.ring, G.fn); if (Tt.o < 0) return false; if (F.crew.at(G.Crew, 'charlotte', out)) return true; // where her body is drawn (proc/crew.js)
     if (G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0) { for (let i = 0; i < 3; i++) out[i] = G.Cr.at[i]; return true; }
     const o = Tt.o, f = G.ring.f; F.touch.turn(Tt, f, o + 20, S.at[0] - G.Sx.c[0], S.at[1] - G.Sx.c[1], S.at[2] - G.Sx.c[2]); for (let i = 0; i < 3; i++) out[i] = f[o + 1 + i] + Tt.age * f[o + 4 + i] + Tt.w[i]; return true;
   }
+  const bodyPx = (p, e, h) => 0.045 * h / (2 * Math.tan(e[6] / 2) * Math.max(0.05, Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]))), DOT = 14; // how tall her body stands on a screen h px high, seen from the eye e (px), and the size from which she needs no dot
   const PT = { id: -1, x: 0, y: 0, timer: 0, last: -1e9, say: 0, hold: 450, twice: 350, travel: 12, sx: 0, sy: 0, on: false }; // build 215: a finger on the small viewport: its place, the long press's timer, the last tap that took nothing; ms of a long press, ms between a double tap's taps, px that a tap may move. sx, sy, on: her marker in it
   function pipTouch(e, what) { // build 215 (Tony, 2026-12-23, 22:49: "Also the pickups floating on the little viewport should be clickable. Long press on it to change zoom. Double tap to focus characters.")
     e.preventDefault(); e.stopPropagation(); const stop = () => { if (PT.timer) clearTimeout(PT.timer); PT.timer = 0; PT.id = -1; };
@@ -466,7 +467,7 @@ FBF.main = (function () {
     PT.last = -1e9; const el = G.el.pipSay, t = F.pip.focus(); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(PT.say); PT.say = setTimeout(function () { el.classList.remove('on'); }, 1200); }
   }
   function pipSpider() { // build 215: her marker in the small viewport, where she is, as on the big one
-    const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && spiderAt(SB)) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
+    const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && spiderAt(SB) && bodyPx(SB, F.pip.eye, G.el.pip.clientHeight) < DOT) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
     if (PT.on !== shown) { PT.on = shown; el.hidden = !shown; }
   }
   function spiderShow() { // build 156: her marker on the screen, at her place on the frame as the newest frame shows the plane, and the Super build button with its charge
@@ -475,7 +476,7 @@ FBF.main = (function () {
     if (!el.spi) return;
     let shown = false;
     if (on) {
-      const Tt = G.T; if (spiderAt(SB)) { F.touch.screen(Tt, F.nav.vp, SB[0], SB[1], SB[2], G.canvas.clientWidth, G.canvas.clientHeight);
+      const Tt = G.T; if (spiderAt(SB) && bodyPx(SB, F.nav.eye, G.canvas.clientHeight) < DOT) { F.touch.screen(Tt, F.nav.vp, SB[0], SB[1], SB[2], G.canvas.clientWidth, G.canvas.clientHeight);
         if (Tt.s[2] > 1e-6) { G.spX += (Tt.s[0] - G.spX) * (G.spOn ? 0.35 : 1); G.spY += (Tt.s[1] - G.spY) * (G.spOn ? 0.35 : 1); el.spi.style.transform = 'translate(' + G.spX.toFixed(1) + 'px,' + G.spY.toFixed(1) + 'px)'; shown = true; } } // she glides to her newest place: the marker shows where she works, not each step of her way
     }
     if (shown !== G.spOn) { G.spOn = shown; el.spi.hidden = !shown; }

@@ -104,6 +104,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 
 ## What was checked
 
+Build 272, Charlotte in place of her dot: no kernel and no input changed, and all 396 unit tests pass. No phone has run it at its commit.
+
 Build 271, the charge in the creases: the same 119 steps end in the same state as in build 270, and all 395 unit tests pass. No phone has run it at its commit.
 
 Build 270, gold leaf and real matches: the same 119 steps end in the same state as in build 269, and all 394 unit tests pass. No phone has run it at its commit.

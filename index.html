@@ -227,7 +227,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b271', title: 'Charge in the creases', date: '2026-12-26' };
+FBF.BUILD = { id: 'b272', title: 'Charlotte in place of her dot', date: '2026-12-26' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -6889,6 +6889,9 @@ FBF.crew = (function () {
   // under: how much more a stick under others costs. hole: what a way through the wing's paper costs on top (m), so he climbs over its front edge. foot: from a stick's middle up to his feet (m). stride: a round of his legs (m). ease: how far round a corner of his way he cuts (m). turn: how fast he turns (1/s)
   // hop: the speed of a leap (m/s), and high: its height in shares of its length. full: the charge from which a band counts as full. take, done: he goes to a band that is short of this share of its top, and he leaves it at that one. wait: the time that he stays in his wheel once nothing is wound (s). say: how long he stands and shouts when all is wound (s). nap: the rest before he sleeps (s). fast, slow: the rounds of his legs in a wheel, near the ground and in the air (1/s)
   // small: his size in the wheel, and low: how far under its middle he runs, in shares of its radius. gap: the game time without a picture after which he stands at his place at once (s)
+  const SD = { speed: FBF.PHYS.spider.speed, hop: 0.12, swing: 0.3, every: 3, slow: 0.45, sag: 0.24, reach: 0.5, jump: 0.09, foot: 0.0022, stride: 0.05, turn: 14, idle: 4, busy: 0.6, hang: 0.07, near: 0.07 }; // Charlotte's: Claude's numbers, but for the speed (4.5 m/s, build 94's)
+  // hop: up to here (m) she goes straight to the next part, and farther along the sticks. swing: from here (m) every third way (every) goes on a thread, at the share slow of her speed: over the plane a leap with the thread behind her, and under it a swing. sag: how high or how low it goes, in shares of its length. reach: she stands so far out on the way from the plane to the middle of a stick that is not there yet. jump: the least time at one part in a super build (s), since she is there and gone
+  // foot: from a stick's middle up to her feet (m). stride: a round of her legs (m). turn: how fast she turns (1/s). busy: she works on for so long after her last part (s). idle: with no work for so long (s) she goes to the tail and flies behind it on hang m of thread. near: the joints within this way (m) tell which side of the plane is the outer one
   const MOST = 2400, BAD = 100, HB = FBF.grow.HULL, SIDE = Math.hypot(HB.BW, HB.BH), RANK = SIDE * SIDE / (2 * HB.BH) / 1000; // BAD: a stick's marks when it is snapped, severed or not built. RANK: the circle through a hull's rank (m), as the wheel has it (proc/main.js's wheelsDraw)
   function make(St) {
     const n = St.n, nS = St.nS, P = St.pos, deg = new Int32Array(n + 1), ok = (k) => St.part[k] !== 'gear'; // the sticks that he can run on, by joint: from[i] to from[i + 1] in to (the other joint) and by (the stick)
@@ -6897,7 +6900,8 @@ FBF.crew = (function () {
     const cell = 0.03, box = new Map(), key = (x, y) => Math.floor(x / cell) * 4096 + Math.floor(y / cell), over = []; for (let i = 0; i < n; i++) { const q = key(P[i * 4], P[i * 4 + 1]); if (!box.has(q)) box.set(q, []); box.get(q).push(i); } // over: for each joint, the joints that stand over it, whichever form they belong to
     for (let i = 0; i < n; i++) { const o = []; for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const j of box.get(key(P[i * 4] + u * cell, P[i * 4 + 1] + v * cell)) || []) if (P[j * 4 + 2] > P[i * 4 + 2] + 0.02 && Math.hypot(P[j * 4] - P[i * 4], P[j * 4 + 1] - P[i * 4 + 1]) < cell) o.push(j); over.push(o); }
     let edge = -1; for (let i = 0; i < n; i++) if (St.wingJ[i]) edge = Math.max(edge, P[i * 4 + 1]); return { St: St, edge: edge, from: deg, to: to, by: by, over: over, v: new Float32Array(16 * MOST), n: 0, t: NaN, eye: [0, 0, 0], turn: [0, 0, 0, 1], mid: [0, 0, 0], c: [0, 0, 0], on: false,
-      chris: { goal: -2, way: null, len: 0, s: 0, v: 0, p: [0, 0, 0], j: -1, f: [0, 1, 0], u: [0, 0, 1], act: 'rest', ph: 0, since: 0, hop: null, ver: -1, size: 1, clock: 0, last: -1e9, want: [0, 1, 0], at: [0, 0, 0] } }; // goal: the prop whose wheel he goes to or is in, or -1: his rest. way: the places of his run; s: how far along it he is (m); since: s that he is there; at: his middle in the world (m)
+      chris: { goal: -2, way: null, len: 0, s: 0, v: 0, p: [0, 0, 0], j: -1, f: [0, 1, 0], u: [0, 0, 1], act: 'rest', ph: 0, since: 0, hop: null, ver: -1, size: 1, clock: 0, last: -1e9, want: [0, 1, 0], at: [0, 0, 0] },
+      charlotte: { p: [0, 0, 0], j: -1, f: [0, 1, 0], u: [0, 0, 1], want: [0, 1, 0], up: [0, 0, 1], q: [NaN, 0, 0], move: null, act: '', ph: 0, clock: 0, idle: 0, stood: 0, ways: 0, thread: 0, tail: false, was: [0, 0, 0], wp: null, ver: -1, at: [0, 0, 0] } }; // goal: the prop whose wheel he goes to or is in, or -1: his rest. way: the places of his run; s: how far along it he is (m); since: s that he is there; at: his middle in the world (m)
   }
   // ---- the ways
   const HEAP = [], UP = [];
@@ -6947,24 +6951,50 @@ FBF.crew = (function () {
     const b = C.f, k = b[2], s = [-k * b[0], -k * b[1], 1 - k * k], m = Math.hypot(s[0], s[1], s[2]); if (m > 0.3) { for (let c = 0; c < 3; c++) C.u[c] = s[c] / m; } else { const e = C.u[0] * b[0] + C.u[1] * b[1] + C.u[2] * b[2]; for (let c = 0; c < 3; c++) C.u[c] -= e * b[c]; const h = Math.hypot(C.u[0], C.u[1], C.u[2]) || 1; for (let c = 0; c < 3; c++) C.u[c] /= h; } // his head stays up, also on a steep stick
     const small = C.goal >= 0 && !C.way && !C.hop ? CH.small : 1; C.size += (first ? 1 : Math.min(1, 6 * dt)) * (small - C.size);
   }
-  function tick(W, t, K, Sx, f, o, age, had, of, low, Rw, motor) { // a drawn frame. t: the game time that it shows (s); f, o, age: the plane in the newest summary and how old that is (proc/touch.js's seen); Rw: a wheel's radius (m); motor: the plane's motor
+  // ---- Charlotte. Her work is proc/spider.js's: S.nx is the part that she works on now, S.at the place of the last one, S.now 0 at rest, 1 on her way to a new load, 2 at work. Tony, after build 145: "a small spider climbing around the plane and web swinging occasionally ... darting about the plane at quick but not too fast speed, guiding the eye to building actions"
+  function part(St, p, o) { const P = St.pos, nS = St.nS, js = p < nS ? [St.lnk[p * 4], St.lnk[p * 4 + 1]] : [0, 1, 2, 3].map((e) => St.sq[(p - nS) * 8 + e]); o[0] = o[1] = o[2] = 0; for (const j of js) for (let c = 0; c < 3; c++) o[c] += P[j * 4 + c] / js.length; return o; } // a part's middle in the design's frame
+  function outer(W, Sx, p, o) { const P = W.St.pos; let n = 0, x = 0, y = 0, z = 0; for (let i = 0; i < W.St.n; i++) if (Sx.on[i] && W.from[i + 1] > W.from[i]) { const a = P[i * 4] - p[0], b = P[i * 4 + 1] - p[1], c = P[i * 4 + 2] - p[2]; if (a * a + b * b + c * c < SD.near * SD.near) { x += a; y += b; z += c; n++; } } x /= -(n || 1); y /= -(n || 1); z = z / -(n || 1) + 0.002; const l = Math.hypot(x, y, z) || 1; o[0] = x / l; o[1] = y / l; o[2] = z / l; return o; } // the way out of the plane at a place: away from the middle of the joints round it
+  function tail(W, Sx) { const P = W.St.pos; let b = -1, m = Infinity; for (let i = 0; i < W.St.n; i++) if (Sx.on[i] && W.from[i + 1] > W.from[i]) { const v = P[i * 4 + 1] - 0.3 * P[i * 4 + 2] + 0.1 * Math.abs(P[i * 4]); if (v < m) { m = v; b = i; } } return b; } // her rest: the top of the tail's end (spec 11.2)
+  const TG = [0, 0, 0], NV = [0, 0, 0], LQ = [0, 0, 0];
+  function charlotte(W, dt, first, S, Sx, crane) {
+    const C = W.charlotte, St = W.St, P = St.pos; C.clock += dt; C.stood += dt; if (!S) { C.j = -1; return; }
+    if (crane) { C.wp = crane; C.j = -1; C.move = null; C.act = 'work'; C.u = [0, 0, 1]; C.q[0] = NaN; return; } const was = C.wp !== null; C.wp = null; // at her crane: a place in the world
+    const quick = S.k < S.until || S.back, go2 = S.nx > 0 ? S.nx - 1 : S.nx < 0 ? -1 - S.nx : -1; const still = S.nx === 0 && S.at[0] === C.was[0] && S.at[1] === C.was[1] && S.at[2] === C.was[2]; for (let c = 0; c < 3; c++) C.was[c] = S.at[c]; C.idle = still ? C.idle + dt : 0; if (C.idle > SD.idle) { const j = C.tail && Sx.ver === C.ver ? C.tj : tail(W, Sx); C.tj = j; C.tail = j >= 0; if (j >= 0) { TG[0] = P[j * 4]; TG[1] = P[j * 4 + 1]; TG[2] = P[j * 4 + 2]; } } else { C.tail = false; if (go2 >= 0) { part(St, go2, TG); if (go2 < St.nS && (Sx.mrk[go2] & BAD)) { const j = near(W, Sx, TG); if (j >= 0) for (let c = 0; c < 3; c++) TG[c] = P[j * 4 + c] + SD.reach * (TG[c] - P[j * 4 + c]); } } else for (let c = 0; c < 3; c++) TG[c] = S.at[c]; } C.ver = Sx.ver;
+    const place = (o) => { outer(W, Sx, o, NV); return { p: [o[0] + SD.foot * NV[0], o[1] + SD.foot * NV[1], o[2] + SD.foot * NV[2]], n: NV.slice(), j: near(W, Sx, o) }; }, set = (q) => { C.p = q.p.slice(); C.j = q.j; C.up = q.n; C.move = null; C.stood = 0; C.thread = 0; };
+    if (first || C.j < 0 || was) { const q = place(TG); set(q); C.u = q.n.slice(); C.q = TG.slice(); }
+    else if (!C.move && (TG[0] !== C.q[0] || TG[1] !== C.q[1] || TG[2] !== C.q[2])) { const q = place(TG), d = Math.hypot(q.p[0] - C.p[0], q.p[1] - C.p[1], q.p[2] - C.p[2]);
+      if (quick) { if (C.stood >= SD.jump) { set(q); C.q = TG.slice(); } } else { C.q = TG.slice(); const js = d > SD.hop && !(d > SD.swing && C.ways++ % SD.every === SD.every - 1) ? route(W, Sx, Sx.on[C.j] ? C.j : near(W, Sx, C.p), q.j) : null, w = [{ j: C.j, p: C.p.slice() }];
+        if (js) for (const j of js) { LQ[0] = P[j * 4]; LQ[1] = P[j * 4 + 1]; LQ[2] = P[j * 4 + 2]; w.push({ j: j, p: [LQ[0], LQ[1], LQ[2] + SD.foot] }); } w.push({ j: q.j, p: q.p }); w[0].s = 0; for (let i = 1; i < w.length; i++) w[i].s = w[i - 1].s + Math.hypot(w[i].p[0] - w[i - 1].p[0], w[i].p[1] - w[i - 1].p[1], w[i].p[2] - w[i - 1].p[2]);
+        C.move = { w: w, s: 0, len: w[w.length - 1].s, q: q, fly: !js && d > SD.hop, d: d, a: C.p.slice(), over: C.up[2] + q.n[2] > 0 }; } } // a short way straight, a long one along the sticks, and now and then a swing on a thread
+    let f = null; if (C.move) { const m = C.move; m.s = Math.min(m.len, m.s + SD.speed * (m.fly ? SD.slow : 1) * dt); const u = m.len > 0 ? m.s / m.len : 1, x = C.p[0], y = C.p[1], z = C.p[2]; C.j = along(m.w, m.s, C.p); C.thread = 0;
+      if (m.fly) { const h = 4 * SD.sag * m.d * u * (1 - u), e = m.over ? m.a : m.q.p; C.p[2] += m.over ? 0.6 * h : -h; C.j = m.q.j; f = [C.p[0] - e[0], C.p[1] - e[1], C.p[2] - e[2]]; C.thread = Math.hypot(f[0], f[1], f[2]); if (C.thread > 0.03) { C.act = 'hang'; if (m.over) C.up = [0, 0, 1]; } else { C.act = 'walk'; f = null; } } else { C.act = 'walk'; f = [C.p[0] - x, C.p[1] - y, C.p[2] - z]; C.ph += 2 * Math.PI * Math.min(9, SD.speed / SD.stride) * dt; if (u > 0.5) C.up = m.q.n; else outer(W, Sx, C.p, C.up = [0, 0, 0]); }
+      if (m.s >= m.len) { C.move = null; C.stood = 0; C.up = m.q.n; C.thread = 0; if (!Sx.on[C.j]) C.j = near(W, Sx, C.p); } }
+    else if (C.tail) { const a = 0.5 * Math.sin(1.3 * C.clock), l = Math.min(SD.hang, 0.05 * C.stood); if (l > 0.015) { C.act = 'hang'; C.thread = l; f = [0.4 * a, -0.94, 0.26 + 0.1 * Math.sin(2.1 * C.clock)]; for (let c = 0; c < 3; c++) C.p[c] = C.q[c] + l * f[c]; C.up = [0, 0.26, 0.94]; } else C.act = 'rest'; } // she lets out some thread, and the wind of the flight carries her behind the tail
+    else { C.act = S.now === 2 && C.idle < SD.busy ? 'work' : 'rest'; if (!Sx.on[C.j]) { C.j = near(W, Sx, C.p); } }
+    if (C.j < 0) return; if (f) { const l = Math.hypot(f[0], f[1], f[2]); if (l > 1e-7) C.want = [f[0] / l, f[1] / l, f[2] / l]; } const g = first ? 1 : 1 - Math.exp(-SD.turn * dt); for (let c = 0; c < 3; c++) { C.u[c] += g * (C.up[c] - C.u[c]); C.f[c] += g * (C.want[c] - C.f[c]); }
+    if (C.act === 'hang') { let l = Math.hypot(C.f[0], C.f[1], C.f[2]) || 1; for (let c = 0; c < 3; c++) C.f[c] /= l; square(C.u, C.f); } else { let l = Math.hypot(C.u[0], C.u[1], C.u[2]) || 1; for (let c = 0; c < 3; c++) C.u[c] /= l; square(C.f, C.u); } // on the plane her feet decide, and on a thread the thread
+  }
+  function square(a, b) { let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; for (let c = 0; c < 3; c++) a[c] -= d * b[c]; let l = Math.hypot(a[0], a[1], a[2]); if (l < 0.05) { const e = Math.abs(b[2]) < 0.9 ? [0, 0, 1] : [0, 1, 0]; d = e[0] * b[0] + e[1] * b[1] + e[2] * b[2]; for (let c = 0; c < 3; c++) a[c] = e[c] - d * b[c]; l = Math.hypot(a[0], a[1], a[2]); } for (let c = 0; c < 3; c++) a[c] /= l; } // a, square to b and of length 1
+  function tick(W, t, K, Sx, f, o, age, had, of, low, Rw, motor, S, crane) { // a drawn frame. t: the game time that it shows (s); f, o, age: the plane in the newest summary and how old that is (proc/touch.js's seen); Rw: a wheel's radius (m); motor: the plane's motor. S: the spider's work (proc/spider.js), and crane: her place at the crane in the world, or null
     const d = t - W.t, first = !(d >= 0 && d < CH.gap), dt = first ? 0 : d; W.t = t; W.Rw = Rw; W.motor = motor; W.on = !(f[o + 20] === 0 && f[o + 21] === 0 && f[o + 22] === 0 && f[o + 23] === 0); if (!W.on) return;
     for (let i = 0; i < 4; i++) W.turn[i] = f[o + 20 + i]; for (let i = 0; i < 3; i++) { W.mid[i] = f[o + 1 + i] + age * f[o + 4 + i]; W.c[i] = Sx.c[i]; }
     chris(W, dt, first, K, Sx, had, of, low); const C = W.chris; if (C.j >= 0) world(W, C.p, 0.018, C.u, C.at);
+    charlotte(W, dt, first, S || null, Sx, crane || null); const L = W.charlotte; if (L.wp) { for (let i = 0; i < 3; i++) L.at[i] = L.wp[i]; } else if (L.j >= 0) world(W, L.p, 0.006, L.u, L.at);
   }
   function rot(q, s, x, y, z, out) { const a = s * q[0], b = s * q[1], c = s * q[2], w = q[3], tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); out[0] = x + w * tx + b * tz - c * ty; out[1] = y + w * ty + c * tx - a * tz; out[2] = z + w * tz + a * ty - b * tx; return out; }
   function world(W, p, up, u, out) { rot(W.turn, 1, p[0] + up * u[0] - W.c[0], p[1] + up * u[1] - W.c[1], p[2] + up * u[2] - W.c[2], out); for (let i = 0; i < 3; i++) out[i] += W.mid[i]; return out; } // a place in the design's frame, up m over it along u, in the world
   function winding(W, t) { const C = W.chris; return C.j >= 0 && C.goal === t && !C.way && !C.hop; } // is he in prop t's wheel now
-  function at(W, who, out) { const C = W[who]; if (!W.on || !C || C.j < 0) return false; for (let i = 0; i < 3; i++) out[i] = C.at[i]; return true; } // a critter's middle in the world (m), for the small viewport
+  function at(W, who, out) { const C = W[who]; if (!W.on || !C || (C.j < 0 && !C.wp)) return false; for (let i = 0; i < 3; i++) out[i] = C.at[i]; return true; } // a critter's middle in the world (m), for the small viewport
   // ---- the picture
   function put(N, a, ra, b, rb, c, al, j, px, tail, far) { if (16 * N.n + 16 > N.v.length) return; const v = N.v, k = 16 * N.n++; v[k] = a[0]; v[k + 1] = a[1]; v[k + 2] = a[2]; v[k + 3] = ra; v[k + 4] = b[0]; v[k + 5] = b[1]; v[k + 6] = b[2]; v[k + 7] = rb; v[k + 8] = c[0]; v[k + 9] = c[1]; v[k + 10] = c[2]; v[k + 11] = al; v[k + 12] = j; v[k + 13] = px; v[k + 14] = tail; v[k + 15] = far || 0; } // proc/gunner.js's own
   const O = [0, 0, 0], E = [0, 0, 0], Q = {};
+  function from(W, C) { const P = W.St.pos; for (let i = 0; i < 3; i++) { const x = P[C.j * 4 + i]; E[i] = W.eye[i] - x; O[i] = C.p[i] - x; } } // his place and the eye's from his joint
   function strokes(W, v, n, eye, look) { // this frame's strokes into W.v, W.n of them: first the n strokes of v (Pip, his shots), then the crew's. eye: the eye's place in the world
-    W.v.set(v.subarray(0, 16 * n)); W.n = n; const C = W.chris, P = W.St.pos; if (!W.on || C.j < 0) return W.n;
-    rot(W.turn, -1, eye[0] - W.mid[0], eye[1] - W.mid[1], eye[2] - W.mid[2], W.eye); for (let i = 0; i < 3; i++) { const x = P[C.j * 4 + i]; E[i] = W.eye[i] + W.c[i] - x; O[i] = C.p[i] - x; }
-    Q.act = C.act; Q.ph = C.ph; Q.t = C.clock; Q.hat = 1; Q.nap = C.goal < 0 && C.act === 'rest' && C.since > CH.nap; Q.yaw = C.act === 'rest' && !Q.nap ? 0.35 * Math.sin(0.7 * C.clock) : 0; FBF.crewlook.draw('chris', look || 0, W, put, C.j, O, C.f, C.u, C.size, E, Q); return W.n;
+    W.v.set(v.subarray(0, 16 * n)); W.n = n; if (!W.on) return W.n; rot(W.turn, -1, eye[0] - W.mid[0], eye[1] - W.mid[1], eye[2] - W.mid[2], W.eye); for (let i = 0; i < 3; i++) W.eye[i] += W.c[i];
+    const L = W.charlotte; if (L.wp || L.j >= 0) { Q.act = L.act; Q.ph = L.ph; Q.t = L.clock; Q.thread = 1000 * L.thread; if (L.wp) FBF.crewlook.draw('charlotte', look || 0, W, put, -1, L.wp, L.f[2] * L.f[2] > 0.01 ? [0, 1, 0] : L.f, L.u, 1, eye, Q); else { from(W, L); FBF.crewlook.draw('charlotte', look || 0, W, put, L.j, O, L.f, L.u, 1, E, Q); } }
+    const C = W.chris; if (C.j < 0) return W.n; from(W, C); Q.act = C.act; Q.ph = C.ph; Q.t = C.clock; Q.hat = 1; Q.nap = C.goal < 0 && C.act === 'rest' && C.since > CH.nap; Q.yaw = C.act === 'rest' && !Q.nap ? 0.35 * Math.sin(0.7 * C.clock) : 0; FBF.crewlook.draw('chris', look || 0, W, put, C.j, O, C.f, C.u, C.size, E, Q); return W.n;
   }
-  return { CH: CH, short: short, make: make, route: route, tick: tick, strokes: strokes, winding: winding, at: at, rest: rest, wheel: wheel };
+  return { CH: CH, SD: SD, short: short, make: make, route: route, tick: tick, strokes: strokes, winding: winding, at: at, rest: rest, wheel: wheel };
 })();
 
 </script>
@@ -7264,7 +7294,7 @@ FBF.nav = (function () {
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.pip = (function () {
   'use strict';
-  const NAMES = ['The plane', 'The spider', 'The gunner', 'Chris']; // build 215: whom the window can look at. The other characters join as they are drawn
+  const NAMES = ['The plane', 'Charlotte', 'The gunner', 'Chris']; // build 215: whom the window can look at. The other characters join as they are drawn
   const PIP = { bird: 1.9, char: 0.35, glide: 0.25, zoom: [1, 0.6, 1.7], spin: 0.25, reach: 2.2, rise: 0.45, ease: 0.6, fov: 55 * Math.PI / 180, near: 0.02, far: 400, over: 0.05 }; // build 94's numbers: its zooms,
   // the orbit's rate (rad/s of real time), its reach (the plane's spans times the zoom) and its rise (a share of the reach), the ease's time (s), the lens (top to bottom), and the eye's least height over the floor (m)
   const S = { who: 0, rel: new Float64Array(3), zoom: 0, th: 0, on: 0, span: 1, sp: new Float64Array(2), St: null, Sx: null, ver: -1, off: new Float64Array(6), bird: 0, bat: new Float64Array(3), bfw: new Float64Array(3), bsp: 1 }, tgt = new Float64Array(6), e = new Float64Array(8), V = new Float32Array(16), Pm = new Float32Array(16), vp = new Float32Array(16); // off: the eye's place and its aim about the plane, eased
@@ -14488,7 +14518,7 @@ FBF.main = (function () {
   function gunDraw() { // the first gun (proc/gunner.js): the critter aims and fires and his shots fly in this frame's game time, then the strokes of all that go to the renderer. In a cruise of the game alone, and not in the accept test
     const N = G.Gun; if (!N) return; if (!flying() || G.testing || !G.grow || G.ring.newest < 0 || !G.T) { if (N.n > 0 || N.S.list.length) { F.gunner.clear(N); N.seat = null; N.n = 0; F.render.strokes(G.R, N.v, 0); } return; }
     F.touch.seen(G.T, G.ring, G.fn); if (G.T.o < 0) return; const s = G.fn[F.FN.seen], now = (s >= 0 && F.ring.has(G.ring, s) ? s : G.ring.newest) / F.TIME.rate + G.T.age; F.gunner.flock(N, BW.flying && G.arena !== 1 ? BW : null, /* (build 267: he holds his fire in the combat test's single fights) */ Math.max(0, Math.min(0.1, now - BW.t))); F.gunner.tick(N, G.C.target, G.Wn, G.Sx, G.ring.f, G.T.o, G.T.age, gunKick);
-    const W = G.Crew, n = F.gunner.strokes(N, F.nav.eye, F.opts.O.pip), HB = F.grow.HULL, side = Math.hypot(HB.BW, HB.BH); F.crew.tick(W, G.C.target, G.K, G.Sx, G.ring.f, G.T.o, G.T.age, HAD, (G.St.places || (G.St.places = F.grown.places(G.St))).of, F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), WHEEL.grow * side * side / (2 * HB.BH) / 1000, G.Wn.grow ? G.Wn.grow.motor : null); F.render.strokes(G.R, W.v, F.crew.strokes(W, N.v, n, F.nav.eye, F.opts.O.pip)); // and the crew, with his strokes
+    const W = G.Crew, n = F.gunner.strokes(N, F.nav.eye, F.opts.O.pip), HB = F.grow.HULL, side = Math.hypot(HB.BW, HB.BH); F.crew.tick(W, G.C.target, G.K, G.Sx, G.ring.f, G.T.o, G.T.age, HAD, (G.St.places || (G.St.places = F.grown.places(G.St))).of, F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), WHEEL.grow * side * side / (2 * HB.BH) / 1000, G.Wn.grow ? G.Wn.grow.motor : null, G.Sp, G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0 ? G.Cr.at : null); F.render.strokes(G.R, W.v, F.crew.strokes(W, N.v, n, F.nav.eye, F.opts.O.pip)); // and the crew, with his strokes
   }
   function gunnerAt(out) { const N = G.Gun; if (!N || !N.seat || !flying()) return false; for (let i = 0; i < 3; i++) out[i] = N.at[i]; return true; } // his hands' place in the world (m), for the small viewport
   const TW = [0, 0, 0];
@@ -14662,10 +14692,11 @@ FBF.main = (function () {
   }
   const SA = new Float64Array(3), SB = new Float64Array(3);
   function spiderAt(out) { // build 215: her place in the world (m) as the newest frame shows the plane, into out: at her crane while she builds it, works it or packs it (build 214), else on the frame. False with no flight
-    const S = G.Sp, Tt = G.T; if (!S || !Tt || !flying() || !G.grow || G.testing) return false; F.touch.seen(Tt, G.ring, G.fn); if (Tt.o < 0) return false;
+    const S = G.Sp, Tt = G.T; if (!S || !Tt || !flying() || !G.grow || G.testing) return false; F.touch.seen(Tt, G.ring, G.fn); if (Tt.o < 0) return false; if (F.crew.at(G.Crew, 'charlotte', out)) return true; // where her body is drawn (proc/crew.js)
     if (G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0) { for (let i = 0; i < 3; i++) out[i] = G.Cr.at[i]; return true; }
     const o = Tt.o, f = G.ring.f; F.touch.turn(Tt, f, o + 20, S.at[0] - G.Sx.c[0], S.at[1] - G.Sx.c[1], S.at[2] - G.Sx.c[2]); for (let i = 0; i < 3; i++) out[i] = f[o + 1 + i] + Tt.age * f[o + 4 + i] + Tt.w[i]; return true;
   }
+  const bodyPx = (p, e, h) => 0.045 * h / (2 * Math.tan(e[6] / 2) * Math.max(0.05, Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]))), DOT = 14; // how tall her body stands on a screen h px high, seen from the eye e (px), and the size from which she needs no dot
   const PT = { id: -1, x: 0, y: 0, timer: 0, last: -1e9, say: 0, hold: 450, twice: 350, travel: 12, sx: 0, sy: 0, on: false }; // build 215: a finger on the small viewport: its place, the long press's timer, the last tap that took nothing; ms of a long press, ms between a double tap's taps, px that a tap may move. sx, sy, on: her marker in it
   function pipTouch(e, what) { // build 215 (Tony, 2026-12-23, 22:49: "Also the pickups floating on the little viewport should be clickable. Long press on it to change zoom. Double tap to focus characters.")
     e.preventDefault(); e.stopPropagation(); const stop = () => { if (PT.timer) clearTimeout(PT.timer); PT.timer = 0; PT.id = -1; };
@@ -14677,7 +14708,7 @@ FBF.main = (function () {
     PT.last = -1e9; const el = G.el.pipSay, t = F.pip.focus(); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(PT.say); PT.say = setTimeout(function () { el.classList.remove('on'); }, 1200); }
   }
   function pipSpider() { // build 215: her marker in the small viewport, where she is, as on the big one
-    const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && spiderAt(SB)) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
+    const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && spiderAt(SB) && bodyPx(SB, F.pip.eye, G.el.pip.clientHeight) < DOT) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
     if (PT.on !== shown) { PT.on = shown; el.hidden = !shown; }
   }
   function spiderShow() { // build 156: her marker on the screen, at her place on the frame as the newest frame shows the plane, and the Super build button with its charge
@@ -14686,7 +14717,7 @@ FBF.main = (function () {
     if (!el.spi) return;
     let shown = false;
     if (on) {
-      const Tt = G.T; if (spiderAt(SB)) { F.touch.screen(Tt, F.nav.vp, SB[0], SB[1], SB[2], G.canvas.clientWidth, G.canvas.clientHeight);
+      const Tt = G.T; if (spiderAt(SB) && bodyPx(SB, F.nav.eye, G.canvas.clientHeight) < DOT) { F.touch.screen(Tt, F.nav.vp, SB[0], SB[1], SB[2], G.canvas.clientWidth, G.canvas.clientHeight);
         if (Tt.s[2] > 1e-6) { G.spX += (Tt.s[0] - G.spX) * (G.spOn ? 0.35 : 1); G.spY += (Tt.s[1] - G.spY) * (G.spOn ? 0.35 : 1); el.spi.style.transform = 'translate(' + G.spX.toFixed(1) + 'px,' + G.spY.toFixed(1) + 'px)'; shown = true; } } // she glides to her newest place: the marker shows where she works, not each step of her way
     }
     if (shown !== G.spOn) { G.spOn = shown; el.spi.hidden = !shown; }
