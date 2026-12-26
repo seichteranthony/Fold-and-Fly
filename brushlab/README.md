@@ -22,7 +22,7 @@ Live: `brushlab/` on the game's site. Tony, 2026-12-25: "Let's actually just bak
 
 - An outline runs where a surface ends, where a square is gone, and where the surface turns away from the eye. Tony, 2026-12-25: "The plane major solids should look more like they're drawn as a continuous line around, starting and ending at a corner or broad side where the brushwork blends." So the largest surface takes its whole border as one stroke, a smaller one takes what is left of its own, and a stroke that comes round to its start runs on past that corner and lifts off there. The slit beside a flap and a fin's foot inside its hull get no line. Each line stands just outside its edge, so its own paper hides none of it.
 - **The stroke** (`brush` in `brush.wgsl`) is the same for the plane, the props and the land: the tip goes down at a slant and presses, the line runs thinner between the corners, and at the end it thins to one side while the bristles part. A line across the picture is thinner than one down it.
-- **The props:** an S in its circle while they turn. At rest each half of the S is a blade, filled, in tan wood (`fsR`). Tony, 2026-12-25: "The prop should be a little less twisted and more round with red tips." So the blade's curve bends over 2.1 rad (`W.bow` in `brush.js`), its shape is a round paddle, and its last fifth is red. A turning prop shows its tips as a thin red ring, which is Claude's pick. `vsR` draws a prop on its joint, with each blade whole or broken off, or one loose blade at any place and turn that it is told.
+- **The props:** an S in its circle while they turn. At rest each half of the S is a blade, filled, in tan wood (`fsR`). Tony, 2026-12-25: "The prop should be a little less twisted and more round with red tips." and then "The blade needs to straighten some more.  Just make it straight." So a blade at rest is a straight round paddle, and its last fifth is red. A prop that turns keeps its S, whose halves bend over 2.1 rad (`W.bow` in `brush.js`), and as it slows down they straighten into the blades. Its tips show as a thin red ring. The S and the ring are Claude's reading and pick. `vsR` draws a prop on its joint, with each blade whole or broken off, or one loose blade at any place and turn that it is told.
 - A rib under paper shows only by its load: nothing in calm flight, then black, then red.
 - A stick in the open is brown with a colored head, then orange, then red.
 - **A force line fades in.** Tony, 2026-12-25: "The force lines on wings and stuff need a half second fade on, so that chatter doesn't appear." `loadC` keeps a slow load for each end of a stick (`slowly`): it takes half a second of the player's time (`W.fade`) to come up to the real load, and a fifth of that to fall. The line follows it softly. In the recorded flight no line's ink jumps by more than 15% from one picture to the next, where 46,000 a second did before. A broken stick shows at once.
@@ -37,11 +37,12 @@ The plane is the recorded flight, played over and over (its end blends into its 
 
 - `land.js` lays the valley as rows across its axis, straight from `proc/valley.js`'s slices: the floor, each wall at 49 heights, and the desert behind the rim. A row stands each 4 m, 2.1 km ahead, in a ring on the GPU. Near rows draw each 4 m, far ones each 8 and 16 m. At 8 m/s two new rows a second join, so the endless valley costs the CPU next to nothing. Each row is evened out with the rows round it, so the edges flow.
 - **The major lines** (`vsLn`) are twelve smooth curves: on each side the inner gorge's rim, two cliffs' tops and the valley's rim, then the stream's banks and the road's sides. A line is as strong as its edge is sharp, so it goes where a cliff ends. One stroke after the other runs along it, each over the dry end of the last.
+- **The river's wiggles** (`vsWv`). Tony, 2026-12-25: "Add some wiggles to the river that follow the stroke rule and the river." They are short wavy strokes of thin ink between the banks. Each follows the stream through its bends and is drawn by the same brush as every line. With the still strokes they hang on the camera. Otherwise they lie on the water and drift down the valley at 0.7 m/s, which is Claude's pick. There are seven sizes, each twice the last, and a size shows where its strokes are 70 to 600 px long. `wiggles` in `land.js` picks the ones that the picture shows, so the GPU draws no others. They end under a bridge.
 - **The outlines** (`vsHu`) stand where the land turns away from the eye: the land's far side draws once more in ink, pushed out by a stroke's width.
 - **The washes** (`fsVl`) are thin layers of paint over white paper (`mixPaint`: each paint takes its part of the light). A dark one starts under each line and fades out below it. Between the lines lie one soft wash and one with a wet edge. Along a line the paper stays bare. Each wash's place comes from the station and the way along the ground, so the paint holds to the land, and its size follows the distance in steps that blend.
 - **Color comes with the height** (`RISE` in `land.js`): grey ink up to 22 m over the floor, then the blue, the green and the ochre, and last the warm reds, all there at 92 m. The two heights are Claude's numbers.
 - **The washes have a picture of their own**, half as wide and half as high as the screen (`WASH` in `land.js`, `wash` paints it). Soft paint loses nothing by it. `fsPut` lays it under the ink, and the outlines, the lines, the stipple, the lines under the clouds and the plane stay at full size. At a third the hills' edges begin to show steps, so it stays at a half.
-- **Only the land in view is drawn.** Each row is cut into pieces with their own bounds (`L.B`), and `pieces` leaves out those outside the picture. In the lab's scenes 1,300 to 23,600 squares of 40,920 are left.
+- **Only the land in view is drawn.** Each row is cut into pieces with their own bounds (`L.B`), and `pieces` leaves out those outside the picture. From 190 m on every second column draws and from 940 m on every fourth (`cols`), but the edges always do, because triangles smaller than a px cost the GPU much and show nothing.
 - The mist is bare paper. It lies on the floor and thins upward, in banks.
 - The far hills are painted on the sky. Nothing in the world stands there.
 - The view is the lab's: 21 degrees over the plane, 2.5 times the following cam's distance, looking 300 m down the valley.
@@ -61,8 +62,8 @@ Tony, 2026-12-25: "Close to the ground, to preserve the white primary, it should
 
 - Within about 35 m the paper stays white, and the washes come in with the distance. The road, the stream and the plane are strokes.
 - **The stipple** (`stipC`, `vsDt`) is up to 24,000 points and blades of grass. Each belongs to a cell of a grid on the ground, so it holds to the ground and never slides. There is a grid for each size of cell, each twice the last. A point shows where the ground is dark enough for its own number and where its grid's cells come out at the right size on the screen. So points come and go one by one. The darkness comes from slow blotches, the foot of a wall, the banks, the road's sides, the valley's shadow, its line, and the plane's own shadow.
-- The stipple's grids are cut into tiles of 8 x 8 cells, and `grids` sends the GPU only the tiles that lie in view (4096 at the most).
-- Under the plane the game's own ground mesh draws (`fsNr`), whose triangles the wheels touch.
+- The stipple's grids are cut into tiles of 8 x 8 cells, and `grids` sends the GPU only the tiles that lie in view. Half of them are worked out in one picture and the other half in the next (`L.half`). The points stand on the ground, so they stay right in between.
+- Under the plane the game's own ground mesh draws (`fsNr`), with the triangles that the wheels touch. `ground` in `land.js` gives it each point once, where the game's drawing has six.
 
 ## The paper and the still strokes
 
@@ -91,9 +92,17 @@ The trees, the birds, the sticks that the spider lays across bare squares (build
 
 ## Measure
 
-The button draws three scenes into a hidden picture and times them on the GPU. Up to lab 6 each way of drawing was timed once, in a fixed order, and the phone's rows moved by a millisecond by themselves. Now nine ways come round 14 times, each time in a new order, with two pictures to warm up and six timed ones a turn. A row is the middle of its turns, and the number in brackets is how far the middle half of them lies apart. The parts are a ladder: empty pictures first, then one part more on each step, so the steps add up to the whole brush. One row paints the washes at full size, as lab 6 did.
+The button draws three scenes into a hidden picture and times them on the GPU. Ten ways of drawing come round 14 times, each time in a new order, with two pictures to warm up and six timed ones a turn. A row is the middle of its turns, and the number in brackets is how far the middle half of them lies apart. The parts are a ladder: empty pictures first, then one part more on each step, so the steps add up to the whole brush. One row paints the washes at a third of the size and not at half, to show what that would save.
 
-Tony's phone (Galaxy S20 Ultra, 1080 x 2033) on lab 6, 2026-12-25: 9.5 ms a picture in both flights and 7.9 ms after the crash, against 2.0, 3.3 and 1.6 ms for the game's own picture.
+Tony's phone (Galaxy S20 Ultra, 1080 x 2033), GPU ms a picture:
+
+| | The game today | Lab 6 | Lab 7 |
+|---|---|---|---|
+| High over the valley | 1.9 | 9.5 | 7.4 |
+| In flight | 2.3 | 9.5 | 6.9 |
+| After the crash | 2.6 | 7.9 | 5.9 |
+
+In lab 7 the washes and the sky were the largest part (3.9, 2.9 and 2.1 ms), then the stipple (1.0, 1.6 and 1.5) and the plane's strokes (0.5, 1.1 and 0.9).
 
 ## Into the main build
 
