@@ -73,6 +73,11 @@ The frame's order: `FBF.store.update` on the CPU, then in the encoder the strips
 - **Only the near trunks are sure of their place.** The branches, the crowns and the leaves get what is left, the near ones first. A quarter of the far trees and half of the branches showed whatever the time before.
 - **The far crowns' picture stays** while time is short, for 10 pictures at the most, and it moves along with the view (`laid`). It is new in each picture that has the time for it.
 
+**What stands before what** (lab 12). Tony, 2026-12-26, on brush game 2: "Trees are rendering over/through the plane".
+
+- The plane's paper is painted first, so the GPU leaves out the land that it hides. The far crowns' picture went over all of the picture with no look at the depth, so far trees showed on the wings. Now it lies at a depth just behind the plane (`deep` in `paint.js`).
+- Ink leaves no depth, so leaves behind the plane went over its outlines, its open sticks and its props. Before the leaves, `solid` in `brushlab/brush.js` now puts down the depth of the plane's strokes, with no color. Leaves in front of the plane still hide it.
+
 ## The seasons
 
 The painter does all of it, and the growth knows nothing of it (`season` in the numbers for the picture, `seasons` in `brushlab/land.wgsl`): 0 is blossom, 1 summer, 2 autumn, 3 winter, and every part of a number goes over from one into the next. A crown's color comes from `tint`, and `leaves` says how many of its leaves are there. The dabs that fell are not drawn, and a far crown without leaves is a haze of twigs. Under the trees lie petals in spring and leaves in autumn. In winter the shade is lighter. The land's own green goes to gold, and in winter to bare paper.

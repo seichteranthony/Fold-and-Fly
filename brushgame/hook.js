@@ -4,7 +4,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.hook = (function () {
   'use strict';
-  const F = FBF, KEY = 'fbf2.brush', TEST = 2; // TEST: this page's own number
+  const F = FBF, KEY = 'fbf2.brush', TEST = 3; // TEST: this page's own number
   const AIM = 0.85, LEAST = 3, MOST = 8, CLOSE = 12; // the share of a refresh that the GPU may fill (proc/pacer.js's CUT), the least ms of the GPU that a picture gets for each refresh that it stands, and the most (Claude's numbers). CLOSE (m): nearer than this to a tree, the numbers go to the row beside trees
   const O = { still: true }, was = { ready: F.render.ready, draw: F.render.draw, destroy: F.render.destroy, wheels: F.render.wheels, answer: F.perf.answer, attach: F.perf.attach, options: F.opts.attach, music: F.music.attach, get: F.store.get, put: F.store.put };
   let B = null, making = null; // B: the brush of the game's own renderer. X: the brush, L: its land, T: its trees (brushgame/grove.js), where the page has them

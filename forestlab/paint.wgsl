@@ -54,8 +54,8 @@ const RIM = array<vec2<f32>, 8>(vec2<f32>(-0.4142, -1.0), vec2<f32>(0.4142, -1.0
 }
 @group(0) @binding(69) var wfar: texture_2d<f32>; // the crowns' own picture: their paint, and in its alpha how much of the land they hide
 @group(0) @binding(70) var wfnr: texture_2d<f32>; // how near the nearest crown stands there (nearOf)
-@vertex fn vsPt(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { return vec4<f32>(f32(vi & 1u) * 4.0 - 1.0, f32(vi >> 1u) * 4.0 - 1.0, 0.5, 1.0); }
-@group(0) @binding(71) var<uniform> wpt: array<vec4<f32>, 3>; // the crowns' own picture stays for some pictures while time is short. Where the middle of this picture lies in the clip space of the one that it was painted for, and the way there to the right and up (paint.js's laid)
+@vertex fn vsPt(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { return vec4<f32>(f32(vi & 1u) * 4.0 - 1.0, f32(vi >> 1u) * 4.0 - 1.0, wpt[3].x, 1.0); } // at the depth just behind the plane, whose paper is there already
+@group(0) @binding(71) var<uniform> wpt: array<vec4<f32>, 4>; // [3].x: how deep the crowns' picture lies. The crowns' own picture stays for some pictures while time is short. Where the middle of this picture lies in the clip space of the one that it was painted for, and the way there to the right and up (paint.js's laid)
 fn laidAt(p: vec2<f32>) -> vec2<f32> { let q = p / bru.v.xy * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0); let c = wpt[0] + wpt[1] * q.x + wpt[2] * q.y; return c.xy / c.w * vec2<f32>(0.5, -0.5) + 0.5; }
 @fragment fn fsPt(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> { return textureSampleLevel(wfar, wsm, laidAt(p.xy), 0.0); }
 struct StOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec4<f32>, @location(1) @interpolate(flat) c: vec4<f32>, @location(2) @interpolate(flat) k: vec4<f32>, @location(3) @interpolate(flat) i: vec3<f32>, @location(4) @interpolate(flat) l: vec3<f32> }

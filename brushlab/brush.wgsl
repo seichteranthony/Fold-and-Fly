@@ -153,6 +153,9 @@ fn shaken(u: f32, seed: f32, sh: f32, ppm: f32) -> vec2<f32> { // the shake: the
   }
   return vec2<f32>(y, a);
 }
+@fragment fn fsKc(i: SOut) -> @location(0) vec4<f32> { // the core of a stroke, for its depth alone (brush.js's solid): what the brush leaves out at its ends and its edge, a rib under the paper, a loose web and a leg that is not there yet have none
+  let t = i.q.x / i.l.x; if (t < 0.0 || t > 1.0 || abs(i.q.y) > 0.8 * mix(i.l.y, i.l.z, t) || i.k.z == K_RIB || i.k.z == K_WEB || i.k.z == K_PALE) { discard; } return vec4<f32>(0.0);
+}
 @fragment fn fsK(i: SOut) -> @location(0) vec4<f32> {
   let S = bru.s.x; let x = i.q.x; let u = i.q.z; let L = i.l.x; let kind = i.k.z; let seed = i.k.y; let len = max(abs(i.k.x), 1e-4); let sh = i.k.w; let ppm = abs(i.l.w);
   if (dot(i.m.xy, i.m.xy) > 0.5 && dot(i.m.xy, i.q.xy) < 0.0) { discard; } if (dot(i.m.zw, i.m.zw) > 0.5 && dot(i.m.zw, i.q.xy - vec2<f32>(L, 0.0)) >= 0.0) { discard; } // past the line that halves the corner: the next piece's place
@@ -246,7 +249,7 @@ struct ROut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @locat
 }
 const WOOD = vec3<f32>(0.80, 0.625, 0.41); const TIPS = vec3<f32>(0.76, 0.13, 0.09); const TIP = 0.80; const SEE = 0.60; // TIP: the red begins at this share of a blade
 fn blade(s: f32) -> f32 { let q = clamp((s - 0.60) / 0.40, 0.0, 1.0); return mix(0.24, 1.0, smoothstep(0.0, 0.62, s)) * sqrt(1.0 - q * q); } // how wide a blade is along it: narrow at the hub, widest past its middle, round at the tip
-@fragment fn fsR(i: ROut) -> @location(0) vec4<f32> {
+fn prop(i: ROut) -> vec4<f32> {
   let e = max(max(fwidth(i.q.x), fwidth(i.q.y)), 1e-5); let sd = i.k.x; let ph = i.k.y; let spin = i.k.z; let r = length(i.q);
   let q = vec2<f32>(cos(ph) * i.q.x + sin(ph) * i.q.y, cos(ph) * i.q.y - sin(ph) * i.q.x); let up = select(-1.0, 1.0, q.y >= 0.0);
   let bow = max(BOW * spin, 0.02); let brh = 0.49 / sin(0.5 * bow); let bln = brh * bow; let c = q * up + vec2<f32>(brh * cos(0.5 * bow), -0.49); let an = atan2(c.y, c.x) / bow + 0.5; let s = clamp(an, 0.0, 1.0); let d = length(c) - brh; let past = (abs(an - 0.5) - 0.5) * bln; // an S of two equal bends, or a straight line at rest (bow: how far a half bends, brh: that bend's radius, bln: its length, in the prop's radii): s the way along this half, from the hub to the tip, d how far outside its curve, and past how far beyond its ends
@@ -263,3 +266,5 @@ fn blade(s: f32) -> f32 { let q = clamp((s - 0.60) / 0.40, 0.0, 1.0); return mix
   }
   if (a < 0.004) { discard; } return vec4<f32>(tone(col), min(a, 0.98));
 }
+@fragment fn fsR(i: ROut) -> @location(0) vec4<f32> { return prop(i); }
+@fragment fn fsRc(i: ROut) -> @location(0) vec4<f32> { let c = prop(i); if (c.a < 0.45) { discard; } return c; } // a prop's depth: its circle, its S and its blades, not the air between them
