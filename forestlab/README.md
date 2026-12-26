@@ -119,6 +119,18 @@ Tony, 2026-12-26, on how strong the trees' wood is: the weak wood, so the plane 
 - **In the shared files:** `particle/frame.wgsl` (`wst`, `limbOf`, `woodF`, `woodV`, and the limbs in `touchJ`, `touchS`, `tdecide` and `press`), `particle/engine.js` (`setLimb`, `sendLimbs`), `test/cpu_step.js` (`limbOf`, `limbHit`, `limbsMove`). With no limb the GPU step gives build 245's result to the last bit in the air, in free flight with one round, and in a crash, on a software GPU, and so does the CPU step in a crash. With three limbs that give, the CPU step and the GPU step agree on their bends within 2% over 12 slots of a hit. No phone has checked it.
 - Not built: a limb that is hit does not push the thicker wood that carries it, a push along a limb does not move it, friction does not bend it, and trees do not fall.
 
+## The cover from the birds
+
+Tony, 2026-12-26: "Cover from the birds". The rule is spec 12.3's: a wave comes after a minute above the treetops, and below them the minute starts again. A bird needs line of sight. Under the trees it circles where it last saw the plane, shadows it and waits, lower and closer over time.
+
+- **What the woods say** (`cover` in `woods.js`): nine straight ways go from the plane to the sky, one up and eight at 45 degrees. A crown is an ellipsoid from its first limb to its top. A way through 2.6 m of crown is closed: with the leaves that the painter draws, a line meets one after that far. More than half of the ways closed: the woods hide the plane.
+- **Where that is so,** at 3 m over the ground on 360 m of the valley: 2% of the open ground, 38% of the road, 85% of the woods. At 12 m over the ground: none of the road, and 3% of the woods' border.
+- **What a hunter does** (`hide` and `seek` in `proc/birds.js`): after half a second under the trees the plane is out of its sight. The bird breaks off its circle, its approach or its warning. Only a dash with its line locked, a bite and a carry go on. It climbs over the treetops and circles there, at first where it last saw the plane. With the time it comes lower and nearer. Once the plane was a second in the open the bird comes back. After 28 s, as long as a bird waits for a plane that rests, it gives up and leaves. The crow trades, so it needs no line of sight.
+- **The minute:** no bird comes by itself while the trees hide the plane, and then its minute starts again. On the road at 3 m the first bird came after 138 s in the test, where it came after 60 s without the woods. Over the treetops it comes after 60 s.
+- **Where it acts:** in each page that has the woods and the birds. The world's wood (`limbs.js`'s `make`) carries `cover` and `top`, and `proc/main.js` hands it to the birds. The main game has no woods yet, so nothing changes there: six birds flew the same way as before to the last bit. This page has no birds, so the cover shows on `brushgame/` after its next build.
+- Tests: `test/unit_cover.js`. One look at the sky takes 7 us with 1,000 trees on the machine that built this.
+- Not built: a trunk hides nothing, a bare winter crown hides as much as a green one, and a bird that flies low beside the woods can touch a crown's edge. The countdown to the next bird (12.3) waits for the waves.
+
 ## The live plane
 
 - The 5-prop plane, whole, with the bands of endless flight, in level flight 16 m before the first trees. The controls are the game's: drag the trailing edge of a wing, the tail or a fin. The auto trim, the slow motion in a hit and the following cam are the game's too.

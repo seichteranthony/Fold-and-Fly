@@ -20,14 +20,15 @@ FBF.birds = (function () {
     look: 4.2, ready: 0.9, tell: 1.5, lock: 0.5, tug: 0.75, yank: 8, carry: 2.8, // s: it circles, it takes its station, it warns, with its line locked for the last of it, it tugs; steps of the yank; s with the piece
     load: 0.04, pull: 3, neck: 3, reach: 0.09, near: 0.45, // the tug's share of the plane's weight; the beak's most pull in weights of the bird; its neck's speed in a yank (m/s) and its reach (m); how far the plane may be off the locked line (m)
     turnIn: 0.25, drag: 0.38, far: 40, gone: 110, // s in which the change runs from the beak over the whole bird; how much more drag strokes have than cut paper (all of it: 15% slower); m: it is a cutout again; m: it is gone
+    lose: 0.5, find: 1, seek: [4, 0.6, 3, 1.5], // s: a plane under the trees is out of their sight after so long, and seen again after so long in the open; how high over the treetops a bird looks for it, and in how wide a circle (m), at first and at last
     lift: 4.5, weak: 1.3 }; // the most lift of a whole bird in weights; under this much it flees
   const VAL = { bands: 35, sticks: 7, paper: 5 }, CUT = 1.25; // the crow's prices: one average pickup of each kind is worth the same (proc/pickups.js), so 1 band = 5 sticks = 7 squares; it wants a quarter more than it gives
   const add = (o, a, k) => { o[0] += a[0] * k; o[1] += a[1] * k; o[2] += a[2] * k; return o; }, len = (a) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, bits = (m) => { let n = 0; for (; m; m &= m - 1) n++; return n; };
 
-  function make() { return { list: [], bits: [], air: 0, wait: N.first, visits: 0, ids: 0, look: -1, held: -1, grip: -1, battle: false, deal: null, stones: [], sent: 0, nr: 0, was: null, acc: [0, 0, 0], W: null }; } // list: the birds; bits: what falls (scraps of cut paper, a dropped piece); air: s in the air since the start; wait: s until the next visit; look: the step after which the page reads the marks (-1: none); held: the part that the log holds a beak on, and grip: that part until the bird knows if it came off (-1: none; the spider leaves it alone); deal: the trade that is open; stones (build 243): the stones that fall; sent: how often the player's button sent a bird; nr: the next stone's number; was, acc: the plane's velocity a look before, and how it changes (m/s^2); W: the flight
+  function make() { return { list: [], bits: [], air: 0, wait: N.first, visits: 0, ids: 0, look: -1, held: -1, grip: -1, battle: false, deal: null, stones: [], sent: 0, nr: 0, was: null, acc: [0, 0, 0], W: null, dark: false, dim: 0, seen: [0, 0, 0] }; } // dark: the woods hide the plane; dim: s for which it has been otherwise; seen: where the plane was last seen; list: the birds; bits: what falls (scraps of cut paper, a dropped piece); air: s in the air since the start; wait: s until the next visit; look: the step after which the page reads the marks (-1: none); held: the part that the log holds a beak on, and grip: that part until the bird knows if it came off (-1: none; the spider leaves it alone); deal: the trade that is open; stones (build 243): the stones that fall; sent: how often the player's button sent a bird; nr: the next stone's number; was, acc: the plane's velocity a look before, and how it changes (m/s^2); W: the flight
   const S = make();
-  function reset() { S.list.length = 0; S.bits.length = 0; S.air = 0; S.wait = N.first; S.visits = 0; S.look = -1; S.held = -1; S.grip = -1; S.deal = null; song(false); S.stones.length = 0; S.sent = 0; S.was = null; S.acc = [0, 0, 0]; }
+  function reset() { S.list.length = 0; S.bits.length = 0; S.air = 0; S.wait = N.first; S.visits = 0; S.look = -1; S.held = -1; S.grip = -1; S.deal = null; song(false); S.stones.length = 0; S.sent = 0; S.was = null; S.acc = [0, 0, 0]; S.dark = false; S.dim = 0; }
   function song(on) { if (S.battle !== on) { S.battle = on; F.music.birds(on); } }
 
   const allOf = (m) => { let a = (1 << PART.head) | (1 << PART.body) | (1 << PART.legL) | (1 << PART.legR); for (let i = 0; i < m.wing; i++) a |= (1 << (PART.left + i)) | (1 << (PART.right + i)); for (let i = 0; i < m.tail; i++) a |= 1 << (PART.tail + i); return a; }; // the parts that a bird of this mix has
@@ -79,17 +80,25 @@ FBF.birds = (function () {
     const dt = W.dt; if (!(dt > 0)) return; const low = W.mid[2] - W.ground(W.mid[0], W.mid[1]) < PICKS.height;
     if (S.held >= 0 && !S.list.some((b) => b.hold)) { sendHold(W, null, -1, 0, 0, [0, 0, 0]); S.held = -1; }
     if (!W.rest && !low) { S.air += dt; if (S.list.length === 0) S.wait -= dt; }
+    hide(W, dt); if (S.dark && S.list.length === 0) S.wait = S.visits ? N.gap : N.first; // spec 12.3: below the treetops the minute starts again
     if (S.list.length === 0 && S.wait <= 0 && !W.rest) send(W, ORDER[S.visits % 3]);
     { const v = S.was || W.V, k = 1 - Math.exp(-dt / 0.2); for (let i = 0; i < 3; i++) { S.acc[i] += ((W.V[i] - v[i]) / dt - S.acc[i]) * k; } S.was = W.V.slice(); } stonesFall(W, dt); // build 243
     for (let n = Math.max(1, Math.ceil(dt * 30 - 1e-6)), i = 0; i < n; i++) for (const b of S.list) one(b, dt / n, W); // a slow frame in parts of a thirtieth of a second at most
     for (let i = S.list.length - 1; i >= 0; i--) if (S.list[i].gone) { S.list.splice(i, 1); if (S.list.length === 0) S.wait = N.gap; }
     for (const q of S.bits) { q.t += dt; const vl = len(q.v), dr = Math.min(1 / dt, q.down * (0.6 + 0.4 * vl)); q.v[0] -= q.v[0] * dr * dt; q.v[1] -= q.v[1] * dr * dt; q.v[2] += (-G - q.v[2] * dr) * dt; add(q.p, q.v, dt); q.a += q.spin * dt; } S.bits = S.bits.filter((q) => q.t < q.life);
-    { const b = S.list.find((q) => q.hold); S.grip = b ? b.aim.part : -1; } song(S.list.some((b) => b.kind !== 'crow' && b.st !== 'in' && b.st !== 'leave' && b.st !== 'fall' && b.st !== 'rest'));
+    { const b = S.list.find((q) => q.hold); S.grip = b ? b.aim.part : -1; } song(S.list.some((b) => b.kind !== 'crow' && b.st !== 'in' && b.st !== 'leave' && b.st !== 'fall' && b.st !== 'rest' && b.st !== 'seek'));
   }
   function call(W) { // the page's "Send a bird" button (Tony, 2026-12-25: "Sure send a bird button."): the next bird comes at once, and one that is here leaves. To a plane that rests comes the crow
     if (!W.flying) return null; for (const b of S.list) if (b.st !== 'leave' && b.st !== 'fall') { drop(b); letGo(W, b); to(b, 'leave'); } S.list = S.list.slice(-1); S.deal = null; const q = W.rest ? ['crow'] : SENT[S.sent++ % SENT.length]; return send(W, q[0], q[1]); }
   function send(W, kind, level) { const b = born(kind, 1 + S.visits * 7 + (W.seed || 0), level); S.visits++; const q = W.path(26), up = 3.2; b.p = [q[0] + 5 * b.side, q[1], Math.max(W.mid[2] + up, q[2] + 2)]; const d = unit(sub(W.mid, b.p)); b.v = d.map((x) => x * b.cruise); b.fw = d; b.th = Math.PI / 2; return b; }
 
+  // The cover (spec 12.3: "A bird needs line of sight for a lock-on. Under the trees, birds circle where they last saw the plane. They shadow it and wait, lower and closer over time."). The woods say how much of the sky is closed over the plane (W.wood: forestlab/limbs.js, forestlab/woods.js). With no woods in the page nothing here acts
+  function hide(W, dt) { const on = !!W.wood && W.wood.cover(W.mid[0], W.mid[1], W.mid[2]) > 0.5; if (!S.dark) for (let i = 0; i < 3; i++) S.seen[i] = W.mid[i]; S.dim = on === S.dark ? 0 : S.dim + dt; if (S.dim >= (on ? N.lose : N.find)) { S.dark = on; S.dim = 0; } }
+  const SURE = { dash: 1, hold: 1, carry: 1, leave: 1, fall: 1 }; // what a hunter goes through with once it has begun
+  function seek(b, dt, W) { // a hunter that sees no plane: true while it looks for it above the treetops. It breaks off what it began, unless its line is locked. It gives up after as long as a bird waits for a plane that rests
+    if (SURE[b.st] || (b.st === 'tell' && b.g0)) return false; if (!S.dark) { to(b, 'in'); return false; } if (b.st !== 'seek') { b.lane = null; b.ring = null; b.g0 = null; b.over = S.seen.slice(); to(b, 'seek'); } if (b.t > N.stay) { to(b, 'leave'); return false; }
+    const u = b.t / N.stay, k = 1 - Math.exp(-u * dt), h = N.seek, m = b.over, big = Math.max(1, b.K.span / N.merlin.span), R = (h[2] + (h[3] - h[2]) * u) * big; b.th += b.side * Math.min(1.6, 0.5 * b.cruise / R) * dt; for (let i = 0; i < 2; i++) m[i] += (W.mid[i] - m[i]) * k; // round the place where it last saw the plane, and nearer to where the plane is with the time
+    const g = [m[0] + R * Math.sin(b.th), m[1] + R * Math.cos(b.th), 0]; g[2] = Math.max(W.wood.top(g[0], g[1], R), W.wood.top(b.p[0], b.p[1], R), W.ground(g[0], g[1])) + (h[0] + (h[1] - h[0]) * u) * big; fly(b, g, [0, 0, 0], b.cruise, dt, W, 3); along(b, dt, W); b.look = 0.7 * Math.sin(2.1 * b.t); b.nod = -0.3; return true; }
   function one(b, dt, W) {
     b.t += dt; b.ph += 2 * Math.PI * b.beat * dt; const K = b.K, rel = sub(b.p, W.mid), dist = len(rel);
     for (let i = b.turning.length - 1; i >= 0; i--) { b.turning[i][1] -= dt; if (b.turning[i][1] <= 0) { turnPart(b, b.turning[i][0]); b.turning.splice(i, 1); } }
@@ -98,6 +107,7 @@ FBF.birds = (function () {
     if (b.lift < N.weak && LIVE[b.st]) { drop(b); letGo(W, b); to(b, 'leave'); b.fled = true; }
     if (W.rest && b.kind !== 'crow' && LIVE[b.st] && b.st !== 'in') { drop(b); letGo(W, b); to(b, 'rest'); }
     b.spread = 1; b.beat = b.kind === 'crow' ? 4 : 5; b.legs = 0; b.nod = 0; b.look = 0; b.open = 0; b.amp += (0.5 - b.amp) * Math.min(1, 6 * dt); b.fan = 0.28;
+    if (b.kind !== 'crow' && (S.dark || b.st === 'seek') && seek(b, dt, W)) return;
     (b.kind === 'crow' ? crow : b.kind === 'raven' ? raven : merlin)(b, dt, W, rel, dist);
   }
   const place = (W, a, r, u) => [0, 1, 2].map((i) => W.mid[i] + a * W.ahead[i] + r * W.right[i] + (i === 2 ? u : 0));

@@ -1327,6 +1327,7 @@ const LaI = F.air.solved(Air, St, img);
     test('a stick across a bare square holds as one stick does, in the paper\'s own math (build 221): sheared by 0.1 mm to either side the square\'s two ties hold the energy of one stick on that diagonal, pulled or pushed, within 2%; one that let go holds nothing; it joins the two corners that it runs between, and it weighs as a stick of its length', ok && none && joins && Math.abs(m1 - m0 - stick) < 0.01, 'the energy of the ties and of one stick, uJ: ' + rows.join(', ') + '; its weight ' + (m1 - m0).toFixed(1) + ' mg (the square\'s paper ' + (m2 - m0).toFixed(1) + ' mg)'); }
 }
 require('./unit_birds.js')(F, test); // build 237: the birds (test/unit_birds.js runs alone too)
+require('./unit_cover.js')(F, test); // the cover from the birds under the trees (test/unit_cover.js runs alone too)
 require('./unit_sound.js')(F, test).catch((e) => test('the sound\'s tests run to their end', false, e.stack)).then(() => { // build 226: the sound (test/unit_sound.js runs alone too, in some seconds)
   console.log(out.join('\n')); console.log((out.length - fails) + ' of ' + out.length + ' passed in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
   process.exit(fails ? 1 : 0); });

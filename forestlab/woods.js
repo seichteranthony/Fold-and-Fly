@@ -62,5 +62,13 @@ FBF.woods = (function () {
     const a = Math.max(1, Math.floor(s0 / CELL)), b = Math.floor(s1 / CELL), on = M.row >= 0 && a <= M.row + 1 && b >= M.from; if (on && a < M.from && !(M.back >= M.from)) { M.back = M.from - 1; M.bb = 0; } if (on && M.row > b + 1) { M.row = b + 1; M.block = 0; } if (!on) { M.back = -1; for (const T of M.live) { drop(T); M.free.push(T.id); } M.live.length = 0; M.row = a; M.block = 0; M.ver++; } M.from = a; M.to = b;
     const L = M.live; let n = 0; for (let i = 0; i < L.length; i++) { const T = L[i]; if (T.row < a || T.row > b) { drop(T); M.free.push(T.id); } else { M.ids[n] = T.id; L[n++] = T; } } if (n !== L.length) { L.length = n; M.ver++; }
   }
-  return { KIND: KIND, ROOM: ROOM, BORDER: BORDER, OLD: OLD, CELL: CELL, REACH: REACH, make: make, plant: plant, stretch: stretch, mask: mask, h01: h01, sm: sm };
+  // ---- The cover (spec 12.3): what the crowns hide from the birds, which hunt above the trees
+  const DEPTH = 2.6; // m of crown that close a line of sight. The painter's dabs give the middle tree of three of the four kinds 0.38 m2 of leaves in each m3 of its crown, so a line meets a leaf after 1 / 0.38 m
+  const WAYS = [[0, 0, 1]]; for (let e = 0; e < 8; e++) WAYS.push([Math.SQRT1_2 * Math.cos(e * 0.7853982), Math.SQRT1_2 * Math.sin(e * 0.7853982), Math.SQRT1_2]); const IN = new Float64Array(9); // the ways from a place to the sky: straight up, and eight at 45 degrees
+  function cover(M, x, y, z) { // the share of the ways to the sky that the crowns close over the place (x, y, z): 0 under the open sky, 1 deep in the woods. A crown is an ellipsoid from its first limb to its top
+    IN.fill(0); for (const T of M.live) { if (T.kind === 4) continue; const hi = T.z + T.H, up = hi - z, dx = x - T.x, dy = y - T.y, r = T.R + 1 + up; if (up <= 0 || dx * dx + dy * dy > r * r) continue; const c = 0.5 * (T.H - T.hc), m = 0.5 * (T.H + T.hc), qx = (dx - T.lx * m) / T.R, qy = (dy - T.ly * m) / T.R, qz = (z - T.z - m) / c, C = qx * qx + qy * qy + qz * qz - 1;
+      for (let e = 0; e < 9; e++) { const w = WAYS[e], ex = w[0] / T.R, ey = w[1] / T.R, ez = w[2] / c, A = ex * ex + ey * ey + ez * ez, B = qx * ex + qy * ey + qz * ez, D = B * B - A * C; if (D <= 0) continue; const s = Math.sqrt(D); if (s > B) IN[e] += (s - B) / A - Math.max(0, (-B - s) / A); } }
+    let n = 0; for (let e = 0; e < 9; e++) if (IN[e] >= DEPTH) n++; return n / 9; }
+  function top(M, x, y, r) { let h = -Infinity; for (const T of M.live) { const dx = x - T.x, dy = y - T.y, q = T.R + r; if (T.kind < 4 && dx * dx + dy * dy < q * q && T.z + T.H > h) h = T.z + T.H; } return h; } // how high the trees reach within r of the place (m; -Infinity: no tree)
+  return { cover: cover, top: top, KIND: KIND, ROOM: ROOM, BORDER: BORDER, OLD: OLD, CELL: CELL, REACH: REACH, make: make, plant: plant, stretch: stretch, mask: mask, h01: h01, sm: sm };
 })();
