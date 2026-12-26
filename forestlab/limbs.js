@@ -1,5 +1,5 @@
 // The wood that the plane may hit. The spec (5.4): "Only stuff we might hit enters the gpu physics sim, and only the part we will hit", as lines and diameters, for the limbs in the next 1 to 2 s of the flight's path. Tony, 2026-12-25: "Hit the trees next".
-// - One source: the lines are the painter's own points (forestlab/paint.js's store, D.A), so the plane hits what the page shows, and nothing else. A pass that is not painted yet is not in the step.
+// - One source: the lines are the painter's own points (forestlab/store.js's D.A), so the plane hits what the page shows, and nothing else. A pass that is not painted yet is not in the step.
 // - The path comes from the plane's own motion: its newest place, its speed and the turn of its course, SECS ahead. Its width comes from the plane's own size (its farthest joint), and ROOM more: as far as the plane can bend off that path until the next look.
 // - The lines go in order of the time at which the plane gets there. The step holds 512 (particle/engine.js's WOODN). When more lie on the path, the last ones wait for the next look.
 // - Wood stops the plane from SOLID on: a twig that breaks at less force than one stick of the plane lets it through, as the leaves do.
@@ -14,7 +14,7 @@ FBF.limbs = (function () {
     const p = L.p, h = SECS / LEGS; let vx = v[0], vy = v[1]; const c = Math.cos(turn * h), s = Math.sin(turn * h), c2 = Math.cos(0.5 * turn * h), s2 = Math.sin(0.5 * turn * h); p[0] = x[0]; p[1] = x[1]; p[2] = x[2];
     for (let i = 1; i <= LEGS; i++) { const mx = vx * c2 - vy * s2, my = vx * s2 + vy * c2; p[3 * i] = p[3 * i - 3] + mx * h; p[3 * i + 1] = p[3 * i - 2] + my * h; p[3 * i + 2] = p[3 * i - 1] + v[2] * h; const a = vx * c - vy * s; vy = vx * s + vy * c; vx = a; }
   }
-  function look(L, D, x, v, turn, reach) { // the lines on the way: D the painter, reach the plane's farthest joint from its middle (m)
+  function look(L, D, x, v, turn, reach) { // the lines on the way: D the trees' store, reach the plane's farthest joint from its middle (m)
     const t0 = performance.now(), M = D.M.live, N = FBF.tree.NODES, A = D.A, f = L.f, T = L.t, p = L.p, R = reach + ROOM, h = SECS / LEGS; path(L, x, v, turn); let z0 = 1e9, z1 = -1e9, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, n = 0, trees = 0;
     for (let i = 0; i <= LEGS; i++) { const a = p[3 * i], b = p[3 * i + 1], c = p[3 * i + 2]; if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; if (c < z0) z0 = c; if (c > z1) z1 = c; } x0 -= R; x1 += R; y0 -= R; y1 += R; z0 -= R; z1 += R;
     for (let i = 0; i < M.length && n < CAP; i++) { const q = M[i]; if (q.b[0] < 0) continue; const w = q.kind === 4 ? q.R + 1 : 1.6 * q.R + 0.5, cx = q.kind === 4 ? (q.x + q.bx) / 2 : q.x, cy = q.kind === 4 ? (q.y + q.by) / 2 : q.y; if (cx < x0 - w || cx > x1 + w || cy < y0 - w || cy > y1 + w || q.z - 1 > z1 || q.z + q.H + 1 < z0) continue; trees++;

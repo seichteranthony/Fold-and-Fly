@@ -11,6 +11,7 @@ Live: `forestlab/` on the game's site. It replaces the first forest page, a copy
 - **The color:** ink low down, more color as the plane climbs. "yeah like the game. The stipple grasses, the shaded sands."
 - **The room:** "Enough space to struggle through the lanes with the 5 prop plane and a little room to maneuver.  Branches/deadfalls do cross randomly but mostly its the trunks once you're through the outer covering of the forest."
 - **The hits:** "Trees next. Continue.", then "Hit the trees next*" (23:48Z).
+- **The speed**, 2026-12-26: "Performance metrics pass. Sample everything trim expensive first. Looks pretty good." Then: "The generation is the part meant to be on cpu, this should join the world renderer."
 - **The season:** "The dart phase will start in cherry blossoms then whatever time we land on rolls." The page shows cherry blossom time only.
 
 ## The parts
@@ -19,13 +20,15 @@ Live: `forestlab/` on the game's site. It replaces the first forest page, a copy
 |---|---|
 | `woods.js` | Which tree stands where in the game's own valley, the lanes between them, and how much sky each one sees |
 | `tree.js` | A tree's lines, pass by pass, from its seed |
-| `paint.js`, `paint.wgsl` | The queue of what gets built, the store, and the three draws |
+| `store.js` | The growth on the CPU: the queue of what gets built, the store, and the lists of what to draw |
+| `paint.js`, `paint.wgsl` | The painter: the pipelines, the bind groups and the draws. It reads the growth's tables and changes nothing in them |
 | `limbs.js` | The wood that the plane may hit, for the step |
+| `sample.js` | The Measure button |
 | `fly.js` | The live plane: a small flight loop on the game's own modules |
 | `lab.js`, `page.js`, `shell.html` | The scenes, the GPU timing, the page |
 | `build.py` | Writes `index.html` |
 
-The brush, the land, the sky, the camera and the tape are the brush lab's (`brushlab/`, lab 7, commit e3f78c2). The step and the controls are build 242's.
+The brush, the land, the sky, the camera and the tape are the brush lab's (`brushlab/`, lab 8, commit 6fb3f30). The step and the controls are build 242's.
 
 ## How a tree builds up
 
@@ -41,6 +44,33 @@ The brush, the land, the sky, the camera and the tape are the brush lab's (`brus
 - A tree on the plane's way counts by its distance. One off the way counts as 1.9 times as far, one behind as 3 times. So the work goes to what the plane flies toward.
 - One job is one pass of one tree. A frame does jobs for up to 0.5 ms. The store has a fixed number of blocks, and nothing is allocated in a frame.
 - A limb is one stroke through all its lines, a smooth curve (`vsLm`). The step takes the same points as capsules: each holds its place and its radius.
+
+## The hand-over from the growth to the painter
+
+`FBF.store.create` gives back one object, and nothing else goes across.
+
+| What | Where |
+|---|---|
+| `tables[61]` | The points of the lines. Two vec4s a point: its place and its radius (m), then its way along its stroke (m), the stroke's length (under 0 at its last point, 0: no line), 8 times what it is and its kind, its seed |
+| `tables[62]` | The pages of lines to draw, far ones first: the first of 32 lines, how far their pass has grown (0 to 1), how much of it the next pass has taken over, the bark's detail |
+| `tables[63]` | The trees. Three vec4s a tree: its foot and its height, then its crown's radius, its trunk's radius, its kind, its seed, then its lean, where its crown begins, how open it stands |
+| `tables[64]` | The far trees to draw, far ones first: the tree, and how much of it shows |
+| `tables[65]` | The dabs. Two vec4s a dab: its place and its size (m), then its seed, how high it sits in the crown, its kind, 0 |
+| `tables.dabs` | The pages of dabs to draw, 16 dabs each, as in 62. The fourth number is the pass. They take binding 62 in the dabs' draw |
+| `tables[60]`, `[67]`, `[68]` | The crowns' map from above (red the shade, green the fallen blossom): its place, the picture and its sampler. The land reads them too (`wooded`) |
+| `n`, `np`, `nd` | How many far trees, pages of lines and pages of dabs this frame draws |
+
+The frame's order: `FBF.store.update` on the CPU, then in the encoder the land's washes, `FBF.paint.sheet` (the far crowns' own picture), then in the main pass the land, the far crowns, the far trunks and the lines, then the plane, then `FBF.paint.over` (the dabs). `sheet` takes the depth of the washes' picture, so `FBF.paint.keep` has that pass store its depth. `lab.js` puts `sheet` in its place with a stand-in for the encoder. In the world renderer it is one call between `FBF.land.wash` and the main pass.
+
+## The speed
+
+Tony's phone (Galaxy S20 Ultra, 1080 x 2033) on lab 4, 2026-12-26: 28.8 ms a picture at the edge, 25.7 among the trunks and 17.6 over the crowns. The far trees took 18.2, 16.4 and 10.7 ms of it, all the lines 0.1 to 2.9 and all the dabs 0.1 to 1.4. The CPU took 8.6 to 9.0 ms a frame for the trees.
+
+- **The far trees** (lab 5): each tree was one box round its crown and its trunk. Together the boxes covered the screen about four times, and more than half of that was empty. Now the crown is eight corners and the trunk a strip. The crowns paint at half the size, as the land's washes do. The trunks stay at the full size, because they are ink. The phone has not timed it yet.
+
+## Measure
+
+The button samples every part of a frame and lists the parts by cost. First the picture: three scenes as a ladder, from empty pictures to all of it, one part more on each step, at the full size and at a quarter of the pixels (in brackets). Then the live flight: the plane flies on with no hand on it until it hits a tree, on the screen and in real time. It gives the GPU's time a step with no wood near, with wood on the way and in contact, where a step goes, the CPU's time for each part of a frame, and the late frames.
 
 ## The lanes
 
@@ -70,7 +100,6 @@ The spec (5.4): "Only stuff we might hit enters the gpu physics sim, and only th
 
 The 1.5 s, the 7 mm (from a twig's length of 0.5 m), and where the live plane starts.
 
-
 The 0.9 m, the distances of the passes, 5% and 7%, how much color a crown keeps near the ground (20%, blossom 34%), each kind's habit in `tree.js`, and the heights where the color comes in. Those are the brush lab's 22 m and 92 m times the world's scale, so 11 m and 46 m here.
 
 ## Not in it yet
@@ -79,10 +108,6 @@ The 0.9 m, the distances of the passes, 5% and 7%, how much color a crown keeps 
 - The view passes through a trunk that stands between the eye and the plane.
 - The other seasons, and wind.
 - The far trees draw to 420 m. Past that none stand.
-
-## The scale fix
-
-`whereAt` in `brushlab/land.wgsl` mixes the world's meters with the valley's own, so at the world's scale of 0.5 the stipple goes missing past the ground mesh. `build.py` puts the two-line fix into this page alone (`FIX`). It leaves `build.py` when the brush lab has it.
 
 ## To make it again
 

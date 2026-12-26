@@ -1,8 +1,8 @@
 // The forest in brush. It goes after land.wgsl in one module, so it paints with the plane's ink, the land's paper, washes and mist. forestlab/paint.js fills its tables.
 // The rules (spec 5.1 and Tony, 2026-12-25): "Make it look like a brush drawn landscape in few strokes.", "Close to the ground, to preserve the white primary, it should be more stipple point with the close geometry on strokes.", "As you go higher more color fades in.",
 // "yeah like the game. The stipple grasses, the shaded sands." So wood is ink on white paper, leaves and blossom are a few dabs with a hint of their color, and the color comes with the height, by the land's own rule (lnd.fl.w).
-// Three draws: the far trees, each a blob and a strike in one sprite. The lines of the trees ahead, each limb one stroke. Their dabs.
-struct Wood { m: vec4<f32>, o: vec4<f32> } // the crowns' map: its corner (m), 1 over its size, 1 where there is one; the way to the light over the ground, the color that blossom and leaves keep near the ground, 0
+// The tables at the bindings 60 to 68 come from the growth on the CPU (forestlab/store.js). The painter only reads them. The draws: the far trees, each a crown and a trunk. The lines of the trees ahead, each limb one stroke. Their dabs.
+struct Wood { m: vec4<f32> } // the crowns' map: its corner (m), 1 over its size, 1 where there is one
 @group(0) @binding(60) var<uniform> wdu: Wood;
 @group(0) @binding(61) var<storage, read> wpn: array<vec4<f32>>; // 2 a point of a line: its place and its radius (m); its way along its stroke (m), the stroke's length (under 0 at its last point, 0: no line), 8 times what it is and its kind, its seed
 @group(0) @binding(62) var<storage, read> wpg: array<vec4<f32>>; // the pages to draw, far ones first: the first of 32 lines, or of 16 dabs; how far their pass has grown (0 to 1); how much of it the next pass has taken over; the bark's detail
@@ -12,28 +12,50 @@ struct Wood { m: vec4<f32>, o: vec4<f32> } // the crowns' map: its corner (m), 1
 @group(0) @binding(66) var wat: texture_2d<f32>; // the dabs' shapes
 @group(0) @binding(67) var wmp: texture_2d<f32>; // the crowns from above: shade, fallen blossom
 @group(0) @binding(68) var wsm: sampler;
+const HINT = 0.20; // how much of its color a crown keeps near the ground
 const MISTAT = 14.0; // m past which the mist starts among trees
 fn wooded(p: vec2<f32>) -> vec2<f32> { let q = (p - wdu.m.xy) * wdu.m.z; if (wdu.m.w < 0.5 || min(q.x, q.y) <= 0.0 || max(q.x, q.y) >= 1.0) { return vec2<f32>(0.0); } let e = min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)); return textureSampleLevel(wmp, wsm, q, 0.0).rg * smoothstep(0.0, 0.08, e); }
 const BROWN = vec3<f32>(0.135, 0.105, 0.085);
 fn hint(kind: i32) -> vec3<f32> { if (kind == 0) { return P_ROSE; } if (kind == 1) { return 0.75 * P_GREEN + 0.10 * P_OCHRE; } if (kind == 2) { return 0.45 * P_GREEN + 0.55 * P_OCHRE; } return 0.65 * P_GREEN + 0.30 * P_RUST; }
-fn leafy(kind: i32, much: f32, grey: f32) -> vec3<f32> { let C = lnd.fl.w; return WHITE * exp(-(much * mix(wdu.o.z * select(1.0, 1.7, kind == 0), 1.0, smoothstep(0.0, 0.7, C)) * hint(kind) + grey * mix(1.0, 0.45, C) * P_GREY)); } // the paint of a crown: a hint of its color near the ground, all of it from high up
+fn leafy(kind: i32, much: f32, grey: f32) -> vec3<f32> { let C = lnd.fl.w; return WHITE * exp(-(much * mix(HINT * select(1.0, 1.7, kind == 0), 1.0, smoothstep(0.0, 0.7, C)) * hint(kind) + grey * mix(1.0, 0.45, C) * P_GREY)); } // the paint of a crown: a hint of its color near the ground, all of it from high up
 fn mistOf(w: vec3<f32>) -> vec2<f32> { return mistAt(w, lnd.fl.x, 0.5, 1.0); }
 
 // ---- Pass 0: "a fading in blob and a strike"
-struct BlOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) c: vec4<f32>, @location(2) @interpolate(flat) f: vec4<f32>, @location(3) @interpolate(flat) k: vec4<f32>, @location(4) @interpolate(flat) m: vec2<f32> }
-@vertex fn vsBl(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BlOut {
-  let e = wsp[ii]; let t = 3u * u32(e.x); let A = wtr[t]; let B = wtr[t + 1u]; let L = wtr[t + 2u]; var o: BlOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let S = bru.s.x; let zc = 0.5 * (L.z + A.w); let mid = A.xyz + vec3<f32>(L.xy * zc, zc); let v = cam.eye.xyz - mid; let d = length(v); let near = v / d * min(B.x, 0.4 * d);
-  let c = cam.vp * vec4<f32>(mid + near, 1.0); let f = cam.vp * vec4<f32>(A.xyz, 1.0); let tp = cam.vp * vec4<f32>(A.xyz + vec3<f32>(L.xy * A.w, A.w), 1.0); if (min(c.w, min(f.w, tp.w)) < 0.5) { return o; } let P = toPx(c); let Fp = toPx(f) - P; let Tp = toPx(tp) - P; let F = cam.eye.w / d; let down = abs(v.z) / d;
-  let rx = max(B.x * F, 1.6 * S); let ry = max(max(0.5 * (A.w - L.z) * sqrt(max(0.0, 1.0 - down * down)) * F, B.x * down * F), 1.6 * S); let lo = min(vec2<f32>(-1.25 * rx, -1.25 * ry), min(Fp, Tp) - 2.0 * S); let hi = max(vec2<f32>(1.25 * rx, 1.25 * ry), max(Fp, Tp) + 2.0 * S); let q = mix(lo, hi, vec2<f32>(f32(vi & 1u), f32(vi >> 1u)));
-  o.p = vec4<f32>((P + q) * vec2<f32>(2.0, -2.0) / bru.v.xy * c.w, c.z, c.w); o.q = q; o.c = vec4<f32>(rx, ry, e.y, d); o.f = vec4<f32>(Fp, mix(Fp, Tp, 0.86)); o.k = vec4<f32>(B.z, B.w, B.y * F, L.w); o.m = mistOf(mid); return o;
+// On Tony's phone these trees took 11 to 18 ms of a picture of 18 to 29 (lab 4, 2026-12-26): each was one box round its crown and its trunk, more than half of it empty, at the full size. So now a tree is two tight shapes.
+// Its crown is a wash, and paint is soft: the crowns paint in a picture of their own at half the size (paint.js's sheet), as the land's washes do, and fsPt lays it over the land. Its trunk is ink, so it stays at the full size: a strip along it, after the crowns.
+// A crown that stands before a trunk still hides it: beside the crowns' paint their picture keeps how near the nearest crown stands (nearOf).
+struct Far { P: vec2<f32>, foot: vec2<f32>, top: vec2<f32>, r: vec2<f32>, c: vec4<f32>, k: vec4<f32>, m: vec2<f32>, d: f32, on: bool } // a far tree on the screen (px): its crown's middle, from there its trunk's foot and its top, the crown's half width and half height; the middle's place; its kind, its seed, its trunk's half width; its mist; how far it stands (m)
+fn farOf(e: vec2<f32>) -> Far {
+  let t = 3u * u32(e.x); let A = wtr[t]; let B = wtr[t + 1u]; let L = wtr[t + 2u]; let S = bru.s.x; let zc = 0.5 * (L.z + A.w); let mid = A.xyz + vec3<f32>(L.xy * zc, zc); let v = cam.eye.xyz - mid; let d = length(v); let near = v / d * min(B.x, 0.4 * d); let c = cam.vp * vec4<f32>(mid + near, 1.0); let f = cam.vp * vec4<f32>(A.xyz, 1.0); let tp = cam.vp * vec4<f32>(A.xyz + vec3<f32>(L.xy * A.w, A.w), 1.0);
+  let P = toPx(c); let Fp = toPx(f) - P; let F = cam.eye.w / d; let down = abs(v.z) / d; let rx = max(B.x * F, 1.6 * S); let ry = max(max(0.5 * (A.w - L.z) * sqrt(max(0.0, 1.0 - down * down)) * F, B.x * down * F), 1.6 * S); return Far(P, Fp, mix(Fp, toPx(tp) - P, 0.86), vec2<f32>(rx, ry), c, vec4<f32>(B.z, B.w, B.y * F, 0.0), mistOf(mid), d, min(c.w, min(f.w, tp.w)) >= 0.5);
 }
-@fragment fn fsBl(i: BlOut) -> @location(0) vec4<f32> {
-  let S = bru.s.x; let kind = i32(i.k.x); let sd = i.k.y; let e = i.q / i.c.xy; let at = vec2<f32>(fract(sd * 0.00137), fract(sd * 0.0091)); let T = textureSampleLevel(ltex, lsam, at + e * 0.19, 1.0); let U = textureSampleLevel(ltex, lsam, at.yx + e * 0.47, 1.0); let n = 0.6 * T.r + 0.4 * U.b;
-  let edge = 0.98 + 1.5 * (n - 0.5) - length(e); let soft = clamp(1.6 * S / min(i.c.x, i.c.y), 0.02, 0.7); let in0 = smoothstep(-0.5 * soft, 0.5 * soft, edge); let rim = in0 * smoothstep(0.17, 0.02, edge) * smoothstep(6.0 * S, 16.0 * S, i.c.x); let low = smoothstep(-0.2, 0.9, e.y + 1.4 * (U.r - 0.5)); // the blob: one wash, dark along its wet edge and toward its foot
-  let grow = i.c.z; let wash = in0 * (0.34 + 0.30 * low + 0.42 * rim) * smoothstep(0.0, 1.0, grow); var c = leafy(kind, 0.95 * (0.6 + 0.8 * T.b) , 0.16 + 0.42 * low + 0.35 * rim);
-  let ab = i.f.zw - i.f.xy; let l = max(length(ab), 1e-3); let x = ab / l; let r = i.q - i.f.xy; let u = dot(r, x); let y = x.x * r.y - x.y * r.x + 1.2 * S * (tex(u * 0.35 / S, sd) - 0.5); let un = clamp(u / l, 0.0, 1.0); let h = max(i.k.z * (1.0 - 0.7 * un), 0.55 * S); let br = tex(u * 0.5 / S + sd, y / h * 3.0); // the strike: the trunk in one pull of the brush, up from the foot
-  var st = smoothstep(h + 0.6, h - 0.6, abs(y)) * step(0.0, u) * step(u, l) * smoothstep(0.95 * un * un - 0.25, 0.95 * un * un + 0.15, br) * min(1.0, i.k.z / (0.30 * S)); let opened = smoothstep(select(2.6, 1.4, kind == 2) * S, select(6.0, 3.6, kind == 2) * S, h); let skin = smoothstep(0.9 * S + 0.7, 0.9 * S - 0.7, h - abs(y)); st *= mix(1.0, 0.45, in0 * smoothstep(0.1, 0.5, edge)) * grow;
-  let far = 1.0 - 0.8 * i.m.y; let low2 = skyLow(vec3<f32>(lnd.fw.xy, 0.0)); c = veil(c, i.m, low2); let ink = mix(veil(BROWN, i.m, low2), veil(WHITE * exp(-select(0.34, 0.06, kind == 2) * (0.4 + 1.2 * br * step(y, 0.0)) * P_GREY), i.m, low2), opened * (1.0 - skin)); let a = st + wash * (1.0 - st); if (a < 0.006) { discard; } return vec4<f32>(tone(mix(c, ink, st / a)), a * mix(1.0, far, 0.6));
+fn nearOf(d: f32) -> f32 { return clamp(1.0 - log2(max(d, 8.0) / 8.0) / 6.0, 0.0, 1.0); } // 1 at 8 m, 0 at 512 m
+struct BlOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) e: vec2<f32>, @location(1) @interpolate(flat) r: vec4<f32>, @location(2) @interpolate(flat) k: vec4<f32>, @location(3) @interpolate(flat) l: vec3<f32> }
+struct BlTo { @location(0) c: vec4<f32>, @location(1) d: vec4<f32> }
+const RIM = array<vec2<f32>, 8>(vec2<f32>(-0.4142, -1.0), vec2<f32>(0.4142, -1.0), vec2<f32>(-1.0, -0.4142), vec2<f32>(1.0, -0.4142), vec2<f32>(-1.0, 0.4142), vec2<f32>(1.0, 0.4142), vec2<f32>(-0.4142, 1.0), vec2<f32>(0.4142, 1.0)); // the corners round a circle of 1, as a strip
+@vertex fn vsBl(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BlOut {
+  let e = wsp[ii]; let T = farOf(e); var o: BlOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (!T.on) { return o; } let q = 1.25 * RIM[vi];
+  o.p = vec4<f32>((T.P + q * T.r) * vec2<f32>(2.0, -2.0) / bru.v.xy * T.c.w, T.c.z, T.c.w); o.e = q; o.r = vec4<f32>(T.r, smoothstep(0.0, 1.0, e.y) * (1.0 - 0.48 * T.m.y), nearOf(T.d)); o.k = vec4<f32>(T.k.xy, T.m); o.l = skyLow(vec3<f32>(lnd.fw.xy, 0.0)); return o;
+}
+@fragment fn fsBl(i: BlOut) -> BlTo { // the blob: one wash, dark along its wet edge and toward its foot
+  let S = bru.s.x; let kind = i32(i.k.x); let sd = i.k.y; let e = i.e; let at = vec2<f32>(fract(sd * 0.00137), fract(sd * 0.0091)); let T = textureSampleLevel(ltex, lsam, at + e * 0.19, 1.0); let U = textureSampleLevel(ltex, lsam, at.yx + e * 0.47, 1.0); let n = 0.6 * T.r + 0.4 * U.b; let l = length(e);
+  let edge = 0.98 + 1.5 * (n - 0.5) - l - 1.2 * smoothstep(1.10, 1.25, l); let soft = clamp(1.6 * max(S, 0.6 * lnd.av.w) / min(i.r.x, i.r.y), 0.02, 0.7); let in0 = smoothstep(-0.5 * soft, 0.5 * soft, edge); if (in0 <= 0.0) { discard; }
+  let rim = in0 * smoothstep(0.17, 0.02, edge) * smoothstep(6.0 * S, 16.0 * S, i.r.x); let low = smoothstep(-0.2, 0.9, e.y + 1.4 * (U.r - 0.5)); let c = veil(leafy(kind, 0.95 * (0.6 + 0.8 * T.b), 0.16 + 0.42 * low + 0.35 * rim), i.k.zw, i.l); return BlTo(vec4<f32>(tone(c), in0 * (0.34 + 0.30 * low + 0.42 * rim) * i.r.z), vec4<f32>(i.r.w * step(0.5, in0)));
+}
+@group(0) @binding(69) var wfar: texture_2d<f32>; // the crowns' own picture: their paint, and in its alpha how much of the land they hide
+@group(0) @binding(70) var wfnr: texture_2d<f32>; // how near the nearest crown stands there (nearOf)
+@vertex fn vsPt(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { return vec4<f32>(f32(vi & 1u) * 4.0 - 1.0, f32(vi >> 1u) * 4.0 - 1.0, 0.5, 1.0); }
+@fragment fn fsPt(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> { return textureSampleLevel(wfar, wsm, p.xy / bru.v.xy, 0.0); }
+struct StOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec4<f32>, @location(1) @interpolate(flat) c: vec4<f32>, @location(2) @interpolate(flat) k: vec4<f32>, @location(3) @interpolate(flat) i: vec3<f32>, @location(4) @interpolate(flat) l: vec3<f32> }
+@vertex fn vsSt(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> StOut { // the strike: the trunk in one pull of the brush, up from the foot
+  let e = wsp[ii]; let T = farOf(e); var o: StOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (!T.on) { return o; } let S = bru.s.x; let ab = T.top - T.foot; let l = max(length(ab), 1e-3); let x = ab / l; let up = f32(vi >> 1u); let y = (f32(vi & 1u) * 2.0 - 1.0) * (max(T.k.z * (1.0 - 0.7 * up), 0.55 * S) + 0.6 * S + 0.8); let q = T.foot + ab * up + vec2<f32>(-x.y, x.x) * y;
+  let low = skyLow(vec3<f32>(lnd.fw.xy, 0.0)); o.p = vec4<f32>((T.P + q) * vec2<f32>(2.0, -2.0) / bru.v.xy * T.c.w, T.c.z, T.c.w); o.q = vec4<f32>(l * up, y, q / T.r); o.c = vec4<f32>(l, T.k.z, e.y * (1.0 - 0.48 * T.m.y), nearOf(1.02 * T.d)); o.k = vec4<f32>(T.k.xy, T.m); o.i = veil(BROWN, T.m, low); o.l = low; return o;
+}
+@fragment fn fsSt(i: StOut) -> @location(0) vec4<f32> {
+  let S = bru.s.x; let kind = i32(i.k.x); let sd = i.k.y; let u = i.q.x; let y = i.q.y + 1.2 * S * (tex(u * 0.35 / S, sd) - 0.5); let un = u / i.c.x; let h = max(i.c.y * (1.0 - 0.7 * un), 0.55 * S); let br = tex(u * 0.5 / S + sd, y / h * 3.0);
+  var st = smoothstep(h + 0.6, h - 0.6, abs(y)) * smoothstep(0.95 * un * un - 0.25, 0.95 * un * un + 0.15, br) * min(1.0, i.c.y / (0.30 * S)) * mix(1.0, 0.45, smoothstep(0.1, 0.5, 0.98 - length(i.q.zw))) * i.c.z; if (st < 0.006) { discard; }
+  let at = i.p.xy / bru.v.xy; let nr = textureSampleLevel(wfnr, wsm, at, 0.0).r; if (nr > i.c.w) { let all = 1.0 - textureSampleLevel(wfar, wsm, at, 0.0).a; st *= mix(max(all, 0.45), all, clamp((nr - i.c.w) * 9.0, 0.0, 1.0)); } // behind a crown: just behind the nearest one half of it shows, far behind it what all of them let through
+  let opened = smoothstep(select(2.6, 1.4, kind == 2) * S, select(6.0, 3.6, kind == 2) * S, h); let skin = smoothstep(0.9 * S + 0.7, 0.9 * S - 0.7, h - abs(y)); let ink = mix(i.i, veil(WHITE * exp(-select(0.34, 0.06, kind == 2) * (0.4 + 1.2 * br * step(y, 0.0)) * P_GREY), i.k.zw, i.l), opened * (1.0 - skin)); return vec4<f32>(tone(ink), st);
 }
 
 // ---- Passes 1 to 4: the lines. A stroke is a smooth curve through its points, as wide as the wood there. It draws itself from its root to its tip as its pass comes in. Thin wood is a pull of ink. As it comes near, the stroke opens: two lines with white paper between them, then the bark
@@ -52,7 +74,7 @@ struct LmOut {
   let v = cam.eye.xyz - P; let d = length(v); let q = cam.vp * vec4<f32>(P, 1.0); let q1 = cam.vp * vec4<f32>(P + 0.02 * d * normalize(dq), 1.0); let g = toPx(q1) - toPx(q); let l = length(g); let x = select(vec2<f32>(0.0, -1.0), g / max(l, 1e-4), l > 0.02); let y = vec2<f32>(-x.y, x.x);
   let what = floor(Q.z / 8.0); let kind = Q.z - 8.0 * what; let r = mix(A.w, B.w, t); let u = mix(Q.x, abs(R.x), t); let len = Q.y; let trunk = what < 0.5; let gone = pg.y * len * 1.02; let tip = select(clamp((gone - u) / (0.30 * len + 0.05), 0.0, 1.0), 1.0, trunk); let w = r * cam.eye.w / d; let least = 0.62 * S; let h = max(w, least) * sqrt(tip); let room = h + 1.2 * S;
   o.p = vec4<f32>((toPx(q) + y * side * room) * vec2<f32>(2.0, -2.0) / bru.v.xy * q.w, q.z, q.w); o.y = vec2<f32>(side * room, h); let out = normalize(vec3<f32>(v.xy, 0.001)); let ax = normalize(dq); let ref0 = normalize(cross(ax, select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), abs(ax.z) > 0.8))); let ref1 = cross(ax, ref0); let vn = v / d; o.u = vec4<f32>(u, r, atan2(dot(vn, ref1), dot(vn, ref0)) / 6.2831853, 0.0);
-  let across = normalize(cross(vn, ax)); let sy = sign(dot(toPx(cam.vp * vec4<f32>(P + across * 0.02 * d, 1.0)) - toPx(q), y)); o.m = mistOf(P); o.k = vec4<f32>(what, kind, Q.w, len); o.g = vec4<f32>(select(1.0, pg.y, trunk), pg.w, clamp(1.6 * sy * dot(across, vec3<f32>(wdu.o.xy, 0.25)), -1.0, 1.0), min(1.0, w / least)); return o;
+  let across = normalize(cross(vn, ax)); let sy = sign(dot(toPx(cam.vp * vec4<f32>(P + across * 0.02 * d, 1.0)) - toPx(q), y)); o.m = mistOf(P); o.k = vec4<f32>(what, kind, Q.w, len); o.g = vec4<f32>(select(1.0, pg.y, trunk), pg.w, clamp(1.6 * sy * dot(across, vec3<f32>(normalize(lnd.sun.xy + vec2<f32>(1e-6, 0.0)), 0.25)), -1.0, 1.0), min(1.0, w / least)); return o;
 }
 struct Mk { f: vec2<f32>, h: vec4<f32> }
 fn cellOf(a: f32, u: f32, n: f32, c: f32, sd: f32) -> Mk { let q = vec2<f32>(a * n, u / c); let i = floor(q); let w = i.x - n * floor(i.x / n); return Mk(q - i - 0.5, hash3(i32(w), i32(i.y), i32(sd) + i32(n))); } // the bark's marks: n places round the trunk, one each c m along it
