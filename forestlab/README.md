@@ -12,7 +12,7 @@ Live: `forestlab/` on the game's site. It replaces the first forest page, a copy
 - **The room:** "Enough space to struggle through the lanes with the 5 prop plane and a little room to maneuver.  Branches/deadfalls do cross randomly but mostly its the trunks once you're through the outer covering of the forest."
 - **The hits:** "Trees next. Continue.", then "Hit the trees next*" (23:48Z).
 - **The speed**, 2026-12-26: "Performance metrics pass. Sample everything trim expensive first. Looks pretty good." Then: "The generation is the part meant to be on cpu, this should join the world renderer."
-- **The season:** "The dart phase will start in cherry blossoms then whatever time we land on rolls." Every scene starts in blossom, and the page's season button goes on to the next season. In the game it moves on along the valley ("The seasons along the valley").
+- **The season:** "The dart phase will start in cherry blossoms then whatever time we land on rolls." Every scene starts in blossom, and the page's season button goes on to the next season. In the game each season lasts one day ("The seasons").
 
 ## The parts
 
@@ -132,14 +132,14 @@ Tony, 2026-12-26, on how strong the trees' wood is: the weak wood, so the plane 
 - **In the shared files:** `particle/frame.wgsl` (`wst`, `limbOf`, `woodF`, `woodV`, and the limbs in `touchJ`, `touchS`, `tdecide` and `press`), `particle/engine.js` (`setLimb`, `sendLimbs`), `test/cpu_step.js` (`limbOf`, `limbHit`, `limbsMove`). With no limb the GPU step gives build 245's result to the last bit in the air, in free flight with one round, and in a crash, on a software GPU, and so does the CPU step in a crash. With three limbs that give, the CPU step and the GPU step agree on their bends within 2% over 12 slots of a hit. No phone has checked it.
 - Not built: a limb that is hit does not push the thicker wood that carries it, a push along a limb does not move it, friction does not bend it, and trees do not fall.
 
-## The seasons along the valley
+## The seasons
 
-Tony, 2026-12-26: "It moves on as you fly". The dart starts in cherry blossom (2026-12-25: "The dart phase will start in cherry blossoms then whatever time we land on rolls.").
+Tony, 2026-12-25: "The dart phase will start in cherry blossoms then whatever time we land on rolls." 2026-12-26: "It moves on as you fly", and on how long: "Let's do one day of each."
 
-- **The rule** (`season` in `woods.js`): the place alone decides the season. It is blossom at the start, then summer, autumn, winter, and blossom again. A plane that the dart finds stands in the season of its place, and a flight that comes back finds the season that it left.
-- **How long** (Claude's numbers): 2,250 m of the valley's own way a season, which is 5 minutes at the plane's cruise and three of the planes that wait every 750 m. A whole year takes 20 minutes. A season stands for two thirds of its way and then goes over into the next one, with no jump.
-- **The painter** takes one season for the whole picture (`season` in `X.hi`), the plane's own place's. `brushgame/hook.js` has to pass it on.
-- **The cover from the birds goes with the leaves:** bare winter woods do not hide the plane. The leaves are the painter's own numbers (`leaves` in `paint.wgsl`), and a test compares the two.
+- **The rule** (`seasonAt` and `season` in `woods.js`): one day of the game's own sky a season, which is 10 minutes of sun and 2 of moon (`SKY` in `render/render.js`; "day" as the game's day is Claude's reading). The season stands while the sun is up, and goes over into the next one in the night, with no jump. So a year takes 48 minutes.
+- **The clock** is the sky's own (`FBF.main.internals.sky.t`), and nothing else keeps the season. The page opens in blossom, a fifth into its day. What moves or holds the sky moves or holds the season: it goes on while the plane rests, and a page that opens again starts in blossom, as its sky starts in the morning.
+- **The painter** takes one season for the whole picture (`season` in `X.hi`). `brushgame/hook.js` has to pass it on.
+- **The cover from the birds goes with the leaves:** bare winter woods do not hide the plane (Tony, 2026-12-26: "Keep the no cover in winter."). The leaves are the painter's own numbers (`leaves` in `paint.wgsl`), and a test compares the two.
 - This page keeps its season button.
 
 ## The cover from the birds
