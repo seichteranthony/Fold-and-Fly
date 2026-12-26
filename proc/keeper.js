@@ -303,7 +303,7 @@ FBF.keeper = (function () {
     if ((fl & (F_.hold | F_.hit)) !== 0) K[QT] = Math.max(K[QT], s + HUSH); if ((fl & F_.touch) !== 0) K[QL] = s;
     // Build 253 (the phone's log of build 247: the cruise of the whole plane and the start plane's low flight took all of the solve wherever a surface was near, two steps in five, and ran at half of the game's speed there): a surface that is near asks for the contacts' kernels, so for 2. Only one that comes fast asks for all of the solve, for the
     // hit, and for HUSH steps more, since the plane's middle may pass a tree that its wing meets
-    const c = closing(Wn, f, o, SOON, CLEAR); if (c > HARD) K[QT] = Math.max(K[QT], s + HUSH);
+    const c = closing(Wn, f, o, SOON, CLEAR); if (c > HARD || P[38] > 0) K[QT] = Math.max(K[QT], s + HUSH); // (build 254: a cut is a break too, and its summary comes 6 steps later)
     if (s < K[QT] || P[2] > 0 || P[11] > 0 || P[38] > 0 || P[68] > 0 || P[91] > 0 || P[92] > 0 || P[100] > 0 || (P[117] > 0 && comes(K, f, o, q))) return 0;
     if (P[47] !== 0) return 2; // the float carries the plane, and its webs pull lost parts back (word 80): a plane with all of its legs broken came up and was mended the same with one round, at the same steps
     if (Wn.wood && Wn.wood.meets(Wn.box, ring, q, 2 * FBF.TIME.lag / FBF.TIME.rate)) return 0; // a forest's wood on the plane's way: from the summary's step to this one, and as long again (forestlab/limbs.js), also while the plane rolls or hops

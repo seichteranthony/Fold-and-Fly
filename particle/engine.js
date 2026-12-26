@@ -7,7 +7,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.engine = (function () {
   'use strict';
-  const L = FBF.LAYOUT, SV = FBF.SOLVE, DSLOT = 256, DSIZE = 160; // DSIZE: frame.wgsl's Disp, 10 vec4s from build 253
+  const L = FBF.LAYOUT, SV = FBF.SOLVE, DSLOT = 256, MOSTD = 65536, DSIZE = 160; // DSIZE: frame.wgsl's Disp, 10 vec4s from build 253
   const BIND = { pos: 2, vel: 3, old: 4, trn: 5, yb: 6, qy: 7, xc: 8, qc: 9, grd: 10, dz: 11, lnk: 12, lne: 13, inc: 14, swl: 15, blt: 16, blm: 17, part: 28, ctl: 29, sum: 30, lnw: 31, mrk: 33, sqr: 34, rst: 35, ast: 36, amx: 37, adn: 38, asw: 39, asv: 40, amp: 41, pcs: 42, agr: 43, agw: 44, agv: 45, pap: 46, hom: 47, jms: 48, pcf: 49, wod: 50, wst: 51 }; // 32: the world (a uniform); 36 to 38: the air (build 131); 39 to 41: the solved form as the paper changes it (builds 136 and 240); 42: the pieces (build 137); 46: the paper's flaps (build 148); 49: the end's rigid correction by piece (build 187)
   const READ = new Set(['wod', 'jms', 'hom', 'ast', 'amx', 'asv', 'amp', 'agr', 'rst', 'sqr', 'lnk', 'lne', 'inc', 'swl', 'blt']); // declared read-only in the shader
   const CTL = 18 * 16; // the bytes of ctl (build 208: 18 vec4s; the last two hold the start's sums and point of what broke off)
@@ -109,7 +109,9 @@ FBF.engine = (function () {
     const tab = new Uint32Array(wgs.length * 256); wgs.forEach((w, i) => tab.set(w, i * 256));
     return { tab: tab, first: first, count: count, upTo: upTo };
   }
-  function slotsOf(E) { const slots = []; return { by: E.St.sizes.map((z, c) => slotsFor(E, slots, c)), slots: slots }; } // build 253: a set of slots for each size of the plane (proc/frame.js's sizes), the last one the whole frame's
+  function slotsOf(E) { return E.St.sizes.map((z, c) => { const slots = [], S = slotsFor(E, slots, c); S.slots = slots; return S; }); } // build 253: a set of slots for each size of the plane (proc/frame.js's sizes), the last one the whole frame's
+  function table(E, S) { // a size's slots on the GPU, in a uniform buffer of its own. Build 254: each is as short as the one table up to build 252 (33 KB). Build 253 put all sizes into one buffer of 296 KB, so a dispatch's place in it went past 64 KB, and on Tony's phone (an Adreno 6xx) the first picture came and no flight started
+    const b = E.dev.createBuffer({ size: S.slots.length * DSLOT, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); if (b.size > MOSTD) throw new Error('a table of dispatches is longer than a phone reads: ' + b.size + ' bytes'); S.slots.forEach((f, i) => E.dev.queue.writeBuffer(b, i * DSLOT, f)); return b; }
   function slotsFor(E, slots, zc) { // the dispatches' numbers for the size at place zc: one 256-byte slot each, the frame's constants in every slot
     const St = E.St, Air = E.Air, n = E.n, B = E.B, C = B.colors, SW = E.SW, at = B.at, mt = B.mat, z = St.sizes[zc], zb = B.sizes[zc], ends = zb.ends, np = Air ? Air.L.np[zc] : 0;
     const slot = (a, b, u, v, w) => { const f = new Float32Array(64), q = new Uint32Array(f.buffer); f[0] = St.kg; f[1] = St.kt; f[2] = B.whisk; f[3] = FBF.PHYS.air.rho; f[5] = FBF.frame.loss.up; f[6] = FBF.PHYS.air.nu; f[7] = FBF.PHYS.plate.cn90; FBF.frame.loss.arms.forEach((r, i) => { f[32 + i] = r.tau; }); q[8] = n; q[9] = St.nS; q[10] = St.nL; q[36] = z.joints; q[37] = z.sticks; q[38] = z.squares; q[39] = np; for (const [o, x] of [[12, a], [16, b], [20, u], [24, v], [28, w]]) if (x) for (let k = 0; k < 4; k++) q[o + k] = x[k] || 0; slots.push(f); return (slots.length - 1) * DSLOT; };
@@ -227,9 +229,7 @@ FBF.engine = (function () {
     mk('pcf', (12 * n + 2 * St.nL) * 16); // build 187: the end's rigid correction by piece (frame.wgsl's pfS): not a part of the state
     mk('part', Math.max(512, 256 + 5 * Math.ceil(n / 64), 4 * Math.ceil(Math.max(n, St.nL) / 64)) * 16); mk('ctl', CTL); mk('sum', L.sumSlots * L.sum * 4); // build 181: part holds sum1's five partials a workgroup from vec4 256 on
     for (let i = 0; i < L.slots; i++) { E.slotF.push(new Float32Array(E.mirror, i * L.slot, L.step)); E.slotU.push(new Uint32Array(E.mirror, i * L.slot, L.step)); } // views of the CPU copy of the step inputs, made once
-    const SL = slotsOf(E);
-    E.buf.disp = dev.createBuffer({ size: SL.slots.length * DSLOT, usage: U.UNIFORM | U.COPY_DST });
-    SL.slots.forEach((f, i) => dev.queue.writeBuffer(E.buf.disp, i * DSLOT, f));
+    const SL = slotsOf(E), last = SL.length - 1; E.disp = table(E, SL[last]);
     // pipelines and bind groups. Build 157: the shader module, the bind group layouts and the pipelines hang on nothing of the frame (its sizes reach the kernels through the inputs), so
     // they belong to the device (gpu.kit), and each further engine on the device takes them as they are: the accept test's own engine, and the engine of another plane (proc/main.js's plant)
     const SB = L.step * 4, names = Object.keys(KERNELS); // SB: a step's inputs in bytes
@@ -244,10 +244,10 @@ FBF.engine = (function () {
     }
     const layouts = gpu.kit.layouts; E.mod = gpu.kit.mod; E.layouts = layouts; // build 195: the layouts on the engine too, for a study's pipeline (study)
     for (const k of names) E.p[k] = gpu.kit.p[k];
-    E.group = (k, swap) => dev.createBindGroup({ layout: layouts[k], entries: [{ binding: 0, resource: { buffer: E.buf.params, offset: 0, size: SB } }, { binding: 1, resource: { buffer: E.buf.disp, offset: 0, size: DSIZE } }, { binding: 32, resource: { buffer: E.buf.wld } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], resource: { buffer: E.buf[swap && swap[b] ? swap[b] : b] } }))) });
+    E.group = (k, swap, disp) => dev.createBindGroup({ layout: layouts[k], entries: [{ binding: 0, resource: { buffer: E.buf.params, offset: 0, size: SB } }, { binding: 1, resource: { buffer: disp || E.disp, offset: 0, size: DSIZE } }, { binding: 32, resource: { buffer: E.buf.wld } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], resource: { buffer: E.buf[swap && swap[b] ? swap[b] : b] } }))) });
     E.names = names; bindAll(E);
-    E.wooded = false; E.limb = [WOODN, -1]; const last = SL.by.length - 1; listsOf(E, SL.by[last]); // the step's dispatches
-    E.by = SL.by.map((S, c) => { if (c === last) return E; const Z = Object.create(E); listsOf(Z, S); return Z; }); // build 253: and those for each smaller size of the plane (a step's word 70: recordSteps)
+    E.wooded = false; E.limb = [WOODN, -1]; listsOf(E, SL[last]); // the step's dispatches
+    E.by = SL.map((S, c) => { if (c === last) return E; const Z = Object.create(E); Z.disp = table(E, S); Z.bg = {}; bindAll(Z); listsOf(Z, S); return Z; }); // build 253: and those for each smaller size of the plane (a step's word 127: recordSteps), with its own table and the bind groups that hold it
     load(E, St);
     return E;
   }
@@ -255,7 +255,7 @@ FBF.engine = (function () {
     const lay = E.layouts[k], entry = FREE[k] || k; return E.dev.createComputePipelineAsync({ layout: E.dev.createPipelineLayout({ bindGroupLayouts: [lay] }), compute: { module: E.mod, entryPoint: entry, constants: consts } });
   }
   function bindAll(E) { // every bind group
-    const group = E.group;
+    const group = (k, swap) => E.group(k, swap, E.disp);
     for (const k of E.names) E.bg[k] = [group(k), group(k)]; // two of each, so that no two dispatches in a row share one
     E.bg.fitStart = [group('fitA', { xc: 'pos' }), group('fitA', { xc: 'pos' })]; // the start's fit reads the places before the step
     E.bg.fitPStart = [group('fitP', { xc: 'pos' }), group('fitP', { xc: 'pos' })]; E.bg.fitCStart = [group('fitC', { xc: 'pos' }), group('fitC', { xc: 'pos' })]; // and so do the parts' fits and the joints' carries
@@ -354,6 +354,6 @@ FBF.engine = (function () {
   function stateAt(E, key) { let s = 0; for (const k of STATE) { if (k === key) return s; s += SIZE(E, k); } return -1; } // where a buffer's part starts in the state a snapshot keeps (bytes) // what a snapshot keeps from the GPU: places (high, low), velocities, the step before and the last slot, the turns and their last steps, the marks
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; E.sized = -1; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
-  function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); }
+  function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); for (const Z of E.by) Z.disp.destroy(); }
   return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
 })();

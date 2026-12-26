@@ -21,7 +21,7 @@ FBF.place = (function () {
     return Float64Array.of(VER, sky, last ? 1 : 0, last ? last.s : 0, last ? last.u : 0, last ? last.h : 0).buffer;
   }
   function read(buf) { // a save back: { sky, at }, or null
-    if (!buf || buf.byteLength !== 8 * WORDS) return null; const w = new Float64Array(buf); if (w[0] !== VER || !w.every(isFinite) || w[3] < 0) return null; last = w[2] === 1 ? { s: w[3], u: w[4], h: w[5] } : null; return { sky: w[1], at: last };
+    if (!buf || buf.byteLength !== 8 * WORDS) return null; const w = new Float64Array(buf); if (w[0] !== VER || !w.every(isFinite) || w[3] < 0 || w[3] > 1e6 || Math.abs(w[4]) > 1e4 || Math.abs(w[5]) > 1e4) return null; /* build 254: a place that no flight reaches is a fault (build 253 on Tony's phone) */ last = w[2] === 1 ? { s: w[3], u: w[4], h: w[5] } : null; return { sky: w[1], at: last };
   }
   function spot(V, P) { return FBF.valley.point(V, P.s, FBF.valley.axis(V, P.s).cc / V.S + P.u); } // the world's point of a place, with the valley's heading
   function shift(Wn, P) { // where the valley's start has to lie in the world (VAL.at) for the place P to stand where the start at the house does with the valley in its own place

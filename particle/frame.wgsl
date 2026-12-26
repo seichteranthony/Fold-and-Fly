@@ -1792,7 +1792,7 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   if (b >= D.w.z || ((flags() & F_TOUCH) != 0u) != TOUCH) { return; }
   let md = D.v.z + 7u * b; let my = D.v.w + 2u * b; let o = D.b.y + 4u * b; let c0 = bctr(b);
   if (blm[b].y < 0.5) { wr7(md, B3(I3, Z3, I3)); blm[my] = vec4<f32>(0.0); blm[my + 1u] = vec4<f32>(0.0); return; } // no joint of it is in the step
-  let hh = hstep(); var A = Z3; var B = Z3; var C = Z3; var f = vec3<f32>(0.0); var g = vec3<f32>(0.0);
+  let hh = hstep(); var A = Z3; var B = Z3; var C = Z3; var f = vec3<f32>(0.0); var g = vec3<f32>(0.0); var sz = 0.0; // sz (build 254): the size of what the turn's stiffness is added up from
   for (var q = blt[o]; q < blt[o] + blt[o + 1u]; q++) {
     let j = blt[q]; if (!bjoin(j)) { continue; }
     let X = blever(j, c0); let Xt = transpose(X); var M = (1.0 / (xc[2u * j].w * hh * hh)) * I3 + (1.0 / hh) * airC(j);
@@ -1806,18 +1806,19 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   }
   for (var q = blt[o + 2u]; q < blt[o + 2u] + blt[o + 3u]; q++) { // its edges: as the later block, their stiffness as it is; as the earlier one, about its own center
     let e = blt[q] >> 1u; let K = rd7(D.w.x + 7u * e);
-    if ((blt[q] & 1u) == 1u) { A += K.a; B += K.b; C += K.c; } else { let X = blever(bctr(blt[D.b.z + 5u * e + 1u]), c0); let KX = K.a * X + K.b; A += K.a; B += KX; C += transpose(X) * KX + transpose(K.b) * X + K.c; }
+    if ((blt[q] & 1u) == 1u) { A += K.a; B += K.b; C += K.c; } else { let X = blever(bctr(blt[D.b.z + 5u * e + 1u]), c0); let KX = K.a * X + K.b; A += K.a; B += KX; C += transpose(X) * KX + transpose(K.b) * X + K.c; let r = dif(xC(c0), xC(bctr(blt[D.b.z + 5u * e + 1u]))); sz += (K.a[0].x + K.a[1].y + K.a[2].z) * dot(r, r) + K.c[0].x + K.c[1].y + K.c[2].z; }
   }
   if (blm[b].z > 0.5) { let K = rd7(D.w.w + 7u * b); A += K.a; B += K.b; C += K.c; } // blkA's
+  blm[b].w = 1e-6 * (sz + abs(C[0].x) + abs(C[1].y) + abs(C[2].z)); // build 254: the least pivot of the block's turn, some ten times the rounding of the sum. A joint whose sticks are all cut stands alone in its block, and nothing holds its turn: the big terms cancel, and what is left is their rounding, of either sign
   wr7(md, B3(A, B, C)); blm[my] = vec4<f32>(f, 0.0); blm[my + 1u] = vec4<f32>(g, 0.0);
 }
-fn chol3(A: mat3x3<f32>) -> mat3x3<f32> { // the inverse of A's Cholesky factor, a lower triangle P with P A P^T = 1. A pivot that the rounding took to nothing keeps a millionth of its own
-  let i0 = 1.0 / sqrt(max(A[0].x, 1e-30)); let l1 = A[0].y * i0; let l2 = A[0].z * i0;
-  let i1 = 1.0 / sqrt(max(A[1].y - l1 * l1, 1e-6 * A[1].y + 1e-30)); let l3 = (A[1].z - l2 * l1) * i1; let i2 = 1.0 / sqrt(max(A[2].z - l2 * l2 - l3 * l3, 1e-6 * A[2].z + 1e-30));
+fn chol3(A: mat3x3<f32>, lo: f32) -> mat3x3<f32> { // the inverse of A's Cholesky factor, a lower triangle P with P A P^T = 1. A pivot that the rounding took to nothing keeps a millionth of its own, and lo at the least (build 254: blkD's. Before, a pivot below zero gave a root of it, so no number, and with it the plane was lost)
+  let i0 = 1.0 / sqrt(max(A[0].x, lo)); let l1 = A[0].y * i0; let l2 = A[0].z * i0;
+  let i1 = 1.0 / sqrt(max(A[1].y - l1 * l1, max(1e-6 * A[1].y, lo))); let l3 = (A[1].z - l2 * l1) * i1; let i2 = 1.0 / sqrt(max(A[2].z - l2 * l2 - l3 * l3, max(1e-6 * A[2].z, lo)));
   return mat3x3<f32>(vec3<f32>(i0, -l1 * i0 * i1, (l1 * l3 * i1 - l2) * i0 * i2), vec3<f32>(0.0, i1, -l3 * i1 * i2), vec3<f32>(0.0, 0.0, i2));
 }
 fn pivotAt(t: u32) { // the block at place t of the order goes: its factor's inverse takes its matrix's place, and its right side is multiplied by it
-  let p = blt[D.u.y + 3u * t]; let o = D.v.z + 7u * p; let M = rd7(o); let P = chol3(M.a); let W = P * M.b; let Wt = transpose(W); let R = chol3(M.c - Wt * W); let Q = (-1.0) * (R * (Wt * P)); wr7(o, B3(P, Q, R));
+  let p = blt[D.u.y + 3u * t]; let o = D.v.z + 7u * p; let M = rd7(o); let P = chol3(M.a, 1e-9); let W = P * M.b; let Wt = transpose(W); let R = chol3(M.c - Wt * W, max(blm[p].w, 1e-15)); let Q = (-1.0) * (R * (Wt * P)); wr7(o, B3(P, Q, R));
   let y = D.v.w + 2u * p; let f = blm[y].xyz; let g = blm[y + 1u].xyz; blm[y] = vec4<f32>(P * f, 0.0); blm[y + 1u] = vec4<f32>(Q * f + R * g, 0.0);
 }
 fn scaleAt(s: u32) { let L = rd7(D.v.z + 7u * blt[D.u.z + 2u * s]); let o = D.w.y + 9u * s; let M = rd9(o); wr9(o, B4(L.a * M.a, L.a * M.b, L.b * M.a + L.c * M.c, L.b * M.b + L.c * M.d)); } // place s of its row, times the factor's inverse
@@ -1862,8 +1863,8 @@ fn backAt(t: u32) { // the answer of the block at place t, from the answers of i
   let i = gi.x;
   if (i >= D.s.x) { return; }
   if (!bjoin(i)) { dz[2u * i] = vec4<f32>(0.0); dz[2u * i + 1u] = vec4<f32>(0.0); return; }
-  let b = bof(i); let y = D.v.w + 2u * b; let w = blm[y + 1u].xyz;
-  dz[2u * i] = vec4<f32>(blm[y].xyz + cross(w, dif(xC(i), xC(bctr(b)))), 0.0); dz[2u * i + 1u] = vec4<f32>(w, 0.0);
+  let b = bof(i); let y = D.v.w + 2u * b; let w = blm[y + 1u].xyz; let t = blm[y].xyz + cross(w, dif(xC(i), xC(bctr(b)))); let ok = dot(t, t) < 4.0 && dot(w, w) < 1e4; // ok (build 254): a move that is a number, and a possible one. A step with one round takes it with no line search, so another would cost the plane
+  dz[2u * i] = vec4<f32>(select(vec3<f32>(0.0), t, ok), 0.0); dz[2u * i + 1u] = vec4<f32>(select(vec3<f32>(0.0), w, ok), 0.0);
 }
 
 @compute @workgroup_size(64) fn commit(@builtin(global_invocation_id) gi: vec3<u32>) { // the end: the shape where it best fits y, then the velocities and the turns' steps; the step before moves back

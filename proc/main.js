@@ -17,7 +17,7 @@ FBF.main = (function () {
   const GAP = 24; // build 142: steps (0.2 s of game time) at least between two reads of the structure as it stands. In a crash a search for the pieces ends every few steps, and a read a step would
   // keep both read stages busy and hold the steps back. So a read waits GAP steps after the one before, and then it takes the newest pieces. Claude's number
   const G = {
-    canvas: null, gpu: null, E: null, R: null, St: null, Wn: null, Air: null, T: null, gen: 0, said: '', awayShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readOut: -1, readLook: false, lookAt: -Infinity, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; readOut (build 240): the newest read that is not back yet, or -1
+    canvas: null, gpu: null, E: null, R: null, St: null, Wn: null, Air: null, T: null, gen: 0, said: '', fault: '', awayShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readOut: -1, readLook: false, lookAt: -Infinity, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; readOut (build 240): the newest read that is not back yet, or -1
     fn: new Float64Array(F.FN.n), soon: false, touchAt: -1e9, C: F.clock.make(), K: F.keeper.make(), rng: F.rng.make(KP.seed), I: F.inputs.make(4096), ring: F.ring.make(), Q: F.pacer.make(), P: F.perf.make(),
     stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
@@ -69,7 +69,7 @@ FBF.main = (function () {
     const dv = new DataView(st.buf.getMappedRange());
     for (let i = 0; i < st.k; i++) {
       const s = st.first + i, o = i * L.sum * 4;
-      F.ring.put(G.ring, s, dv, o); G.fn[F.FN.told] = dv.getFloat32(o + 48, true); const fl = dv.getUint32(o + 56, true); G.C.flat = (fl & L.flag.touch) && !(fl & (L.flag.hold | L.flag.hit)) ? 1 : 0; F.clock.learn(G.C, s, G.fn); if (G.Sm) F.slowmo.look(G.Sm, G.ring, s, G.C, G.Sx, G.Wn); F.hear.look(G.ring, s, G.Sx); // (build 226: hear, what breaks in this slot for the sound) build 181: a hit's slow motion, from its first slot's summary
+      F.ring.put(G.ring, s, dv, o); if (!G.testing && !sane(s)) { st.buf.unmap(); health(performance.now()); G.run = false; return; } G.fn[F.FN.told] = dv.getFloat32(o + 48, true); const fl = dv.getUint32(o + 56, true); G.C.flat = (fl & L.flag.touch) && !(fl & (L.flag.hold | L.flag.hit)) ? 1 : 0; F.clock.learn(G.C, s, G.fn); if (G.Sm) F.slowmo.look(G.Sm, G.ring, s, G.C, G.Sx, G.Wn); F.hear.look(G.ring, s, G.Sx); // (build 226: hear, what breaks in this slot for the sound) build 181: a hit's slow motion, from its first slot's summary
       if (i === 0) st.hard = false; if (fl & L.flag.touch) st.hard = true; if (dv.getUint32(o + 32, true) !== s) G.badStamps++;
       if (dv.getFloat32(o + 28, true) > 0) G.nonFinite++;
       if (G.onAnswer) G.onAnswer(s);
@@ -125,7 +125,7 @@ FBF.main = (function () {
     const touches = F.inputs.forStep(G.I, s, P, G.fn);
     F.keeper.step(G.K, s, P, G.ring, touches, G.Wn, G.I.c); if (P[43] !== G.St.nose.m) noseIs(P[43], P[11] > 1.5); // the logic: the pull, a throw or the way home on a touch, and the flaps from the controls
     if (G.onStep) G.onStep(s); // build 200: a test's look at the logic of each step it records (the accept test's super wind)
-    if (P[11] > 1.5) { F.nav.aim.set = s; F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.stands.design(G.Sx); G.Sx.step = s; G.readOut = -1; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15]) F.inputs.dropAhead(G.I, s, kd); { const gw = P[11] === 4 ? G.Wn.grow : null; F.trim.reset(G.Tr, gw ? gw.act : null, gw && gw.act ? gw.act[8] : NaN, gw ? gw.pull0 : NaN); } if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more, nor a snapshot's part: build 240) // Build 156: home makes the plane of its image (the start plane when the growth is on), and the spider starts again at her seat with a full load
+    if (P[11] > 1.5) { HL.set = P[11] === 4 ? s : -1e9; HL.at[0] = P[24]; HL.at[1] = P[25]; HL.at[2] = P[26]; F.nav.aim.set = s; F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.stands.design(G.Sx); G.Sx.step = s; G.readOut = -1; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15]) F.inputs.dropAhead(G.I, s, kd); { const gw = P[11] === 4 ? G.Wn.grow : null; F.trim.reset(G.Tr, gw ? gw.act : null, gw && gw.act ? gw.act[8] : NaN, gw ? gw.pull0 : NaN); } if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more, nor a snapshot's part: build 240) // Build 156: home makes the plane of its image (the start plane when the growth is on), and the spider starts again at her seat with a full load
     U[12] = G.E.n; U[13] = G.E.m; U[14] = s; U[15] = s % L.sumSlots;
     P[127] = F.stands.word(G.Sx, s, P); // build 253: the size of the plane as it stands, for the GPU's work in this step (particle/engine.js's recordSteps)
     P[41] = F.clock.next(G.C, s); // build 181: the slow motion's least kind for this slot (proc/clock.js), which the GPU's tdecide reads
@@ -214,7 +214,7 @@ FBF.main = (function () {
     if (!G.run) { F.hear.rest(ts); G.Q.lastDraw = 0; G.Q.lastTs = 0; G.kSince = 0; pipShow(false); if (G.views.length) look(G.views[G.views.length - 1]); return; } // build 198: no bird camera's window over a check's view // a stop (a test, a GPU reset) is no time in the flight: the next frame starts the pacer afresh. Build 179: a check's view shows
     const fn = G.fn, FN = F.FN; fn[FN.ts] = ts; // the frame's numbers cross each call in fn, so none is boxed
     const draw = F.pacer.tick(G.Q, fn);
-    fn[FN.now] = performance.now();
+    fn[FN.now] = performance.now(); health(fn[FN.now]);
     if (G.inFlight >= T.inFlight) { if (draw) F.pacer.skip(G.Q, fn); return; } // the GPU is behind: no new steps and game time waits; a refresh due to draw counts as a late frame
     fn[FN.dt] = G.Q.sdt; G.soon = touchSoon(); F.pacer.load(G.Q, fn, G.soon); F.clock.advance(G.C, fn); // the steps take the time since the refresh before
     F.touch.flush(G.T, G.I, fn, flying()); // the fingers' pulls on the flaps, for the steps of this frame
@@ -228,7 +228,7 @@ FBF.main = (function () {
     fn[FN.iv] = G.Q.dt * 1000; fn[FN.cpu] = performance.now() - fn[FN.now]; F.perf.frame(G.P, fn, G.kSince, G.Q.lastLate); F.pacer.lateFrame(G.Q, G.Q.lastLate); G.kSince = 0; // a drawn frame's steps: all since the draw before. Build 182: on a device with no timestamps the frames' lateness steers the slots a refresh
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
     F.perf.show(G.P, G, fn);
-    if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(t); } } // the throws' line, and in a cruise the spider's (build 156)
+    if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(G.fault + t); } } // the throws' line, and in a cruise the spider's (build 156)
     spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); rankShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null);
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.awayShown) { G.awayShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
     if (G.snapEvery && G.snapNewest && fn[FN.now] - G.saveTime > F.SNAP.save * 1000) save(fn[FN.now]); // rare: a save every 10 s
@@ -512,6 +512,19 @@ FBF.main = (function () {
     st.busy = true; st.frame = ++G.frameNo; st.first = 0; st.k = 1; st.t = performance.now(); st.ts = false; st.shows = false; st.win = false; G.inFlight++; st.est = 0; // build 181: step 0's summary, no work that the pacer counts
     st.buf.mapAsync(GPUMapMode.READ).then(st.done, st.fail);
     await idle();
+  }
+  const HL = { k: -1, s: -1, t: 0, ts: 0, bad: '', seen: 0, set: -1e9, at: new Float64Array(3) }; // set and at: the newest start's step and the place that it sets the plane to (fill)
+  function sane(s) { // build 254: are the numbers of step s's answer those of a plane? In build 253 they were not on Tony's phone: the first picture stood there and a tap started nothing. A place that is no number froze the page (the valley's code ran up to it without end). Now such an answer stops the steps, and the status line says it in a line that he can send
+    const o = F.ring.at(G.ring, s), f = G.ring.f, v = Math.hypot(f[o + 4], f[o + 5], f[o + 6]), ok = f[o] > 0 && Math.abs(f[o + 1]) < 1e7 && Math.abs(f[o + 2]) < 1e7 && Math.abs(f[o + 3]) < 1e5 && v < 1e3;
+    const far = s > HL.set && s < HL.set + 24 ? Math.hypot(f[o + 1] - HL.at[0], f[o + 2] - HL.at[1], f[o + 3] - HL.at[2]) : 0, rest = G.K[0] === 0 && s >= Math.max(8, F.nav.aim.set + 4); // far: a start sets the plane at its place, and the first answers after it find it there. rest: at home the plane is whole and still. An answer that breaks one of these two shows the line, and the steps go on
+    if (ok && far < 5 && !(rest && (v > 1 || f[o + 15] > 0))) { if (HL.bad && s > HL.seen + 240) HL.bad = ''; return true; }
+    HL.seen = s; HL.bad = 'The GPU gives wrong numbers. Step ' + s + ': the plane weighs ' + (1000 * f[o]).toFixed(1) + ' g, moves at ' + v.toFixed(2) + ' m/s, has ' + f[o + 15] + ' breaks and stands ' + far.toFixed(1) + ' m from its start.'; return ok;
+  }
+  function health(now) { // build 254: once a refresh: the first GPU error, an answer with wrong numbers, or no answer for 8 s go to the status line
+    if (now - HL.ts > 1000 || G.C.paused || G.testing || G.ring.newest !== HL.s || G.C.k !== HL.k) HL.t = now; HL.ts = now; HL.k = G.C.k; HL.s = G.ring.newest; // a step or an answer came, or the page was hidden
+    let m = G.gpu.err ? 'A GPU error: ' + G.gpu.err : HL.bad ? HL.bad : now - HL.t > 8000 ? 'The GPU gives no answer. Step ' + G.C.k + ', newest answer ' + G.ring.newest + ', ' + G.inFlight + ' submits out, ' + G.lostCount + ' resets.' : '';
+    if (m) m += ' (' + F.BUILD.id + ', ' + G.gpu.name + '. Please send me this line.) ';
+    if (m !== G.fault) { G.fault = m; if (m) G.el.status.hidden = false; status(m + (G.said || '')); }
   }
   function restoreFrom(buf) { // a snapshot back into the flight, paused until a touch
     const k = F.snapshot.apply(buf, G.E, G.ring, G.K, G.rng);

@@ -8,10 +8,11 @@ FBF.gpu = (function () {
     if (!adapter) throw new Error('WebGPU gave no adapter.');
     const features = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];
     const dev = await adapter.requestDevice({ requiredFeatures: features }); // the default limits: a step's kernel binds 8 storage buffers at most, the renderer 5
+    const out = { err: '' }; dev.addEventListener('uncapturederror', function (e) { if (!out.err) out.err = String(e.error && e.error.message || e.error).slice(0, 300); }); // build 254: the first GPU error, for the status line (proc/main.js's health)
     const ctx = canvas.getContext('webgpu'), fmt = navigator.gpu.getPreferredCanvasFormat();
     ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST | (copy ? GPUTextureUsage.COPY_SRC : 0) }); // COPY_DST (build 198): the bird camera's window lands on the screen as a copy of its own picture
     const info = adapter.info || {};
-    return { adapter: adapter, dev: dev, ctx: ctx, fmt: fmt, ts: features.length > 0, name: [info.vendor, info.architecture, info.description].filter(Boolean).join(' ') || 'unknown GPU' };
+    return Object.assign(out, { adapter: adapter, dev: dev, ctx: ctx, fmt: fmt, ts: features.length > 0, name: [info.vendor, info.architecture, info.description].filter(Boolean).join(' ') || 'unknown GPU' });
   }
   return { open: open };
 })();
