@@ -3399,3 +3399,18 @@ Tony, 15:40, with his yes to push build 262: "As if goes down tge feathers turn 
 - Nothing else changed: no kernel, no input, no save.
 
 Checks: `node test/unit_birds.js` measures the lean at four moments: 45, 30, 15 and 0 degrees. Pictures of a bald eagle's charge on the software GPU, no errors.
+
+### Build 264: the instruments at the sides (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 15:35, on build 261: "It's meant to be almost hard against the side. Similarly the parts indicators don't use therein space and the whole top left is 20% too big." 15:37: "The matchsticks should tuck behind the paper stacks almost."
+
+**What changed** (spec 9.3), on a screen of 412 by 836 px, his phone's.
+
+- The altitude's line stands 5 px from the left side, from 13. Its coils and its loop all lie on its right, so nothing is cut off.
+- The paper ends 2 px from the right side, from 6. The matches stand half behind it. The two take 37 px, from 57, and they are 638 px high, from 458: from under the small viewport down to the pie.
+- The wing's stroke and the altitude's line fade into each other over 10 px at the corner, so that the two are as dark as the ink everywhere and no seam shows (`share` in `render/coil.js`).
+- The round piece, the wing with the engines, the pen of the altitude's line and its loop are 15 to 20% smaller. The digits shrank less, and the areas for a finger stayed as they were: 46 by 45 px for a chevron, and 93 px across for the map, from 96.
+
+**Beside the chests** of build 262: a chest keeps 15 px clear of the two lines, so nothing of it moved.
+
+**Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 381 of 381 unit tests. Looked at over a real flight in his phone's shape, before and after. No phone has run it at its commit.

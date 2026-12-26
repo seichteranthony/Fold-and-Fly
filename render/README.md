@@ -101,6 +101,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 
 ## What was checked
 
+Build 264, the instruments at the sides: 119 steps with a cut end in the same state as in build 263, and all 381 unit tests pass. No phone has run it at its commit.
+
 Build 261, the altitude as one line: the same 118 steps end in the same state as in build 260, and all 375 unit tests pass. No phone has run it at its commit.
 
 Build 260, the drawn instrument: 118 steps with a cut end in the same state as on build 259's page, and all 374 unit tests pass. No phone has run it at its commit.
