@@ -3484,3 +3484,11 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 - **The stars**: a star of light flashes where bands, paper or matches come on board, where an engine stands, where the next one is ready, and where a need is met.
 
 **Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 394 of 394 unit tests, with three new ones for the font, the matches and the shine. The font passes the check that browsers put a font through (OTS). As many page writes a picture as before (4.5), and none of them asks for a layout. Looked at over a real flight in his phone's shape, drawn by a picture tool and not by a browser. No phone has run it at its commit.
+
+### Build 271: the charge in the creases (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 17:21, after build 270: "The charge indicator ring should be wrinkles around the bottom hole."
+
+**What changed** (spec 9.3). The ring round a throttle's match head is gone. The band's charge is in the paper round the hole: 36 small folds that all lean to one side, as paper does that something twists. They stand in color from the top round: a quarter of them at an empty band, all of them from a full one on. The colors are the ring's: green over yellow and orange to red, and blue-green past 100%. The folds that are not charged stay as pale creases. While the hamster winds a band, its folds turn. The head and the stick show whole now.
+
+**Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 395 of 395 unit tests, with a new one for the folds. No phone has run it at its commit.

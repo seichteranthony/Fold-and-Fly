@@ -412,9 +412,9 @@ FBF.main = (function () {
   }
   const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
   function leverDraw(Q, off, set, charge, wound, hand, name) { // build 164: a throttle, a matchstick poked into the paper and seen from above (render/match.js draws it). Its base is the origin. Its head stands down the screen
-    // at none, over the base at half, and up the screen at all. A prop that is off shows a hollow head at the bottom. Build 216: the head's outline is the band's charge: a full circle at 100%, a quarter of it when it is empty. Made again only when a number changes
+    // at none, over the base at half, and up the screen at all. A prop that is off shows a hollow head at the bottom. The wrinkles round the hole are the band's charge: all the way round at 100%, a quarter of it when it is empty. Made again only when a number changes
     const v = Q.id >= 0 ? Q.sent : set, t = Math.round((off ? -1 : 2 * v - 1) * Q.M.m.L), pc = Math.round(100 * charge), key = t * 4000 + pc * 8 + (off ? 1 : 0) + (wound ? 2 : 0) + (hand ? 4 : 0); if (key === Q.shown && name === Q.name) return; Q.shown = key; Q.name = name;
-    F.match.lean(Q.M, t / Q.M.m.L); const H = Q.M.head, R = Q.M.ring; Q.el.classList.toggle('off', off); H.classList.toggle('hand', hand); H.classList.toggle('wound', wound); const sw = 25 + 75 * Math.max(0, Math.min(1, charge)); R.setAttribute('stroke-dasharray', charge >= 0.995 ? 'none' : sw.toFixed(1) + ' ' + (100 - sw).toFixed(1)); R.style.stroke = hue(charge);
+    F.match.lean(Q.M, t / Q.M.m.L); F.match.charge(Q.M, charge, hue(charge)); Q.el.classList.toggle('off', off); Q.M.head.classList.toggle('hand', hand); Q.M.folds.classList.toggle('wound', wound);
     Q.el.title = name + ': ' + (off ? 'the prop is off' : Math.round(100 * v) + '%') + ', the band at ' + pc + '%'; Q.el.setAttribute('aria-label', Q.el.title);
   }
   function leverShow() { // build 164: the throttle. Build 215 (Tony, 2026-12-23, 22:38: "Expose all engine props individually to the user as build 94."): from two engines on each has a small one of its own. A pill in the bottom row hides and shows those
