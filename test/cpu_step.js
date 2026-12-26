@@ -273,10 +273,11 @@ FBF.cpuStep = (function () {
   }
   const MP = new Float64Array(4);
   function legK(W, v, i, c) { const up = v[i * 3] * c[0] + v[i * 3 + 1] * c[1] + v[i * 3 + 2] * c[2]; return Math.min(1, Math.max(0.05, 1 - up / W.legBack)); } // build 212 (particle/frame.wgsl's legK): the share of its stiffness that a leg gives in this slot. It gives back less the faster it springs out (its joint's velocity at the slot's start), so a hard landing does not throw the plane
+  function woodCaps(L) { const o = []; for (let i = 0; i < 8 * L.n; i += 8) o.push({ a: [L.f[i], L.f[i + 1], L.f[i + 2]], r: L.f[i + 3], b: [L.f[i + 4], L.f[i + 5], L.f[i + 6]] }); return o; } // the wood's lines near the plane's way (particle/engine.js's setWood), as capsules
   function touch(O, x, y, dt, z) { // the slot's contacts on the move from x (now) to y: each joint's planes (the ground's and the capsules', its K nearest), and each stick's point on the nearest capsule that
     // (build 180) z, when given: the solve's places so far, a second move from x that the search covers too (the floor's reach: a joint that bounces up finds no floor on its free move, and the solve drove one 37 mm into it)
     // meets it between its joints (5 samples of the move); each normal faces where the point is now; lambda: the push at the slot's start, for friction; eps: the slide speed times the slot's time. null when nothing touches
-    O.unN.fill(0); const W = O.W, St = O.St, n = O.n, caps = W.caps, mg = W.margin, pa = new Float64Array(3), J = { jj: [], jn: [], jc: [], jk: [], jx0: [], jl: [], jfr: [], leg: [], es: [], et: [], en: [], ec: [], ek: [], ex0: [], el: [] }, cand = [];
+    O.unN.fill(0); const W = O.W, St = O.St, n = O.n, caps = W.wood && W.wood.n > 0 ? W.caps.concat(woodCaps(W.wood)) : W.caps, mg = W.margin, pa = new Float64Array(3), J = { jj: [], jn: [], jc: [], jk: [], jx0: [], jl: [], jfr: [], leg: [], es: [], et: [], en: [], ec: [], ek: [], ex0: [], el: [] }, cand = [];
     for (let i = 0; i < n; i++) {
       if (O.gone[i]) continue; // build 208: a joint that is not in the step touches nothing. Before, a part that had left on the ground still touched it, and kept the plane's slots on the ground's way while it lay in the ground's mesh
       const x0 = x[i * 3], x1 = x[i * 3 + 1], x2 = x[i * 3 + 2], y0 = y[i * 3], y1 = y[i * 3 + 1], y2 = y[i * 3 + 2]; cand.length = 0;

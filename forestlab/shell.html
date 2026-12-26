@@ -16,7 +16,7 @@ button:disabled { opacity: 0.5; }
 #veil { position: fixed; inset: 0; background: var(--paper); opacity: 0; pointer-events: none; }
 #line { position: fixed; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top, 0px)); margin: 0; font: 12px/1.4 ui-monospace, monospace; pointer-events: none; white-space: pre-wrap; }
 #foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 6px; max-width: 520px; margin: 0 auto; }
-.row { display: flex; gap: 6px; } .row button { flex: 1; }
+.row { display: flex; gap: 6px; } .row[hidden], label[hidden] { display: none; } .row button { flex: 1; } #flyRow label { flex: 2.4; } #gas { min-width: 0; }
 label { display: flex; align-items: center; gap: 10px; background: var(--veil); border-radius: 9px; padding: 0 10px; min-height: 40px; } label input { flex: 1; min-width: 0; accent-color: #c0562a; } label output { min-width: 3.2em; text-align: right; font-variant-numeric: tabular-nums; }
 #say { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%); background: var(--veil); border: 1.5px solid var(--ink); border-radius: 10px; padding: 12px 16px; font-weight: 600; text-align: center; max-width: 78vw; } #say:empty { display: none; }
 #sheet { position: fixed; inset: calc(50px + env(safe-area-inset-top, 0px)) 10px 10px; z-index: 5; display: flex; flex-direction: column; gap: 8px; max-width: 520px; margin: 0 auto; background: var(--paper); border: 1.5px solid var(--ink); border-radius: 10px; padding: 10px; } #sheet[hidden] { display: none; }
@@ -24,13 +24,14 @@ label { display: flex; align-items: center; gap: 10px; background: var(--veil); 
 </style>
 </head>
 <body>
-<canvas id="view" aria-label="The plane in the forest, drawn from a recording of the game"></canvas>
+<canvas id="view" aria-label="The plane in the forest. Drag the edge of a wing or of the tail to steer it"></canvas>
 <div id="veil"></div>
 <p id="line"></p>
 <div id="say" role="status">Loading</div>
 <div id="foot" hidden>
-  <label>Time <input id="time" type="range" min="5" max="100" value="100" aria-label="Time, in percent of real time"><output id="timeOut">100%</output></label>
-  <div class="row"><button id="t0" aria-pressed="true">Through the forest</button><button id="t1" aria-pressed="false">One tree</button><button id="t2" aria-pressed="false">Over the forest</button></div>
+  <div class="row" id="flyRow"><label>Throttle <input id="gas" type="range" min="0" max="100" value="50" aria-label="Throttle, in percent"><output id="gasOut">50%</output></label><button id="again">Fly again</button></div>
+  <label id="timeRow" hidden>Time <input id="time" type="range" min="5" max="100" value="100" aria-label="Time, in percent of real time"><output id="timeOut">100%</output></label>
+  <div class="row"><button id="t3" aria-pressed="true">Fly it</button><button id="t0" aria-pressed="false">Through the forest</button><button id="t1" aria-pressed="false">One tree</button><button id="t2" aria-pressed="false">Over the forest</button></div>
   <div class="row"><button id="hold" aria-pressed="false">Hold</button><button id="dark" aria-pressed="false">Dark mode</button><button id="home">Reset view</button><button id="measure">Measure</button></div>
 </div>
 <div id="sheet" hidden><textarea readonly aria-label="The measured numbers"></textarea><div class="row"><button id="copy">Copy my numbers</button><button id="shut">Close</button></div></div>

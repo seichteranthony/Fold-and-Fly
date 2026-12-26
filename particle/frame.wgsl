@@ -46,7 +46,7 @@ struct World {
   cap: array<vec4<f32>, 16>, // up to 8 capsules: (a, r), (b, 0). Build 208: the first one's last word holds the depth (m) from which the ground lets a joint that the spider built under it pass (FBF.SOLVE.touch.under)
   g: vec4<f32>,    // the ground's height, wood's contact stiffness, the ground's, the friction
   t: vec4<f32>,    // the margin (m), the slide speed (m/s), the stop speed (m/s), an impact's finest slot j (h / 2^j, FBF.SOLVE.touch.fine)
-  n: vec4<u32>,    // capsules, 1 when the world is on, 0; build 182: a paper seam's critical fails (of 65536 rolls)
+  n: vec4<u32>,    // capsules, 1 when the world is on, the wood's lines that stand near the plane's way (wod; 0: none); build 182: a paper seam's critical fails (of 65536 rolls)
   b: vec4<f32>,    // the glue's break bend (rad), the wood's moment at break (N m: rupture a^3 / 6), the glue's scatter (a share), a paper edge's grip as a peel energy (J/m^2: the glue's, proc/frame.js's peel)
   p: vec4<f32>,    // the glue's grip on a stick's end in pull (N: its strength times a^2 (4 + the end grain's share), Tony's call 1B at build 112), a broken end's tack (N), its fade (m), the glue's thickness (m: the tack's rise)
   q: vec4<f32>,    // build 148, for the paper's flaps: the paper's mass per area (kg/m^2), a stick's width (m); build 176: a wheel's rolling friction (PHYS.course.wheel); build 182: a paper seam's critical fail's share
@@ -107,6 +107,8 @@ struct Disp {
 @group(0) @binding(47) var<storage, read> hom: array<u32>;              // build 156: home's image (proc/grown.js's image; all zeros: the whole plane). The marks (sticks, then paper squares), each joint's piece (from hmL), each joint's word in the gone table (hmG), the pieces' header (hmH, PCH words), and each panel's place in the solved form (hmA, a word a panel: agr)
 @group(0) @binding(48) var<storage, read> jms: array<f32>;              // build 170: each joint's own weights (a prop and the hamster's wheel, a gear's wheel), then each link's share of its mass at each of its ends (a stick's half, a paper tie's quarter of its square's paper): proc/frame.js's lump and mshare
 @group(0) @binding(49) var<storage, read_write> pcf: array<vec4<f32>>;        // build 187: the end's rigid correction by piece (see pfS): each piece's sums, its move, each term's energy along its line, its G and length
+@group(0) @binding(50) var<storage, read> wod: array<vec4<f32>>;        // the wood near the plane's way (spec 5.4: "Only stuff we might hit enters the gpu physics sim, and only the part we will hit"): WODB balls, each round 16 lines (its middle, its radius), then Wd.n.z lines, each a capsule as those of Wd.cap: (a, r), (b, 0)
+const WODB: u32 = 32u; // particle/engine.js's WOODN / 16
 
 var<workgroup> wa: array<vec4<f32>, 64>;
 var<workgroup> wb: array<vec4<f32>, 64>;
@@ -469,9 +471,13 @@ fn segSeg(p: vec3<f32>, q: vec3<f32>, a: vec3<f32>, b: vec3<f32>) -> vec3<f32> {
   if (A <= tiny) { s = 0.0; t = clamp(f / e, 0.0, 1.0); }
   return vec3<f32>(s, t, length(p + d1 * s - (a + d2 * t)));
 }
-fn fromCap(x: X2, c: u32) -> vec3<f32> { return (x.h - Wd.cap[2u * c].xyz) + x.l; } // build 184: a place's way from capsule c's start, from its high and low parts (the scene's numbers are f32 from build 183)
-fn capRel(p: vec3<f32>, c: u32) -> vec3<f32> { let d = Wd.cap[2u * c + 1u].xyz - Wd.cap[2u * c].xyz; return p - clamp(dot(p, d) / dot(d, d), 0.0, 1.0) * d; } // build 184: p (from capsule c's start) from its nearest point on the axis.
+fn capA(c: u32) -> vec4<f32> { if (c < Wd.n.x) { return Wd.cap[2u * c]; } return wod[WODB + 2u * (c - Wd.n.x)]; } // capsule c's start and its radius: the scene's own first (Wd.cap), then the wood's lines (wod)
+fn capB(c: u32) -> vec3<f32> { if (c < Wd.n.x) { return Wd.cap[2u * c + 1u].xyz; } return wod[WODB + 2u * (c - Wd.n.x) + 1u].xyz; } // and its end
+fn fromCap(x: X2, c: u32) -> vec3<f32> { return (x.h - capA(c).xyz) + x.l; } // build 184: a place's way from capsule c's start, from its high and low parts (the scene's numbers are f32 from build 183)
+fn capRel(p: vec3<f32>, c: u32) -> vec3<f32> { let d = capB(c) - capA(c).xyz; return p - clamp(dot(p, d) / dot(d, d), 0.0, 1.0) * d; } // build 184: p (from capsule c's start) from its nearest point on the axis.
 // So a contact's height over a capsule holds the f32 rounding of a few cm, not of a place: build 183's heights from f32 places held up to 1e-7 m, 0.08 N at the tree's stiffness
+fn wodFar(g: u32, p: vec3<f32>, m: f32) -> bool { let G = wod[g]; let q = p - G.xyz; let far = G.w + m; return dot(q, q) > far * far; } // do all 16 lines of ball g lie past m from p
+fn lineFar(c: u32, p: vec3<f32>, m: f32) -> bool { let A = capA(c); let B = capB(c); let q = p - 0.5 * (A.xyz + B); let far = 0.5 * distance(A.xyz, B) + A.w + m; return dot(q, q) > far * far; } // and does this one
 fn faceOut(rel: vec3<f32>, mv: vec3<f32>) -> vec3<f32> { let l = length(rel); if (l > 1e-12) { return rel / l; } return -mv / max(length(mv), 1e-12); } // a contact's normal: from the axis toward the point (rel: its way from its axis point), or against the move
 fn mh(i: u32, j: u32) -> f32 { let k = j * (Wd.mn.x + 1u) + i; return Wd.hm[k >> 2u][k & 3u]; } // build 198: the mesh's height at corner (i, j)
 fn mtri(i: u32, j: u32, up: bool) -> array<vec3<f32>, 3> { // build 198 (proc/world.js's tri): cell (i, j)'s lower or upper triangle, x and y from the mesh's corner, z over the ground's height. A cell splits along its diagonal from (i, j) to (i + 1, j + 1)
@@ -537,7 +543,8 @@ fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (
   var g0 = 1e30; var g1 = 1e30; var g2 = 1e30; var p0 = vec4<f32>(0.0); var p1 = vec4<f32>(0.0); var p2 = vec4<f32>(0.0); var k0 = 0.0; var k1 = 0.0; var k2 = 0.0; var q0 = 0.0; var q1 = 0.0; var q2 = 0.0; // q: 1 for the ground's plane
   let gk = gearOf(j); let rw = select(0.0, Wd.m.w, gk == 1u); // build 198: a wheel touches at its rim, its radius out from its joint
   var dp = 0u; // build 208: 8 for a joint that the ground lets pass (deep reads it)
-  for (var c = 0u; c <= Wd.n.x; c++) { // the ground first, then the capsules in order; each kept in order of gap, ties in this order
+  let hop = distance(xa, ya) + select(0.0, distance(xa, xs), re); // how far the joint may go in this slot, for the wood's far lines
+  for (var c = 0u; c <= Wd.n.x + Wd.n.z; c++) { // the ground first, then the capsules in order; each kept in order of gap, ties in this order
     var g = 1e30; var pl = vec4<f32>(0.0); var kk = 0.0; let qq = select(0.0, 1.0, c == 0u);
     if (c == 0u) { // the ground: its mesh (build 198), or the flat ground outside it. pl: (normal, the joint's height over the plane at the slot's start)
       let mp = meshPl(vec3<f32>((xp.h.x - Wd.m.x) + xp.l.x, (xp.h.y - Wd.m.y) + xp.l.y, sG), rw); // sG: the joint's height over the ground's height (build 183)
@@ -545,7 +552,8 @@ fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (
       kk = select(Wd.g.z, legK(pl.xyz, vel[j].xyz), gk != 0u); // build 212: the ground pushes a wheel or a pin through its leg's spring
       let way = trn[2u * j + 1u].w; if (g < 1e29 && way > 0.0 && way < 1.5 && pl.w < -Wd.cap[1].w) { dp = 8u; let r = 1.0 - way; if (gk != 0u && r >= 0.05) { kk = kk * r * r; } else { g = 1e30; } } // build 208 (test/cpu_step.js's touch): the ground lets a joint that the spider built under it pass, until the plane has carried it out. Before, the ground pushed it out at once: a wheel built 30 mm deep left at 16 m/s and threw the plane into the air. Build 212: a new leg takes the weight slowly (way falls from 1 to 0 in PHYS.build.gear.rise, commit), so it lifts the plane onto it
     }
-    else { let cc = c - 1u; let r = Wd.cap[2u * cc].w + rw; var d = segSeg(xa, ya, Wd.cap[2u * cc].xyz, Wd.cap[2u * cc + 1u].xyz).z; if (re) { d = min(d, segSeg(xa, xs, Wd.cap[2u * cc].xyz, Wd.cap[2u * cc + 1u].xyz).z); } if (d < r + mg) { let rel = capRel(fromCap(xp, cc), cc); let nv = faceOut(rel, mv); g = d - r; pl = vec4<f32>(nv, dot(nv, rel) - r); kk = Wd.g.y; } }
+    else { let cc = c - 1u; if (cc >= Wd.n.x) { let w = cc - Wd.n.x; if ((w & 15u) == 0u && wodFar(w >> 4u, xa, rw + mg + hop)) { c += 15u; continue; } if (lineFar(cc, xa, rw + mg + hop)) { continue; } }
+      let A = capA(cc); let B = capB(cc); let r = A.w + rw; var d = segSeg(xa, ya, A.xyz, B).z; if (re) { d = min(d, segSeg(xa, xs, A.xyz, B).z); } if (d < r + mg) { let rel = capRel(fromCap(xp, cc), cc); let nv = faceOut(rel, mv); g = d - r; pl = vec4<f32>(nv, dot(nv, rel) - r); kk = Wd.g.y; } }
     if (!(g < mg)) { continue; }
     if (g < g0) { g2 = g1; p2 = p1; k2 = k1; q2 = q1; g1 = g0; p1 = p0; k1 = k0; q1 = q0; g0 = g; p0 = pl; k0 = kk; q0 = qq; }
     else if (g < g1) { g2 = g1; p2 = p1; k2 = k1; q2 = q1; g1 = g; p1 = pl; k1 = kk; q1 = qq; }
@@ -577,15 +585,17 @@ fn rollWay(q: vec4<f32>, n: vec3<f32>) -> vec2<f32> { // build 176 (test/cpu_ste
   if (Wd.n.y == 0u || (mrk[k] & (B_SNAP | B_SEV | B_FREE)) != 0u) { return; } // a snapped or severed stick has no body between its joints (nor one that is free for now, build 239): each half folds away at its glue's break moment over L / 2 (about 0.2 N), against about 7 N for the snap
   let lk = lnk[k]; let xi = ab(xP(lk.x)); let xj = ab(xP(lk.y)); let mi = slotMove(lk.x, dt); let mj = slotMove(lk.y, dt); let mg = Wd.t.x;
   var bg = 1e30; var bc = 0u; var bt = 0.0;
-  for (var c = 0u; c < Wd.n.x; c++) {
-    let A = Wd.cap[2u * c].xyz; let B = Wd.cap[2u * c + 1u].xyz; let r = Wd.cap[2u * c].w; var dm = 1e30; var tm = 0.0;
+  let xm = 0.5 * (xi + xj); let hop = mg + 0.5 * distance(xi, xj) + max(length(mi), length(mj)) + select(0.0, max(distance(ab(xC(lk.x)), xi), distance(ab(xC(lk.y)), xj)), D.a.x == 2u); // the stick's half length, and how far it may go in this slot, for the wood's far lines
+  for (var c = 0u; c < Wd.n.x + Wd.n.z; c++) {
+    if (c >= Wd.n.x) { let w = c - Wd.n.x; if ((w & 15u) == 0u && wodFar(w >> 4u, xm, hop)) { c += 15u; continue; } if (lineFar(c, xm, hop)) { continue; } }
+    let Ar = capA(c); let A = Ar.xyz; let B = capB(c); let r = Ar.w; var dm = 1e30; var tm = 0.0;
     for (var f = 0u; f < 5u; f++) { let fr = 0.25 * f32(f); let w = segSeg(xi + fr * mi, xj + fr * mj, A, B); if (w.z < dm) { dm = w.z; tm = w.x; } }
     if (D.a.x == 2u) { let ci = ab(xC(lk.x)) - xi; let cj = ab(xC(lk.y)) - xj; for (var f = 0u; f < 5u; f++) { let fr = 0.25 * f32(f); let w = segSeg(xi + fr * ci, xj + fr * cj, A, B); if (w.z < dm) { dm = w.z; tm = w.x; } } } // the solve's move's 5 samples
     if (dm < r + mg && tm > 0.02 && tm < 0.98 && dm - r < bg) { bg = dm - r; bc = c; bt = tm; }
   }
   if (bg > 1e29) { return; }
   let rel = capRel((1.0 - bt) * fromCap(xP(lk.x), bc) + bt * fromCap(xP(lk.y), bc), bc); let nv = faceOut(rel, (1.0 - bt) * mi + bt * mj); // build 184: from the joints' high and low parts
-  yb[o] = vec4<f32>(nv, dot(nv, rel) - Wd.cap[2u * bc].w); yb[o + 1u] = vec4<f32>(0.0, 0.0, 0.0, Wd.g.y); yb[o + 2u] = vec4<f32>(bt, 1.0, 0.0, 0.0); // (normal, the point's height over its plane at the slot's start), (0, stiffness), (t, 1)
+  yb[o] = vec4<f32>(nv, dot(nv, rel) - capA(bc).w); yb[o + 1u] = vec4<f32>(0.0, 0.0, 0.0, Wd.g.y); yb[o + 2u] = vec4<f32>(bt, 1.0, 0.0, 0.0); // (normal, the point's height over its plane at the slot's start), (0, stiffness), (t, 1)
 }
 var<workgroup> wu: array<u32, 64>;
 var<workgroup> wflag: u32;
