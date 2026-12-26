@@ -116,6 +116,8 @@ Tony's phone (Galaxy S20 Ultra, 1080 x 2033) on lab 4, 2026-12-26: 28.8 ms a pic
 
 The button samples every part of a frame and lists the parts by cost. First the picture: three scenes as a ladder, from empty pictures to all of it, one part more on each step, at the full size and at a quarter of the pixels (in brackets). Then the live flight: the plane flies on with no hand on it until it hits a tree, on the screen and in real time. It gives the GPU's time a step in free flight (one round of the solve, build 244), near the wood or the ground (all rounds) and in contact, where a step near the wood goes, the CPU's time for each part of a frame, and the late frames.
 
+Lab 21: Measure stopped on Tony's phone ("Enc.copy texture to texture is not a function error"). It counts draws through a stand-in for the GPU's encoder, and the stand-in knew only the calls to open a pass, where the painter had learned to copy a texture. Now a stand-in (`through`) names only what it counts or times, and every other call goes to the real encoder. A part of Measure that fails says so on the sheet, and the numbers of the other parts stay.
+
 ## The lanes
 
 Tony, 2026-12-26, after he flew lab 8: "Forest too thick to fly inside. After the border the trees should get bigger and older and more spread out."
