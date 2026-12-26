@@ -1,16 +1,17 @@
 // The page's buttons, its clock and its camera.
 (function () {
   'use strict';
-  const $ = (id) => document.getElementById(id), cv = $('c'), g = cv.getContext('2d'), VIEWS = [['Behind', -0.55, 0.42], ['Front', Math.PI - 0.0001, 0.2], ['Top', 0, 1.45]];
-  let clips = null, C = null, t = 0, play = false, slow = false, bodies = 1, ends = 'up', view = 0, yaw = VIEWS[0][1], pitch = VIEWS[0][2], ty = yaw, tp = pitch, zoom = 0, mine = 1, last = 0, clock = 0, worst = 0, held = false;
+  const $ = (id) => document.getElementById(id), cv = $('c'), g = cv.getContext('2d'), VIEWS = [['Behind', -0.5, 0.26], ['Front', Math.PI - 0.0001, 0.2], ['Top', 0, 1.45]];
+  let clips = null, C = null, t = 0, play = false, slow = false, bodies = 1, ends = 'up', view = 0, yaw = VIEWS[0][1], pitch = VIEWS[0][2], ty = yaw, tp = pitch, zoom = 0, mine = 1, last = 0, clock = 0, worst = 0, held = false, next = '';
   const name = (what) => (what === 'ends' ? (ends === 'up' ? 'flat' : 'up') + (bodies === 2 ? '2' : '') : (bodies === 1 ? 'split' : 'join') + (ends === 'flat' ? 'F' : ''));
   const text = (el, v) => { if (el.textContent !== v) el.textContent = v; };
   function labels() { text($('ends'), ends === 'up' ? 'Lay the wing ends flat' : 'Raise the wing ends'); text($('body'), bodies === 1 ? 'Split the body in two' : 'Bring the bodies together'); $('ends').disabled = $('body').disabled = play; }
-  function go(what) { if (play || !clips) return; C = clips[name(what)]; t = 0; worst = 0; play = true; if (what === 'ends') ends = ends === 'up' ? 'flat' : 'up'; else bodies = 3 - bodies; labels(); }
+  function go(what) { if (play || !clips) return; C = clips[name(what)]; t = 0; worst = 0; play = true; next = what; labels(); }
+  function done() { if (next === 'ends') ends = ends === 'up' ? 'flat' : 'up'; else if (next) bodies = 3 - bodies; next = ''; play = false; labels(); } // the buttons name the next move once this one is over
   function size() { const r = cv.getBoundingClientRect(), d = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
   function frame(now) { const dt = Math.min(0.1, (now - last) / 1000 || 0), sp = slow ? 0.25 : 1; last = now; clock += dt * sp; requestAnimationFrame(frame); if (!C) return;
-    if (play && !held) { t += dt * sp * MOVES.FPS; if (t >= C.n - 1) { t = C.n - 1; play = false; labels(); } }
-    const p = MOVES.pose(C, t), want = 0.52 / Math.max(0.42, MOVES.reach(p)); zoom = zoom ? zoom + (want - zoom) * Math.min(1, dt * 3) : want; const k = Math.min(1, dt * 7); yaw += (ty - yaw) * k; pitch += (tp - pitch) * k; const d = cv.width / (cv.clientWidth || cv.width); g.setTransform(d, 0, 0, d, 0, 0); MOVES.draw(g, cv.width / d, cv.height / d, p, { yaw: yaw, pitch: pitch, zoom: zoom * mine }, clock);
+    if (play && !held) { t += dt * sp * MOVES.FPS; if (t >= C.n - 1) { t = C.n - 1; done(); } }
+    const p = MOVES.pose(C, t), k = Math.min(1, dt * 7); yaw += (ty - yaw) * k; pitch += (tp - pitch) * k; const d = cv.width / (cv.clientWidth || cv.width), want = MOVES.fit(p, { yaw: yaw, pitch: pitch }, cv.width / d, cv.height / d); zoom = zoom ? zoom + (want - zoom) * Math.min(1, dt * 4) : want; g.setTransform(d, 0, 0, d, 0, 0); MOVES.draw(g, cv.width / d, cv.height / d, p, { yaw: yaw, pitch: pitch, zoom: zoom * mine }, clock);
     let w = 0; for (let i = 0; i <= Math.floor(t); i++) w = Math.max(w, C.f.bend[i]); text($('say'), MOVES.caption(p)); text($('glue'), Math.round(100 * w) + '%'); text($('ends2'), String(p.ends)); text($('v'), p.v.toFixed(1) + ' m/s'); text($('bank'), Math.abs(p.bank).toFixed(0) + '°'); if (!held) $('at').value = String(Math.round(1000 * t / (C.n - 1))); }
   function start(head, body) { clips = MOVES.read(head, body); C = clips.flat; t = 0; labels(); }
   const inflate = async (b) => new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
