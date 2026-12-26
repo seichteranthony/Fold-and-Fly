@@ -136,18 +136,32 @@ Tony, 2026-12-26, on how strong the trees' wood is: the weak wood, so the plane 
 
 Tony, 2026-12-26: "Cover from the birds". The rule is spec 12.3's: a wave comes after a minute above the treetops, and below them the minute starts again. A bird needs line of sight. Under the trees it circles where it last saw the plane, shadows it and waits, lower and closer over time.
 
-- **What the woods say** (`cover` in `woods.js`): nine straight ways go from the plane to the sky, one up and eight at 45 degrees. A crown is an ellipsoid from its first limb to its top. A way through 2.6 m of crown is closed: with the leaves that the painter draws, a line meets one after that far. More than half of the ways closed: the woods hide the plane.
-- **Where that is so,** at 3 m over the ground on 360 m of the valley: 2% of the open ground, 38% of the road, 85% of the woods. At 12 m over the ground: none of the road, and 3% of the woods' border.
+- **What the woods say** (`cover` in `woods.js`): nine straight ways go from the plane to the sky, one up and eight at 45 degrees. A crown is an ellipsoid from its first limb to its top. A way through 3 m of crown is closed: with the leaves that the painter draws, a line meets one after about that far. More than half of the ways closed: the woods hide the plane.
+- **Where that is so,** at 3 m over the ground on 360 m of the valley: 2% of the open ground, 35% of the road, 81% of the woods. At 12 m over the ground: none of the road, and 1% of the woods' border.
 - **What a hunter does** (`hide` and `seek` in `proc/birds.js`): after half a second under the trees the plane is out of its sight. The bird breaks off its circle, its approach or its warning. Only a dash with its line locked, a bite and a carry go on. It climbs over the treetops and circles there, at first where it last saw the plane. With the time it comes lower and nearer. Once the plane was a second in the open the bird comes back. After 28 s, as long as a bird waits for a plane that rests, it gives up and leaves. The crow trades, so it needs no line of sight.
 - **The minute:** no bird comes by itself while the trees hide the plane, and then its minute starts again. On the road at 3 m the first bird came after 138 s in the test, where it came after 60 s without the woods. Over the treetops it comes after 60 s.
 - **Where it acts:** in each page that has the woods and the birds. The world's wood (`limbs.js`'s `make`) carries `cover` and `top`, and `proc/main.js` hands it to the birds. The main game has no woods yet, so nothing changes there: six birds flew the same way as before to the last bit. This page has no birds, so the cover shows on `brushgame/` after its next build.
 - Tests: `test/unit_cover.js`. One look at the sky takes 7 us with 1,000 trees on the machine that built this.
 - Not built: a trunk hides nothing, a bare winter crown hides as much as a green one, and a bird that flies low beside the woods can touch a crown's edge. The countdown to the next bird (12.3) waits for the waves.
 
+## The pickups in the trees
+
+Tony, 2026-12-26: "Pickups next". The rule is spec 5.6's: pickups sit around the trees, most of them in the branch holes, and some on open ground.
+
+- **The amounts stay** as Tony set them ("You about nailed pace and band power"): one pickup in each 4.2 m of the way, the same kinds and sizes. Only the places change.
+- **Which ones** (`hang` in `woods.js`): three of four look for a tree within 15 m of the road, in their own piece of the way or in the one before or after it. The fourth hangs over the road, as before, and so does one that finds no tree. In three valleys 56 to 61% hang in a tree.
+- **A trail:** each takes the tree nearest to a line that swings slowly from one side of the road to the other. So neighbors hang near each other, and a plane can follow them into the woods and out again (Claude's design). The middle way to the next one is 7 m.
+- **The hole** (`hole` in `tree.js`) is build 94's: of 28 places in the lower half of the crown the one farthest from all trunks, limbs and branches, the neighbors' too. In the middle old tree the nearest wood is 2.3 m away, in the middle border tree 1.4 m. They hang 3 to 11 m over the ground, 5 m in the middle.
+- **Can a plane get there:** in three stretches of 220 m all 93 pickups in trees lie on a way free of wood from the road, for a flat disc of 2 m (the 5-prop plane spans 1.72 m). For a disc of 4.4 m it was 21 of 35.
+- **Where it acts:** in each page that has the woods. The valley carries the woods' answer (`V.hang`), and `proc/pickups.js`'s `at` asks for it. A valley with no woods keeps its places. A place comes from the seed alone, so it is the same whatever way the woods were planted. A pickup shows once its trees stand.
+- **The cost:** 0.4 ms on the machine that built this, once for each new pickup, about one a second in flight.
+- Tests: `test/unit_cover.js`.
+- Not built: band pickups that move farther from wood as the plane grows, and a pickup that falls when its branch breaks.
+
 ## The live plane
 
 - The 5-prop plane, whole, with the bands of endless flight, in level flight 16 m before the first trees. The controls are the game's: drag the trailing edge of a wing, the tail or a fin. The auto trim, the slow motion in a hit and the following cam are the game's too.
-- The page has none of the game's other parts: no spider, no repairs, no pickups, no birds, no sound.
+- The page has none of the game's other parts: no spider, no repairs, no pickups, no birds, no sound. `brushgame/` has them all.
 - The valley's origin moves to the forest's middle by whole meters. Far from the origin the 5-prop plane comes unglued in still air (found 2026-12-26 on build 240's own step: 0 broken ends near the origin, 30 in 2 s at 857 m). That is a fault of the step and not of the forest.
 
 ## Claude's numbers, not Tony's

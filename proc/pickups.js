@@ -26,7 +26,7 @@ FBF.pickups = (function () {
     let m = MEMO.get(V); if (!m) { m = new Map(); MEMO.set(V, m); } const p = m.get(c); if (p) { out[0] = p[0]; out[1] = p[1]; out[2] = p[2]; return true; } if (m.size >= 4096) m.clear();
     const Vy = FBF.valley, S = V.S, r1 = Vy.hash2(c, 11, V.seed), r2 = Vy.hash2(c, 23, V.seed), r3 = Vy.hash2(c, 37, V.seed);
     const R = Vy.road(V, Vy.SITE.s + PICK.from + (c + r1) * PICK.cell), u = S * PICK.side * (2 * r2 - 1), x = R.x - u * Math.cos(R.th), y = R.y + u * Math.sin(R.th); // across the road, as the road's own u
-    out[0] = x; out[1] = y; out[2] = Vy.height(V, x, y, HZ).z + S * (PICK.lo + (PICK.hi - PICK.lo) * r3); m.set(c, Float64Array.of(out[0], out[1], out[2])); return true;
+    out[0] = x; out[1] = y; out[2] = Vy.height(V, x, y, HZ).z + S * (PICK.lo + (PICK.hi - PICK.lo) * r3); const w = V.hang ? V.hang(c, S * (Vy.SITE.s + PICK.from + c * PICK.cell), S * PICK.cell, out) : 1; if (w === 1) m.set(c, Float64Array.of(out[0], out[1], out[2])); return w > 0; // V.hang: the woods of a valley that has them (forestlab/woods.js) put most of the pickups in their trees (spec 5.6). 0: those trees do not stand yet, so nothing shows. 2: no woods are laid there now, so it hangs over the road until they are
   }
   function kind(V, c) { // build 204: what the pickup in cell c holds: 0 bands, 1 sticks, 2 paper, 3 prop blades (build 216). In each group of six cells (50 m) one holds bands, another paper, another blades, and the other three sticks
     const n = PICK.group, g = Math.floor(c / n), Vy = FBF.valley, draw = (k, m) => Math.min(m - 1, Math.floor(m * Vy.hash2(g, k, V.seed))), i = c - g * n, a = draw(53, n); if (i === a) return 0; let b = draw(59, n - 1); if (b >= a) b++; if (i === b) return 2;
@@ -63,7 +63,7 @@ FBF.pickups = (function () {
   }
   function gain(share, bands, k) { const s = (share * bands + k) / (bands + k); return s < 1 ? Math.min(1, s + PICK.band) : s; } // the pool's charge after a pickup of k bands: they join wound, and 10% of the capacity more, up to full
   function cells(V, x, y, R, out) { // the cells whose pickups may lie within R (m, the world's) of the world's point (x, y): out[0] the first, out[1] the last
-    const s = FBF.valley.station(V, x, y), r = R / V.S; out[0] = Math.max(0, cellOf(s - r) - 1); out[1] = cellOf(s + r) + 1; return out;
+    const s = FBF.valley.station(V, x, y), r = R / V.S, e = V.hang ? 3 : 1; out[0] = Math.max(0, cellOf(s - r) - e); out[1] = cellOf(s + r) + e; return out; // (a pickup in a tree may hang in the piece of the way before or after its own)
   }
   function chase(o, tx, ty, tz, dt) { // the magnet: a chasing pickup o ({ x, y, z, sp }: its place and speed) in dt s of game time, toward (tx, ty, tz): it speeds up at magAcc, and true when it arrives
     o.sp += PICK.magAcc * dt; const dx = tx - o.x, dy = ty - o.y, dz = tz - o.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), m = o.sp * dt;
