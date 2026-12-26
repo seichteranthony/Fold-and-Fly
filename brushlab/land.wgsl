@@ -199,14 +199,24 @@ fn landPaint(i: VlOut) -> vec3<f32> {
   let floorE = i.e.w; let onFloor = 1.0 - smoothstep(floorE - 1.5, floorE + 1.0, abs(u) + 1.5 * (A.r - 0.5));
   if (onFloor > 0.0) { let bed = abs(u - i.r.x) / max(i.r.y, 0.1); let wet = 1.0 - smoothstep(1.0 - 0.6 * mw, 1.0 + 0.6 * mw, bed); let rd = 1.0 - smoothstep(1.75 - 0.6 * mw, 1.75 + 0.6 * mw, abs(u - i.r.z)); let dry = onFloor * (1.0 - max(wet, rd)); let bank = exp(-max(0.0, bed - 1.0) * i.r.y / 4.5);
     let on = onFloor; grey = mix(grey, 0.0, on); blue = mix(blue, 0.0, on); green = mix(green, 0.0, on); ochre = mix(ochre, 0.0, on); rust = mix(rust, 0.0, on); rose = mix(rose, 0.0, on);
-    green += dry * (0.62 * b1.x + 0.55 * bank * (0.4 + A.b)); ochre += dry * (0.40 * b2.x + 0.25 * b2.y + 0.12); let edge = smoothstep(0.35, 1.0, bed + 0.35 * (A.r - 0.5)); blue += on * wet * (0.20 + 0.60 * edge * (0.5 + A.b)); grey += on * wet * 0.08 * edge; ochre += on * rd * 0.14; }
+    green += dry * (0.62 * b1.x + 0.55 * bank * (0.4 + A.b)); ochre += dry * (0.40 * b2.x + 0.25 * b2.y + 0.12); ochre += on * rd * 0.14; }
   // the valley's shadow: a thin wash of grey ink over all of it, darkest along its line, and a warm light where the sun has just come
   let sh = shadeOf(i.k.w, m, A.b); let keep = mix(1.0, 0.75, sh.on); green *= keep; ochre *= keep; rust *= keep; rose *= keep; let thin = mix(0.60, 1.0, smoothstep(0.0, 0.5, lnd.fl.w)); grey += thin * (sh.on * (0.34 + 0.22 * A.b + 0.20 * A.r) + sh.rim * (0.40 + 0.42 * A.r)); ochre += 0.30 * sh.glow; rose += 0.24 * sh.glow;
   // near the eye the paper stays white, and points and strokes do the work (Tony, 2026-12-25: "Close to the ground, to preserve the white primary, it should be more stipple point with the close geometry on strokes.")
   let up = smoothstep(0.0, 0.5, lnd.fl.w); let far = mix(0.10, 1.0, mix(smoothstep(3.8, 6.6, log(max(d, 1.0))), smoothstep(35.0, 150.0, d), up)); grey = grey * far; blue *= far; green *= far; ochre *= far; rust *= far; rose *= far;
-  let Wn = seasons(); let wd = wooded(i.w.xy); grey += 0.22 * (1.0 - 0.7 * Wn.w) * wd.x * (0.5 + A.r); { let bed = abs(u - i.r.x) / max(i.r.y, 0.1); let wet = onFloor * (1.0 - smoothstep(1.0 - 2.0 * m, 1.0 + 2.0 * m, bed)) * smoothstep(70.0, 25.0, d); grey = max(grey, wet * (0.05 + 0.10 * smoothstep(0.4, 1.0, bed))); blue = max(blue, 0.06 * wet); } // the stream near the eye: a thin wash
+  let Wn = seasons(); let wd = wooded(i.w.xy); grey += 0.22 * (1.0 - 0.7 * Wn.w) * wd.x * (0.5 + A.r);
   let gran = grainOn(hq, m, face); var c = mixPaint(grey * gran, blue * gran, green * gran, ochre * gran, rust * gran, rose) * exp(-(0.42 * Wn.x * wd.y * P_ROSE + 0.55 * Wn.z * smoothstep(0.35, 0.65, 0.5 * A.g + 0.5 * big.r) * max(wd.x, wd.y) * (0.6 * P_OCHRE + 0.5 * P_RUST)) * (0.3 + A.b)); // the paint settles in the paper's hollows. What lies under the trees: blossom, then the leaves of autumn
+  if (onFloor > 0.0) { c = waterOn(c, onFloor, s, u - i.r.x, max(i.r.y, 0.1), m, mw, face, thin * (0.30 * sh.on + 0.30 * sh.rim), wd.x * (1.0 - 0.7 * Wn.w)); }
   let hz = textureSampleLevel(ltex, lsam, vec2<f32>(s, u) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r; return veil(c, mistAt(i.w, zf, hz, 1.0), i.k.rgb);
+}
+// ---- The river's own water. Tony, 2026-12-26: "The river needs some love." Up to brush game 7 it was a thin grey wash near the ground, so it read as a second road. Now it is water at every height: one wet wash of blue, dark where it pooled along the banks, with long soft streaks down the stream, and bare paper where the light lies on it.
+// Blue stays the river's alone (Tony, 2026-12-25: "Too much blue off the river."). It gets deeper as the eye climbs, as every color does. How much of it is there near the ground is Claude's pick
+const P_DEEP = vec3<f32>(1.32, 0.98, 0.62);
+fn waterOn(c: vec3<f32>, on: f32, s: f32, x: f32, hw: f32, m: f32, mw: f32, face: f32, dark: f32, wood: f32) -> vec3<f32> { // over the land's paint c. x: m from the stream's middle, hw: half its width, dark: the grey of a shadow on it, wood: how much of a crown hangs over it
+  let e0 = hw - abs(x); if (e0 < -0.6 - 2.0 * mw) { return c; } let W = paint2(vec2<f32>(s, x), vec2<f32>(64.0, 7.0), max(m, 0.026), face); let e = e0 + 0.30 * (W.g - 0.5); let wet = on * smoothstep(-0.6 * mw - 0.01, 0.6 * mw + 0.01, e); if (wet <= 0.0) { return c; } // its edge wanders by a hand
+  let in0 = clamp(e / hw, 0.0, 1.0); let up = smoothstep(0.0, 0.55, lnd.fl.w); let pool = exp(-max(e, 0.0) / (0.16 * hw + 0.6 * mw)) * (0.45 + 1.1 * W.b); let rim = exp(-max(e, 0.0) / max(0.10, 1.6 * mw)) * (0.35 + 0.9 * W.r); // the dark where the wash pooled, and the thin line where it dried
+  let streak = smoothstep(0.52, 0.72, W.r) * smoothstep(0.0, 0.25, in0); let light = smoothstep(0.50, 0.66, W.b + 0.10 * in0) * smoothstep(0.10, 0.45, in0); // a second pull of the same blue down the stream, and the paper that stays bare
+  let blue = mix(0.26, 0.50, up) * (0.50 + 0.60 * pool + 0.70 * streak) * (1.0 - 0.85 * light); let deep = mix(0.20, 0.38, up) * (pool * 0.8 + rim); return mix(c, WHITE * exp(-(blue * P_BLUE + deep * P_DEEP + dark * P_GREY + 0.30 * wood * (0.4 + W.b) * P_GREEN)), wet);
 }
 
 // ---- The outlines: where the land turns away from the eye, its far side stands out past its edge by a stroke's width, in ink
@@ -232,7 +242,7 @@ struct LnOut {
   @location(3) k: f32,                             // how strong its edge is
   @location(4) @interpolate(flat) e: f32,          // the line's number
 }
-fn lineW(e: u32) -> f32 { if (e < 2u) { return 0.9; } if (e < 6u) { return 0.75; } if (e < 8u) { return 1.0; } if (e < 10u) { return 0.36; } if (e < 12u) { return 0.27; } return 0.17; } // the last two: the road's wheel tracks
+fn lineW(e: u32) -> f32 { if (e < 2u) { return 0.9; } if (e < 6u) { return 0.75; } if (e < 8u) { return 1.0; } if (e < 10u) { return 0.30; } if (e < 12u) { return 0.27; } return 0.17; } // the last two: the road's wheel tracks
 fn lnPt(q: vec3<f32>, e: u32) -> vec4<f32> { let v = cam.eye.xyz - q; let d = length(v); let bank = e >= 8u; let near = min(1.0, d / 40.0); return cam.vp * vec4<f32>(q + vec3<f32>(0.0, 0.0, select(0.25, 0.05, bank)) * near + v / d * min(near * (1.0 + 3.0 * max(0.9 * lineW(e), 2.4 * bru.s.x * d / cam.eye.w)), 0.3 * d), 1.0); } // a line's point, a little nearer to the eye than its edge
 const LNS = 4u; // the parts of a curve from one drawn row to the next
 @vertex fn vsLn(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> LnOut { // an instance a piece of a line, from one drawn row to the next, as a strip. The far ones draw first
@@ -245,11 +255,12 @@ const LNS = 4u; // the parts of a curve from one drawn row to the next
   let hz = textureSampleLevel(ltex, lsam, vec2<f32>(mix(sa, sb, t), mix(lra[7u * ka].y, lra[7u * kb].y, t)) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r; let mm = mistAt(q, mix(lra[7u * ka + 1u].x, lra[7u * kb + 1u].x, t), hz, 1.0); o.h = vec4<f32>(h, ppm, mm); return o;
 }
 @fragment fn fsLn(i: LnOut) -> @location(0) vec4<f32> {
-  let S = bru.s.x; let e = i.e; let bank = e > 7.5; let h0 = i.h.x; let ppm = max(i.h.y, 1e-3); let rut = e > 11.5; let len = select(select(170.0, 58.0, bank), 13.0, rut) * (0.85 + 0.3 * hash1(e + 3.0)); let c = i.s / len + 0.61 * e; let id = floor(c); let t = c - id; let sd = hash1(id * 7.1 + e * 3.7); let sq = hash1((id - 1.0) * 7.1 + e * 3.7);
+  let S = bru.s.x; let e = i.e; let bank = e > 7.5; let h0 = i.h.x; let ppm = max(i.h.y, 1e-3); let rut = e > 11.5; let shore = bank && e < 9.5; let len = select(select(select(170.0, 58.0, bank), 21.0, shore), 13.0, rut) * (0.85 + 0.3 * hash1(e + 3.0)); let c = i.s / len + 0.61 * e; let id = floor(c); let t = c - id; let sd = hash1(id * 7.1 + e * 3.7); let sq = hash1((id - 1.0) * 7.1 + e * 3.7);
   let lg = log2(clamp(0.020 * ppm / S, 1e-4, 64.0)); let oc = floor(lg); let f = smoothstep(0.0, 1.0, lg - oc); let u0 = i.s * exp2(oc); // the bristles keep about one size on the screen: two sizes blend
   let y = i.y + (textureSampleLevel(ltex, lsam, vec2<f32>(i.s / 260.0, 0.11 * e + 0.07), 0.0).r - 0.5) * 1.1 * h0; let swell = 0.50 + 0.80 * smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.20, 1.0, t)) + 0.25 * (textureSampleLevel(ltex, lsam, vec2<f32>(i.s / 190.0, 0.13 * e + 0.31), 0.0).b - 0.5); let h = max(h0 * swell, 0.4 * S);
   let br = mix(hairs(u0, y, h, sd * 40.0), hairs(2.0 * u0, y, h, sd * 40.0), f); let px = len * ppm; let tail = clamp(0.45 * px, 4.0 * h, 60.0 * h); let ov = 0.02 + 0.14 * sd; let op = 0.02 + 0.14 * sq; let off = 0.9 * h * (sq - 0.5);
   let end = select(1.0 + ov, 0.38 + 0.55 * sd, rut); var a = brush(t * px - 1.05 * h, (end - t) * px, y - 0.6 * h * (sd - 0.5), h, tail, br, sd * 9.0, 0.02 + 0.10 * t); if (t < op && !rut) { a = max(a, brush(1e5, (op - t) * px, y - off, 0.62 * h0, min(tail, 0.45 * px), br, sq * 9.0, 0.12)); }
+  if (shore) { a *= mix(0.10, 1.0, smoothstep(0.36, 0.50, textureSampleLevel(ltex, lsam, vec2<f32>(i.s / 47.0, 0.11 * e + 0.53), 0.0).b)); } // the stream's banks leave off in places: there the wash's own edge is the bank
   let lift = (1.0 - i.h.z * 0.95) * (1.0 - i.h.w * 0.80); a *= smoothstep(0.08, 0.45, i.k) * lift * 0.92; if (a < 0.004) { discard; } return vec4<f32>(tone(mix(vec3<f32>(0.075, 0.075, 0.085), vec3<f32>(0.24, 0.28, 0.33), 1.0 - lift)), min(0.96 * a, 1.0) * laidAt(i.p).a);
 }
 
@@ -272,13 +283,13 @@ fn wvRow(k: f32, g: f32) -> Wv { let i = ring(u32(max(k, 0.0))); let nl = u32(ln
   let w0 = 6.2831853 * (1.2 + 1.1 * h1); let e = 0.012; var q: array<vec3<f32>, 2>; let go = lnd.fw.w * (3.4 + 1.6 * h2); let sway = 0.85 + 0.30 * sin(0.45 * go + 7.0 * h1); // its waves run down the stream and change their shape on the way
   for (var n = 0; n < 2; n++) { let x = f + f32(n) * e * L / 4.0; let tt = t + f32(n) * e; let x2 = x * x; let x3 = x2 * x; let ta = 0.5 * (R2.m - R0.m); let tb = 0.5 * (R3.m - R1.m); let ph = w0 * tt + 6.2831853 * h2 - go; q[n] = (2.0 * x3 - 3.0 * x2 + 1.0) * R1.m + (x3 - 2.0 * x2 + x) * ta + (3.0 * x2 - 2.0 * x3) * R2.m + (x3 - x2) * tb + mix(R1.d, R2.d, x) * amp * (sway * sin(ph) + 0.34 * sin(1.7 * (ph + 1.7 * go) + 9.0 * h1)); }
   let c = lnPt(q[0], 10u); let c1 = lnPt(q[1], 10u); if (min(c.w, c1.w) < 0.3) { return o; } let gx = toPx(c1) - toPx(c); let x = gx / max(length(gx), 1e-3); let y = vec2<f32>(-x.y, x.x); let d = length(cam.eye.xyz - q[0]);
-  let h = clamp(0.19 * cam.eye.w * lnd.av.z / d, 0.80 * S, 2.6 * S) * mix(0.75, 1.0, 1.0 - x.x * x.x); let room = 1.9 * h + 2.0 * S; o.p = c + vec4<f32>(y * side * room * vec2<f32>(2.0, -2.0) / bru.v.xy * c.w, 0.0, 0.0); o.y = side * room; o.t = vec2<f32>(t, h); o.h = vec3<f32>(px, 40.0 * fract(h1 + 3.0 * h2) + 7.0 * h1, N.w);
+  let h = clamp(0.19 * cam.eye.w * lnd.av.z / d, 0.80 * S, 2.6 * S) * mix(0.75, 1.0, 1.0 - x.x * x.x); let room = 1.9 * h + 2.0 * S; o.p = c + vec4<f32>(y * side * room * vec2<f32>(2.0, -2.0) / bru.v.xy * c.w, 0.0, 0.0); o.y = side * room; o.t = vec2<f32>(t, h); o.h = vec3<f32>(px, (40.0 * fract(h1 + 3.0 * h2) + 7.0 * h1 + 0.1) * select(1.0, -1.0, fract(h1 * 7.3 + 0.2) > 0.62), N.w); // under 0: a stroke of light
   let r = mix(R1.r, R2.r, f); let zf = mix(lra[7u * ring(u32(max(floor(k), 0.0))) + 1u].x, lra[7u * ring(u32(max(floor(k), 0.0) + 1.0)) + 1u].x, f); let hz = textureSampleLevel(ltex, lsam, vec2<f32>(s, r.y) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r; let mm = mistAt(q[0], zf, hz, 1.0);
   o.c = (1.0 - 0.95 * mm.x) * (1.0 - 0.80 * mm.y) * smoothstep(1.9, 3.0, abs(r.y + r.z * (1.0 - 2.0 * g) - r.w)); return o; // under a bridge it ends
 }
 @fragment fn fsWv(i: WvOut) -> @location(0) vec4<f32> {
-  let px = i.h.x; let t = i.t.x; let h = i.t.y * (0.62 + 0.55 * smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.35, 1.0, t))); let a = i.h.z * i.c * 0.80 * brush(t * px - h, (1.0 - t) * px, i.y, h, 0.42 * px, hairs(t * 3.0, i.y, h, i.h.y), i.h.y, 0.03 + 0.10 * t); if (a < 0.004) { discard; }
-  return vec4<f32>(tone(mix(vec3<f32>(0.13, 0.15, 0.18), vec3<f32>(0.05, 0.09, 0.15), lnd.fl.w)), a * laidAt(i.p).a); // thin ink, darker and a little blue where the color comes with the height, so it shows on the washes
+  let px = i.h.x; let t = i.t.x; let h = i.t.y * (0.62 + 0.55 * smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.35, 1.0, t))); let a = i.h.z * i.c * 0.80 * brush(t * px - h, (1.0 - t) * px, i.y, h, 0.42 * px, hairs(t * 3.0, i.y, h, abs(i.h.y)), abs(i.h.y), 0.03 + 0.10 * t); if (a < 0.004) { discard; }
+  return vec4<f32>(tone(select(vec3<f32>(0.10, 0.20, 0.34), vec3<f32>(1.0, 0.995, 0.98), i.h.y < 0.0)), a * laidAt(i.p).a); // a deeper pull of the river's blue, or a pull of white where the light lies on a wave
 }
 
 // ---- The ground near the eye. The place's station and its way across come from the rows round it

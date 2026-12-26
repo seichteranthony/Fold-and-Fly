@@ -59,9 +59,19 @@ Tony, 2026-12-26, 00:51: "The second viewport is on the old style. Bring it up t
 - A tree is a trunk in one pull and a crown in one wash, for the nearest 96 within 130 m. The colors go with the season.
 - The land gets coarser with the height: each row up to 8 m over the ground, each second one up to 40 m, each fourth one from there. It ends in haze after 130 to 260 m, or five times the height.
 - The big picture paints nothing where the viewport lies on it.
-- All plain draws of a picture: 24, from 102. No phone has timed it.
+- All plain draws of a picture: 24, from 102.
+- On his phone it took 1.05 and 0.85 ms in test 7, so more than the old one: so small, its three passes and its kernels cost more than their paint. From test 8 on it is drawn anew in every second picture, and the one between shows it once more.
+
+## What a millisecond means
+
+The phone lowers its GPU's clock until the work fills most of the time (the build chat's scan of the main game says so: 13.9 ms a frame, whatever a step cost, `docs/FBF_handoff_b251.md`, "The pace"). So less work does not show as fewer ms, and the ms of two flights do not compare. Tony's numbers show it: from test 4 to test 7 the physics' step in the open went from 5.5 to 7.3 ms, and nobody had changed it.
+
+- **The phone's pace** is a row of Copy numbers from test 8 on: a fixed job for the GPU and one for the CPU, once in 60 pictures (`pace` in `hook.js`). The ms of a flight, divided by the GPU's number, compare with those of another flight from test 8 on.
+- **The steps a second** and what got painted are the other honest numbers.
 
 ## What was checked
+
+Test 8, on build 251 with the golden eagle and the waves of birds. Tony, 2026-12-26, on test 7: "The tree bark detail has a lot more lines than really needed." and "The river needs some love." (`forestlab/README.md`, "The bark", and `brushlab/README.md`, "The river's water"). All 353 unit tests pass. 144 steps with a cut and a crash end in the same state as on the main page. The way home and a lost GPU give no errors. The river was looked at from 1 to 28 m, by day and by night, in blossom time, autumn and winter, and in the small viewport. A wave with the eagle flies in both pictures. A picture near trees makes 288 calls to the GPU, from 326 in test 4, and on a desktop CPU the drawing takes no more of the page's thread than test 4's. No phone has timed it.
 
 Test 7, on build 250, keeps the plane's lines whole in a hit (`brushlab/README.md`, "What counts as shake"). Tony, 2026-12-26: "Our lines are dropping to wierd particle stuff on impact." Test 6 did that at his phone's rate of steps alone: with a step in every fourth picture, 283 of 403 sticks came close to the full shake as the plane flew into a tree, and all 397 as it slid on the ground. Now it is 11 and none. 144 steps with a cut and a crash end in the same state as on the main page.
 

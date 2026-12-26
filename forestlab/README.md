@@ -46,6 +46,8 @@ The brush, the land, the sky, the camera and the tape are the brush lab's (`brus
 - One job is one pass of one tree. A frame does jobs for up to 0.5 ms. The store has a fixed number of blocks, and nothing is allocated in a frame.
 - A limb is one stroke through all its lines, a smooth curve (`vsLm`). The step takes the same points as capsules: each holds its place and its radius.
 
+**The bark.** Tony, 2026-12-26: "The tree bark detail has a lot more lines than really needed." Up to then each kind had two or three layers of marks, some 60 on a meter of trunk (Claude's count), and far trunks had a cross hatching. Now a trunk has 2 to 8 pulls of the brush on a meter: short level cuts on a cherry, long cracks on an elm, dark patches and thin cuts on a birch, broad cracks on an oak, and long thin ones on dead wood. Only trunks have them, never limbs, and the bristles of a far trunk run along it.
+
 ## The hand-over from the growth to the painter
 
 `FBF.store.create` gives back one object, and nothing else goes across.

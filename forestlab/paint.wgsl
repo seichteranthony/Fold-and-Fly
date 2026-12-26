@@ -82,7 +82,7 @@ struct StOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear
   return vec4<f32>(tone(K.rgb), st);
 }
 fn strikeOf(i: StOut) -> vec4<f32> { // the pull of the brush: its ink and how much of it lies there
-  let S = bru.s.x; let kind = i32(i.k.x); let sd = i.k.y; let u = i.q.x; let y = i.q.y + 1.2 * S * (tex(u * 0.35 / S, sd) - 0.5); let un = u / i.c.x; let h = max(i.c.y * (1.0 - 0.7 * un), 0.55 * S); let br = tex(u * 0.5 / S + sd, y / h * 3.0);
+  let S = bru.s.x; let kind = i32(i.k.x); let sd = i.k.y; let u = i.q.x; let y = i.q.y + 1.2 * S * (tex(u * 0.35 / S, sd) - 0.5); let un = u / i.c.x; let h = max(i.c.y * (1.0 - 0.7 * un), 0.55 * S); let br = tex(u * 0.035 / S + sd, y / h * 4.0);
   let st = smoothstep(h + 0.6, h - 0.6, abs(y)) * smoothstep(0.95 * un * un - 0.25, 0.95 * un * un + 0.15, br) * min(1.0, i.c.y / (0.30 * S)) * mix(1.0, 0.45, smoothstep(0.1, 0.5, 0.98 - length(i.q.zw))) * i.c.z; if (st < 0.006) { discard; }
   let opened = smoothstep(select(2.6, 1.4, kind == 2) * S, select(6.0, 3.6, kind == 2) * S, h); let skin = smoothstep(0.9 * S + 0.7, 0.9 * S - 0.7, h - abs(y)); return vec4<f32>(mix(i.i, veil(WHITE * exp(-select(0.34, 0.06, kind == 2) * (0.4 + 1.2 * br * step(y, 0.0)) * P_GREY), i.k.zw, i.l), opened * (1.0 - skin)), st);
 }
@@ -111,7 +111,7 @@ fn cut(a: f32, u: f32, r: f32, n: f32, c: f32, sd: f32, half: f32, px: f32, fill
   let M = cellOf(a, u + min(0.4 * c, 0.02) * sin(6.2831853 * a * 3.0), n, c, sd); if (M.h.w > fill) { return 0.0; } let w = 6.2831853 * r / n; let L = w * (0.18 + 0.30 * M.h.x); let x = (M.f.x + 0.3 * (M.h.y - 0.5)) * w / L; let y = (M.f.y + 0.6 * (M.h.z - 0.5)) * c + 0.25 * half * sin(9.0 * x); let t = half * (0.5 + M.h.y) * sqrt(max(0.0, 1.0 - x * x)); return smoothstep(t + 0.6 * px, t - 0.6 * px, abs(y)) * min(1.0, 1.6 * t / px);
 }
 fn crack(a: f32, u: f32, r: f32, n: f32, c: f32, sd: f32, half: f32, px: f32, fill: f32, turn: f32) -> f32 { // a pull along it
-  let b = a + turn * u + 0.010 * sin(u * 17.0 + 40.0 * a) + 0.006 * sin(u * 41.0); let M = cellOf(b, u + c * hash1(floor((b - floor(b)) * n) * 3.7 + sd), n, c, sd); if (M.h.w > fill) { return 0.0; } let w = 6.2831853 * r / n; let y = M.f.y / (0.26 + 0.22 * M.h.x); let x = (M.f.x + 0.35 * (M.h.y - 0.5)) * w; let t = half * (0.5 + M.h.z) * sqrt(max(0.0, 1.0 - y * y)); return smoothstep(t + 0.6 * px, t - 0.6 * px, abs(x)) * min(1.0, 1.6 * t / px);
+  let b = a + turn * u + 0.013 * sin(u * 6.0 + 9.0 * a) + 0.004 * sin(u * 15.0); let M = cellOf(b, u + c * hash1(floor((b - floor(b)) * n) * 3.7 + sd), n, c, sd); if (M.h.w > fill) { return 0.0; } let w = 6.2831853 * r / n; let y = M.f.y / (0.26 + 0.22 * M.h.x); let x = (M.f.x + 0.35 * (M.h.y - 0.5)) * w; let t = half * (0.5 + M.h.z) * sqrt(max(0.0, 1.0 - y * y)); return smoothstep(t + 0.6 * px, t - 0.6 * px, abs(x)) * min(1.0, 1.6 * t / px);
 }
 @fragment fn fsLm(i: LmOut) -> @location(0) vec4<f32> {
   let S = bru.s.x; let what = i32(i.k.x); let kind = i32(i.k.y); let sd = i.k.z; let len = i.k.w; let u = i.u.x; let r = i.u.y; let h = i.y.y; if (h < 0.05) { discard; } let ppm = h / max(r, 1e-4); let un = clamp(u / len, 0.0, 1.0); let y = i.y.x + (tex(u * 21.0 + sd, sd * 1.7) - 0.5) * min(0.35 * h, 2.4 * S); // the hand's slow drift
@@ -122,13 +122,15 @@ fn crack(a: f32, u: f32, r: f32, n: f32, c: f32, sd: f32, half: f32, px: f32, fi
   let dark = lit < 0.0; let wl = select(1.25, 2.5, dark) * S * (0.55 + 0.9 * tex(u * 13.0 + 7.0 * sd, select(3.0, 9.0, dark))) * mix(1.0, 1.35, smoothstep(10.0 * S, 60.0 * S, h)); let gap = select(smoothstep(0.30, 0.42, tex(u * 9.0 + sd * 3.0, 51.0)), 1.0, dark); var line = smoothstep(wl + 0.7, wl - 0.7, e) * gap; // its two lines. The one toward the light leaves off in places
   // the shade: one dry pull of thin ink down the side away from the light, and the ring of dark at the foot
   let sw = smoothstep(-0.05, -0.62, lit + 0.55 * (br - 0.5)) * (1.0 - 0.65 * smoothstep(0.30, 0.62, tex(u * 5.0 + sd, v * 9.0 + 77.0))); var grey = 0.0; var bark = 0.0; let det = smoothstep(9.0 * S, 26.0 * S, h) * i.g.y;
-  if (kind == 0) { grey = 0.11 + 0.50 * sw; bark = max(cut(at, u, r, 9.0, 0.050, sd, 0.0050, px, 0.75), 0.8 * cut(at, u, r, 5.0, 0.115, sd + 5.0, 0.0085, px, 0.7)); } // cherry: a smooth dark skin with lines across
-  else if (kind == 1) { grey = 0.05 + 0.44 * sw; bark = max(crack(at, u, r, 17.0, 0.24, sd, 0.0065, px, 0.8, 0.32), crack(at, u, r, 17.0, 0.24, sd + 3.0, 0.0060, px, 0.55, -0.32)); } // elm: ridges that cross
-  else if (kind == 2) { grey = 0.26 * sw + 0.30 * smoothstep(0.7, 0.0, u) * step(f32(what), 0.5); bark = max(cut(at, u, r, 6.0, 0.085, sd, 0.0060, px, 0.62), cut(at, u, r, 2.0, 0.62, sd + 9.0, 0.032, px, 0.75)); bark = max(bark, smoothstep(0.55, 0.0, u) * step(f32(what), 0.5) * crack(at, u, r, 11.0, 0.16, sd, 0.008, px, 0.8, 0.0)); } // birch: white, with short black lines and the scars of old limbs
-  else if (kind == 3) { grey = 0.07 + 0.50 * sw; bark = max(crack(at, u, r, 19.0, 0.30, sd, 0.0085, px, 0.86, 0.0), 0.7 * cut(at, u, r, 15.0, 0.13, sd + 2.0, 0.0035, px, 0.4)); } // oak: deep furrows
-  else { grey = 0.03 + 0.40 * sw; bark = crack(at, u, r, 11.0, 0.55, sd, 0.0055, px, 0.6, 0.02); } // dead wood: bare and pale, with long cracks
+  // the bark: a few pulls of the brush on the trunk alone. Tony, 2026-12-26: "The tree bark detail has a lot more lines than really needed." Up to brush game 7 each kind had two nets of fine marks, on its limbs too: some 60 on a meter of trunk. Now it is 2 to 8
+  let on = det > 0.01 && what == 0 && foreshort > 0.10; let foot = f32(what == 0) * smoothstep(0.7, 0.0, u);
+  if (kind == 0) { grey = 0.11 + 0.50 * sw; if (on) { bark = cut(at, u, r, 3.0, 0.36, sd, 0.0105, px, 0.72); } } // cherry: a smooth dark skin with a line across here and there
+  else if (kind == 1) { grey = 0.05 + 0.44 * sw; if (on) { bark = crack(at, u, r, 3.0, 1.05, sd, 0.0125, px, 0.75, 0.09); } } // elm: long ridges that lean
+  else if (kind == 2) { grey = 0.26 * sw + 0.30 * foot; if (on) { bark = max(cut(at, u, r, 2.0, 0.62, sd + 9.0, 0.030, px, 0.70), cut(at, u, r, 3.0, 0.40, sd, 0.0080, px, 0.55)); } } // birch: white, with the scars of old limbs and a few short black lines
+  else if (kind == 3) { grey = 0.07 + 0.50 * sw; if (on) { bark = crack(at, u, r, 4.0, 0.95, sd, 0.0155, px, 0.72, 0.0); } } // oak: deep furrows
+  else { grey = 0.03 + 0.40 * sw; if (on) { bark = crack(at, u, r, 3.0, 1.60, sd, 0.0085, px, 0.70, 0.02); } } // dead wood: bare and pale, with long cracks
   bark *= det * mix(0.35, 1.0, max(sw, smoothstep(0.35, -0.5, lit))) * smoothstep(0.10, 0.45, foreshort); let moss = det * select(0.0, 1.0, what == 0 || what == 3) * smoothstep(1.1, 0.0, u) * smoothstep(0.52, 0.70, tex(u * 60.0 + sd, at * 160.0)) * smoothstep(0.1, -0.5, lit);
-  var body = WHITE * exp(-(grey * (0.72 + 0.6 * br) * P_GREY + 0.10 * P_OCHRE * f32(kind != 2) + 0.45 * moss * P_GREEN + 0.25 * lnd.fl.w * (0.4 + grey) * P_RUST)); body = veil(body, i.m, low2); let k = clamp(max(line, 0.92 * bark), 0.0, 1.0);
+  var body = WHITE * exp(-(grey * (0.86 + 0.28 * br) * P_GREY + 0.10 * P_OCHRE * f32(kind != 2) + 0.45 * moss * P_GREEN + 0.25 * lnd.fl.w * (0.4 + grey) * P_RUST)); body = veil(body, i.m, low2); let k = clamp(max(line, 0.92 * bark), 0.0, 1.0);
   let c = mix(mix(ink, body, wide), ink, k); a *= mix(max(pull, 0.0), 1.0, wide) * i.g.x; if (a < 0.02) { discard; } return vec4<f32>(tone(c), a);
 }
 
