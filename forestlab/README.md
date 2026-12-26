@@ -29,7 +29,7 @@ Live: `forestlab/` on the game's site. It replaces the first forest page, a copy
 | `lab.js`, `page.js`, `shell.html` | The scenes, the GPU timing, the page |
 | `build.py` | Writes `index.html` |
 
-The brush, the land, the sky, the camera and the tape are the brush lab's (`brushlab/`, lab 8, commit 6fb3f30). The step, the controls and the sign of a finger on the plane are build 245's.
+The brush, the land, the sky, the camera and the tape are the brush lab's (`brushlab/`, lab 8, commit 6fb3f30). The step, the controls and the sign of a finger on the plane are build 246's.
 
 ## How a tree builds up
 
@@ -84,9 +84,14 @@ The button samples every part of a frame and lists the parts by cost. First the 
 
 ## The lanes
 
-- The plane is 1.72 m wide (measured from its last form). The planting keeps the span and 0.9 m between the bark of any two trunks. Trunks lean, so at the plane's height the gaps are 2.3 m or more, and the middle one is 3.1 m (7,800 trees measured).
-- The outer covering is not a special tree. A limb lives where it sees the sky, so a tree at the edge keeps low limbs on its open side, and one inside has a clear trunk of about 4.7 m under its crown.
-- By chance: a deadfall beside 5% of the trees inside, and a bare limb across the lane on 7%.
+Tony, 2026-12-26, after he flew lab 8: "Forest too thick to fly inside. After the border the trees should get bigger and older and more spread out."
+
+- **The border** is 4.5 m deep, from the open ground inward. The plane is 1.72 m wide (measured from its last form), and here the planting keeps the span and 0.9 m between the bark of any two trunks.
+- **The age** grows from the border to 10 m in (`deep` in `woods.js`), and all the rest follows from it. An old tree is 1.35 (birch) to 1.6 times (elm, oak) as tall. Its trunk is thicker by the 3/2 power of that, as stiff against its own weight, and its crown is wider by as much as its trunk is thicker. No low limbs: they died in the shade long ago.
+- **The room** follows from the crown: an old tree keeps the ground under its own crown, so two old crowns meet and do not cross. Inside, one tree stands on 55 m2, where one stood on 14. The middle gap between a trunk and its nearest one is 5.8 m, where it was 3.0. A straight flight inside goes 17 m to a trunk in the middle, where it went 5 (4,000 random starts).
+- The trees inside are 10 to 18 m tall with trunks 30 to 86 cm across. In the border they are 7 to 11 m tall.
+- The outer covering is not a special tree. A limb lives where it sees the sky, so a tree at the edge keeps low limbs on its open side, and one inside has a clear trunk of about 6.4 m under its crown.
+- By chance: a deadfall beside 5% of the trees, and a bare limb across the lane on 7%. An old tree has twice that chance.
 - The flight through the forest is planned so that the wing's tips stay clear of each trunk, deadfall and bare limb. It passes through leafy limbs at the edge where it must.
 
 ## The hits
@@ -123,7 +128,7 @@ Tony, 2026-12-26, on how strong the trees' wood is: the weak wood, so the plane 
 
 The 1.5 s, where the live plane starts, and the weak wood's 1/30.
 
-The 0.9 m, the distances of the passes, 5% and 7%, how much color a crown keeps near the ground (20%, blossom 34%), each kind's habit in `tree.js`, and the heights where the color comes in. Those are the brush lab's 22 m and 92 m times the world's scale, so 11 m and 46 m here.
+The 0.9 m, the border's 4.5 m, the 10 m to the old trees, how much taller an old tree is, the distances of the passes, 5% and 7%, how much color a crown keeps near the ground (20%, blossom 34%), each kind's habit in `tree.js`, and the heights where the color comes in. Those are the brush lab's 22 m and 92 m times the world's scale, so 11 m and 46 m here.
 
 ## Not in it yet
 
