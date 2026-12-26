@@ -3,8 +3,9 @@
 The place for the plane builder, where the player sets the layout of the plane and the spider builds it. Tony, 2026-12-26: "Create a subfolder and a plan for the builder."
 
 - The page: `builderlab/index.html`, live at https://seichteranthony.github.io/Fold-and-Fly/builderlab/. For now it shows the plan. The builder's test page takes its place in step 3 of the plan.
+- Shape A to fly: `builderlab/fly/index.html`, live at https://seichteranthony.github.io/Fold-and-Fly/builderlab/fly/. It is the whole game with the plane's new shape (step 1 of the plan), and it keeps its saved flights apart from the game's.
 - The plan: `PLAN.md`. Change the plan there, and nowhere else.
-- Nothing here is part of the game yet, and nothing here changes the game's files.
+- Nothing here is part of the game yet, and nothing here changes the game's files. `fly/patch.py` holds shape A as changes to them, ready for the build that takes it.
 
 ## Files
 
@@ -13,18 +14,23 @@ The place for the plane builder, where the player sets the layout of the plane a
 | `PLAN.md` | The plan: the calls for Tony, the shape, the handles, the steps, and what must survive |
 | `build.py` | `python3 -I builderlab/build.py` writes `index.html` from `PLAN.md` and `pictures/` |
 | `index.html` | The plan as one page for a phone |
+| `fly/patch.py` | Shape A: each change to the game's files, as the old text and the new text, with its reason |
+| `fly/build.py` | `python3 -I builderlab/fly/build.py` writes `fly/index.html` from the game's own files and `patch.py`. With `--tree DIR` it writes the changed game into a new folder, for the unit tests and the tools |
+| `fly/index.html` | The game with shape A |
 | `pictures/` | The planes from above, drawn from the generator's own joints and sticks |
 
 ## The numbers in the plan
 
-Shape A comes from the game's own generator with new numbers, so these commands give its results again:
+Shape A comes from the game's own generator with the changes of `fly/patch.py`, so these commands give its results again:
 
 ```
-A='{"tips":{"bays":5,"rise":15,"sweep":25},"tailArm":5,"keelAhead":9,"keel":9,"keelMin":9}'
-node tools/forms_study.js 0,1,2,3,4,5,6,7,8 "$A"
-node tools/dive_out.js 1.67 0 0,1,2,3,4,5,6,7,8 12 "$A"
+python3 -I builderlab/fly/build.py --tree /tmp/shapeA
+cd /tmp/shapeA
+node test/unit.js
+node tools/dive_out.js 1.67 0 0,1,2,3,4,5,6,7,8 12
+node tools/expect_study.js
 ```
 
-`forms_study.js` prints a margin at the slow flight's attack. The plan gives the margin at 0 degrees, as the spec asks (9.1).
+The unit tests print the margins of the nine planes at 0 degrees of attack, as the spec asks (9.1). The nosedive in the plan is the unit tests' own, at five speeds: 9.4, 9.7, 10, 10.3 and 10.6 m/s. One speed alone misleads, since a crash falls out differently each time. When a newer game moves a place that `patch.py` changes, `fly/build.py` stops and names it.
 
 Shape B comes from a trial of the new plane maker, one count of engines at a time. The trial is not in this folder. Step 2 of the plan builds the plane maker, and then B gets its numbers again.

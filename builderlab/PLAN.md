@@ -1,6 +1,6 @@
 # The plane builder: the plan
 
-Draft of 2026-12-26. This is only a plan. The builder is not built, and no file of the game changed.
+Written on 2026-12-26. Tony took all four picks on the same day: "Go with all four picks". Step 1 is on a test page now: [fly shape A](fly/). No file of the game changed.
 
 ## What the builder is
 
@@ -12,7 +12,9 @@ The player sets the layout of the plane with a few handles. The spider then chan
 
 So the plan has two parts: a better default shape, and then the handles.
 
-## The calls for Tony
+## The four calls
+
+Tony took Claude's pick in each one (2026-12-26).
 
 1. **Which shape comes first?**
    - A: the outer wing sweeps.
@@ -44,18 +46,22 @@ A bay is one matchstick, 48 mm. The table shows the plane with 5 engines.
 | Sweep | 3 bays, 20° | 5 bays, 25° | all, 20° |
 | Lean of the wing ends | 15° | 15° | 20° |
 | Tail behind the wing | 3 bays | 5 bays | 5 bays |
-| Nose ahead of the wing | 8 bays | 9 bays | 8 bays |
-| Length | 0.84 m | 0.98 m | 1.17 m |
+| Nose ahead of the wing | 8 bays | 8 bays | 8 bays |
+| Cone from the body to the tail | none | 3 bays | none |
+| Clay in each wing engine's hub | 3 g | 5 g | 3 g |
+| Length | 0.84 m | 0.94 m | 1.17 m |
 | Span | 1.70 m | 1.71 m | 1.60 m |
-| Weight | 227 g | 236 g | 234 g |
-| Balance margin | 0.07 | 0.10 | 0.15 |
+| Weight | 227 g | 242 g | 234 g |
+| Balance margin | 0.07 | 0.12 | 0.15 |
 
 - **Balance:** both shapes fly level with 1 to 5 engines, and both come out of a dive at 1.67 times their speed. Each keeps a margin over 0.06, the limit in the game's own test.
-- **The nose of shape A:** with today's nose, a plane with 5 engines and no cabin went under that limit. One more bay of nose fixes it. That bay also gives a longer band spar.
+- **The clay of shape A:** with 3 g of clay in each wing engine's hub, a plane with 5 engines and no cabin went under that limit. With 5 g its margin is 0.08, and today's plane has 0.06.
 - **Engine out:** the fins need less travel than today, 10 degrees at most. Today they need up to 11.
 - **Roll:** with still strips, a plane with two engines or more still rolls slowly into a turn. The wing's own hold stops that, as it does today. Both shapes roll more slowly than today's plane.
-- **Strength:** shape A breaks more than today's plane. After a straight nosedive at about 10 m/s with 1 engine, 43 to 52% of its joints still stand together, and today 85%. The game's test asks for 45%. So step 1 must also make the longer body stronger.
-- **The limit of the study:** the balance and the dives used a stiff plane on the CPU. Shape B has no crash test yet, and its study left out the planes with no cabin. No shape flew on Tony's phone yet.
+- **Strength:** the first shape A lost its tail in each nosedive, because the swept wing stayed whole and the thin tail pole behind it broke. Now the body runs on behind the wing and closes on the tail pole. That is the cone. In five straight nosedives at 9.4 to 10.6 m/s with 1 engine, 87% of its joints still stand together on average (85 to 91%). Today's plane keeps 69% (47 to 86%).
+- **The cost of shape A:** the frame has 2,478 sticks, and today's has 2,246. So the phone has about 10% more to calculate.
+- **A change of the engine count:** one engine at a time, the strips hold shape A level nearly all the way, as they do today. From 4 engines straight to 1, or back, shape A loses its balance for a part of the way. Today's plane comes to the edge there too, but not so far past it. Step 5 needs a better order for that.
+- **The limit of the study:** the balance and the dives used a stiff plane on the CPU. Shape A also flew with bending on the CPU, with 1 to 3 engines. Shape B has no crash test yet, and its study left out the planes with no cabin. No shape flew on Tony's phone yet.
 
 ## The handles
 
@@ -76,10 +82,10 @@ Later: the crew's posts, the gun places, and the slider that holds a size.
 
 Each step is small and has its own test. The tests here use the small planes. Tony's phone runs the accept test.
 
-1. **The new default shape**
-   - Work: new numbers for the plane, a stronger body, and a small change to the long wing.
-   - Test: the balance and dive study at each size, the nosedive, and the unit tests.
-   - Phone: the accept test, then a flight with 1, 3 and 5 engines.
+1. **The new default shape** (on the [test page](fly/) now, and not in the game yet)
+   - Work: new numbers for the plane, a stronger body, and small changes to the long wing and to the spider's order.
+   - Test: the balance and dive study at each size, five nosedives, and the unit tests. All of them pass.
+   - Phone: the accept test, then a flight with 1, 3 and 5 engines. Then Tony says if the shape goes into the game.
 2. **The plane maker** (in this folder)
    - Work: one file that makes a plane of one size from a layout.
    - Test: with today's numbers it gives today's planes, stick by stick.
@@ -113,7 +119,7 @@ So the one large change is a plane maker that makes one size at a time. A trial 
 
 ## How the spider changes the plane
 
-![Three engines, from today's plane to shape A: 495 sticks come off, 552 go on, 763 stay](pictures/change.png)
+![Three engines, from today's plane to shape A: 458 sticks come off, 494 go on, 800 stay](pictures/change.png)
 
 A stick that has the same place in both layouts stays. The spider changes only the red and the green sticks, with the rules that she has today.
 
@@ -158,7 +164,7 @@ Where two calls differ, the later one holds.
 - **2026-12-24:** the player's plane stays the target after a loss, and both sides change equally.
 - **2026-12-25:** "Redesign the plane some. I think we lost our wing sweep entirely, and the tail goes way back." Claude's reading: more sweep, and a tail farther back.
 - **2026-12-25, later:** "we might upgrade to a plane builder. Ill have a different tobot redesign the plane."
-- **2026-12-26:** "Create a subfolder and a plan for the builder."
+- **2026-12-26:** "Create a subfolder and a plan for the builder." Then: "Go with all four picks."
 
 ## How it comes into the game
 

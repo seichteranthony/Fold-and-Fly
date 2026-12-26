@@ -1,5 +1,5 @@
 # The builder lab's build: it turns PLAN.md and its pictures into one page for a phone, builderlab/index.html. It reads and writes nothing outside this folder.
-# It knows the parts of Markdown that PLAN.md uses: headings, paragraphs, quotes, lists with one list inside, tables, pictures, bold and code.
+# It knows the parts of Markdown that PLAN.md uses: headings, paragraphs, quotes, lists with one list inside, tables, pictures, links to this folder's own pages, bold and code.
 # Usage, from the repository's folder: python3 -I builderlab/build.py
 import os, re, html, base64, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -12,6 +12,7 @@ def read(name, mode='r'):
 def text(s):
     s = html.escape(s, quote=False)
     s = re.sub(r'`([^`]+)`', r'<code>\1</code>', s)
+    s = re.sub(r'\[([^\]]+)\]\(([\w./-]+)\)', r'<a href="\2">\1</a>', s)
     return re.sub(r'\*\*([^*]+)\*\*', r'<b>\1</b>', s)
 
 def picture(alt, name):
