@@ -104,7 +104,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The final look (5.1).
 - The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
-- The spider's two scenes, the rule of the starts and the paper start button (4.2), and the campfire nights (13.12).
+- The spider's two scenes, the rule of the starts and the paper start button (4.2), the Remove ads button (4.6), and the campfire nights (13.12).
 
 **Waits for Tony's specs**: 2.5.
 
@@ -179,6 +179,8 @@ The crew phase's weapons (13). Tony answered eleven weapon questions on 2026-12-
 - how full Sister's Box must be before it opens
 - how fast Sister tires, what a tired hit does, and what rests her [Claude's pick: a campfire night rests her]
 - how long the Hundred Ants' answer takes [Claude's pick: three of the game's days, which is 36 minutes at b216's day of 12 minutes]
+
+**The Remove ads button** [open since 2026-12-25, for its build] (4.6): the address of Tony's tip page.
 
 ### 2.5 Tony's specs still to come
 
@@ -288,7 +290,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 
 - **The top right corner** [Tony, 2026-12-23, 21:34: "make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."]: the small viewport (the bird camera's window, 9.5) is 160 by 120 px and stands in the corner with no margin. Left of it stand three buttons, one over the other: Options, the super build (9.1) and the super wind (9.2). From b215 to b223 they stood in a row below it (22:46: "Move the top right buttons below the port. They're obscuring forward."). At b224 they went back [2026-12-24, 17:12: "Move options and the powers around the corner again but make them and the  bands part a little transparent."]: these three buttons, the bands' circle and the counters let the game show through (their ground is half clear [Claude's number]). The options' panel opens under them.
 - The Options button opens a small panel (`proc/opts.js`).
-- **Its tabs** [b229, Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."]: Game, Sound, Graphics and Terrain. Game holds Home, Hide status, Accept test, the graph of the monitor, the game speed, the impact time, the part limits and easy mode [b241], and the paper start button goes beside Home (4.2) [new]. Sound holds everything of the sound. Graphics holds Skeleton, the frame rate, the camera and the monitor's list. Terrain holds the world's scale [where the older settings went: Claude]. The panel opens at the tab that was open last. A new setting goes in the tab that it belongs to.
+- **Its tabs** [b229, Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."]: Game, Sound, Graphics and Terrain. Game holds Home, Hide status, Accept test, the graph of the monitor, the game speed, the impact time, the part limits and easy mode [b241], and the paper start button goes beside Home (4.2) and the Remove ads button stands in the tab too (4.6) [new]. Sound holds everything of the sound. Graphics holds Skeleton, the frame rate, the camera and the monitor's list. Terrain holds the world's scale [where the older settings went: Claude]. The panel opens at the tab that was open last. A new setting goes in the tab that it belongs to.
 - **Full screen** [b232, Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."]: a picture button on the panel's top bar, left of the Game tab. It stays in place at every tab. A press acts and closes the panel.
 - **The monitor** [b232, Tony, 2026-12-25, 07:33: "Graphics settings should also show the rendering details, resolution, and most of the perf monitor stuff. Game shows the graph and frame rate.", and 07:34, when Claude had put the graph on the game's screen: "No game options gets the perf visual and a legend."]: it lies in the options, and nothing of it is on the game any more.
   - **Game**: the frame rate, the build's name, the graph of the last 240 frames, and its legend with a number at each color: the frame time, the CPU time, the late frames, and the aim (the time that a frame has).
@@ -305,6 +307,15 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 - **Frame rate:** Auto (the ladder, 15.2), a fixed 30 fps, or a fixed 60 fps.
 - **Sound** [b226, Tony, 2026-12-24, 17:45: "expose em in the ui"]: on or off (the music with it, b228), the volume of the music and of all effects, each from off to +6 dB [b229], the pitch with two pips (at the slowest time and at normal time), and the sliders of the sound test page in groups that open and close: Crash, Flight, Props and River, and from b236 on Birds, Fire and Night (14). "Copy numbers" copies them as text, and "Reset sound" sets them back to Tony's own.
 - Each track runs evenly in its logarithm [Claude], and its pips never cross. The starts live in the modules (`shared/consts.js`, `proc/slowmo.js`, `proc/rig.js`), so the game holds them with no options too. The world's scale and the frame rate start in `proc/opts.js`. The options live in the browser's storage (`fbf2.opts`).
+
+### 4.6 The money [new]
+
+The game is free, and one button is all of its monetization. Tony, 2026-12-25, 18:11: "It's a remove ads button that disappears for the session when you click it and opens my Kofi or whatever in a tab behind."
+
+- **Remove ads**: a press hides the button until the game is opened again, and it opens Tony's tip page (Ko-fi or another) in a new tab. [Claude's reading: the game shows no other ads, so the button is the only ad that it removes. It asks for no proof of a tip.]
+- **The tab behind**: a browser normally puts a new tab in front, and a page has no sure way to put it behind. So the build tries it on Tony's phone first. If the tip page comes to the front, the flight waits as it does on any hidden page (16), and the player goes back to it. [Claude]
+- **Its two places** (Tony, 2026-12-25, 18:13, his picks 1 and 3): on the game's screen while the plane is stopped, never over a flight, and in the options' Game tab (4.5). [Claude's reading: a press on one hides both.]
+- The tip page's address is open (2.4).
 
 ## 5. The world
 
