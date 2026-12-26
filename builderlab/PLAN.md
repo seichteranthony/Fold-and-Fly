@@ -125,6 +125,40 @@ A stick that has the same place in both layouts stays. The spider changes only t
 
 The GPU pays for each part in the frame, also for a part that is not built. With 5 engines, today's plane and shape B together need about 3,330 sticks. The game's frame has 2,246. So a large change goes in pieces: one pair of engines or wing ends at a time.
 
+## One move for the wing ends and the body
+
+Tony, 2026-12-26: "The spider needs an elegant way to set and unset the diahedral ends of tfe wings in one go. The same shorten/extend would let her split the fuselage in half and extend it out working with the wing and tail centers." It is on a [test page](moves/), as recorded flights on the slow copy of the game's own physics.
+
+**Fold in, then pull.** She lays the new ribs folded into one bay that stands, 8 mm apart. Then one pull opens every folded bay to a matchstick. What stands keeps its place while she lays, and nothing comes off. A wing end turns flat or up with the same kind of pull.
+
+- **Wing ends:** both ends go flat, and up again, in 1 second each. The wing can also grow while its ends stay up, since the ends ride out with it.
+- **Body:** it splits along its middle into a left and a right half. A first pull of 1 second opens the halves into two bodies. A second pull of 1.5 seconds moves them apart, and four more bays of wing and tail open between them. This is Claude's reading of "in half".
+- **The parts:** from one body to two, 349 sticks go on and none comes off. Today 55 come off and 406 go on.
+- **The glue:** nothing cracked in any of nine flights. The worst bend in a pull was 44% of the bend that cracks the glue. Faster pulls of 0.3 seconds held too.
+- **The weak point:** the second engine can start only when the bodies are apart. Until then one engine carries both, and it is 10 to 20% too weak. The plane sinks slowly and banks up to 9 degrees.
+
+What the move needs:
+
+1. **From the plane maker (step 2):**
+   - Each joint has a name, and its place comes from the layout. So a stick stays the same stick while the plane changes.
+   - Each bay has a width, and each wing end has a lean.
+   - Wing and tail use the same lines across the span, so both open with the body.
+   - Two layouts give the list of pulls between them.
+2. **From the spider (step 5):**
+   - A new job, the pull. It moves both sides together.
+   - She lays from the balance point out, front and back by turns. The second engine's weight goes on with its half of the body. Without that the plane gets tail heavy and does not fly.
+   - She glues the end of a stick to another joint. In the split that happens to 97 sticks.
+   - Her webs hold each stick that moves with 40% of the glue's stiffness, the number that her webs have today. With 2% the split still held, but the wing ends swung and cracked.
+3. **From the physics step (step 5):**
+   - Rest lengths and rest directions that change while the plane flies.
+   - The first guess of each step carries the pull along. Without this one line, 27 glued ends cracked when the wing ends turned.
+   - New parts that join the plane in flight without a new start.
+   - The air sees folded bays as one sheet. As narrow strips they gave up to 40% too much lift.
+
+Not checked: the phone's GPU, a hit or a gust during a pull, a landing, the cabin, more than two engines, and the friction of sticks that slide.
+
+If this move goes into the game, one frame needs one pair of wing ends. Today it holds a pair for each size.
+
 ## What must survive
 
 **Works with any layout, because it reads the plane as it stands:**
@@ -165,6 +199,7 @@ Where two calls differ, the later one holds.
 - **2026-12-25:** "Redesign the plane some. I think we lost our wing sweep entirely, and the tail goes way back." Claude's reading: more sweep, and a tail farther back.
 - **2026-12-25, later:** "we might upgrade to a plane builder. Ill have a different tobot redesign the plane."
 - **2026-12-26:** "Create a subfolder and a plan for the builder." Then: "Go with all four picks."
+- **2026-12-26, later:** one move that sets and unsets the wing ends, and splits the body. "Idk though make a subfolder and try it first though."
 
 ## How it comes into the game
 

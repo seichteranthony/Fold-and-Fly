@@ -4,6 +4,7 @@ The place for the plane builder, where the player sets the layout of the plane a
 
 - The page: `builderlab/index.html`, live at https://seichteranthony.github.io/Fold-and-Fly/builderlab/. For now it shows the plan. The builder's test page takes its place in step 3 of the plan.
 - Shape A to fly: `builderlab/fly/index.html`, live at https://seichteranthony.github.io/Fold-and-Fly/builderlab/fly/. It is the whole game with the plane's new shape (step 1 of the plan), and it keeps its saved flights apart from the game's.
+- One move for the wing ends and the body: `builderlab/moves/index.html`, live at https://seichteranthony.github.io/Fold-and-Fly/builderlab/moves/. Recorded flights of a small plane that changes with one pull. `moves/README.md` says how they are made.
 - The plan: `PLAN.md`. Change the plan there, and nowhere else.
 - Nothing here is part of the game yet, and nothing here changes the game's files. `fly/patch.py` holds shape A as changes to them, ready for the build that takes it.
 
@@ -17,6 +18,7 @@ The place for the plane builder, where the player sets the layout of the plane a
 | `fly/patch.py` | Shape A: each change to the game's files, as the old text and the new text, with its reason |
 | `fly/build.py` | `python3 -I builderlab/fly/build.py` writes `fly/index.html` from the game's own files and `patch.py`. With `--tree DIR` it writes the changed game into a new folder, for the unit tests and the tools |
 | `fly/index.html` | The game with shape A |
+| `moves/` | The lab for one move: the plane that folds and opens, its flights, and the page that shows them |
 | `pictures/` | The planes from above, drawn from the generator's own joints and sticks |
 
 ## The numbers in the plan
