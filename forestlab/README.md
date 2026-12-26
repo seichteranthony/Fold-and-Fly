@@ -12,7 +12,7 @@ Live: `forestlab/` on the game's site. It replaces the first forest page, a copy
 - **The room:** "Enough space to struggle through the lanes with the 5 prop plane and a little room to maneuver.  Branches/deadfalls do cross randomly but mostly its the trunks once you're through the outer covering of the forest."
 - **The hits:** "Trees next. Continue.", then "Hit the trees next*" (23:48Z).
 - **The speed**, 2026-12-26: "Performance metrics pass. Sample everything trim expensive first. Looks pretty good." Then: "The generation is the part meant to be on cpu, this should join the world renderer."
-- **The season:** "The dart phase will start in cherry blossoms then whatever time we land on rolls." Every scene starts in blossom, and the page's season button goes on to the next season. In the game the flight has to roll it.
+- **The season:** "The dart phase will start in cherry blossoms then whatever time we land on rolls." Every scene starts in blossom, and the page's season button goes on to the next season. In the game it moves on along the valley ("The seasons along the valley").
 
 ## The parts
 
@@ -132,6 +132,16 @@ Tony, 2026-12-26, on how strong the trees' wood is: the weak wood, so the plane 
 - **In the shared files:** `particle/frame.wgsl` (`wst`, `limbOf`, `woodF`, `woodV`, and the limbs in `touchJ`, `touchS`, `tdecide` and `press`), `particle/engine.js` (`setLimb`, `sendLimbs`), `test/cpu_step.js` (`limbOf`, `limbHit`, `limbsMove`). With no limb the GPU step gives build 245's result to the last bit in the air, in free flight with one round, and in a crash, on a software GPU, and so does the CPU step in a crash. With three limbs that give, the CPU step and the GPU step agree on their bends within 2% over 12 slots of a hit. No phone has checked it.
 - Not built: a limb that is hit does not push the thicker wood that carries it, a push along a limb does not move it, friction does not bend it, and trees do not fall.
 
+## The seasons along the valley
+
+Tony, 2026-12-26: "It moves on as you fly". The dart starts in cherry blossom (2026-12-25: "The dart phase will start in cherry blossoms then whatever time we land on rolls.").
+
+- **The rule** (`season` in `woods.js`): the place alone decides the season. It is blossom at the start, then summer, autumn, winter, and blossom again. A plane that the dart finds stands in the season of its place, and a flight that comes back finds the season that it left.
+- **How long** (Claude's numbers): 2,250 m of the valley's own way a season, which is 5 minutes at the plane's cruise and three of the planes that wait every 750 m. A whole year takes 20 minutes. A season stands for two thirds of its way and then goes over into the next one, with no jump.
+- **The painter** takes one season for the whole picture (`season` in `X.hi`), the plane's own place's. `brushgame/hook.js` has to pass it on.
+- **The cover from the birds goes with the leaves:** bare winter woods do not hide the plane. The leaves are the painter's own numbers (`leaves` in `paint.wgsl`), and a test compares the two.
+- This page keeps its season button.
+
 ## The cover from the birds
 
 Tony, 2026-12-26: "Cover from the birds". The rule is spec 12.3's: a wave comes after a minute above the treetops, and below them the minute starts again. A bird needs line of sight. Under the trees it circles where it last saw the plane, shadows it and waits, lower and closer over time.
@@ -142,7 +152,7 @@ Tony, 2026-12-26: "Cover from the birds". The rule is spec 12.3's: a wave comes 
 - **The minute:** no bird comes by itself while the trees hide the plane, and then its minute starts again. On the road at 3 m the first bird came after 138 s in the test, where it came after 60 s without the woods. Over the treetops it comes after 60 s.
 - **Where it acts:** in each page that has the woods and the birds. The world's wood (`limbs.js`'s `make`) carries `cover` and `top`, and `proc/main.js` hands it to the birds. The main game has no woods yet, so nothing changes there: six birds flew the same way as before to the last bit. This page has no birds, so the cover shows on `brushgame/` after its next build.
 - Tests: `test/unit_cover.js`. One look at the sky takes 7 us with 1,000 trees on the machine that built this.
-- Not built: a trunk hides nothing, a bare winter crown hides as much as a green one, and a bird that flies low beside the woods can touch a crown's edge. The countdown to the next bird (12.3) waits for the waves.
+- Not built: a trunk hides nothing, and a bird that flies low beside the woods can touch a crown's edge. The countdown to the next bird (12.3) waits for the waves.
 
 ## The pickups in the trees
 
