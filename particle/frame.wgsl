@@ -231,6 +231,7 @@ fn webX(k: u32, dl: f32) -> f32 { return dl - lne[3u * k + 1u].w; } // how far p
 fn webP(k: u32, x: f32) -> f32 { let br = brk(k); return f32(br >> 8u) * 0.00390625 * select(1.0, WEB_WEAK, x < 0.0 && (br & B_WK) != 0u) * select(1.0, 0.0, x > 0.0 && (br & B_FD) != 0u); } // the most that the web pulls with at x (above 0) or pushes with (below)
 fn webC(b: f32, v: f32) -> u32 { return u32(floor(256.0 * select(1.0, v, v > 0.0) * min(WEB_PULL, WEB_SIDE / max(b, 1e-6)) + 0.5)) << 8u; } // and that number for a web whose stick stands b (rad) off its angle
 fn webE(k: u32, x: f32) -> f32 { let y = abs(x); let P = webP(k, x); let xm = P / WEB_STIFF; return select(P * (y - 0.5 * xm), 0.5 * WEB_STIFF * x * x, y <= xm); }
+fn lever(br: u32, l: f32) -> f32 { return select(l, sqrt(l * l + WEB_ARM * WEB_ARM), (br & B_WB) != 0u); } // build 259 (Tony, 2026-12-26, 11:43: "One of the solves in anvreak is still wrong. When the plane is broken it tells me the solves are wrong"): the lever of a stick's bend, from joint to joint: the stick's length l now, and under a web never less than the wood's width, since the web lies around the wood. A web holds a stick that folded up too. With the length alone as the lever, two joints that a crash pushed to 0.2 um of each other got 3.5e12 N/m from a web's small turn, and the rounding of that number spoiled the whole plane's coarse correction in each later step
 fn endK(br: u32, b: u32, rr: f32) -> f32 { // how much of the glue's stiffness in the step (kg glueF()) an end has (b: B_I or B_J) whose stick stands sqrt(rr) off its rest: all while it is glued, a web's share, or none on a stick that holds nothing. Build 234: a cracked end that drags has the glue's own stiffness up to its break bend, and past it as much as gives that moment
   if ((br & b) == 0u) { return 1.0; }
   if ((br & B_DR) != 0u) { return min(1.0, Wd.b.x / sqrt(max(rr, 1e-20))) / glueF(); }
@@ -269,11 +270,11 @@ fn glued(m: u32, e: u32, b: u32) -> f32 { return select(0.0, 1.0, ((m >> e) & 1u
 fn cntAt(p: u32) -> u32 { return D.s.y + nQ() + p; } // build 190: where mrk holds part p's count of builds (a stick k as k, a paper square s as sticks + s), after the marks. Home keeps them
 fn poffAt(s: u32) -> u32 { return 2u * (D.s.y + nQ()) + s; } // build 192: where mrk holds paper square s's flag (1: overspeed would peel it again if it were patched now; over), after the counts
 fn glueShare(k: u32, e: u32, c: u32) -> f32 { // glued end e of stick k: its strength's seeded scatter, 1 + s (2 u - 1) with u from a hash of the end (proc/frame.js's share, the same hash). Build 190: c, the stick's count of builds, joins the hash (0: the dice of before)
-  var x = (numOf(k) * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
+  var x = (dieOf(k) * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
   return 1.0 + Wd.b.z * (2.0 * (f32(x >> 9u) / 8388608.0) - 1.0);
 }
 fn seamShare(k: u32, e: u32, c: u32) -> f32 { // build 182: a paper seam's dice (edge e of tie k, the band's numbering), proc/frame.js's seam: the glue's scatter, or a critical fail (Wd.n.w rolls of 65536 at Wd.q.w). Build 190: c, its square's count of builds, joins the hash
-  let t = k - D.s.y; var x = ((D.s.y + 2u * numOf(D.s.y + (t >> 1u)) + (t & 1u)) * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
+  var x = (dieOf(k) * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
   return select(1.0 + Wd.b.z * (2.0 * (f32(x >> 9u) / 8388608.0) - 1.0), Wd.q.w, (x & 0xFFFFu) < Wd.n.w);
 }
 fn tackF(k: u32, dl: f32) -> vec2<f32> { // a cracked stick's tack at its stretch dl (build 128: Tony's 2B at build 117 and his A at build 118; proc/energy.js's tack): its pull, and its stiffness for the
@@ -300,7 +301,7 @@ fn tackD(k: u32, dl: f32, dm: f32, du: f32) -> f32 { // the change of tackE from
 fn linkE(k: u32, d: vec3<f32>, qi: vec4<f32>, qj: vec4<f32>) -> f32 { // one link's energy in the step (a stick's glue with its loss joined in, and a cracked stick's tack), d = x_j - x_i
   let lk = lnk[k]; let le = lne[3u * k]; let br = brk(k);
   if ((br & B_SNAP) != 0u) { return 0.0; } // a snapped stick holds nothing
-  let l = length(d); let e = d / l; let dl = l - bitcast<f32>(lk.z);
+  let l = length(d); let e = d / lever(br, l); let dl = l - bitcast<f32>(lk.z); // e: the way of its bends (build 259: under a web shorter than 1 where the stick is short)
   var E = 0.5 * kAx(k, dl) * dl * dl + tackE(k, dl);
   if (lk.w == 0u) {
     let ga = lne[3u * k + 1u]; let gb = lne[3u * k + 2u]; let gf = glueF();
@@ -323,12 +324,12 @@ fn addLink(k: u32, end: u32, d: vec3<f32>, qJ: vec4<f32>, qO: vec4<f32>, J: ptr<
   var Hpp = (kAxH(k, dl) + tk.y) * outer(e, e) + max(0.0, f / l) * Pe; // the pull, and its sideways stiffness in tension
   var gpos = sg * f * e;
   if (lk.w == 0u) {
-    let gf = glueF(); let kg = D.c.x * gf; let kt = D.c.y * gf; let Q = (1.0 / l) * Pe; // the glue with its loss joined in: each end's rest direction for the step
+    let gf = glueF(); let kg = D.c.x * gf; let kt = D.c.y * gf; let s = lever(br, l); let eb = d / s; let Pb = I3 - outer(eb, eb); let Q = (1.0 / s) * Pb; // the glue with its loss joined in: each end's rest direction for the step
     let bJ = select(B_I, B_J, end == 1u); let bO = select(B_J, B_I, end == 1u); // this joint's end and the other's
-    let gvO = qrot(qO, lne[3u * k + 2u - end].xyz); let rO = gvO - e;
-    let gvJ = qrot(qJ, lne[3u * k + 1u + end].xyz); let rJ = gvJ - e; let oJ = endK(br, bJ, dot(rJ, rJ)); let oO = endK(br, bO, dot(rO, rO));
+    let gvO = qrot(qO, lne[3u * k + 2u - end].xyz); let rO = gvO - eb;
+    let gvJ = qrot(qJ, lne[3u * k + 1u + end].xyz); let rJ = gvJ - eb; let oJ = endK(br, bJ, dot(rJ, rJ)); let oO = endK(br, bO, dot(rO, rO));
     gpos += -sg * kg * oO * (Q * rO) - sg * kg * oJ * (Q * rJ); // both glued ends bend against the stick's direction
-    Hpp += ((oO + oJ) * kg / (l * l)) * Pe;
+    Hpp += ((oO + oJ) * kg / (s * s)) * Pb;
     let gt = oJ * kg * cross(gvJ, rJ);
     (*J).B += (sg * kg * oJ) * (Q * skew(gvJ));
     var Htt = (oJ * kg) * (I3 - outer(gvJ, gvJ));
@@ -637,7 +638,7 @@ override STUDY: u32 = 0u; // build 195: the accept test's study of the sweep's c
 var<workgroup> wsw: array<vec4<f32>, 128>; // build 194: the sweep's own lanes' shares, 2 parts of 64 lanes (part m of lane i at 64 m + i). In wk's 7 parts (7 KB) only 4 sweep workgroups shared a compute unit's 32 KB
 fn nLk() -> u32 { return D.k.y + 2u * D.k.z; } // build 253: this size's links, and the link of the frame that a list's place t stands for: the size's sticks, then the ties of its squares
 fn lkAt(t: u32) -> u32 { return select(t, t - D.k.y + D.s.y, t >= D.k.y); }
-fn past(k: u32) -> bool { return select(k >= D.k.y, k >= D.s.y + 2u * D.k.z, k >= D.s.y); } // build 253: link k is of a part that only a larger size of the plane has. It is not built, so it holds nothing (from build 255 on its own numbers say so: glue0), and the loops over a joint's links (the sweep, the gradient) save the time to read it. Not in the coarse correction (blkK, blkA): with this line there the correction came out as garbage on Tony's phone in builds 253 and 254 (docs/FBF_history.md)
+fn past(k: u32) -> bool { return select(k >= D.k.y, k >= D.s.y + 2u * D.k.z, k >= D.s.y); } // build 253: link k is of a part that only a larger size of the plane has. It is not built, so it holds nothing (from build 255 on its own numbers say so: glue0), and the loops over a joint's links (the sweep, the gradient) save the time to read it. Not in the coarse correction: with this line in blkK's loop the correction came out as garbage on Tony's phone in builds 253 and 254. His log of build 255 proves it: each change of those builds ran alone there, and only that line was wrong (docs/FBF_history.md)
 fn flies() -> bool { return S.wk.w > 0.5 && S.wk.w < 1.5; } // build 247: the step's input: the plane flies free (proc/keeper.js's calm at 1), so the step takes its own short list of kernels (particle/engine.js's calm): no search for contacts, the start at the carried shape, and the whole of one coarse correction
 fn rolls(fl: u32) -> bool { return S.wk.w > 1.5 && (fl & (F_SUB | F_HIT | F_HOLD)) == 0u; } // build 247: the input at 2 (the plane rolls or rests), in a slot with no impact (fl: its flags). It too starts at the carried shape and takes the whole of its correction, as the searches did in each such slot of the study's landings and rolls, so their kernels return at once
 fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupUniformLoad(&wflag); } // the slot's flags, the same for the whole workgroup (a storage read is not uniform)
@@ -731,6 +732,7 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
 
 fn flapWord(k: u32) -> u32 { return sqr[SQ * nQ() + (k >> 2u)][k & 3u] & 0xffffu; } // stick k's flap word (build 132): 0, or for a spar its root end at bit 0 and its row in the table plus 1 above it. The words and the rows sit in sqr after the squares
 fn numOf(p: u32) -> u32 { return sqr[SQ * nQ() + (p >> 2u)][p & 3u] >> 16u; } // build 253: the number that part p (a stick, or past the sticks a square) rolls its glue's dice with: its place in the design's own order (proc/frame.js's num)
+fn dieOf(k: u32) -> u32 { if (k < D.s.y) { return numOf(k); } let t = k - D.s.y; return D.s.y + 2u * numOf(D.s.y + (t >> 1u)) + (t & 1u); } // the number that link k (a stick, or a tie of a square) rolls its dice with (proc/frame.js's die). Build 259: for a stick across a square too, which counts as a tie. Builds 253 to 255 took its number as a square's, so its glue had another strength than the CPU step's
 fn placeOf(p: u32) -> u32 { if (p == NONE) { return NONE; } return select(D.s.y + numOf(p), numOf(p), p < D.s.y); } // its place among all parts in the design's own order, for a rule that takes the first of two equal parts
 fn gearAt() -> u32 { return SQ * nQ() + (D.s.y + nQ() + 3u) / 4u; } // build 176: the joints' gear words in sqr, after the flap words (particle/engine.js's sqrAt)
 fn gearOf(j: u32) -> u32 { return (sqr[gearAt() + (j >> 6u)][(j >> 4u) & 3u] >> (2u * (j & 15u))) & 3u; } // joint j's way on the ground (proc/frame.js's gearKind): 0 the frame, 1 a wheel, 2 the tail's pin; 2 bits a joint, 64 a vec4
@@ -808,7 +810,8 @@ fn edgeWay(c: u32, q: u32) -> vec3<f32> { let l = lnk[q]; return (select(-1.0, 1
   lnw[3u * k + 1u] = vec4<f32>(er[0] - r[0].xyz, r[0].w); lnw[3u * k + 2u] = vec4<f32>(er[1] - r[1].xyz, f32((mrk[k] & 7u) | select(0u, B_SNAP, (mrk[k] & (B_SEV | B_FREE | B_GONE)) != 0u) | select(0u, B_LO, (mrk[k] & B_FREE) != 0u))); // w: the stick's breaks, for every kernel of the step (brk): a severed stick holds nothing, as a snapped one, and one that is free holds nothing either (build 239). Build 255: nor does one that is not built. The lists of a smaller size do not come here for the sticks of a larger one, so what the last step on the whole frame wrote stays: a new joint must not hang on them
   if ((mrk[k] & (B_FREE | B_GONE)) != 0u) { return; }
   if (webbed(mrk[k])) { // build 231: a web along it: how far off the stick's length its two joints stand at this slot's end, and its breaks: a snapped or severed one has both ends off
-    let m = mrk[k]; let d0 = length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z); let bm = max(length(b[0].xyz), length(b[1].xyz)); let v = webV(d0, bm); let off = (m & (B_SNAP | B_SEV)) != 0u; if (off || (m & B_I) != 0u) { lnw[3u * k + 1u] = vec4<f32>(er[0] - webTurn(b[0].xyz, v), 0.0); } if (off || (m & B_J) != 0u) { lnw[3u * k + 2u] = vec4<f32>(er[1] - webTurn(b[1].xyz, v), 0.0); }
+    let m = mrk[k]; let d0 = length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z); let bm = max(length(b[0].xyz), length(b[1].xyz)); let v = webV(d0, bm); let off = (m & (B_SNAP | B_SEV)) != 0u; let l = d0 + bitcast<f32>(lk.z); let c = l / lever(B_WB, l); // build 259: the bends that the web turns back are those of the law's way (lever): c of the unit way
+    if (off || (m & B_I) != 0u) { lnw[3u * k + 1u] = vec4<f32>(er[0] - webTurn(mix(er[0], b[0].xyz, c), v), 0.0); } if (off || (m & B_J) != 0u) { lnw[3u * k + 2u] = vec4<f32>(er[1] - webTurn(mix(er[1], b[1].xyz, c), v), 0.0); }
     lnw[3u * k + 1u].w = select(webTo(d0), d0, v == 0.0); lnw[3u * k + 2u].w = f32(webC(bm, v) | B_WB | select(0u, B_WK, bm > WEB_FOLD && v > 0.0) | select(m & 3u, 3u | B_SEV, off));
   } else { // build 234: what broke still takes work
     let m = mrk[k]; let g = 3u * D.s.x + 1u + 16u * k; let L = bitcast<f32>(lk.z); let l = length(dif(xP(lk.y), xP(lk.x)));
@@ -984,7 +987,7 @@ fn linkD(k: u32, end: u32, d: vec3<f32>, dx: vec3<f32>, dq: vec4<f32>, qJ: vec4<
   let dl = l - bitcast<f32>(lk.z); let dm = dl + du; let ka = kAx(k, dl); let kn = kAx(k, dm); // the stretch before the step and after it
   var dE = select(0.5 * (kn * dm * dm - ka * dl * dl), 0.5 * ka * du * (dl + dm), ka == kn) + tackD(k, dl, dm, du);
   if (lk.w == 0u) {
-    let le = lne[3u * k]; let gf = glueF(); let e = d / l; let de = (u - du * e) / ln; // the stick's direction, and its change
+    let le = lne[3u * k]; let gf = glueF(); let s = lever(br, l); let sn = lever(br, ln); let e = d / s; let de = (u - (dot(u, d + dn) / (s + sn)) * e) / sn; // the stick's direction, and its change
     let bJ = select(B_I, B_J, end == 1u); let bO = select(B_J, B_I, end == 1u);
     let gvJ = qrot(qJ, lne[3u * k + 1u + end].xyz); let rJ = gvJ - e; let sJ = qmoved(dq, gvJ) - de; let rO = qrot(qO, lne[3u * k + 2u - end].xyz) - e;
     dE += 0.5 * D.c.x * gf * (endD(br, bJ, rJ, sJ) + endD(br, bO, rO, -de)); // each glued end's bend: the joint's rJ changes by sJ, the other's rO by -de
@@ -1444,7 +1447,7 @@ fn biteEdges(s: u32, m: u32, a: vec4<f32>, t: f32, F: f32) -> u32 { // build 237
   return o;
 }
 fn marksOf(k: u32, lk: vec4<u32>, b: array<vec4<f32>, 2>) { // the breaks of stick k at the slot's end, from its bends b there
-  var m = mrk[k]; if ((m & B_FREE) != 0u) { return; } // build 239: a stick that is free holds nothing, so nothing of it breaks
+  var m = mrk[k]; if ((m & (B_FREE | B_GONE)) != 0u) { return; } // build 239: a stick that is free holds nothing, so nothing of it breaks. Build 259: nor of one that is not built. From build 255 on such a stick holds nothing, so a new joint turns a little on its first stick. Its other sticks then counted as broken before she built them, and a cruise that only grew showed breaks
   if (webbed(m)) { // build 231 (test/cpu_step.js's breaks): a stick with a web along it. Past its reach the web tears. An end that is still glued lets go when it bends too far
     if (length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z) >= 1.2 * WEB_REACH) { mrk[k] = (m & ~B_WEB) | B_SEV; return; }
     if ((m & (B_SNAP | B_SEV)) == 0u) { let c0 = mrk[cntAt(k)];

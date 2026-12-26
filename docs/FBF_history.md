@@ -3326,3 +3326,24 @@ Claude made these as three builds (255 to 257), and none of them went out before
 **The bald eagle** (spec 12.17). Tony, 10:44: "Add some bald eagles for the lower level stuff." 10:46, to the question what it attacks: "2." (the tail, a charge like a smaller golden eagle). It is 3.2 m wide at level 1 and 7.5 m at level 10, and it flies the golden eagle's charge by the same code. From wave 9 to 20 one leads each wave.
 
 **Smaller things**: the countdown of a wave with the boss said up to 0.7 s too much. An eagle's pupil lay hidden under its iris since build 251.
+
+### Build 259: the solve holds on a broken plane (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 11:43, with build 255's phone log (FAIL by three lines): "One of the solves in anvreak is still wrong. When the plane is broken it tells me the solves are wrong and prompts me to tell you. Crashes feel pretty good."
+
+**What the log showed.** The GPU step is right again: 0.13 um from the CPU step after a kick, the ring 23.1 Hz, and the solve kernel by kernel within 0.5 um. The nose crash of the whole plane at 10 m/s broke 1690 glued ends (1546 in build 247), the start plane's 271 (293). The study of the solve's text names the words that his phone gets wrong: the `continue` at the head of `blkK`'s loop, 358 um off. The same line in `blkA`'s loop is right, and both forms of a least pivot are right. No step of the test's own flights lost its correction. Three lines were wrong: a square that bends, the long wing, and the start.
+
+**The alarm.** It was right. After a crash the spider lays a web along each damaged stick, and a web turns the stick's two joints over the length between them. In a crash that pushes a bay of the hull together that length can fall to almost nothing. In one flight in the lab it was 0.2 um. The web was then 16 million times stiffer than a sound stick, the blocks beside it came out with no number, and so did the correction of the whole plane, in each step for as long as that web lay there. The software GPU shows the same: 326 of 400 steps of one crash.
+
+**The mend.** A web lies around the wood, so its lever is never shorter than the wood is wide (2.1 mm). The same crash and five others: 0 of 2400 steps lost, and the pivots stand 2000 roundings or more over zero. The fault is as old as the webs (build 231). So up to now a broken plane with such a stick was solved by the sweeps alone.
+
+**The three wrong lines of the log** were two faults of the last builds.
+
+- The long wing and the start: "11 glued ends broke on the way" were sticks that the spider had not built yet. From build 255 on a stick that is not built holds nothing, so a new joint turns a little on its first stick, and its other sticks counted as broken. They do not break any more. No real stick broke in those flights. Each false break also asked for 60 steps with all of the solve, so a growing plane was slower than it had to be.
+- The square that bends: a stick across a bare square rolled another square's dice from build 253 on, so its glue had another strength than on the CPU step. One square of 604 showed it.
+
+**The accept test** has a new case, a web on a stick that folded up to nothing. It finds the old fault (1505 um off, all 192 joints) and passes now (0.06 um). The study of the solve's text is out again.
+
+**From main.** Build 256 (in brush, with trees) and build 258 (the hit warning and the eagles), from other conversations, are in this build.
+
+**Checks here**: 373 of 373 unit tests, 580 s. The growth, the wheels, the air, the bent squares and the kick right on the software GPU. The long wing, the start and the landing from 3 m with 0 broken ends. No phone has run it yet.

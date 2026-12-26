@@ -69,12 +69,14 @@ FBF.energy = (function () {
     if (k < St.nS) {
       const r0 = St.e64[k * 3], r1 = St.e64[k * 3 + 1], r2 = St.e64[k * 3 + 2];
       if (gl) { kg *= gl.f; kt *= gl.f; }
-      for (let a = 0; a < 9; a++) Q[a] = Pe[a] / l;
+      const s = wb ? Math.sqrt(l * l + FBF.PHYS.build.stick.width * FBF.PHYS.build.stick.width) : l, b0 = dx / s, b1 = dy / s, b2 = dz / s; // build 259 (particle/frame.wgsl's lever): the lever of the stick's bends: its length now, and under a web never less than the wood's width, and the way of its bends
+      if (wb) { ee[0] = b0; ee[1] = b1; ee[2] = b2; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) Pe[a * 3 + b] = (a === b ? 1 : 0) - ee[a] * ee[b]; }
+      for (let a = 0; a < 9; a++) Q[a] = Pe[a] / s;
       for (let end = 0; end < 2; end++) { // each glued end: kg/2 |gv - e|^2, gv = R(q_E) e0 (with the glue's loss: the step's rest direction at this end). A cracked end drags (build 234): from the place where it stopped it holds with the glue's own stiffness up to its break bend, and past that with the moment at which it broke (gl.drag: that bend, 0: it bends freely)
         const off = (b & (1 << end)) !== 0; let ke = off ? (wb && !fd ? kg * FBF.PHYS.spider.web.turn : dr ? kg / gl.f : 0) : kg; if (ke === 0) continue; // (build 231: at a cracked end a web holds with a share of the glue's stiffness)
         const Ej = end === 0 ? i : j, to = end === 0 ? 3 : 9, eo = k * 6 + end * 3;
         if (gl) rot(q, Ej * 4, gl.e[eo], gl.e[eo + 1], gl.e[eo + 2], gv, 0); else rot(q, Ej * 4, r0, r1, r2, gv, 0);
-        const r_0 = gv[0] - e0, r_1 = gv[1] - e1, r_2 = gv[2] - e2;
+        const r_0 = gv[0] - b0, r_1 = gv[1] - b1, r_2 = gv[2] - b2;
         const rr = r_0 * r_0 + r_1 * r_1 + r_2 * r_2, rl = off && dr ? Math.sqrt(rr) : 0; if (rl > 0 && rl > gl.drag) { E += ke * gl.drag * (rl - 0.5 * gl.drag); ke *= gl.drag / rl; } else E += 0.5 * ke * rr;
         const q0 = Q[0] * r_0 + Q[1] * r_1 + Q[2] * r_2, q1 = Q[3] * r_0 + Q[4] * r_1 + Q[5] * r_2, q2 = Q[6] * r_0 + Q[7] * r_1 + Q[8] * r_2;
         g[6] -= ke * q0; g[7] -= ke * q1; g[8] -= ke * q2; g[0] += ke * q0; g[1] += ke * q1; g[2] += ke * q2;
@@ -82,7 +84,7 @@ FBF.energy = (function () {
         Gm[0] = 0; Gm[1] = -gv[2]; Gm[2] = gv[1]; Gm[3] = gv[2]; Gm[4] = 0; Gm[5] = -gv[0]; Gm[6] = -gv[1]; Gm[7] = gv[0]; Gm[8] = 0;
         for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
           let s1 = 0, s2 = 0; for (let c = 0; c < 3; c++) { s1 += Q[a * 3 + c] * Q[c * 3 + b]; s2 += Q[a * 3 + c] * Gm[c * 3 + b]; }
-          Hdd[a * 3 + b] = ke * s1; Hdt[a * 3 + b] = ke * s2; Htt[a * 3 + b] = ke * ((a === b ? 1 : 0) - gv[a] * gv[b]);
+          Hdd[a * 3 + b] = ke * (wb ? Q[a * 3 + b] / s : s1); Hdt[a * 3 + b] = ke * s2; Htt[a * 3 + b] = ke * ((a === b ? 1 : 0) - gv[a] * gv[b]);
         }
         put(H, 0, 0, Hdd, 1); put(H, 6, 6, Hdd, 1); put(H, 0, 6, Hdd, -1); put(H, 6, 0, Hdd, -1);
         put(H, 6, to, Hdt, 1); put(H, 0, to, Hdt, -1); putT(H, to, 6, Hdt, 1); putT(H, to, 0, Hdt, -1); put(H, to, to, Htt, 1);
