@@ -54,6 +54,12 @@ FBF.rig = (function () {
     apGround: 0, seen: -1, crashes: 0, pull: 0, pullHi: 0, pullMax: 0,
     mv: { on: 0, t: 0, T: 1, s: -1, r: 1, d: 0, orbit: 0, A: 0, W: 0, z: 0, e: 0, look: 0, d0: 0, e0: 0, l0: 0 } }; // g*: the rest (az, el, L, and their speeds); d*: the move's offsets from it; ap: the newest hit's place
   // mv: the move (t, T: real s; s: its first way, toward the hit's side; r: an orbit's way round; W: its wobble; d: its depth; orbit: 1 for a whole turn; A: a swoop's swing; z: its zoom's share; e: its dip; look: its look's share; d0, e0, l0: the offsets at its start)
+  const H = { az: 0, el: 0, on: false, x: 0, y: 0, back: false }, TURN = 1.6, TIP = 1.0, STILL = 0.15, HOME = 0.6, OFF = 10 * Math.PI / 180, SPIN = 0.4, UP = [-14 * Math.PI / 180, 80 * Math.PI / 180]; // the hand (Tony, 2026-11: "a ball globe looking map thing that you can drag and rotate as an additional rotation control joystic for smooth pans"; render/dials.js's ball), with build 94's numbers: how far the finger turned the view round and up (rad), the finger on the ball (x, y: -1 to 1 from its middle), and whether the view glides back. TURN and TIP: rad/s with the finger at the edge, STILL: the share round the middle where nothing turns, HOME: s in which it glides back, OFF and SPIN: the bank (rad) and the view's own turn (rad/s) from which it does. UP: how low and how high the eye may look from (rad)
+  function hand(on, x, y) { H.on = on; H.x = x; H.y = y; if (on) H.back = false; }
+  function turned(dt, f, o, M) { // the finger turns the view like a stick: the farther from the middle, the faster. It stays as it was left, and glides back once the plane banks, turns or crashes (build 94: "off trim, off course")
+    const dz = (v) => Math.sign(v) * Math.max(0, Math.abs(v) - STILL) / (1 - STILL); if (H.on) { H.az -= TURN * dz(H.x) * dt; H.az -= 2 * Math.PI * Math.round(H.az / (2 * Math.PI)); H.el = Math.max(UP[0] - R.gel, Math.min(UP[1] - R.gel, H.el - TIP * dz(H.y) * dt)); return; }
+    if (H.az === 0 && H.el === 0) return; if (M.on || Math.abs(R.gazv) > SPIN || Math.abs(2 * (f[o + 20] * f[o + 22] - f[o + 23] * f[o + 21])) > Math.sin(OFF)) H.back = true; if (H.back) { const k = Math.exp(-dt / HOME); H.az *= k; H.el *= k; if (Math.abs(H.az) + Math.abs(H.el) < 0.003) { H.az = 0; H.el = 0; H.back = false; } }
+  }
   const Z = { on: 0, x: 0, y: 0, h: 0, w: 0, az: 0, s: 0, sv: 0, o: new Float64Array(3) }, W_Z = 2, LOWER = 0.135, TALL = 1.8; // LOWER: the eye looks this share of its distance over the plane, so the plane stands in the lower half of the view and still over the counters; TALL: its distance in the crane's height, at the least. build 214: the crane's view: on, the middle of what it holds (x and y: m, in the world), the crane's height, half the width of it all (m), the eye's heading; s: its share as it comes and goes (0 to 1), and o the way from the plane to that middle. W_Z: rad/s of real time
   function scene(on, x, y, h, w, az) { if (!on) { Z.on = 0; return; } if (Z.on !== 1) { Z.on = 1; if (R.mv.on) { R.gaz += R.dAz; R.gel += R.dEl; R.sz[0] += R.L - R.gL; R.gazv = 0; R.gelv = 0; R.sz[1] = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; R.mv.on = 0; } } Z.x = x; Z.y = y; Z.h = h; Z.w = w; Z.az = az; }
   function over(hz, ground, x, y, z, L, el, m) { // build 224: the least height angle of the pole (rad), from el up, at which the line from the point (x, y, z) to the eye at the pole's end lies free over the ground: by m at the eye, and by less in proportion nearer to the plane. hz: the ground's height at a place (none: ground everywhere)
@@ -75,7 +81,7 @@ FBF.rig = (function () {
     if (cut) { R.by = g; R.byv = 0; R.lp = 0; R.lpv = 0; return; } if (!(dt > 0)) return;
     if (Math.abs(d) > LEAP) R.lp -= d; ease(R.lp, R.lpv, 0, W_GO, dt); R.lp = R.ex; R.lpv = R.ev; ease(R.by, R.byv, g + R.lp, W_BY, dt); R.by = R.ex; R.byv = R.ev; // another side: the goal's leap goes into lp, which fades, so the eye starts and stops softly
   }
-  function reset() { R.by = 0; R.byv = 0; R.go = 0; R.lp = 0; R.lpv = 0; R.up = 0; R.upv = 0; Z.on = 0; Z.s = 0; Z.sv = 0; Z.o.fill(0); R.on = 0; R.seen = -1; R.mv.on = 0; R.apOn = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; R.lk.fill(0); R.lkv.fill(0); R.fo.fill(0); R.fov.fill(0); R.pull = 0; R.pullHi = 0; R.pullMax = 0; }
+  function reset() { H.az = 0; H.el = 0; H.on = false; H.back = false; R.by = 0; R.byv = 0; R.go = 0; R.lp = 0; R.lpv = 0; R.up = 0; R.upv = 0; Z.on = 0; Z.s = 0; Z.sv = 0; Z.o.fill(0); R.on = 0; R.seen = -1; R.mv.on = 0; R.apOn = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; R.lk.fill(0); R.lkv.fill(0); R.fo.fill(0); R.fov.fill(0); R.pull = 0; R.pullHi = 0; R.pullMax = 0; }
   function wrap(x) { return x - 2 * Math.PI * Math.round(x / (2 * Math.PI)); }
   const S5 = (u) => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (6 * u - 15) + 10); // smootherstep: no jump in speed or in its change at either end
   const BUMP = (u) => { const s = Math.sin(Math.PI * (u < 0 ? 0 : u > 1 ? 1 : u)); return s * s; }; // out and back: 0 with no speed at either end, 1 at the middle
@@ -125,7 +131,7 @@ FBF.rig = (function () {
       }
     }
     R.gL = L0 * Math.min(1, S.zout) + R.sz[0]; // build 241: the pole at rest, the plane's own frame (or the far pip's share of it) and what the debris or the crane takes past that
-    R.az = R.gaz + R.dAz; R.el = R.gel + R.dEl; R.L = Math.max(S.zin * L0, Math.min(R.gL, L0 + R.sz[0] + R.dL)); // the eye: the rest and the move's offsets, within the camera's in and out (build 197)
+    if (cut) { H.az = 0; H.el = 0; H.back = false; } else if (dt > 0) turned(dt, f, o, M); R.az = R.gaz + R.dAz + H.az; R.el = R.gel + R.dEl + H.el; R.L = Math.max(S.zin * L0, Math.min(R.gL, L0 + R.sz[0] + R.dL)); // the eye: the rest and the move's offsets, within the camera's in and out (build 197)
     const up = PIV * L0, fx = P[0] + R.fo[0] + Z.s * Z.o[0], fy = P[1] + R.fo[1] + Z.s * Z.o[1], fz = P[2] + up + R.fo[2] + Z.s * Z.o[2], Lc = R.sz[2] + CLEAR + (off || 0) + Math.sqrt(R.fo[0] * R.fo[0] + R.fo[1] * R.fo[1] + (up + R.fo[2]) * (up + R.fo[2])); // build 197: the pivot up
     if (R.L < Lc) R.L = Lc; // never inside the plane's reach
     if (wood) { const sh = shift || 0; aside(wood, fx - Math.sin(R.az) * sh, fy + Math.cos(R.az) * sh, fz, vel, cut, dt); R.az += R.by; }
@@ -137,5 +143,5 @@ FBF.rig = (function () {
     return R;
   }
   function set(zin, zout, fly) { S.zin = zin; S.zout = zout; S.fly = fly; } // build 197: the options' camera in and out, and the fly-by's real s
-  return { frame: frame, reset: reset, scene: scene, Z: Z, set: set, R: R, S: S, PIV: PIV, fade: fade, IN: IN, OUT: OUT, W_IN: W_IN };
+  return { H: H, hand: hand, frame: frame, reset: reset, scene: scene, Z: Z, set: set, R: R, S: S, PIV: PIV, fade: fade, IN: IN, OUT: OUT, W_IN: W_IN };
 })();

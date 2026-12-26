@@ -3347,3 +3347,15 @@ Claude made these as three builds (255 to 257), and none of them went out before
 **From main.** Build 256 (in brush, with trees) and build 258 (the hit warning and the eagles), from other conversations, are in this build.
 
 **Checks here**: 373 of 373 unit tests, 580 s. The growth, the wheels, the air, the bent squares and the kick right on the software GPU. The long wing, the start and the landing from 3 m with 0 broken ends. No phone has run it yet.
+
+### Build 260: one drawn instrument (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 13:33, after build 256 went out: "The altimeter needs a beauty pass. The elements are there but the final result is not. We need to merge the compass, the rubber band count, paper and stick counts, the minimap that isn't ported yet, and the engine count request promotion and indicators all into one beautiful drawn look. The stick and paper pool/need counts can be removed to the right side scroll art indication in the spec. Should feel kinda like vertical health pool bars. I should have a feel of the surplus more than a number. Maybe one line is a stack of paper and the other a line of sticks. Give the ui a little blend transparency." And 13:39: "I want a sim speed indicator bottom right little bitty colored perf pie."
+
+**What stands now** (spec 9.3). One piece at the top left: the map as a ball, the horizon's ring, the compass with the acorn, the speed and the climb, the rubber band round all of it with its count in a small loop, and a drawn wing with the engines on it. The wing's stroke runs on down the left margin as the altitude's line. The paper and the sticks are two lines on the right margin, and the speed of the game is a pie at the bottom right. The bands' circle, the counters, the rank's buttons and the first compass of build 256 are gone.
+
+**The map** is build 94's globe (its `miniMap`), painted new. A finger on it turns the view with build 94's numbers, and the view glides back once the plane banks by 10 degrees, turns fast or crashes.
+
+**Changed on the way, Claude's picks**: the right margin's lines go by what the next thing takes and not by a log scale to 10000 (Tony's plan of 2026-12-15). On the log scale 200 sticks where 395 are needed stand at 88% of the need's height, so nobody would feel what is missing. The line of words under the counters ("Engine 2 needs 395 sticks ...") is gone, because the lines show it. What the spider does still stands there in words.
+
+**Checks here**, on the software GPU: 118 steps with a cut end in the same state as on the page of the build before it. In a flight the page writes 4.5 times a picture, from 4.8. The instruments were looked at in made-up flights and in the page's own flight, upright and lying, with no error. 374 unit tests. No phone has run it at its commit.

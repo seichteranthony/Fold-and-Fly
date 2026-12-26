@@ -229,7 +229,7 @@ FBF.main = (function () {
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
     F.perf.show(G.P, G, fn);
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(G.fault + t); } } // the throws' line, and in a cruise the spider's (build 156)
-    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); rankShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null);
+    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); poolShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null);
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.awayShown) { G.awayShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
     if (G.snapEvery && G.snapNewest && fn[FN.now] - G.saveTime > F.SNAP.save * 1000) save(fn[FN.now]); // rare: a save every 10 s
   }
@@ -345,7 +345,7 @@ FBF.main = (function () {
   }
   const KINDS = ['pick', 'pick st', 'pick pa', 'pick bl']; // build 204: the markers' classes by what a pickup holds: bands, sticks, paper
   function pickShow() { // build 203: the band pickups' markers (shell.html's .pick: Tony's band, his sheet's 2,2, with its count), each within 60 m of the plane as the newest frame shows it (a chase where it is now),
-    // larger as it nears (its radius 240 px over its distance in m, from 7 to 16 px: build 94's). And the pool's circle (#bands): its bands, and the engines that it is split between
+    // larger as it nears (its radius 240 px over its distance in m, from 7 to 16 px: build 94's).
     const el = G.el; if (!el.pkBox) return;
     let n = 0; const Tt = G.T;
     if (!G.testing && pickOn() && Tt) { F.touch.seen(Tt, G.ring, G.fn); const o = Tt.o;
@@ -361,17 +361,13 @@ FBF.main = (function () {
           PKR.x[n] = sx; PKR.y[n] = sy; PKR.c[n] = c; n++; } } }
     for (let i = n; i < el.pks.length; i++) if (!el.pks[i].hidden) el.pks[i].hidden = true;
     PKR.n = n;
-    if (el.bands) { const pk = G.Wn ? G.Wn.pk : null, on = !G.testing && pickOn() && pk.bands > 0, t = on ? String(pk.bands) : '', u = on ? '/ ' + pk.eng + (pk.eng === 1 ? ' engine' : ' engines') : ''; // (Tony: "put a total number inside / built engines engines. Show both figures")
-      if (el.bands.hidden === on) el.bands.hidden = !on; if (on && el.bandsN.textContent !== t) { if (el.bandsN.textContent) { el.bands.classList.remove('gain'); void el.bands.offsetWidth; el.bands.classList.add('gain'); } el.bandsN.textContent = t; } if (on && el.bandsE.textContent !== u) el.bandsE.textContent = u; }
-    stockShow();
   }
-  function stockShow() { // build 204: the inventory (shell.html's #stock, with Tony's match and his paper square): the sticks and the squares that are not on the plane, over what the next set of the growth
-    // takes until it stands, and that set's name with the bands that it waits for, or the set that she puts up now (proc/spider.js's gates)
-    const el = G.el, S = G.Sp, pk = G.Wn ? G.Wn.pk : null, on = !!el.stock && !G.testing && !!S && !!S.pk && G.grow && pickOn(); if (!el.stock) return;
-    if (el.stock.hidden === on) el.stock.hidden = !on; if (!on) return;
-    // Build 224 (Tony, 2026-12-24, 17:12: "The parts counters are kind of confusing wor what the fraction means sometimes."): the counters show what is on board, and no fraction. Under them stands in words what is missing, and for what (proc/spider.js's words)
-    const t = [S.all ? '\u221e' : String(pk.sticks), S.all ? '\u221e' : String(pk.paper), F.spider.words(S, G.rankWant || pk.rank, rankMay())]; for (let i = 0; i < 3; i++) if (el.stockT[i].textContent !== t[i]) el.stockT[i].textContent = t[i];
-    if (el.stockBl) { let on = 0; for (let e = 0; e < F.keeper.NE; e++) if ((G.K[F.keeper.EM] >> e) & 1) on += G.K[F.keeper.EB + e] - F.motor.BASE; const left = pk.blades - on, no = !(left > 1) || G.K[F.keeper.EM] === 0; if (el.stockBl.hidden !== no) el.stockBl.hidden = no; if (!no) put(el.stockB, String(left)); } // build 216: the prop blades that find no engine
+  function poolShow() { // build 260 (Tony, 2026-12-26: "all into one beautiful drawn look"): what the instruments show of the pools and the engines (render/dials.js's P): the bands, the engines that stand and the ones that the player wants, the sticks and the squares on board with what the next thing takes (proc/spider.js's wants), and what she does now.
+    // Builds 203 to 258 had the bands' circle, the counters with a line of words, and the rank's buttons, each on its own
+    const D = F.dials.P, S = G.Sp, pk = G.Wn ? G.Wn.pk : null, on = !G.testing && !!S && !!pk && G.grow, fly = on && !!S.pk && pickOn(); D.on = fly; D.eng = 0; D.want = 0; if (!on) return; if (G.rankWant === pk.rank) G.rankWant = 0; // at home the wing shows the engines that the player asks for, and no pool
+    const K = F.keeper, r = G.rankWant || pk.rank, most = F.spider.ranks(G.St), more = G.St.forms > 1, go = rankMay(), W = F.spider.wants(S, r), own = S.k < S.until, d = fly ? F.spider.doing(S) : ''; D.bands = fly ? pk.bands : 0; D.eng = flying() ? pk.eng : r; D.want = r; D.can = more && r < most && go; D.low = more && r > 1; D.ready = D.can && flying() && r === pk.rank && S.offer > 0 && S.ready; D.all = S.all;
+    D.have[0] = own ? pk.paper : S.full[1]; D.have[1] = own ? pk.sticks : S.full[0]; D.need[0] = W[1]; D.need[1] = W[0]; D.need[2] = fly ? W[2] : 0; D.words = d ? d[0].toUpperCase() + d.slice(1) : D.ready ? 'Engine ' + (r + 1) + ' is ready' : '';
+    let n = 0, runs = 0; for (let e = 0; e < K.NE; e++) if ((G.K[K.EM] >> e) & 1) { if (flying() && G.K[29] !== 1 && G.K[K.EX + e] !== 1 && G.K[K.EF + e] > 1e-4) runs |= 1 << n; n++; } D.runs = runs; let used = 0; for (let e = 0; e < K.NE; e++) if ((G.K[K.EM] >> e) & 1) used += G.K[K.EB + e] - F.motor.BASE; const left = pk.blades - used; D.blades = left > 1 && n > 0 ? left : 0; // (blades, build 216: the prop blades that find no engine) the engines from left to right, as the props stand: a bit for each one that pulls
   }
   const ASK = { k: new Float64Array(9), go: false }; // build 224: the numbers that the last answer holds for, and the answer
   function rankMay() { // build 224: may the player's count go one higher (proc/spider.js's may)? Asked again when one of its numbers changed. What is missing stands in S.ask
@@ -381,12 +377,6 @@ FBF.main = (function () {
   function rankPush(d) { // build 219 (Tony, 2026-12-23, 21:30): a press of promote (1) or demote (-1): the player's rank, one engine more or less, into the log. It counts at home too, so a flight can go straight for 3 or 5 engines from its start
     const pk = G.Wn ? G.Wn.pk : null; if (!pk || !G.grow || G.testing || !G.I.live) return; const r = Math.max(1, Math.min(F.spider.ranks(G.St), (G.rankWant || pk.rank) + d)); if (d > 0 && !F.spider.may(G.Sp, r)) return; G.rankWant = r; ASK.k[0] = -1; // (build 224: not past what the bands and the parts on board make)
     F.inputs.push(G.I, 18, r, 0, 0, performance.now());
-  }
-  function rankShow() { // build 219: the engines that the player wants, at the bottom right (shell.html's #rank), and under them how many stand while she still works toward that. The button up bobs when the parts for the next engine are on board
-    const el = G.el, S = G.Sp, pk = G.Wn ? G.Wn.pk : null, on = !!el.rank && !G.testing && G.grow && !!S && !!pk && G.St.forms > 1; if (!el.rank) return; if (el.rank.hidden === on) el.rank.hidden = !on; if (!on) return;
-    if (G.rankWant === pk.rank) G.rankWant = 0; const r = G.rankWant || pk.rank, most = F.spider.ranks(G.St), can = r < most && rankMay(), go = can && flying() && r === pk.rank && S.offer > 0 && S.ready, key = r * 100 + pk.eng * 8 + (flying() ? 2 : 0) + (go ? 1 : 0) + (can ? 4 : 0); if (key === G.rankSeen) return; G.rankSeen = key;
-    put(el.rankN, String(r)); put(el.rankE, flying() && pk.eng !== r ? pk.eng + ' built' : r === 1 ? 'engine' : 'engines'); el.demote.disabled = r <= 1; el.promote.disabled = !can; el.promote.classList.toggle('ready', go);
-    el.promote.title = r < most ? 'Promote: ' + (r + 1) + ' engines' : 'Promote'; el.demote.title = r > 1 ? 'Demote: ' + (r - 1) + (r === 2 ? ' engine' : ' engines') : 'Demote'; for (const b of [el.promote, el.demote]) b.setAttribute('aria-label', b.title);
   }
   const BVW = [F.nav.vp, F.pip.vp]; // build 251: the frame's two views
   const BW = { dt: 0, k: 0, flying: false, rest: false, V: [0, 0, 0], M: 1, mid: [0, 0, 0], ahead: [0, 1, 0], right: [1, 0, 0], St: null, Sx: null, wood: null, seed: 0, o: -1, t: 0 }; // build 237: the flight as the birds see it (proc/birds.js's tick), as the newest frame shows the plane
@@ -685,10 +675,10 @@ FBF.main = (function () {
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
-    G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.bands = $('bands'); G.el.bandsN = $('bandsN'); G.el.bandsE = $('bandsE'); G.el.stock = $('stock'); G.el.stockT = ['stockS', 'stockP', 'stockE'].map($); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levStick = $('leverStick'); G.el.levHead = $('leverHead'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; G.el.stockB = $('stockB'); G.el.stockBl = $('stockBl'); // build 164: the throttle
+    G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levStick = $('leverStick'); G.el.levHead = $('leverHead'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; // build 164: the throttle
     if (G.el.lev) G.lev = throttle(G.el.lev, G.el.levStick, G.el.levHead, G.el.levNum, -1, LEVER.reach); G.el.minis = $('minis'); G.minis = []; minis(); // build 215: and the engines' own
     G.el.engs = $('engs'); try { G.engsOpen = localStorage.getItem('fbf.engines') !== '0'; } catch (e) { G.engsOpen = true; } if (G.el.engs) G.el.engs.onclick = function () { G.engsOpen = !G.engsOpen; try { localStorage.setItem('fbf.engines', G.engsOpen ? '1' : '0'); } catch (e) { /* kept for this page's life */ } }; // the pill (Tony: "They have a little hide throttled pill that hides and shows them.")
-    for (const k of ['rank', 'rankN', 'rankE', 'promote', 'demote']) G.el[k] = $(k); G.rankWant = 0; G.rankSeen = -1; if (G.el.rank) { G.el.promote.onclick = function () { rankPush(1); this.blur(); }; G.el.demote.onclick = function () { rankPush(-1); this.blur(); }; } // build 219: the player's rank (blur: the space bar starts the flight, and it does not press the button again)
+    G.rankWant = 0; F.dials.on.rank = rankPush; F.dials.on.hand = F.rig.hand; F.dials.on.picks = (c, pt) => { const V = G.Wn.Wd.valley, pk = G.Wn.pk; return pk && pickOn() && !F.pickups.taken(pk, c) && PKR.pend.indexOf(c) < 0 && F.pickups.at(V, c, pt) ? F.pickups.kindOf(V, c, PKR.gift.get(c) || 0) : -1; }; // build 219: the player's rank. Build 260: the instruments ask for it, for a turn of the view, and for what hangs near
     G.spX = 0; G.spY = 0; G.spOn = false; G.supShown = -2; G.windShown = -9; // build 156: the spider's marker, and her Super build (build 157's name). Build 200: the super wind's button
     G.el.sup.onclick = function () { if (!G.testing && !G.C.paused && flying() && G.Sp) F.spider.superBuild(G.Sp, G.C.k); };
     if (G.el.wind) G.el.wind.onclick = function () { if (!G.testing && !G.C.paused && flying()) F.inputs.push(G.I, 12, 0, 0, 0, performance.now()); }; // build 200: a press of the super wind, into the log at the next step to record; the logic takes it while it is ready

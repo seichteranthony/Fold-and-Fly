@@ -8,7 +8,9 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 |---|---|
 | `hook.js` | Stands between the game's modules: where the game draws its picture, the brush draws it. It also gives the painter its time, and it keeps the setting and the numbers to copy |
 | `grove.js` | The trees, as a part that plugs in. It is the only file here that knows the forest's files. Without it the hook flies with no trees |
-| `dials.js` | The compass with the golden acorn, the speed, the climb, the horizon and the altitude line: HTML and CSS alone, from the newest step's numbers |
+| `dials.js` | The instruments: the round piece with the map, the compass, the bands and the engines, the altitude's line, the two lines of the right margin and the pie. HTML and SVG alone, from the newest step's numbers |
+| `quill.js` | The page's own brush: strokes, digits and letters as filled SVG shapes, for the instruments |
+| `globe.js` | The map in the compass, a ball with the valley on it |
 | `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |
 | `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
 | `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
@@ -50,7 +52,7 @@ Revert build 256's commit and push. The page is build 255's again a minute later
 - The house at the start: only the ground's shape.
 - The night: the moon shows, and nothing gets darker yet.
 - The traveling crease of a fold.
-- The globe's map in the compass, the sun and moon sign with the dark mode, and the parts line at the right.
+- The sun and moon sign with the dark mode.
 
 Most pickups hang in the trees. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
 
@@ -58,11 +60,15 @@ Most pickups hang in the trees. The birds lose the plane under them (`forestlab/
 
 - The hook wraps functions of the game's modules (`FBF.render.draw`, `ready`, `destroy`, `window`, `wheels`, `FBF.touch.flush`, `FBF.engine.create` and `recordSteps`, `FBF.perf.answer` and `frame`, and the options' own `attach`). These can become plain calls once the older drawing has nothing left to paint.
 
-## The compass and the instruments
+## The instruments
 
-- Tony, 2026-12-25, 23:30: "I can't figure out if I went backwards. Gimme a compass on top we are meant to follow the acorn." The ring turns with the plane's nose, so its top is where the plane flies. The golden acorn stands on the way down the valley (Claude's reading: the acorn lies at the valley's end). When it is behind the plane it beats, and a line says so.
-- The instruments are his words of about 2026-12-01: "I need basic flight instruments. A graphical speed and sink rate. Gyroscope stuff. Wrap it around the minimap with little symbols." The altitude line is from 2026-12-15 (`dials.js` quotes it).
-- Only transforms move, so the page's thread draws nothing for them.
+Tony, 2026-12-26: "all into one beautiful drawn look" (all of his words: `docs/FBF_spec.md`, 9.3, "The drawn instrument"). Before build 260 the compass of test 4 stood under the small viewport, and the bands, the counters and the rank's buttons stood each on its own.
+
+- **The brush of the page** (`quill.js`): a stroke is as wide as a flat brush leaves it that is held at one angle, so a curve swells and thins by itself, and a ring, a digit and a chevron have the same hand. A stroke ends in hairs, and light streaks run in it. Each picture is made once.
+- **What moves** goes by a transform alone, so the page's thread draws nothing for it. What is drawn anew: the map 8 times a second at the most, the horizon's ring when the pitch goes 3 degrees on, digits and the pie when they change. In a flight the page writes 4.5 times a picture, from 4.8 in build 258.
+- **The margins' lines** stand still while the loop or the level moves: each part lies in a window that moves, and the picture in it moves back by as much.
+- **The map** goes with the view: a finger that turns the view turns the ball and the compass under it, and the red plane on the ball stands across. The acorn is Claude's reading of "we are meant to follow the acorn": it stands on the ring on the way down the valley. When it is behind the plane it beats, and a line says so.
+- **For a look without a browser** walk the divs of `FBF.dials.parts()` with their places and transforms into one SVG.
 
 ## The small viewport
 
@@ -91,6 +97,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+Build 260, the drawn instrument: 118 steps with a cut end in the same state as on build 259's page, and all 374 unit tests pass. No phone has run it at its commit.
 
 Build 256: 118 steps with a cut end in the same state as on build 255's page. The way home, a lost GPU and a brush that cannot start give no errors. Flights go from build 255 to 256 and back. Both lab pages run. The unit tests pass. No phone has run it at its commit. Its parts ran on Tony's phone as test 11, on build 255: near trees 60 pictures a second with none late, 98 of 120 steps a second, so the game at 76% of real time, and farther off 114, so 95%.
 
