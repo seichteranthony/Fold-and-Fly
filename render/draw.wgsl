@@ -368,6 +368,34 @@ fn wheelAt(vi: u32, a: vec4<f32>, b: vec4<f32>, x: vec4<f32>, y: vec4<f32>) -> H
   return vec4<f32>(select(vec3<f32>(0.957, 0.945, 0.918), vec3<f32>(0.114, 0.106, 0.094), band || r > 0.2), select(1.0, 0.4, kind == 2u));
 }
 
+struct UOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) s: vec4<f32>, @location(2) @interpolate(flat) c: vec4<f32>, @location(3) @interpolate(flat) m: vec4<f32>, @location(4) @interpolate(flat) u: vec4<f32> }
+@vertex fn vsU(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) c: vec4<f32>, @location(3) k: vec4<f32>) -> UOut { // the first gun: a stroke with round ends that faces the eye, for the critter, his gun, the shots and their hits (proc/gunner.js's strokes). a and b: its ends and their radii (m), c: its color,
+  // k: the joint that carries it, whose turn its ends then follow (-1: they stand in the world), its least radius (px), how strong the end a shows, and how far behind its place it hides (m: an outline stands behind what it goes round). Six vertices
+  var o: UOut; var pa = a.xyz; var pb = b.xyz; if (k.x >= 0.0) { let j = u32(k.x + 0.5); let q = trn[2u * j]; let x = mix(old[3u * j].xyz, pos[2u * j].xyz, cam.a.x); pa = x + qrot(q, pa); pb = x + qrot(q, pb); }
+  let s = vec2<f32>(length(vec3<f32>(cam.vp[0].x, cam.vp[1].x, cam.vp[2].x)), length(vec3<f32>(cam.vp[0].y, cam.vp[1].y, cam.vp[2].y))) / cam.eye.w; let A = cam.vp * vec4<f32>(pa, 1.0); let B = cam.vp * vec4<f32>(pb, 1.0); // s: a pixel in clip space
+  let away = k.w * normalize(pa - cam.eye.xyz); let Z = cam.vp * vec4<f32>(select(pa, pb, vi == 1u || vi == 2u || vi == 4u) + away, 1.0);
+  if (A.w < 0.01 || B.w < 0.01) { o.p = vec4<f32>(0.0, 0.0, -1.0, 1.0); return o; }
+  let ra = max(a.w * cam.eye.w / A.w, k.y); let rb = max(b.w * cam.eye.w / B.w, k.y); let d = (B.xy / B.w - A.xy / A.w) / s; let l = length(d); let u = select(vec2<f32>(1.0, 0.0), d / l, l > 1e-3); let r = max(ra, rb) + 1.0;
+  let far = vi == 1u || vi == 2u || vi == 4u; let up = select(-r, r, vi == 2u || vi == 4u || vi == 5u); let E = select(A, B, far); let e = u * select(-r, r, far) + vec2<f32>(-u.y, u.x) * up;
+  o.p = vec4<f32>(E.xy + e * s * E.w, E.w * Z.z / Z.w, E.w); o.q = vec2<f32>(select(-r, l + r, far), up); o.s = vec4<f32>(l, ra, rb, k.z); o.c = c; o.u = vec4<f32>(u, 0.0, 0.0); var h = pa; if (k.x >= 0.0) { let j = u32(k.x + 0.5); h = mix(old[3u * j].xyz, pos[2u * j].xyz, cam.a.x); } let H = cam.vp * vec4<f32>(h, 1.0); o.m = vec4<f32>(A.xy / A.w / s, H.xy / max(H.w, 0.01) / s, ); o.u.z = 0.001 * cam.eye.w / A.w; o.u.w = a.w * 1000.0; return o;
+}
+fn penH(p: vec2<f32>) -> f32 { let q = fract(p * vec2<f32>(0.1031, 0.1030) + 0.137); let d = q + dot(q, q.yx + 33.33); return fract((d.x + d.y) * d.x * 7.13); }
+fn penN(p: vec2<f32>) -> f32 { let i = floor(p); let f = fract(p); let w = f * f * (3.0 - 2.0 * f); return mix(mix(penH(i), penH(i + vec2<f32>(1.0, 0.0)), w.x), mix(penH(i + vec2<f32>(0.0, 1.0)), penH(i + vec2<f32>(1.0, 1.0)), w.x), w.y); }
+@fragment fn fsU(i: UOut) -> @location(0) vec4<f32> {
+  let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let d = length(e); let r = mix(i.s.y, i.s.z, t); let mode = floor(0.5 * i.s.w);
+  if (mode < 0.5) { let v = i.c.w * mix(i.s.w, 1.0, t) * clamp(r + 0.5 - d, 0.0, 1.0); if (v < 0.02) { discard; } return vec4<f32>(i.c.xyz, v); }
+  let k = i.s.w - 2.0 * mode; let mm = i.u.z; let X = i.u.xy; let Y = vec2<f32>(-X.y, X.x); let P = (i.m.xy + X * i.q.x + Y * i.q.y - i.m.zw) / mm; let n = (X * e.x + Y * e.y) / max(r, 0.5); // P: the place on the figure (mm on its picture, y up); n: the way out from the stroke's middle
+  let g = 0.6 * penN(P * 3.1) + 0.4 * penN(P * 7.7 + 19.0); let low = dot(n, vec2<f32>(0.55, -0.83));
+  if (mode < 1.5) { // the brush's line round the figure: k mm wide where it is widest, thick below and to the right, thin above, and it wavers
+    let w = k * (0.34 + 0.66 * smoothstep(-0.7, 0.9, low)) * (0.62 + 0.76 * penN(P * 0.33 + 5.0)); let R = r - (k - w) * mm; let dry = smoothstep(0.30, 0.52, g + 0.42 * smoothstep(0.25, 0.75, penN(P * 0.21 + 40.0)) ); let v = i.c.w * clamp(max(R, r - k * mm + 0.9) + 0.5 - d, 0.0, 1.0) * mix(0.72, 1.0, dry); if (v < 0.02) { discard; } return vec4<f32>(i.c.xyz, v); }
+  let v = i.c.w * clamp(r + 0.5 - d, 0.0, 1.0); if (v < 0.02) { discard; }
+  if (mode < 2.5) { // the paper with a wash: the color sinks in below and to the right, with a wet edge
+    let a = low * min(1.0, d / max(r, 1.0)) + 0.5 * (penN(P * 0.28 + 11.0) - 0.5) - (0.9 - 1.1 * k); let wash = smoothstep(-0.10, 0.16, a) * (0.80 + 0.20 * smoothstep(0.5, 0.1, a)) * (0.80 + 0.35 * g); return vec4<f32>(mix(vec3<f32>(0.972, 0.955, 0.915) * (0.97 + 0.04 * g), i.c.xyz, clamp(wash, 0.0, 1.0)), v); }
+  if (mode < 3.5) { // one press of a full brush: dark at its edge, with dry streaks along it toward its end
+    let y = e.y / max(r, 0.5); let row = penN(vec2<f32>(i.q.x / mm * 0.16 + i.u.w * 3.7, y * 5.0 + i.u.w * 9.1)); let gap = smoothstep(0.0, 0.16, row + 0.35 * g - k * (0.30 + 0.45 * t)); let deep = mix(0.80, 1.12, 0.6 * row + 0.4 * g); return vec4<f32>(mix(i.c.xyz, vec3<f32>(0.93, 0.91, 0.87), (1.0 - gap) * 0.75) / deep, v); }
+  return vec4<f32>(i.c.xyz * mix(1.05, 0.80, smoothstep(0.30, 0.36, low * min(1.0, d / max(r, 1.0)) - 0.25 + k)), v); // flat color with one step of shade, as the birds' cartoon has it
+}
+
 @fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
   return i.c;
 }

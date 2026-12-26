@@ -771,7 +771,8 @@ FBF.cpuStep = (function () {
     // glue's as they were: a kick changes speeds, not places. Moved as if the joints had always moved so, the history held a motion that the glue never saw: the glue stopped the kicked joints
     // within the slot, and BDF2 threw them back at half the kick's speed (or, with the glue's history from those places, let them run on and break 24 glued ends at 3 m/s). A set starts a new state:
     // every joint at the set velocity as if it had always moved so (a throw, or home at rest), and the glue's history the bends now
-    if (inp.kick) for (let i = 0; i < n; i++) if (St.vel[i * 4 + 3] > 0.5) for (let c = 0; c < 3; c++) { v[i * 3 + c] += inp.kick[c]; O.vm[i * 3 + c] += inp.kick[c]; }
+    if (inp.kick) for (let i = 0; i < n; i++) if (inp.kickOn ? inp.kickOn.indexOf(i) >= 0 : St.vel[i * 4 + 3] > 0.5) // kickOn: the two joints of a gun's kick
+      for (let c = 0; c < 3; c++) { v[i * 3 + c] += inp.kick[c]; O.vm[i * 3 + c] += inp.kick[c]; }
     if (inp.set) { O.dtp = h; O.kindp = 0; O.ghNow = true; O.caught = false; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { v[i * 3 + c] = inp.set[c]; O.vm[i * 3 + c] = inp.set[c]; O.xm[i * 3 + c] = x[i * 3 + c] - h * inp.set[c]; } } // a set's history: a slot of h, as the GPU's throw (frame.wgsl's pre)
     const free = inp.calm === 1; let rolls = inp.calm === 2; // build 247 (the step's word 71 at 1; proc/keeper.js's calm): the plane flies free, so the step looks for no contact, starts at the carried shape, and takes the whole of its one coarse correction (particle/frame.wgsl's flies). 2: it rolls or rests: in a slot with no impact it starts there too, and takes the whole of its correction (rolls)
     let dt = h, hold = O.caught, touched = false; O.ct = null;

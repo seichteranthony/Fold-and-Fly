@@ -26,12 +26,13 @@
 // - Build 241 (Tony, 2026-12-25, 17:29, to a gram of weight in the nose for each step of the long wing: "B as a setting. Easy mode."): easy mode, on or off (O.easy). Off at the start (Claude's choice): the tail's strips hold the long planes. On: the nose carries the weight, so those planes balance by themselves (proc/pickups.js's weight). It acts at once, in the flight that
 //   runs too (proc/main.js's pickWatch). The accept test runs with it off.
 // - Build 242 (Tony, 2026-12-25, to "Should I put the guns' sounds in the game, with their sliders in its Sound tab?": "Put them in"): the group Weapons, the sliders of proc/arms.js.
+// - With the first gun (Tony, 2026-12-26, to three looks of Professor Pip: "Make it a setting."): his look (O.pip), three buttons in the Graphics tab: ink on paper (the start), brush strokes or cut paper (proc/gunlook.js's LOOK). It acts at once.
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
   'use strict';
   const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
-  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, easy: false, sound: true, tab: '', el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
+  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, easy: false, pip: 0, sound: true, tab: '', el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
   const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
   const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
     { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },
@@ -39,9 +40,9 @@ FBF.opts = (function () {
     { lo: 'zin', hi: 'zout', min: 0.2, max: 4, txt: times, ids: ['optCamLo', 'optCamHi', 'optCamLoTxt', 'optCamHiTxt', 'optCamFill'] }]; // build 197: the camera's in and out
   const toPos = (P, v) => Math.round(STEPS * Math.log(v / P.min) / Math.log(P.max / P.min)), toVal = (P, p) => P.min * Math.pow(P.max / P.min, p / STEPS);
   function starts() { if (!O.slow) { O.slow = FBF.slowmo.S.hold; O.fly = FBF.rig.S.fly; O.zin = FBF.rig.S.zin; O.zout = FBF.rig.S.zout; } } // build 197: the modules' own starts, the first time
-  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; O.easy = o.easy === true; if (typeof o.tab === 'string') O.tab = o.tab; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
+  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; O.easy = o.easy === true; if (o.pip === 1 || o.pip === 2) O.pip = o.pip; if (typeof o.tab === 'string') O.tab = o.tab; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
   function moved() { const P = FBF.hear.H.P, S = FBF.hear.P0, o = {}; for (const k in S) if (k !== 'tLo' && k !== 'tHi' && P[k] !== S[k]) o[k] = P[k]; return o; } // build 226: the sound's sliders that stand elsewhere than at their starts
-  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, easy: O.easy, tab: O.tab, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
+  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, easy: O.easy, pip: O.pip, tab: O.tab, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
   function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
   function show() { // the panel's numbers from O
     const E = O.el; if (!E) return;
@@ -49,6 +50,7 @@ FBF.opts = (function () {
     for (const k of [0, 30, 60]) E.fps[k].setAttribute('aria-pressed', O.fps === k ? 'true' : 'false');
     if (E.limOn) { E.limOn.setAttribute('aria-pressed', O.limits ? 'true' : 'false'); E.limOff.setAttribute('aria-pressed', O.limits ? 'false' : 'true'); }
     if (E.easyOn) { E.easyOn.setAttribute('aria-pressed', O.easy ? 'true' : 'false'); E.easyOff.setAttribute('aria-pressed', O.easy ? 'false' : 'true'); }
+    if (E.pip) E.pip.forEach((b, i) => b.setAttribute('aria-pressed', O.pip === i ? 'true' : 'false'));
     if (E.sndOn) { E.sndOn.setAttribute('aria-pressed', O.sound ? 'true' : 'false'); E.sndOff.setAttribute('aria-pressed', O.sound ? 'false' : 'true'); for (const put of E.snd) put(); }
     if (E.world) { const SC = FBF.world.VAL.SCALE; E.world.value = String(Math.round(STEPS * Math.log(O.world / SC[0]) / Math.log(SC[1] / SC[0]))); E.worldTxt.textContent = times(O.world) + (O.G && O.G.K[0] !== 0 && O.world !== FBF.world.VAL.scale ? ' (from home)' : ''); }
   }
@@ -87,6 +89,7 @@ FBF.opts = (function () {
     for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; apply(); show(); save(); };
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };
+    E.pip = [0, 1, 2].map((i) => $('optPip' + i)); if (E.pip.every(Boolean)) E.pip.forEach((b, i) => { b.onclick = function () { O.pip = i; show(); save(); }; }); else E.pip = null;
     E.easyOn = $('optEasyOn'); E.easyOff = $('optEasyOff'); // build 241: easy mode
     if (E.easyOn && E.easyOff) for (const b of [E.easyOn, E.easyOff]) b.onclick = function () { O.easy = b === E.easyOn; show(); save(); };
     sound($); // build 226

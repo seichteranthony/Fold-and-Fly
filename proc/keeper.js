@@ -43,7 +43,7 @@ FBF.keeper = (function () {
   const EVEN = 0.02; // build 215: levers this near to each other are even. Claude's number
   const LEARN = 4; // s: build 216: how fast the big throttle's target learns from the climb (build 94's autopilot: tauI)
   const NE = 5, EM = 67, EL = 68, EX = 73, ET = 78, EA = 83, EF = 88, EW = 93, TL = 98, TD = 99, TT = 100, TH = 101, MA = 102, HE = 103, GO = 104, EB = 105, EP = 110, VZ = 115, WG = 116, AIR = 117, FU = 118, AT = 142, NO = 143, AO = 144, NH = 145, NW = 146, RB = 150, RR = 151, ES = 152, HG = 153, SP = 154, SF = 155, AC = 156, CW = 157, AR = 158, AB = 159, GN = 160, QB = 161, QT = 162, QL = 163, NONE = 1e9;
-  function make() { { const K = new Float64Array(164); K[SF] = 1; K[RB] = NONE; K[AB] = NONE; return K; } } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
+  function make() { { const K = new Float64Array(168); K[SF] = 1; K[RB] = NONE; K[AB] = NONE; return K; } } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
   function turning(K) { // build 215 (Tony, 2026-12-23, 22:38: "Throttle to a side prop will turn the plane as desired by the player."): does a throttle that he set by hand differ from the others (build 216: the manager's own uneven levers are no turn). A prop that is off is no turn: the trim holds the plane straight on the others (proc/trim.js's still)
     const m = K[EM]; if ((m & K[MA]) === 0) return false; let lo = Infinity, hi = -Infinity; for (let e = 0; e < NE; e++) if ((m >> e) & 1 && K[EX + e] !== 1 && e !== K[HE] - 1) { const v = K[EL + e]; if (v < lo) lo = v; if (v > hi) hi = v; } return hi - lo > EVEN; }
   const AC12 = [20, 21, 22, 23, 36, 37, 40, TL, AT, ES, HG, SF], IN12 = [20, 21, 22, 23, 26, 27, 37, 77, 121, 133, 134, 135], NONE12 = new Float64Array(12); // build 244: where K holds the twelve numbers of the trim that acts (proc/trim.js's numbers), and where a step's controls bring each of them (proc/inputs.js's c)
@@ -197,6 +197,11 @@ FBF.keeper = (function () {
     if (!live) K.fill(0, 126, 142); else if (c && c[92]) for (let h = 0; h < 2; h++) { const w = c[92] >> (4 * h), a = 93 + 8 * h, k = 126 + 8 * h; if (w & 1) { K[k] = c[a]; K[k + 1] = c[a + 1]; } if (w & 2) { K[k + 2] = c[a + 2]; K[k + 4] = c[a + 3]; } if (w & 4) { K[k + 5] = c[a + 4]; K[k + 6] = c[a + 5]; } }
     for (let h = 0; h < 2; h++) { const k = 126 + 8 * h, on = K[k] > 0; for (let i = 0; i < 8; i++) P[92 + 8 * h + i] = on ? K[k + i] : 0; }
   }
+  function gun(K, c, P, live, ring, q) { // the first gun (Tony, 2026-12-24: "Kick is real"): a shot's kick in a step's words 8 to 11, on the two joints that the word 70 names. The critter takes it with his arms and legs, so it comes over PHYS.guns.legs s of game time, most of it first. K[164]: the two joints (a * 2048 + b; 0: no kick left), K[165..167]: the velocity change that is left (m/s)
+    if (!live || P[11] > 1.5) K[164] = 0; else if (c && c[136] === 3) { if (K[164] !== c[140]) K.fill(0, 165, 168); K[164] = c[140]; for (let i = 0; i < 3; i++) K[165 + i] += c[137 + i]; }
+    if (K[164] === 0 || P[11] !== 0) return; const dt = FBF.ring.has(ring, q) ? ring.f[FBF.ring.at(ring, q) + 12] : 0, s = 1 - Math.exp(-(dt > 0 ? dt : 1 / T.rate) / P_.guns.legs); // dt: the newest told slot's time, so the kick keeps its pace in the slow motion
+    for (let i = 0; i < 3; i++) { P[8 + i] = s * K[165 + i]; K[165 + i] -= P[8 + i]; } P[11] = 1; P[70] = K[164] + 1; if (Math.abs(K[165]) + Math.abs(K[166]) + Math.abs(K[167]) < 1e-3) K[164] = 0;
+  }
   function rocks(K, c, P, live, ring, s) { // build 243 (spec 12.10): the raven's stones in a step, its words 116 to 127 (particle/frame.wgsl's rockS). The page sends a stone as four inputs of kind 24 (proc/birds.js), and from then on the step flies it, so a replay needs no raven. K[147..149]: for each stone 0, or the step in which it
     // started, plus 1, while it may still fall: until the summary of a step after that one shows that it lies on the ground, or for ROCK.life s
     P.fill(0, 116, 128); if (!live) { K.fill(0, 147, 150); return; }
@@ -275,6 +280,7 @@ FBF.keeper = (function () {
     chunk(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 231: the chunk that the spider webs
     holds(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 237: the birds' holds
     rocks(K, ctl || null, P, P[1] === 1 && !!Wn.grow, ring, s); // build 243: the raven's stones
+    gun(K, ctl || null, P, P[1] === 1 && !!Wn.grow, ring, q); // the first gun's kick
     P[71] = calm(K, s, P, Wn, ring, q);
     P[40] = K[35] === 1 ? K[37] : 0; P[41] = 0; P[42] = rib; P[43] = Wn && Wn.pk ? FBF.pickups.weight(Wn.pk) : 0; // (build 241: 43 easy mode's weight in the nose, kg) (build 205: 42 the rib at the wing's split) build 167: the trim's differential of the props' pull, while an engine acts
     P[3] = Wn && K[0] !== 0 && K[1] !== 4 && !(gv && gv.valley) ? 1 : 0; // the catch, on from the throw until home. Build 179: a splat has none, for its hit is the ground's. Build 199: a cruise in the valley has none

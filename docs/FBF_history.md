@@ -3136,3 +3136,28 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 23:14: "Contin
 
 **Checks here**: 318 of 318 unit tests, 11 of them new. The software GPU: the growth's check with the rock and the fists (0.27 um from the CPU step at the most among the new slots), and one visit each of the merlin at level 5, the raven at level 10, the falcon at level 1 and the flock at level 10. The page's own loop with "Send a bird" ran with no error. The accept test ran on no phone before the push.
 
+### Build 249: Professor Pip and the first gun (2026-12-26)
+
+Tony, 2026-12-25, 17:18: "For now we are going small to medium to large to structural in one gun. [...] Start small. Start shooting. I'll go add one bird." Claude picked the slingshot. The first gunner was a stand-in mouse. Tony, 21:02: "Where did you get that charachter?", and 21:16: "Make him Pip". Then 2026-12-26, 02:23: "Weaken it first", 02:47: "Test page first", 05:17: "How he looks", 05:33, to three looks on a sheet: "Make it a setting.", and 06:28, to the question if Pip goes into the live game: "Yes."
+
+**The gun is physics.** The band's energy gives the speed (15.3 m/s) and the kick (2.6 mN s a shot). The kick goes through the log into the two joints of his place, so a replay has it.
+
+**The first slingshot was too good**: with a wind of 1.2 s and a scatter of 0.5 degrees it beat the merlin in 20 of 20 visits, with no bite. Now it winds for 3 s and scatters by 3 degrees.
+
+**What he does against each kind** (the lab, 20 visits each, from the open hull and from the window, against the visit with no gunner):
+
+| Bird, level 1 | With no gunner | Hull | Window |
+|---|---|---|---|
+| Merlin: bites that land | 4 of 4 | 2.0 | 2.9 |
+| Merlin: falls | 0% | 40% | 35% |
+| Falcon: stoops | 3 | 2.3 | 2.5 |
+| Falcon: falls | 0% | 40% | 25% |
+| Raven: stones let go | 4.1 | 3.6 | 3.6 |
+| Starlings: bites that land | 6 of 6 | 6 | 6 |
+
+- He gets three shots at a flock, and about one of them hits. The flock is done before he winds the band again.
+- **A bird of level 10 falls more often than one of level 1**: 80 to 85% of the falcons and 60 to 70% of the merlins. It is a larger target, and one hit takes one stroke of it, whatever its size.
+
+**From main**: the save of the flight's place (8939bbb) is in the page from this build on. The number of the CPU state's words is 168 and the snapshot's version is 48, after build 247's 164 and 47.
+
+**Checks here**: 337 of 337 unit tests. The software GPU against the CPU step: a kick of 1 m/s on his two joints agrees to 0.98 um after 3 steps, and the GPU twice is the same. On the page's own loop he met the merlin, the falcon and the starlings of level 1 with no error. No phone ran the build before the push.

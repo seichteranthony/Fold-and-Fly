@@ -7,7 +7,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.pip = (function () {
   'use strict';
-  const NAMES = ['The plane', 'The spider']; // build 215: whom the window can look at. The other characters join as they are drawn
+  const NAMES = ['The plane', 'The spider', 'The gunner']; // build 215: whom the window can look at. The other characters join as they are drawn
   const PIP = { bird: 1.9, char: 0.35, glide: 0.25, zoom: [1, 0.6, 1.7], spin: 0.25, reach: 2.2, rise: 0.45, ease: 0.6, fov: 55 * Math.PI / 180, near: 0.02, far: 400, over: 0.05 }; // build 94's numbers: its zooms,
   // the orbit's rate (rad/s of real time), its reach (the plane's spans times the zoom) and its rise (a share of the reach), the ease's time (s), the lens (top to bottom), and the eye's least height over the floor (m)
   const S = { who: 0, rel: new Float64Array(3), zoom: 0, th: 0, on: 0, span: 1, sp: new Float64Array(2), St: null, Sx: null, ver: -1, off: new Float64Array(6), bird: 0, bat: new Float64Array(3), bfw: new Float64Array(3), bsp: 1 }, tgt = new Float64Array(6), e = new Float64Array(8), V = new Float32Array(16), Pm = new Float32Array(16), vp = new Float32Array(16); // off: the eye's place and its aim about the plane, eased

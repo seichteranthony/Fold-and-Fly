@@ -34,7 +34,7 @@ struct Step {
   wq: vec4<f32>,   // build 214, the crane's string (webJ; proc/keeper.js's web): its tip (m, in the world); w its pull while its length stays (N)
   wc: vec4<f32>,   // the middle of its place on the plane (m, in the design); w how its pull grows with the speed at which it gets longer (N s/m)
   wm: vec4<f32>,   // where its pull acts as a whole: the middle of its strands (m, in the design); w 1 over the sum of the strands' shares
-  wk: vec4<f32>,   // its most pull (N; 0: no string); 1 over the square of its strands' reach (1/m^2); 0, 0
+  wk: vec4<f32>,   // its most pull (N; 0: no string); 1 over the square of its strands' reach (1/m^2); (the first gun) the two joints of a gun's kick, a * 2048 + b + 1, or 0 (pre); 0
   pe: array<vec4<f32>, 2>, // build 215, the engines (airR; proc/keeper.js's engine): for each entry of the props' table, up to 8, its engine's pull past wind.w (N)
   fs: vec4<f32>,   // build 218, the spider's webs on what broke off, while the float carries the plane (webS, haulF, airL, webT; FBF.PHYS.reel): how a part slows near its place in the plane (1/s; 0: no float), its fastest turn (rad/s; build 239), its most speed (m/s), the webs' grip on that motion (1/s)
   ba: vec4<f32>,   // build 231, the chunk that the spider webs (proc/keeper.js's chunk): the low corner of its box (m, in the design); w (build 239): 1 while the listed sticks are free, 2 while every damaged stick is (webS)
@@ -464,7 +464,8 @@ fn pointW(k: u32, end: u32) -> f32 { let t = yb[ys(k) + 2u].x; return select(1.0
   }
   if (j >= D.s.x) { return; }
   let v = vel[j];
-  if (v.w > 0.5) { vel[j] = vec4<f32>(v.xyz + S.kick.xyz, v.w); old[3u * j + 2u] = vec4<f32>(old[3u * j + 2u].xyz + S.kick.xyz, 0.0); }
+  let two = u32(S.wk.z + 0.5); if (select(v.w > 0.5, j == ((two - 1u) >> 11u) || j == ((two - 1u) & 2047u), two > 0u)) { vel[j] = vec4<f32>(v.xyz + S.kick.xyz, v.w); // (the first gun: a gun's kick moves the two joints that the step names)
+    old[3u * j + 2u] = vec4<f32>(old[3u * j + 2u].xyz + S.kick.xyz, 0.0); }
 }
 
 fn segSeg(p: vec3<f32>, q: vec3<f32>, a: vec3<f32>, b: vec3<f32>) -> vec3<f32> { // the closest points of the segments p-q and a-b: (s along p-q, t along a-b, the distance), Ericson's (the lab's seg_seg)

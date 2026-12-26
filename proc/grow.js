@@ -84,7 +84,7 @@ FBF.grow = (function () {
       wt(PB.paper * 0.5e-6 * len(cross([tb[0] - ra[0], tb[1] - ra[1], tb[2] - ra[2]], [ta[0] - rb[0], ta[1] - rb[1], ta[2] - rb[2]])), [0, (ra[1] + rb[1] + ta[1] + tb[1]) / 4, (ra[2] + rb[2] + ta[2] + tb[2]) / 4]);
     };
     const toward = (a, b, d) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return [(b[0] - a[0]) * d / L, (b[1] - a[1]) * d / L, (b[2] - a[2]) * d / L]; }; // d mm from a toward b
-    const lumps = [], propMass = o.propMass || PB.prop, prop = (q) => wt(propMass + PB.wheel, [0, q[1] + 5, q[2]]); // a prop and the hamster's wheel at a band spar's front
+    const pods = [], lumps = [], propMass = o.propMass || PB.prop, prop = (q) => wt(propMass + PB.wheel, [0, q[1] + 5, q[2]]); // a prop and the hamster's wheel at a band spar's front
     const T = { truss: true }, H = { hull: true }, TH = { truss: true, hull: true }, BR = { brace: true };
     const ch = GROW.chord, hs = o.hulls ? Math.max(...o.hulls.map(Math.abs)) + o.reach : o.half, ib = GROW.boomX, ti = Math.tan((o.inc || GROW.inc) * D2R), ts = Math.tan((o.sweep || 0) * D2R), zp = o.zp, zt = zp - GROW.drop * p, dw = GROW.warren, tc = o.tailChord || 2, rows = o.rows || 2;
     const single = !!o.single; // build 159: one hull (Tony, 2026-12-15: "You can start with 1 tail"). The keel carries the prop at its front and the tail with one fin at its back, and the plane has no booms
@@ -344,9 +344,11 @@ FBF.grow = (function () {
             fm = inner; if (fm) cell(PL(k + 1), PL(k), R[0], prev[0], T); fm = sx > 0 ? f & FULL : 0; if (fm) cell(mir(prev[0]), mir(R[0]), R[0], prev[0], T); fm = f; prev = R; } // (the inner wall of a half that stands alone, and the floor between the two halves of a whole cabin)
           for (let i = 0; i < prev.length; i++) stick(prev[i], tg[i], T); } };
       half(0, -1, HALF | FULL); half(0, 1, FULL); half(1, 1, HALF); hullNo = -1; fm = ALLF;
+      { const x = xAt(hullAt[0]), k = w0 + 1, a = [x, k * p, zp], b = [x, (k + 1) * p, zp], W = [x - p, k * p, zp], V = [x - p, (k + 1) * p, zp]; // the first gun's place (Tony, 2026-12-25, 16:31: "the chars shoot light guns out the cabin windows."): the rail in the middle of the left window, and while there is no cabin the keel's top chord beside it.
+        pods.push({ a: m(W), b: m(V), out: -1 }, { a: m(a), b: m(b), out: 0 }); } // out: -1 a window on the left, 0 the open top. The gun's own weight (about a quarter gram) is not on the plane yet: on one side of the plane with two engines it would undo that plane's balance, so it comes with the crew's weight, on both sides
     }
     for (const s of sticks) { const ma = [-s._a[0], s._a[1], s._a[2]], mb = [-s._b[0], s._b[1], s._b[2]], ka = key(ma), kb2 = key(mb), t = byKey.get(ka < kb2 ? ka + '|' + kb2 : kb2 + '|' + ka); if (t && t !== s) s.mirror = t.id; }
-    return { sticks: sticks.map((s) => { const c = Object.assign({}, s); delete c._a; delete c._b; return c; }), skins: skins, bands: o.bands || 1, blades: 2, lumps: lumps, gear: gearOut, hulls: hullAt.map((hi) => xAt(hi) / 1000), reach: (o.reach || 0) * p / 1000, forms: o.forms ? FORMS : 1, longs: o.forms ? STEPS * LONGS : 0, props: o.forms ? propAt : undefined, propMass: propMass, pairs: !!o.pairs, grown: o.name || null, _cg: [0, W8.y / W8.m / 1000, W8.z / W8.m / 1000], _rest: G8.rest };
+    return { sticks: sticks.map((s) => { const c = Object.assign({}, s); delete c._a; delete c._b; return c; }), skins: skins, bands: o.bands || 1, blades: 2, lumps: lumps, pods: pods, gear: gearOut, hulls: hullAt.map((hi) => xAt(hi) / 1000), reach: (o.reach || 0) * p / 1000, forms: o.forms ? FORMS : 1, longs: o.forms ? STEPS * LONGS : 0, props: o.forms ? propAt : undefined, propMass: propMass, pairs: !!o.pairs, grown: o.name || null, _cg: [0, W8.y / W8.m / 1000, W8.z / W8.m / 1000], _rest: G8.rest };
   }
   /* A grown plane (build 94's growPlane, on the air's lattice): its props on the balance point's line, then the box's place (or the keel's reach) for the least margin at or above
      GROW.margin. The neutral point comes from the plane's own lattice once (the box carries no lifting paper), by build 94's rule (frameGlide: the moment's slope over the lift's

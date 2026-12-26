@@ -30,6 +30,11 @@ FBF.PHYS = (function () {
     trim: { minStaticMargin: 0.05,     // a correct trim must be stable in pitch: neutral point at least 5% of the mean chord behind the CG
       attached: 0.85,                  // and keep the flow at least 85% attached on every lifting panel (build 71): near the soft stall a plane slowly spirals
       maxSideslip: 3, maxBank: 8 },    // deg: a folded plane is flyable when its straight trim needs no more crab or bank than this
+    guns: { // the crew's guns (spec 13.6), from this build on. Tony, 2026-12-25, 17:18: "Start small. Start shooting.", and "we are going small to medium to large to structural in one gun". Claude's numbers, all of them physical
+      sling: { pull: 1, draw: 0.04, band: 0.0001, wind: 3, turn: 6, scatter: 3, shot: { mass: 0.00012, r: 0.003, cd: 0.47 } }, // the light slingshot: N at the full draw and m of draw (its energy is half their product), kg of its band, s to load and draw it, rad/s at which the critter turns it, deg of scatter (Tony, 2026-12-26: "Weaken it first". At 1.2 s and 0.5 deg he beat every merlin before its first bite. So he starts slow and with an unsteady paw, the two things that a critter's skill makes better); and its shot: a plastic BB of 6 mm, 0.12 g
+      legs: 0.05,                      // s: a critter that fires by hand takes the kick with his arms and legs, and gives it to the two joints of his place over about this long
+      soft: { wood: { E: 6e8, Y: 4e6 }, ground: { E: 2e7, Y: 1.5e5 }, bird: { E: 1e6, Y: 1e4 } } // Pa: the stiffness and the strength of what a shot dents: bark and wood across the grain, turf, and feathers over flesh
+    },
     spider: { ground: 3, // build 214 (Tony, 2026-12-23, 21:30: "Stopped onbthe ground engines off, the spider should repair 3x as fast."): how many times as fast she works and walks while the float carries the plane at rest
       stick: 0.2, patch: 0.1, batch: 4, speed: 4.5, // s: the spider puts back a stick, patches a paper panel; s between rebuilds; m/s it walks to each job
       catch: [0.9, 0.2], reel: [0.01, 0.045],         // its webs catch a part that breaks loose this long after the break (s), and it reels them in at m/s: [the starting spider, the fully upgraded one]
