@@ -3461,3 +3461,11 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **Not in it** [Claude]: his weight, his arrival after the first empty bands, his skills and the kitchen. The band winds from the step that chose it, up to 2.4 s before he gets there.
 
 **Checks here.** 391 of 391 unit tests, five of them new. A flight in the page showed that he turned to and fro at a full band, which the step winds every second step. So a band counts as work only under 97% of its top, and the wheels shake by the same rule. Looked at in the page on the software GPU: the run, the wheel, both rests and the small viewport, in the three looks. No kernel, no input and nothing in the engine step changed. No phone has run it at its commit.
+
+### Build 269: a short accept test (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 15:56, while build 265 was in work: "Can we make the accept test more targeted anyway? It's a million shit in a row? Can we condense the checks?"
+
+**What it was.** 41 checks and flights in a row, some 5 minutes on his phone, with a report of 100 KB. Each build had added its own. Most of the time went into 14 flights that test the page's logic, which is the same on each device. The checks of the GPU against the CPU step, the only ones that need his phone, took some 50 s of it. The pace came from a flight with the older drawing, and not from the brush.
+
+**What it is.** Three things. The step on his GPU against the CPU step, in twelve checks, and only while the step's code is new to his phone. The whole plane in the game itself: a cruise for the pace, then a dive into the ground. The start plane: the same dive and the spider's repair. The report starts with the verdict and one line for each. The other checks stay as rows that Claude runs in the lab by name. The player's flight stands where it was after the test. Up to build 265 the test ended with the start plane at home, and a page that the phone hid meanwhile saved the test's plane over the flight.

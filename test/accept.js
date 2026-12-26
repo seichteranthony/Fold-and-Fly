@@ -1,8 +1,6 @@
-// M1's accept test, in the page, so it runs on the phone as the game runs. A button starts it, and so does ?bench=M1.
-// The GPU step against the CPU step (test/cpu_step.js) and against itself, at the start, after the flight and after a device loss.
-// The physics on the GPU: the first bend's ring (the tail plane's swing), a 4 rad/s spin and a 3 m/s kick on the left wing tip.
-// Then a cruise at the game's pace (build 194: the game's own flight, with the air) with a snapshot at step 360, that snapshot back and a replay bit for bit, a device loss, and the
-// save into storage and back.
+// The accept test, in the page, so it runs on the phone as the game runs. A button starts it, and so does ?accept in the page's address (?accept=valley,start: those rows alone).
+// Build 269: about a minute on the phone, in three parts (runTest below): the GPU step against the CPU step (test/cpu_step.js) while its code is new to the phone, the whole plane's cruise and dive, and the start plane's dive and repair.
+// Every other check of builds 107 to 265 is a row of ROWS, which Claude runs in the lab (test/browser.js).
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.accept = (function () {
   'use strict';
@@ -1142,7 +1140,6 @@ FBF.accept = (function () {
   }
   function saveO(O) { return { x: O.x.slice(), v: O.v.slice(), xm: O.xm.slice(), vm: O.vm.slice(), q: O.q.slice(), w: O.w.slice(), brk: O.brk.slice(), cnt: O.cnt.slice(), over: O.over, poff: O.poff.slice(), poffN: O.poffN, gs: O.gs.slice(), gsm: O.gsm.slice(), dtp: O.dtp, kindp: O.kindp, ghNow: O.ghNow, caught: O.caught, pc: { lab: O.pc.lab.slice(), sa: O.pc.sa.slice(), main: O.pc.main, count: O.pc.count, cnt: O.pc.cnt.slice(), run: O.pc.run, gen: O.pc.gen }, gone: O.gone.slice(), und: O.und.slice(), sink: O.sink.slice(), rk: O.rk.slice(), pap: O.pap ? O.pap.slice() : null }; } // the CPU step's state, the pieces as it reads them (build 138), the glue's flow in it (build 121: a slot run again from its start takes the flow as it was)
   function loadO(O, S) { O.x.set(S.x); O.v.set(S.v); O.xm.set(S.xm); O.vm.set(S.vm); O.q.set(S.q); O.w.set(S.w); O.brk.set(S.brk); O.cnt.set(S.cnt); O.over = S.over; O.poff.set(S.poff); O.poffN = S.poffN; O.gs.set(S.gs); O.gsm.set(S.gsm); O.dtp = S.dtp; O.kindp = S.kindp; O.ghNow = S.ghNow; O.caught = S.caught; O.pc.lab.set(S.pc.lab); O.pc.sa.set(S.pc.sa); O.pc.main = S.pc.main; O.pc.count = S.pc.count; O.pc.cnt = S.pc.cnt.slice(); O.pc.run = S.pc.run; O.pc.gen = S.pc.gen; O.gone.set(S.gone); O.und.set(S.und); O.sink.set(S.sink); O.rk.set(S.rk); if (S.pap) O.pap.set(S.pap); } // build 152: the joints of a part that left, and the paper's flaps (a slot run again starts from them too)
-  function noFlaps(St) { return Object.assign({}, St, { flap: { n: 0, stick: [], end: [], axis: [], g: [], rib: [], tip: [], root: [] }, flapWord: new Uint32Array(St.nS) }); } // the same frame with no spar marked as a flap: no stick takes the flaps' path in the step
   function bumpWorld(Wn) { Wn.mesh = F.world.bumps(Wn.mesh, BUMP.amp, BUMP.seed, Math.tan(BUMP.fall)); return Wn; } // build 198: the roll's world: the floor alone, its mesh bumpy on its fall
   function bumpHome(O, St, Wn, up) { // build 198: the plane on its gear on the bumps, its keel at its stance on the fall (its nose down the fall's angle from its stance on a level floor), each point 0.5 mm or more over
     // the mesh (a wheel's rim, its radius under its joint), or up m higher (build 212), at BUMP.speed m/s down the fall. Returns its pitch
@@ -2084,303 +2081,160 @@ FBF.accept = (function () {
     G.Sp.hold = 0;
     return { ok: okName && kk.ok && okSent && okGone && okMark && okPap && okRead && okLat && okGrow && same && home, line: line, r1: r1, r2: r2 };
   }
-  async function runTest(opt) { // the chain of checks, and its report in every case. Build 265 (Tony, 2026-12-26, 15:26: "I think tge accept chain got broken."): an error in the chain's own code ends the chain, and the report still shows, with the lines up to there and
-    // that error. In builds 259 to 264 the report asked for a line that was no more there: the last status line stayed on the screen, no report came, and the button did nothing until the page opened again
+  // ---- The test itself. Build 269 (Tony, 2026-12-26, 15:56: "Can we make the accept test more targeted anyway? It's a million shit in a row? Can we condense the checks?"): on the phone it shows three things in about a minute.
+  // 1. The step: the GPU against the CPU step. Only while the step's code of this page is new to this GPU (stepKey): a step that was right here before shows nothing new.
+  // 2. The whole plane in the game itself, with the game's own picture: a cruise down the valley, for the pace, then nose down into the ground.
+  // 3. The start plane in the game itself: nose down into the ground, and the spider's repair.
+  // Every other check of builds 107 to 265 is a row below, by its name. Those test logic that is the same on each device, so Claude runs them in the lab by their names (test/browser.js)
+  const ROWS = [ // [name, when, the plane, what the screen says, the check]. when: 'step' (see 1), 'why' (after a wrong row of the step, so that the log says which part is wrong), 'show' (see 2 and 3), 'lab'. The plane: 'whole' (the last form, in a frame of its own) or 'game' (the game's, whose frame holds the parts of all its forms). The check gives ok, its line, and a warning if it has one
+    ['whole', 'show', 'game', 'the whole plane', (c) => wholeShow(c)],
+    ['small', 'show', 'game', 'the start plane', (c) => smallShow(c)],
+    ['kick', 'step', 'whole', 'a kick in free flight', async (c) => { const E = await c.engine(), r = await cpuCheck(c.G, E, c.det, 'a kick'); c.det.push(await solveParts(c.G, E, c.det)); return r; }],
+    ['contact', 'step', 'whole', 'a hit at the tree', (c) => touchCheck(c.G, c.det)],
+    ['peel', 'step', 'whole', 'the paper\'s peel', (c) => peelCheck(c.G, c.det)],
+    ['across', 'step', 'whole', 'a square that bends', (c) => acrossCheck(c.G, c.det)], // build 221
+    ['slide', 'step', 'whole', 'paper that slides', (c) => slideCheck(c.G, c.det)], // build 224
+    ['sever', 'step', 'whole', 'the tack\'s end', (c) => severCheck(c.G, c.det)],
+    ['over', 'step', 'whole', 'overspeed and the dice', (c) => overCheck(c.G, c.det)], // build 190
+    ['catch', 'step', 'whole', 'the catch', (c) => catchCheck(c.G, c.det)],
+    ['air', 'step', 'whole', 'the air', (c) => airCheck(c.G, c.det)],
+    ['debris', 'step', 'game', 'a broken nose into the floor', (c) => touchCheck(c.G, c.det, null, 'debris')], // build 187
+    ['bumps', 'step', 'game', 'the wheels on bumpy ground', (c) => touchCheck(c.G, c.det, null, 'bumps')], // build 198
+    ['grow', 'step', 'game', 'the growth, the webs and a bird\'s bite', (c) => growCheck(c.G, c.det)], // build 156
+    ['pieces', 'why', 'whole', 'the pieces and their own air', (c) => pieceCheck(c.G, c.det)],
+    ['physics', 'why', 'whole', 'the ring, the spin and the kick', async (c) => physics(c.G, await c.engine(), c.det)],
+    ['rest', 'why', 'whole', 'the plane at rest at home', (c) => rest(c.G, c.M, c.det)],
+    ['wheels', 'why', 'game', 'the plane on its wheels', (c) => touchCheck(c.G, c.det, null, 'wheels')], // build 176
+    ['dive', 'why', 'game', 'the plane nose first into the floor', (c) => touchCheck(c.G, c.det, null, 'dive')], // build 178
+    ['slack', 'lab', 'whole', 'the slack sticks\' drawing', (c) => slackCheck(c.G, c.det)],
+    ['aim', 'lab', 'whole', 'the camera\'s aim', (c) => aimCheck(c.G, c.det)], // build 208
+    ['replay', 'lab', 'whole', 'a cruise, then its replay from a snapshot', (c) => replayRow(c)],
+    ['loss', 'lab', 'whole', 'a GPU device loss', (c) => lossRow(c)],
+    ['storage', 'lab', 'whole', 'the storage', (c) => storageRow(c)],
+    ['throws', 'lab', 'whole', 'the three throws at the tree, the glides and the splat', async (c) => { const t = await throws(c.G, c.M, c.det, await c.step()); return { ok: !!t.stands && t.paper !== false && (!c.G.Wn.glide || !!t.flown), line: t.join('\n') }; }], // stands: the plane as the page's CPU knows it is the GPU's; paper: no number that is no kind; flown: the flown glide met its rules
+    ['lattice', 'lab', 'whole', 'the lattice in the game: a cruise cut in half, and a replay', async (c) => latticeFlight(c.G, c.M, await c.step())], // build 145
+    ['leaves', 'lab', 'whole', 'loose squares that leave off the screen, and a replay', async (c) => leavesFlight(c.G, c.M, await c.step())], // build 150
+    ['part', 'lab', 'whole', 'a cut part that leaves, and a replay', async (c) => partFlight(c.G, c.M, await c.step())], // build 152
+    ['valley', 'lab', 'game', 'down the valley into its ground', async (c) => { const r = await valleyFlight(c.G, c.M, c.det, await c.step()); if (r.scan) r.line += '\n' + r.scan.join('\n'); return r; }], // build 199
+    ['wind', 'lab', 'game', 'the super wind', async (c) => windFlight(c.G, c.M, c.det, await c.step())], // build 200
+    ['long', 'lab', 'game', 'the super build and its long wing', async (c) => longFlight(c.G, c.M, c.det, await c.step())], // build 223
+    ['start', 'lab', 'game', 'the start on the road', async (c) => startFlight(c.G, c.M, c.det, await c.step())], // build 202
+    ['crane', 'lab', 'game', 'her crane turns the plane over', async (c) => craneFlight(c.G, c.M, c.det, await c.step())], // build 214
+    ['webs', 'lab', 'game', 'her webs pull the cut ends back', async (c) => webFlight(c.G, c.M, c.det, await c.step())], // build 218
+    ['roll', 'lab', 'game', 'the plane rolls down the bumpy fall', (c) => bumpRoll(c.G, c.det)], // build 198
+    ['trim', 'lab', 'game', 'the auto trim, on the CPU', async (c) => trimCheck(c.G)], // build 161
+    ['sound', 'lab', 'game', 'the sound, on the CPU', () => soundCheck()], // build 226
+    ['splat', 'lab', 'game', 'the plane nose first into the floor, live', async (c) => ({ ok: true, line: (await throws(c.G, c.M, c.det, await c.step(), 6, 5)).join('\n') })] // build 179
+  ];
+  const STEP = /^(particle\/|proc\/(blocks|frame|lattice|air|grow|grown|energy|world|valley|keeper)\.js|shared\/(consts|layout|phys)\.js|test\/(cpu_step|cpu_air|accept)\.js)/, KNOWN = 'fbf2.step'; // the files that the step on the GPU, its tables and its checks come from
+  function stepKey(G) { // the step's code in this page, on this GPU and in this browser, as one number
+    let h = 2166136261; for (const s of document.scripts) { const t = s.textContent, m = /\/\/ ---- file: (\S+)/.exec(t.slice(0, 200)); if (m && STEP.test(m[1])) for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); }
+    return (h >>> 0).toString(16) + ' | ' + G.gpu.name + ' | ' + ((/Chrome\/(\d+)/.exec(navigator.userAgent) || [])[1] || '');
+  }
+  function known(v) { try { if (v) localStorage.setItem(KNOWN, JSON.stringify(v)); return JSON.parse(localStorage.getItem(KNOWN) || 'null'); } catch (e) { return null; } } // the newest step that was right on this device
+
+  async function runTest(opt) { // the run and its report. opt.rows: see above; none: the phone's test. opt.step: the step's rows also when their code is known. Build 265 (Tony, 2026-12-26, 15:26: "I think tge accept chain got broken."): an error in the chain's own code ends the chain, and the report still
+    // shows, with the lines up to there and that error. In builds 259 to 264 the report asked for a line that was no more there: the last status line stayed on the screen, no report came, and the button did nothing until the page opened again
     if (busy) return;
     busy = true; runs++; PLAY = Object.assign({}, F.webs.SEEN);
-    const M = F.main.internals, G = M.G, t0 = performance.now(), hid0 = G.hides, hidMs0 = G.hidMs, R = { pass: true, det: [], sum: [], errs: [], warns: [], checks: {}, csv: '', bench: { bench: 'M1' } }; G.hidFirst = -1; // build 147: the report says how often the phone hid the page in this run
+    const M = F.main.internals, G = M.G, t0 = performance.now(), hid0 = G.hides, hidMs0 = G.hidMs, R = { pass: true, det: [], sum: [], errs: [], warns: [], rows: [] }; G.hidFirst = -1; // build 147: the report says how often the phone hid the page in this run
     const where = 'page: ' + location.protocol + ' | accept run ' + runs + ' since the page opened | GPU resets on this page before this run: ' + G.lostCount;
-    try { await chain(opt, R); }
-    catch (e) { R.pass = false; R.errs.push('the chain of the checks stopped, and what came after is not run: ' + (e && e.stack || e)); G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity; G.followLog = false; G.expectLoss = false; try { G.run = false; await M.idle(); await M.plant(M.GAME); } catch (q) { R.errs.push('and the game\'s plane did not come back: ' + (q && q.message || q)); } }
-    G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G); busy = false;
+    for (const id of ['report', 'copy', 'dl', 'hideReport']) document.getElementById(id).hidden = true;
+    let back = null; G.run = false; try { await M.idle(); if (G.plane === M.GAME) { back = (await M.snapNow()).buf.slice(0); M.save(performance.now(), true); } } catch (e) { back = null; } // the player's flight waits here and in the storage, and comes back after the test. While a test runs, the page saves nothing (proc/main.js's save)
+    try { await chain(opt || {}, R); }
+    catch (e) { R.pass = false; R.errs.push('the chain of the checks stopped, and what came after is not run: ' + (e && e.stack || e)); }
+    cover(null); G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity; G.followLog = false; G.expectLoss = false; G.run = false; try { await M.idle(); if (G.plane !== M.GAME) await M.plant(M.GAME); else await M.regrow(true); if (back) M.restoreFrom(back); } catch (q) { R.pass = false; R.errs.push('the game\'s plane did not come back: ' + (q && q.message || q)); }
+    G.C.paused = !!back && M.flying(); G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G); busy = false;
     const hid = G.hides - hid0, hidLine = ' | the phone hid the page ' + (hid ? hid + (hid === 1 ? ' time' : ' times') + ' in this run, ' + ((G.hidMs - hidMs0 + (G.hidAt >= 0 ? performance.now() - G.hidAt : 0)) / 1000).toFixed(1) + ' s in all, first ' + ((G.hidFirst - t0) / 1000).toFixed(0) + ' s after its start (a long frame there is the phone\'s pause)' : '0 times in this run');
-    const text = ['FBF ' + F.BUILD.id + ' M1 accept test | ' + new Date().toISOString() + ' | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + (R.pass ? 'PASS' : 'FAIL'), where + hidLine, '', ...R.sum, 'errors: ' + (R.errs.length ? R.errs.join('; ') : 'none'), 'warnings: ' + (R.warns.length ? R.warns.join('; ') : 'none'), '', ...R.det, '', 'Close this page and open it again: it should resume the saved flight, paused until a touch.'].join('\n');
+    const text = ['FBF ' + F.BUILD.id + ' accept test | ' + new Date().toISOString() + ' | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + (R.pass ? 'PASS' : 'FAIL'), '', ...R.sum, 'errors: ' + (R.errs.length ? R.errs.join('; ') : 'none'), 'warnings: ' + (R.warns.length ? R.warns.join('; ') : 'none'), '', where + hidLine, ...R.det].join('\n');
     const rep = document.getElementById('report'), cb = document.getElementById('copy'), dl = document.getElementById('dl'), hr = document.getElementById('hideReport'); rep.textContent = text; rep.hidden = false;
     cb.hidden = false; dl.hidden = false; hr.hidden = false; hr.textContent = 'Hide report'; hr.setAttribute('aria-pressed', 'false'); // build 167: the new report shows, and its Hide button with it
     cb.onclick = () => copy(text);
-    dl.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text + '\n\n' + R.csv], { type: 'text/plain' })); a.download = 'fbf_m1_accept_' + (/Android/.test(navigator.userAgent) ? 'phone' : 'desktop') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); };
+    dl.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = 'fbf_accept_' + (/Android/.test(navigator.userAgent) ? 'phone' : 'desktop') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); };
     M.status(R.pass ? 'The accept test passed. Tap Copy and paste the text into our chat.' : 'The accept test failed. Tap Copy and paste the text into our chat.');
-    window.__accept = { done: true, pass: R.pass, checks: R.checks, text: text, csv: R.csv };
-    if (opt && opt.bench) { R.bench.pass = R.pass; console.log('BENCH ' + JSON.stringify(R.bench)); console.log(R.csv); }
-    return window.__accept;
+    return { pass: R.pass, rows: R.rows, text: text };
   }
-  async function chain(opt, R) { // the checks and the flights, one after the other. R takes the report's lines (sum), its details (det), the errors, the warnings and each check's answer
-    const M = F.main.internals, G = M.G, T = F.TIME, quick = !!(opt && opt.quick);
-    G.testing = true; G.C.real = 1; clearViews(G); // the page's own status line waits. Build 179: the test's flights at real time (proc/clock.js's real), but the flight at the game's pace
-    await M.plant(M.WHOLE); // build 179 (Tony, 2026-12-16: the big daddy is the outdated plane): the test's flights and its numbers are the game's own plane's, whole (regrow below). Build 205: the last of its forms, in a frame of its own; the frame of all the forms flies in the checks and the flights of the game's plane, from its plant below on
-    const S1 = 360, S2 = quick ? 600 : 1080, pulses = [[120, 0.2, 0, 0.6], [400, -0.3, 0.1, 0.5], [700, 0, -0.2, 0.6], [900, 0.25, 0.2, -0.4]];
-    const det = R.det, sum = R.sum, checks = Object.assign(R.checks, { pace: false, cpu: false, contact: false, catch: false, physics: false, rest: false, repeat: false, finite: false, loss: false, storage: false });
-    const fail = (s) => { R.pass = false; R.errs.push(s); }, warn = (s) => { R.warns.push(s); }; // build 197: a warning shows in the report and fails nothing
-    const say = (s) => M.status('Accept test: ' + s);
-    document.getElementById('report').hidden = true; document.getElementById('copy').hidden = true; document.getElementById('dl').hidden = true; document.getElementById('hideReport').hidden = true; // (build 167: and the report's Hide button)
-    let model = '';
-    try { if (navigator.userAgentData) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); model = [h.model, h.platform, h.platformVersion].filter(Boolean).join(' '); } } catch (e) { model = ''; }
-    det.push('ua: ' + navigator.userAgent);
-    if (model) det.push('device: ' + model);
-    det.push('gpu: ' + G.gpu.name + ' | timestamps ' + yn(G.gpu.ts) + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(1) + ' Hz | the ' + G.plane + ': ' + G.E.n + ' joints, ' + G.St.nS + ' sticks, ' + G.St.nT + ' paper ties | ' + G.E.everyStep + ' dispatches a step, a frame\'s steps in one compute pass | the coarse correction\'s blocks: ' + G.E.B.nb + ', with ' + G.E.B.ne + ' edges, solved in ' + G.E.B.nl + ' levels, ' + G.E.B.ops + ' products of 6 by 6 blocks');
-
-    G.run = false; await M.idle(); // the checks below run alone on the GPU
-    await M.regrow(false); // build 156: the test's own flights fly the whole plane, as before the growth: home makes the whole design until the test ends
-    const cpus = [];
-    let TE = await made(G, G.St, null, G.Air); // a test engine of its own on the same device
-    const moment = async (when) => { say('the GPU step against the CPU step, ' + when + '...'); try { cpus.push(await cpuCheck(G, TE, det, when)); } catch (e) { fail('the check ' + when + ': ' + e.message); cpus.push({ ok: false, line: when + ': ' + e.message }); } };
-    await moment('at the start'); G.lostSolve = 0;
-    let parts = ''; try { parts = await solveParts(G, TE, det); } catch (e) { parts = 'the solve kernel by kernel: ' + (e && e.message || e); } det.push(parts); // build 255
-    say('the contacts: GPU slots against the CPU step...');
-    let touch = { ok: false, line: 'contacts: not run' };
-    try { touch = await touchCheck(G, det); } catch (e) { fail('contacts: ' + e.message); touch.line = 'contacts: ' + e.message; }
-    if (!touch.ok && G.St.flap && G.St.flap.n) { // a lab's question, asked only when the contacts are wrong (build 134): the same slots with no spar marked as a flap. Builds 132 and 133 went wrong on the phone's GPU in slots with
-      // contacts, and only the flaps' parts had changed, so this run tells on which side of the flaps' marks a fault sits
-      try { const t2 = await touchCheck(G, [], noFlaps(G.St)); touch.line += ' | the same slots with no spar marked as a flap: ' + t2.line.replace('contacts: ', ''); } catch (e) { touch.line += ' | the same slots with no spar marked as a flap: ' + e.message; }
-    }
-    checks.contact = touch.ok;
-    if (!touch.ok) fail('the contacts on the GPU part ways with the CPU step: ' + touch.line);
-    say('the paper\'s peel on the GPU...');
-    let peelL = { ok: false, line: 'the paper: not run' };
-    try { peelL = await peelCheck(G, det); } catch (e) { fail('the paper: ' + e.message); peelL.line = 'the paper: ' + e.message; }
-    checks.peel = peelL.ok;
-    if (!peelL.ok) fail('the paper on the GPU parts ways with the CPU step: ' + peelL.line);
-    let acrL = { ok: false, line: 'a square that bends: not run' }; // build 221
-    try { acrL = await acrossCheck(G, det); } catch (e) { fail('a square that bends: ' + e.message); acrL.line = 'a square that bends: ' + e.message; }
-    checks.across = acrL.ok; if (!acrL.ok) fail('a square that bends: the GPU parts ways with the CPU step: ' + acrL.line);
-    let sldL = { ok: false, line: 'paper that slides: not run' }; // build 224
-    try { sldL = await slideCheck(G, det); } catch (e) { sldL.line = 'paper that slides: ' + e.message; }
-    checks.slide = sldL.ok; if (!sldL.ok) fail(sldL.line);
-    say('the slack sticks\' drawing on the GPU...');
-    let slackL = { ok: false, line: 'the slack sticks: not run' };
-    try { slackL = await slackCheck(G, det); } catch (e) { fail('the slack sticks: ' + e.message); slackL.line = 'the slack sticks: ' + e.message; }
-    checks.slack = slackL.ok;
-    if (!slackL.ok) fail('the slack sticks are drawn against the rule: ' + slackL.line);
-    let aimL = { ok: false, line: 'the camera\'s aim: not run' }; // build 208
-    try { aimL = await aimCheck(G, det); } catch (e) { fail('the camera\'s aim: ' + e.message); aimL.line = 'the camera\'s aim: ' + e.message; }
-    checks.aim = aimL.ok; if (!aimL.ok) fail('the camera\'s aim is off: ' + aimL.line);
-    say('the tack\'s end on the GPU...');
-    let sevL = { ok: false, line: 'the tack: not run' };
-    try { sevL = await severCheck(G, det); } catch (e) { fail('the tack: ' + e.message); sevL.line = 'the tack: ' + e.message; }
-    checks.sever = sevL.ok;
-    if (!sevL.ok) fail('the tack\'s end on the GPU parts ways with the CPU step: ' + sevL.line);
-    say('overspeed and the new dice on the GPU...');
-    let overL = { ok: false, line: 'overspeed: not run' };
-    try { overL = await overCheck(G, det); } catch (e) { fail('overspeed: ' + e.message); overL.line = 'overspeed: ' + e.message; }
-    checks.over = overL.ok;
-    if (!overL.ok) fail('overspeed or the new dice on the GPU part ways with the CPU step: ' + overL.line);
-    say('the catch on the GPU...');
-    let catchL = { ok: false, line: 'the catch: not run' };
-    try { catchL = await catchCheck(G, det); } catch (e) { fail('the catch: ' + e.message); catchL.line = 'the catch: ' + e.message; }
-    checks.catch = catchL.ok;
-    if (!catchL.ok) fail('the catch on the GPU parts ways with the CPU step: ' + catchL.line);
-    say('the air on the GPU...');
-    let airL = { ok: false, line: 'the air: not run' };
-    try { airL = await airCheck(G, det); } catch (e) { fail('the air: ' + e.message); airL.line = 'the air: ' + e.message; }
-    checks.air = airL.ok;
-    if (!airL.ok) fail('the air on the GPU parts ways with the CPU\'s: ' + airL.line);
-    say('the pieces on the GPU...');
-    let pieL = { ok: false, line: 'the pieces: not run' };
-    try { pieL = await pieceCheck(G, det); } catch (e) { fail('the pieces: ' + e.message); pieL.line = 'the pieces: ' + e.message; }
-    checks.pieces = pieL.ok;
-    if (!pieL.ok) fail('the pieces on the GPU part ways with the CPU\'s: ' + pieL.line);
-    say('the ring, the spin and the kick on the GPU...');
-    let phys = { ok: false, line: 'physics: not run' };
-    try { phys = await physics(G, TE, det); } catch (e) { fail('physics: ' + e.message); phys.line = 'physics: ' + e.message; }
-    checks.physics = phys.ok;
-    if (!phys.ok) fail('the physics on the GPU: ' + phys.line);
-    say('the plane at rest at home...');
-    let still = { ok: false, line: 'rest: not run' };
-    try { still = await rest(G, M, det); } catch (e) { fail('rest: ' + e.message); still.line = 'rest: ' + e.message; }
-    checks.rest = still.ok;
-    if (!still.ok) fail('the plane at home moves: ' + still.line);
-    else if (still.still === false) warn('rest: the middle drifted past 2 um or 2 um/s at home (the f32 solve\'s rounding): ' + still.line); // build 199: Tony's call A
-    say('the step\'s GPU time, part by part...');
-    let prof = { line: 'profile: not run', step: 0 };
-    try { prof = await profile(G, TE, det); } catch (e) { prof = { line: 'profile: ' + e.message, step: 0 }; det.push(prof.line); }
-    say('a slot with contacts, part by part...');
-    let profG = { line: 'profile on the ground: not run', step: 0 };
-    try { profG = await groundProfile(G, det); } catch (e) { profG = { line: 'profile on the ground: ' + e.message, step: 0 }; det.push(profG.line); }
-
-    say('a cruise at the game\'s pace, ' + Math.round(S2 / 72) + ' s, down the valley...');
-    G.run = false; await M.idle();
-    const skyGlide = G.Wn.glide; G.Wn.glide = G.Wn.valleyGlide || skyGlide; // build 199: the pace's cruise flies the game's own flight, down the valley (its terrain and the bird camera's window in the GPU's time), and its replay too
-    G.snapEvery = false;
-    G.C.real = 0; // build 179: this flight measures the game's own pace, so it runs the game's clock
-    G.Q.N = G.Q.Nmax; G.Q.late.fill(0); G.Q.lateN = 0; G.Q.calm = performance.now(); G.Q.hold = F.PACE.calm; G.Q.tried = -1e9; // build 157: the pacer starts this flight at its slow rate. Up to build 156 the page flew the big daddy before each run, and the pacer had found that rate by itself (N 2 at the start in each report). Now the game's plane is the one prop, whose rate may be faster, and the big daddy's first frames would come late. The way back to a faster rate is the pacer's own
-    M.restoreFrom(G.snap0); G.C.paused = false;
-    F.inputs.clear(G.I); G.I.live = false;
-    F.perf.waysClear(G.P); G.K[1] = 3; F.inputs.insert(G.I, 1, 2, 0, 0, 0); // build 194 (Tony, 2026-12-18: "Fly the cruise"): a cruise, the game's own flight with the air, from the cruise's touch at step 1. Up to build 193 the plane waited at home in
-    // front of the tree's fork, where the pacer's contact guess (the plane's reach about its balance point) met the ground and the tree, and every refresh sent one slot at the most
-    for (const p of pulses) if (p[0] <= S2) F.inputs.insert(G.I, p[0], 1, p[1], p[2], p[3]);
-    F.inputs.seek(G.I, 1);
-    const A1 = new Float32Array((S2 - S1) * L.sum), A2 = new Float32Array((S2 - S1) * L.sum);
-    let into = A1, bad = 0, seen = 0, firstBad = -1, snapS1 = null;
-    G.onAnswer = (s) => { const o = F.ring.at(G.ring, s); if (G.ring.f[o + 7] > 0) { bad++; if (firstBad < 0) firstBad = s; } seen++; if (s > S1 && s <= S2) into.set(G.ring.f.subarray(o, o + L.sum), (s - S1 - 1) * L.sum); };
-    G.onSnap = (S) => { if (S.head[2] === S1 && !snapS1) snapS1 = S.buf.slice(0); };
-    G.snapAt = S1; G.stopAt = S2; G.badStamps = 0; G.nonFinite = 0;
-    const q0 = { drawn: G.Q.drawn, late: G.Q.lateDrawn, skipped: G.Q.skipped, N: G.Q.N }, c0 = { ideal: G.C.ideal, target: G.C.target };
-    F.perf.record(G.P, Math.ceil((S2 / 72 + 10) * 130));
-    const tr0 = performance.now(), limit = 3 * Math.max(S2 / 72 * 1000, S2 * prof.step) + 60000; // three times the flight's time at the game's pace, or at the profile's step time when the GPU is slower (a software GPU)
-    G.followLog = true; G.run = true; // build 199: the ground mesh follows the plane, its moves into the log
-    while (G.C.k < S2) { await sleep(50); if (performance.now() - tr0 > limit) { fail('the flight did not reach step ' + S2 + ' in ' + (limit / 1000).toFixed(0) + ' s'); break; } }
-    G.followLog = false; let moves = 0; for (let i = 0; i < G.I.n; i++) if (G.I.v[i * 4] === 11) moves++; // the mesh's moves in the log
-    const runMs = performance.now() - tr0, paceWays = F.perf.waysLine(G.P) + ' | the pacer: ' + G.Q.allow.toFixed(2) + ' steps fit in a refresh at ' + G.Q.slotMs.toFixed(2) + ' ms each, the GPU may fill ' + (100 * G.Q.cut).toFixed(0) + '% of it, a frame\'s work waits ' + G.Q.wait.toFixed(2) + ' ms, the game\'s clock at ' + (100 * G.Q.load).toFixed(0) + '%';
-    const topPip = F.clock.top(G.C); G.run = false; await M.idle(); G.C.real = 1; // build 194: the top pip as the flight ran it (with real at 1 the clock's top is 1, and builds 179 to 193 printed that)
-    const rec = G.P.rec; G.P.rec = null;
-    const frames = rec.k, skip = Math.min(10, frames), iv = [], cpu = [];
-    let steps = 0;
-    for (let i = skip; i < frames; i++) { iv.push(rec.rows[i * 8 + 1]); cpu.push(rec.rows[i * 8 + 2]); steps += rec.rows[i * 8 + 3]; }
-    const late = G.Q.lateDrawn - q0.late, waits = G.Q.skipped - q0.skipped, rate = (G.C.target - c0.target) / Math.max(1e-9, G.C.ideal - c0.ideal);
-    const mo = new Float64Array(1); F.perf.mean(G.P.gpu, G.P.gn, mo, 0); const gpuMean = mo[0], ansMed = q(G.P.ansF.subarray(0, G.P.an), 0.5), ansMax = q(G.P.ansF.subarray(0, G.P.an), 1), ansMs = q(G.P.ansMs.subarray(0, G.P.an), 0.5);
-    const fps = 1000 / Math.max(1e-6, q(iv, 0.5)), pm = new Float64Array(4); F.perf.mid(G.P, G.P.gs, G.P.sn, pm, 0); F.perf.mid(G.P, G.P.dr, G.P.dn, pm, 1); F.perf.mid(G.P, G.P.vs, G.P.vn, pm, 2); F.perf.mid(G.P, G.P.wp, G.P.wn, pm, 3); // pm[3] (build 198): the bird camera's window's pass. // the GPU's usual ms a step, as the pacer reads it, and the draw's own pass in it (build 132)
-    det.push('pace: a cruise (build 194), ' + frames + ' frames in ' + (runMs / 1000).toFixed(1) + ' s, ' + S2 + ' steps (' + (S2 / runMs * 1000).toFixed(1) + ' a s, the target is ' + (T.rate * topPip).toFixed(0) + ' at the top pip\'s ' + (topPip * 100).toFixed(0) + '%) | frame median ' + q(iv, 0.5).toFixed(2) + ' ms, max ' + q(iv, 1).toFixed(1) + ' ms | late ' + late + ', GPU waits ' + waits + ' | CPU median ' + q(cpu, 0.5).toFixed(2) + ' ms, p95 ' + q(cpu, 0.95).toFixed(2) + ' ms, max ' + q(cpu, 1).toFixed(2) + ' ms | ' + (steps / Math.max(1, frames - skip)).toFixed(2) + ' steps a frame | GPU ' + (G.P.gn ? gpuMean.toFixed(2) + ' ms a frame' : 'no timestamps') + ' | answers median ' + ansMed + ' frames (' + ansMs.toFixed(1) + ' ms), max ' + ansMax + ' | game time ' + (rate * 100).toFixed(1) + '% of the target, ' + G.C.slips + ' slips' +
-      ' | the pacer: N ' + q0.N + ' at the start, ' + G.Q.N + ' at the end' + (G.P.sn ? ', the GPU\'s usual time a step ' + pm[0].toFixed(2) + ' ms, ' + (100 * pm[0] * T.rate * topPip / 1000).toFixed(0) + '% of real time at the top pip\'s ' + (T.rate * topPip).toFixed(0) + ' steps a second (the way back to a faster rate needs under ' + Math.round(100 * F.PACE.headroom) + '%)' : '') + (G.P.dn ? ' | the draw\'s own pass ' + pm[1].toFixed(2) + ' ms a frame' + (G.P.vn ? ', and the pass after it that says what shows ' + pm[2].toFixed(2) + ' ms (build 150)' : '') + ', in the usual time a step with its frame\'s steps' : '') + (G.P.wn ? ' | the bird camera\'s window\'s pass ' + pm[3].toFixed(2) + ' ms a frame (build 198), so the GPU takes ' + (gpuMean - pm[3]).toFixed(2) + ' ms a frame without it' : ' | the bird camera\'s window: no pass timed'));
-    const paceOk = late <= Math.max(2, 0.01 * frames) && waits <= Math.max(2, 0.01 * frames); // build 197 (Tony, 2026-12-18, 07:45: "The game feels smooth. Switch our fail to a warn on the gpu time"):
-    // late frames and GPU waits fail, and game time under 98% of the target warns
-    if (!paceOk) fail('pace: ' + late + ' late frames and ' + waits + ' GPU waits in ' + frames + ' frames, game time ' + (rate * 100).toFixed(1) + '% of the target');
-    if (!(rate >= 0.98)) warn('pace: game time ' + (rate * 100).toFixed(1) + '% of the target (the GPU\'s time a step)');
-    checks.pace = paceOk;
-    const X = await M.readState();
-
-    say('back to step ' + S1 + ' from its snapshot, then a replay...');
-    let replayLine = 'replay: no snapshot at step ' + S1;
-    if (!snapS1) fail('no snapshot at step ' + S1);
+  async function plantFor(c, plane) { // the plane that a row needs, at home, with the game's loop stopped
+    const M = c.M, G = c.G; if (plane === c.plane) return; if (c.T) { freed(G, c.T); c.T = null; } c.ms = 0; G.run = false; await M.idle(); await M.plant(plane === 'whole' ? M.WHOLE : M.GAME); if (plane === 'whole') await M.regrow(false); G.run = false; await M.idle(); c.plane = plane;
+  }
+  async function row(c, r) { // one row of ROWS: its answer, its line and its time
+    const G = c.G; await plantFor(c, r[2]); c.say(r[3]); const t0 = performance.now(); let x; try { x = await r[4](c); } catch (e) { x = { ok: false, line: r[0] + ': ' + (e && e.message || e) }; }
+    G.run = false; await c.M.idle(); G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity; const q = { name: r[0], ok: !!x.ok, line: x.line, s: (performance.now() - t0) / 1000 }; c.R.rows.push(q); if (x.warn) c.R.warns.push(x.warn); return q;
+  }
+  async function chain(o, R) { // the rows, one after the other. R takes the report's lines (sum), its details (det), the errors, the warnings and each row's answer
+    const M = F.main.internals, G = M.G, det = R.det, fail = (s) => { R.pass = false; R.errs.push(s); }, c = { M: M, G: G, R: R, det: det, plane: '', T: null, ms: 0, at: '', limit: o.limit || 0, secs: o.secs || SHOW.secs };
+    c.say = (s) => M.status('Accept test' + c.at + ': ' + s + '...');
+    c.engine = async () => c.T || (c.T = await made(G, G.St, null, G.Air)); // a test engine of its own on the same device
+    c.step = async () => { if (!c.ms) { const a = await profile(G, await c.engine(), det), b = await groundProfile(G, det); c.ms = Math.max(a.step, b.step); } return c.ms; }; // what a step costs here (ms), for the live rows' limits: a software GPU takes longer
+    G.testing = true; G.C.real = 1; clearViews(G); // the page's own status line waits. Build 179: the rows' flights at real time (proc/clock.js's real)
+    let model = ''; try { if (navigator.userAgentData) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); model = [h.model, h.platform, h.platformVersion].filter(Boolean).join(' '); } } catch (e) { model = ''; }
+    det.push('ua: ' + navigator.userAgent); if (model) det.push('device: ' + model); det.push('gpu: ' + G.gpu.name + ' | timestamps ' + yn(G.gpu.ts) + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(1) + ' Hz');
+    const done = () => { for (const r of R.rows) det.push((r.ok ? 'right' : 'WRONG') + ', ' + r.s.toFixed(1) + ' s, ' + r.name + ': ' + r.line); }, wrong = () => R.rows.filter((r) => !r.ok).map((r) => r.name);
+    if (o.rows) { const list = o.rows === 'all' ? ROWS : Array.isArray(o.rows) ? ROWS.filter((r) => o.rows.includes(r[0])) : ROWS.filter((r) => r[1] === o.rows); for (const r of list) { c.at = ' ' + (R.rows.length + 1) + ' of ' + list.length; await row(c, r); } // the lab's run: the rows alone
+      done(); if (c.T) freed(G, c.T); R.sum.push(R.rows.length + ' rows: ' + (wrong().length ? 'WRONG: ' + wrong().join(', ') : 'right')); if (wrong().length) fail('the rows that are wrong: ' + wrong().join(', ')); return; }
+    const key = stepKey(G), was = known(), old = !o.step && was && was.key === key, kind = (k) => ROWS.filter((r) => r[1] === k); c.at = ' 1 of 3';
+    if (old) R.sum.push('1. The step, GPU against CPU: not run again. Its code is the one that was right here in build ' + was.id + ' (' + was.at + ').');
     else {
-      into = A2;
-      M.restoreFrom(snapS1); G.C.paused = false;
-      const tp = performance.now(); await watch(G, G.E, G.R); // build 179: the replay on the screen
-      try { while (G.C.k < S2) { G.fn[F.FN.now] = performance.now(); M.submit(false, T.kmax, false); await M.idle(); } } finally { unwatch(G, G.E); }
-      const replayMs = performance.now() - tp, Y = await M.readState(), cs = cmp(X, Y), ca = cmp(A1.buffer, A2.buffer);
-      replayLine = 'replay: from the snapshot at step ' + S1 + ' to step ' + S2 + ' in ' + (replayMs / 1000).toFixed(1) + ' s, ' + T.kmax + ' steps a submit, the ground mesh moved ' + moves + ' times in the flight (build 199) | state at ' + S2 + ' (places, velocities, the step before, turns): ' + (cs.n === 0 ? 'identical' : cs.n + ' words differ, the first at word ' + cs.first) + ' | ' + (S2 - S1) + ' summaries: ' + (ca.n === 0 ? 'identical' : ca.n + ' words differ, the first in step ' + (S1 + 1 + Math.floor(ca.first / L.sum)) + ', word ' + (ca.first % L.sum));
-      checks.repeat = cs.n === 0 && ca.n === 0;
-      if (!checks.repeat) fail('the replay from the snapshot does not match the first run');
+      for (const r of kind('step')) await row(c, r); const n = R.rows.length, s = R.rows.reduce((a, r) => a + r.s, 0), bad = wrong(); if (bad.length) for (const r of kind('why')) await row(c, r); // the rows that say more, only when one is wrong
+      R.sum.push('1. The step, GPU against CPU: ' + (bad.length ? 'WRONG in ' + bad.join(', ') : 'right') + '. ' + n + ' checks in ' + s.toFixed(0) + ' s.'); if (bad.length) { fail('the step on this GPU is wrong in: ' + bad.join(', ')); for (const r of R.rows) if (!r.ok) R.sum.push('   ' + r.name + ': ' + r.line.slice(0, 600)); } else known({ key: key, id: F.BUILD.id, at: new Date().toISOString().slice(0, 16).replace('T', ' ') });
     }
-    det.push(replayLine);
-    G.Wn.glide = skyGlide; // build 199: the accept test's other cruises keep the sky's start
-    det.push('finite: ' + seen + ' summaries, ' + bad + ' with joints that are not finite' + (bad ? ', the first at step ' + firstBad : '') + ' | step stamps wrong: ' + G.badStamps);
-    await moment('after the flight');
-    checks.finite = bad === 0 && G.badStamps === 0 && seen > 0;
-    if (!checks.finite) fail('a summary showed joints that are not finite, or a wrong step');
-    G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity;
+    done(); if (c.T) { freed(G, c.T); c.T = null; } let i = 2; for (const r of kind('show')) { c.at = ' ' + i + ' of 3'; const q = await row(c, r); R.sum.push(i++ + '. ' + q.line); if (!q.ok) fail(q.name + ': see its line'); }
+    det.push(webPlay(), F.hook.numbers());
+  }
 
-    say('a GPU device loss...');
-    const before = (await M.snapNow()).buf.slice(0);
-    let lossLine = 'device loss: ';
-    freed(G, TE);
-    try {
-      G.expectLoss = true;
-      const tl = performance.now();
-      G.gpu.dev.destroy();
-      await M.recover('a test');
-      const lossMs = performance.now() - tl;
-      G.run = false; await M.idle();
-      const Z = await M.readState(), cz = cmp(F.snapshot.gpuPart(before).slice(0).buffer, Z);
-      lossLine += 'a new adapter, device, buffers and pipelines, and the flight back at step ' + G.C.k + ' in ' + lossMs.toFixed(0) + ' ms | the state against its snapshot: ' + (cz.n === 0 ? 'identical' : cz.n + ' words differ');
-      checks.loss = cz.n === 0;
-      if (!checks.loss) fail('after the device loss, the state does not match its snapshot');
-    } catch (e) { fail('device loss: ' + e.message); lossLine += 'failed: ' + e.message; }
-    G.expectLoss = false;
-    det.push(lossLine);
-    TE = await made(G, G.St, null, G.Air);
-    await moment('after the reset');
-    freed(G, TE);
-    checks.cpu = cpus.length === 3 && cpus.every((x) => x.ok);
-    if (!checks.cpu) fail('the GPU step and the CPU step part ways, or the GPU differs from its own run');
+  // ---- The two flights of the phone's test (build 269): the game itself, with its picture, its trees, its slow motion and its spider (G.arena: nothing of them is saved). No finger acts on them (cover), and each starts from its own place, so the numbers of two builds compare
+  const SHOW = { secs: [8, 4, 14], V: 10, deg: 60, up: 1.2, still: 0.1 }; // Claude's numbers: the game time (s) of the cruise, of the whole plane after its hit, and of the start plane after its hit with the repair (the lab takes less: opt.secs), the dive's speed (m/s) and its way down (degrees), the height of the lowest joint at its start (m), and the speed under which a wreck lies still (m/s)
+  let veil = null; function cover(text) { // over the page while a flight shows: its name at the top, and no finger reaches the game
+    if (text === null) { if (veil) veil.remove(); veil = null; return; } if (!veil) { veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;z-index:1000;touch-action:none;display:flex;justify-content:center;align-items:flex-start;padding-top:calc(34vh + env(safe-area-inset-top,0px));pointer-events:auto'; const t = document.createElement('div'); t.style.cssText = 'background:rgba(247,244,236,0.86);color:#3b2a1a;border-radius:9px;padding:6px 12px;font:600 15px/1.3 Georgia,serif;text-align:center;max-width:80vw'; veil.appendChild(t); document.body.appendChild(veil); }
+    veil.firstChild.textContent = text;
+  }
+  function dive(G, g0, V, deg, up) { // a start nose down: the way of the start g0 over the ground, V m/s at deg degrees under the level, the lowest joint up m over the valley
+    const St = G.St, P = St.pos, on = G.grow ? G.Gr.built : null, vh = Math.hypot(g0.v[0], g0.v[1]) || 1, ux = g0.v[0] / vh, uy = g0.v[1] / vh, a = -deg * F.D2R, s = Math.sin(a / 2), p = [uy * s, -ux * s, 0, Math.cos(a / 2)], b = g0.q, q = [p[3] * b[0] + p[0] * b[3] + p[1] * b[2] - p[2] * b[1], p[3] * b[1] - p[0] * b[2] + p[1] * b[3] + p[2] * b[0], p[3] * b[2] + p[0] * b[1] - p[1] * b[0] + p[2] * b[3], p[3] * b[3] - p[0] * b[0] - p[1] * b[1] - p[2] * b[2]], r = new Float64Array(3); let z = -Infinity;
+    for (let i = 0; i < St.n; i++) if (!on || on[i]) { F.energy.rot(q, 0, P[i * 4], P[i * 4 + 1], P[i * 4 + 2], r, 0); z = Math.max(z, F.world.heightAt(G.Wn, g0.c[0] + r[0], g0.c[1] + r[1]) + up - r[2]); }
+    return Object.assign({}, g0, { q: q, c: [g0.c[0], g0.c[1], Math.fround(z)], v: [ux * V * Math.cos(a), uy * V * Math.cos(a), V * Math.sin(a)] });
+  }
+  async function live(c, start, secs, after, text) { // one flight from this start: secs of game time, or after a hit that long (after: s). What the steps' answers say of it
+    const G = c.G, M = c.M, W = G.grow ? G.Wn.grow : G.Wn, was = W.glide, s = { n: 0, t: 0, lost: 0, bad: 0, hit: -1, ends: 0, sticks: 0, paper: 0, left: 0, still: -1, calm: 0, V: 0, one: null, end: null }, C = G.C, now = () => ({ to: C.target, of: C.ideal, drawn: G.Q.drawn, late: G.Q.lateDrawn, ms: performance.now() });
+    G.run = false; await M.idle(); M.fresh(); await M.summary0(); C.paused = false; F.inputs.clear(G.I); G.I.live = true; G.snapEvery = false; G.K[1] = 3; W.glide = start; cover(text); let go = null;
+    G.onAnswer = (k) => { const o = F.ring.at(G.ring, k), f = G.ring.f, u = G.ring.u, dt = f[o + 12], e = f[o + 15] % 4096, V = Math.hypot(f[o + 4], f[o + 5], f[o + 6]); if (G.K[0] === 0) return; s.n++; s.t += dt; s.V = V; if (u[o + 14] & L.flag.lost) s.lost++; if (f[o + 7] > 0 || !(V < 1e3)) s.bad++; if (s.hit < 0 && (u[o + 13] & 255) > 0) { s.hit = s.t; s.one = now(); }
+      s.ends = Math.max(s.ends, e); s.sticks = Math.max(s.sticks, Math.floor(f[o + 15] / 4096)); s.paper = Math.max(s.paper, f[o + 16]); s.left = e; if (s.hit >= 0 && s.still < 0) { s.calm = V < SHOW.still ? s.calm + dt : 0; if (s.calm > 0.5) s.still = s.t - s.calm - s.hit; } };
+    F.inputs.insert(G.I, 2, 2, 0, 0, 0); F.clock.reset(C, 0); G.run = true; const w0 = performance.now(), ends = () => s.t >= (after && s.hit >= 0 ? s.hit + after : secs), limit = c.limit || 20000 + 4000 * (secs + (after || 0)); while (!ends() && vis(w0) < limit) { if (!go && s.t > 1) go = now(); await sleep(30); } s.end = now(); G.run = false; await M.idle(); G.onAnswer = null; W.glide = was; if (!ends()) s.cut = true;
+    const rate = (a, b) => (a && b && b.of > a.of ? 120 * (b.to - a.to) / (b.of - a.of) : NaN), pics = (a, b) => (a && b ? 1000 * (b.drawn - a.drawn) / Math.max(1, b.ms - a.ms) : NaN); s.fly = rate(go, s.one || s.end); s.wreck = rate(s.one, s.end); s.pics = pics(go || s.one, s.end); s.late = s.end.late - (go || s.one || s.end).late; return s;
+  }
+  const N0 = (v) => (Number.isFinite(v) ? v.toFixed(0) : '?'), broke = (s) => s.ends + ' broken ends, ' + s.sticks + ' snapped sticks, ' + s.paper + ' paper edges off', lies = (s) => (s.hit < 0 ? 'it met no ground' : s.still < 0 ? 'it did not lie still' : 'it lay still ' + s.still.toFixed(1) + ' s after the hit') + (s.cut ? ' (the time ran out)' : '');
+  async function inGame(c, grow, fly) { // the flights of fly in the game itself, in the start plane (grow) or the whole plane. First the brush of that plane, then its numbers from here on
+    const G = c.G, M = c.M; G.testing = false; G.arena = 1; G.C.real = 0; try { await M.regrow(grow); cover('Accept test' + c.at); G.C.paused = true; G.run = true; for (const t = performance.now(); !F.hook.brush() && !F.hook.N.err && performance.now() - t < 20000;) await sleep(50); F.perf.waysClear(G.P); return await fly(); } finally { G.run = false; await M.idle(); G.testing = true; G.arena = 0; G.C.real = 1; cover(null); }
+  }
+  function faults(G, list, dives) { // what is wrong in these flights, and how the solve did
+    const n = list.reduce((q, s) => q + s.n, 0), lost = list.reduce((q, s) => q + s.lost, 0), bad = list.reduce((q, s) => q + s.bad, 0), out = []; if (lost > 0.05 * n) out.push('the solve lost its correction too often'); if (bad) out.push(bad + ' steps gave numbers that are none'); if (G.gpu.err) out.push('a GPU error: ' + G.gpu.err); if (F.hook.N.err) out.push('the brush: ' + F.hook.N.err); for (const s of dives) if (s.hit < 0) out.push('a dive met no ground'); else if (!(s.ends > 0)) out.push('a dive broke nothing');
+    return { ok: out.length === 0, line: ' The solve lost its correction in ' + lost + ' of ' + n + ' steps.' + (out.length ? ' WRONG: ' + out.join(', ') + '.' : '') };
+  }
+  async function wholeShow(c) { // 2: the whole plane's cruise and its dive
+    return inGame(c, false, async () => { const G = c.G, V0 = G.Wn.valleyGlide || G.Wn.glide, T = 'Accept test' + c.at + ': the whole plane, '; F.hook.fresh(); const a = await live(c, V0, c.secs[0], 0, T + 'a cruise'); c.det.push('where the time goes, the whole plane\'s cruise: ' + F.perf.waysLine(G.P)); const b = await live(c, dive(G, V0, SHOW.V, SHOW.deg, SHOW.up), 3, c.secs[1], T + 'nose down at ' + SHOW.V + ' m/s'), w = faults(G, [a, b], [b]);
+      return { ok: w.ok, warn: a.fly >= 114 ? '' : 'the whole plane\'s cruise at ' + N0(a.fly) + ' of 120 steps a second', line: 'The whole plane: a cruise of ' + c.secs[0] + ' s at ' + N0(a.fly) + ' of 120 steps a second, ' + N0(a.pics) + ' pictures a second, ' + a.late + ' late' + (a.cut ? ' (the time ran out)' : '') + '.' + (a.hit >= 0 ? ' It met something ' + a.hit.toFixed(1) + ' s after its start, and ' + broke(a) + '.' : '') + ' Nose down at ' + SHOW.V + ' m/s: ' + broke(b) + ', ' + lies(b) + ', ' + N0(b.wreck) + ' of 120 steps a second.' + w.line }; });
+  }
+  async function smallShow(c) { // 3: the start plane's dive and the spider's repair
+    return inGame(c, true, async () => { const G = c.G, d = await live(c, dive(G, G.Wn.grow.glideAir, SHOW.V, SHOW.deg, SHOW.up), 3, c.secs[2], 'Accept test' + c.at + ': the start plane, nose down at ' + SHOW.V + ' m/s, and the repair'), w = faults(G, [d], [d]);
+      return { ok: w.ok, warn: d.left >= d.ends && d.ends > 0 ? 'the spider mended nothing in ' + c.secs[2] + ' s' : '', line: 'The start plane, nose down at ' + SHOW.V + ' m/s: ' + broke(d) + ', ' + lies(d) + ', ' + N0(d.wreck) + ' of 120 steps a second. The spider\'s repair: ' + d.left + ' broken ends left ' + c.secs[2] + ' s after the hit.' + w.line }; });
+  }
 
-    say('storage...');
-    let stLine = 'storage: localStorage no (' + (F.store.error() || 'it takes no write here') + ')';
-    if (F.store.ready()) {
-      const tw0 = performance.now(), ok = await F.store.put('flight', before), wMs = performance.now() - tw0, back = await F.store.get('flight'), eq = !!back && cmp(back, before).n === 0, w = F.store.last();
-      stLine = 'storage: localStorage | the flight at step ' + new Uint32Array(before, 0, 4)[2] + ', ' + (before.byteLength / 1024).toFixed(0) + ' KB in ' + w.chunks + ' chunks, one a frame, over ' + wMs.toFixed(0) + ' ms: ' + yn(ok) + (ok ? '' : ' (' + F.store.error() + ')') + ' | read back equal: ' + yn(eq) + ' | the longest chunk took ' + w.longest.toFixed(1) + ' ms, all chunks ' + w.total.toFixed(0) + ' ms';
-      checks.storage = ok && eq;
-      if (!checks.storage) fail('the save did not come back from storage unchanged');
-    } else fail('no storage for the save');
-    det.push(stLine);
-
-    let throwLines = ['throws: skipped in the quick run'];
-    if (!quick) { say('the three throws at the tree, the glide, the flown glide and the splat, in turn...'); try { throwLines = await throws(G, M, det, Math.max(prof.step, profG.step)); checks.stands = !!throwLines.stands; if (!checks.stands) fail('the plane as it stands on the CPU (the page loop\'s reads) differs from the GPU\'s pieces after a throw or a glide'); checks.paper = throwLines.paper !== false; if (!checks.paper) fail('the paper after a throw: a flap or a loose square holds a number that is no kind or not finite'); if (G.Wn.glide) { checks.flown = !!throwLines.flown; if (!checks.flown) fail('the flown glide: its flaps missed the pull, or it broke, or it did not stop'); } } catch (e) { throwLines = ['throws: ' + e.message]; fail('throws: ' + e.message); } }
-    let lvF = { ok: false, line: 'the lattice in the game: skipped in the quick run' };
-    if (!quick) { say('the lattice in the game: a cruise cut in half, a snapshot before its lattice acts, and a replay...'); try { lvF = await latticeFlight(G, M, Math.max(prof.step, profG.step)); } catch (e) { lvF = { ok: false, line: 'the lattice in the game: ' + e.message }; } checks.lattice = lvF.ok; if (!lvF.ok) fail('the lattice in the game: ' + lvF.line); det.push(lvF.line); }
-    let lfl = { ok: false, line: 'the leave off the screen in the game: skipped in the quick run' };
-    if (!quick) { say('the leave off the screen: a cruise with three loose squares, a snapshot, and a replay...'); try { lfl = await leavesFlight(G, M, Math.max(prof.step, profG.step)); } catch (e) { lfl = { ok: false, line: 'the leave off the screen in the game: ' + e.message }; } checks.leaves = lfl.ok; if (!lfl.ok) fail('the leave off the screen in the game'); det.push(lfl.line); } // build 150
-    let pfl = { ok: false, line: 'a part\'s leave in the game: skipped in the quick run' };
-    if (!quick) { say('a part\'s leave: a cruise cut in half, the part\'s leave by the log, a snapshot, and a replay...'); try { pfl = await partFlight(G, M, Math.max(prof.step, profG.step)); } catch (e) { pfl = { ok: false, line: 'a part\'s leave in the game: ' + e.message }; } checks.part = pfl.ok; if (!pfl.ok) fail('a part\'s leave in the game'); det.push(pfl.line); } // build 152
-    G.run = false; await M.idle(); await M.plant(M.GAME); // build 157: the game's plane, at home in its start plane. Build 205: its frame holds the parts of its nine forms, and the checks above ran on its last form alone (M.WHOLE)
-    let frL = 'the game\'s own frame: not timed'; say('the step\'s GPU time on the game\'s own frame...'); // build 205: what a step costs on the frame that the game flies
-    try { const T2 = await made(G, G.St, null, G.Air); try { const p2 = await profile(G, T2, det); frL = 'the game\'s own frame (build 205: the parts of its nine forms, ' + G.St.n + ' joints, ' + G.St.nS + ' sticks and ' + G.St.nQ + ' squares): a step takes ' + p2.step.toFixed(2) + ' ms of GPU, and ' + prof.step.toFixed(2) + ' ms on the last form alone'; } finally { freed(G, T2); } } catch (e) { frL = 'the game\'s own frame: ' + e.message; }
-    let groL; say('the game\'s plane on the GPU against the CPU step...'); // build 156: the plane that starts small. Build 157: the game's own: its start plane's set, its flight, a stick with its joint and a paper square, a part that comes off, and (build 205) the wing's split
-    try { groL = await growCheck(G, []); } catch (e) { groL = { ok: false, line: 'the growth: ' + e.message }; }
-    checks.grow = groL.ok; if (!groL.ok) fail('the growth: the game\'s plane on the GPU parts ways with the CPU step\'s: ' + groL.line); det.push(groL.line);
-    let vaL = { ok: false, line: 'the valley: skipped in the quick run' }; // build 199: the game's plane down the valley into its ground
-    if (!quick) { say('the game\'s plane down the valley into its ground, live...'); try { vaL = await valleyFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { vaL = { ok: false, line: 'the valley: ' + e.message }; } checks.valley = vaL.ok; if (!vaL.ok) fail('the valley: ' + vaL.line); }
-    let swL = { ok: false, line: 'the super wind: skipped in the quick run' }; // build 200: the super wind's button, by the log, in a cruise of the game
-    if (!quick) { say('the super wind in a cruise, live...'); try { swL = await windFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { swL = { ok: false, line: 'the super wind: ' + e.message }; } checks.wind = swL.ok; }
-    let lgL = { ok: false, line: 'the long wing: skipped in the quick run' }; // build 223
-    if (!quick) { say('the super build and its long wing in a cruise, live...'); try { lgL = await longFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { lgL = { ok: false, line: 'the long wing: ' + e.message }; } checks.long = lgL.ok; }
-    let stL = { ok: false, line: 'the start: skipped in the quick run' }; // build 202: the start on the road under the tree
-    if (!quick) { say('the start on the road, live...'); try { stL = await startFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { stL = { ok: false, line: 'the start: ' + e.message }; } checks.start = stL.ok; }
-    let flL = { ok: false, line: 'the crane: skipped in the quick run' }; // build 214 (build 213: the float alone)
-    if (!quick) { say('the spider turns the plane over with her crane, live...'); try { flL = await craneFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { flL = { ok: false, line: 'the crane: ' + e.message }; } checks.crane = flL.ok; }
-    let wbL = { ok: false, line: 'the spider\'s webs: skipped in the quick run' }; // build 218
-    if (!quick) { say('the spider\'s webs pull the cut ends of the plane back, live...'); try { wbL = await webFlight(G, M, det, Math.max(prof.step, profG.step)); } catch (e) { wbL = { ok: false, line: 'the spider\'s webs: ' + e.message }; } checks.webs = wbL.ok; }
-    let whL; say('the game\'s plane on its wheels: GPU slots against the CPU step...'); // build 176: its wheels roll along its hulls and grip across them, its pins drag
-    try { whL = await touchCheck(G, det, null, 'wheels'); } catch (e) { whL = { ok: false, line: 'wheels: ' + e.message }; }
-    checks.wheels = whL.ok; if (!whL.ok) fail('the wheels on the GPU part ways with the CPU step: ' + whL.line);
-    let dbL; say('the nosedive with its nose cut off: GPU slots against the CPU step...'); // build 187: each piece's rigid correction
-    try { dbL = await touchCheck(G, det, null, 'debris'); } catch (e) { dbL = { ok: false, line: 'debris: ' + e.message }; }
-    checks.debris = dbL.ok; if (!dbL.ok) fail('the debris on the GPU parts ways with the CPU step: ' + dbL.line);
-    let dvL; say('the game\'s plane nose first into the floor: GPU slots against the CPU step...'); // build 178: the nosedive
-    try { dvL = await touchCheck(G, det, null, 'dive'); } catch (e) { dvL = { ok: false, line: 'nosedive: ' + e.message }; }
-    checks.dive = dvL.ok; if (!dvL.ok) fail('the nosedive on the GPU parts ways with the CPU step: ' + dvL.line);
-    let bmL; say('the game\'s plane on its wheels down a bumpy fall: GPU slots against the CPU step...'); // build 198: the ground's mesh in the step, and the wheels' rims
-    try { bmL = await touchCheck(G, det, null, 'bumps'); } catch (e) { bmL = { ok: false, line: 'bumps: ' + e.message }; }
-    checks.bumps = bmL.ok; if (!bmL.ok) fail('the bumps on the GPU part ways with the CPU step: ' + bmL.line);
-    let rlL; say('the game\'s plane rolls down the bumpy fall, live...'); // build 198: Tony's slow roll on an uneven bumpy surface, on the screen at real time
-    try { rlL = await bumpRoll(G, det); } catch (e) { rlL = { ok: false, line: 'roll: ' + e.message }; }
-    checks.roll = rlL.ok; if (!rlL.ok) fail('the live roll on the bumps: ' + rlL.line);
-    let trL; try { trL = trimCheck(G); } catch (e) { trL = { ok: false, line: 'the auto trim: ' + e.message }; } // build 161: the auto trim's solve on this device's CPU (the flights above fly without it: trimWork waits while a test runs)
-    checks.trim = trL.ok; if (!trL.ok) fail('the auto trim on the CPU'); det.push(trL.line);
-    say('the sound, on the CPU...'); let snL; try { snL = await soundCheck(); } catch (e) { snL = { ok: false, over: false, line: 'the sound: ' + e.message }; } // build 226: what the sound costs this device
-    checks.sound = snL.ok; if (!snL.ok) fail('the sound: ' + snL.line); if (snL.over) warn('the sound takes more than its line'); det.push(snL.line);
-    let spL = ['the game\'s plane\'s splat: not run']; say('the game\'s plane nose first into the floor, in the game\'s own loop...'); // build 179: the game's plane's splat, on the screen
-    try { spL = await throws(G, M, det, Math.max(prof.step, profG.step), 6, 5); } catch (e) { spL = ['the game\'s plane\'s splat: ' + e.message]; }
-    sum.push('pace: ' + fps.toFixed(0) + ' fps, late ' + late + ' of ' + frames + ' frames, GPU waits ' + waits + ' | CPU ' + q(cpu, 0.5).toFixed(2) + ' ms a frame (p95 ' + q(cpu, 0.95).toFixed(2) + ') | GPU ' + (G.P.gn ? gpuMean.toFixed(2) + ' ms a frame' + (G.P.wn ? ' (the window ' + pm[3].toFixed(2) + ')' : '') : '?') + ' | answers ' + ansMed + ' frames late, max ' + ansMax + ' | game time ' + (rate * 100).toFixed(1) + '%');
-    sum.push('where the time goes (build 247): the whole plane\'s cruise: ' + paceWays); if (vaL.scan) for (const t of vaL.scan) sum.push('where the time goes: ' + t);
-    for (const x of cpus) sum.push(x.line);
-    sum.push(touch.line);
-    sum.push(whL.line);
-    sum.push(dbL.line);
-    sum.push(dvL.line);
-    sum.push(bmL.line);
-    sum.push(rlL.line);
-    sum.push(vaL.line);
-    sum.push(swL.line); // build 200
-    sum.push(lgL.line); // build 223
-    sum.push(stL.line); // build 202
-    sum.push(flL.line); // build 213
-    sum.push(wbL.line); // build 218
-    sum.push(peelL.line); sum.push(acrL.line); sum.push(sldL.line);
-    sum.push(slackL.line); sum.push(aimL.line);
-    sum.push(sevL.line);
-    sum.push(overL.line); // build 190
-    sum.push(catchL.line);
-    sum.push(airL.line);
-    sum.push(pieL.line);
-    sum.push(groL.line);
-    sum.push(trL.line);
-    sum.push(snL.line);
-    sum.push(phys.line);
-    sum.push(still.line);
-    sum.push(prof.line);
-    sum.push(profG.line);
-    sum.push(frL);
-    sum.push(replayLine.replace('replay: ', 'repeat: '));
-    sum.push('finite: ' + (bad ? bad + ' summaries with joints that are not finite, the first at step ' + firstBad : 'yes') + ' | steps of the live flights that threw a correction away (build 255): ' + G.lostSolve); sum.push(parts);
-    sum.push(lossLine);
-    for (const t of throwLines) sum.push(t);
-    for (const t of spL) sum.push(t);
-    sum.push(lvF.line.split(' | ').slice(0, 2).concat(lvF.line.split(' | ').slice(-2)).join(' | '));
-    sum.push(lfl.line.split(' | ').slice(0, 3).concat(lfl.line.split(' | ').slice(-2)).join(' | ')); // build 150: the flight, the squares that left, the leaves in the log, and the replay's two answers. The whole line is in the details
-    sum.push(pfl.line.split(' | ').slice(0, 4).concat(pfl.line.split(' | ').slice(-3)).join(' | ')); // build 152
-    sum.push(stLine.split(' | ').slice(0, 4).join(' | '));
-    { const bad2 = Object.keys(checks).filter((k) => !checks[k]); if (bad2.length) fail('the lines that are not right: ' + bad2.join(', ')); } // build 219: every check counts in the verdict. Until build 218 the wind's, the start's, the crane's and the webs' lines could say WRONG under a PASS
-    R.csv = 'time_ms,interval_ms,cpu_ms,steps,late\n' + Array.from({ length: frames }, (_, i) => Array.from(rec.rows.subarray(i * 8, i * 8 + 5)).map((v) => +v.toFixed(3)).join(',')).join('\n'); Object.assign(R.bench, { fps: fps, late: late, frames: frames });
+  // ---- Rows of the lab that had their place in the chain itself up to build 265
+  async function replayRow(c) { // a cruise with a snapshot at step S1, that snapshot back, and a replay bit for bit
+    const G = c.G, M = c.M, T = F.TIME, S1 = 360, S2 = 600, pulses = [[120, 0.2, 0, 0.6], [400, -0.3, 0.1, 0.5]], sky = G.Wn.glide, A1 = new Float32Array((S2 - S1) * L.sum), A2 = new Float32Array((S2 - S1) * L.sum); let into = A1, bad = 0, seen = 0, first = -1, snap = null; const ms = await c.step();
+    G.run = false; await M.idle(); G.Wn.glide = G.Wn.valleyGlide || sky; G.snapEvery = false; G.C.real = 0; M.restoreFrom(G.snap0); G.C.paused = false; F.inputs.clear(G.I); G.I.live = false; G.K[1] = 3; F.inputs.insert(G.I, 1, 2, 0, 0, 0); for (const p of pulses) F.inputs.insert(G.I, p[0], 1, p[1], p[2], p[3]); F.inputs.seek(G.I, 1);
+    G.onAnswer = (s) => { const o = F.ring.at(G.ring, s); if (G.ring.f[o + 7] > 0) { bad++; if (first < 0) first = s; } seen++; if (s > S1 && s <= S2) into.set(G.ring.f.subarray(o, o + L.sum), (s - S1 - 1) * L.sum); }; G.onSnap = (S) => { if (S.head[2] === S1 && !snap) snap = S.buf.slice(0); }; G.snapAt = S1; G.stopAt = S2; G.badStamps = 0; G.nonFinite = 0;
+    const w0 = performance.now(), limit = 3 * Math.max(S2 / 72 * 1000, S2 * ms) + 60000; G.followLog = true; G.run = true; while (G.C.k < S2 && vis(w0) < limit) await sleep(50); G.followLog = false; const there = G.C.k >= S2; G.run = false; await M.idle(); G.C.real = 1; // (build 199: the ground mesh follows the plane, its moves into the log)
+    let line = 'the cruise did not reach step ' + S2 + (snap ? '' : ', or no snapshot came'), ok = false; if (there && snap) { const X = await M.readState(); into = A2; M.restoreFrom(snap); G.C.paused = false; await watch(G, G.E, G.R); try { while (G.C.k < S2) { G.fn[F.FN.now] = performance.now(); M.submit(false, T.kmax, false); await M.idle(); } } finally { unwatch(G, G.E); }
+      const Y = await M.readState(), cs = cmp(X, Y), ca = cmp(A1.buffer, A2.buffer); ok = cs.n === 0 && ca.n === 0 && bad === 0 && G.badStamps === 0; line = 'from the snapshot at step ' + S1 + ' to step ' + S2 + ', ' + T.kmax + ' steps a submit: the state ' + (cs.n === 0 ? 'identical' : cs.n + ' words differ, the first at word ' + cs.first) + ', ' + (S2 - S1) + ' summaries ' + (ca.n === 0 ? 'identical' : ca.n + ' words differ, the first in step ' + (S1 + 1 + Math.floor(ca.first / L.sum)) + ', word ' + (ca.first % L.sum)) + ' | ' + seen + ' summaries, ' + bad + ' with joints that are not finite' + (bad ? ', the first at step ' + first : '') + ', step stamps wrong: ' + G.badStamps; }
+    G.Wn.glide = sky; return { ok: ok, line: line };
+  }
+  async function lossRow(c) { // the GPU device lost, and the flight back from its snapshot
+    const G = c.G, M = c.M, before = (await M.snapNow()).buf.slice(0); if (c.T) { freed(G, c.T); c.T = null; } G.expectLoss = true; try { const t = performance.now(); G.gpu.dev.destroy(); await M.recover('a test'); const ms = performance.now() - t; G.run = false; await M.idle(); const z = cmp(F.snapshot.gpuPart(before).slice(0).buffer, await M.readState()), k = await cpuCheck(G, await c.engine(), c.det, 'after the reset');
+      return { ok: z.n === 0 && k.ok, line: 'a new adapter, device, buffers and pipelines, and the flight back at step ' + G.C.k + ' in ' + ms.toFixed(0) + ' ms: ' + (z.n === 0 ? 'identical' : z.n + ' words differ') + ' | ' + k.line }; } finally { G.expectLoss = false; }
+  }
+  async function storageRow(c) { // the save into the browser's storage and back
+    if (!F.store.ready()) return { ok: false, line: 'no storage (' + (F.store.error() || 'it takes no write here') + ')' }; const before = (await c.M.snapNow()).buf.slice(0), t = performance.now(), ok = await F.store.put('flight', before), ms = performance.now() - t, back = await F.store.get('flight'), eq = !!back && cmp(back, before).n === 0, w = F.store.last();
+    return { ok: ok && eq, line: (before.byteLength / 1024).toFixed(0) + ' KB in ' + w.chunks + ' chunks, one a frame, over ' + ms.toFixed(0) + ' ms: ' + yn(ok) + (ok ? '' : ' (' + F.store.error() + ')') + ' | read back equal: ' + yn(eq) + ' | the longest chunk took ' + w.longest.toFixed(1) + ' ms' };
   }
   async function soundCheck() { // build 226: the sound's CPU time on this device, made here on the page's own thread with its fine clock (the sound thread of a phone gives whole milliseconds): five props, the wind, the water and the large
     // plane's crash at one time, 2.5 s of it. It fails on a number that is none or over full scale, and warns over the perf spec's 0.5 ms of a 16.7 ms frame. The test itself makes no sound
@@ -2403,40 +2257,6 @@ FBF.accept = (function () {
     return { ok: ok, line: 'the auto trim (builds 161 and 163), on the CPU: the whole ' + G.plane + '\'s trim: wing ' + dg(w.raw[0]) + ', tail ' + dg(w.raw[2]) + ', fins ' + dg(w.raw[3]) + ' degrees with level wings (' + (wholeOk ? 'right' : 'WRONG') + ', ' + w.calls + ' calls) | with the left wing\'s outer bay off (' + ((sw.M - sx.M) * 1000).toFixed(1) + ' g less, the balance point ' + (sx.c[0] * 1000).toFixed(1) + ' mm to the right): keel at ' + dg(c.a) + ' degrees (' + c.end + '), wing ' + dg(c.raw[0]) + ' and ' + dg(c.raw[1]) + ', tail ' + dg(c.raw[2]) + ', fins ' + dg(c.raw[3]) + ' degrees, at ' + c.V.toFixed(2) + ' m/s on a path of ' + dg(c.gam) + ' degrees with a bank of ' + dg(c.bank) + ' degrees and no slip | ' + c.outs + ' attacks, ' + c.calls + ' calls of the lattice\'s air in ' + ms.toFixed(1) + ' ms (' + (ms / c.calls).toFixed(2) + ' ms a call); the strips take ' + (F.trim.COVER * 100).toFixed(0) + '% of these angles'
       + ' | the start plane (' + (Gr.img.M * 1000).toFixed(1) + ' g): keel at ' + dg(sp.a) + ' degrees (' + sp.end + '; the design\'s attack ' + dg(ra) + '), tail ' + dg(sp.raw[2]) + ' degrees, ' + sp.V.toFixed(2) + ' m/s on a path of ' + dg(sp.gam) + ' degrees (with flat strips: ' + rg.V.toFixed(2) + ' m/s on ' + dg(rg.gam) + '), ' + sp.outs + ' attacks, ' + sp.calls + ' calls in ' + ms1.toFixed(1) + ' ms; level flight takes ' + (sp.level * 1000).toFixed(0) + ' mN, and on that it flies a path of ' + dg(lv.gam) + ' degrees at ' + lv.V.toFixed(2) + ' m/s and ' + dg(lv.a) + ' degrees' + (ok ? ' (right)' : ' WRONG') };
   }
-  async function shortRun() { // the short run for the lab's software GPU, before a build goes out (Tony at build 125: "You need shorter tests"): only the checks of the GPU against the CPU step
-    // (the free flight's 3 steps, a hit's 8 slots, the paper, the slack sticks, the tack's end, the catch), a few minutes there where the whole test takes half an hour. The phone runs the whole test
-    const M = F.main.internals, G = M.G, t0 = performance.now(), det = [], lines = [], checks = {};
-    G.testing = true; G.run = false; await M.idle();
-    await M.plant(M.WHOLE); await M.regrow(false); // build 179: the checks on the game's own plane, whole (runTest; builds 157 to 178: the big daddy)
-    const TE = await made(G, G.St); // a test engine of its own on the same device, as runTest's
-    const one = async (key, f) => { let r; try { r = await f(); } catch (e) { r = { ok: false, line: key + ': ' + e.message }; } checks[key] = !!r.ok; lines.push(r.line); };
-    try {
-      await one('cpu', () => cpuCheck(G, TE, det, 'at the start'));
-      await one('contact', () => touchCheck(G, det));
-      await one('peel', () => peelCheck(G, det));
-      await one('across', () => acrossCheck(G, det)); // build 221
-      await one('slide', () => slideCheck(G, det)); // build 224
-      await one('slack', () => slackCheck(G, det));
-      await one('aim', () => aimCheck(G, det)); // build 208
-      await one('sever', () => severCheck(G, det));
-      await one('over', () => overCheck(G, det)); // build 190
-      await one('catch', () => catchCheck(G, det));
-      await one('air', () => airCheck(G, det));
-      await one('pieces', () => pieceCheck(G, det));
-    } finally { freed(G, TE); }
-    await M.plant(M.GAME); // build 157: the game's plane, and the growth's check on it
-    await one('grow', () => growCheck(G, det)); // build 156
-    await one('wheels', () => touchCheck(G, det, null, 'wheels')); // build 176: the game's plane on its wheels
-    await one('dive', () => touchCheck(G, det, null, 'dive')); // build 178: the game's plane nose first into the floor
-    await one('debris', () => touchCheck(G, det, null, 'debris')); // build 187: the nosedive with its nose cut off, each piece's rigid correction
-    await one('bumps', () => touchCheck(G, det, null, 'bumps')); // build 198: the plane on its wheels down a bumpy fall: the ground's mesh in the step
-    await one('roll', () => bumpRoll(G, det)); // build 198: the live roll down the bumpy fall
-    await one('trim', async () => trimCheck(G)); // build 161
-    await one('sound', soundCheck); // build 226
-    G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false;
-    const pass = Object.keys(checks).every((k) => checks[k]);
-    return { pass: pass, checks: checks, text: ['FBF ' + F.BUILD.id + ' M1 short test | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + (pass ? 'PASS' : 'FAIL'), ...lines, '', ...det].join('\n') };
-  }
   function copy(text) { // the clipboard first, then the page's own copy of the selected report (the probe's way, which worked on Tony's phone); the status line shows the report's first line, so the paste is plainly this report
     const head = text.split('\n')[0], M = F.main.internals;
     const sel = () => {
@@ -2446,5 +2266,5 @@ FBF.accept = (function () {
     };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => M.status('Copied: ' + head), sel); else sel();
   }
-  return { run: runTest, short: shortRun, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, slideCheck: slideCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, longFlight: longFlight, trimCheck: trimCheck, soundCheck: soundCheck, standsCheck: standsCheck, latticeFlight: latticeFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, peelCheck: peelCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { solveParts: solveParts, standing: standing, touchCheck: touchCheck, severCheck: severCheck, noFlaps: noFlaps, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight, made: made, freed: freed } }; // parts: for a quick check of one build
+  return { run: runTest, ROWS: ROWS, airCheck: airCheck, peelCheck: peelCheck, acrossCheck: acrossCheck, slideCheck: slideCheck, overCheck: overCheck, growCheck: growCheck, webFlight: webFlight, longFlight: longFlight, trimCheck: trimCheck, soundCheck: soundCheck, standsCheck: standsCheck, latticeFlight: latticeFlight, leavesFlight: leavesFlight, partFlight: partFlight, throws: throws, paperRule: paperRule, touchCheck: touchCheck, slackCheck: slackCheck, aimCheck: aimCheck, EXPECT: EXPECT, setHistory: setHistory, ringSet: ringSet, tailZ: tailZ, ringOf: ringOf, spinStart: spinStart, parts: { stepKey: stepKey, known: known, solveParts: solveParts, standing: standing, touchCheck: touchCheck, severCheck: severCheck, cpuCheck: cpuCheck, catchCheck: catchCheck, airCheck: airCheck, pieceCheck: pieceCheck, physics: physics, profile: profile, groundProfile: groundProfile, rest: rest, throws: throws, run: run, at: at, place: place, upload: upload, valleyFlight: valleyFlight, bumpRoll: bumpRoll, windFlight: windFlight, startFlight: startFlight, craneFlight: craneFlight, made: made, freed: freed } }; // parts: for a quick check of one build
 })();

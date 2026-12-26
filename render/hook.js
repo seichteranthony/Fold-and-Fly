@@ -87,5 +87,5 @@ FBF.hook = (function () {
   F.opts.attach = function (G, $) { was.options(G, $); sizes(G.canvas); sizes($('pip')); const a = $('brushStill'), b = $('brushLie'), c = $('brushCopy'), show = () => { a.setAttribute('aria-pressed', O.still ? 'true' : 'false'); b.setAttribute('aria-pressed', O.still ? 'false' : 'true'); }; // the setting, and the button that copies the numbers
     for (const x of [a, b]) x.onclick = function () { O.still = x === a; show(); try { localStorage.setItem(KEY, JSON.stringify({ still: O.still })); } catch (e) { /* for this page's life */ } }; show();
     c.onclick = function () { const t = numbers(), done = (ok) => { c.textContent = ok ? 'Copied' : 'Not copied'; if (ok) fresh(); setTimeout(function () { c.textContent = 'Copy numbers'; }, 1600); }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false); }; };
-  return { O: O, N: N, numbers: numbers, brush: () => B };
+  return { O: O, N: N, numbers: numbers, fresh: fresh, brush: () => B };
 })();

@@ -546,9 +546,9 @@ FBF.main = (function () {
     restoreFrom(G.snap0);
   }
   function save(now, sync) { // the newest whole snapshot into storage: the store copies it at once, then writes a chunk a frame; sync: every chunk now (the page hides)
-    if (!G.snapNewest || !F.store.ready() || G.arena) return; // (arena, build 267: the combat test flies planes of its own, and the player's flight stays saved)
+    if (!G.snapNewest || !F.store.ready() || G.arena || G.testing) return; // (arena, build 267: the combat test flies planes of its own, and the player's flight stays saved. Build 269: the accept test too)
     G.saveTime = now;
-    const p = F.store.put('flight', G.snapNewest.buf, !!sync); if (G.testing) return;
+    const p = F.store.put('flight', G.snapNewest.buf, !!sync);
     const at = F.place.note(G, SK.t); if (sync) F.store.put('place', at, true); else p.then((ok) => { if (ok) F.store.put('place', at); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js)
   }
   async function readState() { // the GPU state a snapshot keeps, read back (tests only)
@@ -707,7 +707,7 @@ FBF.main = (function () {
     G.snapEvery = true; G.run = true;
     requestAnimationFrame(frame);
     const qs = new URLSearchParams(location.search);
-    if (qs.get('bench') === 'M1') F.accept.run({ quick: qs.get('quick') === '1', bench: true });
+    const at = qs.get('accept'); if (at !== null) F.accept.run(at === '' ? {} : { rows: at === 'all' ? at : at.split(',') }); // build 269: the accept test by the page's address, or some of its rows
   }
   function grab() { return new Promise(function (res) { G.grabWant = { res: res }; }); } // the next drawn frame, read back (tests only)
   if (G.test) window.__fbf = { G: G, grab: grab }; // the test hook, as build 94's #test
