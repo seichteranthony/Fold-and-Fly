@@ -291,8 +291,8 @@ fn birdHas(x: f32, y: f32, t: vec4<f32>, S: vec2<f32>) -> f32 { if (x < t.x || x
   let S = vec2<f32>(textureDimensions(birdPic)); let q = 2.0 * i.p.xy; for (var k = 0; k <= i.n; k++) { let f = 2.0 * f32(k); var a = birdHas(q.x + f, q.y, i.t, S); if (k > 0) { a = max(a, birdHas(q.x - f, q.y, i.t, S)); } if (a > 0.02) { return vec4<f32>(min(1.0, max(0.0, f32(k) + 0.5 - a) / FAR), 0.0, 0.0, 1.0); } }
   return vec4<f32>(1.0, 0.0, 0.0, 1.0);
 }
-@fragment fn fsE(i: DOut) -> @location(0) vec4<f32> { // then down the columns: the straight distance, until no further row can be nearer
-  let c = vec2<i32>(i.p.xy); let lo = i32(0.5 * i.t.y); let hi = i32(0.5 * (i.t.y + i.t.w)); var d = FAR * FAR; for (var k = 0; k <= i.n; k++) { let kk = f32(k * k); if (kk >= d) { break; }
+@fragment fn fsE(i: DOut) -> @location(0) vec4<f32> { // then down the columns: the straight distance, until no further row can be nearer. Build 252: no row past the texture's end, since a read there gives 0, which is a bird: a picture as high as its texture had a black line under it
+  let c = vec2<i32>(i.p.xy); let lo = i32(0.5 * i.t.y); let hi = min(i32(0.5 * (i.t.y + i.t.w)), i32(textureDimensions(birdPic).y) - 1); var d = FAR * FAR; for (var k = 0; k <= i.n; k++) { let kk = f32(k * k); if (kk >= d) { break; }
     if (c.y + k <= hi) { let x = textureLoad(birdPic, c + vec2<i32>(0, k), 0).r * FAR; if (x < FAR - 0.1) { d = min(d, x * x + kk); } } if (k > 0 && c.y - k >= lo) { let x = textureLoad(birdPic, c - vec2<i32>(0, k), 0).r * FAR; if (x < FAR - 0.1) { d = min(d, x * x + kk); } } }
   return vec4<f32>(min(1.0, sqrt(d) / FAR), 0.0, 0.0, 1.0);
 }
@@ -303,11 +303,10 @@ fn birdOff(i: QOut, q: vec2<f32>) -> f32 { // how far a point lies from the bird
 }
 @fragment fn fsQ(i: QOut) -> @location(0) vec4<f32> {
   let q = i.q; let own = q * 400.0 / i.z.z + i.z.w * 37.0; // the bird's own paper: 400 parts to its span, so the cut and the grain keep to the bird at any distance
-  let col = textureSampleLevel(birdPic, birdSam, i.t.xy + i.t.zw * q / i.z.xy, 0.0); let d = birdOff(i, q);
+  let col = textureSampleLevel(birdPic, birdSam, i.t.xy + i.t.zw * q / i.z.xy, 0.0); let g = 0.6 * birdN(own.x * 2.1, own.y * 2.1) + 0.4 * birdN(own.x * 5.3 + 11.0, own.y * 5.3); if (col.a > 0.998) { return vec4<f32>(col.rgb / col.a * (0.93 + 0.13 * g), 1.0); } let d = birdOff(i, q); // (build 252: inside the bird that is all, half of the reads: a giant fills a large part of the screen)
   let top = 0.94 * birdTop(i); let r = min(0.8 * top, i.w.y * (0.80 + 0.40 * birdN(own.x * 0.045, own.y * 0.045))); // the scissors' cut is not quite even
   let ink = max(col.a, clamp(i.w.x - d + 0.5, 0.0, 1.0)); let a = max(ink, clamp(r - d + 0.5, 0.0, 1.0));
   let sh = 0.58 * (1.0 - smoothstep(0.0, min(top, r + i.w.z), birdOff(i, q - i.w.w * vec2<f32>(0.5, 0.87)))) + 0.22 * (1.0 - smoothstep(r - 1.0, max(r, min(top, r + 0.55 * i.w.z)), d)); // its shadow falls down and to the right, and a little lies all round where the paper is close over the page
-  let g = 0.6 * birdN(own.x * 2.1, own.y * 2.1) + 0.4 * birdN(own.x * 5.3 + 11.0, own.y * 5.3);
   var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = mix(c, vec3<f32>(0.085, 0.08, 0.075), ink); c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
   return vec4<f32>(c * a, a + (1.0 - a) * min(sh, 0.62));
 }

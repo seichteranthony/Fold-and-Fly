@@ -3215,3 +3215,17 @@ Tony, 2026-12-26, 01:02: "Keep making it all better first. And do a performance 
 
 **Checks here**: 330 of 330 unit tests. Waves 12 and 21 and a flock flew on the page's own loop on a software GPU with no error. The step changed: a ball of a bird that is far from the plane runs in the short step too. No phone ran the build yet, and the eagle's hit on the plane with five engines waits for Tony's phone.
 
+### Build 252: a giant eagle (2026-12-26)
+
+Tony, 2026-12-26, 02:54, after build 251 went live: "Golden eagle should be way bigger".
+
+**Why it looked small**: it was 7.4 m wide, seven times as wide as the start plane. But `wide: 3` kept it three times as far away as its size asked for, so that a phone held upright shows it whole. So it took 235 of 390 px, less than the plane.
+
+**The size**: three sizes flew on a phone's picture, 7.4, 14.8 and 18.5 m, at the same distance. At 18.5 m its body fills the free part of the picture and its wings run out of it. Its speeds stay, so the time to turn away stays too. It beats its wings slower, as a larger bird does.
+
+**The picture**: all that waits keeps its body over the plane's nose now (`VIEW.end` in `stage`), and a wave that a giant leads begins at six of its spans and breaks up at 1.2, so it does not fly by on top of the eye.
+
+**Found on the way**: a bird's picture that was as high as its texture had a straight black line under it. The pass that measures the distances (`fsE`) read one row past the texture's end, and such a read gives 0, which means "here is the bird". It is as old as the birds, and the small textures of build 251 made it likely: each bird that is higher than wide on the screen had it.
+
+**Checks here**: 330 of 330 unit tests. The eagle alone and wave 21 flew on the page's own loop on a software GPU with no error, and a turn of 14 degrees on the red line dodged it. Against the slingshot, in 12 waves of the lab, the eagle made all of its strikes, as before. The step itself did not change.
+

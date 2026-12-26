@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 251 against the game
+### 2.1 Build 252 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 251):
+**Built** (the new code, builds 95 to 252):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1332,15 +1332,16 @@ Tony, 2026-12-25, 22:24: "It's tge swarm that just takes 1 part bites." And buil
 - **When**: in the waves, from wave 5 on (12.14). "Send a bird" brings the flock of level 1 first and the one of level 10 next.
 - **Its calls**: the flock's chatter and wings, and the snarls, of b236 (14). The flock calls as one bird.
 
-### 12.13 The golden eagle, as built [b251]
+### 12.13 The golden eagle, as built [b251, b252]
 
 Tony, 2026-12-25, 21:00: "The boss is a level 10." The eagle is the big bad boss of the waves (12.1, 12.2). [Claude's reading: so it comes at level 10 alone.] The rest of the numbers, the colors and the crown are Claude's, but for build 94's.
 
-- **What it is** (tier 5, the Head-On Butcher): 3.15 m wide at level 1 [b94, 1.5 times life size], and 7.4 m wide with about 190 kg at level 10, by the same rule as every bird's level (12.10). It is the largest bird of the game.
-- **What it does**: it comes up the valley and circles far ahead. It squares up to the plane 20 m ahead and a meter lower, so a phone held upright shows it whole. It warns for 1.5 s and charges head-on at 40 m/s. It passes over the plane with open claws, pulls up behind, and comes by again far ahead and slowly: a good time for the guns. Two passes, then it leaves.
-- **The strike**: one foot stamps down through the tail beside its middle. The other foot rips out to the side, as far as its leg reaches (a tenth of its span). So it tears off half of the tail or more, and the tail's other poles are the spider's chance (12.1). The next pass takes the other side. Both feet are balls in the step (12.5), 17 to 24 cm wide, with the eagle's own mass.
+- **What it is** (tier 5, the Head-On Butcher): a giant, 18.5 m wide from wing tip to wing tip, with about 3 tons [b252; Tony, 2026-12-26, 02:54, after his flight on build 251: "Golden eagle should be way bigger"]. That is 2.5 times as wide as in build 251, and the weight goes with the cube, as with every bird. It is the largest bird of the game by far.
+- **On a phone held upright** its body stands between the gauges and the small viewport as it warns, and its wings run past both sides of the picture. Build 251 kept it so far away that it was whole in the picture, so it looked smaller than the plane. As it circles, its body stays over the plane's nose, so the pilot sees the plane at all times.
+- **What it does**: it comes up the valley and circles far ahead. It squares up to the plane 20 m ahead and a meter lower, so a phone held upright shows its whole body. It warns for 1.5 s and charges head-on at 40 m/s. It passes over the plane with open claws, pulls up behind, and comes by again far ahead and slowly: a good time for the guns. Two passes, then it leaves.
+- **The strike**: one foot stamps down through the tail beside its middle. The other foot rips out to the side, as far as its leg reaches (a tenth of its span). So it tears off half of the tail or more, and the tail's other poles are the spider's chance (12.1). The next pass takes the other side. Both feet are balls in the step (12.5), 42 to 60 cm wide, with the eagle's own mass.
 - **What it carries off**: 10 papers and the broken sticks under them, in its claws, by the merlin's rule of one paper for each level (12.9). The rest of the tail falls.
-- **What a hit costs** on the start plane: an eagle with two strokes in its legs breaks 40 to 45 parts and the plane falls. One with a single stroke breaks about 20, and the plane flies on with half a tail.
+- **What a hit costs** on the start plane: about 145 parts. Half of the tail goes, the wing tears open, and the plane comes down [b252; 20 to 45 parts up to then]. A plane with five engines loses half of its tail or more.
 - **The warning** is the merlin's and the falcon's: a ring on the tail and a line from the bird, amber for a second, red and still for the last half second.
 - **The way out**: turn as the line gets red. The charge takes a second after the warning, so there is more time than with the falcon. The eagle follows the tail by at most 50 cm off the locked line.
 - **Strong and weak** (12.9): 22 strokes at level 10. Strokes in the legs make wider feet, strokes in the body a heavier blow.
@@ -1376,7 +1377,7 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
   - The step's three balls and its hold for a beak (12.5): an attack waits until they are free.
 - **Between attacks** the birds circle ahead of the plane, each at its own distance and height. They take no nibbles [Claude's reading of Tony, 2026-12-25, 22:24: "It's tge swarm that just takes 1 part bites."]. Their waits get shorter, as in 12.2.
 - **The end**: each bird leaves down the river after its own passes. The save keeps the number of the wave (16), and a new flight starts at wave 1.
-- **In the free part of a phone's picture** [Tony, 2026-12-26, 01:02: "Keep making it all better first."]: on a phone held upright the gauges and the small viewport cover the top sixth of the picture, and the first waves flew in behind them. So the V comes low over the river, 8 degrees under the eye's own level and a little to the left. The birds that wait circle 7 to 16 degrees under it, over the plane's nose, and no further to a side than the picture reaches. A merlin takes its station there too.
+- **In the free part of a phone's picture** [Tony, 2026-12-26, 01:02: "Keep making it all better first."]: on a phone held upright the gauges and the small viewport cover the top sixth of the picture, and the first waves flew in behind them. So the V comes low over the river, 8 degrees under the eye's own level and a little to the left. The birds that wait circle 7 to 14 degrees under it, over the plane's nose, and no further to a side than the picture reaches. A merlin takes its station there too.
 - **The sign** (build 94's, and 12.3): while a wave flies in, the page writes its number, how many birds it has and the highest level, as in "Wave 12: 5 birds, up to level 6". Under it the countdown flashes: "The nearest bird is 5 s away". A bird that comes alone is named. When the woods hide the plane, the line says "Hidden".
 - **The taunts** (Tony's SKY RATS doc, 2.1, in his own words): after a bite the merlin says "Still here!", "You missed a spot!" or, before it goes for the tail, "Nice tail. Shame if something happened to it." It stands on a scrap of paper under the bird, where the picture is free down to the plane's nose, and over a bird that is lower than that. After a pass that the pilot dodged it says nothing. The other birds have no lines yet: the doc gives them none.
 - **On the screen**: the most urgent birds have the marks, the small viewport and pictures of their own. All others share one picture. What it costs: 12.15.
