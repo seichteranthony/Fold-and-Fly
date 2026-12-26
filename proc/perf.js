@@ -7,7 +7,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.perf = (function () {
   'use strict';
   const N = 240, FN = FBF.FN;
-  function make() { return { iv: new Float32Array(N), cpu: new Float32Array(N), steps: new Uint8Array(N), late: new Uint8Array(N), i: 0, filled: 0, gpu: new Float32Array(N), gi: 0, gn: 0, gs: new Float32Array(N), si: 0, sn: 0, dr: new Float32Array(N), di: 0, dn: 0, vs: new Float32Array(N), vi: 0, vn: 0, wp: new Float32Array(N), wi: 0, wn: 0, ansF: new Float32Array(N), ansMs: new Float32Array(N), ai: 0, an: 0, sort: new Float32Array(N), mo: new Float64Array(3), last: 0, box: null, cv: null, fps: null, key: null, list: null, snd: null, rows: null, rec: null, ideal0: 0, target0: 0, rate: 1 }; }
+  function make() { return { ways: new Float64Array(20), wayAt: 0, iv: new Float32Array(N), cpu: new Float32Array(N), steps: new Uint8Array(N), late: new Uint8Array(N), i: 0, filled: 0, gpu: new Float32Array(N), gi: 0, gn: 0, gs: new Float32Array(N), si: 0, sn: 0, dr: new Float32Array(N), di: 0, dn: 0, vs: new Float32Array(N), vi: 0, vn: 0, wp: new Float32Array(N), wi: 0, wn: 0, ansF: new Float32Array(N), ansMs: new Float32Array(N), ai: 0, an: 0, sort: new Float32Array(N), mo: new Float64Array(3), last: 0, box: null, cv: null, fps: null, key: null, list: null, snd: null, rows: null, rec: null, ideal0: 0, target0: 0, rate: 1 }; }
   function frame(P, fn, steps, late) { // the frame's interval and CPU time (ms) at fn[FN.iv] and fn[FN.cpu]
     const ivMs = fn[FN.iv], cpuMs = fn[FN.cpu], i = P.i; P.iv[i] = ivMs; P.cpu[i] = cpuMs; P.steps[i] = steps; P.late[i] = late; P.i = (i + 1) % N; if (P.filled < N) P.filled++;
     if (P.rec && P.rec.k < P.rec.cap) { const r = P.rec, o = r.k * 8; r.rows[o] = performance.now() - r.t0; r.rows[o + 1] = ivMs; r.rows[o + 2] = cpuMs; r.rows[o + 3] = steps; r.rows[o + 4] = late; r.k++; }
@@ -56,6 +56,12 @@ FBF.perf = (function () {
     mean(P.gpu, P.gn, m, 0); t.gpu = m[0]; mean(P.dr, P.dn, m, 0); t.draw = m[0]; mean(P.wp, P.wn, m, 0); t.win = m[0]; // win (build 198): the bird camera's window's pass
     write(P, lines(P, G, now, t));
   }
+  const WAYS = ['in free flight', 'in the air, all of the solve', 'on the ground', 'on the ground, all of the solve'];
+  function way(P, w, hard, k, ms, draw, now) { // build 247 (Tony, 2026-12-25, 21:55: "Do a perf scan."): what a step costs by the kind of its frame's last step: w its word 71 (proc/keeper.js's calm), hard: it touched. For each: its frames, its steps, the GPU's time for them (ms), the GPU's time for the pictures (ms) and the real time (ms)
+    const a = P.ways, o = 5 * (w > 0.5 && w < 1.5 ? 0 : w > 1.5 ? 2 : hard ? 3 : 1), d = now - P.wayAt; P.wayAt = now; a[o]++; a[o + 1] += k; if (ms >= 0) a[o + 2] += ms; if (draw >= 0) a[o + 3] += draw; if (d > 0 && d < 200) a[o + 4] += d;
+  }
+  function waysClear(P) { P.ways.fill(0); }
+  function waysLine(P) { const a = P.ways, out = []; for (let i = 0; i < 4; i++) { const o = 5 * i; if (a[o] > 5) out.push(WAYS[i] + ' ' + (a[o + 2] / a[o + 1]).toFixed(2) + ' ms a step (' + a[o + 1] + ' steps, ' + (a[o + 4] > 0 ? (1000 * a[o + 1] / a[o + 4]).toFixed(0) : '?') + ' a second, the GPU ' + ((a[o + 2] + a[o + 3]) / a[o]).toFixed(1) + ' ms a frame)'); } return out.join(', '); }
   function record(P, cap) { P.rec = { rows: new Float32Array(cap * 8), cap: cap, k: 0, t0: performance.now() }; } // the bench's per-frame rows: time, interval, CPU, steps, late
-  return { make: make, frame: frame, answer: answer, attach: attach, show: show, record: record, stat: stat, mean: mean, mid: mid };
+  return { make: make, way: way, waysClear: waysClear, waysLine: waysLine, frame: frame, answer: answer, attach: attach, show: show, record: record, stat: stat, mean: mean, mid: mid };
 })();

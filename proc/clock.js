@@ -33,9 +33,10 @@ FBF.clock = (function () {
     if (C.paused) return;
     const dt = fn[FN.dt], w = C.goal > C.d ? W_IN : W_OUT, ex = Math.exp(-w * dt), y = C.d - C.goal, t = (C.dv + w * y) * dt; // the exact step of a critically damped spring toward the goal
     C.d = C.goal + (y + t) * ex; C.dv = (C.dv - w * t) * ex; if (C.d < 0) { C.d = 0; C.dv = 0; } else if (C.d > 1) { C.d = 1; C.dv = 0; }
-    const a = scale(C), g = dt * a; C.js = kind(C); fn[FN.pace] = T.rate * a * Math.pow(2, C.js); fn[FN.scale] = a;
+    // l (build 247): the share of the speed that the GPU keeps up with (proc/pacer.js's load), so an overload slows the game evenly
+    const a = scale(C), g = dt * a, l = fn[FN.load] > 0 && fn[FN.load] < 1 ? fn[FN.load] : 1; C.js = kind(C); fn[FN.pace] = T.rate * a * Math.pow(2, C.js); fn[FN.scale] = a;
     C.ideal += g;
-    if (fn[FN.now] >= C.hold) C.target += g;
+    if (fn[FN.now] >= C.hold) C.target += l * g;
   }
   function due(C) { return C.tSub < C.target - 1e-9; } // the newest slot is older than the time to show: one more slot is due
   function settle(C) { if (C.tSub < C.target - 1e-9) { C.target = C.tSub; C.slips++; } } // the slots that could run set game time

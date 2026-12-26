@@ -320,7 +320,7 @@ FBF.cpuStep = (function () {
     for (let ci = 0; ci < caps.length; ci++) {
       const cp = caps[ci], L = cp.limb; if (L && L.gone) continue; const [u0, u1, u2] = L ? L.u : NONE3, [g0, g1, g2] = L ? L.du : NONE3;
       for (let k = 0; k < St.nS; k++) {
-        if (O.brk && (O.brk[k] & (36 | EN.FREE))) continue; // a snapped or severed stick has no body between its joints, nor one that is free (particle/frame.wgsl's touchS)
+        if (O.brk && (O.brk[k] & (100 | EN.FREE))) continue; // (build 247: 64, a stick that is not built touches nothing) a snapped or severed stick has no body between its joints, nor one that is free (particle/frame.wgsl's touchS)
         const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; let dm = Infinity, tm = 0;
         for (const e of z ? [y, z] : [y]) for (const f of [0, 0.25, 0.5, 0.75, 1]) { // the free move's 5 samples, then (build 180) the solve's
           const r = segSeg(x[i * 3] - u0 + f * (e[i * 3] - x[i * 3] - g0), x[i * 3 + 1] - u1 + f * (e[i * 3 + 1] - x[i * 3 + 1] - g1), x[i * 3 + 2] - u2 + f * (e[i * 3 + 2] - x[i * 3 + 2] - g2), x[j * 3] - u0 + f * (e[j * 3] - x[j * 3] - g0), x[j * 3 + 1] - u1 + f * (e[j * 3 + 1] - x[j * 3 + 1] - g1), x[j * 3 + 2] - u2 + f * (e[j * 3 + 2] - x[j * 3 + 2] - g2), cp.a[0], cp.a[1], cp.a[2], cp.b[0], cp.b[1], cp.b[2]);
@@ -654,8 +654,8 @@ FBF.cpuStep = (function () {
     // (rigidMove's pieces). force: one length for every piece, or each piece's (an array by label, as the GPU took them). O.lineL: each piece's length (NaN for a joint that is no listed piece's label)
     const n = O.n, dz = O.dz, lab = O.pc.lab, rl = new Float64Array(n).fill(NaN), at = new Float64Array(n);
     const move = (a) => { for (let i = 0; i < n; i++) { const al = a(i); for (let r = 0; r < 3; r++) O.xt[i * 3 + r] = x[i * 3 + r] + al * dz[i * 6 + r]; qexp(al * dz[i * 6 + 3], al * dz[i * 6 + 4], al * dz[i * 6 + 5], qtmp, 0); qmul(qtmp, 0, q, i * 4, O.qt, i * 4); qnorm(O.qt, i * 4); } };
-    const G0 = pieceSums(O, x, q, hh, Ls), t0 = pieceSums(O, x, q, hh, Ls, true), Gs = [];
-    for (let a = 1, t = 0; t < SV.lineHalve; t++, a *= 0.5) { move(() => a); Gs.push([a, pieceSums(O, O.xt, O.qt, hh, Ls)]); }
+    const given = typeof force === 'number' && !st, G0 = given ? null : pieceSums(O, x, q, hh, Ls), t0 = given ? null : pieceSums(O, x, q, hh, Ls, true), Gs = []; // (build 247: a length that is given needs no search)
+    if (!given) for (let a = 1, t = 0; t < SV.lineHalve; t++, a *= 0.5) { move(() => a); Gs.push([a, pieceSums(O, O.xt, O.qt, hh, Ls)]); }
     if (st) { st.dz.push(dz.slice()); st.tries.push(Gs.map(([a, M]) => [a, new Map([...M].map(([L, v]) => [L, v - G0.get(L)]))])); st.t0.push(t0); }
     for (const L of Ls) {
       let al = 0;
@@ -773,11 +773,12 @@ FBF.cpuStep = (function () {
     // every joint at the set velocity as if it had always moved so (a throw, or home at rest), and the glue's history the bends now
     if (inp.kick) for (let i = 0; i < n; i++) if (St.vel[i * 4 + 3] > 0.5) for (let c = 0; c < 3; c++) { v[i * 3 + c] += inp.kick[c]; O.vm[i * 3 + c] += inp.kick[c]; }
     if (inp.set) { O.dtp = h; O.kindp = 0; O.ghNow = true; O.caught = false; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { v[i * 3 + c] = inp.set[c]; O.vm[i * 3 + c] = inp.set[c]; O.xm[i * 3 + c] = x[i * 3 + c] - h * inp.set[c]; } } // a set's history: a slot of h, as the GPU's throw (frame.wgsl's pre)
+    const free = inp.calm === 1; let rolls = inp.calm === 2; // build 247 (the step's word 71 at 1; proc/keeper.js's calm): the plane flies free, so the step looks for no contact, starts at the carried shape, and takes the whole of its one coarse correction (particle/frame.wgsl's flies). 2: it rolls or rests: in a slot with no impact it starts there too, and takes the whole of its correction (rolls)
     let dt = h, hold = O.caught, touched = false; O.ct = null;
     const air = inp.air || null, pull = air ? (i) => inp.acc[i % 3] + air.f[i] / O.m[(i / 3) | 0] : (i) => inp.acc[i % 3]; // inp.air: each joint's force from the air (f, N) and its damping block (c), from test/cpu_air.js
     if (W) { // the contacts on the slot's implicit Euler move; one that comes in faster than the stop speed makes the slot an impact's, h / 2^j, with the contacts on its own move
       for (let i = 0; i < n * 3; i++) y[i] = x[i] + h * v[i] + h * h * pull(i);
-      let ct = touch(O, x, y, h); touched = !!ct; let jImp = 0, impact = false; // impact (build 182): a contact comes in faster than the stop speed (particle/frame.wgsl's tdecide)
+      let ct = free ? null : touch(O, x, y, h); touched = !!ct; let jImp = 0, impact = false; // impact (build 182): a contact comes in faster than the stop speed (particle/frame.wgsl's tdecide)
       const jr = O.kindp >= 1 && O.kindp <= SV.touch.fine ? O.kindp - 1 : 0; // build 180, the floor's reach: after an impact's substeps the slot's time grows back at most twofold a slot (the slot before was
       // BDF2 at h / 2^kindp). A crash leaves the frame ringing on the impact's own time, and a slot of h right after it let the solve drive a joint 37 mm through the floor with no contact (particle/frame.wgsl's tdecide)
       if (ct) {
@@ -789,7 +790,7 @@ FBF.cpuStep = (function () {
         for (let i = 0; i < n; i++) { if (!mine(i)) continue; M += O.m[i]; for (let c = 0; c < 3; c++) vm[c] += O.m[i] * v[i * 3 + c]; } for (let c = 0; c < 3; c++) vm[c] /= M;
         for (let r = 0; r < ct.nj; r++) { if (ct.leg[r] || ct.js[r]) continue; const J = ct.jj[r], nv = ct.jn.subarray(r * 3, r * 3 + 3); fast = Math.max(fast, Math.max(-(nv[0] * v[J * 3] + nv[1] * v[J * 3 + 1] + nv[2] * v[J * 3 + 2]), mid(J, nv)) + along(ct.jm[r], nv)); }
         for (let e = 0; e < ct.ne; e++) { if (ct.esoft[e]) continue; const k = ct.es[e], i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], t = ct.et[e], nv = ct.en.subarray(e * 3, e * 3 + 3); let a = 0; for (let c = 0; c < 3; c++) a -= nv[c] * ((1 - t) * v[i * 3 + c] + t * v[j * 3 + c]); fast = Math.max(fast, Math.max(a, mid(i, nv)) + along(ct.em[e], nv)); }
-        impact = fast > W.stop && !hold;
+        impact = fast > W.stop && !hold; if (impact) rolls = false;
         if (impact) { // an impact (build 122): the slot is h / 2^j, the longest in which each approaching contact moves at most its height over its plane at the slot's start, or one
           // margin once it is within the margin: dt <= max(s0, margin) / v, v its approach. The hit's solve keeps up with the hit only while it moves that little in a slot: with h / 5 its 2 rounds
           // ended 3 to 10 mm from the converged solve (Newton's), with h / 40 at 5 m/s within 0.3 mm
@@ -800,7 +801,7 @@ FBF.cpuStep = (function () {
         }
       }
       tr.j = hold ? 0 : Math.max(jImp, jr, ct && !impact ? 0 : Math.min(inp.js || 0, SV.touch.fine)); // a held slot (the catch) is a slot of h. Build 181: inp.js, the slow motion's least kind (h / 2^js; proc/clock.js's kind, the step's word 41). Build 182: none in a slot that rests on a contact with no impact (particle/frame.wgsl's tdecide)
-      if (tr.j > 0) { dt = h / Math.pow(2, tr.j); for (let i = 0; i < n * 3; i++) y[i] = x[i] + dt * v[i] + dt * dt * pull(i); ct = touch(O, x, y, dt); tr.sub = true; } // a substep: its contacts on its own move
+      if (tr.j > 0) { dt = h / Math.pow(2, tr.j); for (let i = 0; i < n * 3; i++) y[i] = x[i] + dt * v[i] + dt * dt * pull(i); ct = free ? null : touch(O, x, y, dt); tr.sub = true; } // a substep: its contacts on its own move
       O.ct = ct;
       O.ys.set(y); // build 180: the move that the search took, for its search again after each round
     } else if ((inp.js || 0) > 0 && !hold) { tr.j = Math.min(inp.js, SV.touch.fine); dt = h / Math.pow(2, tr.j); tr.sub = true; } // build 181: with no world the slow motion's kind alone sets the slot (particle/frame.wgsl's tdecide runs in every step)
@@ -832,25 +833,25 @@ FBF.cpuStep = (function () {
     // build 208 (particle/frame.wgsl's startG and pick): the plane takes the point of its own least G, and what broke off takes the point of theirs, as the two share no link and no contact. One point for both let a lost part that hit the ground press the standing plane into it, and the plane
     // sprang back: its legs broke beside a falling wing's end. tr.G, low, t1, b: the plane's; tr.Go, bo: the others'
     const others = (S) => { let v = 0; for (const L of all) if (L !== main) v += S.get(L); return v; }; tr.Go = [];
-    for (let p = 0; p < SV.start; p++) { to(() => bOf(p)); if (apiece) { const S = pieceSums(O, O.xc, O.qc, hh, all); tr.G.push(S.get(main)); tr.Go.push(others(S)); } else tr.G.push(G(O, O.xc, O.qc, hh)); }
+    if (hold || tr.j > 0) rolls = false; if (free || rolls) { tr.b = 0; tr.bo = 0; } else { for (let p = 0; p < SV.start; p++) { to(() => bOf(p)); if (apiece) { const S = pieceSums(O, O.xc, O.qc, hh, all); tr.G.push(S.get(main)); tr.Go.push(others(S)); } else tr.G.push(G(O, O.xc, O.qc, hh)); }
     const T1 = apiece ? pieceSums(O, y, O.qy, hh, all, true) : null, low = Math.min(...tr.G), t1 = apiece ? T1.get(main) : tie(O, y); // the least G, and among its ties the point nearest y (the free motion)
     for (let p = 0; p < SV.start; p++) if (tr.G[p] <= low + t1) tr.b = bOf(p);
-    tr.low = low; tr.t1 = t1; tr.bo = tr.b; if (apiece) { let v = 0; for (const L of all) if (L !== main) v += T1.get(L) * T1.get(L); tr.t1o = Math.sqrt(v); tr.lowo = Math.min(...tr.Go); for (let p = 0; p < SV.start; p++) if (tr.Go[p] <= tr.lowo + tr.t1o) tr.bo = bOf(p); }
+    tr.low = low; tr.t1 = t1; tr.bo = tr.b; if (apiece) { let v = 0; for (const L of all) if (L !== main) v += T1.get(L) * T1.get(L); tr.t1o = Math.sqrt(v); tr.lowo = Math.min(...tr.Go); for (let p = 0; p < SV.start; p++) if (tr.Go[p] <= tr.lowo + tr.t1o) tr.bo = bOf(p); } }
     if (inp.path) { tr.b = inp.path.b; tr.bo = apiece && inp.path.bo !== undefined ? inp.path.bo : tr.b; } // inp.path: the start's points and each round's step as the GPU took them (the accept test's contact check)
     { const lab = O.pc.lab; to((i) => (lab[i] === main ? tr.b : tr.bo)); }
     const st = inp.keep ? (tr.st = { start: O.xc.slice(), sweep: [], dz: [], tries: [], t0: [], line: [] }) : null; // inp.keep: the solve's places at each stage, each round's correction and its G at every length
     if (inp.stop === 'start') return tr; // (a check of the GPU's parts stops here, or after the first sweep or coarse correction)
     pieceOfBlocks(O); // build 227: each block's own piece, once a slot
-    for (let r = 0, rn = inp && inp.calm ? 1 : SV.rounds; r < rn; r++) { // (build 244: calm: free flight, one round of the solve)
+    for (let r = 0, rn = inp.calm ? 1 : SV.rounds; r < rn; r++) { // (build 244: calm: free flight, one round of the solve. Build 247: and 2, a plane that rolls or rests)
       if (st) (st.cts || (st.cts = [])).push(O.ct); // build 180: the contacts that each round takes
       sweep(O, hh); if (st) st.sweep.push(O.xc.slice()); if (inp.stop === 'sweep') return tr;
-      tr.al.push(coarse(O, hh, inp.path ? (inp.path.als ? inp.path.als[r] : inp.path.al[r]) : undefined, st)); tr.als.push(O.lineL); if (st) st.line.push(O.xc.slice()); if (inp.stop === 'coarse') return tr; // build 188: inp.path.als, each round's lengths by label (else al: one length for every piece)
-      if (W) { const c2 = touch(O, x, O.ys, dt, O.xc); if (c2) O.ct = c2; } // build 180, the floor's reach: the contacts again, on the free move and the solve's own move so far (particle/frame.wgsl's touchJ, touchS and tdecide at D.a.x 2).
+      tr.al.push(coarse(O, hh, inp.path ? (inp.path.als ? inp.path.als[r] : inp.path.al[r]) : free || rolls ? 1 : undefined, st)); tr.als.push(O.lineL); if (st) st.line.push(O.xc.slice()); if (inp.stop === 'coarse') return tr; // build 188: inp.path.als, each round's lengths by label (else al: one length for every piece)
+      if (W && !free) { const c2 = touch(O, x, O.ys, dt, O.xc); if (c2) O.ct = c2; } // build 180, the floor's reach: the contacts again, on the free move and the solve's own move so far (particle/frame.wgsl's touchJ, touchS and tdecide at D.a.x 2).
       // The slot keeps its time and its kind. A joint that the solve drove into a plane that the free move missed meets it in the rounds after, and its point's stop at the end
     }
     tr.contacts = O.ct ? O.ct.nj + O.ct.ne : 0; // build 180: the contacts that the slot ended with
     sweep(O, hh); if (st) st.last = O.xc.slice(); // (build 166: and the places after the last sweeps, before the end's fit)
-    if (O.ct && !hold) { const rs = st ? (st.rigid = { dz: [], tries: [], t0: [] }) : null; tr.rl = rigidEnd(O, O.xc, O.qc, hh, inp.path ? inp.path.rls : undefined, rs); tr.rls = O.lineL; } // build 187: inp.path.rls, each piece's length by its label // build 183: the end's rigid correction (rigidEnd), in a slot that touches
+    if (O.ct && !hold && inp.calm !== 2) { const rs = st ? (st.rigid = { dz: [], tries: [], t0: [] }) : null; tr.rl = rigidEnd(O, O.xc, O.qc, hh, inp.path ? inp.path.rls : undefined, rs); tr.rls = O.lineL; } // build 187: inp.path.rls, each piece's length by its label // build 183: the end's rigid correction (rigidEnd), in a slot that touches
     if (O.ct) { O.xt.set(O.xc); O.qt.set(O.qc); } else fitCarry(O, O.xc, O.qc, y, O.xt, O.qt); // without contacts the solve's forces are internal: each piece's shape goes where it best fits y
     for (let i = 0; i < n * 3; i++) { const vn = hold ? 0 : (B.a0 * O.xt[i] + B.a1 * x[i] + B.a2 * O.xm[i]) / dt; O.xm[i] = x[i]; O.vm[i] = hold ? 0 : v[i]; x[i] = O.xt[i]; v[i] = vn; }
     for (let i = 0; i < n; i++) { if (hold) { O.w[i * 3] = 0; O.w[i * 3 + 1] = 0; O.w[i * 3 + 2] = 0; } else qlog(O.qt, i * 4, O.q, i * 4, O.w, i * 3); for (let c = 0; c < 4; c++) O.q[i * 4 + c] = O.qt[i * 4 + c]; }

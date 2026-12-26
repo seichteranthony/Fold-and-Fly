@@ -12,12 +12,23 @@ FBF.blocks = (function () {
   const MOST = 32; // the most joints that a block may hold (frame.wgsl's blkR compares them in pairs)
   const RANK = 0.3 * 0.048; // m: joints of a hull that stand nearer than this along the hull are one rank (0.3 of a bay)
   const DIAG = 0x40000000, FRESH = 0x80000000; // a target's word: a block's own matrix (else an edge's or a fill's place), and one that starts from zero (a fill's first sum)
-  function colors(St) { // joints colored so that no two joints of one color share a link: a color's joints move at once (greedy, the busiest joints first)
+  function colors(St) { // joints colored so that no two joints of one color share a link: a color's joints move at once, and each color costs the GPU its own two dispatches in each sweep. Build 247 (Tony, 2026-12-25, 21:55: "Do a perf scan."): the next joint is the one whose neighbors hold the most
+    // colors already (Brelaz's rule), and then the last color goes away while each of its joints finds a lower one, by a change of two colors along a chain (Kempe's). So the planes take 6 colors, as many as the joints of a hull's bay that all hold to each other. Up to build 246, the busiest joints first: 8 on the game's frame, and the last two held 28 of its 1030 joints
     const n = St.n, nb = []; for (let i = 0; i < n; i++) nb.push(new Set());
     for (let k = 0; k < St.nL; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; nb[i].add(j); nb[j].add(i); }
-    const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => nb[b].size - nb[a].size || a - b), col = new Int32Array(n).fill(-1);
-    for (const i of order) { const used = new Set(); for (const j of nb[i]) if (col[j] >= 0) used.add(col[j]); let c = 0; while (used.has(c)) c++; col[i] = c; }
+    const col = new Int32Array(n).fill(-1), near = nb.map(() => new Set());
+    for (let t = 0; t < n; t++) {
+      let b = -1; for (let i = 0; i < n; i++) if (col[i] < 0 && (b < 0 || near[i].size > near[b].size || (near[i].size === near[b].size && nb[i].size > nb[b].size))) b = i;
+      let c = 0; while (near[b].has(c)) c++; col[b] = c; for (const j of nb[b]) near[j].add(c);
+    }
+    const chain = (i, a, b, seen) => { const todo = [i], out = []; seen.add(i); while (todo.length) { const v = todo.pop(); out.push(v); for (const u of nb[v]) if (!seen.has(u) && (col[u] === a || col[u] === b)) { seen.add(u); todo.push(u); } } return out; }; // the joints of the colors a and b that hang together with joint i
+    const lower = (v, m) => { // joint v leaves color m for a lower one: true when it found one
+      const has = new Set(); for (const u of nb[v]) has.add(col[u]); for (let a = 0; a < m; a++) if (!has.has(a)) { col[v] = a; return true; }
+      for (let a = 0; a < m; a++) for (let b = 0; b < m; b++) { if (a === b) continue; const seen = new Set(), turn = []; let ok = true; for (const u of nb[v]) if (ok && col[u] === a && !seen.has(u)) { const c = chain(u, a, b, seen); if (c.some((x) => col[x] === b && nb[v].has(x))) ok = false; else turn.push(c); }
+        if (ok) { for (const c of turn) for (const x of c) col[x] = col[x] === a ? b : a; col[v] = a; return true; } }
+      return false; };
     let nc = 0; for (let i = 0; i < n; i++) nc = Math.max(nc, col[i] + 1);
+    for (; nc > 1; nc--) { const was = col.slice(); let ok = true; for (let i = 0; i < n && ok; i++) if (was[i] === nc - 1) ok = lower(i, nc - 1); if (!ok) { col.set(was); break; } }
     const start = new Uint32Array(nc + 1), list = new Uint32Array(n); let o = 0;
     for (let c = 0; c < nc; c++) { start[c] = o; for (let i = 0; i < n; i++) if (col[i] === c) list[o++] = i; } start[nc] = o;
     return { col: col, n: nc, start: start, list: list };

@@ -610,7 +610,7 @@ fn rollWay(q: vec4<f32>, n: vec3<f32>) -> vec2<f32> { // build 176 (test/cpu_ste
   if (D.a.x == 2u) { dt = slotDt(); } // build 180: after a round, the slot's move and the solve's own move so far (touchJ)
   let o = ys(k);
   yb[o + 2u] = vec4<f32>(0.0);
-  if (Wd.n.y == 0u || (mrk[k] & (B_SNAP | B_SEV | B_FREE)) != 0u) { return; } // a snapped or severed stick has no body between its joints (nor one that is free for now, build 239): each half folds away at its glue's break moment over L / 2 (about 0.2 N), against about 7 N for the snap
+  if (Wd.n.y == 0u || (mrk[k] & (B_SNAP | B_SEV | B_FREE | B_GONE)) != 0u) { return; } // (build 247: B_GONE: a stick that is not built, or of a part that left, touches nothing, as its joints do from build 208 on) // a snapped or severed stick has no body between its joints (nor one that is free for now, build 239): each half folds away at its glue's break moment over L / 2 (about 0.2 N), against about 7 N for the snap
   let lk = lnk[k]; let xi = ab(xP(lk.x)); let xj = ab(xP(lk.y)); let mi = slotMove(lk.x, dt); let mj = slotMove(lk.y, dt); let mg = Wd.t.x;
   var bg = 1e30; var bc = 0u; var bt = 0.0;
   let xm = 0.5 * (xi + xj); let hop = mg + max(length(mi), length(mj)) + select(0.0, max(distance(ab(xC(lk.x)), xi), distance(ab(xC(lk.y)), xj)), D.a.x == 2u) + woodOff(); // how far the stick may go in this slot, for the wood's far lines
@@ -633,9 +633,11 @@ var<workgroup> wflag: u32;
 var<workgroup> wopen: atomic<u32>; // build 193: the sweep's joints that wait for another length after a pass
 override STUDY: u32 = 0u; // build 195: the accept test's study of the sweep's cost (its profile): 1 ends after the lanes' links, 2 after the joints' steps, 0 (the game's) runs the whole sweep
 var<workgroup> wsw: array<vec4<f32>, 128>; // build 194: the sweep's own lanes' shares, 2 parts of 64 lanes (part m of lane i at 64 m + i). In wk's 7 parts (7 KB) only 4 sweep workgroups shared a compute unit's 32 KB
+fn flies() -> bool { return S.wk.w > 0.5 && S.wk.w < 1.5; } // build 247: the step's input: the plane flies free (proc/keeper.js's calm at 1), so the step takes its own short list of kernels (particle/engine.js's calm): no search for contacts, the start at the carried shape, and the whole of one coarse correction
+fn rolls(fl: u32) -> bool { return S.wk.w > 1.5 && (fl & (F_SUB | F_HIT | F_HOLD)) == 0u; } // build 247: the input at 2 (the plane rolls or rests), in a slot with no impact (fl: its flags). It too starts at the carried shape and takes the whole of its correction, as the searches did in each such slot of the study's landings and rolls, so their kernels return at once
 fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupUniformLoad(&wflag); } // the slot's flags, the same for the whole workgroup (a storage read is not uniform)
-@compute @workgroup_size(64) fn tdecide(@builtin(local_invocation_index) li: u32) { // the slot's header from the contacts touchJ and touchS found (D.a.x 0: the step's move: the slot's kind; 1: a substep's own contacts, only in a substep; 2 (build 180): a round's contacts)
-  let n = D.s.x; let nS = D.s.y; let mode = D.a.x; let fl0 = uflags(li);
+@compute @workgroup_size(64) fn tdecide(@builtin(local_invocation_index) li: u32) { // the slot's header from the contacts touchJ and touchS found (D.a.x 0: the step's move: the slot's kind; 1: a substep's own contacts, only in a substep; 2 (build 180): a round's contacts; 3 (build 247): 0 in a step that flies free, where no search ran and nothing touches)
+  let n = D.s.x; let nS = D.s.y; let free = D.a.x == 3u; let mode = select(D.a.x, 0u, free); let fl0 = uflags(li);
   if (mode == 1u && (fl0 & F_SUB) == 0u) { return; }
   if (Wd.n.z > 0u) { for (var s = li; s < WODN; s += 64u) { atomicStore(&wst[WSW * s + 7u], atomicExchange(&wst[WSW * s + 11u], 0u)); } } // the search's count of the points on each limb, for the next search's planes
   var mv = vec4<f32>(0.0);
@@ -648,7 +650,7 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
   }
   let vm = wa[0].xyz / wa[0].w;
   workgroupBarrier();
-  let C = (n + nS + 63u) / 64u; let e0 = li * C; let e1 = min(e0 + C, n + nS); var cnt = 0u;
+  let C = (n + nS + 63u) / 64u; let e0 = li * C; let e1 = select(min(e0 + C, n + nS), e0, free); var cnt = 0u;
   var fast = -1e30; var gnd = 0.0; var dm = 1e30; var fo = -1e30; var bj = NONE; var bx = vec3<f32>(0.0); var bn = vec3<f32>(0.0); // each lane a run of the list: the joints, then the sticks; gnd: a joint's plane is the ground's; fo, bj, bx, bn (build 181; build 208: of the plane's own): the lane's fastest contact, its approach, joint, place and normal
   for (var e = e0; e < e1; e++) { // dm: the longest slot each approaching contact allows (build 122), its height over its plane at the slot's start, or one margin within the margin, over its approach
     if (e < n) {
@@ -891,7 +893,7 @@ fn startQ(j: u32, b: f32) -> vec4<f32> {
   return normalize(qmul(qexp(b * qlog(qy[j], qr)), qr));
 }
 @compute @workgroup_size(64) fn startG(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // G at the start's D.a.y points (evenly spaced, at most 7), and the rounding's spread in slot 7: each thread one link and one joint's inertia
-  if (((uflags(li) & F_TOUCH) != 0u) != TOUCH) { return; } // startG with contacts, startGF without
+  let fl = uflags(li); if (((fl & F_TOUCH) != 0u) != TOUCH || rolls(fl)) { return; } // startG with contacts, startGF without
   let t = wg.x * 64u + li; let hh = hstep();
   var a = vec4<f32>(0.0); var b = vec4<f32>(0.0); var a2 = vec4<f32>(0.0); var b2 = vec4<f32>(0.0); // build 208 (test/cpu_step.js's step): the plane's sums, and (a2, b2) those of what broke off: each takes its own point, as they share no link and no contact
   if (t < D.s.z) {
@@ -928,12 +930,13 @@ fn startQ(j: u32, b: f32) -> vec4<f32> {
 @compute @workgroup_size(64) fn startW(@builtin(global_invocation_id) gi: vec3<u32>) { // the start: each joint at the chosen point
   let j = gi.x;
   if (j >= D.s.x) { return; }
-  let b = select(ctl[3].x, ctl[17].y, ownFit(j)); let x = mov(xP(j), startD(j, b)); // build 208: what broke off at its own point
+  let b = select(select(ctl[3].x, ctl[17].y, ownFit(j)), 0.0, flies() || rolls(flags())); let x = mov(xP(j), startD(j, b)); // build 208: what broke off at its own point. Build 247: a step that flies free starts at the carried shape
   xc[2u * j] = vec4<f32>(x.h, pos[2u * j].w); xc[2u * j + 1u] = vec4<f32>(x.l, 0.0); qc[j] = startQ(j, b);
 }
 
 @compute @workgroup_size(64) fn pick(@builtin(local_invocation_index) li: u32) { // the sums of startG (D.a.y points): the start's least G (the first, in order). Builds 187 and 188: the coarse correction and the end's
   // rigid correction pick their lengths in pickP, a piece at a time
+  if (rolls(uflags(li))) { return; }
   let nw = (max(D.s.z, D.s.x) + 63u) / 64u;
   var a = vec4<f32>(0.0); var b = vec4<f32>(0.0); var a2 = vec4<f32>(0.0); var b2 = vec4<f32>(0.0);
   for (var w = li; w < nw; w += 64u) { a += part[w * 4u]; b += part[w * 4u + 1u]; a2 += part[w * 4u + 2u]; b2 += part[w * 4u + 3u]; }
@@ -958,7 +961,7 @@ fn leastAt(a: vec4<f32>, b: vec4<f32>) -> f32 { // the point of the least G of t
   let j = gi.x;
   if (j >= D.s.x) { return; }
   var al = 0.0; // build 188: each joint at its piece's own length (pickP's), in a round's line (D.a.x 1) and in the end's rigid correction's (D.a.x 2: in a slot that touches and does not hold); a gone joint none
-  if (!gone(j) && (D.a.x == 1u || (flags() & (F_TOUCH | F_HOLD)) == F_TOUCH)) { al = pcf[pfG(pcs[j]) + 2u].x; }
+  if (!gone(j) && (D.a.x == 1u || (flags() & (F_TOUCH | F_HOLD)) == F_TOUCH)) { if (D.a.x == 1u && (flies() || rolls(flags()))) { al = 1.0; } else { al = pcf[pfG(pcs[j]) + 2u].x; } } // (build 247: a step that flies free takes the whole of its correction)
   if (al > 0.0) { let x = mov(xC(j), al * dz[2u * j].xyz); xc[2u * j] = vec4<f32>(x.h, xc[2u * j].w); xc[2u * j + 1u] = vec4<f32>(x.l, 0.0); qc[j] = normalize(qmul(qexp(al * dz[2u * j + 1u].xyz), qc[j])); }
 }
 
@@ -1127,6 +1130,9 @@ fn rowPt(r: u32, R: mat3x3<f32>, cx: vec3<f32>) -> array<vec4<f32>, 3> { // cont
   let mv = (1.0 - t) * carried(xP(lk.x)) + t * carried(xP(lk.y));
   return array<vec4<f32>, 3>(vec4<f32>(R * ((1.0 - t) * dif(xP(lk.x), xY(fref())) + t * dif(xP(lk.y), xY(fref())) - cx), a.w), vec4<f32>(a.xyz, yb[ys(k) + 1u].w), vec4<f32>(mv, 1.0));
 }
+const OWN = 12u; // build 247: the contacts that a lane of rstop and rsolve keeps in its own list
+fn rowOn(r: u32) -> bool { let n = D.s.x; if (r < 3u * n) { let j = r / 3u; return r - 3u * j < nplanes(j) && onPlane(j); } let k = r - 3u * n; return hasPoint(k) && onPlane(lnk[k].x); } // is row r a contact of the plane (rowPt's test)
+fn rowAt(r: u32, L: u32) -> bool { let n = D.s.x; if (r < 3u * n) { let j = r / 3u; return r - 3u * j < nplanes(j) && pcs[j] == L; } let k = r - 3u * n; return hasPoint(k) && pcs[lnk[k].x] == L; } // and of piece L (rowX's test)
 fn rowFr(r: u32) -> vec4<f32> { if (r < 3u * D.s.x) { let j = r / 3u; return planeFr(j, r - 3u * j); } return frameFr(); } // build 176: contact r's friction (rowPt's order): a joint's plane's, or the frame's at a stick's point
 var<workgroup> wv: array<vec4<f32>, 2>;
 @compute @workgroup_size(64) fn rstop(@builtin(local_invocation_index) li: u32) { // the start's rigid stop (test/cpu_step.js's rigidStop): the plane's carried shape moved as a rigid body to the least G over rigid moves, the inertia's pull back
@@ -1136,11 +1142,15 @@ var<workgroup> wv: array<vec4<f32>, 2>;
   let Ix = mat3x3<f32>(ctl[8].xyz, ctl[9].xyz, ctl[10].xyz); let Ic = R * Ix * transpose(R);
   let NR = 3u * D.s.x + D.s.y; let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
   if (li == 0u) { wv[0] = vec4<f32>(0.0); wv[1] = vec4<f32>(0.0); }
+  var own: array<u32, OWN>; var no = 0u; var rest = li; // build 247: the lane's own contacts, found once. Before, each of the 8 Newton steps read every joint's planes and every stick's point again (5336 rows on the game's frame), in one workgroup
+  for (; rest < NR; rest += 64u) { if (rowOn(rest)) { if (no == OWN) { break; } own[no] = rest; no++; } }
   workgroupBarrier();
   for (var it = 0u; it < 8u; it++) {
-    let wt = wv[0].xyz; let wr = wv[1].xyz; var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z);
-    for (var r = li; r < NR; r += 64u) {
-      let c = rowPt(r, R, cx);
+    let wt = wv[0].xyz; let wr = wv[1].xyz; var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z); var r = 0u; var e = 0u;
+    loop { // in the rows' order: the lane's list, then the rows past it (when it holds more than OWN)
+      if (e < no) { r = own[e]; } else if (e == no) { r = rest; } else { r += 64u; }
+      if (r >= NR) { break; }
+      e++; let c = rowPt(r, R, cx);
       if (c[2].w < 0.5) { continue; }
       let lv = c[0].xyz; let T = tterm(c[2].xyz + wt + cross(wr, lv), c[1].xyz, c[0].w, c[1].w, rowFr(r)); // the point's move since the slot's start: carried, then shifted and turned
       let Mr = mat3x3<f32>(vec3<f32>(0.0, -lv.z, lv.y), vec3<f32>(lv.z, 0.0, -lv.x), vec3<f32>(-lv.y, lv.x, 0.0)); let HM = T.Hs * Mr; // Mr: the point's move for a turn, Mr wr = wr x lv
@@ -1253,10 +1263,13 @@ var<workgroup> wr6: array<vec4<f32>, 4>;
   }
   workgroupBarrier();
   let hh = hstep(); let r0 = xC(L); let cx = wr6[0].xyz; let M = wr6[0].w; let NR = 3u * D.s.x + D.s.y; let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0)); let wk6 = nj * D.c.z;
+  var own: array<u32, OWN>; var no = 0u; var rest = li; for (; rest < NR; rest += 64u) { if (rowAt(rest, L)) { if (no == OWN) { break; } own[no] = rest; no++; } } // build 247: the lane's own contacts of the piece, found once (rstop's list)
   for (var it = 0u; it < 8u; it++) {
-    let wt = wv[0].xyz; let wr = wv[1].xyz; var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z);
-    for (var r = li; r < NR; r += 64u) {
-      let k = rowX(r, r0, cx, L);
+    let wt = wv[0].xyz; let wr = wv[1].xyz; var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z); var r = 0u; var e = 0u;
+    loop {
+      if (e < no) { r = own[e]; } else if (e == no) { r = rest; } else { r += 64u; }
+      if (r >= NR) { break; }
+      e++; let k = rowX(r, r0, cx, L);
       if (k[2].w < 0.5) { continue; }
       let lv = k[0].xyz; let T = tterm(k[2].xyz + wt + cross(wr, lv), k[1].xyz, k[0].w, k[1].w, rowFr(r)); // the point's move since the slot's start: now, then shifted and turned
       let Mr = mat3x3<f32>(vec3<f32>(0.0, -lv.z, lv.y), vec3<f32>(lv.z, 0.0, -lv.x), vec3<f32>(-lv.y, lv.x, 0.0)); let HM = T.Hs * Mr; // Mr: the point's move for a turn, Mr wr = wr x lv
@@ -1298,7 +1311,7 @@ var<workgroup> wr6: array<vec4<f32>, 4>;
   // rounding's spread in its last word, into pcf from pfE (the links, then the joints), for pickP's sums by piece. D.a.x 1 (build 188): a round's coarse correction, in every slot (lineP with
   // contacts, linePF without, as lineG and lineGF were); D.a.x 2: the end's rigid correction, in a slot that touches and does not hold
   let t = gi.x; let hh = hstep(); let fl = flags();
-  if (((fl & F_TOUCH) != 0u) != TOUCH) { return; }
+  if (((fl & F_TOUCH) != 0u) != TOUCH || (D.a.x == 1u && rolls(fl))) { return; }
   if (D.a.x == 2u && (fl & (F_TOUCH | F_HOLD)) != F_TOUCH) { return; }
   if (t < D.s.z) {
     var a = vec4<f32>(0.0); var b = vec4<f32>(0.0);
@@ -1332,8 +1345,8 @@ var<workgroup> wr6: array<vec4<f32>, 4>;
   // joints), and its longest length that does not raise its own G past its own tie, into pcf at pfG(L). D.a.x 1 (build 188): a round's coarse correction, every piece (a lone joint too), the plane's
   // length into ctl[3].y (its last round's into ctl[3].z) and its G sums into ctl[6] and ctl[7], as pick's were. D.a.x 2 (build 187): the end's rigid correction, in a slot that touches and does not
   // hold, the plane's length into ctl[3].w and its G sums into ctl[14] and ctl[15]; in any other slot the plane's length 0
-  let rigid = D.a.x == 2u;
-  if (rigid && (uflags(li) & (F_TOUCH | F_HOLD)) != F_TOUCH) { if (li == 0u && wg.x == 0u) { var c = ctl[3]; c.w = 0.0; ctl[3] = c; } return; }
+  let rigid = D.a.x == 2u; let fl = uflags(li); if (!rigid && rolls(fl)) { return; }
+  if (rigid && (fl & (F_TOUCH | F_HOLD)) != F_TOUCH) { if (li == 0u && wg.x == 0u) { var c = ctl[3]; c.w = 0.0; ctl[3] = c; } return; }
   var lm = uleaders(li, 64u * wg.x);
   loop {
   let t0 = nextLabel(&lm); if (t0 == 64u) { break; } let L = 64u * wg.x + t0; // each label of the workgroup's 64 joints in turn

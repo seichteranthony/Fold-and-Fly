@@ -14,7 +14,7 @@ FBF.engine = (function () {
   const KERNELS = { // each kernel's buffers
     pre: ['vel', 'pos', 'old', 'trn', 'mrk', 'rst', 'hom'], touchJ: ['pos', 'vel', 'yb', 'trn', 'sqr', 'xc', 'wod', 'wst'], touchS: ['pos', 'vel', 'lnk', 'yb', 'mrk', 'xc', 'wod', 'wst'], tdecide: ['pos', 'vel', 'old', 'lnk', 'yb', 'sum', 'pcs', 'wst'], // wst (the forest's limbs that bend and break): their 8 buffers are all that a kernel may bind
     hist: ['pos', 'vel', 'old', 'trn', 'yb', 'pcs'], glue0: ['pos', 'old', 'trn', 'lnk', 'lnw', 'yb', 'mrk', 'sqr'], predict: ['pos', 'vel', 'old', 'trn', 'yb', 'qy', 'pcs'], fitA: ['yb', 'xc', 'part', 'pcs'], fitB: ['part', 'yb', 'ctl', 'pcs'], fitP: ['pcs', 'yb', 'xc'], fitC: ['pcs', 'yb', 'xc'], rstop: ['pos', 'yb', 'lnk', 'ctl', 'pcs'], // fitP, fitC (build 138): each part's own fit, and each joint's own carry
-    startG: ['pos', 'trn', 'yb', 'qy', 'ctl', 'lnk', 'lne', 'part'], pick: ['part', 'ctl'], startW: ['pos', 'trn', 'yb', 'qy', 'ctl', 'xc', 'qc'], // pick (build 187): the end's rigid correction picks in pickP
+    startG: ['pos', 'trn', 'yb', 'qy', 'ctl', 'lnk', 'lne', 'part'], pick: ['part', 'ctl', 'yb'], startW: ['pos', 'trn', 'yb', 'qy', 'ctl', 'xc', 'qc'], // pick (build 187): the end's rigid correction picks in pickP
     sweep: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'swl', 'pos'], grad: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'grd', 'pos'],
     blkR: ['blt', 'blm', 'pcs'], blkK: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'pos'], blkA: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm'], blkD: ['xc', 'grd', 'yb', 'lnk', 'inc', 'pos', 'blt', 'blm'], blkP: ['blt', 'blm'], blkV: ['blt', 'blm'], blkU: ['blt', 'blm'], blkB: ['blt', 'blm'], blkT: ['blt', 'blm'], blkZ: ['xc', 'dz', 'blt', 'blm'], // build 227: the coarse correction on fixed blocks. blkK and blkD bind 8 buffers, all that a kernel may
     lineW: ['xc', 'qc', 'dz', 'ctl', 'pcf', 'pcs', 'yb'], rsum: ['xc', 'grd', 'pcs', 'pcf', 'yb'], rsolve: ['pcf', 'ctl', 'xc', 'pos', 'yb', 'lnk', 'pcs'], rdz: ['xc', 'dz', 'pcs', 'pcf', 'yb'], lineP: ['xc', 'qc', 'dz', 'yb', 'lnk', 'lne', 'pos', 'pcf'], pickP: ['pcf', 'pcs', 'lnk', 'ctl', 'yb'], commit: ['pos', 'vel', 'old', 'trn', 'xc', 'qc', 'ctl', 'yb'], // rsum, rsolve, rdz (build 183): the end's rigid correction
@@ -118,7 +118,7 @@ FBF.engine = (function () {
     // build 227: the blocks' kernels. Where the tables and the matrices start is the same for all of them (frame.wgsl's blkR to blkZ); a level's own numbers are its first task and the one past its last
     const blk = (a) => slot(a, [at.of, at.block, at.edge, at.lane], [at.level, at.piv, at.slot, at.tgt], [at.con, mt.join, mt.diag, mt.y], [mt.edge, mt.slot, B.nb, mt.hold]), part = (a, b) => ({ off: blk([a, b]), g: Math.ceil((b - a) / 64) }), l6 = (l, k) => T[at.level + 6 * l + k]; S.blk = blk([0]);
     for (let l = 0; l < B.nl; l++) { S.level.push({ p: part(l6(l, 0), l6(l, 1)), v: part(l6(l, 2), l6(l, 3)), u: part(l6(l, 4), l6(l, 5)) }); S.tail.push(blk([l, B.nl])); } S.tail.push(blk([B.nl, B.nl])); // tail: the levels from l on, in one workgroup
-    S.touch = [slot([0]), slot([1]), slot([2])]; S.decide = [slot([0]), slot([1]), slot([2])]; // build 180: 2, a round's search (the floor's reach)
+    S.touch = [slot([0]), slot([1]), slot([2])]; S.decide = [slot([0]), slot([1]), slot([2]), slot([3])]; // build 180: 2, a round's search (the floor's reach)
     S.pie = [slot([n, 2 * n, 1]), slot([2 * n, n, 0]), slot([n, 2 * n, 0])]; // the pieces' rounds: from one set of labels to the other (where each starts in pcs), and 1 for a step's first round
     S.air = Air ? slot([Air.N, Air.nC, Air.off.P, Air.off.J], [Air.off.E, Air.off.C], [Air.off.T, Air.nP]) : S.gen; // build 156: u, the props' table in ast and their count (airJ) // the air's kernels: the panels, the covering squares, and where the tables start in ast
     return { S: S, slots: slots };
@@ -147,14 +147,20 @@ FBF.engine = (function () {
       go('touchJ', S.touch[2], gj, null, 'touch'); go('touchS', S.touch[2], gs, null, 'touch'); go('tdecide', S.decide[2], 1, null, 'touch'); // build 180, the floor's reach: the contacts again after each round, on the slot's move and the solve's own move so far
     }
     if (SV.rounds < 2) E.moreAt = E.list.length; E.moreTo = E.list.length;
-    sweepAll();
+    sweepAll(); E.rigidAt = E.list.length;
     go('grad', S.gen, gj, null, 'rigid'); go('rsum', S.gen, gj, null, 'rigid'); go('rsolve', S.gen, gj, null, 'rigid'); go('rdz', S.gen, gj, null, 'rigid'); go('lineP', S.rigidPick, gl, null, 'rigid'); go('pickP', S.rigidPick, gj, null, 'rigid'); go('lineW', S.rigidW, gj, null, 'rigid'); // build 188: rsum, rsolve and pickP a workgroup for 64 joints, each label of them in turn // build 183: the end's rigid correction (frame.wgsl's rsum), with contact code only: a slot that does not touch skips it
+    E.rigidTo = E.list.length; // build 247: a step that rolls or rests (word 71 at 2) leaves the rigid correction out: it moved the plane by 0.2 um at the most in a landing and a roll, and it is there for a hit's crumpled plane
     go('fitA', S.gen, gj, null, 'end'); go('fitB', S.gen, 1, null, 'end'); go('fitP', S.gen, gj, null, 'end'); go('fitC', S.gen, gj, null, 'end'); go('commit', S.gen, gj, null, 'end'); go('glueJ', S.gen, gj, null, 'end'); go('marks', S.gen, Math.ceil(E.m / 64), null, 'end'); E.offsAt = E.list.length; go('offs', S.gen, gs, null, 'end'); E.woodAt = E.list.length; go('press', S.gen, 1, null, 'end'); go('over', S.gen, 1, null, 'end'); // press after marks: the marks read the slot's moves. Build 190: overspeed after press, from the slot's last velocities
     E.papAt = E.list.length; go('papS', S.gen, Math.ceil((E.m - E.nS) / 64), null, 'end'); // build 148: the paper's flaps, from the slot's end and its marks. A thread a square
     E.nStep = E.list.length;
     go('sum1', S.gen, gj, null, 'summary'); go('sum2', S.gen, 1, null, 'summary');
     E.perStep = E.list.length;
     E.sumList = E.list.slice(E.nStep);
+    { // build 247 (Tony, 2026-12-25, 21:55: "Fix whatever is late first. Do a perf scan."): the list of a step that flies free (word 71 at 1), with no kernel that has nothing to do there: no search for contacts and no kernel of theirs, no rigid stop and no
+      // rigid correction, the start at the carried shape (in every step of the study's flights the search for the best start took that one) and the whole of the one coarse correction (its line search took all of it, each time). The same numbers as the long list, bit for bit
+      const no = new Set(['pre', 'touchJ', 'touchS', 'tdecide', 'rstop', 'startGF', 'startG', 'pick', 'sweep', 'grad', 'blkK', 'blkD', 'linePF', 'lineP', 'pickP', 'press']), all = E.list; E.list = []; go('tdecide', S.decide[3], 1, null, 'touch');
+      E.calm = E.list.concat(all.filter((d, i) => i < E.moreAt || i >= E.moreTo).filter((d) => d.fam !== 'rigid' && !no.has(d.k))); E.list = all; E.calmWood = E.calm.findIndex((d) => d.k === 'over');
+    }
     { // the pieces (build 137), after each step's summary: a search's start, four rounds, and its end. With no search they return at once
       const all = E.list; E.list = [];
       go('pieA', S.gen, 1, null, 'pieces'); go('pieI', S.pie[0], gj, null, 'pieces'); go('pieI', S.pie[1], gj, null, 'pieces'); go('pieI', S.pie[2], gj, null, 'pieces'); go('pieJ', S.pie[1], gj, null, 'pieces');
@@ -287,7 +293,7 @@ FBF.engine = (function () {
     for (let s = first; s < first + count; s++) {
       E.dyn[0] = (s % L.slots) * L.slot;
       const air = E.airList.length > 0 && E.slotF[s % L.slots][1] > 0.5; // the step's input: 1 while the air acts
-      put(E, ps, E.list[0]); // pre
+      const way = E.slotF[s % L.slots][71], calm = way > 0.5 && way < 1.5; if (!calm) put(E, ps, E.list[0]); // pre. Build 244: the step's input: 1, it flies free (build 247: its own short list), 2 (build 247): it rolls or rests with one round of the solve (proc/keeper.js's calm)
       const home = E.slotF[s % L.slots][11] > 1.5; // the step's input: home, or a throw or a set, which go home first (frame.wgsl's pre). So the solved form is home's again (build 136), and the plane is one piece (build 137)
       if (home) { if (E.airHome) put(E, ps, E.airHome); put(E, ps, E.pieHome); }
       const rock = home || E.slotF[s % L.slots][117] > 0.5; // build 243: a stone of the raven is in play (the way home takes them away)
@@ -307,10 +313,10 @@ FBF.engine = (function () {
       if (web) put(E, ps, E.airWeb);
       if (grip) put(E, ps, E.airGrip);
       if (webs) put(E, ps, E.webS); // build 231: while she works on a chunk each damaged stick of it gets a web, before the step's glue reads the marks. Build 239: in each step in which the float carries the plane, and once more after it, so no stick stays free. After the air, which takes the marks as the last step left them (test/cpu_step.js's putWebs)
-      const calm = E.slotF[s % L.slots][71] > 0.5; // build 244: the step's input: free flight, with one round of the solve (proc/keeper.js's calm)
-      for (let k = 1; k < E.perStep; k++) { if (calm && k === E.moreAt) k = E.moreTo; if (reel && k === E.offsAt) put(E, ps, E.airTurn); if (rock && k === E.papAt) put(E, ps, E.rockS); if (E.wooded && k === E.woodAt) { put(E, ps, E.woods[0]); put(E, ps, E.woods[1]); } put(E, ps, E.list[k]); }
+      const one = way > 1.5; if (calm) for (let k = 0; k < E.calm.length; k++) { if (E.wooded && k === E.calmWood) { put(E, ps, E.woods[0]); put(E, ps, E.woods[1]); } put(E, ps, E.calm[k]); }
+      else for (let k = 1; k < E.perStep; k++) { if (one) { if (k === E.moreAt) k = E.moreTo; if (k === E.rigidAt) k = E.rigidTo; } if (reel && k === E.offsAt) put(E, ps, E.airTurn); if (rock && k === E.papAt) put(E, ps, E.rockS); if (E.wooded && k === E.woodAt) { put(E, ps, E.woods[0]); put(E, ps, E.woods[1]); } put(E, ps, E.list[k]); }
       for (let k = 0; k < E.pieList.length; k++) put(E, ps, E.pieList[k]); // the pieces, after the step's summary
-      E.dispatches += E.everyStep - (calm ? E.moreTo - E.moreAt : 0) + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (haul ? E.airHaul.length : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (grip ? 1 : 0) + (rock ? 1 : 0) + (E.wooded ? 2 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build || load ? 1 : 0);
+      E.dispatches += (calm ? E.calm.length + E.pieList.length : E.everyStep - (one ? E.moreTo - E.moreAt + E.rigidTo - E.rigidAt : 0)) + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (haul ? E.airHaul.length : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (grip ? 1 : 0) + (rock ? 1 : 0) + (E.wooded ? 2 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build || load ? 1 : 0);
     }
     ps.end();
   }

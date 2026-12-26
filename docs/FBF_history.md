@@ -3078,3 +3078,30 @@ Tony, 2026-12-25, 20:35, with build 244's phone log: "B. and we might upgrade to
 **The forest lab's limbs that bend and break** (c9fc6c0) are in the game's page for the first time with this build. The game has no trees, so nothing of it runs.
 
 **Checks here**: 299 of 299 unit tests, 450 s, one of them new. The software GPU: the growth's check passes, and a flight with the light step comes back from its snapshot bit for bit (100 steps, 34 of them light). The accept test ran on no phone before the push.
+
+### Build 247: on time (2026-12-25)
+
+Tony, 2026-12-25, 21:55, with build 246's phone log (PASS): "The loop feels pretty good a little sketchy but only just. Fix whatever is late first. Do a perf scan." So the loop stays as it is.
+
+**The scan.**
+
+- **The cruise's 92.4%**: the pacer's own fault. In each log from build 193 on the GPU stood at 13.9 to 14.0 ms a frame, which is 85% of a refresh, the limit that the pacer gave it. A phone lowers its GPU's clock until the work fills most of the time. So a light step read as a heavy one, and the pacer left out one step in 14.
+- **The ground**: the start plane made about 30 of 120 steps a second while it rolled or rested. A step with contacts took 9.65 ms and more. Two single workgroups read all 5336 places for a contact eight times each, for 3 to 24 contacts. A rolling plane that hopped a little held the page to one step a refresh, because the page took each hop for the way to a hit.
+- **The uneven time**: a step that did not fit was cut off, refresh by refresh. So under load the shown time went on by 1, 2, 2, 1 steps, and the motion shook although no frame was late.
+
+**The mends.**
+
+- **The pacer**: the steps that are due may fill 90% of a refresh, and up to 95% while no frame's work waits. It reads that from the GPU's own time stamps. A slot's price is the middle one of three answers. When not all steps fit, the game's clock slows evenly. The way back from 30 to 60 frames a second no longer waits for a light load. A model of the phone's screen and GPU (`tools/pace_model.js`): on a warm phone the old step ran at 82%, with the shown time uneven by 29%. The new step runs at 100%, even. On the ground 52% becomes 99%, and warm 38% becomes 63%.
+- **Free flight** takes a short list of kernels: 86 in place of 133, before the air's 16. Nothing that is left out changed a number: after 40 steps the state is build 246's, bit for bit.
+- **A plane that rolls, hops, rests or hangs on the float** takes one round of the solve with no search and no rigid correction. In the lab a landing, a roll with a take-off and a hard touch-down came out the same to the last printed digit as with two rounds. A crash at 9 m/s that breaks the nose off ends within 0.1 degree, with the same breaks, and lies still at the same time. The spider mends a crashed plane on the float in the same steps, part for part, over 7.5 s.
+- **The two single workgroups** keep a list of their contacts (bit for bit the same).
+- **Six colors in the sweep** in place of 8, on all planes. Ten crashes in the lab: 2590 glued ends and 102 sticks broke, against 2675 and 103.
+- **Sticks that are not built** meet nothing.
+
+**The log's new lines** ("where the time goes") name the cost of a step for the game's own start plane in free flight, on the ground and at rest, which no log had: the profiles timed the last form alone, or a frame with the parts of all 27 forms at once.
+
+**The accept test's ring** is measured again on the CPU step: 23.21 Hz and 0.386 of critical (it said 25.56 and 0.305 since build 212). The phone's own 23.213 Hz and 0.387 were right.
+
+**Merged**: the forest lab's faster search for near wood the birds that lose the plane under trees, and the pickups that hang in them, the seasons of the woods (a8cf348, 37ee84b, 0c9dce2, 3f9f9d5), from Tony's other conversations. The game's valley has no trees yet, so its pickups keep their places.
+
+**Checks here**: 311 of 311 unit tests, 515 s, four of them new and two anew. The software GPU: the growth's check with a step on the short list (0.06 um from the CPU step), the wheels with two steps of a plane that rolls (0.96 um), the nosedive, the tree hit, the air and the pieces. The accept test ran on no phone before the push.
