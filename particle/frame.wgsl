@@ -41,6 +41,7 @@ struct Step {
   bb: vec4<f32>,   // the box's high corner; w 1 while she works on it (0: no chunk)
   hd: array<vec4<f32>, 4>, // build 237, the birds' two holds (proc/keeper.js's holds), 2 a hold: the part that a bird holds plus 1 (0: none), its place there (on a stick the share of the way from joint i to joint j, on a paper square its edge), the bird's most pull (N), 0; then the load that the part takes from it in the step (N, in the world), 0
   fr: array<vec4<f32>, 2>, // build 239: up to 8 sticks, each as its number and 1 (0: none), which are free from this step on, or with a minus free no more (webS)
+  rk: array<vec4<f32>, 3>, // build 243, the raven's stones (rockS): (the stone that starts in this step plus 1, 1 while one is in play, its mass (kg), its radius (m)), (its place (m, in the world), 0), (its speed (m/s), 0)
 }
 struct World {
   cap: array<vec4<f32>, 16>, // up to 8 capsules: (a, r), (b, 0). Build 208: the first one's last word holds the depth (m) from which the ground lets a joint that the spider built under it pass (FBF.SOLVE.touch.under)
@@ -255,6 +256,7 @@ fn hmG() -> u32 { return D.s.y + nQ() + D.s.x; }
 fn hmH() -> u32 { return D.s.y + nQ() + 2u * D.s.x; }
 fn hmA() -> u32 { return D.s.y + nQ() + 2u * D.s.x + PCH; }
 const SQ = 6u; // a paper square's vec4s in sqr
+const SUMV = 15u; // a summary's vec4s (FBF.LAYOUT.sum: 9 from build 181, 15 from build 243)
 const LSLOTS = 64u; // build 181: FBF.LAYOUT.sumSlots, the GPU's ring of summaries (sum1 reads the slot before's balance point)
 const NONE = 0xFFFFFFFFu; // a square's edge with no stick: a flap's strip has one, its edge 3, and it holds no paper (build 130; FBF.frame.NONE)
 fn nQ() -> u32 { return (D.s.z - D.s.y) / 2u; } // the paper squares: two ties each, links nS + 2 s and nS + 2 s + 1 (tie A from corner 0 to 2, tie B from corner 1 to 3)
@@ -650,7 +652,7 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
       if (jr > jj) { jj = jr; dt = h; for (var q = 0u; q < jj; q++) { dt = 0.5 * dt; } }
       let js = min(u32(S.pr.y + 0.5), u32(Wd.t.w)); if (js > jj && !hold && (!any || impact)) { jj = js; dt = h; for (var q = 0u; q < jj; q++) { dt = 0.5 * dt; } } // build 181 (Tony, 2026-12-17: "this time we are doing the slowmo by changing the timestep"): the slow motion's least kind, h / 2^js, which proc/clock.js sets from the time's scale, so a frame keeps its few slots. Build 182: not in a slot that rests on a contact with no impact, which keeps implicit Euler at h (build 175): the splat of build 181 slid on BDF2's short slots, its jitter read as hits, and the slow motion never let go
       var bl = 0u; for (var l = 1u; l < 64u; l++) { if (wb[l].w > wb[bl].w) { bl = l; } } // build 181: the slot's fastest contact, for the CPU's guess at a hit's loss (proc/slowmo.js) and the camera's view of the hit (proc/nav.js). Build 208: the plane's own fastest. Before, a lost part's hit turned the camera to that part, and it held the slow motion
-      let so = S.n.w * 9u; let hit = wb[bl].w > -1e29; sum[so + 6u].y = bitcast<f32>(select(NONE, bitcast<u32>(wa[bl].w), hit)); sum[so + 6u].z = select(0.0, max(wb[bl].w, 0.0), hit); sum[so + 7u] = vec4<f32>(select(vec3<f32>(0.0), wb[bl].xyz, hit), 0.0); sum[so + 8u] = vec4<f32>(select(vec3<f32>(0.0), wc[bl].xyz, hit), 0.0); // words 25-26, 28-30, 32-34: its joint (NONE: none), its approach (m/s), its place and its plane's normal; sum2 writes 27 and 31
+      let so = S.n.w * SUMV; let hit = wb[bl].w > -1e29; sum[so + 6u].y = bitcast<f32>(select(NONE, bitcast<u32>(wa[bl].w), hit)); sum[so + 6u].z = select(0.0, max(wb[bl].w, 0.0), hit); sum[so + 7u] = vec4<f32>(select(vec3<f32>(0.0), wb[bl].xyz, hit), 0.0); sum[so + 8u] = vec4<f32>(select(vec3<f32>(0.0), wc[bl].xyz, hit), 0.0); // words 25-26, 28-30, 32-34: its joint (NONE: none), its approach (m/s), its place and its plane's normal; sum2 writes 27 and 31
       let euler = any && !hold && jj == 0u; let kd = select(jj, u32(Wd.t.w) + 1u, euler); // build 175 (test/cpu_step.js's step): a slot of h whose move touches is implicit Euler, and an impact's substeps and every slot that touches nothing are BDF2. kd: the slot's kind, j for BDF2 at h / 2^j, fine + 1 for implicit Euler at h
       let restart = !hold && kd != u32(old[3u * n].y + 0.5); // BDF2 restarts wherever the slot's step changes (the last slot's kind: its time or its way), so w is 1 in every BDF2 slot; a held slot is BDF2's at h
       let a0 = select(1.5, 1.0, euler);
@@ -1435,6 +1437,100 @@ fn marksOf(k: u32, lk: vec4<u32>, b: array<vec4<f32>, 2>) { // the breaks of sti
   mrk[k] = select(m, m | B_OFF, off); // (builds 218 to 234: and while the float carried the plane its link let go)
 }
 
+// ---- the raven's stones (build 243; spec 12.10): test/cpu_step.js's rocks has the reasons. ----
+// A stone is a ball with its own mass. At the slot's end it falls through the slot and meets the frame's sticks and paper on the way that both go, the first of them first, at most RKH in a slot. A part holds with its strength F over one stick's width, so it takes that work to break. A stone that brings more
+// breaks it and flies on, slower. One that brings less stops there and pushes with at most F. The push goes into the part's joints as a kick does. The stones' state lies at the end of old, 4 vec4s each: (the place's high part, the mass), (its low part, the radius), (the speed, 0), (0 none 1 it falls 2 it lies, its hits, the last part plus 1, the push of its hits)
+const RKN = 3u; const RKH = 6u; const RKF = 0.4; const RKR = 0.09; // the stones at once, a stone's hits in a slot, its friction on wood and paper, the square of the way (m) past which a part's middle meets no stone in a slot
+fn rkAt(i: u32) -> u32 { return 3u * D.s.x + 1u + 16u * D.s.y + 4u * i; }
+struct Meet { t: f32, n: vec3<f32>, m: u32, j: vec4<u32>, w: vec4<f32> } // when in the slot (a share; 2: not at all), the way from the part to the stone, the part's joints and their weights at the place
+var<workgroup> rkS: array<vec4<f32>, 5>; // the stone in the slot: (place at its start, high; mass), (low; radius), (its place now, from there; the share of the slot that went by), (its speed now; 1 while it falls), (its hits, the last part, the push, 0)
+var<workgroup> rkD: array<u32, 6>; // the parts that it met in the slot, plus 1
+var<workgroup> rkB: array<vec4<f32>, 5>; // the plane as one body: (its middle from the stone's start, its mass), its inertia's inverse
+fn rkPlane(c: vec4<u32>, sp: X2, t: f32, z: vec3<f32>) -> vec4<f32> { // a square's plane at the share t of the slot: its normal and the height of z over it
+  let a = mix(dif(xM(c.x), sp), dif(xP(c.x), sp), t); let b = mix(dif(xM(c.y), sp), dif(xP(c.y), sp), t); let e = mix(dif(xM(c.z), sp), dif(xP(c.z), sp), t); let f = mix(dif(xM(c.w), sp), dif(xP(c.w), sp), t);
+  let n = normalize(cross(e - a, f - b)); return vec4<f32>(n, dot(n, z - 0.25 * (a + b + e + f)));
+}
+fn rkMeet(id: u32, sp: X2, t0: f32, dt: f32, r: f32, p: vec3<f32>, v: vec3<f32>) -> Meet { // where in the slot the stone at p with the speed v meets the part id (a stick k as k, a square s as sticks + s)
+  var M = Meet(2.0, vec3<f32>(0.0), 0u, vec4<u32>(0u), vec4<f32>(0.0)); let q = p + (1.0 - t0) * dt * v; let m = mrk[id];
+  if (id < D.s.y) {
+    if ((m & (B_FREE | B_SNAP | B_SEV | B_GONE)) != 0u || (m & 3u) == 3u) { return M; }
+    let lk = lnk[id]; let R = r + 0.5 * Wd.q.y; let i0 = dif(xM(lk.x), sp); let i1 = dif(xP(lk.x), sp); let j0 = dif(xM(lk.y), sp); let j1 = dif(xP(lk.y), sp); let A = mix(i0, i1, t0); let B = mix(j0, j1, t0);
+    let far = 0.5 * (A + B) - p; if (dot(far, far) > RKR) { return M; }
+    let Q = q - 0.5 * (1.0 - t0) * (i1 - i0 + j1 - j0); let g = segSeg(p, Q, A, B); if (g.z >= R) { return M; } // Q: its place at the slot's end as the stick sees it
+    let W = Q - p; let u = max(0.0, g.x - sqrt(R * R - g.z * g.z) / max(length(W), 1e-12)); let P = p + u * W; let d = B - A; let x = clamp(dot(d, P - A) / dot(d, d), 0.0, 1.0); let nv = P - A - x * d; let l = length(nv);
+    if (!(l > 1e-9)) { return M; } let n = nv / l; if (dot(W, n) >= 0.0) { return M; }
+    return Meet(t0 + (1.0 - t0) * u, n, 2u, vec4<u32>(lk.x, lk.y, 0u, 0u), vec4<f32>(1.0 - x, x, 0.0, 0.0));
+  }
+  let s = id - D.s.y; if (m >= ACROSS || noPaper(m) || pkind(pglue(s)) != 0u) { return M; }
+  let c = sqr[SQ * s]; let far = mix(dif(xM(c.x), sp), dif(xP(c.x), sp), t0) - p; if (dot(far, far) > 2.0 * RKR) { return M; } // (its first corner, so a wider way than for its middle)
+  let F0 = rkPlane(c, sp, t0, p); let F1 = rkPlane(c, sp, 1.0, q); let sd = select(-1.0, 1.0, F0.w >= 0.0); let h0 = sd * F0.w; let h1 = sd * F1.w; if (h1 >= r || h0 <= h1) { return M; }
+  let u = clamp((h0 - r) / (h0 - h1), 0.0, 1.0); let t = t0 + (1.0 - t0) * u; let z = p + u * (q - p); let n = sd * rkPlane(c, sp, t, z).xyz;
+  let a = mix(dif(xM(c.x), sp), dif(xP(c.x), sp), t); let b = mix(dif(xM(c.y), sp), dif(xP(c.y), sp), t); let e = mix(dif(xM(c.z), sp), dif(xP(c.z), sp), t); let f = mix(dif(xM(c.w), sp), dif(xP(c.w), sp), t);
+  for (var h = 0u; h < 2u; h++) { // which of the square's two halves the stone's middle stands over
+    let e1 = select(e, b, h == 0u) - a; let e2 = select(f, e, h == 0u) - a; let d = z - a; let k = cross(e1, e2); let l = dot(k, k); let y = dot(cross(d, e2), k) / l; let g = dot(cross(e1, d), k) / l;
+    if (y >= 0.0 && g >= 0.0 && y + g <= 1.0) { return Meet(t, n, 4u, c, select(vec4<f32>(1.0 - y - g, 0.0, y, g), vec4<f32>(1.0 - y - g, y, g, 0.0), h == 0u)); }
+  }
+  return M;
+}
+const WIREF = 3.0; // N: a gear leg's wire bends for good at about this push
+fn rkStick(k: u32, x: f32) -> vec3<f32> { // the pull (N) at which stick k gives at the share x of its length, the mark that it gets, and how stiff it stands there (test/cpu_step.js's rockStick; biteOf's beam from rest). A wire of the gear bends and does not break
+  let m = mrk[k]; let L = bitcast<f32>(lnk[k].z); let kg = D.c.x * (1.0 + 4.0 * D.e.y); let cn = mrk[cntAt(k)]; let t = clamp(x, 0.1, 0.9); let S1 = lne[3u * k].w * Wd.q.y * Wd.q.y / (4.0 * L * L * t * t * (1.0 - t) * (1.0 - t)); if (wireOf(k)) { return vec3<f32>(WIREF, 0.0, S1); } let left = Wd.cap[11].w * Wd.b.x * vec2<f32>(glueShare(k, 0u, cn), glueShare(k, 1u, cn));
+  if ((m & B_I) != 0u) { return vec3<f32>(left.y * kg / ((1.0 - t) * L), 3.0, S1); } if ((m & B_J) != 0u) { return vec3<f32>(left.x * kg / (t * L), 3.0, S1); }
+  let c = 2.0 / (lne[3u * k].w * Wd.q.y * Wd.q.y); let y = c * L * t * (1.0 - t); let p = 1.0 + 2.0 * c * kg; let q = c * kg; let u = y * vec2<f32>(p * (2.0 - t) - q * (1.0 + t), p * (1.0 + t) - q * (2.0 - t)) / (p * p - q * q);
+  let w = L * t * (1.0 - t) - kg * ((1.0 - t) * u.x + t * u.y); let fg = min(left.x / u.x, left.y / u.y); let fw = Wd.b.y / w; return select(vec3<f32>(fg, 3.0, S1), vec3<f32>(fw, 4.0, S1), fw < fg);
+}
+fn rkPaper(s: u32) -> f32 { // the pull (N) at which the paper of square s comes off along all of its glued edges
+  let g = pglue(s); let ed = sqr[SQ * s + 1u]; let cn = mrk[cntAt(D.s.y + s)]; var F = 0.0;
+  for (var e = 0u; e < 4u; e++) { if (((g >> e) & 1u) == 0u) { continue; } let sh = seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn); F += Wd.b.w * sh * sh * bitcast<f32>(lnk[ed[e]].z); } return F;
+}
+fn rkHit(id: u32, dt: f32) { // the stone meets the part id: what breaks, and the push on both
+  let sp = X2(rkS[0].xyz, rkS[1].xyz); let ms = rkS[0].w; let t0 = rkS[2].w; let vm = rkS[3].xyz + 0.5 * (1.0 - t0) * dt * S.acc.xyz; let M = rkMeet(id, sp, t0, dt, rkS[1].w, rkS[2].xyz, vm); if (M.t > 1.5) { return; }
+  let s = (M.t - t0) * dt; let p = rkS[2].xyz + s * vm; var v = rkS[3].xyz + s * S.acc.xyz; rkS[2] = vec4<f32>(p, M.t); rkS[3] = vec4<f32>(v, 1.0);
+  var u = v; var K = 0.0; for (var e = 0u; e < M.m; e++) { u -= M.w[e] * vel[M.j[e]].xyz; K += M.w[e] * M.w[e] * pos[2u * M.j[e]].w; } let un = -dot(u, M.n); if (un <= 0.0) { return; } // u: the stone's speed as the part sees it, un: how fast it comes in
+  if (onPlane(M.j.x)) { let rn = cross(p - rkB[0].xyz, M.n); K = 1.0 / rkB[0].w + dot(rn, mat3x3<f32>(rkB[1].xyz, rkB[2].xyz, rkB[3].xyz) * rn); } // the plane behind the part takes the push as one body, a lost piece as the part's own joints
+  let mu = 1.0 / (1.0 / ms + K); let stick = id < D.s.y; var G = vec3<f32>(0.0, 15.0, 0.0); if (stick) { G = rkStick(id, M.w.y); } else { G.x = rkPaper(id - D.s.y); }
+  let ua = length(u); let cs = un / ua; let R1 = rkS[1].w + 0.5 * Wd.q.y; let D1 = select(1.0, R1 * (1.0 - sqrt(max(0.0, 1.0 - cs * cs))), stick); let tc = select(dt, min(dt, 2.0 * R1 * cs / ua), stick); let bends = stick && G.z * D1 < G.x; let F = select(G.x, G.z * D1 * 2.0 / 3.0, bends); // D1: how far a stick has to go aside for the stone to pass it, tc: how long the two touch
+  let W = F * min(Wd.q.y, D1); let broke = !bends && G.y > 0.5 && 0.5 * mu * un * un > W; let J = select(min(mu * un, F * tc), mu * (un - sqrt(max(0.0, un * un - 2.0 * W / mu))), broke);
+  if (broke) { let m0 = mrk[id]; let m1 = m0 | u32(G.y); mrk[id] = m1; if (stick) { let g0 = 3u * D.s.x + 1u + 16u * id; let mn = m1 & ~m0; if ((mn & B_I) != 0u) { old[g0] = vec4<f32>(vec3<f32>(0.0), old[g0].w); } if ((mn & B_J) != 0u) { old[g0 + 1u] = vec4<f32>(0.0); } } } // (marks: an end that cracks now drags from the design's own angle)
+  let ut = u + un * M.n; let ul = length(ut); let q = J * M.n - select(0.0, min(RKF * J, mu * ul) / max(ul, 1e-9), ul > 1e-9) * ut; // ut: how it slides along the part
+  v += q / ms; rkS[3] = vec4<f32>(v, 1.0); for (var e = 0u; e < M.m; e++) { let j = M.j[e]; let g = M.w[e] * pos[2u * j].w * q; vel[j] = vec4<f32>(vel[j].xyz - g, vel[j].w); old[3u * j + 2u] = vec4<f32>(old[3u * j + 2u].xyz - g, old[3u * j + 2u].w); } // as a kick's: the speed now, and in BDF2's history
+  rkS[4] = vec4<f32>(rkS[4].x + 1.0, f32(id + 1u), rkS[4].z + J, 0.0);
+}
+@compute @workgroup_size(64) fn rockS(@builtin(local_invocation_index) li: u32) { // one workgroup after over, in a step while a stone is in play, and on the way home, which takes them away
+  let dt = old[3u * D.s.x].x; let np = D.s.y + nQ();
+  for (var i = 0u; i < RKN; i++) {
+    let o = rkAt(i);
+    if (li == 0u) {
+      if (S.kick.w > 1.5) { for (var c = 0u; c < 4u; c++) { old[o + c] = vec4<f32>(0.0); } }
+      if (u32(S.rk[0].x + 0.5) == i + 1u) { old[o] = vec4<f32>(S.rk[1].xyz, S.rk[0].z); old[o + 1u] = vec4<f32>(0.0, 0.0, 0.0, S.rk[0].w); old[o + 2u] = vec4<f32>(S.rk[2].xyz, 0.0); old[o + 3u] = vec4<f32>(1.0, 0.0, 0.0, 0.0); }
+      let c = old[o + 3u]; rkS[0] = old[o]; rkS[1] = old[o + 1u]; rkS[2] = vec4<f32>(0.0); rkS[3] = vec4<f32>(old[o + 2u].xyz, select(0.0, 1.0, c.x > 0.5 && c.x < 1.5)); rkS[4] = vec4<f32>(c.y, c.z, c.w, 0.0); for (var h = 0u; h < RKH; h++) { rkD[h] = 0u; }
+    }
+    workgroupBarrier();
+    let on = rkS[3].w > 0.5; let sp = X2(rkS[0].xyz, rkS[1].xyz); var a = vec4<f32>(0.0); var b = vec4<f32>(0.0); var c = vec4<f32>(0.0);
+    if (on) { for (var j = li; j < D.s.x; j += 64u) { if (!onPlane(j) || gone(j)) { continue; } let m = 1.0 / pos[2u * j].w; let q = dif(xP(j), sp); a += m * vec4<f32>(q, 1.0); b += m * vec4<f32>(q * q, q.x * q.y); c += m * vec4<f32>(q.x * q.z, q.y * q.z, 0.0, 0.0); } }
+    wa[li] = a; wb[li] = b; wc[li] = c; workgroupBarrier();
+    for (var s = 32u; s > 0u; s = s >> 1u) { if (li < s) { wa[li] += wa[li + s]; wb[li] += wb[li + s]; wc[li] += wc[li + s]; } workgroupBarrier(); }
+    if (li == 0u && on) { let M = max(wa[0].w, 1e-12); let q = wa[0].xyz / M; let d = wb[0].xyz - M * q * q; let xy = -(wb[0].w - M * q.x * q.y); let xz = -(wc[0].x - M * q.x * q.z); let yz = -(wc[0].y - M * q.y * q.z);
+      let I = inv3(mat3x3<f32>(vec3<f32>(d.y + d.z, xy, xz), vec3<f32>(xy, d.x + d.z, yz), vec3<f32>(xz, yz, d.x + d.y))); rkB[0] = vec4<f32>(q, M); rkB[1] = vec4<f32>(I[0], 0.0); rkB[2] = vec4<f32>(I[1], 0.0); rkB[3] = vec4<f32>(I[2], 0.0); }
+    workgroupBarrier();
+    for (var h = 0u; h < RKH; h++) {
+      var bt = 1.0e9; var bi = NONE;
+      if (on && (h == 0u || rkD[h - 1u] != 0u)) { let r = rkS[1].w; let t0 = rkS[2].w; let p = rkS[2].xyz; let vm = rkS[3].xyz + 0.5 * (1.0 - t0) * dt * S.acc.xyz;
+        for (var id = li; id < np; id += 64u) { let k = id + 1u; if (k == rkD[0] || k == rkD[1] || k == rkD[2] || k == rkD[3] || k == rkD[4]) { continue; } let t = rkMeet(id, sp, t0, dt, r, p, vm).t; if (t > 1.5) { continue; } let c4 = floor(2048.0 * t + 0.5); if (c4 < bt) { bt = c4; bi = id; } } } // in 2048ths of the slot: parts that meet at one joint come in their own order, and no rounding picks
+      ovr[li] = bt; ovi[li] = bi; workgroupBarrier();
+      for (var s = 32u; s > 0u; s = s >> 1u) { if (li < s) { let t2 = ovr[li + s]; let i2 = ovi[li + s]; if (t2 < ovr[li] || (t2 == ovr[li] && i2 < ovi[li])) { ovr[li] = t2; ovi[li] = i2; } } workgroupBarrier(); }
+      if (li == 0u && ovi[0] != NONE) { rkD[h] = ovi[0] + 1u; rkHit(ovi[0], dt); }
+      workgroupBarrier(); storageBarrier();
+    }
+    if (li == 0u && on) {
+      let s = (1.0 - rkS[2].w) * dt; let v = rkS[3].xyz; var x = mov(sp, rkS[2].xyz + s * (v + 0.5 * s * S.acc.xyz)); var w = v + s * S.acc.xyz; var k = 1.0;
+      let z = groundZ(x.h.x + x.l.x, x.h.y + x.l.y) + rkS[1].w; if (Wd.n.y > 0u && x.h.z + x.l.z <= z) { x = X2(vec3<f32>(x.h.xy, z), vec3<f32>(x.l.xy, 0.0)); w = vec3<f32>(0.0); k = 2.0; } // on the ground it lies still
+      old[o] = vec4<f32>(x.h, rkS[0].w); old[o + 1u] = vec4<f32>(x.l, rkS[1].w); old[o + 2u] = vec4<f32>(w, 0.0); old[o + 3u] = vec4<f32>(k, rkS[4].xyz);
+    }
+    workgroupBarrier();
+  }
+}
+
 fn stress(t: u32) -> f32 { let lt = lnk[t]; let d = bitcast<f32>(lt.z); return max(0.0, 2.0 * lne[3u * t].w * (length(dif(xP(lt.y), xP(lt.x))) - d) / d); } // a paper tie's strips' stress (N/m): 2 k (l - d) / d on its square's diagonal d in pull, and none in push (Tony at build 117)
 var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<workgroup> ovn: array<u32, 64>;
 @compute @workgroup_size(64) fn over(@builtin(local_invocation_index) li: u32) { // build 190 (Tony, 2026-12-16, 21:25 to 21:41; test/cpu_step.js's over), one workgroup after press: overspeed. While
@@ -1476,7 +1572,7 @@ var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<work
     if (li < w) { let r2 = ovr[li + w]; let i2 = ovi[li + w]; if (r2 > ovr[li] || (r2 == ovr[li] && i2 < ovi[li])) { ovr[li] = r2; ovi[li] = i2; } ovn[li] = ovn[li] + ovn[li + w]; }
     workgroupBarrier();
   }
-  if (li == 0u) { var cc = c; let b = ovi[0]; if (b != NONE) { let q = D.s.y + (b >> 2u); mrk[q] = mrk[q] | (1u << (b & 3u)); cc = 0u; } pcs[H + 8u] = cc; sum[S.n.w * 9u + 8u].w = bitcast<f32>(ovn[0]); }
+  if (li == 0u) { var cc = c; let b = ovi[0]; if (b != NONE) { let q = D.s.y + (b >> 2u); mrk[q] = mrk[q] | (1u << (b & 3u)); cc = 0u; } pcs[H + 8u] = cc; sum[S.n.w * SUMV + 8u].w = bitcast<f32>(ovn[0]); }
 }
 
 fn far(i: u32, j: u32, L: f32) -> f32 { return abs(length(dif(xP(j), xP(i))) - L) / L; } // how far the joints i and j stand off the length L, over L
@@ -1773,7 +1869,7 @@ fn bad3(v: vec3<f32>) -> bool {
   var a = vec4<f32>(0.0); var b = vec4<f32>(0.0); var c = vec4<f32>(0.0); var d = vec4<f32>(0.0); var r = vec4<f32>(0.0);
   if (j < D.s.x) {
     let p = pos[2u * j]; let v = vel[j]; let m = select(0.0, 1.0 / p.w, onPlane(j)); // the plane's own joints carry the summary's mass, balance point and momentum (build 137): a part that left has none
-    let cp = sum[((S.n.w + LSLOTS - 1u) % LSLOTS) * 9u].yzw; let dr = length(p.xyz + pos[2u * j + 1u].xyz - cp); // build 181: each joint's reach from the slot before's balance point. The plane's joints (with mass) give the plane's reach; the joints of a part that left the plane but not the step give the debris' (pcG's word 0)
+    let cp = sum[((S.n.w + LSLOTS - 1u) % LSLOTS) * SUMV].yzw; let dr = length(p.xyz + pos[2u * j + 1u].xyz - cp); // build 181: each joint's reach from the slot before's balance point. The plane's joints (with mass) give the plane's reach; the joints of a part that left the plane but not the step give the debris' (pcG's word 0)
     if (onPlane(j) && p.w > 0.0) { r.x = dr; } else if (!onPlane(j) && pcs[pcG() + j] == 0u) { r.y = dr; }
     a = vec4<f32>(m, m * p.xyz); b = vec4<f32>(m * v.xyz, select(0.0, 1.0, bad3(p.xyz) || bad3(v.xyz) || bad3(trn[2u * j].xyz))); c = vec4<f32>(m * cross(p.xyz, v.xyz), 0.0);
     for (var k = j; k < D.s.y; k += D.s.x) { let m = mrk[k]; let br = f32(countOneBits(m & 3u)) + select(0.0, 4096.0, (m & B_SNAP) != 0u); c.w += br; if (br > 0.0 && onPlane(lnk[k].x)) { r.z += br; } d.z += f32(countOneBits(m & (B_PI | B_PJ))); d.w += select(0.0, 1.0, (m & B_SEV) != 0u); } // the broken glued ends, plus 4096 for each snapped stick, those that let go in pull, and the severed sticks
@@ -1798,10 +1894,11 @@ fn bad3(v: vec3<f32>) -> bool {
     workgroupBarrier();
   }
   if (li == 0u) {
-    let m = max(wa[0].x, 1e-30); let o = S.n.w * 9u; let cg = wa[0].yzw / m; let vg = wb[0].xyz / m; // 9 vec4s a summary (FBF.LAYOUT.sum, build 181): pieA writes word 24, tdecide words 25-26, 28-30 and 32-34
+    let m = max(wa[0].x, 1e-30); let o = S.n.w * SUMV; let cg = wa[0].yzw / m; let vg = wb[0].xyz / m; // a summary's vec4s (FBF.LAYOUT.sum): pieA writes word 24, tdecide words 25-26, 28-30 and 32-34
     sum[o + 6u].w = wk[0].x; sum[o + 7u].w = wk[0].y; // build 181: the plane's reach and the debris' reach (m), for the camera (proc/nav.js)
     sum[o] = vec4<f32>(wa[0].x, cg); sum[o + 1u] = vec4<f32>(vg, wb[0].w);
-    sum[o + 2u] = vec4<f32>(bitcast<f32>(S.n.z), wc[0].xyz - m * cross(cg, vg)); sum[o + 3u] = vec4<f32>(slotDt(), bitcast<f32>(crows() | (u32(wk[0].z) << 8u)), bitcast<f32>(flags()), wc[0].w); sum[o + 4u] = wd[0]; sum[o + 5u] = select(vec4<f32>(0.0), adn[9], airOn()); // the slot's time (s), its contacts for the coarse correction (at most 16, in the low 8 bits, and above them build 208's breaks of the plane's own), its flags, the breaks (the broken glued ends, plus 4096 for each snapped stick), then the peeled paper edges, the squares with one, and the glued ends that let go in pull
+    sum[o + 2u] = vec4<f32>(bitcast<f32>(S.n.z), wc[0].xyz - m * cross(cg, vg)); sum[o + 3u] = vec4<f32>(slotDt(), bitcast<f32>(crows() | (u32(wk[0].z) << 8u)), bitcast<f32>(flags()), wc[0].w); sum[o + 4u] = wd[0]; sum[o + 5u] = select(vec4<f32>(0.0), adn[9], airOn()); for (var i = 0u; i < RKN; i++) { let q = rkAt(i); let c = old[q + 3u]; sum[o + 9u + 2u * i] = vec4<f32>(old[q].xyz + old[q + 1u].xyz, c.x + 4.0 * c.y); sum[o + 10u + 2u * i] = vec4<f32>(old[q + 2u].xyz, c.w); } // build 243: each stone's place, 0 none, 1 it falls, 2 it lies, plus 4 for each of its hits, its speed, and the push of its hits
+    // the slot's time (s), its contacts for the coarse correction (at most 16, in the low 8 bits, and above them build 208's breaks of the plane's own), its flags, the breaks (the broken glued ends, plus 4096 for each snapped stick), then the peeled paper edges, the squares with one, and the glued ends that let go in pull
   }
 }
 
@@ -1830,7 +1927,7 @@ fn liveLink(k: u32) -> bool { // link k still holds its joints together
 }
 @compute @workgroup_size(64) fn pieA(@builtin(local_invocation_index) li: u32) { // a search starts when the marks' counts change: this step's summary against the counts at the last start
   if (li != 0u) { return; }
-  let H = pcH(); let o = S.n.w * 9u;
+  let H = pcH(); let o = S.n.w * SUMV;
   sum[o + 6u].x = bitcast<f32>(pcs[H + 7u]); // build 142: the pieces' generation, as the last finished search left it (build 181: word 24 alone, tdecide and sum2 write the rest of the vec4)
   let a = bitcast<u32>(sum[o + 3u].w); let b = bitcast<u32>(sum[o + 4u].x); let c = bitcast<u32>(sum[o + 4u].w); // the broken glued ends and the snapped sticks, the peeled edges, the severed sticks
   let go = a != pcs[H + 3u] || b != pcs[H + 4u] || c != pcs[H + 5u];

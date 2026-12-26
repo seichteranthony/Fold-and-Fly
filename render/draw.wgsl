@@ -76,21 +76,22 @@ fn shadowLine(w: vec3<f32>) -> f32 { // build 216 (Tony, 2026-12-24, 00:54: "We 
 }
 
 const AIM_CUT = 2.0; // m: a move of the plane that only a set makes (proc/nav.js's CUT)
+const SUMV = 15u; // a summary's vec4s (FBF.LAYOUT.sum; particle/frame.wgsl)
 fn aimJump(s: u32) -> vec4<f32> { // build 241 (Tony, 2026-12-25, 17:29: "View never jumps."): how far the plane's balance point jumped in step s, because a part came off or joined: the move past the plane's own, in a step whose summary names another generation of the pieces (word 24). w: 1 where the step is a set
-  let a = 9u * (s % aim.k.w); let b = 9u * ((s + aim.k.w - 1u) % aim.k.w); let ga = bitcast<u32>(sums[a + 6u].x); let gb = bitcast<u32>(sums[b + 6u].x); let d = sums[a].yzw - sums[b].yzw;
+  let a = SUMV * (s % aim.k.w); let b = SUMV * ((s + aim.k.w - 1u) % aim.k.w); let ga = bitcast<u32>(sums[a + 6u].x); let gb = bitcast<u32>(sums[b + 6u].x); let d = sums[a].yzw - sums[b].yzw;
   if (s == aim.s.x || dot(d, d) > AIM_CUT * AIM_CUT) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
   return vec4<f32>(select(d - 0.5 * sums[a + 3u].x * (sums[a + 1u].xyz + sums[b + 1u].xyz), vec3<f32>(0.0), ga == gb), 0.0);
 }
 @compute @workgroup_size(1) fn aimC() { // build 208: the view follows the plane where this frame draws it. The plane's balance point blends between the two newest steps as its joints do, an anchor follows it on a critically damped spring in game time
   // (the exact step of proc/nav.js's ease), and the view moves by the way from the page's own guess to that anchor. The GPU alone knows how long the newest steps were: in a hit they are up to 32 times shorter than the page counts
-  let N = aim.k.w; let o1 = 9u * (aim.k.x % N); let o0 = 9u * ((aim.k.x + N - 1u) % N); let al = camw.a.x; let w = aim.at.w;
+  let N = aim.k.w; let o1 = SUMV * (aim.k.x % N); let o0 = SUMV * ((aim.k.x + N - 1u) % N); let al = camw.a.x; let w = aim.at.w;
   var b1 = sums[o1].yzw; let v1 = sums[o1 + 1u].xyz; let d1 = sums[o1 + 3u].x; var b0 = sums[o0].yzw;
   // build 241: the place less all jumps of the balance point, the page's count (aim.j) and those of the steps that the page does not know yet
   var J = aim.j.xyz; var anew = aim.k.z == 1u; let kc = bitcast<u32>(aim.j.w); var last = vec4<f32>(0.0, 0.0, 0.0, 1.0); if (aim.k.x > 0u) { last = aimJump(aim.k.x); }
   for (var i = 0u; i < min(aim.k.x - min(kc, aim.k.x), N - 2u); i++) { let q = aimJump(aim.k.x - i); J += q.xyz; if (q.w > 0.5 && i < aim.k.y) { anew = true; } }
   if (last.w > 0.5) { b0 = b1 - d1 * v1; } else { b0 += last.xyz; } // a set: the plane had no step before it
   b0 -= J; b1 -= J; let g = mix(b0, b1, al); var dt = anc[0].w - (1.0 - al) * d1; // the game time since the draw before: from its moment to its newest step's end, the steps since, less the way back from the newest step's end to this moment
-  for (var i = 0u; i < min(aim.k.y, N - 2u); i++) { dt += sums[9u * ((aim.k.x - i) % N) + 3u].x; }
+  for (var i = 0u; i < min(aim.k.y, N - 2u); i++) { dt += sums[SUMV * ((aim.k.x - i) % N) + 3u].x; }
   var x = anc[0].xyz; var v = anc[1].xyz; let g0 = anc[2].xyz;
   if (anew || distance(g, g0) > AIM_CUT) { v = v1; x = g - (2.0 / w) * v1; }
   else if (dt > 0.0) { let sl = (g - g0) / dt; let ex = exp(-w * dt); let y = x - g0 + (2.0 / w) * sl; let z = v - sl; let t = dt * (z + w * y); x = g - (2.0 / w) * sl + ex * (y + t); v = sl + ex * (z - w * t); }
@@ -313,7 +314,7 @@ struct KIn {
   @location(3) n: vec4<f32>, // the point after its end, and 1 where there is one
   @location(4) u: vec4<f32>, // how far along the whole stroke it starts and ends (m), the stroke's length (m), its seed
   @location(5) c: vec4<f32>, // the screen's scale (its width over 1080 px) and its size (px), how dry the brush is
-  @location(6) g: vec4<f32>, // birdAt's
+  @location(6) g: vec4<f32>, // birdAt's, and the part that the stroke stands for, or a mark's paint
 }
 struct KOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec4<f32>, @location(1) @interpolate(flat) l: vec4<f32>, @location(2) @interpolate(flat) m: vec4<f32>, @location(3) @interpolate(flat) k: vec4<f32> }
 @vertex fn vsV(@builtin(vertex_index) vi: u32, i: KIn) -> KOut {
@@ -324,7 +325,7 @@ struct KOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear)
   if (i.p.w > 0.5) { let C = cam.vp * vec4<f32>(i.p.xyz + base0, 1.0); if (C.w > near) { let e = pa - half * C.xy / C.w; let l = length(e); if (l > 0.3) { let h = e / l + x; if (length(h) > 0.4) { ma = normalize(vec2<f32>(dot(h, x), dot(h, y))); } } } }
   if (i.n.w > 0.5) { let C = cam.vp * vec4<f32>(i.n.xyz + base0, 1.0); if (C.w > near) { let e = half * C.xy / C.w - pb; let l = length(e); if (l > 0.3) { let h = e / l + x; if (length(h) > 0.4) { mb = normalize(vec2<f32>(dot(h, x), dot(h, y))); } } } }
   let room = 1.5 * max(ha, hb) + 2.0 * S; let along = mix(-room, L + room, f32(vi & 1u)); let side = f32(vi >> 1u) * 2.0 - 1.0; let q = pa + x * along + y * side * room; let f = clamp(along / L, 0.0, 1.0); let w = mix(A.w, B.w, f);
-  o.p = vec4<f32>(q / half * w, mix(A.z, B.z, f), w); o.q = vec4<f32>(along, side * room, mix(i.u.x, i.u.y, along / L), 0.0); o.l = vec4<f32>(L, ha, hb, S); o.m = vec4<f32>(ma, mb); o.k = vec4<f32>(i.u.z, i.u.w, i.c.w, 0.0); return o;
+  o.p = vec4<f32>(q / half * w, mix(A.z, B.z, f), w); o.q = vec4<f32>(along, side * room, mix(i.u.x, i.u.y, along / L), 0.0); o.l = vec4<f32>(L, ha, hb, S); o.m = vec4<f32>(ma, mb); o.k = vec4<f32>(i.u.z, i.u.w, i.c.w, i.g.w); return o;
 }
 fn birdGrain(p: vec2<f32>, S: f32) -> f32 { let q = p / S; let a = 0.6 * birdN(q.x * 0.36, q.y * 0.36) + 0.4 * birdN(q.x * 0.11 + 31.0, q.y * 0.7); return clamp((a - 0.5) * 1.9 + 0.5, 0.0, 1.0); }
 @fragment fn fsV(i: KOut) -> @location(0) vec4<f32> {
@@ -335,7 +336,8 @@ fn birdGrain(p: vec2<f32>, S: f32) -> f32 { let q = p / S; let a = 0.6 * birdN(q
   let ex = max(max(-x, x - L), 0.0); let B = length(vec2<f32>(ex, y)) / h; let soft = 1.0 / max(h, 0.5); var a = (1.0 - smoothstep(1.0 - soft * 0.9, 1.0 + soft * 0.6, B)) * min(1.0, h * 1.3); if (a <= 0.003) { discard; }
   let v = clamp(y / h, -1.0, 1.0) * 0.5 + 0.5; let br = 0.62 * birdN(u * 14.0 + seed * 17.3, v * 10.0 + seed * 3.1) + 0.38 * birdN(u * 52.0 + seed * 5.0, v * 23.0 + 31.0); let dr = i.k.z * (0.15 + 0.75 * smoothstep(0.35, 1.0, un)) * clamp(h / (2.2 * S), 0.25, 1.0);
   a *= smoothstep(dr - 0.16, dr + 0.16, br + 0.12); a = clamp(a * (0.92 + 0.15 * smoothstep(0.55, 0.95, B) + 0.1 * (br - 0.5)) * 1.04, 0.0, 1.0); a = 0.3 * (clamp(2.0 * a, 0.0, 1.0) * g + clamp(2.0 * a - 1.0, 0.0, 1.0) * (1.0 - g)) + 0.7 * a; // the paper's grain takes the ink on its peaks first
-  return vec4<f32>(vec3<f32>(0.085, 0.075, 0.07) * a, a);
+  let paint = floor(i.k.w / 100.0); a *= select(1.0, fract(i.k.w), paint > 1.5); // build 243: a mark's own paint (render/bird.js's RED, OCHRE and INK) and how strong it is. A bird's strokes are plain ink
+  return vec4<f32>(select(select(vec3<f32>(0.085, 0.075, 0.07), vec3<f32>(0.80, 0.47, 0.10), paint == 3.0), vec3<f32>(0.76, 0.13, 0.07), paint == 2.0) * a, a);
 }
 
 struct HOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: u32 }

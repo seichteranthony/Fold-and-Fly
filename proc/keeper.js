@@ -39,7 +39,7 @@ FBF.keeper = (function () {
   const EVEN = 0.02; // build 215: levers this near to each other are even. Claude's number
   const LEARN = 4; // s: build 216: how fast the big throttle's target learns from the climb (build 94's autopilot: tauI)
   const NE = 5, EM = 67, EL = 68, EX = 73, ET = 78, EA = 83, EF = 88, EW = 93, TL = 98, TD = 99, TT = 100, TH = 101, MA = 102, HE = 103, GO = 104, EB = 105, EP = 110, VZ = 115, WG = 116, AIR = 117, FU = 118, AT = 142, NO = 143, AO = 144, NH = 145, NW = 146;
-  function make() { return new Float64Array(147); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
+  function make() { return new Float64Array(150); } // (build 166: 36 the bank that the trim holds; build 167: 37 the trim's differential of the props' pull; build 200: 38 the super wind's wait, 39 1 while it winds; build 205: 40 the split between the halves of the wing that stands, 41 the split as it acts: bays, FBF.FLAP.split)
   function turning(K) { // build 215 (Tony, 2026-12-23, 22:38: "Throttle to a side prop will turn the plane as desired by the player."): does a throttle that he set by hand differ from the others (build 216: the manager's own uneven levers are no turn). A prop that is off is no turn: the trim holds the plane straight on the others (proc/trim.js's still)
     const m = K[EM]; if ((m & K[MA]) === 0) return false; let lo = Infinity, hi = -Infinity; for (let e = 0; e < NE; e++) if ((m >> e) & 1 && K[EX + e] !== 1 && e !== K[HE] - 1) { const v = K[EL + e]; if (v < lo) lo = v; if (v > hi) hi = v; } return hi - lo > EVEN; }
   function flaps(K, c, live) { // one step of the flaps' control: the step's control inputs (proc/inputs.js's c), then each surface's angle a step nearer its target
@@ -176,6 +176,13 @@ FBF.keeper = (function () {
     if (!live) K.fill(0, 126, 142); else if (c && c[92]) for (let h = 0; h < 2; h++) { const w = c[92] >> (4 * h), a = 93 + 8 * h, k = 126 + 8 * h; if (w & 1) { K[k] = c[a]; K[k + 1] = c[a + 1]; } if (w & 2) { K[k + 2] = c[a + 2]; K[k + 4] = c[a + 3]; } if (w & 4) { K[k + 5] = c[a + 4]; K[k + 6] = c[a + 5]; } }
     for (let h = 0; h < 2; h++) { const k = 126 + 8 * h, on = K[k] > 0; for (let i = 0; i < 8; i++) P[92 + 8 * h + i] = on ? K[k + i] : 0; }
   }
+  function rocks(K, c, P, live, ring, s) { // build 243 (spec 12.10): the raven's stones in a step, its words 116 to 127 (particle/frame.wgsl's rockS). The page sends a stone as four inputs of kind 24 (proc/birds.js), and from then on the step flies it, so a replay needs no raven. K[147..149]: for each stone 0, or the step in which it
+    // started, plus 1, while it may still fall: until the summary of a step after that one shows that it lies on the ground, or for ROCK.life s
+    P.fill(0, 116, 128); if (!live) { K.fill(0, 147, 150); return; }
+    if (c && c[123] === 15 && c[124] < 3) { K[147 + c[124]] = s + 1; P[116] = c[124] + 1; P[118] = c[131]; P[119] = c[132]; P[120] = c[125]; P[121] = c[126]; P[122] = c[127]; P[124] = c[128]; P[125] = c[129]; P[126] = c[130]; }
+    const q = s - T.lag; for (let i = 0; i < 3; i++) { const at = K[147 + i]; if (at > 0 && ((q >= at && FBF.ring.has(ring, q) && ring.f[FBF.ring.at(ring, q) + 39 + 8 * i] % 4 !== 1) || s - at > ROCK.life * T.rate)) K[147 + i] = 0; if (K[147 + i] > 0) P[117] = 1; }
+  }
+  const ROCK = { life: 20 }; // s: a stone that fell this long stops, wherever it is (a fall of 2 km)
   function motorOf(Wn) { const pk = Wn.pk, n = Math.max(1, pk.eng); return FBF.motor.make(Object.assign({}, FBF.motor.count(Wn.grow.margs, n), { bands: pk.bands / n })); } // build 203: each engine's motor, on its share of the pool. Build 205: with the pull that a plane with so many engines needs from each (needs: proc/motor.js's needOf)
   const CH = new Float64Array(NE);
   function pool(K, Wn, c) { // build 203 (Tony, 2026-12-18, 19:56: "Bands are distributed evenly between engines alternating sides and recalculated on new engine or engine lost or bands gained.
@@ -246,6 +253,7 @@ FBF.keeper = (function () {
     web(K, ctl || null, P, P[1] === 1 && !!Wn.grow, Wn ? Wn.pk : null); // build 214: the crane's string
     chunk(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 231: the chunk that the spider webs
     holds(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 237: the birds' holds
+    rocks(K, ctl || null, P, P[1] === 1 && !!Wn.grow, ring, s); // build 243: the raven's stones
     P[40] = K[35] === 1 ? K[37] : 0; P[41] = 0; P[42] = rib; P[43] = Wn && Wn.pk ? FBF.pickups.weight(Wn.pk) : 0; // (build 241: 43 easy mode's weight in the nose, kg) (build 205: 42 the rib at the wing's split) build 167: the trim's differential of the props' pull, while an engine acts
     P[3] = Wn && K[0] !== 0 && K[1] !== 4 && !(gv && gv.valley) ? 1 : 0; // the catch, on from the throw until home. Build 179: a splat has none, for its hit is the ground's. Build 199: a cruise in the valley has none
     // (Tony's call 2B at build 163: "the endless flight has a ground, and the plane crashes on it")
@@ -289,5 +297,5 @@ FBF.keeper = (function () {
     else said = (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     return said;
   }
-  return { NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, AT: AT, NO: NO, AO: AO, NH: NH, NW: NW, nose: nose, rise: rise, uses: uses, spent: spent, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, chunk: chunk, holds: holds, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
+  return { NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, AT: AT, NO: NO, AO: AO, NH: NH, NW: NW, nose: nose, rise: rise, uses: uses, spent: spent, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, chunk: chunk, holds: holds, rocks: rocks, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
 })();

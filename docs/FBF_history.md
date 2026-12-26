@@ -2992,3 +2992,24 @@ From Tony's sound conversation: "Next up is weapons." (15:11). Claude made the n
 The heaviest moment (the largest plane's crash with five props, birds, a fire and the night) takes 0.24 ms with all nine guns at their largest, and 0.20 without them. The page's own thread takes 0.0001 ms for each thing that a gun does. The GPU has no part in it.
 
 **Checks here**: 284 of 284 unit tests, 275 s, 2 of them new. With no gun the sound is the same, sample by sample. `node soundlab/check_arms.js` is within its figures. No kernel changed, so no GPU check ran.
+
+### Build 243: the raven drops stones (2026-12-25)
+
+Tony, 2026-12-25, 18:03: "Add the calls and do another bird." The merlin and the crow had their calls since build 238. On the bird (18:04): "Raven, it's a good one cause it has a clear hit mark to tune the looks on that." Spec 12.10 has the raven as built, with Claude's numbers marked.
+
+- **The stones fly inside the step** (`rockS` in `particle/frame.wgsl`, `rocks` in `test/cpu_step.js`): a new kernel, after the contacts' way back and before the paper's pull. Each stone falls through the slot and meets the sticks and the paper squares in the order of their contact, six in a slot at the most. The push goes into the joints' speeds and into the step before them, so the solver sees a kick and not a jump.
+- **The physics step changed**, so the accept test is due on the phone.
+- **The first version cracked 139 glued ends with one stone.** A stone that only grazed a stick gave it the whole push of a rigid stop. Now a grazed stick bends aside: the push is at most the stick's strength for as long as the stone lies on it.
+- **One stone in 200 differed between the GPU and the CPU**: two parts met it at the same moment, at their shared joint, and the rounding chose. The moments now count in 2048ths of the slot, and the part with the lower number goes first.
+- **The ring stood a frame ahead of the wing**, because the aim counted from another moment than the picture. It stands within 20 mm now, and the page shows each hit at the step that has it.
+- **The splash** looked like a face in its first drawing. It is a burst of ink strokes with red between them now.
+
+- **The trees' wood from Tony's forest conversation** (ab62cb5: lines of wood that the step can hit, for the forest lab) is in the game's page for the first time with this build. The game has no trees, so the step gets no line and nothing changes.
+
+**In the lab**, over a simple plane: three hits of three on a plane that flies straight on, five of six with two stones a pass, and none of three on a plane that turns by 40 degrees a second once the ring is red. A slow steady circle is hit about half of the time.
+
+- **The ring's brush looked like a comb** in the first pictures of the game: half of the brush stood in the paper. The ring stands 3 cm nearer to the eye now, on the eye's own line, so it stays at its place in the picture.
+
+**Checks here**: 288 of 288 unit tests, 4 of them new, in 100 s as four parts at the same time. The software GPU against the CPU: 120 stones on the game's plane, 119 hits and 174 broken parts, none different, within 1.9 um. The growth's check of the accept test passes with the stone in it (0.2 um), and so do the air's step, the peel, the stick across, the slide, the slack sticks, the catch, the camera's aim and the wheels. This software GPU (Mesa's, not Chrome's) drops the low half of a place that is 3 km up, so the growth's check ran near the ground, and two checks of a hit take another path on it, at build 242 as at 243. The raven flew its pass in the page's own loop three times with no error: a hit with two stones, a hit on the tail, and a miss after a stroke of the controls. The Accept test ran on no phone before the push. Tony, 2026-12-25, 19:15, on a test page or the live one: "Push it live instead".
+
+The app that Tony talks to Claude in shows an attached page as code. So a build that he is to fly needs its page on the game's site.

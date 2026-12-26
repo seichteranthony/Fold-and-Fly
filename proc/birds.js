@@ -3,15 +3,19 @@
 // Tony's rules: "birds do damage to the plane (biting sticks and paper, or dropping rocks, or divebombing)" (2026-12-21). A bite is "hard and fast". They leave "down the river path", because "That way they pull you forward." A bird that is knocked off circles back, and only a beaten one leaves.
 // and (2026-12-25) a bird is cut paper outside our drawing and strokes inside: what touches something of ours turns, "just the individual feather, etc."; "It turns back into cutouts if you land or get really far away. It doesn't heal."; "They're a little slower in our drawing."; what a bird has the most of makes it strong, and what it has the least of makes it weak.
 // Claude's picks for now, each easy to flip (PICKS): the first bites go for a wing tip and the later ones for the tail; the merlin flies ahead with the piece and drops it when it is hit; the crow lands beside a parked plane; birds come after a minute in the air at any height.
+// The raven (build 243; spec 12.10): it knocks as it circles, holds its station high over the plane, croaks, and lets a stone go from each foot. It aims at a place where the plane will be. A ring lies on the wing where the stone will come down: ochre while the raven aims, red once the stone falls, and then a plane that turns, climbs or changes its speed slides out from under it. The stone goes into the log (kind 24), and the step flies it (particle/frame.wgsl's rockS).
+// Claude's pick (PICKS.turns): the stone alone turns into strokes when it hits, because it alone touches our drawing. The raven stays cut paper until a shot hits it.
 // A bird's strength follows from its strokes (body): its wings lift and drive it, its tail turns it, its body is its weight, its legs hold on. A lost stroke is lost lift, so a merlin whose wings no longer carry it well flees, and one whose wings do not carry it at all falls. No table says so.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.birds = (function () {
   'use strict';
   const F = FBF, BD = F.bird, PART = BD.PART, G = 9.81;
-  const PICKS = { tailFrom: 3, carries: true, height: 0 }; // the calls that Tony did not make yet: 1 the pass from which it goes for the tail (1: from the first, as build 94), 2 does it fly off with the piece, 5 the height over the ground (m) that the first minute counts from
+  const PICKS = { tailFrom: 3, carries: true, height: 0, turns: false }; // turns (build 243): does the raven turn into strokes with its first stone that hits
+  // (tailFrom, carries, height: // the calls that Tony did not make yet: 1 the pass from which it goes for the tail (1: from the first, as build 94), 2 does it fly off with the piece, 5 the height over the ground (m) that the first minute counts from)
   const N = { // Claude's numbers, for play feel. The sizes, the speeds, the turn, the warning and the passes are build 94's
     first: 60, gap: 50, stay: 28, // s in the air before the first bird, and between two visits; how long a bird waits for a plane that rests
-    merlin: { span: 0.9, kg: 0.675, cruise: 14, dash: 24, turn: 3.2, passes: 4 }, crow: { span: 0.3, kg: 0.0675, cruise: 9, dash: 12, turn: 5 },
+    merlin: { span: 0.9, kg: 0.675, cruise: 14, dash: 24, turn: 3.2, passes: 4 }, crow: { span: 0.3, kg: 0.0675, cruise: 9, dash: 12, turn: 5 }, raven: { span: 1.8, kg: 4.05, cruise: 12, dash: 20, turn: 2.2, passes: 3 },
+    high: 4.5, apart: 0.45, stone: 2600, size: [0.016, 0.019, 0.022], lies: 3, // build 243: m, how high over the plane the raven lets go (0.96 s of fall, 9.4 m/s); s between its two stones; a stone's kg/m^3 and its radius (m) by the raven's body strokes, 1 to 3 (45, 75 and 116 g); s that a stone stays in view after it hit or passed
     look: 4.2, ready: 0.9, tell: 1.5, lock: 0.5, tug: 0.75, yank: 8, carry: 2.8, // s: it circles, it takes its station, it warns, with its line locked for the last of it, it tugs; steps of the yank; s with the piece
     load: 0.04, pull: 3, neck: 3, reach: 0.09, near: 0.45, // the tug's share of the plane's weight; the beak's most pull in weights of the bird; its neck's speed in a yank (m/s) and its reach (m); how far the plane may be off the locked line (m)
     turnIn: 0.25, drag: 0.38, far: 40, gone: 110, // s in which the change runs from the beak over the whole bird; how much more drag strokes have than cut paper (all of it: 15% slower); m: it is a cutout again; m: it is gone
@@ -20,9 +24,9 @@ FBF.birds = (function () {
   const add = (o, a, k) => { o[0] += a[0] * k; o[1] += a[1] * k; o[2] += a[2] * k; return o; }, len = (a) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, bits = (m) => { let n = 0; for (; m; m &= m - 1) n++; return n; };
 
-  function make() { return { list: [], bits: [], air: 0, wait: N.first, visits: 0, ids: 0, look: -1, held: -1, grip: -1, battle: false, deal: null }; } // list: the birds; bits: what falls (scraps of cut paper, a dropped piece); air: s in the air since the start; wait: s until the next visit; look: the step after which the page reads the marks (-1: none); held: the part that the log holds a beak on, and grip: that part until the bird knows if it came off (-1: none; the spider leaves it alone); deal: the trade that is open
+  function make() { return { list: [], bits: [], air: 0, wait: N.first, visits: 0, ids: 0, look: -1, held: -1, grip: -1, battle: false, deal: null, stones: [], sent: 0, nr: 0, was: null, acc: [0, 0, 0], W: null }; } // list: the birds; bits: what falls (scraps of cut paper, a dropped piece); air: s in the air since the start; wait: s until the next visit; look: the step after which the page reads the marks (-1: none); held: the part that the log holds a beak on, and grip: that part until the bird knows if it came off (-1: none; the spider leaves it alone); deal: the trade that is open; stones (build 243): the stones that fall; sent: how often the player's button sent a bird; nr: the next stone's number; was, acc: the plane's velocity a look before, and how it changes (m/s^2); W: the flight
   const S = make();
-  function reset() { S.list.length = 0; S.bits.length = 0; S.air = 0; S.wait = N.first; S.visits = 0; S.look = -1; S.held = -1; S.grip = -1; S.deal = null; song(false); }
+  function reset() { S.list.length = 0; S.bits.length = 0; S.air = 0; S.wait = N.first; S.visits = 0; S.look = -1; S.held = -1; S.grip = -1; S.deal = null; song(false); S.stones.length = 0; S.sent = 0; S.was = null; S.acc = [0, 0, 0]; }
   function song(on) { if (S.battle !== on) { S.battle = on; F.music.birds(on); } }
 
   const allOf = (m) => { let a = (1 << PART.head) | (1 << PART.body) | (1 << PART.legL) | (1 << PART.legR); for (let i = 0; i < m.wing; i++) a |= (1 << (PART.left + i)) | (1 << (PART.right + i)); for (let i = 0; i < m.tail; i++) a |= 1 << (PART.tail + i); return a; }; // the parts that a bird of this mix has
@@ -65,20 +69,22 @@ FBF.birds = (function () {
   function along(b, dt, W) { const v = sub(b.v, [0, 0, 0]), l = len(v); face(b, l > 1 ? unit([v[0], v[1], 0.8 * v[2]]) : b.fw, unit([b.a[0], b.a[1], b.a[2] + G]), dt); } // in free flight: along its way, banked into its turn
   function to(b, st) { b.st = st; b.t = 0; b.u = 0; }
 
-  const LIVE = { in: 1, circle: 1, station: 1, tell: 1, dash: 1, hold: 1, carry: 1, past: 1 };
+  const LIVE = { in: 1, circle: 1, station: 1, tell: 1, dash: 1, hold: 1, carry: 1, past: 1, drop: 1 };
+  const ORDER = ['merlin', 'crow', 'raven'], SENT = ['raven', 'merlin', 'crow']; // the birds that come by themselves, in turn, and those that the player's button sends (build 243: the newest one first)
   function tick(W) { // a refresh. W: dt the game time that passes (s), k the newest step recorded, flying, rest (it lies on the ground), V its velocity, M its mass (kg), mid its middle, ahead and right (level unit ways of its nose), at(o, x, y, z) a place of the design in the world, ground(x, y), path(d) a point of the river's way d m ahead and its heading, St and Sx, push(kind, x, y, z)
-    if (!W.flying) { if (S.list.length || S.air > 0) reset(); return; }
+    S.W = W; if (!W.flying) { if (S.list.length || S.stones.length || S.air > 0) reset(); return; }
     const dt = W.dt; if (!(dt > 0)) return; const low = W.mid[2] - W.ground(W.mid[0], W.mid[1]) < PICKS.height;
     if (S.held >= 0 && !S.list.some((b) => b.hold)) { sendHold(W, null, -1, 0, 0, [0, 0, 0]); S.held = -1; }
     if (!W.rest && !low) { S.air += dt; if (S.list.length === 0) S.wait -= dt; }
-    if (S.list.length === 0 && S.wait <= 0 && !W.rest) send(W, S.visits % 3 === 1 ? 'crow' : 'merlin');
+    if (S.list.length === 0 && S.wait <= 0 && !W.rest) send(W, ORDER[S.visits % 3]);
+    { const v = S.was || W.V, k = 1 - Math.exp(-dt / 0.2); for (let i = 0; i < 3; i++) { S.acc[i] += ((W.V[i] - v[i]) / dt - S.acc[i]) * k; } S.was = W.V.slice(); } stonesFall(W, dt); // build 243
     for (let n = Math.max(1, Math.ceil(dt * 30 - 1e-6)), i = 0; i < n; i++) for (const b of S.list) one(b, dt / n, W); // a slow frame in parts of a thirtieth of a second at most
     for (let i = S.list.length - 1; i >= 0; i--) if (S.list[i].gone) { S.list.splice(i, 1); if (S.list.length === 0) S.wait = N.gap; }
     for (const q of S.bits) { q.t += dt; const vl = len(q.v), dr = Math.min(1 / dt, q.down * (0.6 + 0.4 * vl)); q.v[0] -= q.v[0] * dr * dt; q.v[1] -= q.v[1] * dr * dt; q.v[2] += (-G - q.v[2] * dr) * dt; add(q.p, q.v, dt); q.a += q.spin * dt; } S.bits = S.bits.filter((q) => q.t < q.life);
-    { const b = S.list.find((q) => q.hold); S.grip = b ? b.aim.part : -1; } song(S.list.some((b) => b.kind === 'merlin' && b.st !== 'in' && b.st !== 'leave' && b.st !== 'fall' && b.st !== 'rest'));
+    { const b = S.list.find((q) => q.hold); S.grip = b ? b.aim.part : -1; } song(S.list.some((b) => b.kind !== 'crow' && b.st !== 'in' && b.st !== 'leave' && b.st !== 'fall' && b.st !== 'rest'));
   }
   function call(W) { // the page's "Send a bird" button (Tony, 2026-12-25: "Sure send a bird button."): the next bird comes at once, and one that is here leaves. To a plane that rests comes the crow
-    if (!W.flying) return null; for (const b of S.list) if (b.st !== 'leave' && b.st !== 'fall') { drop(b); letGo(W, b); to(b, 'leave'); } S.list = S.list.slice(-1); S.deal = null; return send(W, W.rest || S.visits % 3 === 1 ? 'crow' : 'merlin'); }
+    if (!W.flying) return null; for (const b of S.list) if (b.st !== 'leave' && b.st !== 'fall') { drop(b); letGo(W, b); to(b, 'leave'); } S.list = S.list.slice(-1); S.deal = null; return send(W, W.rest ? 'crow' : SENT[S.sent++ % 3]); }
   function send(W, kind) { const b = born(kind, 1 + S.visits * 7 + (W.seed || 0)); S.visits++; const q = W.path(26), up = 3.2; b.p = [q[0] + 5 * b.side, q[1], Math.max(W.mid[2] + up, q[2] + 2)]; const d = unit(sub(W.mid, b.p)); b.v = d.map((x) => x * b.cruise); b.fw = d; b.th = Math.PI / 2; return b; }
 
   function one(b, dt, W) {
@@ -87,9 +93,9 @@ FBF.birds = (function () {
     if (b.ink && (dist > N.far || (W.rest && b.st !== 'fall'))) { b.ink = 0; b.turning.length = 0; body(b); } // it is a cutout again, and what it lost stays lost
     if (b.limp) { b.st = 'fall'; move(b, [-0.8 * b.v[0], -0.8 * b.v[1], -G - 0.5 * b.v[2]], dt, W); face(b, unit([b.fw[0], b.fw[1], -0.6]), [Math.sin(b.t * 5), Math.cos(b.t * 5), 0.3], dt, 4); b.amp *= Math.exp(-3 * dt); b.spread = 0.7; if (dist > N.gone || b.t > 9 || b.p[2] - W.ground(b.p[0], b.p[1]) < 0.4 * K.span) { b.quiet = (b.quiet || 0) + dt; if (b.quiet > 4 || dist > N.gone) b.gone = true; } return; }
     if (b.lift < N.weak && LIVE[b.st]) { drop(b); letGo(W, b); to(b, 'leave'); b.fled = true; }
-    if (W.rest && b.kind === 'merlin' && LIVE[b.st] && b.st !== 'in') { drop(b); letGo(W, b); to(b, 'rest'); }
+    if (W.rest && b.kind !== 'crow' && LIVE[b.st] && b.st !== 'in') { drop(b); letGo(W, b); to(b, 'rest'); }
     b.spread = 1; b.beat = b.kind === 'crow' ? 4 : 5; b.legs = 0; b.nod = 0; b.look = 0; b.open = 0; b.amp += (0.5 - b.amp) * Math.min(1, 6 * dt); b.fan = 0.28;
-    (b.kind === 'crow' ? crow : merlin)(b, dt, W, rel, dist);
+    (b.kind === 'crow' ? crow : b.kind === 'raven' ? raven : merlin)(b, dt, W, rel, dist);
   }
   const place = (W, a, r, u) => [0, 1, 2].map((i) => W.mid[i] + a * W.ahead[i] + r * W.right[i] + (i === 2 ? u : 0));
   const Z = { of: null, ver: -1, nose: 0, wide: 0 };
@@ -155,13 +161,64 @@ FBF.birds = (function () {
   function fair(D) { const g = worth(D.get), p = worth(D.give); return { get: g, give: p, need: CUT * g, ok: g > 0 && p >= CUT * g, much: g > 0 && p > 2 * CUT * g, share: g > 0 ? p / (CUT * g) : 0 }; }
   function close(W, buy) { const D = S.deal; if (!D) return null; let r = null; if (buy && fair(D).ok) { r = {}; for (const k of KINDS) r[k] = D.get[k] - D.give[k]; W.push(21, r.sticks, r.paper, r.bands); D.b.sold = true; } S.deal = null; if (r) to(D.b, 'leave'); return r; } // after a trade it leaves; without one it stays until its own time is over
 
+  // ---- The raven (build 243)
+  const hashOf = (b, k) => F.valley.hash2(b.seed + 13 * b.pass, k, 55); // its choices, from its seed
+  const TOP = { of: null, ver: -1, L: [] };
+  function tops(W) { // the paper squares that look up, as the plane stands now, in the design from its middle (m): each one's middle, its slope along x and y, and its corners
+    const St = W.St, Sx = W.Sx, P = St.pos, c = Sx.c, M = Sx.mrk; if (TOP.of === Sx && TOP.ver === Sx.ver && Sx.ver !== undefined) return TOP.L; TOP.of = Sx; TOP.ver = Sx.ver; const L = TOP.L = [];
+    for (let s = 0; s < St.nQ; s++) { if (M[St.nS + s] !== 0) continue; const q = [0, 1, 2, 3].map((e) => St.sq[s * 8 + e]); if (!q.every((j) => Sx.on[j])) continue; const v = q.map((j) => [0, 1, 2].map((i) => P[4 * j + i] - c[i])), n = cross(sub(v[2], v[0]), sub(v[3], v[1])); if (Math.abs(n[2]) < 0.8 * len(n)) continue; L.push({ m: [0, 1, 2].map((i) => 0.25 * (v[0][i] + v[1][i] + v[2][i] + v[3][i])), sx: -n[0] / n[2], sy: -n[1] / n[2], v: v }); } return L; }
+  const inside = (v, x, y) => { let o = 0, m = 0; for (let e = 0; e < 4; e++) { const a = v[e], d = v[(e + 1) & 3], k = (d[0] - a[0]) * (y - a[1]) - (d[1] - a[1]) * (x - a[0]); if (k > 0) o++; else if (k < 0) m++; } return !(o && m) && o + m > 0; };
+  function skin(W, x, y, z) { let h = z; for (const t of tops(W)) if (Math.abs(t.m[2] - z) < 0.04 && inside(t.v, x, y)) h = Math.max(h === z ? -9 : h, t.m[2] + t.sx * (x - t.m[0]) + t.sy * (y - t.m[1])); return h; } // the height of the paper at this place near the height z, so a mark lies on a curved wing (z itself where there is none)
+  function roof(W, b, k) { // the place that it aims at: a paper square that looks up, of the wing or of the tail, or where no paper is left a stick. In the design, from the plane's middle (m)
+    const St = W.St, Sx = W.Sx, P = St.pos, c = Sx.c, M = Sx.mrk, L = tops(W).map((t) => t.m);
+    if (!L.length) for (let i = 0; i < St.nS; i++) if (!(M[i] & 100) && (M[i] & 3) !== 3 && !St.wire[i]) { const a = 4 * St.lnk[i * 4], d = 4 * St.lnk[i * 4 + 1]; if (Sx.on[a / 4] && Sx.on[d / 4]) L.push([0, 1, 2].map((x) => 0.5 * (P[a + x] + P[d + x]) - c[x])); }
+    if (!L.length) return null; const wide = L.filter((q) => q[0] * b.side > 0.04 && Math.abs(q[0]) < 0.8 * sizes(W).wide), Q = wide.length ? wide : L; return Q[Math.floor(hashOf(b, k) * Q.length) % Q.length]; } // the side of the plane changes from pass to pass. Not the tip: the ring is wide, and it stays in the picture of a phone held upright
+  function later(W, t) { // where the plane will be t s from now, if it goes on as it does: its middle, and how far its nose turned (rad)
+    const a = S.acc, v2 = Math.max(1, W.V[0] * W.V[0] + W.V[1] * W.V[1]), w = (W.V[0] * a[1] - W.V[1] * a[0]) / v2 * t, k = Math.abs(w) > 1e-4 ? [Math.sin(w) / w, (1 - Math.cos(w)) / w] : [1, 0.5 * w]; return { mid: [W.mid[0] + t * (k[0] * W.V[0] - k[1] * W.V[1]), W.mid[1] + t * (k[1] * W.V[0] + k[0] * W.V[1]), W.mid[2] + t * W.V[2]], w: w }; }
+  const turned = (a, w) => { const c = Math.cos(w), s = Math.sin(w); return [a[0] * c - a[1] * s, a[0] * s + a[1] * c, 0]; };
+  function under(W, p, t) { const L = later(W, t), d = sub(p, L.mid); return [dot(d, turned(W.right, L.w)), dot(d, turned(W.ahead, L.w))]; } // a place in the world t s from now, on the plane as it will stand then: right and ahead (m)
+  const clock = (W) => (W.t > 0 ? W.t : W.k / F.TIME.rate); // the time (s) of what the page shows
+  function falls(p, v, z, vz) { const h = p[2] - z, u = v[2] - vz, q = u * u + 2 * G * h; return h > 0 && q > 0 ? (u + Math.sqrt(q)) / G : -1; } // s until a stone at p with the speed v comes to a plane at the height z that climbs at vz (-1: it is under it)
+  function raven(b, dt, W, rel, dist) {
+    const Zs = sizes(W), K = b.K, T = Math.sqrt(2 * N.high / G); if (b.load > 0) b.legs = 3; b.beat = 3.4; b.fan = 0.35;
+    if (b.st === 'in') { if (b.load === undefined) load(b); fly(b, place(W, 4.2 + Zs.nose, 1.4 * b.side, 0.5), W.V, b.cruise, dt, W); along(b, dt, W); if (dist < 7 || b.t > 12) to(b, 'circle'); return; }
+    if (b.st === 'circle' || b.st === 'rest') { const R = b.st === 'rest' ? 6 : 3.6, w = b.side * Math.min(1.6, 0.5 * b.cruise / R); b.th += w * dt; if (!(b.load > 0)) load(b); // a wide, slow circle ahead of the plane, where the pilot sees it and what it carries
+      fly(b, place(W, 3.6 + Zs.nose + R * 0.55 * Math.sin(b.th), R * 0.5 * Math.cos(b.th), b.st === 'rest' ? 4.5 : 0.35 + 0.15 * Math.sin(b.th * 0.7)), W.V, b.cruise, dt, W, 3); along(b, dt, W); b.look = 0.5 * b.side;
+      if (b.st === 'rest') { if (!W.rest) to(b, 'circle'); else if (b.t > N.stay) to(b, 'leave'); return; } if (b.t > (b.pass ? 0.6 : 1) * N.look) { b.want = roof(W, b, b.load); if (b.want) to(b, 'station'); else to(b, 'leave'); } return; }
+    if (b.st === 'station' || b.st === 'tell' || b.st === 'drop') { // over the place where its stone will meet the plane
+      const L = later(W, T), a = turned(W.ahead, L.w), r = turned(W.right, L.w), q = b.want, f = foot(b), g = [0, 1, 2].map((i) => L.mid[i] + q[0] * r[i] + q[1] * a[i] - T * W.V[i] + (i === 2 ? q[2] + N.high : 0) - f[i] + b.p[i]); // from where the stone's own foot stands (and a refresh back: the bird's own step brings it here)
+      add(g, W.V, -dt); const far = len(sub(g, b.p)); fly(b, g, W.V, b.cruise, dt, W, b.st === 'station' ? 3 : 7); face(b, far > 1.2 ? unit(sub(b.v, [0, 0, 0])) : W.ahead, unit([0.15 * b.a[0], 0.15 * b.a[1], G]), dt, 5); b.beat = 4.2; b.amp += (0.42 - b.amp) * 0.1; b.nod = far > 1.2 ? 0 : -0.45; b.fan = 0.6;
+      if (b.st === 'station') { if ((b.t > N.ready && far < 0.08) || b.t > 5 * N.ready) to(b, 'tell'); return; } // (it stands still over the place before it warns, so the ring begins on the wing)
+      const p = foot(b), z = W.mid[2] + q[2], t = falls(p, W.V, z, W.V[2]), at = under(W, add(p.slice(), W.V, t), t); b.ring = { x: at[0], y: at[1], z: q[2], u: b.st === 'tell' ? clamp(b.t / N.tell, 0, 1) : clamp(b.t / N.apart, 0, 1), age: b.t, seed: b.seed + b.pass + b.load };
+      if (b.st === 'tell' ? b.t >= N.tell : b.t >= N.apart && (far < 0.1 || b.t > 4 * N.apart)) { // (its second stone waits until it stands over the next place)
+        b.amp = 0.7; letFall(W, b, p); if (b.load > 0) { b.want = roof(W, b, b.load) || b.want; to(b, 'drop'); } else { b.pass++; to(b, 'past'); } } return; }
+    if (b.st === 'past') { b.ring = null; if (b.t < 0.5) move(b, [0, 0, 5], dt, W); else fly(b, place(W, 4 + Zs.nose, 1.6 * b.side, 1.2), W.V, b.cruise, dt, W); along(b, dt, W); if (b.t > 2.4) next(b); return; }
+    b.ring = null; leave(b, dt, W, dist);
+  }
+  function load(b) { b.load = b.mix.legs > 1 && !((b.lost >> PART.legL) & 1) && !((b.lost >> PART.legR) & 1) ? 2 : 1; b.r = N.size[clamp(b.mix.body, 1, 3) - 1]; b.kgs = N.stone * 4 / 3 * Math.PI * b.r * b.r * b.r; } // a stone in each foot for a raven with strong legs, and one for the rest; a heavy raven brings heavy stones
+  const holds = (b) => (b.kind === 'raven' && b.load > 0 ? (b.load > 1 ? [1, -1] : ((b.lost >> PART.legR) & 1) ? [-1] : [1]) : []); // the feet that hold a stone (1 the right one, -1 the left one), the next one to let go last
+  function foot(b) { const h = holds(b); return h.length ? BD.footAt(pose(b), h[h.length - 1], b.r, [0, 0, 0]) : b.p.slice(); } // the middle of the stone that goes next
+  function letFall(W, b, p) { // a stone leaves its foot, with the plane's own speed: over a plane that flies straight on it falls straight down. The step takes it from its next slot on
+    const i = S.nr++ % 3, h = 1 / F.TIME.rate, lead = W.k * h - clock(W), q = add(p.slice(), W.V, lead), v = W.V.slice(); W.push(24, 4 * i, q[0], q[1]); W.push(24, 4 * i + 1, q[2], v[0]); W.push(24, 4 * i + 2, v[1], v[2]); W.push(24, 4 * i + 3, b.kgs, b.r); b.load--;
+    S.stones = S.stones.filter((o) => o.i !== i); S.stones.push({ i: i, k: W.k, p0: q, v0: v, p: p.slice(), v: v.slice(), r: b.r, z: b.want[2], ring: Object.assign({}, b.ring, { u: 0, age: 0 }), T: Math.sqrt(2 * N.high / G), t: 0, st: 'falls', hits: 0, ink: false, hit: -1, spin: 1.5 + 3 * hashOf(b, 9), seed: b.seed + i, from: b.id }); }
+  function there(W, x, y, r) { // does a part of the plane lie under this place on it (m, right and ahead of its middle), within r
+    const St = W.St, Sx = W.Sx, P = St.pos, c = Sx.c, M = Sx.mrk; for (let s = 0; s < St.nQ; s++) { if (!paperThere(St, s, M[St.nS + s])) continue; const q = [0, 1, 2, 3].map((e) => 4 * St.sq[s * 8 + e]); if (!q.every((j) => Sx.on[j / 4])) continue; let o = 0, m = 0; for (let e = 0; e < 4; e++) { const a = q[e], d = q[(e + 1) & 3], k = (P[d] - P[a]) * (y + c[1] - P[a + 1]) - (P[d + 1] - P[a + 1]) * (x + c[0] - P[a]); if (k > 0) o++; else if (k < 0) m++; } if (!(o && m) && o + m > 0) return true; }
+    for (let k = 0; k < St.nS; k++) { if ((M[k] & 100) || (M[k] & 3) === 3) continue; const a = 4 * St.lnk[k * 4], d = 4 * St.lnk[k * 4 + 1]; if (!Sx.on[a / 4] || !Sx.on[d / 4]) continue; const ux = P[d] - P[a], uy = P[d + 1] - P[a + 1], wx = x + c[0] - P[a], wy = y + c[1] - P[a + 1], t = clamp((wx * ux + wy * uy) / Math.max(1e-9, ux * ux + uy * uy), 0, 1); if (Math.hypot(wx - t * ux, wy - t * uy) < r) return true; } return false; }
+  function stonesFall(W, dt) { // the stones as the page shows them. Until one hits, its fall is known to the step: the page counts it from its start. After a hit the step's own summary tells where it is (W.stone)
+    const h = 1 / F.TIME.rate, now = clock(W); for (const q of S.stones) { q.t += dt; let p0 = q.p0, v0 = q.v0, t = now - q.k * h; const st = W.stone ? W.stone(q.i, q.k) : null; if (st && st.hits > 0) { p0 = st.p; v0 = st.v; t = now - st.k * h; q.hits = st.hits; if (q.hit < 0) strike(q); }
+      if (st && st.lies) { q.p = st.p.slice(); q.v = [0, 0, 0]; if (q.st !== 'lies') { q.st = 'lies'; q.t = 0; } } else if (q.st !== 'lies') { t = Math.max(0, t); for (let i = 0; i < 3; i++) { q.p[i] = p0[i] + v0[i] * t - (i === 2 ? 0.5 * G * t * t : 0); q.v[i] = v0[i] - (i === 2 ? G * t : 0); } }
+      if (q.st === 'falls') { const z = W.mid[2] + q.z, s = falls(q.p, q.v, z + q.r, W.V[2]); q.ring.age += dt; q.ring.u = clamp(1 - s / q.T, 0, 1); if (s > 0 && q.hit < 0) { const g = under(W, add(q.p.slice(), q.v, s), s); q.ring.x = g[0]; q.ring.y = g[1]; } else { q.st = 'by'; q.t = 0; if (q.hit < 0 && there(W, q.ring.x, q.ring.y, q.r)) strike(q); } } // it comes to the wing: a part lies there, so it hits (the step says the same some frames later)
+      if (q.hit >= 0) q.hit += dt; if (q.st !== 'falls' && q.t > N.lies) q.gone = true; }
+    S.stones = S.stones.filter((q) => !q.gone); }
+  function strike(q) { q.hit = 0; q.ink = true; const b = S.list.find((e) => e.id === q.from); if (PICKS.turns && b) touchAll(b, fromBeak(b)); } // it touches our drawing: strokes now
+
   // ---- For the guns (the weapons' own channel): what they can aim at, and a hit
-  function targets() { return S.list.filter((b) => !b.gone).map((b) => ({ id: b.id, kind: b.kind, role: b.kind === 'crow' ? 'trader' : 'biter', p: b.p, v: b.v, r: 0.35 * b.K.span, kg: b.kg, beaten: !!b.fled || !!b.limp, parts: BD.spots(b.kind, pose(b)).filter((q) => !((b.lost >> q[0]) & 1)) })); } // parts: [the part's number, x, y, z] each
+  function targets() { return S.list.filter((b) => !b.gone).map((b) => ({ id: b.id, kind: b.kind, role: b.kind === 'crow' ? 'trader' : b.kind === 'raven' ? 'dropper' : 'biter', p: b.p, v: b.v, r: 0.35 * b.K.span, kg: b.kg, beaten: !!b.fled || !!b.limp, parts: BD.spots(b.kind, pose(b)).filter((q) => !((b.lost >> q[0]) & 1)) })); } // parts: [the part's number, x, y, z] each
   function hit(W, id, at, push) { // something of our drawing meets the bird at the place at (m) with the push (N s). The part that it meets turns into strokes. One that is strokes already comes off, and it does not grow back
     const b = S.list.find((q) => q.id === id); if (!b || b.gone) return null; let best = -1, bd = 1e9; for (const q of BD.spots(b.kind, pose(b))) { if ((b.lost >> q[0]) & 1) continue; const d = Math.hypot(q[1] - at[0], q[2] - at[1], q[3] - at[2]); if (d < bd) { bd = d; best = q[0]; } } if (best < 0) return null;
     const was = (b.ink >> best) & 1; if (!was) turnPart(b, best); else if (best === PART.body && ++b.hits < b.mix.body) { /* a heavy bird takes more */ } else { b.lost |= 1 << best; body(b); }
-    if (b.hold) letGo(W, b); drop(b); for (let i = 0; i < 3; i++) b.v[i] += push[i] / b.kg; if (LIVE[b.st] && b.st !== 'in' && b.kind === 'merlin') to(b, 'past'); if (((b.lost >> PART.head) & 1) || ((b.lost >> PART.body) & 1) || b.lift < 1) { b.limp = 1; b.t = 0; } return { part: best, off: !!was, kg: b.kg }; }
+    if (b.hold) letGo(W, b); drop(b); for (let i = 0; i < 3; i++) b.v[i] += push[i] / b.kg; if (LIVE[b.st] && b.st !== 'in' && b.kind !== 'crow') { if (b.kind === 'raven' && b.load > 0 && (b.st === 'tell' || b.st === 'drop')) { b.pass++; b.load = 0; b.ring = null; } to(b, 'past'); } /* a raven that is hit while it aims loses its stones */ if (((b.lost >> PART.head) & 1) || ((b.lost >> PART.body) & 1) || b.lift < 1) { b.limp = 1; b.t = 0; } return { part: best, off: !!was, kg: b.kg }; }
 
   function pose(b) { const f = b.amp * Math.sin(b.ph) + (b.spread < 0.2 ? -1.05 : 0.12); return { at: b.p, R: b.R, span: b.K.span, spread: b.spread, flap: f, hand: 0.45 * b.amp * Math.sin(b.ph - 1.1), twist: -0.25 * b.amp * Math.cos(b.ph), fan: b.fan, tailUp: b.st === 'hold' ? -0.35 : 0, legs: b.legs, nod: b.nod, look: b.look, open: b.open, down: b.legs === 2 ? [-b.R[2], -b.R[5], -b.R[8]] : undefined, mix: b.mix, ink: b.ink & b.all, lost: b.lost, seed: b.seed % 97 }; }
-  return { N: N, PICKS: PICKS, S: S, VAL: VAL, STEP: STEP, KINDS: KINDS, LIVE: LIVE, reset: reset, tick: tick, send: send, call: call, targets: targets, hit: hit, target: target, gripAt: gripAt, pose: pose, tipOf: tipOf, goods: goods, open: open, put: put, fair: fair, worth: worth, close: close, body: body, born: born };
+  return { N: N, PICKS: PICKS, S: S, VAL: VAL, STEP: STEP, KINDS: KINDS, LIVE: LIVE, reset: reset, tick: tick, send: send, call: call, targets: targets, hit: hit, target: target, gripAt: gripAt, pose: pose, tipOf: tipOf, goods: goods, open: open, put: put, holds: holds, under: under, roof: roof, skin: skin, fair: fair, worth: worth, close: close, body: body, born: born };
 })();

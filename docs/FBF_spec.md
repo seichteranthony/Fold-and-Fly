@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 242 against the game
+### 2.1 Build 243 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 242):
+**Built** (the new code, builds 95 to 243):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -86,8 +86,8 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The cameras (9.5): the following cam, the crash camera, and the small viewport (the bird camera's window), which orbits the plane while no bird exists and looks at the spider after a double tap (b215). The GPU holds the view on the plane that the frame draws (b208). The eye keeps a free line over the ground to the plane (b224).
 - The ground (9.6): the gear on its springy legs (b212), the float that carries a plane at rest on the ghosts of its missing legs (b213), the spider's crane that winches a plane over which lies on its back or its side (b214), wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and Home.
 - The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. Its picture is Claude's stand-in: tiles colored by kind, and a fog. The sun and the moon cross the sky, and the paper casts the outline of its shadow (b216).
-- The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238). The other birds' calls wait for those birds, the fire's sound waits for a fire, and the nine guns' sounds (b242) wait for the first gun.
-- The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237).
+- The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238), and so does the raven (b243). The other birds' calls wait for those birds, the fire's sound waits for a fire, and the nine guns' sounds (b242) wait for the first gun.
+- The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243).
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
@@ -1183,13 +1183,13 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 
 ### 12.4 Tells and fairness [b94]
 
-- A red ring marks the part a bird targets, and the ring tightens toward the dive. A dashed lane shows a dive's line. A ring marks where a rock will fall.
+- A red ring marks the part a bird targets, and the ring tightens toward the dive. A dashed lane shows a dive's line. A ring marks where a rock will fall (as built: 12.10).
 - An arrow at the screen's edge points to a bird out of view. The arrow is amber while the bird stalks or circles, and red while it attacks. The crow's arrow is blue-gray.
 - A dash fixes its lane when its tell begins. Once committed, a bird can bend its line only a little, so a turn after the lane locks makes it miss.
 - The tells come early enough for a phone player, and the windows to dodge are generous.
 - From the SKY RATS doc (1 and 6), in force: a recognizable silhouette and personality, a readable tell, a distinct problem, and a satisfying counter. Telegraph an attack near the part it threatens. Avoid tiny precision taps and long input sequences. Never rely on sound alone. Avoid unavoidable damage from off the screen. Limit the threats at once, so difficulty comes from decisions, not clutter. When an attack is countered, show it: the attack visibly fails, and the bird reacts.
 
-### 12.5 Strikes on the live structure [new]
+### 12.5 Strikes on the live structure [new; the bite built at b237, the raven's stones at b243]
 
 - **Birds attack the plane, never the crew** (Tony, 2026-12-21, 07:36): "So birds bite if wing paper and sticks, and they drop rocks, and they dive and attack tge plane e structure. Weapons can be lost. The cute crew animals always make the jump and never end up in bird talons unless it's scripted."
 - A strike is a force on the joints the bird touches. Talons and beaks push, bites grip and pull, and rocks hit with their own momentum. What breaks is what the physics gives.
@@ -1241,6 +1241,23 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 - **When** [Claude's pick]: the first bird after a minute in the air at any height, then one 50 s after the last one left. Every third is a crow, from the second on. The rule of the treetops (12.3) waits for the woods.
 - **The button "Send a bird"** in the options (Tony, 18:29: "Sure send a bird button."): for tests.
 - **Claude's picks that wait for Tony**: the wing's tip first and the tail later, the bird flies off with the part and drops it when it is hit, the crow beside the plane, and birds after a minute at any height.
+
+### 12.10 The raven, as built [b243]
+
+Tony, 2026-12-25, 18:03: "Add the calls and do another bird." Then, on which one (18:04): "Raven, it's a good one cause it has a clear hit mark to tune the looks on that."
+
+- **What it does** (tier 1, the Stone Dropper): 1.8 m wide [b94]. It comes up the valley from ahead and knocks as it circles. It takes its station 4.5 m over the plane [Claude's number], croaks, warns for 1.5 s and lets a stone go. Three passes [b94], then it leaves down the river.
+- **The hit mark**: a ring lies on the wing where the stone will come down, on the paper's own curve. It is ochre and draws itself while the raven aims. When the stone falls it turns red, and a second ring closes on it until the hit. The colors and the shape are Claude's.
+- **It aims at paper** that looks up, first on the one side of the plane and then on the other, and not at the outer fifth of the wing, so the ring stays in a phone's picture [Claude's picks].
+- **The way out**: the stone falls for about a second. The ring lies where the plane will be if it flies on as it does. A turn, a climb or another speed after the ring is red takes the wing out from under the stone, and the ring slides off with it. In the lab a plane that flew straight on was hit on nearly each pass, and one that turned by 30 degrees a second was missed each time.
+- **The stone is a real push** (12.5; Tony, 2026-12-25, 19:12: "It's physics, heavy, and smashes what it hits."). It has its own weight (45 to 116 g by the raven's body strokes, a stone of 32 to 44 mm) and falls at about 9.4 m/s when it hits [Claude's numbers]. It flies and hits inside the step, on the GPU as on the CPU, and it goes through the input log, so a replay needs no raven. A part holds it with its own strength over a stick's width. When the stone has more energy than that, the part breaks and the stone flies on, slower by that work. When it has less, the part holds and takes the push. A stick that is only grazed bends aside.
+- **What a hit costs**: on the start plane, 24 stones of 75 g on random places of its wing broke 4 glued ends in the middle case and 10 at the most, with one or two squares of paper torn. No plane lost a wing in the half second after it.
+- **How many stones**: one a pass, or two with 0.45 s between them when the raven has 2 strokes or more in its legs [Claude's number].
+- **Its strokes**: 12, in the wings, the tail, the body and the legs, by its own dice as the others (12.9): 19 mixes.
+- **The first contact**: the stone alone touches our drawing, so the stone alone turns into strokes, with a splash of ink and red. The raven stays cut paper until a shot hits it. [Claude's reading of Tony's answer above, told to him]
+- **A shot at it while it aims**: it loses its stones and breaks off that pass.
+- **When**: it is the third in the turn of merlin, crow and raven. The button "Send a bird" brings the raven first, then the merlin, then the crow. A plane at rest gets the crow. [Claude's order]
+- **Its calls**: the knocking and the croak of b236 (14), as Tony's sound conversation made them.
 
 ## 13. The crew phase: the hidden twist [new: Tony's calls of 2026-12-02 to 2026-12-25]
 
@@ -1535,7 +1552,7 @@ Tony, 18:25: "C may come with a mini game while the spider repairs on the ground
 - **Time and pitch:** the pitch follows the game's time between two ends, 0.39 at the slowest time and 1.00 at normal time.
 - **Tony's final numbers** (the starts, `P0`): crash +0.5 dB, breaks 68% slow crunch, paper 36% slow rip, tone -4. Flight -1 dB, air 50% gusty, paper 45% crisp, tone +2. Props -15 dB, blades 73% hard chop, engines 62% apart, 57% rattle, tone +5.5. River -0.5 dB, size 25%, 55% babble, tone 0. From 2026-12-25, 15:00 (b236): birds 46% hoarse, 74% frantic, 6% far. Fire 4% loud pops, 70% wet, 54% lapping, tone +13. Night 8% warm, frogs 59% low, tone -3. How busy the night is (25%) and the three whole volumes are Claude's.
 - **The night** [built at b236: `proc/wild.js`; Tony, 2026-12-25, 11:29: "And we need... crickets.and frogs.", and 15:00: "The night has way too much going on. The not battle guns blazing part is peaceful zen flying."]: outside a battle the sound is calm. One animal sings at a time, a cricket for some seconds or a frog a few times, and then nobody does for a while: about 44% of the night is quiet. They come up with the moon and go down with it. The frogs are as loud as the stream is near, and the crickets as the ground is.
-- **The birds' calls** [made at b236, and the first two birds (12.9) use them since b238; Tony, 11:29: "We need a bunch of birdcalls."]: two calls for each bird of the roster. The merlin has its attack chatter and its chips, the raven a croak and a knocking, the falcon its kaks and a wail, the starlings the flock with its wings and their snarls, the eagle the films' scream and its real yelps, and the crow its caws and a rattle. A call comes from where its bird is, moves with it, and echoes from the valley's sides.
+- **The birds' calls** [made at b236, the first two birds (12.9) use them since b238, and the raven (12.10) since b243; Tony, 11:29: "We need a bunch of birdcalls."]: two calls for each bird of the roster. The merlin has its attack chatter and its chips, the raven a croak and a knocking, the falcon its kaks and a wail, the starlings the flock with its wings and their snarls, the eagle the films' scream and its real yelps, and the crow its caws and a rattle. A call comes from where its bird is, moves with it, and echoes from the valley's sides.
 - **When the first birds call** [b238, Claude's picks]: the merlin chips as it circles, and its attack chatter begins with its warning, 1.5 s before the dash. It falls silent as its beak closes on the plane, and it chatters once more when it flees. The crow caws as it comes beside the plane, gives its rattle as it stands beside the nose, waits in silence, and caws as it leaves with a trade.
 - **Fire** [made at b236, waits for the fires of 13.11 and 13.12; Tony, 11:29: "And we need fire noise."]: one sound from a campfire of matches to a whole plane that burns.
 - **How loud they are** [Tony, 15:11: "Quietly though. Barely below the music, blended witht the props. Birds are a little louder."]: the night and a plane on fire lie 3 dB under the general theme, between one prop and five props. A bird's call is 3 dB louder than they are: the crow's caws are as loud as the general theme, and the merlin's chatter as the battle theme that plays with it [Claude's numbers for his words, by measured loudness, as a phone's speaker plays it].
