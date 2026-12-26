@@ -3294,3 +3294,15 @@ Tony, 2026-12-25, 21:55, with build 246's phone log: "Fix whatever is late first
 **The save** is version 51.
 
 **Checks here**: 362 of 362 unit tests, 500 s. The kick's check 0.09 um. The growth's check, with no joint past 5 um. New joints on planes of one to four engines whose sticks belong to a larger one, and cuts at eight places, the same on the own and on the whole lists, bit for bit. The start plane's nose crash at 10 m/s on the software GPU: 301 glued ends broken, 17 sticks snapped and 103 paper edges peeled (the phone in build 247: 293, 17 and 110), with no correction thrown away. The six changes of the text run right on the software GPU. No phone has run it yet.
+
+### Build 256, in brush, with trees (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 12:56, with his phone's numbers of the brush's test 11: "Push it up." Before that, 2026-12-25, 20:52, asked if the brush goes in first or waits: "Wait for the trees".
+
+**What the numbers showed.** Near trees 60 pictures a second with none late, and 98 of 120 steps a second, so the game at 76% of real time. In test 10, on build 252, it was 33%. Farther off 95%, from 50%. Most of that gain is build 253's and 255's work on the step: a free step near trees took 2.7 ms, where it took 11.2.
+
+**What came in.** The brush (tests 1 to 11 on a page of its own), and the forest's woods with their trunks and thick branches in the step. The brush's modules moved from `brushlab/` and `brushgame/` to `render/`. The trees' modules stay in `forestlab/`. The old address of the test page leads to the game.
+
+**New for the game itself.** A flight that was saved before the trees came gets a clearing round its plane, so no trunk stands in it. When the brush cannot start, the older drawing paints and the status line says why.
+
+**Checks here**, on the software GPU: 118 steps with a cut end in the same state as on build 255's page. Three saved flights of build 255 go on step for step as they do in build 255, and a flight of build 256 opens in build 255. Home, a lost GPU, an accept test before a flight and a brush that cannot start give no errors. The accept test's short pass gives the same answer in each of its 20 checks as build 255's page (7 fail on this software GPU with either build). 364 of 364 unit tests. No phone has run it at its commit.

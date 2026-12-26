@@ -275,7 +275,7 @@ struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's
 }
 @group(0) @binding(24) var birdPic: texture_2d<f32>;
 @group(0) @binding(25) var birdSam: sampler;
-@group(0) @binding(26) var birdNoise: texture_2d<f32>; // smooth noise of 256 by 256 for the paper's grain and the brush's hairs: the brush lab's own (brushlab/brush.js's noise)
+@group(0) @binding(26) var birdNoise: texture_2d<f32>; // smooth noise of 256 by 256 for the paper's grain and the brush's hairs: the brush lab's own (render/brush.js's noise)
 struct QOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) t: vec4<f32>, @location(2) @interpolate(flat) w: vec4<f32>, @location(3) @interpolate(flat) z: vec4<f32> }
 @vertex fn vsQ(@builtin(vertex_index) vi: u32, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>, @location(7) tile: vec4<f32>, @location(8) w: vec4<f32>, @location(9) z: vec4<f32>) -> QOut { // tile: the picture's place in birdPic (its corner and its size, 0 to 1). w: the widths of the ink edge, of the paper's rim and of the shadow's soft edge, and how far the shadow falls (px). z: the picture's size on the screen (px), the bird's span (px), its seed
   let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)); let m = cam.vp * vec4<f32>(mid.xyz + birdAt(g), 1.0); var o: QOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (m.w <= 0.0) { return o; }
@@ -310,7 +310,7 @@ fn birdOff(i: QOut, q: vec2<f32>) -> f32 { // how far a point lies from the bird
   var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = mix(c, vec3<f32>(0.085, 0.08, 0.075), ink); c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
   return vec4<f32>(c * a, a + (1.0 - a) * min(sh, 0.62));
 }
-// The strokes: ribbons that face the eye, the brush lab's own stroke (brushlab/brush.wgsl's vsK and fsK) in plain ink. An instance is one piece of a stroke
+// The strokes: ribbons that face the eye, the brush lab's own stroke (render/brush.wgsl's vsK and fsK) in plain ink. An instance is one piece of a stroke
 struct KIn {
   @location(0) a: vec4<f32>, // its start, and its width there (m)
   @location(1) b: vec4<f32>, // its end, and its width there

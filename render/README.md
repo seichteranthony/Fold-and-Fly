@@ -1,8 +1,6 @@
-# The whole game in brush
+# The brush in the game
 
-One page to fly: the newest build of the game, drawn in brush, with the forest's trees. The main game's own page (`index.html`) knows nothing of it and stays as it is. The brush and the trees go into the main build together, once Tony says yes to that push (2026-12-26: "Wait for the trees").
-
-Live: `brushgame/` on the game's site.
+From build 256 on the game is drawn in brush, with the forest's trees. Tony, 2026-12-26, with his numbers of test 11: "Push it up." Up to then the brush had a page of its own (`brushgame/`, tests 1 to 11). That address now leads to the game.
 
 ## What is in it
 
@@ -12,21 +10,38 @@ Live: `brushgame/` on the game's site.
 | `grove.js` | The trees, as a part that plugs in. It is the only file here that knows the forest's files. Without it the hook flies with no trees |
 | `dials.js` | The compass with the golden acorn, the speed, the climb, the horizon and the altitude line: HTML and CSS alone, from the newest step's numbers |
 | `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |
-| `build.py` | Takes the main `build.py`'s own list of modules and its way to make a page, puts the brush, the trees and the hook between them, and writes `index.html` |
+| `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
+| `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
+| `steps.js` | The painter's steps, by Tony's order (`brushlab/README.md`, `forestlab/README.md`) |
+| `render.js`, `draw.wgsl`, `bird.js` | The game's drawing before build 256. It still paints what the brush does not have yet, and the accept test |
 
-The page holds no copy of a module: `brushlab/` has the brush and the land, `forestlab/` has the trees, and all the rest is the game's. So build it again after a change in any of them: `python3 -I brushgame/build.py`.
+The trees themselves stand in `forestlab/` (`woods.js`, `tree.js`, `store.js`, `limbs.js`, `paint.js`, `paint.wgsl`), because the forest lab's work goes on there. `build.py` takes them from there. The two labs' pages take the brush from here, so there is one copy of each module.
+
+## When the brush cannot start
+
+If the GPU refuses the brush, the game shows its older drawing, with no trees, and none is hit. The status line says it, with the reason (`N.err`), in one line that Tony can send.
+
+## Flights that were saved before
+
+- **A flight of build 255 opens in build 256** where it was, with the same plane. The save's format did not change (version 51), so a flight of build 256 opens in build 255 too. Checked on a software GPU both ways: the plane goes on step for step as in build 255, at stations 312, 460 and 5212.
+- **The trees are new around it.** Such a plane may stand where a trunk would. So no tree grows whose crown reaches over it (`closed` in `forestlab/woods.js`, `Wn.wood.open`), until it goes home. The save's header names the build that wrote it from build 256 on (`by` in `proc/store.js`), so only older saves get this.
+- **A save that does not fit** starts the plane in the air over the trees at its old place (`proc/place.js`).
+- The test page's own saves (`fbf2.flight.brush` in the browser's storage) stay there, and nothing reads them. They take about a third of what the browser gives this site.
+
+## How to go back
+
+Revert build 256's commit and push. The page is build 255's again a minute later, and the flights go on in it.
 
 ## Where the brush hooks in
 
-- **The small viewport:** `FBF.render.window`. `build.py` lets `render/render.js` hand out one more of its functions on this page, `birdPics`, because the viewport has its own small pictures of the birds.
+- **The small viewport:** `FBF.render.window`. `render.js` hands out `birdPics` for it, because the viewport has its own small pictures of the birds.
 - **The picture:** `FBF.render.draw`. `render/render.js` gives its first half as `stage` (the camera's numbers, the plane's shadow picture, the birds' pictures), and the brush takes it from there. `birdPaint` draws the birds over the brush.
 - **The trees:** `world` puts the forest's wood into the world's numbers before the step's engine is made. `look` hands the step the wood on the plane's way before the steps of each refresh, and `show` grows the trees and gives the painter its lists before each picture.
-- **The painter's time:** what the physics leaves. The GPU may fill the pacer's own share of the time between two pictures (75 to 95% from build 247 on), less 3%. The steps that the game needs in that time and the small viewport go off first, and the painter gets the rest: 3 ms at the least for each refresh that the picture stands, and 8 ms at the most (Claude's numbers). This is a hard limit from test 2 on (`forestlab/README.md`, "The painter's steps"). `brushlab/steps.js` spends it in Tony's order: the plane, the flight path, the land's lines, the large paint, the fine detail.
+- **The painter's time:** what the physics leaves. The GPU may fill the pacer's own share of the time between two pictures (75 to 95% from build 247 on), less 3%. The steps that the game needs in that time and the small viewport go off first, and the painter gets the rest: 3 ms at the least for each refresh that the picture stands, and 8 ms at the most (Claude's numbers). This is a hard limit from test 2 on (`forestlab/README.md`, "The painter's steps"). `render/steps.js` spends it in Tony's order: the plane, the flight path, the land's lines, the large paint, the fine detail.
 - **The light:** the sun goes round the valley's end by day, and the moon by night, on the game's own sky clock.
 - **The setting:** Options, Graphics, "Brush strokes": Still strokes (at the start) or On the ground. Tony, 2026-12-25: "Keep both as a setting".
 - **Copy numbers** (the same tab) copies what the GPU and the CPU took since the page opened or since the last copy, in two columns: nearer than 12 m to a tree, and farther. It says how fast the game's time ran, the steps a second, the GPU's load, the time of each part of a picture, and how much of each part was painted. "Two frames at once" is the share of the time in which the GPU still painted one frame while the next one's steps ran. Those times count twice in the rows, and once in the load.
 - **The step's time** comes from the steps' own pass. Test 1 showed the whole frame's time as a step, picture and all, so its 16.2 ms was no step.
-- The page keeps its own saved flight and its own setting, so the main game's stay as they are.
 
 ## What the brush does not draw yet
 
@@ -39,10 +54,9 @@ The page holds no copy of a module: `brushlab/` has the brush and the land, `for
 
 Most pickups hang in the trees. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
 
-## For the main build
+## What is left to clean up
 
-- `FBF.store` is the name of two modules: the game's saved flights (`proc/store.js`) and the forest's trees (`forestlab/store.js`). `build.py` here calls the forest's one `FBF.trees`. One of the two needs a new name when the trees go into the main build.
-- The hook replaces functions of the game's modules (`FBF.render.draw`, `ready`, `destroy`, `wheels`, `FBF.touch.flush`, `FBF.engine.create` and `recordSteps`, and the page's own tabs). In the main build these become plain calls.
+- The hook wraps functions of the game's modules (`FBF.render.draw`, `ready`, `destroy`, `window`, `wheels`, `FBF.touch.flush`, `FBF.engine.create` and `recordSteps`, `FBF.perf.answer` and `frame`, and the options' own `attach`). These can become plain calls once the older drawing has nothing left to paint.
 
 ## The compass and the instruments
 
@@ -78,6 +92,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 
 ## What was checked
 
+Build 256: 118 steps with a cut end in the same state as on build 255's page. The way home, a lost GPU and a brush that cannot start give no errors. Flights go from build 255 to 256 and back. Both lab pages run. The unit tests pass. No phone has run it at its commit. Its parts ran on Tony's phone as test 11, on build 255: near trees 60 pictures a second with none late, 98 of 120 steps a second, so the game at 76% of real time, and farther off 114, so 95%.
+
 Test 11, on build 255. Tony, 2026-12-26, on test 10: "The trees dont join the ground properly. It should have some strokes that make a root v." and "There is a lot of pop and jank. Smoothly and gradually make real the closest tree geometry in front of the plane. Once it's generated keep drawing it, there is a lot of pop-out." (`forestlab/README.md`, "The roots" and "What comes in stays"). The rocks no longer come and go with the time either (`brushlab/README.md`). The page takes the build's mended solve, the view that goes round the trunks and forest lab 19's wood that holds: no branch bends or breaks any more. All 362 unit tests pass. 118 steps with a cut end in the same state as on the main page. By the painter's count a picture low in the woods costs 6 to 21% more than in test 10 where it has 3 ms, and 6 to 9% less where it has more time. The way home and a lost GPU give no errors, and both lab pages run. The woods were looked at in blossom time, autumn and winter, from 3 to 14 m. No phone has timed it.
 
 Test 10, on build 252 as test 9. Tony, 2026-12-26: "No stipple on river or road. Road detail strokes should be fixed, and road/ruver strokes should not draw where tge treeshide it.  It's fine if a little color of the stream winds under the trees, but no/few hard lines through tree cover." (`brushlab/README.md`, "The rocks and the road", and `forestlab/README.md`, "What a crown hides"). 114 steps with a cut end in the same state as on build 252's page. The way home and a lost GPU give no errors, and both lab pages run. The river and the road were looked at from 10 to 28 m, in blossom time, autumn and winter, with and without time for the crowns. Build 254 mends the cut of build 253: 118 steps with it end in the same state on both pages. The page moves there once a phone has started build 254, because build 253 did not start on Tony's phone. No phone has timed it.
@@ -103,7 +119,7 @@ Test 5 paints the same look for less. Tony, 2026-12-26, 00:09: "Can't you just m
 | The compass and the instruments | 14 writes to the page in each picture | only what moved |
 | The rocks | picked in each picture | in every fourth |
 
-The prices of the plane (1.3, from 2.0) and of the ground (0.75, from 1.3) in `brushlab/steps.js` are estimates until his phone has timed them. Copy numbers has a row for the land's paint now.
+The prices of the plane (1.3, from 2.0) and of the ground (0.75, from 1.3) in `render/steps.js` are estimates until his phone has timed them. Copy numbers has a row for the land's paint now.
 
 Test 5, on build 249: 206 steps with a cut, and 148 steps of a larger plane whose gunner shoots, end in the same state as on the main page. All unit tests pass. The first gun's critter, his shots and their hits are the game's own strokes. The pictures of tests 4 and 5 look the same, with one small difference: the ink of a near trunk now lies over the soft washes of its crown, so it shows a little stronger.
 

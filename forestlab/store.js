@@ -9,13 +9,14 @@
 // - n, np, nd: how many trees with a crown (all that the eye sees: the painter says how much of each is still a blob and a strike), pages of lines (LINES each) and pages of dabs (DAB each) this frame draws, each list from far to near
 // - on: what the lists hold (the Measure button): far trees or not, the lines and the dabs of how many passes
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.store = (function () {
+FBF.trees = (function () {
   'use strict';
+  const lap = (i) => { if (FBF.sample) FBF.sample.lap(i); }; // the forest lab's Measure button has a clock for each part (forestlab/sample.js). The game has none
   const NEAR = [46, 25, 11.5, 40], BLOCKS = [210, 80, 32, 160], RATE = 2.4, BUDGET = 0.5, FAR = 420; // m at which passes 1 to 4 begin for a tree ahead (a limb, a branch, a twig is then about a px wide on a phone), at the world's scale 0.5; the blocks of each pass; how fast a pass may grow in (a share a second); ms of building a frame; m past which no tree draws. Claude's numbers. Pass 4 holds the roots: a trunk has them from the start (Tony, 2026-12-26: "The trees dont join the ground properly. It should have some strokes that make a root v.")
   const STAY = 1.3; // a pass that is there stays until its tree lies this many times as far off as where it began, or behind the eye. Tony, 2026-12-26: "Once it's generated keep drawing it, there is a lot of pop-out." Up to brush game 10 a turn of the plane took a tree off its way, so it counted as twice as far and lost its limbs, and the turn back built them again
   const LINES = 32, DAB = 16, BUCKETS = 512; // the lines and the dabs of a page; the steps of distance that the pages are sorted by
   const MAPN = 128, MAPS = 128, MAPSTEP = 16; // the crowns' map for the shade on the ground: pixels, m, the steps in which it follows the eye (m)
-  function open(dev) { // what the land asks of the forest before its own pipelines exist (brushlab/land.js's attach): the crowns' map
+  function open(dev) { // what the land asks of the forest before its own pipelines exist (render/land.js's attach): the crowns' map
     const U = GPUBufferUsage, W = { ub: dev.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST }), map: dev.createTexture({ size: [MAPN, MAPN], format: 'rgba8unorm', usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST }), sam: dev.createSampler({ magFilter: 'linear', minFilter: 'linear', mipmapFilter: 'linear' }), use: [60, 67, 68] }; W.bind = { 60: { buffer: W.ub }, 67: W.map.createView(), 68: W.sam }; return W;
   }
   function create(dev, W, M, ground) { // W: open's, M: the woods, ground(x, y): the ground's height
@@ -43,10 +44,10 @@ FBF.store = (function () {
     for (let i = 0; i < ne; i++) { const id = I[i], o = 8 * id; if (W[id] < 0) know(D, L[i]); else if (!all && P[o + 6] > rest && ((i ^ turn) & 7)) continue; // a tree far off looks up once in 8 frames
       const x = P[o] - ex, y = P[o + 1] - ey, z = Math.max(0, ez - P[o + 2]), d = Math.max(0.1, Math.sqrt(x * x + y * y + z * z) - P[o + 3]), on = x * wx + y * wy, off = Math.abs(x * wy - y * wx), aside = Math.min(1, Math.max(0, (off - 7 - 0.22 * on) / (4 + 0.1 * on))), q = (on < -1.5 ? 3 : 1 + 0.9 * aside) * d / sc; P[o + 6] = d; P[o + 7] = q; D.step[id] = d > FAR ? BUCKETS : Math.min(BUCKETS - 1, Math.floor(62 * Math.log2(1 + d))); // on the plane's way, off it, or behind
       if (B[4 * id] >= 0 || B[4 * id + 3] >= 0) for (let p = 0; p < 4; p++) { const k = 4 * id + p; if (B[k] < 0) continue; const g0 = ramp(NEAR[p], q), g = Math.max(g0, on < -1.5 ? 0 : Math.min(G[k], ramp(STAY * NEAR[p], d / sc))), s = g - G[k]; G[k] += s > m ? m : s < -m ? -m : s; if (g <= 0 && G[k] <= 0.001 && (p === 3 || B[k + 1] < 0) && q > NEAR[p] * 1.12) give(D, L[i], p); } if (q < hot) near[nh++] = i; }
-    FBF.sample.lap(7); for (;;) { // the building: what the plane needs soonest first, then the woods farther on, then the shade
+    lap(7); for (;;) { // the building: what the plane needs soonest first, then the woods farther on, then the shade
       let best = -1, bp = 0, bu = 1e9; for (let i = 0; i < nh; i++) { const id = I[near[i]], q = P[8 * id + 7], k = 4 * id; let p = 0; while (p < 4 && B[k + p] >= 0) p++; if (p < 4) { const u = q / NEAR[p]; if (u < 1.08 && u < bu && D.free[p].length) { bu = u; bp = p; best = near[i]; } } if (p > 0 && B[k + 3] < 0 && q / NEAR[3] < Math.min(bu, 1.08) && D.free[3].length) { bu = q / NEAR[3]; bp = 3; best = near[i]; } }
       if (best >= 0) build(D, L[best], bp); else if (!FBF.woods.plant(M) && !shade(D, ex, ey)) break; jobs++; if (performance.now() - t0 > most * 0.8) break; }
-    FBF.sample.lap(8); list(D, C, w, h); const u = D.u, c = D.mc; u[0] = c.x - MAPS / 2; u[1] = c.y - MAPS / 2; u[2] = 1 / MAPS; u[3] = c.x === c.x ? 1 : 0; D.dev.queue.writeBuffer(D.ub, 0, u); const K = D.count, ms = performance.now() - t0; K.jobs = jobs; K.ms = ms; K.most = all ? 0 : Math.max(K.most, ms); for (let p = 0; p < 4; p++) K.built[p] = BLOCKS[p] - D.free[p].length; FBF.sample.lap(9);
+    lap(8); list(D, C, w, h); const u = D.u, c = D.mc; u[0] = c.x - MAPS / 2; u[1] = c.y - MAPS / 2; u[2] = 1 / MAPS; u[3] = c.x === c.x ? 1 : 0; D.dev.queue.writeBuffer(D.ub, 0, u); const K = D.count, ms = performance.now() - t0; K.jobs = jobs; K.ms = ms; K.most = all ? 0 : Math.max(K.most, ms); for (let p = 0; p < 4; p++) K.built[p] = BLOCKS[p] - D.free[p].length; lap(9);
   }
   function list(D, C, w, h) { // what the view holds, far trees first
     const M = D.M, I = M.ids, B = M.B, G = M.G, P = D.at, R = D.round, ne = M.live.length, v = C.view, e = C.eye, ex = e[0], ey = e[1], ez = e[2], ty = Math.tan(C.fov / 2), tx = ty * w / h, kx = Math.sqrt(1 + tx * tx), ky = Math.sqrt(1 + ty * ty), v0 = v[0], v1 = v[1], v2 = v[2], v4 = v[4], v5 = v[5], v6 = v[6], v8 = v[8], v9 = v[9], v10 = v[10], head = D.head.fill(-1), next = D.next, step = D.step;

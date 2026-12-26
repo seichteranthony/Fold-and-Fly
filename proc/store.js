@@ -47,7 +47,7 @@ FBF.store = (function () {
   }
   function done() { // the header last: from here on a load reads this slot
     try {
-      ls().setItem(PRE + W.key, JSON.stringify({ v: 1, slot: W.slot, bytes: W.len, chunks: W.chunks, sum: W.sum }));
+      ls().setItem(PRE + W.key, JSON.stringify({ v: 1, slot: W.slot, bytes: W.len, chunks: W.chunks, sum: W.sum, by: FBF.BUILD.id }));
       for (let i = W.chunks; ls().getItem(chunkKey(W.key, W.slot, i)) !== null; i++) ls().removeItem(chunkKey(W.key, W.slot, i)); // the chunks of an older, longer save in this slot
     } catch (e) { stop(false, (e && e.name ? e.name + ': ' : '') + String(e && e.message || e)); return; }
     stop(true, '');
@@ -80,5 +80,6 @@ FBF.store = (function () {
       return Promise.resolve(fnv(2166136261, out, 0, out.length) === h.sum ? out.buffer : undefined);
     } catch (e) { err = String(e && e.message || e); return Promise.resolve(undefined); }
   }
-  return { open: open, put: put, get: get, ready: () => ok, error: () => err, last: () => W.last, busy: () => W.busy, encode: encode, decode: decode, CB: CB };
+  function by(key) { const h = ok && header(key); return h && h.by || ''; } // build 256: the build that wrote the newest whole save. '': build 255 or one before it, or no save
+  return { open: open, put: put, by: by, get: get, ready: () => ok, error: () => err, last: () => W.last, busy: () => W.busy, encode: encode, decode: decode, CB: CB };
 })();

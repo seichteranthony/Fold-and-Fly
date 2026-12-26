@@ -2,8 +2,8 @@
 # It takes the game's modules as they are and changes nothing outside this folder. Usage, from the repository's folder: python3 -I brushlab/build.py
 import base64, hashlib, json, os
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); LAB = '17'
-ORDER = [('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''), ('render/draw.wgsl', 'draw'), ('brushlab/brush.wgsl', 'brush'), ('brushlab/land.wgsl', 'land'), ('brushlab/rocks.wgsl', 'rocks'), ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', ''), ('proc/world.js', ''), ('proc/crane.js', ''), ('particle/engine.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('proc/gpu.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''),
-         ('brushlab/tape.js', ''), ('brushlab/steps.js', ''), ('brushlab/brush.js', ''), ('brushlab/rocks.js', ''), ('brushlab/land.js', ''), ('brushlab/view.js', ''), ('brushlab/lab.js', ''), ('brushlab/page.js', '')]
+ORDER = [('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''), ('render/draw.wgsl', 'draw'), ('render/brush.wgsl', 'brush'), ('render/land.wgsl', 'land'), ('render/rocks.wgsl', 'rocks'), ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', ''), ('proc/world.js', ''), ('proc/crane.js', ''), ('particle/engine.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('proc/gpu.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''),
+         ('brushlab/tape.js', ''), ('render/steps.js', ''), ('render/brush.js', ''), ('render/rocks.js', ''), ('render/land.js', ''), ('brushlab/view.js', ''), ('brushlab/lab.js', ''), ('brushlab/page.js', '')]
 out = ["<script>globalThis.FBF = { wgsl: {}, BRUSHLAB: '" + LAB + "' };</script>\n"]
 for name, key in ORDER:
     with open(os.path.join(ROOT, name), encoding='utf-8', newline='') as f:

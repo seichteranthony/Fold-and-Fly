@@ -5,12 +5,14 @@ import sys, os, json, hashlib, subprocess
 
 ORDER = [  # the modules, in the order in which the page runs them; a .wgsl file goes in as a string, under its key in FBF.wgsl
     ('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''),
-    ('particle/frame.wgsl', 'frame'), ('render/draw.wgsl', 'draw'),
+    ('particle/frame.wgsl', 'frame'), ('render/draw.wgsl', 'draw'), ('render/brush.wgsl', 'brush'), ('render/land.wgsl', 'land'), ('render/rocks.wgsl', 'rocks'), ('forestlab/paint.wgsl', 'paint'), ('render/small.wgsl', 'small'),
     ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', ''), ('proc/world.js', ''), ('proc/pickups.js', ''), ('proc/energy.js', ''), ('proc/blocks.js', ''),
-    ('particle/engine.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('proc/gpu.js', ''), ('proc/rng.js', ''), ('proc/clock.js', ''), ('proc/inputs.js', ''), ('proc/ring.js', ''), ('proc/slowmo.js', ''), ('proc/opts.js', ''),
+    ('particle/engine.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('render/steps.js', ''), ('render/brush.js', ''), ('render/rocks.js', ''), ('render/land.js', ''), ('proc/gpu.js', ''), ('proc/rng.js', ''), ('proc/clock.js', ''), ('proc/inputs.js', ''), ('proc/ring.js', ''), ('proc/slowmo.js', ''), ('proc/opts.js', ''),
     ('proc/motor.js', ''), ('proc/keeper.js', ''), ('proc/grown.js', ''), ('proc/webs.js', ''), ('proc/spider.js', ''), ('proc/float.js', ''), ('proc/crane.js', ''), ('proc/trim.js', ''), ('proc/leave.js', ''), ('proc/stands.js', ''), ('proc/shots.js', ''), ('proc/gunlook.js', ''), ('proc/gunner.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''), ('proc/pip.js', ''), ('proc/touch.js', ''), ('proc/grip.js', ''),
     ('proc/snapshot.js', ''), ('proc/store.js', ''), ('proc/place.js', ''), ('proc/pacer.js', ''), ('proc/perf.js', ''), ('proc/sound.js', ''), ('proc/wild.js', ''), ('proc/arms.js', ''), ('proc/speaker.js', ''), ('proc/hear.js', ''), ('proc/music.js', ''), ('proc/waves.js', ''), ('proc/birds.js', ''), ('proc/birdview.js', ''),
-    ('test/cpu_step.js', ''), ('test/cpu_air.js', ''), ('test/accept.js', ''), ('proc/main.js', ''),
+    ('test/cpu_step.js', ''), ('test/cpu_air.js', ''), ('test/accept.js', ''),
+    ('forestlab/tree.js', ''), ('forestlab/woods.js', ''), ('forestlab/store.js', ''), ('forestlab/paint.js', ''), ('forestlab/limbs.js', ''), ('render/grove.js', ''), ('render/dials.js', ''), ('render/small.js', ''), ('render/hook.js', ''),  # build 256: the trees and the brush. render/hook.js puts them between the game and its first drawing, so it comes after all that it wraps
+    ('proc/main.js', ''),
 ]
 MARK = '<!--SCRIPTS-->\n'  # the place of the modules in shell.html
 

@@ -186,7 +186,7 @@ FBF.render = (function () {
     R.dev.queue.writeBuffer(R.aimu, 0, f); const cp = enc.beginComputePass(); cp.setPipeline(R.aimPipe); cp.setBindGroup(0, R.abg); cp.dispatchWorkgroups(1); cp.end();
   }
   function draw(R, enc, vp, fn, ts, aim) { stage(R, enc, vp, fn, aim); R.desc.timestampWrites = ts; paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg, 0); } // one picture: what it needs, then its own pass
-  function stage(R, enc, vp, fn, aim) { // what a picture needs before its pass, whoever paints it (this file, or the brush: brushlab/brush.js): the camera's numbers, with the sticks blended at fn[FBF.FN.alpha] between the two newest steps, the shadow's picture and the birds' pictures. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none
+  function stage(R, enc, vp, fn, aim) { // what a picture needs before its pass, whoever paints it (this file, or the brush: render/brush.js): the camera's numbers, with the sticks blended at fn[FBF.FN.alpha] between the two newest steps, the shadow's picture and the birds' pictures. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none
     const c = R.camData;
     for (let i = 0; i < 16; i++) c[i] = vp[i];
     c[16] = fn[FBF.FN.alpha]; c[17] = FBF.PHYS.build.glue.whole * 2 * FBF.PHYS.build.glue.strength * FBF.PHYS.build.glue.t / (FBF.PHYS.build.glue.E * FBF.PHYS.build.stick.width); // the glue's break bend at a whole joint (build 230: 0.043 rad) shows the full warm color
@@ -381,5 +381,5 @@ FBF.render = (function () {
     const T = R.terr; let v = R.valley ? R.gp + R.wn - R.gn : R.wn; if (R.valley && T && T.ready) for (let i = 0; i < T.slots; i++) if (T.key[i] !== null) v += T.vt;
     return { sticks: R.E.nS, squares: R.paper ? R.nq : 0, tris: v / 3, depth: '24-bit depth', samples: 1, shade: R.stex || R.base ? SHADE.size : 0, shadeSamples: 4 };
   }
-  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, stage: stage, birdPaint: birdPaint, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, strokes: strokes, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
+  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, stage: stage, birdPaint: birdPaint, birdPics: birdPics, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, strokes: strokes, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();

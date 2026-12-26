@@ -1,8 +1,8 @@
 # The brush lab
 
-One page that draws a recording of the game in the final look, so the brush and its GPU cost are settled before they go into the main build. The game's own files are not changed by it.
+One page that draws a recording of the game in the final look, so the brush and its GPU cost can be settled apart from the game. The game itself is drawn with this brush since build 256 (`render/README.md`).
 
-Live: `brushlab/` on the game's site. The whole game in brush, to fly, is in `brushgame/`. Tony, 2026-12-25: "Let's actually just bake a frame/recording from the game and start drawing it for now. [...] We will donit Inna subfolder and then apply to the main build later."
+Live: `brushlab/` on the game's site. Tony, 2026-12-25: "Let's actually just bake a frame/recording from the game and start drawing it for now. [...] We will donit Inna subfolder and then apply to the main build later."
 
 ## What is in it
 
@@ -11,10 +11,10 @@ Live: `brushlab/` on the game's site. The whole game in brush, to fly, is in `br
 | `record.js` | Runs the game's own CPU step with the air over the game's own valley, and keeps what the renderer reads: each joint's place and turn, each stick's and square's marks, the loose paper |
 | `pack.js` | Packs the raw takes into `data/tape.bin` |
 | `tape.js` | Stands in for the particle engine: it fills the engine's buffers (`pos`, `old`, `trn`, `mrk`, `pap` and the fixed tables) for any moment of a take |
-| `brush.wgsl`, `brush.js` | **The brush.** These two go to `render/` later |
-| `steps.js` | **The painter's steps**: their order, their prices, and what a picture has time for. It goes to `render/` later too |
-| `land.wgsl`, `land.js` | **The painted land, its sky, its light and its stipple.** These two go to `render/` later too |
-| `rocks.js`, `rocks.wgsl` | The rocks in the stream, on its banks and along the road, in groups from the valley's own seed. They are paint alone: the step knows none, so the plane flies through them |
+| `render/brush.wgsl`, `render/brush.js` | **The brush.** The game's own since build 256, as the three rows below |
+| `render/steps.js` | **The painter's steps**: their order, their prices, and what a picture has time for |
+| `render/land.wgsl`, `render/land.js` | **The painted land, its sky, its light and its stipple** |
+| `render/rocks.js`, `render/rocks.wgsl` | The rocks in the stream, on its banks and along the road, in groups from the valley's own seed. They are paint alone: the step knows none, so the plane flies through them |
 | `view.js`, `lab.js`, `page.js`, `shell.html` | The camera, the run with its GPU timing, the buttons, the page |
 | `build.py` | Writes `index.html` |
 
@@ -150,9 +150,9 @@ The columns by lab are the ladder's last row: every step in each picture. The la
 
 In lab 8 the washes and the sky were still the largest part (2.5, 2.3 and 2.2 ms), and the CPU took 1.8, 2.9 and 1.9 ms to give the GPU its orders. The river's wiggles and the stipple's grids took most of that. In lab 9 the CPU took 1.0 ms. The parts of lab 9 (high, flight, crash): the empty picture 0.75, 0.74 and 0.67 ms, the paint laid on the land 1.5, 1.6 and 1.5 ms, the strips 0.85, 0.7 and 0.7 ms, the stipple 0.6, 1.2 and 1.0 ms, the land's lines 0.6, 0.5 and 0.4 ms, the plane about 1 ms. So the largest part is the paint laid on the land. In lab 10 only the few pieces under the plane's shadow look for that shadow, and the paint laid on the land takes 1.4, 1.2 and 1.3 ms.
 
-## Into the main build
+## In the main build
 
-`FBF.brush.draw` calls `FBF.render.draw` with a stand-in for the command encoder to get the camera's numbers. In the game that becomes a hook in `render/render.js`: its `draw` writes the camera, then paints plain or in brush. The small viewport needs its own bind groups. `brush.shape` runs again when the plane's form changes. The stick's count of builds goes into `glueShare2`. `loadC` takes a stick's length from the high and the low parts of its joints' places (`pgap`): at 5 km the high part alone is off by up to 0.25 mm, which reads as a broken joint. `FBF.land` needs the ground mesh and its heights each time it moves (`ready`'s `mesh`), and the camera's `vp` for what lies in view. `FBF.land.wash` runs before the main pass, in the same encoder. `FBF.steps` needs the time for the picture (what the physics leaves of the refresh) and the GPU's ms of a picture (`saw`). The world's scale goes in as `L.V.S`: `whereAt` turns the world's meters into the valley's own (the forest page found that fault).
+Since build 256 `render/hook.js` does this. `FBF.brush.draw` calls `FBF.render.draw` with a stand-in for the command encoder to get the camera's numbers. In the game that becomes a hook in `render/render.js`: its `draw` writes the camera, then paints plain or in brush. The small viewport needs its own bind groups. `brush.shape` runs again when the plane's form changes. The stick's count of builds goes into `glueShare2`. `loadC` takes a stick's length from the high and the low parts of its joints' places (`pgap`): at 5 km the high part alone is off by up to 0.25 mm, which reads as a broken joint. `FBF.land` needs the ground mesh and its heights each time it moves (`ready`'s `mesh`), and the camera's `vp` for what lies in view. `FBF.land.wash` runs before the main pass, in the same encoder. `FBF.steps` needs the time for the picture (what the physics leaves of the refresh) and the GPU's ms of a picture (`saw`). The world's scale goes in as `L.V.S`: `whereAt` turns the world's meters into the valley's own (the forest page found that fault).
 
 ## To make it again
 

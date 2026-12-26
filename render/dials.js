@@ -8,7 +8,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.dials = (function () {
   'use strict';
   const D = Math.PI / 180, INK = '#1d1b18', GOLD = '#d59a1c', DEEP = '#8a5710', RED = '#b5321c';
-  const AHEAD = 200, BACK = 100, WAIT = 1, EASE = 0.12, ARC = 45, PITCH = 0.45, LIFT = 15, TOP = 3000, LOW = 4, COIL = 12, TURNS = 2.2, TEXT = 0.2; // how far down the valley the acorn stands (m of the valley's own); degrees off the nose from which it counts as behind, and for how long (s); the s in which a needle eases; an instrument's stroke to each side of its middle (degrees); px a degree of pitch, and the most;
+  const AHEAD = 200, BACK = 100, WAIT = 1, EASE = 0.12, ARC = 45, PITCH = 0.45, LIFT = 15, TOP = 3000, LOW = 4, COIL = 12, TURNS = 2.2, TEXT = 0.2; // how far down the valley the acorn stands (m of the valley's own); degrees off the nose from which it counts as behind, and for how long (s); the s in which a needle eases; an instrument's stroke to each side of its middle (degrees); px a degree of pitch, and the most,
   // the altitude's cap (m: proc/world.js's cruise, "The altitude max is 3k or 10k or w/e is already the cap"), and the height under which its scale is even (m), above it goes by doublings; px of one coil, coils a meter of climb; s between two changes of the numbers. Claude's numbers
   const at = (r, a) => [r * Math.sin(a * D), -r * Math.cos(a * D)], r1 = (v) => Math.round(v * 100) / 100, noise = (i) => { const x = Math.sin(i * 12.9898 + 4.1414) * 43758.5453; return x - Math.floor(x); };
   function ink(P, w, seed) { // one stroke of the brush through the points P, w(t) px wide to each side at the share t of its way: a filled shape, with a little life in its edges

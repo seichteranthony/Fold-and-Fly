@@ -524,7 +524,7 @@ FBF.main = (function () {
   function health(now) { // build 254: once a refresh: the first GPU error, an answer with wrong numbers, or no answer for 8 s go to the status line
     if (now - HL.ts > 1000 || G.C.paused || G.testing || G.ring.newest !== HL.s || G.C.k !== HL.k) HL.t = now; HL.ts = now; HL.k = G.C.k; HL.s = G.ring.newest; // a step or an answer came, or the page was hidden
     if (G.C.k < HL.w0) { HL.w0 = G.C.k; HL.lost = 0; HL.often = 0; } else if (G.C.k - HL.w0 >= WINDOW) { HL.often = HL.lost > WINDOW / 4 ? HL.lost : 0; HL.w0 = G.C.k; HL.lost = 0; }
-    let m = G.gpu.err ? 'A GPU error: ' + G.gpu.err : HL.bad ? HL.bad : HL.often ? 'The solve on this GPU gives wrong numbers. In ' + HL.often + ' of the last ' + WINDOW + ' steps its correction was thrown away, so the plane bends and breaks too little.' : now - HL.t > 8000 ? 'The GPU gives no answer. Step ' + G.C.k + ', newest answer ' + G.ring.newest + ', ' + G.inFlight + ' submits out, ' + G.lostCount + ' resets.' : '';
+    let m = G.gpu.err ? 'A GPU error: ' + G.gpu.err : HL.bad ? HL.bad : HL.often ? 'The solve on this GPU gives wrong numbers. In ' + HL.often + ' of the last ' + WINDOW + ' steps its correction was thrown away, so the plane bends and breaks too little.' : F.hook.N.err ? 'The brush cannot start here, so the game has its older drawing and no trees: ' + F.hook.N.err : now - HL.t > 8000 ? 'The GPU gives no answer. Step ' + G.C.k + ', newest answer ' + G.ring.newest + ', ' + G.inFlight + ' submits out, ' + G.lostCount + ' resets.' : '';
     if (m) m += ' (' + F.BUILD.id + ', ' + G.gpu.name + '. Please send me this line.) ';
     if (m !== G.fault) { G.fault = m; if (m) G.el.status.hidden = false; status(m + (G.said || '')); }
   }
@@ -704,7 +704,8 @@ FBF.main = (function () {
     watchLoss(G.gpu.dev);
     const saved = await F.store.get('flight'), why = saved ? F.snapshot.check(saved, G.E) : 'none';
     const kept = F.place.read(await F.store.get('place')); if (kept) SK.t = kept.sky; // the sky goes on from where it was, and with it the season
-    if (saved && !why) { let k = restoreFrom(saved); const up = F.place.up(saved, G); if (up > 0) { F.snapshot.lift(saved, G.E, up); k = restoreFrom(saved); } status('Resumed the saved flight at step ' + k + '. Touch to go on.'); }
+    if (saved && !why) { let k = restoreFrom(saved); const up = F.place.up(saved, G); if (up > 0) { F.snapshot.lift(saved, G.E, up); k = restoreFrom(saved); } status('Resumed the saved flight at step ' + k + '. Touch to go on.');
+      if (G.Wn.wood && G.K[0] !== 0 && !F.store.by('flight')) { const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; G.Wn.wood.open = { x: f[o + 1], y: f[o + 2], r: f[o + 27] }; } } // build 256: this flight was saved before the trees came, so its plane may stand where a trunk would. No tree grows whose crown reaches over it (forestlab/woods.js's closed)
     if (kept && kept.at && G.K[0] === 0) { G.back = kept.at; valleyStarts(); }
     if (!saved || why) { G.C.paused = false; status(saved ? 'A saved flight did not fit (' + why + '), so a new flight starts.' : F.keeper.say(G.K, G.Wn, G.ring)); G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }
     G.snapEvery = true; G.run = true;

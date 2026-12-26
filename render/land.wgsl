@@ -1,4 +1,4 @@
-// The painted land and its sky (brushlab/land.js holds the slices). It goes after brush.wgsl in one module. Tony, 2026-12-25, with a sketch of the valley's major lines: "The screenshot should be a habdfull of fades and colors
+// The painted land and its sky (render/land.js holds the slices). It goes after brush.wgsl in one module. Tony, 2026-12-25, with a sketch of the valley's major lines: "The screenshot should be a habdfull of fades and colors
 // blotched between the lines I've shown in blue. [...] The fill of those is more traditional watercolor wash look", "As you go higher more color fades in" and "Make it look like a brush drawn landscape in few strokes."
 // So a few long brush strokes stand on the valley's own edges (the rims, the cliffs' tops, the stream's banks, the road), and between them lie a few washes: transparent paint over white paper, dark under a line and fading out.
 // Every mark takes its place from the ground itself (its station along the valley and its way across it), so the paint holds to the land. Its size follows the distance in steps that blend, so a blotch stays a blotch on the screen.
