@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 262 against the game
+### 2.1 Build 263 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 262):
+**Built** (the new code, builds 95 to 263):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1430,15 +1430,16 @@ Tony, 2026-12-26, 01:02: "And do a performance check." His phone's report of bui
 - **The bodies**: a mesh lies in the bird's own frame, and the GPU turns it (a table of 64 turns). What is small on the screen has few faces, what is tiny has fewer, and both keep their mesh for 1/30 s and 1/20 s of the flight's time, so their wings move in steps, as in a cartoon, while their flight stays smooth. What no view shows is not made.
 - **The step**: a ball of a bird asks for all rounds of the solve only while it may meet the plane within 0.2 s (`comes` in `proc/keeper.js`).
 
-### 12.16 The mark of a coming hit [b258, its feathers b262]
+### 12.16 The mark of a coming hit [b258, its feathers b262, their turn b263]
 
-Tony, 2026-12-26, 10:29: "No line from the bird, just the incoming hit.  It should be a nice 3d thing oriented wth the plane and with timing indicators." 12:04, after the first pictures: "Let's make the pips of that ring a little less tall. And the dodge window shrinks to 1/3rd. It's a little to bright red maybe. Add some dark orange accents throughout. And it should have an instability to it, like a pulse of the ring diameter and the pieces move apart and together". 15:02, on build 258: "The dial is a little large and a little rough. Needs to look like feathers a little." The shape and the numbers are Claude's.
+Tony, 2026-12-26, 10:29: "No line from the bird, just the incoming hit.  It should be a nice 3d thing oriented wth the plane and with timing indicators." 12:04, after the first pictures: "Let's make the pips of that ring a little less tall. And the dodge window shrinks to 1/3rd. It's a little to bright red maybe. Add some dark orange accents throughout. And it should have an instability to it, like a pulse of the ring diameter and the pieces move apart and together". 15:02, on build 258: "The dial is a little large and a little rough. Needs to look like feathers a little." 15:40, on build 262: "As if goes down tge feathers turn to point quil in from how they are now." The shape and the numbers are Claude's.
 
 - **A thing of cut paper on the plane**: a wreath of 12 feathers lies round the place that the hit will take, and an arrow with a feather tail stands over it and points down. Each feather has a shaft, two halves that slope down from it, and bands. It is turned as the plane is, so it pitches, rolls and moves with the plane. It is cut paper with a rim and a shadow, as the birds are, and it lies over the page, so no wing and no tail hides it.
 - **The time**: the wreath holds all of the time from the first warning to the hit. One feather after another folds and gets pale, from the nose round to the right. The arrow comes down with the time, and it touches the plane as the hit does.
+- **The quills turn in** [b263]: at the first warning each feather leans 45 degrees from the way out, so they lie as a wreath. Each one turns round its own middle as the time goes down, in even steps, and at the hit all 12 quills point straight at the place.
 - **The lock**: the feathers of the time after the lock, the last four, are red from the start, so the pilot sees it come. At the lock the arrow turns from amber to red, and the mark jumps a little. That is the sign to turn.
 - **Its colors**: amber before the lock and a dark red after it. The bands of the feathers and every second face of the arrow are dark orange. A folded feather is as pale as paper.
-- **It does not hold still**: each feather keeps its length, goes out and back along its own way and turns a little with it, so the wreath grows and shrinks and the gaps between its pieces open and close. It beats 1.4 times a second as the warning starts and 4.5 times at the hit. Before the lock it goes out by 10% of the dial's radius, and after it by 24%. Each piece adds a bit of its own, so the wreath is never quite round. All of it follows the flight's time, so slow motion slows it too.
+- **It does not hold still**: each feather keeps its length, goes out and back along its own way and turns a little with it (less and less, so the quills are true at the hit), so the wreath grows and shrinks and the gaps between its pieces open and close. It beats 1.4 times a second as the warning starts and 4.5 times at the hit. Before the lock it goes out by 10% of the dial's radius, and after it by 24%. Each piece adds a bit of its own, so the wreath is never quite round. All of it follows the flight's time, so slow motion slows it too.
 - **The way out shows**: after the lock the arrow stands where the bird aims, and the wreath stays on the part. A plane that turns moves the wreath out from under the arrow. The arrow reaches the edge when the plane is as far off as the bird still corrects. Once the arrow is outside, it turns blue, the mark shrinks away, and the hit misses.
 - **For the raven's stone** the mark stands where the stone will meet the plane, and it goes over the plane as the plane turns. It is as wide as the rock. Where no part is under it, it turns blue.
 - **For the swarm** the first bite has the whole mark. Each bite after it has a small arrow alone.

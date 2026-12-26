@@ -3389,3 +3389,13 @@ Claude made these as three builds (255 to 257), and none of them went out before
 **Changed on the way, Claude's picks**: the feathers of a chest go by the bird's points, twice as many when it was beaten. The dressing counts as rest, because the waves wait while the spider mends, and they would wait for a whole wing of feathers.
 
 **Checks here**: all unit tests, seven of them new (`test/unit_loot.js`). The accept test's square that bends has squares of each kind now: masses, seams, marks and counts agree on the software GPU and the CPU step. The page's own loop with five chests ran with no error, and so did its save, also as version 51. No phone has run it yet.
+
+### Build 263: the quills point in (2026-12-26)
+
+Tony, 15:40, with his yes to push build 262: "As if goes down tge feathers turn to point quil in from how they are now." Claude's reading, told to him: as the time of the mark goes down, each feather of the dial turns until its quill points at the place of the hit.
+
+- `DIAL.r` in `render/bird.js` is where a feather's middle stands (it was its quill), and `DIAL.lean` is the lean at the first warning, 45 degrees. The lean goes down with the time left, and none of it is left at the hit. Each feather turns round its middle, so the dial keeps its size.
+- The small turn that goes with the pulse gets less in the same way, so the quills are true at the hit.
+- Nothing else changed: no kernel, no input, no save.
+
+Checks: `node test/unit_birds.js` measures the lean at four moments: 45, 30, 15 and 0 degrees. Pictures of a bald eagle's charge on the software GPU, no errors.
