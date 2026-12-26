@@ -24,6 +24,7 @@ FBF.snapshot = (function () {
     u[0] = L.magic; u[1] = 47; u[2] = k; u[3] = E.n; u[4] = E.m; u[5] = E.nS; u[6] = T.lag; u[7] = rng[0]; u[8] = FBF.engine.stateSize(E); u[9] = first; u[10] = k - first + 1;
     i32[11] = M ? M.ix : -2; i32[12] = M ? M.iy : -2; u[13] = M ? M.mode : 0; f32[14] = FBF.world.VAL.scale; // build 199 (version 33): the ground mesh's corner and mode, and the world's scale
     if (pk) FBF.pickups.save(pk, u, 15); else u.fill(0, 15, 15 + FBF.pickups.PICK.words); // build 203 (version 34): the flight's band pickups and its pool of bands, words 15 to 26 (proc/pickups.js's save). Build 204 (version 35): and its inventory, words 27 and 28. Build 205 (version 36): and the form that the spider works toward, word 29
+    { const at = FBF.world.VAL.at, p = FBF.world.PATCH; u[31] = (at[0] / p & 0xffff) | (at[1] / p << 16); } // the header's last word, 0 up to build 248: where the valley's start lies in the world (proc/world.js's VAL.at), in steps of PATCH m, 16 bits each way. It is 0 but for a flight that went on from a saved place (proc/place.js)
     for (let i = 0; i < keeper.length; i++) S.cpu[i] = keeper[i];
     S.k = -1; S.gpuIn = false; // complete only when the GPU part arrives, and the part after the CPU state (main.js writes it: proc/stands.js's save)
   }
@@ -47,9 +48,15 @@ FBF.snapshot = (function () {
     rng[0] = u[7];
     return u[2];
   }
+  function joints(buf, E) { return new Float32Array(buf, H + C + PB(E.n, E.m) + sumBytes() + FBF.engine.stateAt(E, 'pos'), 8 * E.n); } // the joints' places in a snapshot: x, y, z high, 1 / mass, x, y, z low, 0
+  function where(buf) { const u = new Uint32Array(buf, 0, L.head), G = H + C + PB(u[3], u[4]); return { k: u[2], K: new Float64Array(buf, H, L.cpu), m: new Float32Array(buf, G + Math.max(0, u[10] - 1) * L.sum * 4, L.sum) }; } // a snapshot's step, its keeper's numbers and its newest summary (the plane's middle in words 1 to 3)
+  function lift(buf, E, dz) { // all of a snapshot's flight dz m up, in one piece (proc/place.js): the joints now and a step before, so their speeds stay, the plane's middle in the summaries, and the float's and the crane's places in the world where they act (proc/keeper.js's K)
+    const G = H + C + PB(E.n, E.m), P = joints(buf, E), O = new Float32Array(buf, G + sumBytes() + FBF.engine.stateAt(E, 'old'), L.old.joint * E.n), s = new Float32Array(buf, G, T.lag * L.sum), K = new Float64Array(buf, H, L.cpu), n = new Uint32Array(buf, 0, L.head)[10];
+    const go = (a, i) => { const z = a[i] + a[i + 4] + dz; a[i] = z; a[i + 4] = z - a[i]; }; for (let i = 0; i < E.n; i++) { go(P, 8 * i + 2); go(O, L.old.joint * i + 2); } for (let i = 0; i < n; i++) s[i * L.sum + 3] += dz; if (K[42] !== 0) K[46] += dz; if (K[51] !== 0) K[54] += dz;
+  }
   function picks(buf, pk) { FBF.pickups.load(pk, new Uint32Array(buf, 0, L.head), 15); } // build 203: the flight's band pickups at the snapshot's step, into pk
-  function patch(buf) { const i32 = new Int32Array(buf, 0, L.head), f32 = new Float32Array(buf, 0, L.head); return { ix: i32[11], iy: i32[12], mode: i32[13], scale: f32[14] }; } // build 199: the ground mesh and the world's scale at the snapshot's step
+  function patch(buf) { const i32 = new Int32Array(buf, 0, L.head), f32 = new Float32Array(buf, 0, L.head), p = FBF.world.PATCH; return { ix: i32[11], iy: i32[12], mode: i32[13], scale: f32[14], at: [(i32[31] << 16 >> 16) * p, (i32[31] >> 16) * p] }; } // build 199: the ground mesh, the world's scale and the valley's place in the world at the snapshot's step
   function gpuPart(buf) { const u = new Uint32Array(buf, 0, L.head); return new Uint8Array(buf, H + C + PB(u[3], u[4]) + sumBytes()); }
   function stands(buf) { const u = new Uint32Array(buf, 0, L.head); return new Uint32Array(buf, H + C, FBF.stands.words(u[3], u[4])); } // the part after the CPU state: the reads' schedule and the newest read (proc/stands.js's load)
-  return { make: make, record: record, capture: capture, fill: fill, check: check, apply: apply, stageSize: stageSize, size: size, gpuPart: gpuPart, stands: stands, patch: patch, picks: picks };
+  return { make: make, record: record, capture: capture, fill: fill, check: check, apply: apply, stageSize: stageSize, size: size, gpuPart: gpuPart, stands: stands, patch: patch, picks: picks, joints: joints, where: where, lift: lift };
 })();

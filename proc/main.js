@@ -502,7 +502,7 @@ FBF.main = (function () {
   function restoreFrom(buf) { // a snapshot back into the flight, paused until a touch
     const k = F.snapshot.apply(buf, G.E, G.ring, G.K, G.rng);
     if (G.Wn.pk) { F.snapshot.picks(buf, G.Wn.pk); if (G.Gr && G.Gr.fly.margs && G.Wn.pk.bands > 0) G.Gr.fly.motor = F.keeper.motorOf({ pk: G.Wn.pk, grow: G.Gr.fly }); } G.St.nose.m = G.Wn.pk ? F.pickups.weight(G.Wn.pk) : 0; G.E.nose = G.St.nose.m; G.easyAt = 0; pickForget(); G.rankWant = 0; // build 203: the flight's band pickups, and the motor on its pool's share; the page's chases and its engines' count start again
-    { const pt = F.snapshot.patch(buf), V = F.world.VAL; if (pt.scale !== V.scale) { V.scale = pt.scale; V.want = pt.scale; G.Wn.Wd.valley = null; valleyStarts(); } patchApply(pt.ix, pt.iy, pt.mode); G.patchSent = null; } // build 199: the ground mesh and the world's scale at that step
+    { const pt = F.snapshot.patch(buf), V = F.world.VAL; if (pt.scale !== V.scale || pt.at[0] !== V.at[0] || pt.at[1] !== V.at[1]) { V.scale = pt.scale; V.want = pt.scale; V.at = pt.at; G.Wn.Wd.valley = null; valleyStarts(); } patchApply(pt.ix, pt.iy, pt.mode); G.patchSent = null; } // build 199: the ground mesh and the world's scale at that step
     F.clock.reset(G.C, k); F.hear.reset(k); if (G.Sm) F.slowmo.reset(G.Sm); F.inputs.seek(G.I, k + 1); F.nav.reset(); G.C.paused = true;
     G.readAt = -1; G.readOut = -1; G.readLook = false; G.lookAt = -Infinity; F.stands.load(G.Sx, F.snapshot.stands(buf)); // build 144: the reads' schedule, and the plane as the newest read held it
     F.birds.reset(); F.leave.reset(G.V); F.render.forget(G.R); // build 150: the sender starts again. Build 153: and the view's history, at any step that the flight goes to (build 150 left that to the draw's kernel, which saw only a way back to an older step)
@@ -523,7 +523,8 @@ FBF.main = (function () {
   function save(now, sync) { // the newest whole snapshot into storage: the store copies it at once, then writes a chunk a frame; sync: every chunk now (the page hides)
     if (!G.snapNewest || !F.store.ready()) return;
     G.saveTime = now;
-    F.store.put('flight', G.snapNewest.buf, !!sync);
+    const p = F.store.put('flight', G.snapNewest.buf, !!sync); if (G.testing) return;
+    const at = F.place.note(G, SK.t); if (sync) F.store.put('place', at, true); else p.then((ok) => { if (ok) F.store.put('place', at); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js)
   }
   async function readState() { // the GPU state a snapshot keeps, read back (tests only)
     const dev = G.gpu.dev, b = dev.createBuffer({ size: F.engine.stateSize(G.E), usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), enc = dev.createCommandEncoder();
@@ -559,15 +560,17 @@ FBF.main = (function () {
     if (F.inputs.insert(G.I, G.C.k + 1, 11, PF[0], PF[1], PF[2])) G.patchSent = { step: G.C.k + 1 };
   }
   function scaleApply() { // build 199: the world's scale that the options want acts at home (it moves the valley under a flight): the valley and the cruise's starts in it again
-    const V = F.world.VAL; if (V.want === undefined || V.want === V.scale || G.K[0] !== 0) return;
-    V.scale = V.want; G.Wn.Wd.valley = null; valleyStarts();
+    const V = F.world.VAL; if (G.back && G.K[0] !== 0) { G.back = null; valleyStarts(); } // the flight that goes on from a saved place (proc/place.js) has started: the next one starts at the house again
+    const sized = V.want !== undefined && V.want !== V.scale, moved = !G.back && (V.at[0] !== 0 || V.at[1] !== 0); if (G.K[0] !== 0 || !(sized || moved)) return; // moved: home puts the valley back in its own place in the world
+    if (sized) V.scale = V.want; if (moved) V.at = [0, 0]; G.Wn.Wd.valley = null; G.Wn.mesh.mode = -1; valleyStarts(); // -1: the ground mesh holds the valley as it was, so patchFollow lays it again, also in the same place
   }
   function capsSync() { // build 202: the world's capsules changed (a new valley at a new scale moves the start's tree: proc/world.js's treeCaps): the step's world and the picture again, before the next steps
     const Wd = G.Wn && G.Wn.Wd; if (!Wd || !G.E || Wd.capsVer === G.capsSeen) return; G.capsSeen = Wd.capsVer; F.engine.setCaps(G.E); if (G.R) F.render.world(G.R);
   }
   function valleyStarts() { // build 199: a cruise of the game starts in the valley (proc/world.js's valleyStart); the whole plane's sky start stays the accept test's (G.Wn.glide), with its valley start beside it
     // Build 202 (Tony's call A, 11:49): the game's cruise starts at rest on the road under the start's tree (proc/world.js's roadStart); its start in the air over the valley stays beside it (glideAir) for the accept test's flights
-    if (G.Gr && G.Gr.fly.glideSky) { G.Gr.fly.glideAir = F.world.valleyStart(G.Wn.Wd, G.Gr.fly.glideSky); G.Gr.fly.glide = F.world.roadStart(G.Wn.Wd, G.St, (i) => !!G.Gr.built[i], G.Gr.fly.glideSky.trim); }
+    if (G.back) { const V = F.world.VAL, at = F.place.shift(G.Wn, G.back); if (at[0] !== V.at[0] || at[1] !== V.at[1]) { V.at = at; G.Wn.Wd.valley = null; } } // back: the saved place that the next start goes on from (proc/place.js)
+    if (G.Gr && G.Gr.fly.glideSky) { G.Gr.fly.glideAir = F.world.valleyStart(G.Wn.Wd, G.Gr.fly.glideSky); G.Gr.fly.glide = G.back ? F.place.start(G.Wn, G.Gr.fly.glideSky, G.back) : F.world.roadStart(G.Wn.Wd, G.St, (i) => !!G.Gr.built[i], G.Gr.fly.glideSky.trim); }
     if (G.Wn.glide) G.Wn.valleyGlide = F.world.valleyStart(G.Wn.Wd, G.Wn.glideSky || G.Wn.glide);
   }
   function resize() {
@@ -590,7 +593,7 @@ FBF.main = (function () {
     // jobs and a new engine and renderer on the device, and the flight stands at home in the start plane, paused, as a warm-up leaves it. The game plants its plane (GAME) at its start. The
     // accept test plants the big daddy for its own flights, and the game's plane again at its end. The plane before goes with its GPU buffers, its snapshots and its input log: none of
     // them fits another frame. The engine's pipelines stay (particle/engine.js keeps them with the device)
-    const again = !!G.E;
+    const again = !!G.E; G.back = null; F.world.VAL.at = [0, 0];
     G.run = false; if (again) await idle();
     status('Making the ' + name + '\'s frame, its blocks and its air...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
     const B = F.grow.plane(name); G.St = F.frame.make(B); F.blocks.of(G.St); G.Wn = F.world.numbers(G.St); // build 130: the frame with the flaps' strips, its box placed on the air's lattice (proc/grow.js's plane)
@@ -671,8 +674,10 @@ FBF.main = (function () {
     await plant(GAME); // build 157: the game's plane
     watchLoss(G.gpu.dev);
     const saved = await F.store.get('flight'), why = saved ? F.snapshot.check(saved, G.E) : 'none';
-    if (saved && !why) { const k = restoreFrom(saved); status('Resumed the saved flight at step ' + k + '. Touch to go on.'); }
-    else { G.C.paused = false; status(saved ? 'A saved flight did not fit (' + why + '), so a new flight starts.' : F.keeper.say(G.K, G.Wn, G.ring)); G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }
+    const kept = F.place.read(await F.store.get('place')); if (kept) SK.t = kept.sky; // the sky goes on from where it was, and with it the season
+    if (saved && !why) { let k = restoreFrom(saved); const up = F.place.up(saved, G); if (up > 0) { F.snapshot.lift(saved, G.E, up); k = restoreFrom(saved); } status('Resumed the saved flight at step ' + k + '. Touch to go on.'); }
+    if (kept && kept.at && G.K[0] === 0) { G.back = kept.at; valleyStarts(); }
+    if (!saved || why) { G.C.paused = false; status(saved ? 'A saved flight did not fit (' + why + '), so a new flight starts.' : F.keeper.say(G.K, G.Wn, G.ring)); G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }
     G.snapEvery = true; G.run = true;
     requestAnimationFrame(frame);
     const qs = new URLSearchParams(location.search);

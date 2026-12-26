@@ -30,9 +30,9 @@ FBF.world = (function () {
   // on its floor at its start. A cruise of the game starts over the valley's floor at VAL.s0, VAL.h0 over it, along the valley's axis, and the step's ground mesh follows the plane in steps of
   // PATCH m: proc/main.js moves it by an input in the log (kind 11), so a replay moves it at the same steps
   const PATCH = 4; // m: the mesh's corner moves in steps of this, so its middle stays within PATCH m of the plane's (Claude's number: a plane of 2 m span keeps 5 m from the mesh's side)
-  const VAL = { seed: 1, s0: FBF.valley.SITE.s, h0: 20, scale: 1, SCALE: [0.5, 4] }; // Claude's numbers: the valley's seed, the cruise's start station and its height over the floor (m of the valley's own: the scale
-  // multiplies them), and the world's scale (Tony's call 1A: the options' setting, from SCALE[0] to SCALE[1], 1 at the start)
-  function valleyOf(Wd) { if (!Wd.valley || Wd.valley.S !== VAL.scale) { Wd.valley = FBF.valley.make(VAL.seed, VAL.scale, [0, 0, Wd.ground]); if (Wd.nFork !== undefined) treeCaps(Wd, Wd.valley); } return Wd.valley; } // the valley at the world's scale, its floor at its start at home's ground (build 202: and the start's tree with it)
+  const VAL = { seed: 1, s0: FBF.valley.SITE.s, h0: 20, scale: 1, SCALE: [0.5, 4], at: [0, 0] }; // Claude's numbers: the valley's seed, the cruise's start station and its height over the floor (m of the valley's own: the scale
+  // multiplies them), at: the world's place of the valley's start, in steps of PATCH m (home's, but for a flight that goes on from a saved place: proc/place.js's shift), and the world's scale (Tony's call 1A: the options' setting, from SCALE[0] to SCALE[1], 1 at the start)
+  function valleyOf(Wd) { if (!Wd.valley || Wd.valley.S !== VAL.scale) { Wd.valley = FBF.valley.make(VAL.seed, VAL.scale, [VAL.at[0], VAL.at[1], Wd.ground]); if (Wd.nFork !== undefined) treeCaps(Wd, Wd.valley); } return Wd.valley; } // the valley at the world's scale, its floor at its start at home's ground (build 202: and the start's tree with it)
   // Build 202 (Tony's call A, 2026-12-18, 11:49: "We will put a location near like a house or something and the plane is under a tree overhanging the road"): the start's tree, three capsules in the
   // step after the fork's five (the step holds 8): its trunk beside the road on the house's side, a limb from it over the road's middle, and its tip past the far edge. Claude's numbers (m of the
   // valley's own, times the world's scale): the trunk 0.36 m thick, 1.2 m off the road's edge, 4.2 m tall; the limb 0.16 m thick from 3 m up on the trunk to 3.4 m over the road's middle, its tip
@@ -72,9 +72,9 @@ FBF.world = (function () {
     const cx = M.x0 + half, cy = M.y0 + half, keep = M.mode === 1 && Math.abs(x - cx) <= PATCH && Math.abs(y - cy) <= PATCH;
     out[0] = keep ? M.ix : Math.round((x - half) / PATCH); out[1] = keep ? M.iy : Math.round((y - half) / PATCH); out[2] = 1; return out;
   }
-  function valleyStart(Wd, g) { // build 199: a cruise's start in the valley, from its start in the sky g (proc/air.js's or proc/trim.js's start: along +y, over home): at the station VAL.s0, VAL.h0 over the
-    // floor's middle there, heading down the valley's axis (turned about z by the axis's heading)
-    const V = valleyOf(Wd), A = FBF.valley.axis(V, VAL.s0), z = FBF.valley.height(V, A.x, A.y, VH).z + V.S * VAL.h0, ph = -A.th, c = Math.cos(ph), sn = Math.sin(ph);
+  function valleyStart(Wd, g, at) { // build 199: a cruise's start in the valley, from its start in the sky g (proc/air.js's or proc/trim.js's start: along +y, over home): at the station VAL.s0, VAL.h0 over the
+    // floor's middle there, heading down the valley's axis (turned about z by the axis's heading). at (proc/place.js): the point { x, y, z, th } to start at in place of that one
+    const V = valleyOf(Wd), A = at || FBF.valley.axis(V, VAL.s0), z = at ? at.z : FBF.valley.height(V, A.x, A.y, VH).z + V.S * VAL.h0, ph = -A.th, c = Math.cos(ph), sn = Math.sin(ph);
     const v = [g.v[0] * c - g.v[1] * sn, g.v[0] * sn + g.v[1] * c, g.v[2]], qz = [0, 0, Math.sin(ph / 2), Math.cos(ph / 2)], q = g.q; // qz * q: the start's turn, then the turn about z
     const qq = [qz[3] * q[0] + qz[0] * q[3] + qz[1] * q[2] - qz[2] * q[1], qz[3] * q[1] - qz[0] * q[2] + qz[1] * q[3] + qz[2] * q[0], qz[3] * q[2] + qz[0] * q[1] - qz[1] * q[0] + qz[2] * q[3], qz[3] * q[3] - qz[0] * q[0] - qz[1] * q[1] - qz[2] * q[2]];
     return { v: v.map(Math.fround), q: qq, c: [Math.fround(A.x), Math.fround(A.y), Math.fround(z)], trim: g.trim, valley: true, at: A };
