@@ -4,8 +4,8 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.hook = (function () {
   'use strict';
-  const F = FBF, KEY = 'fbf2.brush', TEST = 3; // TEST: this page's own number
-  const AIM = 0.85, LEAST = 3, MOST = 8, CLOSE = 12; // the share of a refresh that the GPU may fill (proc/pacer.js's CUT), the least ms of the GPU that a picture gets for each refresh that it stands, and the most (Claude's numbers). CLOSE (m): nearer than this to a tree, the numbers go to the row beside trees
+  const F = FBF, KEY = 'fbf2.brush', TEST = 4; // TEST: this page's own number
+  const SPARE = 0.03, LEAST = 3, MOST = 8, CLOSE = 12; // the share of a refresh that stays free besides what the pacer keeps free (proc/pacer.js's cut, which moves from build 247 on), the least ms of the GPU that a picture gets for each refresh that it stands, and the most (Claude's numbers). CLOSE (m): nearer than this to a tree, the numbers go to the row beside trees
   const O = { still: true }, was = { ready: F.render.ready, draw: F.render.draw, destroy: F.render.destroy, wheels: F.render.wheels, answer: F.perf.answer, attach: F.perf.attach, options: F.opts.attach, music: F.music.attach, get: F.store.get, put: F.store.put };
   let B = null, making = null; // B: the brush of the game's own renderer. X: the brush, L: its land, T: its trees (brushgame/grove.js), where the page has them
   const Trees = F.grove || null;
@@ -33,18 +33,18 @@ FBF.hook = (function () {
   F.render.wheels = function (R, f, n) { for (let i = 0; i < n; i++) f[16 * i + 11] = f[16 * i + 1] === 1 && f[16 * i + 4] !== 0 ? 0.32 : 0; was.wheels(R, f, n); }; // a hamster's wheel that shakes (proc/main.js's wheelsDraw moves it to and fro) shakes in its strokes too
 
   function room(G, fn) { // the ms that this picture may take: what the steps of the physics, at the game's pace, leave of the time between two pictures
-    const Q = G.Q, per = Q.period * Q.N, need = fn[F.FN.pace] * per / 1000 * Q.slotMs, rest = Math.max(0, fn[F.FN.ansVis]) + (G.pipOn ? Math.max(0, fn[F.FN.ansPip]) : 0); return Math.max(LEAST * Q.N, Math.min(MOST, AIM * per - need - rest));
+    const Q = G.Q, per = Q.period * Q.N, need = fn[F.FN.pace] * per / 1000 * Q.slotMs, rest = Math.max(0, fn[F.FN.ansVis]) + (G.pipOn ? Math.max(0, fn[F.FN.ansPip]) : 0); return Math.max(LEAST * Q.N, Math.min(MOST, (Q.cut - SPARE) * per - need - rest));
   }
   function spin(G, dt) { // how much each prop turns: all of it while its engine gives a pull, and none on an engine that is off, empty or no longer on the plane. It takes a moment to come and to go
     const K = G.K, KP = F.keeper, St = G.St, P = St.places || (St.places = F.grown.places(St)), fly = F.main.internals.flying(); for (let i = 0; i < B.spun.length; i++) { const e = P.of[i], on = fly && G.Sx.on[St.props[i][0]] && (K[KP.EM] >> e) & 1 && K[29] !== 1 && K[KP.EX + e] !== 1 && K[KP.EP + e] > 1e-4 ? 1 : 0; B.spun[i] += (on - B.spun[i]) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(on - B.spun[i]) < 0.01) B.spun[i] = on; }
   }
   F.render.draw = function (R, enc, vp, fn, ts, aim) {
-    const G = game(), FN = F.FN; if (!B || B.X.R !== R || !aim || G.testing) { if (!B && !making && aim && !G.testing && R === G.R && !N.err) making = make(R).then((b) => { making = null; if (G.R === R) B = b; }, (e) => { making = null; N.err = String(e && e.message || e); }); return was.draw(R, enc, vp, fn, ts, aim); }
-    const X = B.X, L = B.L, Wn = G.Wn, dt = Math.min(0.1, Math.max(0, fn[FN.dt])), g = G.C.paused ? 0 : dt * fn[FN.scale], e = F.nav.eye, mid = F.nav.at, V = F.world.valleyOf(Wn.Wd); if (V !== L.V) { F.land.move(L, V); B.hs = NaN; }
+    const G = game(), FN = F.FN; if (aim && R === G.R) F.dials.show(G, Math.min(0.1, Math.max(0, fn[FN.dt])), performance.now()); if (!B || B.X.R !== R || !aim || G.testing) { if (!B && !making && aim && !G.testing && R === G.R && !N.err) making = make(R).then((b) => { making = null; if (G.R === R) B = b; }, (e) => { making = null; N.err = String(e && e.message || e); }); return was.draw(R, enc, vp, fn, ts, aim); }
+    const X = B.X, L = B.L, Wn = G.Wn, dt = Math.min(0.1, Math.max(0, fn[FN.dt])), g = G.C.paused ? 0 : dt * fn[FN.scale] * (fn[FN.load] > 0 && fn[FN.load] < 1 ? fn[FN.load] : 1), e = F.nav.eye, mid = F.nav.at, V = F.world.valleyOf(Wn.Wd); if (V !== L.V) { F.land.move(L, V); B.hs = NaN; }
     if (Wn.Wd.capsVer !== B.caps) { B.caps = Wn.Wd.capsVer; F.brush.trunks(X, Wn.Wd.caps); } if (G.C.k < B.k) X.jump = 1; B.k = G.C.k; F.brush.follow(X, G.Sx.mrk, G.Sx.ver, 1); spin(G, dt); B.t += g; X.on.paper = R.paper; X.hi = null;
     if (R.valley) { const s = F.valley.station(V, mid[0], mid[1]); F.land.update(L, s, !(Math.abs(s - B.hs) < 40)); B.hs = s; const a = F.valley.axis(V, s), sx = a.x, sy = a.y, c = F.valley.axis(V, s + 300), look = Math.atan2(c.x - sx, c.y - sy); if (!(Math.abs(B.sun - B.sun) < 1)) B.sun = look; const d = Math.atan2(Math.sin(look - B.sun), Math.cos(look - B.sun)); B.sun += d * (1 - Math.exp(-dt / 15));
       const S = F.render.SKY, all = S.day + S.night, q = ((F.main.internals.sky.t % all) + all) % all, moon = q >= S.day; F.land.sunAt(moon ? (q - S.day) / S.night : q / S.day, B.sun, B.way); F.nav.lookAt(B.view, e);
-      X.hi = { s: s, eye: e, view: B.view, fov: e[6], asp: R.w / R.h, w: R.w, h: R.h, sun: B.way, moon: moon, still: O.still, season: 0, mesh: Wn.mesh, ground: Wn.ground, low: F.world.heightAt(Wn, e[0], e[1]) };
+      X.hi = { s: s, eye: e, view: B.view, fov: e[6], asp: R.w / R.h, w: R.w, h: R.h, sun: B.way, moon: moon, still: O.still, season: F.woods ? F.woods.season() : 0, mesh: Wn.mesh, ground: Wn.ground, low: F.world.heightAt(Wn, e[0], e[1]) };
       if (Trees) { const o = G.ring.newest >= 0 ? F.ring.at(G.ring, G.ring.newest) : -1, f = G.ring.f, vx = o < 0 ? 0 : f[o + 4], vy = o < 0 ? 0 : f[o + 5], v = Math.hypot(vx, vy); if (v > 0.3) { B.ahead.x = vx / v; B.ahead.y = vy / v; } B.cam = B.cam || { eye: e, view: B.view, fov: 0 }; B.cam.fov = e[6]; Trees.show(G, B, B.cam, B.ahead, R.w, R.h, dt); } }
     X.S.time = room(G, fn); F.steps.felt(X.S, G.C.slips !== B.slips ? 1 : dt); B.slips = G.C.slips; const row = Trees && Trees.close(B) < CLOSE ? N.near : N.away, ck = B.clocks, out = ck && ts && !ck.sent ? ck.out.find((o) => !o.busy) : null; // a game that runs behind its time counts as late
     if (ts !== B.ts) { B.ts = ts; B.tc = ts ? { querySet: ts.querySet, beginningOfPassWriteIndex: ts.beginningOfPassWriteIndex } : undefined; B.tr = ts ? { querySet: ts.querySet, endOfPassWriteIndex: ts.endOfPassWriteIndex } : undefined; }

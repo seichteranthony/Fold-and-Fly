@@ -7,7 +7,7 @@ FBF.steps = (function () {
   const ORDER = [ // [the step, its price, whose it is]. Tony's order. The prices are Claude's reading of his phone's runs
     ['plane', 2.0, 1], // its strokes, props and shadow, in every picture (with the empty picture's own time)
     ['ground', 1.3, 2], ['trunk', 0.003, 2], ['branch', 0.003, 2], // what the plane can hit: the land's paint that is there already, laid at its place, a page of 32 lines of the trunks and their limbs, and one of the branches (with the screen that they cover: COVER)
-    ['line', 0.012, 3], // 10 rows of the land's lines (cliffs, river, road: 0.39 and 0.20 ms for all of them in forest lab 7)
+    ['line', 0.012, 3], ['rock', 0.002, 3], // 10 rows of the land's lines (cliffs, river, road: 0.39 and 0.20 ms for all of them in forest lab 7), and a rock beside the stream or the road (no phone has timed one yet: Claude's guess, with the screen that it covers)
     ['wash', 0.42, 4], ['strike', 0.001, 4], ['sheet', 0.6, 4], ['far', 0.002, 4], ['crown', 0.003, 4], // a strip of the washes, a far trunk, the far crowns' own picture begun anew, a far crown in it, and 16 of the large dabs of paint that make a near crown (far trees on his phone in forest lab 7: 1.98 ms for 393, 1.67 for 345, 2.29 for 542)
     ['dots', 0.5, 5], ['set', 0.12, 5], ['twig', 0.003, 5], ['leaf', 0.003, 5], ['haze', 0.003, 5], ['sky', 0.42, 5] // the stipple's points that are there, a quarter of them worked out anew, a page of 32 lines of twigs and roots, 16 dabs of leaves or petals, 16 large dabs that finer ones have taken over (a faint haze stays of them), and a strip of the sky
   ];

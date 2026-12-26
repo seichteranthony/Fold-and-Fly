@@ -71,7 +71,8 @@ The frame's order: `FBF.store.update` on the CPU, then in the encoder the strips
 - **The price is the screen that a page covers** (`prices` in `paint.js`, `COVER` in `brushlab/steps.js`), so a page near the plane costs what it costs.
 - **What does not show is not drawn** (`vsDb` in `paint.wgsl`). The faint haze under finer dabs is a list of its own, and it comes last.
 - **Only the near trunks are sure of their place.** The branches, the crowns and the leaves get what is left, the near ones first. A quarter of the far trees and half of the branches showed whatever the time before.
-- **The far crowns' picture stays** while time is short, for 10 pictures at the most, and it moves along with the view (`laid`). It is new in each picture that has the time for it.
+- **The far crowns' picture stays** while time is short, for 10 pictures at the most, and each crown moves along by its own distance (`laid`, and `oldAt` in `paint.wgsl`). Up to lab 12 all of them moved as if they stood 70 m off, so near ones slid off their trunks and jumped back. It is new in each picture that has the time for it, and it is laid only over the part of the screen that holds crowns (`part`).
+- **Near branches are sure** (from lab 13 on): those within 14 m of the eye show in every picture, 32 pages at the most (`CLOSE`, `TWIGS`), as the nearest trunks do. In brush game 3 on Tony's phone the time was out before any branch.
 
 **What stands before what** (lab 12). Tony, 2026-12-26, on brush game 2: "Trees are rendering over/through the plane".
 

@@ -10,6 +10,7 @@ Live: `brushgame/` on the game's site.
 |---|---|
 | `hook.js` | Stands between the game's modules: where the game draws its picture, the brush draws it. It also gives the painter its time, and it keeps the setting and the numbers to copy |
 | `grove.js` | The trees, as a part that plugs in. It is the only file here that knows the forest's files. Without it the hook flies with no trees |
+| `dials.js` | The compass with the golden acorn, the speed, the climb, the horizon and the altitude line: HTML and CSS alone, from the newest step's numbers |
 | `build.py` | Takes the main `build.py`'s own list of modules and its way to make a page, puts the brush, the trees and the hook between them, and writes `index.html` |
 
 The page holds no copy of a module: `brushlab/` has the brush and the land, `forestlab/` has the trees, and all the rest is the game's. So build it again after a change in any of them: `python3 -I brushgame/build.py`.
@@ -18,7 +19,7 @@ The page holds no copy of a module: `brushlab/` has the brush and the land, `for
 
 - **The picture:** `FBF.render.draw`. `render/render.js` gives its first half as `stage` (the camera's numbers, the plane's shadow picture, the birds' pictures), and the brush takes it from there. `birdPaint` draws the birds over the brush.
 - **The trees:** `world` puts the forest's wood into the world's numbers before the step's engine is made. `look` hands the step the wood on the plane's way before the steps of each refresh, `after` reads back how the limbs stand, and `show` grows the trees and gives the painter its lists before each picture. Home makes every tree whole again.
-- **The painter's time:** what the physics leaves. The GPU may fill 85% of the time between two pictures. The steps that the game needs in that time and the small viewport go off first, and the painter gets the rest: 3 ms at the least for each refresh that the picture stands, and 8 ms at the most (Claude's numbers). This is a hard limit from test 2 on (`forestlab/README.md`, "The painter's steps"). `brushlab/steps.js` spends it in Tony's order: the plane, the flight path, the land's lines, the large paint, the fine detail.
+- **The painter's time:** what the physics leaves. The GPU may fill the pacer's own share of the time between two pictures (75 to 95% from build 247 on), less 3%. The steps that the game needs in that time and the small viewport go off first, and the painter gets the rest: 3 ms at the least for each refresh that the picture stands, and 8 ms at the most (Claude's numbers). This is a hard limit from test 2 on (`forestlab/README.md`, "The painter's steps"). `brushlab/steps.js` spends it in Tony's order: the plane, the flight path, the land's lines, the large paint, the fine detail.
 - **The light:** the sun goes round the valley's end by day, and the moon by night, on the game's own sky clock.
 - **The setting:** Options, Graphics, "Brush strokes": Still strokes (at the start) or On the ground. Tony, 2026-12-25: "Keep both as a setting".
 - **Copy numbers** (the same tab) copies what the GPU and the CPU took since the page opened or since the last copy, in two columns: nearer than 12 m to a tree, and farther. It says how fast the game's time ran, the steps a second, the GPU's load, the time of each part of a picture, and how much of each part was painted. "Two frames at once" is the share of the time in which the GPU still painted one frame while the next one's steps ran. Those times count twice in the rows, and once in the load.
@@ -33,16 +34,24 @@ The page holds no copy of a module: `brushlab/` has the brush and the land, `for
 - The house at the start: only the ground's shape.
 - The night: the moon shows, and nothing gets darker yet.
 - The traveling crease of a fold.
-- The season: cherry blossom, always.
+- The globe's map in the compass, the sun and moon sign with the dark mode, and the parts line at the right.
 
-Pickups do not know the trees yet. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
+Most pickups hang in the trees. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
 
 ## For the main build
 
 - `FBF.store` is the name of two modules: the game's saved flights (`proc/store.js`) and the forest's trees (`forestlab/store.js`). `build.py` here calls the forest's one `FBF.trees`. One of the two needs a new name when the trees go into the main build.
 - The hook replaces functions of the game's modules (`FBF.render.draw`, `ready`, `destroy`, `wheels`, `FBF.touch.flush`, `FBF.engine.create` and `recordSteps`, and the page's own tabs). In the main build these become plain calls.
 
+## The compass and the instruments
+
+- Tony, 2026-12-25, 23:30: "I can't figure out if I went backwards. Gimme a compass on top we are meant to follow the acorn." The ring turns with the plane's nose, so its top is where the plane flies. The golden acorn stands on the way down the valley (Claude's reading: the acorn lies at the valley's end). When it is behind the plane it beats, and a line says so.
+- The instruments are his words of about 2026-12-01: "I need basic flight instruments. A graphical speed and sink rate. Gyroscope stuff. Wrap it around the minimap with little symbols." The altitude line is from 2026-12-15 (`dials.js` quotes it).
+- Only transforms move, so the page's thread draws nothing for them.
+
 ## What was checked
+
+Test 4, on build 247: 322 steps with a cut end in the same state as on the main page. All 313 unit tests pass. The accept test's short pass gives the same answers as the main page's on a software GPU. The season follows the sky's clock (`forestlab/README.md`, "The seasons"). No phone has timed the rocks, the blend of the washes or the crowns' own distances.
 
 On a software GPU, build 246: the same touches on this page and on the main page give the same flight. 713 steps with a crash end in the same state to the last bit. That holds while no wood is on the way. Near a tree the step does its second round of the solve, and the wood pushes back.
 

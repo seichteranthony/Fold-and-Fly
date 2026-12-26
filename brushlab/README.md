@@ -14,6 +14,7 @@ Live: `brushlab/` on the game's site. The whole game in brush, to fly, is in `br
 | `brush.wgsl`, `brush.js` | **The brush.** These two go to `render/` later |
 | `steps.js` | **The painter's steps**: their order, their prices, and what a picture has time for. It goes to `render/` later too |
 | `land.wgsl`, `land.js` | **The painted land, its sky, its light and its stipple.** These two go to `render/` later too |
+| `rocks.js`, `rocks.wgsl` | The rocks in the stream, on its banks and along the road, in groups from the valley's own seed. They are paint alone: the step knows none, so the plane flies through them |
 | `view.js`, `lab.js`, `page.js`, `shell.html` | The camera, the run with its GPU timing, the buttons, the page |
 | `build.py` | Writes `index.html` |
 
@@ -64,11 +65,16 @@ The plane is the recorded flight, played over and over (its end blends into its 
 - **Color comes with the height** (`RISE` in `land.js`): grey ink up to 22 m over the floor, then the green and the ochre, and last the warm reds, all there at 92 m. **Blue is the river's.** Tony, 2026-12-25: "Too much blue off the river." So the land's shadows and the dark under its lines are grey ink with green, ochre and rust in it. Only the far haze keeps a little blue. The two heights are Claude's numbers.
 - **The washes have a picture of their own**, half as wide and half as high as the screen (`WASH` in `land.js`). Soft paint loses nothing by it. The outlines, the lines, the stipple, the lines under the clouds and the plane stay at full size.
 - **That picture stays** (`keys` in `land.js`, `keyAt` in `land.wgsl`). Up to lab 8 all of it was painted anew for each picture. But the washes lie on the ground. So now it is eight strips, a strip is a step, and a picture paints one or two of them, for the place where the eye is about to be. When the eight are done they show, until the next eight are. Each point of the land looks up its own paint there, so the paint moves with the land to the px. The plane's shadow moves by itself, so it is laid on in each picture (`fsLa`).
+- **One set goes over into the next** (from lab 12 on). There are three sets: one goes out, one comes in, and the third is painted. Up to lab 11 the new set took the place of the old one at once, some 7 times a second. Tony, 2026-12-25, 23:44: "The washes are out of step funny. They jank along." On a steady flight the change from picture to picture was 4 times as large as usual right there. Now it stays even, also in a turn.
 - When the view turns fast, the next picture reaches farther past the screen's sides. Where the paint does not reach yet, the border's paint runs on, and farther out the paper is white.
 - **Only the land in view is drawn.** Each row is cut into pieces with their own bounds (`L.B`), and `pieces` leaves out those outside the picture. All pieces draw as instances of three patterns, so the land takes 3 draw calls and not 20 to 30, and a whole picture 23 to 26 and not 91. From 190 m on every second column draws and from 990 m on every fourth (`pieceAt` in `land.wgsl`), but the edges always do.
 - The mist is bare paper. It lies on the floor and thins upward, in banks.
 - The far hills are painted on the sky. Nothing in the world stands there.
 - The view is the lab's: 21 degrees over the plane, 2.5 times the following cam's distance, looking 300 m down the valley.
+
+## The rocks and the road
+
+Tony, 2026-12-25, 23:30: "Rocks for the stream and edge and road edge.  Road details." The rocks stand on the land as its rows paint it (`floor` in `land.js`). Near ones come first, and with little time the far ones stay out. Water lines go round those in the stream. The road has two wheel tracks, grass between them and loose gravel toward its edges (`stipC` in `land.wgsl`).
 
 ## The light
 
