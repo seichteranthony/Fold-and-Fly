@@ -6,7 +6,7 @@ struct Brush {
   s: vec4<f32>,  // the picture's scale (its width over 1080 px), the game time (s), the game time since the draw before (s), 1 in dark mode
   v: vec4<f32>,  // the picture's size (px), the sticks that are on the plane, the free paper edges
   g: vec4<f32>,  // the glue's break bend (rad), its grip (N), the wood's push that snaps it (N), 1 on a plane that was set (no shake from the jump)
-  p: vec4<f32>,  // the paper squares that are on the plane, 0, the real time since the draw before (s), 0
+  p: vec4<f32>,  // the paper squares that are on the plane, 0, the real time since the draw before (s), the game time of the steps since the last reading of the shake (s; 0: no reading in this draw)
 }
 struct Stroke { // one piece of a brush stroke: from a to b
   a: vec4<f32>,  // its start, and its width there (m; 0: nothing to draw)
@@ -18,7 +18,7 @@ struct Stroke { // one piece of a brush stroke: from a to b
 }
 const OVER = 5.0; const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0; const K_WIRE = 3.0; const K_WOOD = 4.0; const K_WEB = 5.0; const K_PALE = 6.0;
 @group(0) @binding(24) var<uniform> bru: Brush;
-@group(0) @binding(25) var<storage, read_write> ldw: array<vec4<f32>>; // 6 a stick: its drawn ends with its load at each, its two middles with its shake and its age since a break (s), then its bends in the draw before with its kind of break and its two slow loads
+@group(0) @binding(25) var<storage, read_write> ldw: array<vec4<f32>>; // 6 a stick: its drawn ends with its load at each, its two middles with its shake and its age since a break (s), then its bends at the last reading of its shake with its kind of break and its two slow loads
 @group(0) @binding(26) var<storage, read> ldr: array<vec4<f32>>;
 @group(0) @binding(27) var<storage, read_write> qcw: array<vec4<f32>>; // 4 a paper square: its corners. w: 0 no paper, 1 whole on its sticks, 2 loose; how far its outside faces the eye; its kind; 0
 @group(0) @binding(28) var<storage, read> qcr: array<vec4<f32>>;
@@ -46,13 +46,14 @@ fn follow(was: vec2<f32>, to: vec2<f32>) -> vec2<f32> { return mix(max(was, vec2
   let bi = qrot(trn[2u * lk.x], er[0]) - e; let bj = qrot(trn[2u * lk.y], er[1]) - e; let si = glueShare2(k, 0u, 0u); let sj = glueShare2(k, 1u, 0u);
   let f = lne[3u * k].w * (l - L); let ax = select(-f / bru.g.z, f / (bru.g.y * min(si, sj)), f > 0.0); // its pull against its glue, or its push against the wood
   var la = max(length(bi) / (bru.g.x * si), ax); var lb = max(length(bj) / (bru.g.x * sj), ax); if ((m & 39u) != 0u) { la = 0.0; lb = 0.0; } // a broken stick holds no load
-  let w4 = ldw[o + 4u]; let was = w4.w; let dt = bru.s.z; var sh = ldw[o + 2u].w; var age = ldw[o + 3u].w; let mk = f32(m & 39u);
-  if (was < 0.0 || bru.g.w > 0.5) { sh = 0.0; age = select(99.0, 9.0, mk > 0.0); } else if (dt > 0.0) {
-    let r = max(length(bi - w4.xyz), length(bj - ldw[o + 5u].xyz)) / (dt * bru.g.x); // how fast its glue bends, in break bends a second
-    sh = max(smoothstep(8.0, 220.0, r), sh * exp(-dt / 0.25)); age = select(age + dt, 0.0, mk != was);
+  let w4 = ldw[o + 4u]; let was = w4.w; let dt = bru.s.z; var sh = ldw[o + 2u].w; var age = ldw[o + 3u].w; let mk = f32(m & 39u); let since = bru.p.w; let anew = was < 0.0 || bru.g.w > 0.5; let wi = w4.xyz; let wj = ldw[o + 5u].xyz;
+  if (anew) { sh = 0.0; age = select(99.0, 9.0, mk > 0.0); } else {
+    sh *= exp(-dt / 0.25); if (since > 0.0) { sh = max(sh, smoothstep(8.0, 220.0, max(length(bi - wi), length(bj - wj)) / (since * bru.g.x))); } // how fast its glue bends, in break bends a second, over the time of the steps that bent it (brush.js's draw)
+    age = select(age + dt, 0.0, mk != was);
   }
+  let keep = !anew && since <= 0.0; // its bends stay until the next reading
   var fl = min(vec2<f32>(la, lb), vec2<f32>(1.0)); if (bru.g.w < 0.5 && (m & 39u) == 0u) { let k = max(ldw[o + 5u].w, 0.0); let n = was < 0.0; fl = slowly(select(vec2<f32>(k % 1024.0, floor(k / 1024.0)) / 1023.0, vec2<f32>(0.0), n), fl); let sh2 = follow(select(vec2<f32>(ldw[o].w, ldw[o + 1u].w), vec2<f32>(0.0), n), fl); la = sh2.x; lb = sh2.y; }
-  ldw[o] = vec4<f32>(p[0], la); ldw[o + 1u] = vec4<f32>(p[3], lb); ldw[o + 2u] = vec4<f32>(p[1], sh); ldw[o + 3u] = vec4<f32>(p[2], age); ldw[o + 4u] = vec4<f32>(bi, mk); ldw[o + 5u] = vec4<f32>(bj, floor(fl.x * 1023.0 + 0.5) + 1024.0 * floor(fl.y * 1023.0 + 0.5)); // the two slow loads in one number
+  ldw[o] = vec4<f32>(p[0], la); ldw[o + 1u] = vec4<f32>(p[3], lb); ldw[o + 2u] = vec4<f32>(p[1], sh); ldw[o + 3u] = vec4<f32>(p[2], age); ldw[o + 4u] = vec4<f32>(select(bi, wi, keep), mk); ldw[o + 5u] = vec4<f32>(select(bj, wj, keep), floor(fl.x * 1023.0 + 0.5) + 1024.0 * floor(fl.y * 1023.0 + 0.5)); // the two slow loads in one number
 }
 @compute @workgroup_size(64) fn paperB(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a paper square
   if (gi.x >= u32(bru.p.x)) { return; } let s = itOf(u32(bru.v.z + bru.v.w) + gi.x);
@@ -147,12 +148,14 @@ fn brush(sH: f32, sT: f32, y0: f32, h: f32, tail: f32, br: f32, seed: f32, dry: 
   let w = h * sqrt(max(0.0, 1.0 - (1.0 - a) * (1.0 - a))) * (1.0 + 0.20 * exp(-r * r)) * pow(q, 0.62); if (w <= 0.05 || sT <= 0.0) { return 0.0; }
   let d = dry + 0.86 * pow(1.0 - q, 1.5) - 0.20; return smoothstep(w + 0.75, w - 0.75, abs(y)) * smoothstep(d - 0.12, d + 0.12, (br - 0.5) * 1.9 + 0.5) * min(1.0, 1.4 * w);
 }
-fn shaken(u: f32, seed: f32, sh: f32, ppm: f32) -> vec2<f32> { // the shake: the stroke parts at more and more places, and each piece moves by itself. How far this place of it moves across (px), and how much ink is left there
-  let S = bru.s.x; var y = 0.0; var a = 1.0; if (sh > 0.02) {
-    for (var n = 0u; n < 5u; n++) { let ln = 0.62 / f32(1u << n); let on = smoothstep(0.14 * f32(n), 0.14 * f32(n) + 0.22, sh); if (on <= 0.0) { break; } let c = u / ln + 0.37 * f32(n) + 0.13 * seed; let id = floor(c); let f = c - id; let h = hash1(id * 1.7 + seed + 31.0 * f32(n));
-      y += on * sh * S * ((h - 0.5) * 7.0 + (f - 0.5) * (hash1(h * 91.0) - 0.5) * 9.0 + 2.2 * sin(bru.s.y * (40.0 + 50.0 * h) + 6.28 * h)); let gap = on * 2.2 * S; let to = min(f, 1.0 - f) * ln * ppm; a *= smoothstep(gap - S, gap + S, to); }
+fn shaken(u: f32, seed: f32, sh: f32, ppm: f32, h: f32) -> vec3<f32> { // the shake: the stroke parts at more and more places, and each piece moves by itself. How far this place of it moves across (px), how much ink is left there, and how much of its half width h (px)
+  // "And more shake makes the strokes shorter, too." (Tony, 2026-12-24) A piece stays a stroke of the brush: it thins at both ends, and none is shorter than 15 cm. Up to brush game 6 they went down to 4 cm with square ends, which read as loose particles (2026-12-26)
+  let S = bru.s.x; var y = 0.0; var a = 1.0; var w = 1.0; if (sh > 0.02) {
+    for (var n = 0u; n < 3u; n++) { let ln = 0.62 / f32(1u << n); let on = smoothstep(0.24 * f32(n), 0.24 * f32(n) + 0.26, sh); if (on <= 0.0) { break; } let c = u / ln + 0.37 * f32(n) + 0.13 * seed; let id = floor(c); let f = c - id; let r = hash1(id * 1.7 + seed + 31.0 * f32(n));
+      y += on * sh * S * ((r - 0.5) * 7.0 + (f - 0.5) * (hash1(r * 91.0) - 0.5) * 9.0 + 2.2 * sin(bru.s.y * (40.0 + 50.0 * r) + 6.28 * r)); let gap = on * 1.2 * S; let to = min(f, 1.0 - f) * ln * ppm; a *= smoothstep(gap - S, gap + S, to);
+      let q = 1.0 - clamp((to - gap) / (select(1.6, 3.4, f > 0.5) * h + S), 0.0, 1.0); w *= 1.0 - on * (1.0 - sqrt(max(0.0, 1.0 - q * q))); } // it presses soon and lifts off slowly
   }
-  return vec2<f32>(y, a);
+  return vec3<f32>(y, a, max(w, 0.08));
 }
 @fragment fn fsKc(i: SOut) -> @location(0) vec4<f32> { // the core of a stroke, for its depth alone (brush.js's solid): what the brush leaves out at its ends and its edge, a rib under the paper, a loose web and a leg that is not there yet have none
   let t = i.q.x / i.l.x; if (t < 0.0 || t > 1.0 || abs(i.q.y) > 0.8 * mix(i.l.y, i.l.z, t) || i.k.z == K_RIB || i.k.z == K_WEB || i.k.z == K_PALE) { discard; } return vec4<f32>(0.0);
@@ -162,8 +165,8 @@ fn shaken(u: f32, seed: f32, sh: f32, ppm: f32) -> vec2<f32> { // the shake: the
   if (dot(i.m.xy, i.m.xy) > 0.5 && dot(i.m.xy, i.q.xy) < 0.0) { discard; } if (dot(i.m.zw, i.m.zw) > 0.5 && dot(i.m.zw, i.q.xy - vec2<f32>(L, 0.0)) >= 0.0) { discard; } // past the line that halves the corner: the next piece's place
   var y = i.q.y * sign(i.l.w); let ink = kind == K_INK; let rib = kind == K_RIB; let row = seed * 7.3;
   y += (tex(u * 5.0, row) - 0.5) * select(1.0, 2.6, ink) * S; // the hand's slow drift
-  let un = clamp(u / len, 0.0, 1.0); let web = kind == K_WEB; let mv = shaken(u, seed, select(sh, 0.0, web), ppm); y += mv.x; var a = mv.y; if (web) { y += sh * 11.0 * S * sin(3.1416 * un) * sin(2.1 * bru.s.y + 4.0 * un + seed); } // a strand flows in the wind until it is tight (Nov 27)
-  let t = clamp(x / L, 0.0, 1.0); var h = mix(i.l.y, i.l.z, t); let hair = 0.022 * exp2(round(log2(max(ppm, 1.0)))) / S;
+  let un = clamp(u / len, 0.0, 1.0); let web = kind == K_WEB; let mv = shaken(u, seed, select(sh, 0.0, web), ppm, mix(i.l.y, i.l.z, clamp(x / L, 0.0, 1.0))); y += mv.x; var a = mv.y; if (web) { y += sh * 11.0 * S * sin(3.1416 * un) * sin(2.1 * bru.s.y + 4.0 * un + seed); } // a strand flows in the wind until it is tight (Nov 27)
+  let t = clamp(x / L, 0.0, 1.0); var h = mv.z * mix(i.l.y, i.l.z, t); let hair = 0.022 * exp2(round(log2(max(ppm, 1.0)))) / S;
   if (ink) { // an outline: one stroke round its surface. A closed one ends over its own start and lifts off past that corner, so the two ends blend
     h *= 1.0 + 0.20 * (tex(u * 9.0 + 91.0, row + 3.0) - 0.5); let px = len * ppm; let tail = clamp(0.30 * px, 3.0 * h, 24.0 * h); let ex = max(max(-x, x - L), 0.0); let yy = select(-1.0, 1.0, y >= 0.0) * length(vec2<f32>(ex, y)); // round at a corner's outside
     if (i.k.x < 0.0) { let yo = select(yy, y, u < 0.0 || u > len); a *= brush(u * ppm, (len - u) * ppm + OVER * h, yo, h, tail, hairs(u * hair, yo, h, seed), seed, 0.02 + 0.10 * un); } else { a *= brush(u * ppm, (len - u) * ppm + 0.6 * h, yy, h, tail, hairs(u * hair, yy, h, seed), seed, 0.02 + 0.10 * un); }
@@ -208,7 +211,7 @@ fn lineOf(a: vec4<f32>, b: vec4<f32>, kind: f32, w: f32, seed: f32, vi: u32) -> 
 struct WhOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: u32, @location(2) @interpolate(flat) m: vec3<f32> }
 @vertex fn vsWh(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) x: vec4<f32>, @location(3) y: vec4<f32>) -> WhOut { let h = wheelAt(vi, a, b, x, y); var o: WhOut; o.p = h.p; o.q = h.q; o.k = h.k; o.m = vec3<f32>(fract(a.x * 0.37 + 0.2) * 40.0, x.w, a.w / a.z); return o; } // m: its seed, its shake, half its width in its radii
 fn ringOf(q: vec2<f32>, r0: f32, hw: f32, px: f32, sd: f32, sh: f32, dry: f32) -> f32 { // the ink of a stroke that runs once round a circle of r0 radii and lifts off over its own start. hw: half its width (radii), px: px a radius
-  let S = bru.s.x; let C = 6.2831853 * r0 * px; let u = fract(atan2(q.y, q.x) / 6.2831853 + 0.159 * sd); let mv = shaken(u, sd, sh, C); let y = (length(q) - r0) * px + 0.5 * mv.x; let h = max(hw * px, 0.62 * S); let br = hairs(u * 7.0, y, h, sd);
+  let S = bru.s.x; let C = 6.2831853 * r0 * px; let u = fract(atan2(q.y, q.x) / 6.2831853 + 0.159 * sd); let hf = max(hw * px, 0.62 * S); let mv = shaken(u, sd, sh, C, hf); let y = (length(q) - r0) * px + 0.5 * mv.x; let h = mv.z * hf; let br = hairs(u * 7.0, y, h, sd);
   return mv.y * max(brush(u * C, (1.0 - u) * C + 4.0 * h, y, h, 0.32 * C, br, sd, dry + 0.12 * u), brush(u * C + C, 4.0 * h - u * C, y, h, 0.32 * C, br, sd, dry + 0.12));
 }
 @fragment fn fsWh(i: WhOut) -> @location(0) vec4<f32> {
@@ -221,7 +224,7 @@ fn ringOf(q: vec2<f32>, r0: f32, hw: f32, px: f32, sd: f32, sh: f32, dry: f32) -
   if (kind == 2u) { let a = 0.42 * ringOf(i.q, 0.84, 0.10, px, sd, 0.0, 0.40); if (a < 0.02) { discard; } return vec4<f32>(tone(INK), a); }
   if (kind == 0u) { let ink = max(ringOf(i.q, 0.80, 0.19, px, sd, sh, 0.02), smoothstep(0.17 + 0.7 / px, 0.17 - 0.7 / px, r)); if (max(disc, ink) < 0.02) { discard; } return vec4<f32>(tone(mix(PAPER, INK, ink)), max(disc, ink)); }
   let rim = ringOf(i.q, 0.93, 0.075, px, sd, sh, 0.03); let fine = 0.75 * ringOf(i.q, 0.78, 0.022, px, sd + 5.0, sh, 0.16); let n = floor(atan2(i.q.y, i.q.x) / 0.7853982 + 0.5); let t = n * 0.7853982; let w = vec2<f32>(cos(t) * i.q.x + sin(t) * i.q.y, cos(t) * i.q.y - sin(t) * i.q.x); let id = n + 5.0 + sd;
-  let hs = max(0.026 * px, 0.6 * S); let mv = shaken(w.x, id, sh, px); let ys = w.y * px + 0.5 * mv.x; let sp = mv.y * step(0.0, w.x) * brush((w.x - 0.12) * px, (0.90 - w.x) * px, ys, hs, 0.5 * px, hairs(w.x, ys, hs, id), id, 0.10); let hub = ringOf(i.q, 0.12, 0.035, px, sd + 9.0, 0.0, 0.0); let mid = smoothstep(0.12 + 0.6 / px, 0.12 - 0.6 / px, r);
+  let hw = max(0.026 * px, 0.6 * S); let mv = shaken(w.x, id, sh, px, hw); let hs = mv.z * hw; let ys = w.y * px + 0.5 * mv.x; let sp = mv.y * step(0.0, w.x) * brush((w.x - 0.12) * px, (0.90 - w.x) * px, ys, hs, 0.5 * px, hairs(w.x, ys, hs, id), id, 0.10); let hub = ringOf(i.q, 0.12, 0.035, px, sd + 9.0, 0.0, 0.0); let mid = smoothstep(0.12 + 0.6 / px, 0.12 - 0.6 / px, r);
   let a = max(max(rim, fine), max(sp, max(hub, mid))); if (a < 0.02) { discard; } var c = vec3<f32>(0.52, 0.52, 0.505); c = mix(c, vec3<f32>(0.30, 0.30, 0.29), clamp(rim, 0.0, 1.0)); c = mix(c, vec3<f32>(0.84, 0.84, 0.82), mid * (1.0 - hub)); c = mix(c, vec3<f32>(0.24, 0.24, 0.23), hub); return vec4<f32>(tone(c), a);
 }
 

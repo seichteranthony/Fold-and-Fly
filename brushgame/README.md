@@ -63,6 +63,8 @@ Tony, 2026-12-26, 00:51: "The second viewport is on the old style. Bring it up t
 
 ## What was checked
 
+Test 7, on build 250, keeps the plane's lines whole in a hit (`brushlab/README.md`, "What counts as shake"). Tony, 2026-12-26: "Our lines are dropping to wierd particle stuff on impact." Test 6 did that at his phone's rate of steps alone: with a step in every fourth picture, 283 of 403 sticks came close to the full shake as the plane flew into a tree, and all 397 as it slid on the ground. Now it is 11 and none. 144 steps with a cut and a crash end in the same state as on the main page.
+
 Test 6, on build 249 and the trees of 7d3fb66: 110 steps end in the same state as on the main page. The viewport was looked at in flight at 1, 16, 30 and 70 m, in blossom time, autumn and winter, on the birds, and after a crash. The way home, the other world scale and a lost GPU give no errors.
 
 Test 5 paints the same look for less. Tony, 2026-12-26, 00:09: "Can't you just move and scale those washes kinda? They attach to the ground the washes. Or other stuff." and "Yeah we need to optimize some shit up or use cheaper things to achieve the effects." His numbers of test 4 near trees and farther: 5.77 and 4.59 ms a picture where 3 were allowed, and 3.7 ms of the CPU.

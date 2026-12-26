@@ -49,6 +49,8 @@ Tony's order, 2026-12-25 ("Yes, that order"):
 - A stick in the open is brown with a colored head, then orange, then red.
 - **A force line fades in.** Tony, 2026-12-25: "The force lines on wings and stuff need a half second fade on, so that chatter doesn't appear." `loadC` keeps a slow load for each end of a stick (`slowly`): it takes half a second of the player's time (`W.fade`) to come up to the real load, and a fifth of that to fall. The line follows it softly. In the recorded flight no line's ink jumps by more than 15% from one picture to the next, where 46,000 a second did before. A broken stick shows at once.
 - The shake parts a line into shorter strokes at fixed places, so no cut slides along it.
+- **What counts as shake** (`SPAN` in `brush.js`, `loadC`): how fast a stick's glue bends, read over the time of the steps that bent it and over a sixtieth of a second of the game at the least. Up to lab 13 it was the bend of a whole step over the game time of one picture. On Tony's phone near a tree a step comes only in every few pictures, and in a hit's slow motion too, so a hit read as several times its shake and every line of the plane fell to pieces. Tony, 2026-12-26: "Our lines are dropping to wierd particle stuff on impact."
+- **A short piece is still a stroke** (`shaken` in `brush.wgsl`): it presses at its start and lifts off at its end, and none is shorter than 15 cm. Up to lab 13 they went down to 4 cm, with square ends. The 15 cm are Claude's number.
 - Each stroke has its own place in the buffer, so their order never changes and nothing flickers.
 
 ## The high flight
