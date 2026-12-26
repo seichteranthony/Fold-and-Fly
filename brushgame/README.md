@@ -11,12 +11,14 @@ Live: `brushgame/` on the game's site.
 | `hook.js` | Stands between the game's modules: where the game draws its picture, the brush draws it. It also gives the painter its time, and it keeps the setting and the numbers to copy |
 | `grove.js` | The trees, as a part that plugs in. It is the only file here that knows the forest's files. Without it the hook flies with no trees |
 | `dials.js` | The compass with the golden acorn, the speed, the climb, the horizon and the altitude line: HTML and CSS alone, from the newest step's numbers |
+| `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |
 | `build.py` | Takes the main `build.py`'s own list of modules and its way to make a page, puts the brush, the trees and the hook between them, and writes `index.html` |
 
 The page holds no copy of a module: `brushlab/` has the brush and the land, `forestlab/` has the trees, and all the rest is the game's. So build it again after a change in any of them: `python3 -I brushgame/build.py`.
 
 ## Where the brush hooks in
 
+- **The small viewport:** `FBF.render.window`. `build.py` lets `render/render.js` hand out one more of its functions on this page, `birdPics`, because the viewport has its own small pictures of the birds.
 - **The picture:** `FBF.render.draw`. `render/render.js` gives its first half as `stage` (the camera's numbers, the plane's shadow picture, the birds' pictures), and the brush takes it from there. `birdPaint` draws the birds over the brush.
 - **The trees:** `world` puts the forest's wood into the world's numbers before the step's engine is made. `look` hands the step the wood on the plane's way before the steps of each refresh, `after` reads back how the limbs stand, and `show` grows the trees and gives the painter its lists before each picture. Home makes every tree whole again.
 - **The painter's time:** what the physics leaves. The GPU may fill the pacer's own share of the time between two pictures (75 to 95% from build 247 on), less 3%. The steps that the game needs in that time and the small viewport go off first, and the painter gets the rest: 3 ms at the least for each refresh that the picture stands, and 8 ms at the most (Claude's numbers). This is a hard limit from test 2 on (`forestlab/README.md`, "The painter's steps"). `brushlab/steps.js` spends it in Tony's order: the plane, the flight path, the land's lines, the large paint, the fine detail.
@@ -29,7 +31,6 @@ The page holds no copy of a module: `brushlab/` has the brush and the land, `for
 ## What the brush does not draw yet
 
 - The birds, their stones and the sticks across bare squares: the game's own drawing, on top of the brush.
-- The small viewport: the game's own drawing, with no trees in it.
 - The accept test: the game's own drawing.
 - The house at the start: only the ground's shape.
 - The night: the moon shows, and nothing gets darker yet.
@@ -49,7 +50,20 @@ Most pickups hang in the trees. The birds lose the plane under them (`forestlab/
 - The instruments are his words of about 2026-12-01: "I need basic flight instruments. A graphical speed and sink rate. Gyroscope stuff. Wrap it around the minimap with little symbols." The altitude line is from 2026-12-15 (`dials.js` quotes it).
 - Only transforms move, so the page's thread draws nothing for them.
 
+## The small viewport
+
+Tony, 2026-12-26, 00:51: "The second viewport is on the old style. Bring it up to date. It can draw a little simpler. How expensive is it?" In test 4 it took 0.72 ms a picture near trees and 0.52 farther off on his phone, and 90 of the 102 plain draws of a picture were its ground tiles.
+
+- The plane is the big picture's, stroke for stroke: the same kernels write its strokes once more for this eye. So are the birds and the gunner.
+- The land and the sky are washes at half of the viewport's size, anew in each picture. Its major lines are ink. No stipple, rocks, outlines of hills or clouds' lines.
+- A tree is a trunk in one pull and a crown in one wash, for the nearest 96 within 130 m. The colors go with the season.
+- The land gets coarser with the height: each row up to 8 m over the ground, each second one up to 40 m, each fourth one from there. It ends in haze after 130 to 260 m, or five times the height.
+- The big picture paints nothing where the viewport lies on it.
+- All plain draws of a picture: 24, from 102. No phone has timed it.
+
 ## What was checked
+
+Test 6, on build 249 and the trees of 7d3fb66: 110 steps end in the same state as on the main page. The viewport was looked at in flight at 1, 16, 30 and 70 m, in blossom time, autumn and winter, on the birds, and after a crash. The way home, the other world scale and a lost GPU give no errors.
 
 Test 5 paints the same look for less. Tony, 2026-12-26, 00:09: "Can't you just move and scale those washes kinda? They attach to the ground the washes. Or other stuff." and "Yeah we need to optimize some shit up or use cheaper things to achieve the effects." His numbers of test 4 near trees and farther: 5.77 and 4.59 ms a picture where 3 were allowed, and 3.7 ms of the CPU.
 

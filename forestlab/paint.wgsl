@@ -46,12 +46,13 @@ const RIM = array<vec2<f32>, 8>(vec2<f32>(-0.4142, -1.0), vec2<f32>(0.4142, -1.0
   let e = wsp[ii]; let T = farOf(e); var o: BlOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (!T.on) { return o; } let q = 1.25 * RIM[vi];
   o.p = vec4<f32>((T.P + q * T.r) * vec2<f32>(2.0, -2.0) / bru.v.xy * T.c.w, T.c.z, T.c.w); o.e = q; o.r = vec4<f32>(T.r, smoothstep(0.0, 1.0, e.y) * (1.0 - 0.48 * T.m.y), nearOf(T.d)); o.k = vec4<f32>(T.k.xy, T.m); o.l = skyLow(vec3<f32>(lnd.fw.xy, 0.0)); let W = seasons(); o.t = vec4<f32>(tint(i32(T.k.x), W), leaves(i32(T.k.x), W)); return o; // t: the crown's color now, and how many of its leaves are there
 }
-@fragment fn fsBl(i: BlOut) -> BlTo { // the blob: one wash, dark along its wet edge and toward its foot
+@fragment fn fsBl(i: BlOut) -> BlTo { let c = blobOf(i); return BlTo(vec4<f32>(tone(c.rgb), c.a), vec4<f32>(i.r.w)); }
+fn blobOf(i: BlOut) -> vec4<f32> { // the blob: one wash, dark along its wet edge and toward its foot
   let S = bru.s.x; let sd = i.k.y; let e = i.e; let at = vec2<f32>(fract(sd * 0.00137), fract(sd * 0.0091)); let T = textureSampleLevel(ltex, lsam, at + e * 0.19, 1.0); let U = textureSampleLevel(ltex, lsam, at.yx + e * 0.47, 1.0); let n = 0.6 * T.r + 0.4 * U.b; let l = length(e);
   let edge = 0.98 + 1.5 * (n - 0.5) - l - 1.2 * smoothstep(1.10, 1.25, l); let soft = clamp(1.6 * max(S, 0.6 * lnd.av.w) / min(i.r.x, i.r.y), 0.02, 0.7); let in0 = smoothstep(-0.5 * soft, 0.5 * soft, edge); if (in0 <= 0.0) { discard; }
   let rim = in0 * smoothstep(0.17, 0.02, edge) * smoothstep(6.0 * S, 16.0 * S, i.r.x); let low = smoothstep(-0.2, 0.9, e.y + 1.4 * (U.r - 0.5)); var c = leafy(i.t.xyz, 0.95 * (0.6 + 0.8 * T.b), 0.16 + 0.42 * low + 0.35 * rim); var a = in0 * (0.34 + 0.30 * low + 0.42 * rim);
   if (i.t.w < 0.75) { let bare = smoothstep(0.75, 0.25, i.t.w); let f = vec2<f32>(e.x, 0.95 - e.y); let tw = smoothstep(0.50, 0.66, textureSampleLevel(ltex, lsam, at + vec2<f32>(atan2(f.x, f.y) * 3.1, length(f) * 0.16), 0.0).b); a = in0 * mix(a, 0.07 + 0.36 * tw * smoothstep(1.05, 0.30, l), bare); c = mix(c, WHITE * exp(-(0.35 + 0.95 * tw) * vec3<f32>(0.80, 0.86, 0.92) - 0.6 * i.t.w * i.t.xyz), bare); } // winter: a haze of twigs that fan out from the trunk
-  c = veil(c, i.k.zw, i.l); return BlTo(vec4<f32>(tone(c), a * i.r.z), vec4<f32>(i.r.w));
+  c = veil(c, i.k.zw, i.l); return vec4<f32>(c, a * i.r.z);
 }
 @group(0) @binding(69) var wfar: texture_2d<f32>; // the crowns' own picture: their paint, and in its alpha how much of the land they hide
 @group(0) @binding(70) var wfnr: texture_2d<f32>; // how near the nearest crown stands there (nearOf)
@@ -77,10 +78,13 @@ struct StOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear
   let low = skyLow(vec3<f32>(lnd.fw.xy, 0.0)); o.p = vec4<f32>((T.P + q) * vec2<f32>(2.0, -2.0) / bru.v.xy * T.c.w, T.c.z, T.c.w); o.q = vec4<f32>(l * up, y, q / T.r); o.c = vec4<f32>(l, T.k.z, e.y * (1.0 - 0.48 * T.m.y), nearOf(1.02 * T.d)); o.k = vec4<f32>(T.k.xy, T.m); o.i = veil(BROWN, T.m, low); o.l = low; return o;
 }
 @fragment fn fsSt(i: StOut) -> @location(0) vec4<f32> {
+  let K = strikeOf(i); var st = K.a; let ray = rayAt(i.p.xy / bru.v.xy, 0u); let at = select(oldAt(ray, farAt(i.c.w), 0u), ray.uv, wpt[4].x < 0.0); let nr = nearAt(wfnr, at); if (nr > i.c.w) { let all = 1.0 - textureSampleLevel(wfar, wsm, at, 0.0).a; st *= mix(max(all, 0.45), all, clamp((nr - i.c.w) * 9.0, 0.0, 1.0)); } // behind a crown: just behind the nearest one half of it shows, far behind it what all of them let through
+  return vec4<f32>(tone(K.rgb), st);
+}
+fn strikeOf(i: StOut) -> vec4<f32> { // the pull of the brush: its ink and how much of it lies there
   let S = bru.s.x; let kind = i32(i.k.x); let sd = i.k.y; let u = i.q.x; let y = i.q.y + 1.2 * S * (tex(u * 0.35 / S, sd) - 0.5); let un = u / i.c.x; let h = max(i.c.y * (1.0 - 0.7 * un), 0.55 * S); let br = tex(u * 0.5 / S + sd, y / h * 3.0);
-  var st = smoothstep(h + 0.6, h - 0.6, abs(y)) * smoothstep(0.95 * un * un - 0.25, 0.95 * un * un + 0.15, br) * min(1.0, i.c.y / (0.30 * S)) * mix(1.0, 0.45, smoothstep(0.1, 0.5, 0.98 - length(i.q.zw))) * i.c.z; if (st < 0.006) { discard; }
-  let ray = rayAt(i.p.xy / bru.v.xy, 0u); let at = select(oldAt(ray, farAt(i.c.w), 0u), ray.uv, wpt[4].x < 0.0); let nr = nearAt(wfnr, at); if (nr > i.c.w) { let all = 1.0 - textureSampleLevel(wfar, wsm, at, 0.0).a; st *= mix(max(all, 0.45), all, clamp((nr - i.c.w) * 9.0, 0.0, 1.0)); } // behind a crown: just behind the nearest one half of it shows, far behind it what all of them let through
-  let opened = smoothstep(select(2.6, 1.4, kind == 2) * S, select(6.0, 3.6, kind == 2) * S, h); let skin = smoothstep(0.9 * S + 0.7, 0.9 * S - 0.7, h - abs(y)); let ink = mix(i.i, veil(WHITE * exp(-select(0.34, 0.06, kind == 2) * (0.4 + 1.2 * br * step(y, 0.0)) * P_GREY), i.k.zw, i.l), opened * (1.0 - skin)); return vec4<f32>(tone(ink), st);
+  let st = smoothstep(h + 0.6, h - 0.6, abs(y)) * smoothstep(0.95 * un * un - 0.25, 0.95 * un * un + 0.15, br) * min(1.0, i.c.y / (0.30 * S)) * mix(1.0, 0.45, smoothstep(0.1, 0.5, 0.98 - length(i.q.zw))) * i.c.z; if (st < 0.006) { discard; }
+  let opened = smoothstep(select(2.6, 1.4, kind == 2) * S, select(6.0, 3.6, kind == 2) * S, h); let skin = smoothstep(0.9 * S + 0.7, 0.9 * S - 0.7, h - abs(y)); return vec4<f32>(mix(i.i, veil(WHITE * exp(-select(0.34, 0.06, kind == 2) * (0.4 + 1.2 * br * step(y, 0.0)) * P_GREY), i.k.zw, i.l), opened * (1.0 - skin)), st);
 }
 
 // ---- Passes 1 to 4: the lines. A stroke is a smooth curve through its points, as wide as the wood there. It draws itself from its root to its tip as its pass comes in. Thin wood is a pull of ink. As it comes near, the stroke opens: two lines with white paper between them, then the bark

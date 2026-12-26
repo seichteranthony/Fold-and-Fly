@@ -30,7 +30,8 @@ FBF.grove = (function () {
   }
   function over(B, p) { if (B.T && B.T.P && B.L.woods) F.paint.over(B.T.P, p); }
   function drop(B) { const T = B.T; if (!T) return; T.gen++; for (const o of [T.D, T.P, T.w]) if (o) F.brush.free(o); for (const r of T.reads) r.buf.destroy(); B.T = null; } // the trees of a brush that is no more
+  const store = (B) => (B.T && B.T.P ? B.T.D : null); // the trees that stand, for the small viewport
   const close = (B) => (B.T && B.T.P && B.L.woods ? B.T.P.close : Infinity), anew = (B) => !!(B.T && B.T.P && B.T.P.far && B.T.P.anew); // how near the nearest tree stands (m). Did this picture paint the far crowns' picture
   const say = (B) => { const K = B.T && B.T.D && B.T.D.count; return K ? 'The trees: ' + K.trees + ' in view, ' + K.built[0] + ' with limbs, ' + K.built[1] + ' with branches, ' + K.built[2] + ' with twigs, ' + K.lines + ' lines, ' + K.dabs + ' dabs; growing took ' + K.ms.toFixed(2) + ' ms, ' + K.most.toFixed(2) + ' at the most. Limbs broken: ' + (B.T.broke + (B.T.fly.bend ? B.T.fly.bend.broke : 0)) : ''; };
-  return { world: world, open: open, make: make, look: look, after: after, show: show, over: over, drop: drop, close: close, anew: anew, say: say };
+  return { world: world, open: open, make: make, look: look, after: after, show: show, over: over, drop: drop, store: store, close: close, anew: anew, say: say };
 })();

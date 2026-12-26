@@ -182,7 +182,8 @@ fn planeShade(w: vec3<f32>) -> f32 { // the plane's own shadow on the ground, wi
   let q = vec2<f32>(dot(w, cam.shu.xyz) + cam.shu.w, dot(w, cam.shv.xyz) + cam.shv.w); if (cam.sun.w < 0.5 || q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || dot(w, cam.sun.xyz) > cam.shc.x) { return 0.0; }
   let e = 0.0035; return 0.25 * cam.shc.z / 0.7 * (textureSampleLevel(smap, ssam, q + vec2<f32>(e, e), 0.0).r + textureSampleLevel(smap, ssam, q + vec2<f32>(-e, e), 0.0).r + textureSampleLevel(smap, ssam, q + vec2<f32>(e, -e), 0.0).r + textureSampleLevel(smap, ssam, q - vec2<f32>(e, e), 0.0).r);
 }
-@fragment fn fsVl(i: VlOut) -> @location(0) vec4<f32> {
+@fragment fn fsVl(i: VlOut) -> @location(0) vec4<f32> { return vec4<f32>(landPaint(i), 0.0); }
+fn landPaint(i: VlOut) -> vec3<f32> {
   let v = cam.eye.xyz - i.w; let d = length(v); let m = d / cam.eye.w; let mw = m * lnd.av.w; let n = normalize(i.n); let zf = i.r.w; let s = i.a.x; let u = i.a.y; let w = abs(i.a.z); let face = abs(dot(n, v / d));
   let hq = vec2<f32>(s, i.a.z); let A = paint2(hq, vec2<f32>(84.0, 84.0), m, face); let big = textureSampleLevel(ltex, lsam, vec2<f32>(s, i.a.z) / vec2<f32>(520.0, 330.0), 0.0); // the blotches' two washes, and a slow change of color over the whole land
   let loose = 7.0 * (A.r - 0.5) * clamp(m / 0.12, 0.5, 4.0); let steep = smoothstep(0.12, 0.55, 1.0 - n.z); let lit = dot(n, normalize(vec3<f32>(-0.55, -0.45, 0.70))); let shade = smoothstep(0.75, 0.05, lit);
@@ -205,7 +206,7 @@ fn planeShade(w: vec3<f32>) -> f32 { // the plane's own shadow on the ground, wi
   let up = smoothstep(0.0, 0.5, lnd.fl.w); let far = mix(0.10, 1.0, mix(smoothstep(3.8, 6.6, log(max(d, 1.0))), smoothstep(35.0, 150.0, d), up)); grey = grey * far; blue *= far; green *= far; ochre *= far; rust *= far; rose *= far;
   let Wn = seasons(); let wd = wooded(i.w.xy); grey += 0.22 * (1.0 - 0.7 * Wn.w) * wd.x * (0.5 + A.r); { let bed = abs(u - i.r.x) / max(i.r.y, 0.1); let wet = onFloor * (1.0 - smoothstep(1.0 - 2.0 * m, 1.0 + 2.0 * m, bed)) * smoothstep(70.0, 25.0, d); grey = max(grey, wet * (0.05 + 0.10 * smoothstep(0.4, 1.0, bed))); blue = max(blue, 0.06 * wet); } // the stream near the eye: a thin wash
   let gran = grainOn(hq, m, face); var c = mixPaint(grey * gran, blue * gran, green * gran, ochre * gran, rust * gran, rose) * exp(-(0.42 * Wn.x * wd.y * P_ROSE + 0.55 * Wn.z * smoothstep(0.35, 0.65, 0.5 * A.g + 0.5 * big.r) * max(wd.x, wd.y) * (0.6 * P_OCHRE + 0.5 * P_RUST)) * (0.3 + A.b)); // the paint settles in the paper's hollows. What lies under the trees: blossom, then the leaves of autumn
-  let hz = textureSampleLevel(ltex, lsam, vec2<f32>(s, u) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r; c = veil(c, mistAt(i.w, zf, hz, 1.0), i.k.rgb); return vec4<f32>(c, 0.0);
+  let hz = textureSampleLevel(ltex, lsam, vec2<f32>(s, u) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r; return veil(c, mistAt(i.w, zf, hz, 1.0), i.k.rgb);
 }
 
 // ---- The outlines: where the land turns away from the eye, its far side stands out past its edge by a stroke's width, in ink

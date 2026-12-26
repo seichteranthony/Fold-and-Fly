@@ -1,12 +1,12 @@
 // The brush in the whole game, as a page of its own to fly and to judge (brushgame/index.html). The game's modules are the build's own. This one stands between them: where the game draws its picture, the brush draws it (brushlab/brush.js and land.js),
 // and nothing else of the game changes: the steps, the view, the logic and the page are the build's. The main game's own page (index.html) knows nothing of it.
-// Today's drawing (render/render.js) still paints the small viewport, the accept test and the first pictures until the brush is ready. Tony's one setting, still strokes or strokes on the ground (2026-12-25: "Keep both as a setting"), stands on the Graphics tab.
+// Today's drawing (render/render.js) still paints the accept test and the first pictures until the brush is ready. Tony's one setting, still strokes or strokes on the ground (2026-12-25: "Keep both as a setting"), stands on the Graphics tab.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.hook = (function () {
   'use strict';
-  const F = FBF, KEY = 'fbf2.brush', TEST = 5; // TEST: this page's own number
+  const F = FBF, KEY = 'fbf2.brush', TEST = 6; // TEST: this page's own number
   const SPARE = 0.03, LEAST = 3, MOST = 8, CLOSE = 12; // the share of a refresh that stays free besides what the pacer keeps free (proc/pacer.js's cut, which moves from build 247 on), the least ms of the GPU that a picture gets for each refresh that it stands, and the most (Claude's numbers). CLOSE (m): nearer than this to a tree, the numbers go to the row beside trees
-  const O = { still: true }, was = { ready: F.render.ready, draw: F.render.draw, destroy: F.render.destroy, wheels: F.render.wheels, answer: F.perf.answer, attach: F.perf.attach, options: F.opts.attach, music: F.music.attach, get: F.store.get, put: F.store.put };
+  const O = { still: true }, was = { ready: F.render.ready, draw: F.render.draw, destroy: F.render.destroy, window: F.render.window, wheels: F.render.wheels, answer: F.perf.answer, attach: F.perf.attach, options: F.opts.attach, music: F.music.attach, get: F.store.get, put: F.store.put };
   let B = null, making = null; // B: the brush of the game's own renderer. X: the brush, L: its land, T: its trees (brushgame/grove.js), where the page has them
   const Trees = F.grove || null;
   const game = () => F.main.G;
@@ -14,7 +14,7 @@ FBF.hook = (function () {
 
   async function make(R) { // the brush beside the renderer R, and the land of the valley that the plane flies in
     const G = game(), X = await F.brush.create(R, G.Sx && G.Sx.St === R.E.St ? G.Sx.mrk : new Uint32Array(R.E.m)), V = F.world.valleyOf(G.Wn.Wd), L = await F.land.create(R.dev, V); if (Trees) X.woods = Trees.open(R.dev); await F.land.attach(X, L);
-    const b = { X: X, L: L, t: 0, hs: NaN, k: 0, caps: -1, sun: NaN, view: new Float32Array(16), spun: new Float32Array(R.E.St.props.length), way: [0, 0, 0], ahead: { x: 0, y: 1 }, spent: new Map(), ts: null, tc: null, tr: null, slips: 0, k1: 0, clocks: G.gpu.ts ? clocks(R.dev) : null }; if (Trees) await Trees.make(G, b); return b;
+    const b = { X: X, L: L, t: 0, hs: NaN, k: 0, caps: -1, sun: NaN, view: new Float32Array(16), spun: new Float32Array(R.E.St.props.length), way: [0, 0, 0], ahead: { x: 0, y: 1 }, spent: new Map(), ts: null, tc: null, tr: null, slips: 0, k1: 0, clocks: G.gpu.ts ? clocks(R.dev) : null }; if (Trees) await Trees.make(G, b); b.Z = await F.small.create(X, L); return b;
   }
   function clocks(dev) { // the GPU's times inside a picture, and those of the steps before it (the game's own number for a step, FN.ansStep, holds the whole frame, the picture too)
     const c = { q: dev.createQuerySet({ type: 'timestamp', count: 6 }), r: dev.createBuffer({ size: 512, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }), out: [], sent: null, f: -9, end: 0n };
@@ -29,7 +29,7 @@ FBF.hook = (function () {
   { const record = F.engine.recordSteps; F.engine.recordSteps = function (E, enc, first, k, ts) { record(E, enc, first, k, ts); if (B && E === game().E) B.k1 = k; }; }
   if (Trees) { const flush = F.touch.flush, create = F.engine.create, record = F.engine.recordSteps; F.touch.flush = function (T, I, fn, on) { flush(T, I, fn, on); if (B) Trees.look(game(), B); }; F.engine.create = function (gpu, St, W, Air) { if (W === game().Wn && !game().testing) Trees.world(W); return create(gpu, St, W, Air); };
     F.engine.recordSteps = function (E, enc, first, k, ts) { record(E, enc, first, k, ts); if (B && k > 0 && E === game().E && !game().testing) Trees.after(game(), B, enc); }; } // the steps' wood goes in where proc/main.js hands the fingers to the steps
-  F.render.destroy = function (R) { if (B && B.X.R === R) { if (Trees) Trees.drop(B); if (B.clocks) { B.clocks.q.destroy(); B.clocks.r.destroy(); for (const o of B.clocks.out) o.buf.destroy(); } F.brush.drop(B.X); B = null; } was.destroy(R); };
+  F.render.destroy = function (R) { if (B && B.X.R === R) { if (Trees) Trees.drop(B); if (B.clocks) { B.clocks.q.destroy(); B.clocks.r.destroy(); for (const o of B.clocks.out) o.buf.destroy(); } F.brush.free(B.Z); F.brush.drop(B.X); B = null; } was.destroy(R); };
   F.render.wheels = function (R, f, n) { for (let i = 0; i < n; i++) f[16 * i + 11] = f[16 * i + 1] === 1 && f[16 * i + 4] !== 0 ? 0.32 : 0; was.wheels(R, f, n); }; // a hamster's wheel that shakes (proc/main.js's wheelsDraw moves it to and fro) shakes in its strokes too
 
   function room(G, fn) { // the ms that this picture may take: what the steps of the physics, at the game's pace, leave of the time between two pictures
@@ -48,9 +48,14 @@ FBF.hook = (function () {
       if (Trees) { const o = G.ring.newest >= 0 ? F.ring.at(G.ring, G.ring.newest) : -1, f = G.ring.f, vx = o < 0 ? 0 : f[o + 4], vy = o < 0 ? 0 : f[o + 5], v = Math.hypot(vx, vy); if (v > 0.3) { B.ahead.x = vx / v; B.ahead.y = vy / v; } B.cam = B.cam || { eye: e, view: B.view, fov: 0 }; B.cam.fov = e[6]; Trees.show(G, B, B.cam, B.ahead, R.w, R.h, dt); } }
     X.S.time = room(G, fn); F.steps.felt(X.S, G.C.slips !== B.slips ? 1 : dt); B.slips = G.C.slips; const row = Trees && Trees.close(B) < CLOSE ? N.near : N.away, ck = B.clocks, out = ck && ts && !ck.sent ? ck.out.find((o) => !o.busy) : null; // a game that runs behind its time counts as late
     if (ts !== B.ts) { B.ts = ts; B.tc = ts ? { querySet: ts.querySet, beginningOfPassWriteIndex: ts.beginningOfPassWriteIndex } : undefined; B.tr = ts ? { querySet: ts.querySet, endOfPassWriteIndex: ts.endOfPassWriteIndex } : undefined; }
-    F.brush.draw(X, enc, vp, fn, { t: B.t, dt: g, rt: dt, tc: B.tc, tr: B.tr, tw: out ? ck.q : undefined, aim: aim, spin: (i) => B.spun[i], over: (p) => { if (R.across) { p.setPipeline(R.pipe); p.setBindGroup(0, R.bg); p.draw(R.E.St.nT * 4, 1, R.E.nS * 4); } if (X.hi && Trees) Trees.over(B, p); if (R.bn > 0) F.render.birdPaint(R, p, 0); if (R.un > 0) { p.setPipeline(R.upipe); p.setBindGroup(0, R.bg); p.setVertexBuffer(0, R.ubuf); p.draw(6, R.un); } } }); // the sticks across bare squares, the birds and the first gun's strokes have the game's own drawing
+    F.brush.draw(X, enc, vp, fn, { t: B.t, dt: g, rt: dt, tc: B.tc, tr: B.tr, tw: out ? ck.q : undefined, aim: aim, spin: (i) => B.spun[i], first: (p) => { if (X.hi && G.pipOn) F.small.under(B.Z, p, G.pipRect, R.w, R.h); }, over: (p) => { if (R.across) { p.setPipeline(R.pipe); p.setBindGroup(0, R.bg); p.draw(R.E.St.nT * 4, 1, R.E.nS * 4); } if (X.hi && Trees) Trees.over(B, p); if (R.bn > 0) F.render.birdPaint(R, p, 0); if (R.un > 0) { p.setPipeline(R.upipe); p.setBindGroup(0, R.bg); p.setVertexBuffer(0, R.ubuf); p.draw(6, R.un); } } }); // the sticks across bare squares, the birds and the first gun's strokes have the game's own drawing
     if (out) { enc.resolveQuerySet(G.qs, 0, 4, ck.r, 0); enc.resolveQuerySet(ck.q, 0, 6, ck.r, 256); enc.copyBufferToBuffer(ck.r, 0, out.buf, 0, 512); const o = G.ring.newest >= 0 ? F.ring.at(G.ring, G.ring.newest) : -1; out.k = B.k1; out.f = G.frameNo; out.spent = X.S.spent; out.row = row; out.hit = o >= 0 && !!(G.ring.u[o + 14] & F.LAYOUT.flag.touch); out.strips = X.hi ? L.todo.length : 0; out.sheet = !!X.hi && !!Trees && Trees.anew(B); out.land = !!X.hi; out.busy = true; ck.sent = out; } B.k1 = 0;
     B.spent.set(G.frameNo + 1, X.S.spent); N.row = row; row.time += X.S.time; row.ms += X.S.spent * X.S.rate; if (!G.testing && !G.C.paused && F.main.internals.flying()) { row.real += dt; row.n++; const c = G.C; if (N.k0 >= 0 && c.k >= N.k0 && c.target >= N.t0) { row.k += c.k - N.k0; row.game += c.target - N.t0; } N.k0 = c.k; N.t0 = c.target; for (const k in X.S.got) { row.got[k] = (row.got[k] || 0) + X.S.got[k]; row.ask[k] = (row.ask[k] || 0) + X.S.asked[k]; } } else N.k0 = -1;
+  };
+
+  F.render.window = function (R, enc, vp, eye, fn, rect, ts) { // the small viewport, in brush too (small.js)
+    if (!B || B.X.R !== R || !B.X.hi || game().testing) return was.window(R, enc, vp, eye, fn, rect, ts);
+    F.small.draw(B.Z, enc, vp, eye, rect, ts, { trees: Trees && Trees.store(B), at: F.nav.at, floor: F.world.heightAt(game().Wn, eye[0], eye[1]), birds: R.bn > 0 ? (cam, c, w, h) => F.render.birdPics(R, enc, 1, vp, cam, c, w, h) : null, over: (p, own) => { if (R.across) { p.setPipeline(R.pipe); p.setBindGroup(0, own); p.draw(R.E.St.nT * 4, 1, R.E.nS * 4); } if (R.bn > 0) F.render.birdPaint(R, p, 1); if (R.un > 0) { p.setPipeline(R.upipe); p.setBindGroup(0, own); p.setVertexBuffer(0, R.ubuf); p.draw(6, R.un); } } });
   };
 
   // ---- The numbers of a flight, for Tony to send: what the GPU and the CPU took since the page opened or since the last copy, beside trees and away from them

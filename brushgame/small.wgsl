@@ -1,0 +1,12 @@
+// The small viewport in brush (brushgame/small.js). It goes after forestlab/paint.wgsl in the brush's module, and it paints with what the big picture has: the same ink, washes, mist, light and seasons, only fewer of them.
+// Tony, 2026-12-26: "The second viewport is on the old style. Bring it up to date. It can draw a little simpler."
+@fragment fn fsVw(i: VlOut) -> @location(0) vec4<f32> { let c = landPaint(i) * exp(-0.55 * planeShade(i.w) * P_GREY); let end = min(smoothstep(0.0, 130.0, i.a.x - 4.0 * lnd.rt.w), smoothstep(1.55, 1.05, distance(i.w, cam.eye.xyz) / lnd.mst.z)); return vec4<f32>(mix(i.k.rgb, c, end), 1.0); } // the land's washes with the plane's shadow on them. Where the rows end they fade into the paper: this eye looks back up the valley too
+@fragment fn fsSw(i: SkOut) -> @location(0) vec4<f32> { let d = normalize(i.d); return vec4<f32>(mix(skyAt(d, true).rgb, skyLow(d), 0.55 * smoothstep(0.10, 0.03, d.z)), 1.0); } // the sky. The far hills stand paler than in the big picture, because the land before them ends sooner here
+@fragment fn fsB1(i: BlOut) -> @location(0) vec4<f32> { let c = blobOf(i); return vec4<f32>(c.rgb * exp(-0.55 * i.t.xyz), min(1.0, 1.35 * c.a) * smoothstep(0.55, 0.30, i.r.x / bru.v.x)); } // a tree's crown: one wash. A crown that would fill the view stands before the eye, so it stays away
+@fragment fn fsS1(i: StOut) -> @location(0) vec4<f32> { let K = strikeOf(i); let a = K.a * smoothstep(0.12, 0.06, i.c.y / bru.v.x); if (a < 0.02) { discard; } return vec4<f32>(tone(K.rgb), a); } // its trunk: one pull of the brush
+@fragment fn fsBt(i: BkOut) -> @location(0) vec4<f32> { return vec4<f32>(tone(textureSampleLevel(wback, ssam, i.q, 0.0).rgb), 1.0); } // the washes under the ink
+@vertex fn vsDw(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> @builtin(position) vec4<f32> { // the land's depth alone, a little behind its place: it hides the ink behind a hill, and never a plane that lies on it
+  let q = pieceAt(id, vi); let P = lva[q.x * u32(lnd.sg.z) + q.y].xyz; let v = P - cam.eye.xyz; let d = max(length(v), 1e-3); return cam.vp * vec4<f32>(P + v / d * min(0.8, 0.2 * d), 1.0);
+}
+@vertex fn vsNo(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { return vec4<f32>(f32(vi & 1u) * 4.0 - 1.0, f32(vi >> 1u) * 4.0 - 1.0, 0.0, 1.0); } // in the big picture: nothing gets painted where the small viewport lies on it
+@fragment fn fsNo() -> @location(0) vec4<f32> { return vec4<f32>(0.0); }

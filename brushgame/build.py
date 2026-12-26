@@ -7,9 +7,13 @@ with open(os.path.join(ROOT, 'build.py'), encoding='utf-8') as f:
 read = game['read']
 def renamed(root, name):  # the forest's store of trees and the game's store of saved flights have one name, FBF.store. On this page the trees' own is FBF.trees
     text = read(root, name)
+    if name == 'render/render.js':  # the small viewport's own pictures of the birds: render.js makes them, and only its own drawing could ask for them
+        if text.count(' birdPaint: birdPaint,') != 1:
+            raise SystemExit('render.js no longer hands out birdPaint')
+        text = text.replace(' birdPaint: birdPaint,', ' birdPaint: birdPaint, birdPics: birdPics,')
     return text.replace('FBF.store', 'FBF.trees').replace('F.store', 'F.trees') if name.startswith('forestlab/') else text
 game['read'] = renamed
-ORDER, AFTER = [], {'render/draw.wgsl': [('brushlab/brush.wgsl', 'brush'), ('brushlab/land.wgsl', 'land'), ('brushlab/rocks.wgsl', 'rocks'), ('forestlab/paint.wgsl', 'paint')], 'render/render.js': [('brushlab/steps.js', ''), ('brushlab/brush.js', ''), ('brushlab/rocks.js', ''), ('brushlab/land.js', '')], 'test/accept.js': [('forestlab/sample.js', ''), ('forestlab/tree.js', ''), ('forestlab/woods.js', ''), ('forestlab/store.js', ''), ('forestlab/paint.js', ''), ('forestlab/limbs.js', ''), ('forestlab/bend.js', ''), ('forestlab/fly.js', ''), ('brushgame/grove.js', ''), ('brushgame/dials.js', ''), ('brushgame/hook.js', '')]}
+ORDER, AFTER = [], {'render/draw.wgsl': [('brushlab/brush.wgsl', 'brush'), ('brushlab/land.wgsl', 'land'), ('brushlab/rocks.wgsl', 'rocks'), ('forestlab/paint.wgsl', 'paint'), ('brushgame/small.wgsl', 'small')], 'render/render.js': [('brushlab/steps.js', ''), ('brushlab/brush.js', ''), ('brushlab/rocks.js', ''), ('brushlab/land.js', '')], 'test/accept.js': [('forestlab/sample.js', ''), ('forestlab/tree.js', ''), ('forestlab/woods.js', ''), ('forestlab/store.js', ''), ('forestlab/paint.js', ''), ('forestlab/limbs.js', ''), ('forestlab/bend.js', ''), ('forestlab/fly.js', ''), ('brushgame/grove.js', ''), ('brushgame/dials.js', ''), ('brushgame/small.js', ''), ('brushgame/hook.js', '')]}
 for e in game['ORDER']:
     ORDER.append(e); ORDER += AFTER.pop(e[0], [])
 if AFTER:
