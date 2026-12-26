@@ -180,8 +180,6 @@ The crew phase's weapons (13). Tony answered eleven weapon questions on 2026-12-
 - how fast Sister tires, what a tired hit does, and what rests her [Claude's pick: a campfire night rests her]
 - how long the Hundred Ants' answer takes [Claude's pick: three of the game's days, which is 36 minutes at b216's day of 12 minutes]
 
-**The paper start button's place** [open since 2026-12-25, for the run's build] (4.2). [Claude's pick: beside Home, in the options' Game tab.]
-
 ### 2.5 Tony's specs still to come
 
 Build nothing that depends on these until Tony sends them:
@@ -255,7 +253,7 @@ The run's loop is not built. The new code has the matchstick plane's flight alon
 - **Away for a week or less**: the game resumes the matchstick plane where it was (4.3).
 - **Away for more than a week**: a paper start.
 - **Home**: the player starts again in the start plane (9.1), when the parts at hand can build it. With too few parts, Home leads to a paper start. [Claude's reading: a game over goes by the same test. Today Home makes the start plane for free (9.1), so with the stock it takes its parts from there.]
-- **The paper start button**: the player can choose a paper start. [Claude's readings: it takes the place of build 94's Fold button. A paper start loses nothing: the standing plane's parts go into the stock, and the waiting plane is built from them.] Its place on the screen is open (2.4).
+- **The paper start button**: the player can choose a paper start. The button stands beside Home, in the options' Game tab (Tony, 2026-12-25, 18:02: "Beside Home"). [Claude's readings: it takes the place of build 94's Fold button. A paper start loses nothing: the standing plane's parts go into the stock, and the waiting plane is built from them.]
 
 Tony's calls on the run (2026-12-02):
 - A dart that stops ends its own flight, and so does a falcon that catches it. The waiting plane keeps every part, and it waits in the next tree (in place of build 94's first garage, 2026-12-21). A new dart continues the run.
@@ -290,7 +288,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 
 - **The top right corner** [Tony, 2026-12-23, 21:34: "make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."]: the small viewport (the bird camera's window, 9.5) is 160 by 120 px and stands in the corner with no margin. Left of it stand three buttons, one over the other: Options, the super build (9.1) and the super wind (9.2). From b215 to b223 they stood in a row below it (22:46: "Move the top right buttons below the port. They're obscuring forward."). At b224 they went back [2026-12-24, 17:12: "Move options and the powers around the corner again but make them and the  bands part a little transparent."]: these three buttons, the bands' circle and the counters let the game show through (their ground is half clear [Claude's number]). The options' panel opens under them.
 - The Options button opens a small panel (`proc/opts.js`).
-- **Its tabs** [b229, Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."]: Game, Sound, Graphics and Terrain. Game holds Home, Hide status, Accept test, the graph of the monitor, the game speed, the impact time, the part limits and easy mode [b241]. Sound holds everything of the sound. Graphics holds Skeleton, the frame rate, the camera and the monitor's list. Terrain holds the world's scale [where the older settings went: Claude]. The panel opens at the tab that was open last. A new setting goes in the tab that it belongs to.
+- **Its tabs** [b229, Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."]: Game, Sound, Graphics and Terrain. Game holds Home, Hide status, Accept test, the graph of the monitor, the game speed, the impact time, the part limits and easy mode [b241], and the paper start button goes beside Home (4.2) [new]. Sound holds everything of the sound. Graphics holds Skeleton, the frame rate, the camera and the monitor's list. Terrain holds the world's scale [where the older settings went: Claude]. The panel opens at the tab that was open last. A new setting goes in the tab that it belongs to.
 - **Full screen** [b232, Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."]: a picture button on the panel's top bar, left of the Game tab. It stays in place at every tab. A press acts and closes the panel.
 - **The monitor** [b232, Tony, 2026-12-25, 07:33: "Graphics settings should also show the rendering details, resolution, and most of the perf monitor stuff. Game shows the graph and frame rate.", and 07:34, when Claude had put the graph on the game's screen: "No game options gets the perf visual and a legend."]: it lies in the options, and nothing of it is on the game any more.
   - **Game**: the frame rate, the build's name, the graph of the last 240 frames, and its legend with a number at each color: the frame time, the CPU time, the late frames, and the aim (the time that a frame has).
