@@ -14,13 +14,13 @@ FBF.steps = (function () {
   const PRICE = {}, NAMES = ORDER.map((o) => o[0]); for (const [k, p] of ORDER) PRICE[k] = p;
   const TIME = 5; // ms of the GPU for one picture (Claude's number: the game's physics needs the most of a refresh)
   const zero = () => { const o = {}; for (const k of NAMES) o[k] = 0; return o; };
-  function make() { return { time: TIME, rate: 1, left: 0, spent: 0, free: false, got: zero(), asked: zero(), share: {}, n: 0 }; } // free: no limit (Measure's ladder)
-  function begin(S) { S.left = S.free ? 1e9 : S.time / S.rate + Math.max(-2, Math.min(0.35, S.left < 1e8 ? S.left : 0)); S.spent = 0; S.n++; for (const k of NAMES) { S.got[k] = 0; S.asked[k] = 0; } } // what the picture before had left over, too little for a step, counts on; so does what it took too much
+  function make() { return { time: TIME, rate: 1, left: 0, spent: 0, free: false, slow: 1, turn: 0, go: true, got: zero(), asked: zero(), share: {}, n: 0 }; } // free: no limit (Measure's ladder). slow: under 1, the painting of a new place adds steps only in that share of the pictures (go), so an eye can follow it: the lab's Time slider sets it
+  function begin(S) { S.left = S.free ? 1e9 : S.time / S.rate + Math.max(-2, Math.min(0.35, S.left < 1e8 ? S.left : 0)); S.spent = 0; S.n++; S.turn += S.free ? 1 : S.slow; S.go = S.turn >= 1; if (S.go) S.turn = S.slow < 1 && !S.free ? S.turn - 1 : 0; for (const k of NAMES) { S.got[k] = 0; S.asked[k] = 0; } } // what the picture before had left over, too little for a step, counts on; so does what it took too much
   function take(S, k, most, least) { // how many steps k this picture paints: as many as its time still allows, of most, and never under least
     const p = PRICE[k], n = Math.max(Math.min(least || 0, most), Math.min(most, Math.floor(S.left / p + 1e-6))); S.left -= n * p; S.spent += n * p; S.got[k] += n; S.asked[k] = Math.max(S.asked[k], S.got[k] - n + most); return n;
   }
   function some(S, k, all, least) { // steps that every picture needs again, near ones first (a tree, a page of lines): how many of all. Their share goes down slowly and up quickly, so nothing flickers. least: so many show even with no time left
-    if (!(all > 0)) return 0; const o = S.share[k] === undefined ? (S.free ? 1 : 0) : S.share[k], can = S.free ? 1 : Math.min(1, Math.max(0, S.left) / (all * PRICE[k])), s = S.share[k] = can > o ? Math.min(can, o + 0.20) : Math.max(can, o - 0.04), n = Math.min(all, Math.max(least || 0, Math.ceil(s * all))); S.asked[k] += all; S.got[k] += n; S.left -= n * PRICE[k]; S.spent += n * PRICE[k]; return n;
+    if (!(all > 0)) return 0; const o = S.share[k] === undefined ? (S.free ? 1 : 0) : S.share[k], full = S.free ? 1 : Math.min(1, Math.max(0, S.left) / (all * PRICE[k])), can = S.go ? full : Math.min(full, o), s = S.share[k] = can > o ? Math.min(can, o + 0.20) : Math.max(can, o - 0.04), n = Math.min(all, Math.max(least || 0, Math.ceil(s * all))); S.asked[k] += all; S.got[k] += n; S.left -= n * PRICE[k]; S.spent += n * PRICE[k]; return n;
   }
   function cut(S) { S.share = {}; S.left = 0; } // another place: the painting starts from white paper
   function saw(S, ms, spent) { if (ms > 0 && ms < 200 && spent > 0) S.rate += 0.08 * (Math.max(0.05, Math.min(20, ms / spent)) - S.rate); } // the GPU took ms for a picture of steps worth spent
