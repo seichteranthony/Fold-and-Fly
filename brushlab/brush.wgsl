@@ -222,7 +222,8 @@ fn ringOf(q: vec2<f32>, r0: f32, hw: f32, px: f32, sd: f32, sh: f32, dry: f32) -
 }
 
 // ---- The props: "a slowly rotating S inscribed in a circle as one smooth brushstroke." (Dec 18) At rest, and as a piece that broke off: "A single prop blade is a curve of the S as now. Just filled and made from tan woor." (Dec 25)
-// "The prop should be a little less twisted and more round with red tips." (Dec 25, 17:58) So it is a round paddle with a red end. "The blade needs to straighten some more.  Just make it straight." (Dec 25, 18:52) So at rest a blade is straight, and a prop that turns bends into its S, over BOW rad a half. The tips draw the circle, so while it turns the circle is red too
+// "The prop should be a little less twisted and more round with red tips." (Dec 25, 17:58) So it is a round paddle with a red end. "The blade needs to straighten some more.  Just make it straight." (Dec 25, 18:52) So at rest a blade is straight, and a prop that turns bends into its S, over BOW rad a half.
+// "Black prop outline, a hint of red just inside it. Transparent 40% prop draws when running." (Dec 25, 20:11) So the circle is a stroke of ink with a thin soft red line inside it, and the S that turns lets 40% of what is behind it through (SEE)
 struct ROut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: vec3<f32>, @location(2) @interpolate(flat) b: vec4<f32> }
 @vertex fn vsR(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) t: vec4<f32>, @location(3) d: vec4<f32>) -> ROut { // an instance a prop, or a blade that flies by itself. a: its joint (or -1), its radius (m), its sense of turn, its seed.
   // b: with no joint, its hub's place in the world, and how far it is turned (rad). t: with no joint, its turn (a quaternion). d: from where to where each of its two blades is there (0 the hub, 1 the tip)
@@ -230,16 +231,17 @@ struct ROut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @locat
   let r = a.y * 1.12; let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)) * 2.0 - 1.0; let ax = qrot(q, vec3<f32>(1.0, 0.0, 0.0)); let az = qrot(q, vec3<f32>(0.0, 0.0, 1.0));
   var o: ROut; o.p = cam.vp * vec4<f32>(at + r * (c.x * ax + c.y * az), 1.0); o.q = c * 1.12; o.k = vec3<f32>(a.w, ph, spin); o.b = d; return o;
 }
-const WOOD = vec3<f32>(0.80, 0.625, 0.41); const TIPS = vec3<f32>(0.76, 0.13, 0.09); const TIP = 0.80; // TIP: the red begins at this share of a blade
+const WOOD = vec3<f32>(0.80, 0.625, 0.41); const TIPS = vec3<f32>(0.76, 0.13, 0.09); const TIP = 0.80; const SEE = 0.60; // TIP: the red begins at this share of a blade
 fn blade(s: f32) -> f32 { let q = clamp((s - 0.60) / 0.40, 0.0, 1.0); return mix(0.24, 1.0, smoothstep(0.0, 0.62, s)) * sqrt(1.0 - q * q); } // how wide a blade is along it: narrow at the hub, widest past its middle, round at the tip
 @fragment fn fsR(i: ROut) -> @location(0) vec4<f32> {
   let e = max(max(fwidth(i.q.x), fwidth(i.q.y)), 1e-5); let sd = i.k.x; let ph = i.k.y; let spin = i.k.z; let r = length(i.q);
   let q = vec2<f32>(cos(ph) * i.q.x + sin(ph) * i.q.y, cos(ph) * i.q.y - sin(ph) * i.q.x); let up = select(-1.0, 1.0, q.y >= 0.0);
   let bow = max(BOW * spin, 0.02); let brh = 0.49 / sin(0.5 * bow); let bln = brh * bow; let c = q * up + vec2<f32>(brh * cos(0.5 * bow), -0.49); let an = atan2(c.y, c.x) / bow + 0.5; let s = clamp(an, 0.0, 1.0); let d = length(c) - brh; let past = (abs(an - 0.5) - 0.5) * bln; // an S of two equal bends, or a straight line at rest (bow: how far a half bends, brh: that bend's radius, bln: its length, in the prop's radii): s the way along this half, from the hub to the tip, d how far outside its curve, and past how far beyond its ends
   var col = INK; var a = 0.0;
-  if (spin > 0.01) { // it turns: the S in ink with its red ends, and the red circle that the tips draw, a brush stroke each
-    let th = fract((atan2(i.q.y, i.q.x) - 0.4 * ph) / 6.2831853 + 0.17 * sd); let k = 6.06 / e; let h = max(0.017 / e, 0.62); let y = (r - 0.965) / e; let br = hairs(th * 9.0, y, h, sd); let ro = max(brush(th * k, 1e5, y, h * (1.0 - 0.45 * th), 1.0, br, sd, 0.05 + 0.28 * th), brush(1e5, (0.12 - th) * k, y - 0.5 * h, 0.55 * h, 0.10 * k, br, sd, 0.25));
-    let l = bln / e; let S = 0.5 + 0.5 * up * s; let hs = max(0.040 / e, 0.8) * (0.62 + 0.38 * sin(3.1416 * S)); let bl = step(past, 0.06) * brush(S * 2.0 * l, (1.0 - S) * 2.0 * l + 2.0, up * d / e, hs, 0.55 * l, hairs(S * 5.0, up * d / e, hs, sd + 3.0), sd + 3.0, 0.04); col = mix(INK, TIPS, max(smoothstep(TIP - 0.02, TIP + 0.05, s) * bl, ro * (1.0 - bl)) / max(max(ro, bl), 1e-3)); a = 0.95 * spin * max(ro, bl);
+  if (spin > 0.01) { // it turns: the circle in ink, a brush stroke, the hint of red that the tips draw just inside it, and the see-through S with its red ends
+    let th = fract((atan2(i.q.y, i.q.x) - 0.4 * ph) / 6.2831853 + 0.17 * sd); let k = 6.06 / e; let h = max(0.025 / e, 0.95); let y = (r - 0.970) / e; let br = hairs(th * 9.0, y, h, sd); let ro = max(brush(th * k, 1e5, y, h * (1.0 - 0.45 * th), 1.0, br, sd, 0.05 + 0.28 * th), brush(1e5, (0.12 - th) * k, y - 0.5 * h, 0.55 * h, 0.10 * k, br, sd, 0.25));
+    let l = bln / e; let S = 0.5 + 0.5 * up * s; let hs = max(0.040 / e, 0.8) * (0.62 + 0.38 * sin(3.1416 * S)); let bl = step(past, 0.06) * brush(S * 2.0 * l, (1.0 - S) * 2.0 * l + 2.0, up * d / e, hs, 0.55 * l, hairs(S * 5.0, up * d / e, hs, sd + 3.0), sd + 3.0, 0.04); let hr = max(0.020, 1.0 * e); let red = 0.40 * exp(-pow((r - 0.970 + h * e + 0.8 * hr) / hr, 2.0)) * (0.75 + 0.5 * tex(th * 14.0 + sd, 2.0));
+    col = TIPS; a = red; { let k = SEE * bl; col = mix(col, mix(INK, TIPS, smoothstep(TIP - 0.02, TIP + 0.05, s)), k / max(k + a * (1.0 - k), 1e-4)); a = k + a * (1.0 - k); } { let k = 0.95 * ro; col = mix(col, INK, k / max(k + a * (1.0 - k), 1e-4)); a = k + a * (1.0 - k); } a *= spin;
   }
   if (spin < 0.99) { // at rest: each blade a straight round paddle, tan wood with its grain and a red end, in a thin line of ink
     let B = select(i.b.zw, i.b.xy, up > 0.0); let jag = 0.05 * (tex(d * 60.0 + sd * 9.0, 3.0) - 0.5); let W = 0.135 * blade(s); let side = max(abs(d) - W, max(past, max((B.x + jag * step(0.01, B.x) - s) * bln, (s - B.y - jag * step(B.y, 0.99)) * bln)));

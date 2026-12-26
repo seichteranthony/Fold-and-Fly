@@ -42,7 +42,7 @@ Tony's order, 2026-12-25 ("Yes, that order"):
 
 - An outline runs where a surface ends, where a square is gone, and where the surface turns away from the eye. Tony, 2026-12-25: "The plane major solids should look more like they're drawn as a continuous line around, starting and ending at a corner or broad side where the brushwork blends." So the largest surface takes its whole border as one stroke, a smaller one takes what is left of its own, and a stroke that comes round to its start runs on past that corner and lifts off there. The slit beside a flap and a fin's foot inside its hull get no line. Each line stands just outside its edge, so its own paper hides none of it.
 - **The stroke** (`brush` in `brush.wgsl`) is the same for the plane, the props and the land: the tip goes down at a slant and presses, the line runs thinner between the corners, and at the end it thins to one side while the bristles part. A line across the picture is thinner than one down it.
-- **The props:** an S in its circle while they turn. At rest each half of the S is a blade, filled, in tan wood (`fsR`). Tony, 2026-12-25: "The prop should be a little less twisted and more round with red tips." and then "The blade needs to straighten some more.  Just make it straight." So a blade at rest is a straight round paddle, and its last fifth is red. A prop that turns keeps its S, whose halves bend over 2.1 rad (`W.bow` in `brush.js`), and as it slows down they straighten into the blades. Its tips show as a thin red ring. The S and the ring are Claude's reading and pick. `vsR` draws a prop on its joint, with each blade whole or broken off, or one loose blade at any place and turn that it is told.
+- **The props:** an S in its circle while they turn. At rest each half of the S is a blade, filled, in tan wood (`fsR`). Tony, 2026-12-25: "The prop should be a little less twisted and more round with red tips." and then "The blade needs to straighten some more.  Just make it straight." So a blade at rest is a straight round paddle, and its last fifth is red. A prop that turns keeps its S, whose halves bend over 2.1 rad (`W.bow` in `brush.js`), and as it slows down they straighten into the blades. Tony, 2026-12-25: "Black prop outline, a hint of red just inside it. Transparent 40% prop draws when running." So its circle is a stroke of ink with a thin soft red line inside it, and 40% of what is behind the S shows through (`SEE`). That the 40% is for the S and not for the ring is Claude's reading. `vsR` draws a prop on its joint, with each blade whole or broken off, or one loose blade at any place and turn that it is told.
 - A rib under paper shows only by its load: nothing in calm flight, then black, then red.
 - A stick in the open is brown with a colored head, then orange, then red.
 - **A force line fades in.** Tony, 2026-12-25: "The force lines on wings and stuff need a half second fade on, so that chatter doesn't appear." `loadC` keeps a slow load for each end of a stick (`slowly`): it takes half a second of the player's time (`W.fade`) to come up to the real load, and a fifth of that to fall. The line follows it softly. In the recorded flight no line's ink jumps by more than 15% from one picture to the next, where 46,000 a second did before. A broken stick shows at once.
@@ -120,13 +120,15 @@ Then the painter starts from white paper with 3, 5 and 8 ms a picture. The rows 
 
 Tony's phone (Galaxy S20 Ultra, 1080 x 2033), GPU ms a picture:
 
-| | The game today | Lab 6 | Lab 7 | Lab 8 | Lab 9 |
-|---|---|---|---|---|---|
-| High over the valley | 2.2 | 9.5 | 7.4 | 6.5 | 5.3 |
-| In flight | 2.4 | 9.5 | 6.9 | 7.2 | 6.0 |
-| After the crash | 2.5 | 7.9 | 5.9 | 6.7 | 5.6 |
+| | The game today | Lab 6 | Lab 7 | Lab 8 | Lab 9 | Lab 10 | Lab 10, the painter in 5 ms |
+|---|---|---|---|---|---|---|---|
+| High over the valley | 1.9 | 9.5 | 7.4 | 6.5 | 5.3 | 5.2 | 3.3 |
+| In flight | 2.2 | 9.5 | 6.9 | 7.2 | 6.0 | 5.5 | 3.9 |
+| After the crash | 2.5 | 7.9 | 5.9 | 6.7 | 5.6 | 5.8 | 3.5 |
 
-In lab 8 the washes and the sky were still the largest part (2.5, 2.3 and 2.2 ms), and the CPU took 1.8, 2.9 and 1.9 ms to give the GPU its orders. The river's wiggles and the stipple's grids took most of that. In lab 9 the CPU took 1.0 ms. The parts of lab 9 (high, flight, crash): the empty picture 0.75, 0.74 and 0.67 ms, the paint laid on the land 1.5, 1.6 and 1.5 ms, the strips 0.85, 0.7 and 0.7 ms, the stipple 0.6, 1.2 and 1.0 ms, the land's lines 0.6, 0.5 and 0.4 ms, the plane about 1 ms. So the largest part is the paint laid on the land. In lab 10 only the few pieces under the plane's shadow look for that shadow. No phone has timed lab 10 yet.
+The columns by lab are the ladder's last row: every step in each picture. The last column is the painter as the game would run it. From white paper it is complete after 5, 5 and 7 pictures with 5 ms, and after 39, 34 and 36 with 3 ms. A picture then takes 2.9 to 3.0 ms with 3 ms.
+
+In lab 8 the washes and the sky were still the largest part (2.5, 2.3 and 2.2 ms), and the CPU took 1.8, 2.9 and 1.9 ms to give the GPU its orders. The river's wiggles and the stipple's grids took most of that. In lab 9 the CPU took 1.0 ms. The parts of lab 9 (high, flight, crash): the empty picture 0.75, 0.74 and 0.67 ms, the paint laid on the land 1.5, 1.6 and 1.5 ms, the strips 0.85, 0.7 and 0.7 ms, the stipple 0.6, 1.2 and 1.0 ms, the land's lines 0.6, 0.5 and 0.4 ms, the plane about 1 ms. So the largest part is the paint laid on the land. In lab 10 only the few pieces under the plane's shadow look for that shadow, and the paint laid on the land takes 1.4, 1.2 and 1.3 ms.
 
 ## Into the main build
 
