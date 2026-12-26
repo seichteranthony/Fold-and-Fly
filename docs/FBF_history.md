@@ -3306,3 +3306,23 @@ Tony, 2026-12-25, 21:55, with build 246's phone log: "Fix whatever is late first
 **New for the game itself.** A flight that was saved before the trees came gets a clearing round its plane, so no trunk stands in it. When the brush cannot start, the older drawing paints and the status line says why.
 
 **Checks here**, on the software GPU: 118 steps with a cut end in the same state as on build 255's page. Three saved flights of build 255 go on step for step as they do in build 255, and a flight of build 256 opens in build 255. Home, a lost GPU, an accept test before a flight and a brush that cannot start give no errors. The accept test's short pass gives the same answer in each of its 20 checks as build 255's page (7 fail on this software GPU with either build). 364 of 364 unit tests. No phone has run it at its commit.
+
+### Build 258: the hit warning, the bald eagle and a smaller boss (2026-12-26)
+
+Claude made these as three builds (255 to 257), and none of them went out before Tony's next notes. They are one build now, on top of build 256 (in brush, with trees) of another conversation. Tony, 13:11: "Push it live".
+
+**The golden eagle.** Tony, 09:32, on build 252: "Bird too big by like 30%. Golden eagle lv1 should hurt." It is 13 m wide at level 10 in place of 18.5, and 5.5 m at level 1. The sizes of the levels follow from the level 10, and no number was set for the damage. The first hit of a level 1 takes half of the start plane's tail. 10:44: "Golden eagles are only bosses and final bosses." So the waves and the button send it at level 10 alone.
+
+**The mark of a hit** (spec 12.16). Tony, 10:29: "Do a pass on the hit warning ui. No line from the bird, just the incoming hit.  It should be a nice 3d thing oriented wth the plane and with timing indicators." A dial of 12 paper blocks lies round the place of the hit, and an arrow comes down on it. It is one mark for every bird and for the raven's stone. The dashed line and the ring on the page, the raven's two brush rings and the ochre paint in the shader are gone.
+
+**The mark, second pass.** Tony, 12:04, on the pictures: "Let's make the pips of that ring a little less tall. And the dodge window shrinks to 1/3rd. It's a little to bright red maybe. Add some dark orange accents throughout. And it should have an instability to it, like a pulse of the ring diameter and the pieces move apart and together".
+
+- The blocks are 0.22 of the ring's radius high (0.36 before). The red went from (190, 48, 30) to (158, 40, 26), and the sides of the blocks and every second face of the arrow are dark orange.
+- Each block goes out and back along its own way, faster and wider after the lock.
+- The dodge window is the last third of the time for every bird (spec 12.9). It was 46% for the merlin and 59% for the eagle.
+
+**Found on the way**: the locked aim took the straight way, so a plane in a gentle turn was never hit, whenever the turn began. With a window of a third that made no sense. A bird now aims ahead round the turn that the plane is in, as the raven's stone did from the start, and only what the pilot changes after that helps. How far a bird still corrects was a number for each kind (12 to 50 cm), and it is one rule for all now.
+
+**The bald eagle** (spec 12.17). Tony, 10:44: "Add some bald eagles for the lower level stuff." 10:46, to the question what it attacks: "2." (the tail, a charge like a smaller golden eagle). It is 3.2 m wide at level 1 and 7.5 m at level 10, and it flies the golden eagle's charge by the same code. From wave 9 to 20 one leads each wave.
+
+**Smaller things**: the countdown of a wave with the boss said up to 0.7 s too much. An eagle's pupil lay hidden under its iris since build 251.

@@ -341,8 +341,8 @@ fn birdGrain(p: vec2<f32>, S: f32) -> f32 { let q = p / S; let a = 0.6 * birdN(q
   let ex = max(max(-x, x - L), 0.0); let B = length(vec2<f32>(ex, y)) / h; let soft = 1.0 / max(h, 0.5); var a = (1.0 - smoothstep(1.0 - soft * 0.9, 1.0 + soft * 0.6, B)) * min(1.0, h * 1.3); if (a <= 0.003) { discard; }
   let v = clamp(y / h, -1.0, 1.0) * 0.5 + 0.5; let br = 0.62 * birdN(u * 14.0 + seed * 17.3, v * 10.0 + seed * 3.1) + 0.38 * birdN(u * 52.0 + seed * 5.0, v * 23.0 + 31.0); let dr = i.k.z * (0.15 + 0.75 * smoothstep(0.35, 1.0, un)) * clamp(h / (2.2 * S), 0.25, 1.0);
   a *= smoothstep(dr - 0.16, dr + 0.16, br + 0.12); a = clamp(a * (0.92 + 0.15 * smoothstep(0.55, 0.95, B) + 0.1 * (br - 0.5)) * 1.04, 0.0, 1.0); a = 0.3 * (clamp(2.0 * a, 0.0, 1.0) * g + clamp(2.0 * a - 1.0, 0.0, 1.0) * (1.0 - g)) + 0.7 * a; // the paper's grain takes the ink on its peaks first
-  let paint = floor(i.k.w / 100.0); a *= select(1.0, fract(i.k.w), paint > 1.5); // build 243: a mark's own paint (render/bird.js's RED, OCHRE and INK) and how strong it is. A bird's strokes are plain ink
-  return vec4<f32>(select(select(vec3<f32>(0.085, 0.075, 0.07), vec3<f32>(0.80, 0.47, 0.10), paint == 3.0), vec3<f32>(0.76, 0.13, 0.07), paint == 2.0) * a, a);
+  let paint = floor(i.k.w / 100.0); a *= select(1.0, fract(i.k.w), paint > 1.5); // build 243: a mark's own paint (render/bird.js's RED and INK) and how strong it is. A bird's strokes are plain ink
+  return vec4<f32>(select(vec3<f32>(0.085, 0.075, 0.07), vec3<f32>(0.76, 0.13, 0.07), paint == 2.0) * a, a);
 }
 
 struct HOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: u32 }
