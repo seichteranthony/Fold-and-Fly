@@ -16,8 +16,16 @@ const HINT = 0.20; // how much of its color a crown keeps near the ground
 const MISTAT = 14.0; // m past which the mist starts among trees
 fn wooded(p: vec2<f32>) -> vec2<f32> { let q = (p - wdu.m.xy) * wdu.m.z; if (wdu.m.w < 0.5 || min(q.x, q.y) <= 0.0 || max(q.x, q.y) >= 1.0) { return vec2<f32>(0.0); } let e = min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)); return textureSampleLevel(wmp, wsm, q, 0.0).rg * smoothstep(0.0, 0.08, e); }
 const BROWN = vec3<f32>(0.135, 0.105, 0.085);
-fn hint(kind: i32) -> vec3<f32> { if (kind == 0) { return P_ROSE; } if (kind == 1) { return 0.75 * P_GREEN + 0.10 * P_OCHRE; } if (kind == 2) { return 0.45 * P_GREEN + 0.55 * P_OCHRE; } return 0.65 * P_GREEN + 0.30 * P_RUST; }
-fn leafy(kind: i32, much: f32, grey: f32) -> vec3<f32> { let C = lnd.fl.w; return WHITE * exp(-(much * mix(HINT * select(1.0, 1.7, kind == 0), 1.0, smoothstep(0.0, 0.7, C)) * hint(kind) + grey * mix(1.0, 0.45, C) * P_GREY)); } // the paint of a crown: a hint of its color near the ground, all of it from high up
+// A crown's color goes with the season (land.wgsl's seasons): cherry blossom, then green, then the reds and the golds, then bare twigs. Tony's kinds: cherry, elm, birch, oak. The colors of the last three seasons are Claude's pick
+fn hint(kind: i32, W: vec4<f32>) -> vec3<f32> {
+  if (kind == 0) { return W.x * P_ROSE + W.y * (0.85 * P_GREEN + 0.05 * P_RUST) + W.z * (0.75 * P_RUST + 0.40 * P_ROSE); }
+  if (kind == 1) { return W.x * (0.75 * P_GREEN + 0.10 * P_OCHRE) + W.y * (1.05 * P_GREEN + 0.08 * P_OCHRE) + W.z * (0.95 * P_OCHRE + 0.12 * P_GREEN); }
+  if (kind == 2) { return W.x * (0.45 * P_GREEN + 0.55 * P_OCHRE) + W.y * (0.75 * P_GREEN + 0.35 * P_OCHRE) + W.z * 1.20 * P_OCHRE; }
+  return W.x * (0.65 * P_GREEN + 0.30 * P_RUST) + W.y * (0.95 * P_GREEN + 0.22 * P_RUST) + W.z * (0.80 * P_RUST + 0.35 * P_OCHRE) + W.w * 0.80 * P_RUST;
+}
+fn leaves(kind: i32, W: vec4<f32>) -> f32 { return dot(W, vec4<f32>(1.0, 1.0, 0.82, select(0.03, 0.20, kind == 3))); } // how many of its leaves a crown has. An oak keeps some dry ones in winter
+fn tint(kind: i32, W: vec4<f32>) -> vec3<f32> { return hint(kind, W) * mix(HINT * dot(W, vec4<f32>(select(1.0, 1.7, kind == 0), 1.0, 1.5, 1.0)), 1.0, smoothstep(0.0, 0.7, lnd.fl.w)); } // a hint of its color near the ground, all of it from high up
+fn leafy(tin: vec3<f32>, much: f32, grey: f32) -> vec3<f32> { return WHITE * exp(-(much * tin + grey * mix(1.0, 0.45, lnd.fl.w) * P_GREY)); } // the paint of a crown: tin its color now (tint)
 fn mistOf(w: vec3<f32>) -> vec2<f32> { return mistAt(w, lnd.fl.x, 0.5, 1.0); }
 
 // ---- Pass 0: "a fading in blob and a strike"
@@ -30,17 +38,19 @@ fn farOf(e: vec2<f32>) -> Far {
   let P = toPx(c); let Fp = toPx(f) - P; let F = cam.eye.w / d; let down = abs(v.z) / d; let rx = max(B.x * F, 1.6 * S); let ry = max(max(0.5 * (A.w - L.z) * sqrt(max(0.0, 1.0 - down * down)) * F, B.x * down * F), 1.6 * S); return Far(P, Fp, mix(Fp, toPx(tp) - P, 0.86), vec2<f32>(rx, ry), c, vec4<f32>(B.z, B.w, B.y * F, 0.0), mistOf(mid), d, min(c.w, min(f.w, tp.w)) >= 0.5);
 }
 fn nearOf(d: f32) -> f32 { return clamp(1.0 - log2(max(d, 8.0) / 8.0) / 6.0, 0.0, 1.0); } // 1 at 8 m, 0 at 512 m
-struct BlOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) e: vec2<f32>, @location(1) @interpolate(flat) r: vec4<f32>, @location(2) @interpolate(flat) k: vec4<f32>, @location(3) @interpolate(flat) l: vec3<f32> }
+struct BlOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) e: vec2<f32>, @location(1) @interpolate(flat) r: vec4<f32>, @location(2) @interpolate(flat) k: vec4<f32>, @location(3) @interpolate(flat) l: vec3<f32>, @location(4) @interpolate(flat) t: vec4<f32> }
 struct BlTo { @location(0) c: vec4<f32>, @location(1) d: vec4<f32> }
 const RIM = array<vec2<f32>, 8>(vec2<f32>(-0.4142, -1.0), vec2<f32>(0.4142, -1.0), vec2<f32>(-1.0, -0.4142), vec2<f32>(1.0, -0.4142), vec2<f32>(-1.0, 0.4142), vec2<f32>(1.0, 0.4142), vec2<f32>(-0.4142, 1.0), vec2<f32>(0.4142, 1.0)); // the corners round a circle of 1, as a strip
 @vertex fn vsBl(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> BlOut {
   let e = wsp[ii]; let T = farOf(e); var o: BlOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (!T.on) { return o; } let q = 1.25 * RIM[vi];
-  o.p = vec4<f32>((T.P + q * T.r) * vec2<f32>(2.0, -2.0) / bru.v.xy * T.c.w, T.c.z, T.c.w); o.e = q; o.r = vec4<f32>(T.r, smoothstep(0.0, 1.0, e.y) * (1.0 - 0.48 * T.m.y), nearOf(T.d)); o.k = vec4<f32>(T.k.xy, T.m); o.l = skyLow(vec3<f32>(lnd.fw.xy, 0.0)); return o;
+  o.p = vec4<f32>((T.P + q * T.r) * vec2<f32>(2.0, -2.0) / bru.v.xy * T.c.w, T.c.z, T.c.w); o.e = q; o.r = vec4<f32>(T.r, smoothstep(0.0, 1.0, e.y) * (1.0 - 0.48 * T.m.y), nearOf(T.d)); o.k = vec4<f32>(T.k.xy, T.m); o.l = skyLow(vec3<f32>(lnd.fw.xy, 0.0)); let W = seasons(); o.t = vec4<f32>(tint(i32(T.k.x), W), leaves(i32(T.k.x), W)); return o; // t: the crown's color now, and how many of its leaves are there
 }
 @fragment fn fsBl(i: BlOut) -> BlTo { // the blob: one wash, dark along its wet edge and toward its foot
-  let S = bru.s.x; let kind = i32(i.k.x); let sd = i.k.y; let e = i.e; let at = vec2<f32>(fract(sd * 0.00137), fract(sd * 0.0091)); let T = textureSampleLevel(ltex, lsam, at + e * 0.19, 1.0); let U = textureSampleLevel(ltex, lsam, at.yx + e * 0.47, 1.0); let n = 0.6 * T.r + 0.4 * U.b; let l = length(e);
+  let S = bru.s.x; let sd = i.k.y; let e = i.e; let at = vec2<f32>(fract(sd * 0.00137), fract(sd * 0.0091)); let T = textureSampleLevel(ltex, lsam, at + e * 0.19, 1.0); let U = textureSampleLevel(ltex, lsam, at.yx + e * 0.47, 1.0); let n = 0.6 * T.r + 0.4 * U.b; let l = length(e);
   let edge = 0.98 + 1.5 * (n - 0.5) - l - 1.2 * smoothstep(1.10, 1.25, l); let soft = clamp(1.6 * max(S, 0.6 * lnd.av.w) / min(i.r.x, i.r.y), 0.02, 0.7); let in0 = smoothstep(-0.5 * soft, 0.5 * soft, edge); if (in0 <= 0.0) { discard; }
-  let rim = in0 * smoothstep(0.17, 0.02, edge) * smoothstep(6.0 * S, 16.0 * S, i.r.x); let low = smoothstep(-0.2, 0.9, e.y + 1.4 * (U.r - 0.5)); let c = veil(leafy(kind, 0.95 * (0.6 + 0.8 * T.b), 0.16 + 0.42 * low + 0.35 * rim), i.k.zw, i.l); return BlTo(vec4<f32>(tone(c), in0 * (0.34 + 0.30 * low + 0.42 * rim) * i.r.z), vec4<f32>(i.r.w * step(0.5, in0)));
+  let rim = in0 * smoothstep(0.17, 0.02, edge) * smoothstep(6.0 * S, 16.0 * S, i.r.x); let low = smoothstep(-0.2, 0.9, e.y + 1.4 * (U.r - 0.5)); var c = leafy(i.t.xyz, 0.95 * (0.6 + 0.8 * T.b), 0.16 + 0.42 * low + 0.35 * rim); var a = in0 * (0.34 + 0.30 * low + 0.42 * rim);
+  if (i.t.w < 0.75) { let bare = smoothstep(0.75, 0.25, i.t.w); let f = vec2<f32>(e.x, 0.95 - e.y); let tw = smoothstep(0.50, 0.66, textureSampleLevel(ltex, lsam, at + vec2<f32>(atan2(f.x, f.y) * 3.1, length(f) * 0.16), 0.0).b); a = in0 * mix(a, 0.07 + 0.36 * tw * smoothstep(1.05, 0.30, l), bare); c = mix(c, WHITE * exp(-(0.35 + 0.95 * tw) * vec3<f32>(0.80, 0.86, 0.92) - 0.6 * i.t.w * i.t.xyz), bare); } // winter: a haze of twigs that fan out from the trunk
+  c = veil(c, i.k.zw, i.l); return BlTo(vec4<f32>(tone(c), a * i.r.z), vec4<f32>(i.r.w * step(0.5, in0)));
 }
 @group(0) @binding(69) var wfar: texture_2d<f32>; // the crowns' own picture: their paint, and in its alpha how much of the land they hide
 @group(0) @binding(70) var wfnr: texture_2d<f32>; // how near the nearest crown stands there (nearOf)
@@ -104,16 +114,17 @@ fn crack(a: f32, u: f32, r: f32, n: f32, c: f32, sd: f32, half: f32, px: f32, fi
 }
 
 // ---- The dabs: blossom and leaves. A few large washes first, one a limb, then the branches' clumps, then the sprays at the twigs with each petal and leaf
-struct DbOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) t: vec4<f32>, @location(2) @interpolate(flat) k: vec4<f32>, @location(3) @interpolate(flat) m: vec2<f32> }
+struct DbOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) t: vec4<f32>, @location(2) @interpolate(flat) k: vec4<f32>, @location(3) @interpolate(flat) m: vec2<f32>, @location(4) @interpolate(flat) c: vec3<f32> }
 @vertex fn vsDb(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> DbOut {
   var o: DbOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let pg = wpg[ii]; let i = 2u * (u32(pg.x) + vi / 4u); let c = vi % 4u; let A = wdb[i]; if (A.w <= 0.0) { return o; } let B = wdb[i + 1u]; let lv = pg.w; let kind = i32(B.z); let h = hash1(B.x * 0.37 + 0.1); let turn = smoothstep(0.55 * h, 0.55 * h + 0.45, pg.y); let v = cam.eye.xyz - A.xyz; let d = length(v); if (turn <= 0.0 || d < 0.5) { return o; }
+  let W = seasons(); let all = leaves(kind, W); let there = select(all, clamp(10.0 * (1.1 * all - hash1(B.x * 0.71 + 3.3)), 0.0, 1.0), lv > 2.5); if (there < 0.02) { return o; } o.c = tint(kind, W); // the leaves that fell. A wash of many gets thinner, a spray goes as a whole
   let q = cam.vp * vec4<f32>(A.xyz, 1.0); if (q.w < 0.4) { return o; } let S = bru.s.x; let r = A.w * cam.eye.w / d * mix(0.55, 1.0, turn) * mix(1.0, 0.9, pg.z); if (r < 0.8 * S) { return o; } let k = vec2<f32>(f32(c & 1u), f32(c >> 1u)) * 2.0 - 1.0; let a = select(6.2831853 * h, 0.5 * (h - 0.5), kind == 2) + 0.45 * atan2(v.y, v.x); let x = vec2<f32>(cos(a), sin(a)); let s = vec2<f32>(k.x * x.x - k.y * x.y, k.x * x.y + k.y * x.x) * vec2<f32>(1.0, 0.86); // it turns a little as the eye goes by
-  o.p = vec4<f32>((toPx(q) + s * r) * vec2<f32>(2.0, -2.0) / bru.v.xy * q.w, q.z, q.w); o.q = k; let tile = floor(h * 3.99) + select(0.0, 4.0, lv < 2.5); o.t = vec4<f32>(tile / 8.0, f32(kind) / 4.0, r, d); o.k = vec4<f32>(turn * smoothstep(0.9, 2.4, d), pg.z, B.y, lv); o.m = mistOf(A.xyz); return o;
+  o.p = vec4<f32>((toPx(q) + s * r) * vec2<f32>(2.0, -2.0) / bru.v.xy * q.w, q.z, q.w); o.q = k; let tile = floor(h * 3.99) + select(0.0, 4.0, lv < 2.5); o.t = vec4<f32>(tile / 8.0, f32(select(kind, 1, kind == 0 && hash1(B.x * 0.53 + 1.9) > W.x)) / 4.0, r, d); o.k = vec4<f32>(turn * smoothstep(0.9, 2.4, d) * there, pg.z, B.y, lv); o.m = mistOf(A.xyz); return o;
 }
 @fragment fn fsDb(i: DbOut) -> @location(0) vec4<f32> {
   let S = bru.s.x; let kind = i32(i.t.y * 4.0 + 0.5); let uv = i.t.xy + (i.q * 0.485 + 0.5) * vec2<f32>(0.125, 0.25); let T = textureSampleLevel(wat, wsm, uv, clamp(log2(64.0 / max(i.t.z, 1.0)), 0.0, 4.0)); let near = i.k.w > 2.5; let g = i.k.x; let left = 1.0 - i.k.y; // left: what the next pass has not taken over
   let cov = smoothstep(0.44, 0.56, T.r) * step(T.g * 0.8, g); let n = textureSampleLevel(ltex, lsam, i.q * 0.13 + vec2<f32>(i.k.z, i.t.z * 0.0) + i.t.xy, 1.0).r; let ed = 0.86 + 1.2 * (n - 0.5) - length(i.q); let wash = smoothstep(0.0, 0.10, ed) * smoothstep(1.0, 0.86, length(i.q)) * smoothstep(2.0, 5.0, i.t.w); let low = 1.0 - i.k.z; let low2 = skyLow(vec3<f32>(lnd.fw.xy, 0.0));
-  var a = 0.0; var c = WHITE; if (near) { a = cov * 0.92; c = leafy(kind, 0.35 + 1.0 * T.g, select(0.03 + 0.10 * T.g, 0.20 + 0.75 * T.g * T.g, kind != 0) + 0.25 * low * (1.0 - T.g)); let ink = T.b * smoothstep(14.0 * S, 34.0 * S, i.t.z); c = mix(c, BROWN, 0.85 * ink); a = max(a, 0.8 * ink); a *= g; }
-  else { let w = wash * g * mix(0.14, 0.24, low) * mix(0.40, 1.0, left); let s = cov * g * left * smoothstep(7.0 * S, 18.0 * S, i.t.z); a = max(w, 0.80 * s); c = mix(leafy(kind, 0.9, 0.15 + 0.35 * low), leafy(kind, 0.55 + 0.8 * T.g, 0.12 + 0.55 * low * T.g), s); }
+  var a = 0.0; var c = WHITE; if (near) { a = cov * 0.92; c = leafy(i.c, 0.35 + 1.0 * T.g, select(0.03 + 0.10 * T.g, 0.20 + 0.75 * T.g * T.g, kind != 0) + 0.25 * low * (1.0 - T.g)); let ink = T.b * smoothstep(14.0 * S, 34.0 * S, i.t.z); c = mix(c, BROWN, 0.85 * ink); a = max(a, 0.8 * ink); a *= g; }
+  else { let w = wash * g * mix(0.14, 0.24, low) * mix(0.40, 1.0, left); let s = cov * g * left * smoothstep(7.0 * S, 18.0 * S, i.t.z); a = max(w, 0.80 * s); c = mix(leafy(i.c, 0.9, 0.15 + 0.35 * low), leafy(i.c, 0.55 + 0.8 * T.g, 0.12 + 0.55 * low * T.g), s); }
   a *= 1.0 - 0.7 * i.m.y; if (a < 0.01) { discard; } return vec4<f32>(tone(veil(c, i.m, low2)), a);
 }

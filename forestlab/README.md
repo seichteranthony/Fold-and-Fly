@@ -12,7 +12,7 @@ Live: `forestlab/` on the game's site. It replaces the first forest page, a copy
 - **The room:** "Enough space to struggle through the lanes with the 5 prop plane and a little room to maneuver.  Branches/deadfalls do cross randomly but mostly its the trunks once you're through the outer covering of the forest."
 - **The hits:** "Trees next. Continue.", then "Hit the trees next*" (23:48Z).
 - **The speed**, 2026-12-26: "Performance metrics pass. Sample everything trim expensive first. Looks pretty good." Then: "The generation is the part meant to be on cpu, this should join the world renderer."
-- **The season:** "The dart phase will start in cherry blossoms then whatever time we land on rolls." The page shows cherry blossom time only.
+- **The season:** "The dart phase will start in cherry blossoms then whatever time we land on rolls." Every scene starts in blossom, and the page's season button goes on to the next season. In the game the flight has to roll it.
 
 ## The parts
 
@@ -64,6 +64,12 @@ The frame's order: `FBF.store.update` on the CPU, then in the encoder the strips
 
 **The painter's steps** (`brushlab/steps.js`, by Tony's order): how much of the trees a picture gets depends on the time that is left. `plan` in `paint.js` sorts the store's pages into four lists: trunks, limbs and branches come with the flight path, the far trees and the crowns' large washes with the large paint, and twigs, roots, clumps, petals and leaves with the fine detail. The near ones of each list come first. For that it reads three more things of the hand-over: `pg` and `dg` (the pages as the store lists them) and `n0` (where each pass's points begin). The nearest 40 pages of trunks and limbs show in every picture, because the plane can hit them. The time is 10 ms a picture on this page (`TIME` in `lab.js`, Claude's number). `FBF.forest.pass` paints with no limit, so Measure's ladder shows every part.
 
+## The seasons
+
+The painter does all of it, and the growth knows nothing of it (`season` in the numbers for the picture, `seasons` in `brushlab/land.wgsl`): 0 is blossom, 1 summer, 2 autumn, 3 winter, and every part of a number goes over from one into the next. A crown's color comes from `tint`, and `leaves` says how many of its leaves are there. The dabs that fell are not drawn, and a far crown without leaves is a haze of twigs. Under the trees lie petals in spring and leaves in autumn. In winter the shade is lighter. The land's own green goes to gold, and in winter to bare paper.
+
+The colors after blossom time are Claude's pick: green in summer, red cherries, golden elms and birches and rust oaks in autumn, and in winter bare twigs, with a few dry leaves on the oaks.
+
 ## The speed
 
 Tony's phone (Galaxy S20 Ultra, 1080 x 2033) on lab 4, 2026-12-26: 28.8 ms a picture at the edge, 25.7 among the trunks and 17.6 over the crowns. The far trees took 18.2, 16.4 and 10.7 ms of it, all the lines 0.1 to 2.9 and all the dabs 0.1 to 1.4. The CPU took 8.6 to 9.0 ms a frame for the trees.
@@ -109,7 +115,7 @@ The 0.9 m, the distances of the passes, 5% and 7%, how much color a crown keeps 
 
 - Bark panels, bending and breaking limbs, and the splat into a crack.
 - The view passes through a trunk that stands between the eye and the plane.
-- The other seasons, and wind.
+- Wind. Seasons that roll by themselves with the flight.
 - The far trees draw to 420 m. Past that none stand.
 
 ## To make it again

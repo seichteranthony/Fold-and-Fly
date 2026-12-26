@@ -12,7 +12,7 @@ FBF.lab = (function () {
   }
   async function make(gpu, takes) {
     takes = [Object.assign({}, takes[0], { kind: 'high', name: 'high' })].concat(takes, [Object.assign({}, takes[1], { kind: 'mend', name: 'mend', secs: MEND.secs })]);
-    const F = FBF, St = F.frame.make(F.grow.plane('matchstick plane')), W = F.tape.world(St), E = F.tape.stage(gpu, St, W), Z = { gpu: gpu, St: St, W: W, E: E, takes: takes, T: null, t: 0, s: 1, speed: 1, rest: 0, brush: true, still: true, fn: new Float64Array(F.FN.n), C: F.view.make(), pause: false, dtg: 0, view: null };
+    const F = FBF, St = F.frame.make(F.grow.plane('matchstick plane')), W = F.tape.world(St), E = F.tape.stage(gpu, St, W), Z = { gpu: gpu, St: St, W: W, E: E, takes: takes, T: null, t: 0, s: 1, speed: 1, rest: 0, brush: true, still: true, sea: 0, seaTo: 0, fn: new Float64Array(F.FN.n), C: F.view.make(), pause: false, dtg: 0, view: null };
     F.tape.show(E, takes[1], 0); F.tape.lay(W, E.mid[0], E.mid[1]); Z.R = F.render.create(gpu, E); await F.render.ready(Z.R); F.render.world(Z.R); Z.R.valley = true; Z.X = await F.brush.create(Z.R, takes[0].brk); Z.L = await F.land.create(gpu.dev, F.world.valleyOf(W.Wd || W)); await F.land.attach(Z.X, Z.L); pick(Z, 0);
     if (gpu.ts) { Z.q = gpu.dev.createQuerySet({ type: 'timestamp', count: 2 }); Z.qr = gpu.dev.createBuffer({ size: 16, usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC }); Z.free = []; for (let i = 0; i < 4; i++) Z.free.push(gpu.dev.createBuffer({ size: 16, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST })); }
     Z.gms = { plain: NaN, brush: NaN }; return Z;
@@ -64,13 +64,14 @@ FBF.lab = (function () {
     if (Z.t >= T.secs) { if (crash && Z.rest < REST) { Z.t = T.secs; Z.dtg = 0; if (!Z.pause) Z.rest += dt; } else { const r = crash ? 0 : Z.t - T.secs; pick(Z, Z.i, true); Z.t = r; } }
   }
   function ready(Z, w, h, dt) { // the moment's buffers, camera and light
+    FBF.land.roll(Z, dt);
     const F = FBF, E = Z.E, fn = Z.fn, FN = F.FN, C = Z.C, high = Z.T.kind === 'high', V = F.world.valleyOf(Z.W.Wd || Z.W), look = (q) => { const f = high ? (x) => path(Z, x, [0, 0, 0]) : (x) => { const A = F.valley.axis(V, x); return [A.x, A.y]; }, a = f(q), b = f(q + HI.look); return Math.atan2(b[0] - a[0], b[1] - a[1]); }; let s; Z.R.valley = !Z.brush;
     if (high) { s = HI.s0 + HI.v * Z.t; const a = path(Z, s - 6, [0, 0, 0]), b = path(Z, s + 6, [0, 0, 0]), c = path(Z, s, [0, 0, 0]); Z.T.look = look(s); fn[FN.alpha] = F.tape.carry(E, Z.T, Z.t, c, Math.atan2(b[0] - a[0], b[1] - a[1]), HI.v, Math.atan2(b[2] - a[2], 12)); }
     else { fn[FN.alpha] = Z.T.kind === 'mend' ? mend(Z) : F.tape.show(E, Z.T, Z.t); if (Z.T.kind === 'crash') blades(Z, Z.dtg); if (F.tape.lay(Z.W, E.mid[0], E.mid[1])) F.render.ground(Z.R); s = F.valley.station(V, E.mid[0], E.mid[1]); }
     if (Z.T.kind !== 'mend') { Z.X.numb = false; if (Z.R.cn > 0) F.render.crane(Z.R, WH, 0); } gear(Z, Z.T.kind === 'mend' ? Math.max(1e-3, Math.min(1, Z.t - MEND.held)) * (Z.t > MEND.held ? 1 : 1e-3) : 0);
     F.land.update(Z.L, s, !(Math.abs(s - Z.hs) < 40)); Z.hs = s; const sun = sunAt(Z.sky, look(high ? s - HI.lag * HI.v : s), [0, 0, 0]); F.render.resize(Z.R, w, h); F.view.frame(C, Z.St, Z.T, E, w / h, dt, Z.W);
     for (let i = 0; i < 4; i++) { fn[FN.flap + i] = E.flap[i]; } fn[FN.split] = E.flap[4]; fn[FN.eye] = C.eye[0]; fn[FN.eye + 1] = C.eye[1]; fn[FN.eye + 2] = C.eye[2]; fn[FN.eye + 3] = C.eye[6]; F.render.shade(Z.R, true, E.mid, 1.2, F.render.SKY0, Math.PI / 2 - C.th, dt); if (high) F.render.lamp(Z.R.shade.az, Z.R.shade.light, HI.lamp, 0); // the plane's own shadow has the game's still light, behind the camera (render.js's LAMP); the high flight's view stands lower behind the plane, and straight behind it
-    const M = Z.W.mesh; Z.X.hi = { s: s, eye: C.eye, view: C.view, fov: C.eye[6], asp: w / h, w: w, h: h, sun: sun, moon: false, still: Z.still, mesh: high ? null : M, ground: Z.W.ground, low: high ? undefined : F.world.heightAt(Z.W, C.eye[0], C.eye[1]) };
+    const M = Z.W.mesh; Z.X.hi = { s: s, eye: C.eye, view: C.view, fov: C.eye[6], asp: w / h, w: w, h: h, sun: sun, moon: false, still: Z.still, season: Z.sea, mesh: high ? null : M, ground: Z.W.ground, low: high ? undefined : F.world.heightAt(Z.W, C.eye[0], C.eye[1]) };
   }
   function pass(Z, enc, brush, first, last, dtg) { // one picture. first, last: it starts and ends the timed stretch
     const q = Z.q, a = q && first ? { querySet: q, beginningOfPassWriteIndex: 0 } : undefined, b = q && last ? { querySet: q, endOfPassWriteIndex: 1 } : undefined, F = FBF;
