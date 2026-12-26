@@ -69,7 +69,16 @@ The phone lowers its GPU's clock until the work fills most of the time (the buil
 - **The phone's pace** is a row of Copy numbers from test 8 on: a fixed job for the GPU and one for the CPU, once in 60 pictures (`pace` in `hook.js`). The ms of a flight, divided by the GPU's number, compare with those of another flight from test 8 on.
 - **The steps a second** and what got painted are the other honest numbers.
 
+## What the page's thread spends
+
+From test 9 on Copy numbers splits the CPU's time of a picture: the steps' orders, the picture, the small viewport, the birds and the wood on the way. The rest is the difference to the whole number, which ends before the marks on the page move.
+
+- **From test 4 to test 7** his phone went from 3.7 to 5 to 7 ms. In a desktop profile of the same flight without birds the picture costs the same in tests 4, 7 and 8 (1.4 to 2.0 ms). With six starlings on the screen test 7 spends 0.9 ms more, all of it on the birds of builds 248 to 250. Build 251 makes them for a third of that (spec 12.15), and test 8 has it. That his flights had birds on the screen is likely and not proven.
+- **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
+
 ## What was checked
+
+Test 9 stands on build 252, not on the newest one: on build 253 the main page itself loses the plane two steps after a double tap's cut (the state is no number any more, on a software GPU), and the page then stops in the valley's height. Without a cut build 253 flies there as it should. 114 steps with a cut end in the same state as on build 252's page. A lost GPU gives no errors, and a new size of the picture is taken up. No phone has timed it.
 
 Test 8, on build 251 with the golden eagle and the waves of birds. Tony, 2026-12-26, on test 7: "The tree bark detail has a lot more lines than really needed." and "The river needs some love." (`forestlab/README.md`, "The bark", and `brushlab/README.md`, "The river's water"). All 353 unit tests pass. 144 steps with a cut and a crash end in the same state as on the main page. The way home and a lost GPU give no errors. The river was looked at from 1 to 28 m, by day and by night, in blossom time, autumn and winter, and in the small viewport. A wave with the eagle flies in both pictures. A picture near trees makes 288 calls to the GPU, from 326 in test 4, and on a desktop CPU the drawing takes no more of the page's thread than test 4's. No phone has timed it.
 
