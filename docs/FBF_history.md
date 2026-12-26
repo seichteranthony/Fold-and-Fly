@@ -3422,3 +3422,16 @@ Checks: `node test/unit_birds.js` measures the lean at four moments: 45, 30, 15 
 **The fault** was Claude's, from build 259. That build took the finished study of the solve's text out of the accept test, and one line of the report still asked for its result. The test ran through all of its checks and flights and then stopped with an error, just before the report. The last status line stayed on the screen, and the button did nothing until the page opened again. Claude ran the checks one by one before build 259 went out, and not the whole chain, so the fault did not show.
 
 **The mend.** The line is out. The chain of the checks stands apart from the run that makes the report now, so an error in the test's own code ends the chain and the report still comes, with the lines up to there and the error. The build's parse check refuses a name that nothing declares. It names this fault in the page of build 262 and finds no other. A tool runs the whole chain here in its short form, to the report.
+
+### Build 266: matches to count by, and the band on the middle prop (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 16:22, on the pictures of build 264, with two blue lines drawn on them: "Right: sticks, paper and indicator press right to the paper lines current position. That rightmost line so the paper goes off the edge of the screen. The matches should be laid flat alternating head visible every 5th stick so you can count em easy. Head colors for 10 20 etc. Minimal intrusion to illustrate. The alt wing engine area: the center prop joins the band loop, moving up a bit".
+
+**What changed** (spec 9.3).
+
+- **The right side** takes 20 px of the screen, from 37. The paper's left line stands 8 px from the side, where its right line stood in the picture, and the rest of the paper runs off the screen. The mark of the next engine moved with it.
+- **The matches** lie flat, each at the height of its number in the pile, and each second one lies the other way round. Every fifth shows its head. The heads' colors go by the first digit: 5 red, 10 blue, 20 green, 30 yellow, 40 white, 50 red, and the same again, larger, for the hundreds and the thousands. Where the pile gets too fine for that, the smaller heads go first (from a need of about 290 matches on), so there is always room between two of them.
+- **The wing with the engines** stands 22 px higher. The band's small loop ends at the hub of the middle engine's prop, so the band hangs on it. With an even number of engines the loop lies between the two in the middle.
+- The two arrows moved outward, to leave room for five engines.
+
+**Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 383 of 383 unit tests, with two new ones for the pile and the engines. Looked at over a real flight in his phone's shape. No phone has run it at its commit.
