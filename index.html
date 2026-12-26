@@ -228,7 +228,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b264', title: 'Hard at the sides', date: '2026-12-26' };
+FBF.BUILD = { id: 'b265', title: 'The accept test shows its report again', date: '2026-12-26' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -12598,21 +12598,37 @@ FBF.accept = (function () {
     G.Sp.hold = 0;
     return { ok: okName && kk.ok && okSent && okGone && okMark && okPap && okRead && okLat && okGrow && same && home, line: line, r1: r1, r2: r2 };
   }
-  async function runTest(opt) { PLAY = Object.assign({}, F.webs.SEEN);
+  async function runTest(opt) { // the chain of checks, and its report in every case. Build 265 (Tony, 2026-12-26, 15:26: "I think tge accept chain got broken."): an error in the chain's own code ends the chain, and the report still shows, with the lines up to there and
+    // that error. In builds 259 to 264 the report asked for a line that was no more there: the last status line stayed on the screen, no report came, and the button did nothing until the page opened again
     if (busy) return;
-    busy = true; runs++;
-    const M = F.main.internals, G = M.G, T = F.TIME, quick = !!(opt && opt.quick), t0 = performance.now(), lostBefore = G.lostCount, hid0 = G.hides, hidMs0 = G.hidMs; G.hidFirst = -1; // build 147: the report says how often the phone hid the page in this run
+    busy = true; runs++; PLAY = Object.assign({}, F.webs.SEEN);
+    const M = F.main.internals, G = M.G, t0 = performance.now(), hid0 = G.hides, hidMs0 = G.hidMs, R = { pass: true, det: [], sum: [], errs: [], warns: [], checks: {}, csv: '', bench: { bench: 'M1' } }; G.hidFirst = -1; // build 147: the report says how often the phone hid the page in this run
+    const where = 'page: ' + location.protocol + ' | accept run ' + runs + ' since the page opened | GPU resets on this page before this run: ' + G.lostCount;
+    try { await chain(opt, R); }
+    catch (e) { R.pass = false; R.errs.push('the chain of the checks stopped, and what came after is not run: ' + (e && e.stack || e)); G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity; G.followLog = false; G.expectLoss = false; try { G.run = false; await M.idle(); await M.plant(M.GAME); } catch (q) { R.errs.push('and the game\'s plane did not come back: ' + (q && q.message || q)); } }
+    G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G); busy = false;
+    const hid = G.hides - hid0, hidLine = ' | the phone hid the page ' + (hid ? hid + (hid === 1 ? ' time' : ' times') + ' in this run, ' + ((G.hidMs - hidMs0 + (G.hidAt >= 0 ? performance.now() - G.hidAt : 0)) / 1000).toFixed(1) + ' s in all, first ' + ((G.hidFirst - t0) / 1000).toFixed(0) + ' s after its start (a long frame there is the phone\'s pause)' : '0 times in this run');
+    const text = ['FBF ' + F.BUILD.id + ' M1 accept test | ' + new Date().toISOString() + ' | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + (R.pass ? 'PASS' : 'FAIL'), where + hidLine, '', ...R.sum, 'errors: ' + (R.errs.length ? R.errs.join('; ') : 'none'), 'warnings: ' + (R.warns.length ? R.warns.join('; ') : 'none'), '', ...R.det, '', 'Close this page and open it again: it should resume the saved flight, paused until a touch.'].join('\n');
+    const rep = document.getElementById('report'), cb = document.getElementById('copy'), dl = document.getElementById('dl'), hr = document.getElementById('hideReport'); rep.textContent = text; rep.hidden = false;
+    cb.hidden = false; dl.hidden = false; hr.hidden = false; hr.textContent = 'Hide report'; hr.setAttribute('aria-pressed', 'false'); // build 167: the new report shows, and its Hide button with it
+    cb.onclick = () => copy(text);
+    dl.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text + '\n\n' + R.csv], { type: 'text/plain' })); a.download = 'fbf_m1_accept_' + (/Android/.test(navigator.userAgent) ? 'phone' : 'desktop') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); };
+    M.status(R.pass ? 'The accept test passed. Tap Copy and paste the text into our chat.' : 'The accept test failed. Tap Copy and paste the text into our chat.');
+    window.__accept = { done: true, pass: R.pass, checks: R.checks, text: text, csv: R.csv };
+    if (opt && opt.bench) { R.bench.pass = R.pass; console.log('BENCH ' + JSON.stringify(R.bench)); console.log(R.csv); }
+    return window.__accept;
+  }
+  async function chain(opt, R) { // the checks and the flights, one after the other. R takes the report's lines (sum), its details (det), the errors, the warnings and each check's answer
+    const M = F.main.internals, G = M.G, T = F.TIME, quick = !!(opt && opt.quick);
     G.testing = true; G.C.real = 1; clearViews(G); // the page's own status line waits. Build 179: the test's flights at real time (proc/clock.js's real), but the flight at the game's pace
     await M.plant(M.WHOLE); // build 179 (Tony, 2026-12-16: the big daddy is the outdated plane): the test's flights and its numbers are the game's own plane's, whole (regrow below). Build 205: the last of its forms, in a frame of its own; the frame of all the forms flies in the checks and the flights of the game's plane, from its plant below on
     const S1 = 360, S2 = quick ? 600 : 1080, pulses = [[120, 0.2, 0, 0.6], [400, -0.3, 0.1, 0.5], [700, 0, -0.2, 0.6], [900, 0.25, 0.2, -0.4]];
-    const det = [], errs = [], sum = [], checks = { pace: false, cpu: false, contact: false, catch: false, physics: false, rest: false, repeat: false, finite: false, loss: false, storage: false };
-    let pass = true;
-    const fail = (s) => { pass = false; errs.push(s); }, warns = [], warn = (s) => { warns.push(s); }; // build 197: a warning shows in the report and fails nothing
+    const det = R.det, sum = R.sum, checks = Object.assign(R.checks, { pace: false, cpu: false, contact: false, catch: false, physics: false, rest: false, repeat: false, finite: false, loss: false, storage: false });
+    const fail = (s) => { R.pass = false; R.errs.push(s); }, warn = (s) => { R.warns.push(s); }; // build 197: a warning shows in the report and fails nothing
     const say = (s) => M.status('Accept test: ' + s);
     document.getElementById('report').hidden = true; document.getElementById('copy').hidden = true; document.getElementById('dl').hidden = true; document.getElementById('hideReport').hidden = true; // (build 167: and the report's Hide button)
     let model = '';
     try { if (navigator.userAgentData) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); model = [h.model, h.platform, h.platformVersion].filter(Boolean).join(' '); } } catch (e) { model = ''; }
-    const where = 'page: ' + location.protocol + ' | accept run ' + runs + ' since the page opened | GPU resets on this page before this run: ' + lostBefore;
     det.push('ua: ' + navigator.userAgent);
     if (model) det.push('device: ' + model);
     det.push('gpu: ' + G.gpu.name + ' | timestamps ' + yn(G.gpu.ts) + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(1) + ' Hz | the ' + G.plane + ': ' + G.E.n + ' joints, ' + G.St.nS + ' sticks, ' + G.St.nT + ' paper ties | ' + G.E.everyStep + ' dispatches a step, a frame\'s steps in one compute pass | the coarse correction\'s blocks: ' + G.E.B.nb + ', with ' + G.E.B.ne + ' edges, solved in ' + G.E.B.nl + ' levels, ' + G.E.B.ops + ' products of 6 by 6 blocks');
@@ -12838,8 +12854,6 @@ FBF.accept = (function () {
     checks.sound = snL.ok; if (!snL.ok) fail('the sound: ' + snL.line); if (snL.over) warn('the sound takes more than its line'); det.push(snL.line);
     let spL = ['the game\'s plane\'s splat: not run']; say('the game\'s plane nose first into the floor, in the game\'s own loop...'); // build 179: the game's plane's splat, on the screen
     try { spL = await throws(G, M, det, Math.max(prof.step, profG.step), 6, 5); } catch (e) { spL = ['the game\'s plane\'s splat: ' + e.message]; }
-    G.C.paused = false; G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G);
-    const secs = ((performance.now() - t0) / 1000).toFixed(0);
     sum.push('pace: ' + fps.toFixed(0) + ' fps, late ' + late + ' of ' + frames + ' frames, GPU waits ' + waits + ' | CPU ' + q(cpu, 0.5).toFixed(2) + ' ms a frame (p95 ' + q(cpu, 0.95).toFixed(2) + ') | GPU ' + (G.P.gn ? gpuMean.toFixed(2) + ' ms a frame' + (G.P.wn ? ' (the window ' + pm[3].toFixed(2) + ')' : '') : '?') + ' | answers ' + ansMed + ' frames late, max ' + ansMax + ' | game time ' + (rate * 100).toFixed(1) + '%');
     sum.push('where the time goes (build 247): the whole plane\'s cruise: ' + paceWays); if (vaL.scan) for (const t of vaL.scan) sum.push('where the time goes: ' + t);
     for (const x of cpus) sum.push(x.line);
@@ -12871,7 +12885,7 @@ FBF.accept = (function () {
     sum.push(profG.line);
     sum.push(frL);
     sum.push(replayLine.replace('replay: ', 'repeat: '));
-    sum.push('finite: ' + (bad ? bad + ' summaries with joints that are not finite, the first at step ' + firstBad : 'yes') + ' | steps of the live flights that threw a correction away (build 255): ' + G.lostSolve); sum.push(texts); sum.push(parts);
+    sum.push('finite: ' + (bad ? bad + ' summaries with joints that are not finite, the first at step ' + firstBad : 'yes') + ' | steps of the live flights that threw a correction away (build 255): ' + G.lostSolve); sum.push(parts);
     sum.push(lossLine);
     for (const t of throwLines) sum.push(t);
     for (const t of spL) sum.push(t);
@@ -12880,19 +12894,7 @@ FBF.accept = (function () {
     sum.push(pfl.line.split(' | ').slice(0, 4).concat(pfl.line.split(' | ').slice(-3)).join(' | ')); // build 152
     sum.push(stLine.split(' | ').slice(0, 4).join(' | '));
     { const bad2 = Object.keys(checks).filter((k) => !checks[k]); if (bad2.length) fail('the lines that are not right: ' + bad2.join(', ')); } // build 219: every check counts in the verdict. Until build 218 the wind's, the start's, the crane's and the webs' lines could say WRONG under a PASS
-    const hid = G.hides - hid0, hidLine = ' | the phone hid the page ' + (hid ? hid + (hid === 1 ? ' time' : ' times') + ' in this run, ' + ((G.hidMs - hidMs0 + (G.hidAt >= 0 ? performance.now() - G.hidAt : 0)) / 1000).toFixed(1) + ' s in all, first ' + ((G.hidFirst - t0) / 1000).toFixed(0) + ' s after its start (a long frame there is the phone\'s pause)' : '0 times in this run');
-    const text = ['FBF ' + F.BUILD.id + ' M1 accept test | ' + new Date().toISOString() + ' | ' + secs + ' s | ' + (pass ? 'PASS' : 'FAIL'), where + hidLine, '', ...sum, 'errors: ' + (errs.length ? errs.join('; ') : 'none'), 'warnings: ' + (warns.length ? warns.join('; ') : 'none'), '', ...det, '', 'Close this page and open it again: it should resume the saved flight, paused until a touch.'].join('\n');
-    const rep = document.getElementById('report'); rep.textContent = text; rep.hidden = false;
-    const csv = 'time_ms,interval_ms,cpu_ms,steps,late\n' + Array.from({ length: frames }, (_, i) => Array.from(rec.rows.subarray(i * 8, i * 8 + 5)).map((v) => +v.toFixed(3)).join(',')).join('\n');
-    const cb = document.getElementById('copy'), dl = document.getElementById('dl'), hr = document.getElementById('hideReport');
-    cb.hidden = false; dl.hidden = false; hr.hidden = false; hr.textContent = 'Hide report'; hr.setAttribute('aria-pressed', 'false'); // build 167: the new report shows, and its Hide button with it
-    cb.onclick = () => copy(text);
-    dl.onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text + '\n\n' + csv], { type: 'text/plain' })); a.download = 'fbf_m1_accept_' + (/Android/.test(navigator.userAgent) ? 'phone' : 'desktop') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); };
-    M.status(pass ? 'The accept test passed. Tap Copy and paste the text into our chat.' : 'The accept test failed. Tap Copy and paste the text into our chat.');
-    window.__accept = { done: true, pass: pass, checks: checks, text: text, csv: csv };
-    if (opt && opt.bench) { console.log('BENCH ' + JSON.stringify({ bench: 'M1', pass: pass, fps: fps, late: late, frames: frames })); console.log(csv); }
-    busy = false;
-    return window.__accept;
+    R.csv = 'time_ms,interval_ms,cpu_ms,steps,late\n' + Array.from({ length: frames }, (_, i) => Array.from(rec.rows.subarray(i * 8, i * 8 + 5)).map((v) => +v.toFixed(3)).join(',')).join('\n'); Object.assign(R.bench, { fps: fps, late: late, frames: frames });
   }
   async function soundCheck() { // build 226: the sound's CPU time on this device, made here on the page's own thread with its fine clock (the sound thread of a phone gives whole milliseconds): five props, the wind, the water and the large
     // plane's crash at one time, 2.5 s of it. It fails on a number that is none or over full scale, and warns over the perf spec's 0.5 ms of a 16.7 ms frame. The test itself makes no sound

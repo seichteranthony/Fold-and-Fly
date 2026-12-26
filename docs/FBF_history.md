@@ -3414,3 +3414,11 @@ Checks: `node test/unit_birds.js` measures the lean at four moments: 45, 30, 15 
 **Beside the chests** of build 262: a chest keeps 15 px clear of the two lines, so nothing of it moved.
 
 **Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 381 of 381 unit tests. Looked at over a real flight in his phone's shape, before and after. No phone has run it at its commit.
+
+### Build 265: the accept test shows its report again (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 15:26, with build 261 live: "I think tge accept chain got broken."
+
+**The fault** was Claude's, from build 259. That build took the finished study of the solve's text out of the accept test, and one line of the report still asked for its result. The test ran through all of its checks and flights and then stopped with an error, just before the report. The last status line stayed on the screen, and the button did nothing until the page opened again. Claude ran the checks one by one before build 259 went out, and not the whole chain, so the fault did not show.
+
+**The mend.** The line is out. The chain of the checks stands apart from the run that makes the report now, so an error in the test's own code ends the chain and the report still comes, with the lines up to there and the error. The build's parse check refuses a name that nothing declares. It names this fault in the page of build 262 and finds no other. A tool runs the whole chain here in its short form, to the report.
