@@ -26,8 +26,8 @@ FBF.grip = (function () {
     for (let s = 0; s < 4; s++) { const o = s < 2 ? 1 - s : -1, far = o >= 0 && T.held[o] && !T.held[s], g = T.held[s] ? 1 : far || loose || (s === 2 && fin) ? FAR : 0; if (g >= V.light[s]) V.light[s] = g; else V.light[s] = Math.max(g, V.light[s] - dt / FADE); if (T.held[s]) V.pull[s] = T.pull[s] / (FBF.FLAP.limit * D2R); else if (far) V.pull[s] = -T.pull[o] / (FBF.FLAP.limit * D2R); else V.pull[s] *= V.light[s] > 0 ? Math.max(0, 1 - dt / FADE * 2) : 0; if (V.light[s] > 0) on = true; }
     return on; }
   function words(s, p, also, p2) { // what a finger holds: the name of its surface and the pull's percent. On a fin it has the rudder from side to side, and the tail up and down
-    const n = Math.round(100 * Math.abs(p)), m = Math.round(100 * Math.abs(p2)), one = (k, v) => NAME[k] + (v > 0 ? ' ' + v + '%' : ''); if (s < 0) return ''; if (s < 3) return one(s, n);
-    return n === 0 && m === 0 ? 'Tail + rudder' : [m > 0 ? one(2, m) : '', n > 0 ? one(3, n) : ''].filter((v) => v).join('  '); }
+    const n = Math.round(100 * Math.abs(p)), m = Math.round(100 * Math.abs(p2)), one = (k, v, up) => NAME[k] + (v > 0 ? ' ' + v + '%' : '') + (k === 2 && up < -FBF.LEVEL.loop ? ' loop' : ''); if (s < 0) return ''; if (s < 3) return one(s, n, p); // (build 246: a pull that goes through a loop says so)
+    return n === 0 && m === 0 ? 'Tail + rudder' : [m > 0 ? one(2, m, p2) : '', n > 0 ? one(3, n, 0) : ''].filter((v) => v).join('  '); }
   function show(T, ring, fn, vp, W, H, t, live) { // once a frame, after the view: t the page's time (s), live: the plane flies and the player has the controls
     if (!V.box) return; const on = live && T && want(T, t); if (!on) { if (V.on) { V.on = false; V.light.fill(0); V.pull.fill(0); V.box.style.display = 'none'; for (const f of V.f) f.g.style.display = 'none'; } return; }
     if (!V.on) { V.on = true; V.box.style.display = 'block'; } FBF.touch.seen(T, ring, fn); const q = T.o + 20, air = T.o >= 0 && (ring.f[q] !== 0 || ring.f[q + 1] !== 0 || ring.f[q + 2] !== 0 || ring.f[q + 3] !== 0);

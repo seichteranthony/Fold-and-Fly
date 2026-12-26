@@ -71,7 +71,8 @@ FBF.LEVEL = { // the plane's own hold on its flight: the wing's strips hold the 
   unload: 0.1,   // degrees of attack down for each degree of strip that a bank asks for past the strips' reach: the nose goes down, the turn opens and the speed gives the strips their force back
   pull: 5,       // degrees: the most attack that a finger on the tail adds,
   push: 12,      // degrees: and the most that it takes away
-  steep: 40,     // degrees: the steepest path to which that finger takes the plane
+  steep: 40,     // degrees: the steepest path to which that finger takes the plane,
+  loop: 0.7,     // while its pull is under this share of the full one. A longer pull goes on through a loop (build 246, Tony's "B."). Without this line between them a pull of a tenth already took the plane with two engines over its back at full throttle, and it fell off the top (tools/fly_rigid.js)
   // the speeds along the nose (m/s)
   air: 3.4,      // the walks have their full rate from this speed on (build 205: about the level flight of the small planes), and under it the rate goes with the speed's square. Under half of it they go back to 0 in about a second: a plane that stands on its wheels cannot roll, and what walked there would bank it at its take-off
   firm: 2.6,     // the tail's hold has its full strength from this speed on

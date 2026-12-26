@@ -3059,3 +3059,22 @@ Tony, 2026-12-25, 19:49, on build 243's raven: "That's a lv 1,  that could never
 **A fault that the pictures showed**: the first aim at the middle took a square of the body under the wing, and the ring lay hidden there. The raven aims only at paper with nothing over it now.
 
 **Checks here**: 298 of 298 unit tests, one of them new, in 106 s as four parts at the same time. The software GPU against the CPU: 60 stones from 50 g to 40 kg on the game's plane, 1082 broken parts, none different, within 1.9 um. The accept test's own checks of the air's step, the peel, the slide, the stick across, the slack sticks, the catch, the camera's aim, the wheels and the growth (near the ground, as at build 243) pass. The raven of level 10 flew its pass in the page's loop, on this build with build 244's controls too: it hit where its ring lay, and the plane came down in pieces. A turn after the ring was red made it miss (flown before the join with build 244). The Accept test ran on no phone before the push.
+
+### Build 246: the loop (2026-12-25)
+
+Tony, 2026-12-25, 20:35, with build 244's phone log: "B. and we might upgrade to a plane builder. Ill have a different tobot redesign the plane." "B." answers the question of build 244's report: a long pull up on the tail may loop the plane. (A was: it ends at a climb of 40 degrees.)
+
+**The trap in B.** With no end for any pull, a pull of a tenth took the light plane with two engines over the top at full throttle, three times in ten seconds, and the plane with its cabin fell off the top. That is the spin in a climb that he had just complained about. So the end at 40 degrees stays for a pull under 70% of the full one, and a longer pull has none. The sign at the finger says "loop" from there on.
+
+- **In quick flights as a rigid body**: at full throttle the two-engine planes turn over with their wings level. The plane with the cabin comes out on its old heading. Without the wing's new rule for a plane on its back the lean rolled it upright at the top.
+- **On the plane that bends**: two engines at full throttle go over the top 1.1 s after the pull starts and are level again after 2.5 s. No glue and no stick broke, and 4 paper edges peeled at up to 7.3 m/s.
+- A pull of 10 to 50% flies as in build 244.
+
+**The log of build 244** (FAIL, 20:34):
+
+- **One slot of the growth's check**: a squeezed plane with snapped sticks, 60 joints up to 21 um apart. It is the check's fault, not the GPU's. In that slot a change of 0.05 um in the places moves the CPU step's own answer by 38 to 80 um. The raven's stone of build 243 broke a stick there before, and that brought the check to this edge (build 241: 4.5 um, just under the line). Now a first step after the marks counts for nothing and the squeeze is a quarter. The software GPU is within 0.71 um, with 9 halves that push and 87 sticks that drag.
+- **The pace line said 79.1%**, as at build 239 (79.6%), and not the 90% that Claude had named. The accept test's cruise with the whole plane still took two rounds of the solve in each step, because the rule asked for a growing plane. Now it takes one round. In the same log a step with two rounds took 7.02 ms, and one with one round 4.11 ms.
+
+**The forest lab's limbs that bend and break** (c9fc6c0) are in the game's page for the first time with this build. The game has no trees, so nothing of it runs.
+
+**Checks here**: 299 of 299 unit tests, 450 s, one of them new. The software GPU: the growth's check passes, and a flight with the light step comes back from its snapshot bit for bit (100 steps, 34 of them light). The accept test ran on no phone before the push.
