@@ -14,6 +14,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `hand.js` | The page's font, made at the start from the letters of `quill.js` |
 | `match.js` | The throttles' matches: their pictures, and how a match stands that leans |
 | `quill.js` | The page's own brush: strokes, digits and letters as filled SVG shapes, for the instruments |
+| `bubble.js` | The speech bubble (build 275): one brush line from the speaker's mouth round the words and back, as SVG over the picture. `proc/talk.js` opens and closes it |
 | `globe.js` | The map in the compass, a ball with the valley on it |
 | `coil.js` | The altitude's scale as one line, with its coils and the loop round the number |
 | `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |

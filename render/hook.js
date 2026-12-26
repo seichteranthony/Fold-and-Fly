@@ -58,7 +58,7 @@ FBF.hook = (function () {
 
   F.render.window = function (R, enc, vp, eye, fn, rect, ts) { // the small viewport, in brush too (small.js)
     if (B) B.drew[(game().frameNo + 1) & 63] = 1; if (!B || B.X.R !== R || !B.X.hi || game().testing) return was.window(R, enc, vp, eye, fn, rect, ts);
-    B.drew[(game().frameNo + 1) & 63] = +F.small.draw(B.Z, enc, vp, eye, rect, ts, { f: game().frameNo, trees: Trees && Trees.store(B), at: F.nav.at, floor: F.world.heightAt(game().Wn, eye[0], eye[1]), birds: R.bn > 0 ? (cam, c, w, h) => F.render.birdPics(R, enc, 1, vp, cam, c, w, h) : null, over: (p, own) => { if (R.across) { p.setPipeline(R.pipe); p.setBindGroup(0, own); p.draw(R.E.St.nT * 4, 1, R.E.nS * 4); } if (R.bn > 0) F.render.birdPaint(R, p, 1); if (R.un > 0) { p.setPipeline(R.upipe); p.setBindGroup(0, own); p.setVertexBuffer(0, R.ubuf); p.draw(6, R.un); } } });
+    B.drew[(game().frameNo + 1) & 63] = +F.small.draw(B.Z, enc, vp, eye, rect, ts, { f: game().frameNo, trees: Trees && Trees.store(B), at: F.nav.at, floor: F.world.heightAt(game().Wn, eye[0], eye[1]), birds: R.bn > 0 ? (cam, c, w, h) => F.render.birdPics(R, enc, 1, vp, cam, c, w, h) : null, over: (p, own) => { if (R.across) { p.setPipeline(R.pipe); p.setBindGroup(0, own); p.draw(R.E.St.nT * 4, 1, R.E.nS * 4); } if (R.bn > 0) F.render.birdPaint(R, p, 1); F.render.critters(R, p, own, 1); } });
   };
 
   // ---- The numbers of a flight, for Tony to send: what the GPU and the CPU took since the page opened or since the last copy, beside trees and away from them

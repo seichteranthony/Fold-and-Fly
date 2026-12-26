@@ -224,7 +224,7 @@ FBF.render = (function () {
     if (R.across) pass.draw(R.E.St.nT * 4, 1, R.E.nS * 4); // build 221: the sticks across bare squares, along their paper ties. R.across: is there one on the plane (proc/main.js)
     if (R.whn > 0) { pass.setPipeline(R.hpipe); pass.setVertexBuffer(0, R.whbuf); pass.draw(156, R.whn); } // build 216: the wheels
     if (R.bn > 0) birdPaint(R, pass, v || 0); // build 237: the birds: the cut paper that lies over the page, and the strokes in the drawing
-    if (R.un > 0) { pass.setPipeline(R.upipe); pass.setBindGroup(0, bg); pass.setVertexBuffer(0, R.ubuf); pass.draw(6, R.un); } // the first gun's strokes
+    critters(R, pass, bg, v || 0); // the first gun's strokes, and the crew's
     if (R.hn > 0) { pass.setPipeline(R.gpipe); pass.setBindGroup(0, wbg); pass.setVertexBuffer(0, R.hbuf); pass.draw(R.hn, 3); }
     if (R.cn > 0) { pass.setPipeline(R.cpipe); pass.setBindGroup(0, bg); pass.setVertexBuffer(0, R.cbuf); pass.draw(R.cn, 3); }
     pass.end();
@@ -295,10 +295,12 @@ FBF.render = (function () {
     let has = 0; for (let i = 0; i < R.bn; i++) { const b = R.blist[i]; if (b.has && b.has[1] && X['inst' + v]) { if (!has) { has = 1; pass.setPipeline(X.own); pass.setBindGroup(0, V.cbg); pass.setVertexBuffer(0, X.mesh); pass.setVertexBuffer(1, X['inst' + v]); } pass.draw(b.has[1], 2, b.has[0], 2 * BIRD.max); } } if (has) pass.setBindGroup(0, bg);
     if (K.n) { pass.setPipeline(X.ink); pass.setVertexBuffer(0, X.ink9); pass.draw(4, K.n); } // the strokes after the paper, so a feather that turned shows in the gap that it left
   }
-  function strokes(R, f32, n) { // the first gun: the strokes for the draws from now on: n of 16 floats (draw.wgsl's vsU); 0: none
-    R.un = n; if (!(n > 0)) return; if (!R.ubuf || R.ubuf.size < f32.byteLength) { if (R.ubuf) R.ubuf.destroy(); R.ubuf = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
-    R.dev.queue.writeBuffer(R.ubuf, 0, f32, 0, n * 16);
+  const UB = ['ubuf', 'ubuf1'], UN = ['un', 'un1'];
+  function strokes(R, f32, n, v) { // the critters: their strokes for the draws from now on: n of 16 floats (draw.wgsl's vsU); 0: none. v: 1 for the small viewport's own (a figure is sorted for one eye, and its face's marks are left out where that eye sees its back); with none of its own the viewport takes the big picture's
+    const b = UB[v || 0]; R[UN[v || 0]] = n; if (!(n > 0)) return; if (!R[b] || R[b].size < f32.byteLength) { if (R[b]) R[b].destroy(); R[b] = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
+    R.dev.queue.writeBuffer(R[b], 0, f32, 0, n * 16);
   }
+  function critters(R, pass, bg, v) { const i = v && R.un1 > 0 ? 1 : 0; if (!(R[UN[i]] > 0)) return; pass.setPipeline(R.upipe); pass.setBindGroup(0, bg); pass.setVertexBuffer(0, R[UB[i]]); pass.draw(6, R[UN[i]]); } // the critters' strokes in the view v (0 the big picture, 1 the small viewport)
   function crane(R, f32, n) { // build 214: the crane's lines for the draws from now on: n points of 4 floats (draw.wgsl's vsC), two a line; 0: none
     R.cn = n; if (!(n > 0)) return; if (!R.cbuf || R.cbuf.size < f32.byteLength) { if (R.cbuf) R.cbuf.destroy(); R.cbuf = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
     R.dev.queue.writeBuffer(R.cbuf, 0, f32, 0, n * 4);
@@ -372,14 +374,14 @@ FBF.render = (function () {
     cp.setPipeline(R.vjPipe); cp.setBindGroup(0, R.vjbg); cp.dispatchWorkgroups(Math.ceil(R.E.n / 64)); cp.setPipeline(R.vpPipe); cp.setBindGroup(0, R.vpbg); cp.dispatchWorkgroups(1); cp.end(); // build 153: the joints, then the piece that the frame looks at
     return true;
   }
-  function forget(R) { R.hn = 0; R.cn = 0; R.bn = 0; R.un = 0; /* build 213: no ghosts; build 214: no crane */ // build 153: the view's history starts again (vis and visj all zeros), when the flight goes to another step: a new flight, or a snapshot's way back. So no time off the screen counts across that jump
+  function forget(R) { R.hn = 0; R.cn = 0; R.bn = 0; R.un = 0; R.un1 = 0; /* build 213: no ghosts; build 214: no crane */ // build 153: the view's history starts again (vis and visj all zeros), when the flight goes to another step: a new flight, or a snapshot's way back. So no time off the screen counts across that jump
     if (!R.nq || R.base) return;
     R.dev.queue.writeBuffer(R.vis, 0, R.zero, 0, 2 * R.nq); R.dev.queue.writeBuffer(R.visj, 0, R.zero, 0, Math.ceil(R.E.n / 4) * 4);
   }
-  function destroy(R) { if (R.ubuf) { R.ubuf.destroy(); R.ubuf = null; R.un = 0; } if (R.bird && !R.base) { const X = R.bird; for (const t of X.tex) t.destroy(); for (const o of [X, ...X.view]) for (const k in o) if (o[k] && typeof o[k].destroy === 'function' && !o[k].createBuffer) o[k].destroy(); X.view = [{}, {}]; R.bn = 0; } /* build 267: its own buffers and textures, whatever their names. Up to build 265 a list of names held one that was no buffer, so once a bird was on the screen no other plane could be planted: the accept test stopped at its first step */ if (R.whbuf) { R.whbuf.destroy(); R.whbuf = null; R.whn = 0; } if (R.stex) { R.stex.destroy(); R.sms.destroy(); R.stex = null; } if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
+  function destroy(R) { for (const i of [0, 1]) if (R[UB[i]]) { R[UB[i]].destroy(); R[UB[i]] = null; R[UN[i]] = 0; } if (R.bird && !R.base) { const X = R.bird; for (const t of X.tex) t.destroy(); for (const o of [X, ...X.view]) for (const k in o) if (o[k] && typeof o[k].destroy === 'function' && !o[k].createBuffer) o[k].destroy(); X.view = [{}, {}]; R.bn = 0; } /* build 267: its own buffers and textures, whatever their names. Up to build 265 a list of names held one that was no buffer, so once a bird was on the screen no other plane could be planted: the accept test stopped at its first step */ if (R.whbuf) { R.whbuf.destroy(); R.whbuf = null; R.whn = 0; } if (R.stex) { R.stex.destroy(); R.sms.destroy(); R.stex = null; } if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
   function facts(R) { // build 232: what one picture holds, for the options' Graphics tab (proc/perf.js)
     const T = R.terr; let v = R.valley ? R.gp + R.wn - R.gn : R.wn; if (R.valley && T && T.ready) for (let i = 0; i < T.slots; i++) if (T.key[i] !== null) v += T.vt;
     return { sticks: R.E.nS, squares: R.paper ? R.nq : 0, tris: v / 3, depth: '24-bit depth', samples: 1, shade: R.stex || R.base ? SHADE.size : 0, shadeSamples: 4 };
   }
-  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, stage: stage, birdPaint: birdPaint, birdPics: birdPics, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, strokes: strokes, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
+  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, stage: stage, birdPaint: birdPaint, birdPics: birdPics, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, strokes: strokes, critters: critters, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();

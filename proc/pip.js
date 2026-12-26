@@ -29,7 +29,8 @@ FBF.pip = (function () {
     tgt[0] = d * Math.cos(S.th); tgt[1] = d * Math.sin(S.th); tgt[2] = PIP.rise * d; tgt[3] = 0; tgt[4] = 0; tgt[5] = 0; if (B) { const q = PIP.bird * S.bsp * PIP.zoom[S.zoom]; tgt[0] = -q * S.bfw[0]; tgt[1] = -q * S.bfw[1]; tgt[2] = 0.42 * q; } // from behind the bird and a little above it (build 94, Tony at build 67)
     const k = S.on ? 1 - Math.exp(-dt / PIP.ease) : 1; for (let c = 0; c < 6; c++) S.off[c] += (tgt[c] - S.off[c]) * k; S.on = 1;
     e[0] = at[0] + S.rel[0] + S.off[0]; e[1] = at[1] + S.rel[1] + S.off[1]; e[2] = Math.max(at[2] + S.rel[2] + S.off[2], floor + PIP.over); e[3] = at[0] + S.rel[0] + S.off[3]; e[4] = at[1] + S.rel[1] + S.off[4]; e[5] = at[2] + S.rel[2] + S.off[5]; e[6] = PIP.fov; e[7] = aspect;
-    FBF.nav.lookAt(V, e); FBF.nav.perspective(Pm, e, PIP.near, PIP.far); FBF.nav.mul(vp, Pm, V);
+    const face = !!FBF.talk && FBF.talk.eye(e, at, floor, dt); // who speaks: the eye glides to that face, and back (proc/talk.js)
+    FBF.nav.lookAt(V, e); FBF.nav.perspective(Pm, e, face ? FBF.talk.NEAR : PIP.near, PIP.far); FBF.nav.mul(vp, Pm, V);
     return vp;
   }
   return { PIP: PIP, S: S, NAMES: NAMES, plane: plane, zoom: zoom, focus: focus, reset: reset, frame: frame, bird: bird, eye: e, vp: vp };

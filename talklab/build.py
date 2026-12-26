@@ -1,4 +1,4 @@
-# The talk's test page: the whole game of the newest build with the talk in it. No file of the game changes.
+# The talk's test page: the whole game of the newest build, with buttons that let the crew talk (lab.js).
 # Usage, from the repository's folder: python3 -I talklab/build.py   (writes talklab/index.html, then runs the parse check)
 import importlib.util, os, re, subprocess, sys
 
@@ -10,8 +10,6 @@ if src.count('\nmain()\n') != 1:
 game = {'__name__': 'game_build', '__file__': os.path.join(ROOT, 'build.py')}
 exec(compile(src.replace('\nmain()\n', '\n'), 'build.py', 'exec'), game)
 order = list(game['ORDER'])
-at = [n for n, _ in order].index('render/quill.js') + 1
-order[at:at] = [('talklab/letters.js', ''), ('talklab/bubble.js', ''), ('talklab/talk.js', '')]
 order.insert([n for n, _ in order].index('proc/main.js'), ('talklab/lab.js', ''))
 html = game['page'](ROOT, order)
 bid = re.search(r"id: '(b\d+)'", html).group(1)

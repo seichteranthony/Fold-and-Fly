@@ -3524,3 +3524,21 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **What changed** (spec 9.3). The 18 creases round a throttle's hole pull straight out from its torn edge now, wide at the hole and sharp at the end, some short and some long. They do not go round in any way: they do not lean to one side, they do not turn black one after the other round the hole, and they do not turn while the hamster winds. The paper's stress shows in all of them at once: pale at an empty band, darker with the charge, black at 100%, and from there longer, up to 200%. That the hamster winds shows on his wheel at the plane, as before.
 
 **Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 396 of 396 unit tests, with the one for the creases written anew. No phone has run it at its commit.
+
+### Build 275: the crew talks (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 16:02: "Next we do the charachter conversational UI. The second viewport looks at the speaking character and we speech bubble off them over the main window." He chose the bubble from three drawings at 16:25, "A: one brush line", and at 17:00 that the game flies on while they talk: "Fly on".
+
+**What changed** (spec 11.5).
+
+- **The small viewport** glides to the one who speaks, and back. The character's name shows on it for a moment.
+- **The bubble** is one brush line from the mouth, round the words and back, over the main picture. The words are in the brush's own handwriting and come one after the other.
+- **Pip, Chris, Charlotte and the crow** talk. Each line and its moment come from the character file and the cards.
+- **A warning goes first**: a bird that warns closes the bubble at once.
+- Chris at his rest wakes up, turns round and shouts. His eyes show in the small viewport, which they did not in build 274.
+
+**Mended on the way**: in build 274 the small throttles asked for a name that nothing declares (`w` in `leverShow`), so from two engines on, with the throttles open, each picture stopped there with an error. It asks for the winding itself now. The parse check of build 265 names such a line.
+
+**Not in it** [Claude]: answers to tap, sounds of voices, the crew's portraits, and the acorn exchange, since the game has no acorn yet. Pip has the odds for three and for five birds, because his cards have no others.
+
+**Checks here.** 404 of 404 unit tests, eight of them new. A flight of 240 steps with a cut and a talk ends in the same state as on the page of the build before it. Looked at in his phone's shape and on its side: a wave of three, a chest under the viewport, a crow, a break, a held flap, and Chris in his wheel and on the wing. No phone has run it at its commit.

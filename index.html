@@ -226,7 +226,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b274', title: 'Stress in the paper', date: '2026-12-26' };
+FBF.BUILD = { id: 'b275', title: 'The crew talks', date: '2026-12-26' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -3580,7 +3580,7 @@ FBF.render = (function () {
     if (R.across) pass.draw(R.E.St.nT * 4, 1, R.E.nS * 4); // build 221: the sticks across bare squares, along their paper ties. R.across: is there one on the plane (proc/main.js)
     if (R.whn > 0) { pass.setPipeline(R.hpipe); pass.setVertexBuffer(0, R.whbuf); pass.draw(156, R.whn); } // build 216: the wheels
     if (R.bn > 0) birdPaint(R, pass, v || 0); // build 237: the birds: the cut paper that lies over the page, and the strokes in the drawing
-    if (R.un > 0) { pass.setPipeline(R.upipe); pass.setBindGroup(0, bg); pass.setVertexBuffer(0, R.ubuf); pass.draw(6, R.un); } // the first gun's strokes
+    critters(R, pass, bg, v || 0); // the first gun's strokes, and the crew's
     if (R.hn > 0) { pass.setPipeline(R.gpipe); pass.setBindGroup(0, wbg); pass.setVertexBuffer(0, R.hbuf); pass.draw(R.hn, 3); }
     if (R.cn > 0) { pass.setPipeline(R.cpipe); pass.setBindGroup(0, bg); pass.setVertexBuffer(0, R.cbuf); pass.draw(R.cn, 3); }
     pass.end();
@@ -3651,10 +3651,12 @@ FBF.render = (function () {
     let has = 0; for (let i = 0; i < R.bn; i++) { const b = R.blist[i]; if (b.has && b.has[1] && X['inst' + v]) { if (!has) { has = 1; pass.setPipeline(X.own); pass.setBindGroup(0, V.cbg); pass.setVertexBuffer(0, X.mesh); pass.setVertexBuffer(1, X['inst' + v]); } pass.draw(b.has[1], 2, b.has[0], 2 * BIRD.max); } } if (has) pass.setBindGroup(0, bg);
     if (K.n) { pass.setPipeline(X.ink); pass.setVertexBuffer(0, X.ink9); pass.draw(4, K.n); } // the strokes after the paper, so a feather that turned shows in the gap that it left
   }
-  function strokes(R, f32, n) { // the first gun: the strokes for the draws from now on: n of 16 floats (draw.wgsl's vsU); 0: none
-    R.un = n; if (!(n > 0)) return; if (!R.ubuf || R.ubuf.size < f32.byteLength) { if (R.ubuf) R.ubuf.destroy(); R.ubuf = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
-    R.dev.queue.writeBuffer(R.ubuf, 0, f32, 0, n * 16);
+  const UB = ['ubuf', 'ubuf1'], UN = ['un', 'un1'];
+  function strokes(R, f32, n, v) { // the critters: their strokes for the draws from now on: n of 16 floats (draw.wgsl's vsU); 0: none. v: 1 for the small viewport's own (a figure is sorted for one eye, and its face's marks are left out where that eye sees its back); with none of its own the viewport takes the big picture's
+    const b = UB[v || 0]; R[UN[v || 0]] = n; if (!(n > 0)) return; if (!R[b] || R[b].size < f32.byteLength) { if (R[b]) R[b].destroy(); R[b] = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
+    R.dev.queue.writeBuffer(R[b], 0, f32, 0, n * 16);
   }
+  function critters(R, pass, bg, v) { const i = v && R.un1 > 0 ? 1 : 0; if (!(R[UN[i]] > 0)) return; pass.setPipeline(R.upipe); pass.setBindGroup(0, bg); pass.setVertexBuffer(0, R[UB[i]]); pass.draw(6, R[UN[i]]); } // the critters' strokes in the view v (0 the big picture, 1 the small viewport)
   function crane(R, f32, n) { // build 214: the crane's lines for the draws from now on: n points of 4 floats (draw.wgsl's vsC), two a line; 0: none
     R.cn = n; if (!(n > 0)) return; if (!R.cbuf || R.cbuf.size < f32.byteLength) { if (R.cbuf) R.cbuf.destroy(); R.cbuf = R.dev.createBuffer({ size: f32.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
     R.dev.queue.writeBuffer(R.cbuf, 0, f32, 0, n * 4);
@@ -3728,16 +3730,16 @@ FBF.render = (function () {
     cp.setPipeline(R.vjPipe); cp.setBindGroup(0, R.vjbg); cp.dispatchWorkgroups(Math.ceil(R.E.n / 64)); cp.setPipeline(R.vpPipe); cp.setBindGroup(0, R.vpbg); cp.dispatchWorkgroups(1); cp.end(); // build 153: the joints, then the piece that the frame looks at
     return true;
   }
-  function forget(R) { R.hn = 0; R.cn = 0; R.bn = 0; R.un = 0; /* build 213: no ghosts; build 214: no crane */ // build 153: the view's history starts again (vis and visj all zeros), when the flight goes to another step: a new flight, or a snapshot's way back. So no time off the screen counts across that jump
+  function forget(R) { R.hn = 0; R.cn = 0; R.bn = 0; R.un = 0; R.un1 = 0; /* build 213: no ghosts; build 214: no crane */ // build 153: the view's history starts again (vis and visj all zeros), when the flight goes to another step: a new flight, or a snapshot's way back. So no time off the screen counts across that jump
     if (!R.nq || R.base) return;
     R.dev.queue.writeBuffer(R.vis, 0, R.zero, 0, 2 * R.nq); R.dev.queue.writeBuffer(R.visj, 0, R.zero, 0, Math.ceil(R.E.n / 4) * 4);
   }
-  function destroy(R) { if (R.ubuf) { R.ubuf.destroy(); R.ubuf = null; R.un = 0; } if (R.bird && !R.base) { const X = R.bird; for (const t of X.tex) t.destroy(); for (const o of [X, ...X.view]) for (const k in o) if (o[k] && typeof o[k].destroy === 'function' && !o[k].createBuffer) o[k].destroy(); X.view = [{}, {}]; R.bn = 0; } /* build 267: its own buffers and textures, whatever their names. Up to build 265 a list of names held one that was no buffer, so once a bird was on the screen no other plane could be planted: the accept test stopped at its first step */ if (R.whbuf) { R.whbuf.destroy(); R.whbuf = null; R.whn = 0; } if (R.stex) { R.stex.destroy(); R.sms.destroy(); R.stex = null; } if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
+  function destroy(R) { for (const i of [0, 1]) if (R[UB[i]]) { R[UB[i]].destroy(); R[UB[i]] = null; R[UN[i]] = 0; } if (R.bird && !R.base) { const X = R.bird; for (const t of X.tex) t.destroy(); for (const o of [X, ...X.view]) for (const k in o) if (o[k] && typeof o[k].destroy === 'function' && !o[k].createBuffer) o[k].destroy(); X.view = [{}, {}]; R.bn = 0; } /* build 267: its own buffers and textures, whatever their names. Up to build 265 a list of names held one that was no buffer, so once a bird was on the screen no other plane could be planted: the accept test stopped at its first step */ if (R.whbuf) { R.whbuf.destroy(); R.whbuf = null; R.whn = 0; } if (R.stex) { R.stex.destroy(); R.sms.destroy(); R.stex = null; } if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
   function facts(R) { // build 232: what one picture holds, for the options' Graphics tab (proc/perf.js)
     const T = R.terr; let v = R.valley ? R.gp + R.wn - R.gn : R.wn; if (R.valley && T && T.ready) for (let i = 0; i < T.slots; i++) if (T.key[i] !== null) v += T.vt;
     return { sticks: R.E.nS, squares: R.paper ? R.nq : 0, tris: v / 3, depth: '24-bit depth', samples: 1, shade: R.stex || R.base ? SHADE.size : 0, shadeSamples: 4 };
   }
-  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, stage: stage, birdPaint: birdPaint, birdPics: birdPics, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, strokes: strokes, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
+  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, stage: stage, birdPaint: birdPaint, birdPics: birdPics, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, strokes: strokes, critters: critters, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();
 
 </script>
@@ -7315,7 +7317,8 @@ FBF.pip = (function () {
     tgt[0] = d * Math.cos(S.th); tgt[1] = d * Math.sin(S.th); tgt[2] = PIP.rise * d; tgt[3] = 0; tgt[4] = 0; tgt[5] = 0; if (B) { const q = PIP.bird * S.bsp * PIP.zoom[S.zoom]; tgt[0] = -q * S.bfw[0]; tgt[1] = -q * S.bfw[1]; tgt[2] = 0.42 * q; } // from behind the bird and a little above it (build 94, Tony at build 67)
     const k = S.on ? 1 - Math.exp(-dt / PIP.ease) : 1; for (let c = 0; c < 6; c++) S.off[c] += (tgt[c] - S.off[c]) * k; S.on = 1;
     e[0] = at[0] + S.rel[0] + S.off[0]; e[1] = at[1] + S.rel[1] + S.off[1]; e[2] = Math.max(at[2] + S.rel[2] + S.off[2], floor + PIP.over); e[3] = at[0] + S.rel[0] + S.off[3]; e[4] = at[1] + S.rel[1] + S.off[4]; e[5] = at[2] + S.rel[2] + S.off[5]; e[6] = PIP.fov; e[7] = aspect;
-    FBF.nav.lookAt(V, e); FBF.nav.perspective(Pm, e, PIP.near, PIP.far); FBF.nav.mul(vp, Pm, V);
+    const face = !!FBF.talk && FBF.talk.eye(e, at, floor, dt); // who speaks: the eye glides to that face, and back (proc/talk.js)
+    FBF.nav.lookAt(V, e); FBF.nav.perspective(Pm, e, face ? FBF.talk.NEAR : PIP.near, PIP.far); FBF.nav.mul(vp, Pm, V);
     return vp;
   }
   return { PIP: PIP, S: S, NAMES: NAMES, plane: plane, zoom: zoom, focus: focus, reset: reset, frame: frame, bird: bird, eye: e, vp: vp };
@@ -13611,12 +13614,52 @@ FBF.quill = (function () {
     // The rest of the alphabet (build 270), for the words on the page: render/hand.js makes a font of it
     A: [7, 'M3.6 0.2C2.6 3.6 1.5 7 0.2 10', 'M3.6 0.2C4.4 3.6 5.2 7 6.6 9.9', 'M1.4 6.6C2.8 6.6 4 6.4 5.4 6'], B: [6.4, 'M1.2 0.6C1.2 4 1 7 0.9 9.8', 'M1 0.9C3 -0.4 5.2 0.6 4.8 2.6C4.5 4 2.8 4.7 1.6 4.8C4 4.4 5.9 5.6 5.5 7.6C5.1 9.8 2.6 10.3 0.8 9.5'], C: [6.4, 'M5.6 1.6C4.4 -0.4 0.8 0.6 0.6 5C0.5 9.4 3.6 11 5.9 8.4'], D: [7, 'M1.2 0.5C1.2 4 1 7 0.9 9.8', 'M0.8 0.7C3.8 -0.4 6.4 1.6 6.2 4.9C6 8.4 3.2 10.4 0.7 9.6'], F: [5.8, 'M1.2 0.6C1.2 4 1 7 0.8 10.1', 'M1 0.8C2.4 1 4 0.9 5.6 0.3', 'M1.1 5C2.3 5 3.4 4.9 4.6 4.5'], G: [7, 'M5.7 1.6C4.4 -0.4 0.8 0.6 0.6 5C0.5 9.6 3.8 10.8 5.6 8.4', 'M3.6 5.7C4.6 5.8 5.4 5.7 6.2 5.5C6 7 5.9 8.6 5.7 10'], H: [7.2, 'M1.2 0.4C1.2 4 1 7 0.8 10', 'M6.1 0C5.9 3.4 5.8 6.8 5.8 10.1', 'M1.1 5.2C2.6 5.1 4.2 5 5.9 4.7'], I: [3, 'M1.6 0.3C1.5 3.6 1.4 7 1.2 10'], J: [5.2, 'M4 0.3C4 3.6 4.2 7 3.6 8.8C2.9 10.6 1 10.2 0.4 8.4'], K: [6.6, 'M1.2 0.4C1.2 4 1 7 0.8 10', 'M5.8 0.3C4.4 2.4 2.8 4.2 1.2 5.4C2.8 6 4.2 8.4 6.2 9.9'], L: [5.8, 'M1.3 0.3C1.2 3.6 1 7 0.9 9.5C2.6 9.3 4 9.6 5.6 8.9'], M: [8.6, 'M1.4 0.5C1.2 4 0.8 7 0.5 10', 'M1.3 0.4C2.2 3.2 3.2 5.8 4.1 8.4C5 5.6 6 3 7 0.3', 'M7 0.3C7.2 3.6 7.5 7 7.9 10'], O: [7, 'M3.9 0.4C1.6 0.2 0.5 2.8 0.5 5.4C0.5 8.2 1.8 10 3.4 9.9C5.4 9.7 6.4 7.4 6.2 4.6C6 2 5 0.5 3.2 0.7'], P: [6.2, 'M1.2 0.5C1.2 4 1 7 0.8 10.1', 'M0.9 0.9C3 -0.4 5.6 0.6 5.2 3C4.9 5 2.8 5.6 1.2 5.4'], Q: [7.2, 'M3.9 0.4C1.6 0.2 0.5 2.8 0.5 5.4C0.5 8.2 1.8 10 3.4 9.9C5.4 9.7 6.4 7.4 6.2 4.6C6 2 5 0.5 3.2 0.7', 'M3.8 7.2C4.6 8.4 5.4 9.6 6.8 10.4'], R: [6.6, 'M1.2 0.5C1.2 4 1 7 0.8 10', 'M0.9 0.9C3 -0.4 5.4 0.6 5 2.9C4.7 4.6 2.8 5.2 1.4 5.2C3 5.6 4.4 8.2 6.3 9.8'], T: [6.4, 'M0.2 1.2C2.2 1.3 4.6 0.9 6.6 0.3', 'M3.5 1C3.3 4 3.1 7.2 2.6 10.1'], U: [7, 'M1 0.3C0.9 3.4 0.3 8.8 2.4 9.7C4.6 10.4 5.5 7.4 5.8 0.2'], V: [6.4, 'M0.4 0.3C1.2 3.6 2 7 2.9 9.9C4 6.8 5 3.4 6.1 0'], X: [6.4, 'M0.6 0.4C2.2 3.4 4 7 6 9.9', 'M5.8 0.1C4 3.2 2.2 6.8 0.3 10'], Y: [6.2, 'M0.5 0.4C1.2 2.4 2 4.2 3 5.4C4 3.8 5 2 5.9 0', 'M3 5.3C2.9 7 2.8 8.6 2.6 10.1'], Z: [6.2, 'M0.6 1C2.4 1.2 4 0.9 5.6 0.5C3.8 3.6 1.8 6.8 0.4 9.6C2.2 9.1 4 9.8 6 9'],
     a: [5.9, 'M4.6 5.5C3 4.2 0.8 5.6 0.7 7.8C0.7 10 2.8 10.4 4.4 7.6', 'M4.8 5C4.4 7 4.1 9 5.5 9.7'], b: [5.9, 'M1.4 0.2C1.2 3.6 0.9 7 0.9 9.6', 'M1 7.4C1.8 5 4.4 4.4 5 6.4C5.4 8.6 3 10.6 0.9 9.4'], c: [5, 'M4.5 5.7C3.2 4.3 0.9 5.6 0.7 7.7C0.6 9.9 3 10.4 4.7 9'], d: [6, 'M4.6 5.8C3.2 4.3 0.8 5.8 0.7 7.9C0.8 10.2 3 10.2 4.4 8', 'M5.2 0.2C4.9 3.4 4.3 8 5.6 9.7'], e: [5.2, 'M0.9 7.7C2.6 7.7 4.4 7 4.3 5.8C4.1 4.3 1.2 4.8 0.8 7.4C0.5 10 2.8 10.6 4.8 8.9'], f: [4.1, 'M4.4 0.9C3 -0.3 2.1 1.2 1.9 3.4C1.7 6 1.6 8 1.2 10.2', 'M0.2 4.9C1.5 4.9 2.6 4.8 3.8 4.4'], g: [5.9, 'M4.6 5.5C3.1 4.3 0.8 5.5 0.7 7.6C0.7 9.6 2.9 9.9 4.3 7.8', 'M4.8 5C4.7 8 4.9 11 4.1 12.6C3.1 14 1 13.7 0.3 12.3'], h: [6, 'M1.4 0.2C1.3 3.6 1 7 0.8 10', 'M0.9 7.6C1.8 5.4 4 4.2 4.4 6C4.6 7.4 4 9.4 5.4 9.8'], i: [2.9, 'M1.3 5C1.2 6.6 0.8 8.8 1.9 9.8', 'M1.5 2C1.6 2.4 1.8 2.8 1.9 3.2'], j: [3.2, 'M1.9 5C1.9 8 2.1 11 1.3 12.6C0.8 13.6 -0.2 13.6 -0.8 12.8', 'M2.1 2C2.2 2.4 2.4 2.8 2.5 3.2'], k: [5.6, 'M1.4 0.2C1.3 3.6 1 7 0.8 10', 'M4.6 4.8C3.4 6 2.2 6.9 1.1 7.4C2.6 7.8 3.6 9.2 5.3 9.8'], l: [2.8, 'M1.5 0.2C1.3 3.4 0.7 8.4 1.9 9.8'], n: [6, 'M0.7 5C1.1 6.4 1 8.2 0.8 10', 'M0.9 7.8C1.7 5.6 3.8 4.2 4.3 6C4.6 7.4 4 9.2 5.5 9.8'], o: [5.6, 'M3 4.9C1.4 4.6 0.5 6.2 0.6 7.7C0.7 9.6 1.9 10.2 3 9.8C4.6 9.2 5 7.4 4.5 6C4.2 5.1 3.4 4.8 2.6 5.1'], p: [5.9, 'M0.8 5C1.2 7.6 1 10.6 0.8 13.4', 'M1 7.2C1.9 5 4.4 4.4 4.9 6.4C5.3 8.6 2.8 10.6 1 9.2'], q: [5.9, 'M4.6 5.6C3.1 4.3 0.8 5.5 0.7 7.6C0.7 9.8 2.9 10 4.3 7.8', 'M4.9 5C4.7 7.8 4.6 10.6 4.7 13.4'], r: [4.3, 'M0.7 5C1.1 6.4 1 8.2 0.8 10', 'M0.9 7.6C1.5 5.8 2.6 4.6 4 5.2'], t: [4, 'M2.1 2C1.9 4.4 0.9 8.6 2 9.7C2.7 10.1 3.4 9.7 3.8 9.2', 'M0.2 4.9C1.4 4.9 2.6 4.8 3.7 4.4'], u: [6, 'M0.9 4.9C0.7 6.8 0.3 9.6 2 9.8C3.4 9.9 4.2 8.2 4.5 6.4', 'M4.7 4.9C4.5 6.8 4.2 9 5.6 9.7'], v: [5.1, 'M0.4 5C1 6.8 1.6 8.4 2.2 9.9C2.9 8.4 4.2 6.4 4.5 4.7'], w: [7.4, 'M0.4 5C0.8 6.9 1.1 8.4 1.7 9.9C2.4 8.4 3 7 3.4 5.6', 'M3.4 5.6C3.8 7.2 4.2 8.6 4.8 9.9C5.5 8.4 6.6 6.4 6.7 4.7'], x: [5.3, 'M0.7 5C2 6.4 3.4 8.6 4.9 9.7', 'M4.5 4.9C3.2 6.6 1.8 8.4 0.4 9.9'], y: [5.6, 'M0.7 5C0.8 6.8 1 8.6 2.4 8.6C3.6 8.6 4.2 7 4.5 5.2', 'M4.7 4.8C4.6 7.8 4.6 10.8 3.6 12.4C2.7 13.6 1 13.4 0.3 12.2'], z: [5.2, 'M0.7 5.3C2 5.5 3.2 5.2 4.5 4.9C3.2 6.6 1.6 8.2 0.4 9.7C1.9 9.3 3.4 10 4.9 9.3'], '\'': [2.2, 'M1.4 0.2C1.3 1 1.1 1.8 0.8 2.5'],
-    ',': [2.6, 'M1.4 8.9C1.6 10 1.2 11 0.5 11.8'], ':': [2.8, 'M1.2 5.4C1.4 5.7 1.5 6 1.6 6.4', 'M1 8.9C1.3 9.2 1.5 9.5 1.6 9.9'], '-': [4.2, 'M0.5 6.6C1.5 6.4 2.6 6.3 3.7 6'], '\u2013': [5.8, 'M0.5 6.6C2 6.3 3.6 6.4 5.3 6'], '\u00b7': [3, 'M1 5.9C1.3 6.2 1.6 6.6 1.7 7'], '!': [3, 'M1.7 0.2C1.6 2.6 1.4 5 1.2 7.2', 'M1 8.9C1.2 9.2 1.3 9.5 1.4 9.9'], '?': [5.4, 'M0.6 2.4C1 0 4.6 -0.2 4.7 2.2C4.7 4.2 2.4 4.6 2.2 7.2', 'M2 8.9C2.2 9.2 2.3 9.5 2.4 9.9'], '(': [3.4, 'M2.9 -0.2C0.4 2.6 0.2 7.6 2.5 11.2'], ')': [3.4, 'M0.6 -0.2C3 2.6 3.2 7.6 0.8 11.2'], '\u00b0': [4, 'M2.2 0.3C0.6 0.1 0.2 2.8 1.7 3C3.3 3 3.5 0.6 1.9 0.4'], '\u21bb': [8, 'M6.4 3C5 1 1.6 1.2 0.9 4.4C0.3 8 3.4 10 5.6 8.8C7 8 7.3 6.6 7 5.4', 'M6.8 0.6C6.9 1.6 6.8 2.8 6.6 3.8C5.6 3.6 4.7 3.5 3.8 3.6'],
+    ',': [2.6, 'M1.4 8.9C1.6 10 1.2 11 0.5 11.8'], ':': [2.8, 'M1.2 5.4C1.4 5.7 1.5 6 1.6 6.4', 'M1 8.9C1.3 9.2 1.5 9.5 1.6 9.9'], '-': [4.2, 'M0.5 6.6C1.5 6.4 2.6 6.3 3.7 6'], '\u2013': [5.8, 'M0.5 6.6C2 6.3 3.6 6.4 5.3 6'], '\u00b7': [3, 'M1 5.9C1.3 6.2 1.6 6.6 1.7 7'], "'": [2.2, 'M1.5 -0.4C1.6 0.8 1.3 1.9 0.8 2.7'], '\u2019': [2.2, 'M1.5 -0.4C1.6 0.8 1.3 1.9 0.8 2.7'], '"': [3.8, 'M1.4 -0.3C1.4 0.8 1.2 1.8 0.9 2.6', 'M3 -0.4C3 0.7 2.8 1.7 2.5 2.5'], ';': [2.8, 'M1.2 5.4C1.4 5.7 1.5 6 1.6 6.4', 'M1.4 8.9C1.6 10 1.2 11 0.5 11.8'], '!': [3, 'M1.7 0.2C1.6 2.6 1.4 5 1.2 7.2', 'M1 8.9C1.2 9.2 1.3 9.5 1.4 9.9'], '?': [5.4, 'M0.6 2.4C1 0 4.6 -0.2 4.7 2.2C4.7 4.2 2.4 4.6 2.2 7.2', 'M2 8.9C2.2 9.2 2.3 9.5 2.4 9.9'], '(': [3.4, 'M2.9 -0.2C0.4 2.6 0.2 7.6 2.5 11.2'], ')': [3.4, 'M0.6 -0.2C3 2.6 3.2 7.6 0.8 11.2'], '\u00b0': [4, 'M2.2 0.3C0.6 0.1 0.2 2.8 1.7 3C3.3 3 3.5 0.6 1.9 0.4'], '\u21bb': [8, 'M6.4 3C5 1 1.6 1.2 0.9 4.4C0.3 8 3.4 10 5.6 8.8C7 8 7.3 6.6 7 5.4', 'M6.8 0.6C6.9 1.6 6.8 2.8 6.6 3.8C5.6 3.6 4.7 3.5 3.8 3.6'],
   };
   const made = new Map(); // each one is made once
   function glyph(c, w) { const g = GLYPH[c], k = c + (w || ''); let d = made.get(k); if (d !== undefined) return d; d = g && g.length > 1 ? g.slice(1).map((d, i) => stroke(d, w || 2.05, { thin: 0.26, land: 0.9, lift: 1.6, dry: 0, rough: 0.08, streak: 0, seed: c.charCodeAt(0) + 31 * i })).join('') : ''; made.set(k, d); return d; }
   const width = (t) => { let x = 0; for (const c of t) x += (GLYPH[c] || GLYPH[' '])[0]; return x; };
   return { stroke: stroke, curve: curve, even: even, nib: nib, glyph: glyph, GLYPH: GLYPH, width: width, rnd: rnd };
+})();
+
+</script>
+<script>
+// ---- file: render/bubble.js
+// The speech bubble over the main picture: HTML and SVG alone, as the instruments are, so the painter and its time know nothing of it.
+// Tony, 2026-12-26: "The second viewport looks at the speaking character and we speech bubble off them over the main window.", and to three drawings of the bubble: "A: one brush line".
+// - It is one line. The brush lands at the mouth in the small viewport, runs out over its frame, once round the words, and back to the mouth. So the line is thin where he speaks and full round the words
+// - The words are the letters of the page's own brush (render/quill.js). The line runs in first, then the words come one after the other
+// - It stands under the small viewport and over the plane's propeller, over the sign of the crow's goods while he talks, and it lets every finger through
+// Each bubble is made once, when it opens. After that the page draws nothing for it.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.bubble = (function () {
+  'use strict';
+  const Q = FBF.quill, INK = '#1d1b18', PAPER = '#f7f4ec', r1 = (v) => Math.round(v * 100) / 100, pts = (P) => P.map((p) => r1(p[0]) + ' ' + r1(p[1])).join('L');
+  const K = 1.42, W = 2, LINE = 24, MOST = 194, ROWS = 3, PAD = [19, 15.5], SIDE = 28, TOP = [141, 196, 228], RUN = 0.3, WORDS = 0.42; // the letters' scale and their brush; px from line to line, of the longest line, and the most lines; px from the outline to the words; px from the screen's right side (the paper's line stands there: render/dials.js) and from its top: with nothing under the viewport, under a bird's chest, and under the button that opens a pile of them (render/chest.js); s in which the line runs in, and the share of a line's time in which its words come. The numbers are Claude's
+  const CSS = '#bubble{position:absolute;z-index:1;left:0;top:env(safe-area-inset-top,0px);width:0;height:0;pointer-events:none;opacity:0;transition:opacity 0.16s;will-change:opacity}#bubble.on{opacity:1;transition:none}#bubble svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}#bubble .run{stroke-dasharray:1 1;animation:bbrun ' + RUN + 's cubic-bezier(0.3,0,0.4,1) backwards}@keyframes bbrun{from{stroke-dashoffset:1}}#bubble .in{animation:bbin 0.12s ease-out backwards}@keyframes bbin{from{opacity:0}}' +
+    '#bubbleWho{position:absolute;right:9px;bottom:5px;opacity:0;transition:opacity 0.4s;pointer-events:none}#bubbleWho.on{opacity:1;transition:none}#bubbleWho svg{display:block;overflow:visible}';
+  let box = null, who = null;
+  function attach(ui, pip) { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); box = document.createElement('div'); box.id = 'bubble'; box.setAttribute('role', 'status'); ui.insertBefore(box, ui.querySelector('#opts')); who = document.createElement('div'); who.id = 'bubbleWho'; pip.appendChild(who); }
+  function pages(t) { // a text as the bubbles that hold it, each of ROWS lines at the most: whole sentences together as far as they fit
+    const out = []; let l = null; const fit = (s) => wrap(s, MOST / K); for (const s of t.trim().match(/[^.!?]+[.!?]*["')]*\s*/g) || [t]) { const n = l === null ? s : l + s; if (fit(n).length <= ROWS) { l = n; continue; } if (l !== null) out.push(l.trim()); l = s; let r = fit(s); while (r.length > ROWS) { out.push(r.slice(0, ROWS).join(' ')); l = r.slice(ROWS).join(' '); r = fit(l); } } if (l) out.push(l.trim()); return out; }
+  function wrap(t, most) { // the words in as few lines as the width takes, and those as even as they can be, so no line has one word alone
+    const W = t.trim().split(/\s+/), fit = (m) => { const L = []; let l = ''; for (const w of W) { const n = l ? l + ' ' + w : w; if (l && Q.width(n) > m) { L.push(l); l = w; } else l = n; } L.push(l); return L; }; const n = fit(most).length; let a = most * 0.35, b = most; for (let i = 0; i < 9; i++) { const m = 0.5 * (a + b); if (fit(m).length > n) a = m; else b = m; } return fit(b); }
+  function line(t, x, y, k, w, c, a) { let s = '', u = x; for (const ch of t) { if (ch !== ' ') s += '<path d="' + Q.glyph(ch, w) + '" transform="translate(' + r1(u) + ' ' + r1(y) + ') scale(' + k + ')"/>'; u += Q.width(ch) * k; } return '<g fill="' + c + '" fill-opacity="' + (a === undefined ? 0.92 : a) + '">' + s + '</g>'; } // a line of words from (x, y), its letters 10 k px high, their brush w wide in their own box
+  const tall = (t) => wrap(t, MOST / K).length * LINE + 24; // the height of a line's box (px)
+  function round(x, y, w, h, seed) { // a loose box by hand, clockwise
+    const P = [], n = 4.2, a = w / 2, b = h / 2; for (let i = 0; i < 96; i++) { const t = -Math.PI / 4 + 2 * Math.PI * i / 96, c = Math.cos(t), s = Math.sin(t), k = 1 + 0.014 * Math.sin(3 * t + seed) + 0.010 * Math.sin(5 * t + 2 * seed); P.push([x + a + k * a * Math.sign(c) * Math.pow(Math.abs(c), 2 / n), y + b + k * b * Math.sign(s) * Math.pow(Math.abs(s), 2 / n)]); } return P; }
+  function outline(x, y, w, h, m, root, seed) { // the one line, as points: from the mouth m to the box's top edge at root, round it, and back. The tail is 9 px wide at its root
+    const P = round(x, y, w, h, seed); let i0 = 0, d0 = 1e9; P.forEach((p, i) => { const d = p[1] < y + h / 2 ? Math.abs(p[0] - root) : 1e9; if (d < d0) { d0 = d; i0 = i; } }); const ring = P.map((_, k) => P[(i0 + k) % P.length]).filter((p, k) => !k || Math.hypot(p[0] - P[i0][0], p[1] - P[i0][1]) >= 9), z = ring[ring.length - 1], up = Math.min(16, 0.25 * (y - m[1]));
+    const bend = (p, dx) => Array.from({ length: 13 }, (_, i) => { const t = i / 12, u = 1 - t; return [u * u * m[0] + 2 * u * t * (p[0] + dx) + t * t * p[0], u * u * m[1] + 2 * u * t * (p[1] - up) + t * t * p[1]]; }); return bend(ring[0], 6).concat(ring.slice(1), bend(z, 2).reverse().slice(1)); }
+  function draw(t, m, o) { // the bubble as SVG. m: the mouth on the screen (px). o holds the screen's width (wide), what stands under the viewport (chest: 0 nothing, 1 a chest, 2 a pile), the line's time (s), and the hand's own dice (seed)
+    const l = wrap(t, MOST / K), w = Math.max(...l.map(Q.width)) * K + 2 * PAD[0], h = tall(t), x = o.wide - SIDE - w, y = TOP[o.chest || 0], seed = o.seed || 5, P = outline(x, y, w, h, m, Math.max(x + 34, Math.min(x + w - 34, o.chest ? m[0] - 68 : m[0] - 12)), seed);
+    const n = t.length; let done = 0, s = '<defs><mask id="bbM" maskUnits="userSpaceOnUse" x="0" y="0" width="' + o.wide + '" height="' + r1(y + h + 20) + '"><path class="run" pathLength="1" d="M' + pts(P) + '" fill="none" stroke="#fff" stroke-width="14" stroke-linejoin="round"/></mask></defs><path class="in" style="animation-duration:' + RUN + 's" d="M' + pts(P) + 'Z" fill="' + PAPER + '" fill-opacity="0.93"/><g mask="url(#bbM)"><path d="' + Q.stroke(P, 4.6, { seed: seed + 4, thin: 0.3, land: 46, lift: 60, dry: 0.07, streak: 4, rough: 0.12 }) + '" fill="' + INK + '" fill-opacity="0.92"/></g>';
+    l.forEach((q, i) => { let u = x + 0.5 * (w - Q.width(q) * K); for (const v of q.split(' ')) { s += '<g class="in" style="animation-delay:' + (0.7 * RUN + WORDS * o.s * done / n).toFixed(2) + 's">' + line(v, u, y + PAD[1] + i * LINE, K, W, INK) + '</g>'; u += Q.width(v + ' ') * K; done += v.length + 1; } });
+    return '<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' + s + '</svg>'; }
+  function show(t, m, o) { if (!box) return; box.innerHTML = draw(t, m, o); box.setAttribute('aria-label', t); box.classList.add('on'); }
+  function hide() { if (box) box.classList.remove('on'); name(''); }
+  function name(t) { if (!who) return; who.classList.toggle('on', !!t); if (!t || who.told === t) return; who.told = t; const k = 1.12, w = Q.width(t) * k; who.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="' + r1(w) + '" height="13" aria-hidden="true"><g stroke="' + PAPER + '" stroke-width="3.4" stroke-linejoin="round" paint-order="stroke">' + line(t, 0, 0, k, 1.9, INK, 1) + '</g></svg>'; } // who speaks, on the small viewport
+  return { TOP: TOP, tall: tall, attach: attach, pages: pages, draw: draw, show: show, hide: hide, name: name };
 })();
 
 </script>
@@ -14207,7 +14250,7 @@ FBF.hook = (function () {
 
   F.render.window = function (R, enc, vp, eye, fn, rect, ts) { // the small viewport, in brush too (small.js)
     if (B) B.drew[(game().frameNo + 1) & 63] = 1; if (!B || B.X.R !== R || !B.X.hi || game().testing) return was.window(R, enc, vp, eye, fn, rect, ts);
-    B.drew[(game().frameNo + 1) & 63] = +F.small.draw(B.Z, enc, vp, eye, rect, ts, { f: game().frameNo, trees: Trees && Trees.store(B), at: F.nav.at, floor: F.world.heightAt(game().Wn, eye[0], eye[1]), birds: R.bn > 0 ? (cam, c, w, h) => F.render.birdPics(R, enc, 1, vp, cam, c, w, h) : null, over: (p, own) => { if (R.across) { p.setPipeline(R.pipe); p.setBindGroup(0, own); p.draw(R.E.St.nT * 4, 1, R.E.nS * 4); } if (R.bn > 0) F.render.birdPaint(R, p, 1); if (R.un > 0) { p.setPipeline(R.upipe); p.setBindGroup(0, own); p.setVertexBuffer(0, R.ubuf); p.draw(6, R.un); } } });
+    B.drew[(game().frameNo + 1) & 63] = +F.small.draw(B.Z, enc, vp, eye, rect, ts, { f: game().frameNo, trees: Trees && Trees.store(B), at: F.nav.at, floor: F.world.heightAt(game().Wn, eye[0], eye[1]), birds: R.bn > 0 ? (cam, c, w, h) => F.render.birdPics(R, enc, 1, vp, cam, c, w, h) : null, over: (p, own) => { if (R.across) { p.setPipeline(R.pipe); p.setBindGroup(0, own); p.draw(R.E.St.nT * 4, 1, R.E.nS * 4); } if (R.bn > 0) F.render.birdPaint(R, p, 1); F.render.critters(R, p, own, 1); } });
   };
 
   // ---- The numbers of a flight, for Tony to send: what the GPU and the CPU took since the page opened or since the last copy, beside trees and away from them
@@ -14237,6 +14280,115 @@ FBF.hook = (function () {
     for (const x of [a, b]) x.onclick = function () { O.still = x === a; show(); try { localStorage.setItem(KEY, JSON.stringify({ still: O.still })); } catch (e) { /* for this page's life */ } }; show();
     c.onclick = function () { const t = numbers(), done = (ok) => { c.textContent = ok ? 'Copied' : 'Not copied'; if (ok) fresh(); setTimeout(function () { c.textContent = 'Copy numbers'; }, 1600); }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false); }; };
   return { O: O, N: N, numbers: numbers, fresh: fresh, brush: () => B };
+})();
+
+</script>
+<script>
+// ---- file: proc/talk.js
+// The crew's talk: who says what, for how long, and what the small viewport looks at meanwhile. render/bubble.js draws the words, and proc/says.js knows the characters and their moments.
+// Tony, 2026-12-26: "The second viewport looks at the speaking character and we speech bubble off them over the main window." And to whether the game flies on or stops while they talk: "Fly on".
+//   FBF.talk.cast(id, { name, tall, side, rise, see(o) })   a character that can talk. see(o) puts the place of the mouth (m, in the world) into o.mouth and the way that the face looks into o.way, -1 into o.up for one who hangs upside down, and gives false while the character is not there.
+//                                                            tall: how much of the character the viewport shows from top to bottom (m). side, rise: how far to the face's right and how far up the eye stands, as shares of its way in front
+//   FBF.talk.say(id, words)                                  one line. It is dropped while someone talks or a bird warns, since a joke may never hide a warning (docs/FBF_characters.md, "Rules for every line")
+//   FBF.talk.scene([[id, words], ...])                       lines that belong together. They wait for a bird that warns, and go on after it
+// A body of the crew needs nothing more: it calls cast once, and any code may let it talk.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.talk = (function () {
+  'use strict';
+  const LENS = 40 * Math.PI / 180, MOUTH = [-0.175, -0.12], GLIDE = 0.45, OPEN = 0.3, GAP = 0.25, NAME = 1.6, TURN = 0.25, LOW = 0.01, NEAR = 0.008; // the viewport's lens on a face, and where the mouth stands in it (-1 to 1, from its middle); s in which its eye goes to the speaker and back, and from then until the bubble opens; s between two bubbles; s that the name shows; s in which the eye follows a face that turns; m that the eye stays over the ground, and how near the lens sees (m). The numbers are Claude's
+  const last = (t) => Math.max(2.2, Math.min(7, 1.1 + 0.058 * t.length)); // how long a bubble stands (s): some 17 letters a second and a moment to find it
+  const C = new Map(), Q = [], S = { id: '', words: '', t: 0, end: 0, open: false, wait: false, told: '', chest: 0, wide: 0, under: 0, floor: Infinity, named: 0, lead: 0 }; // Q: the bubbles still to come, [id, words, wait]. t: the page's time as this one began (s), end: as it ends. told: whose name showed. chest, wide: where the bubble stands. under, floor: what stands under the viewport now, and how far down a bubble may reach
+  const o = { mouth: [0, 0, 0], way: [0, 1, 0], up: 1 }, way = [0, 1, 0], from = new Float64Array(6), cur = new Float64Array(6); let lift = 1, mix = 0, was = '', now0 = 0, gone = false, place = null;
+  function cast(id, c) { C.set(id, Object.assign({ name: id, tall: 0.06, side: -0.75, rise: 0.12 }, c)); }
+  const here = (id) => { o.up = 1; return C.has(id) && C.get(id).see(o) !== false; };
+  const fits = (w) => FBF.bubble.TOP[S.under] + FBF.bubble.tall(w) <= S.floor; // it would cover nothing that the pilot has to read
+  function say(id, words) { if (S.id || Q.length || S.warn || !here(id) || !FBF.bubble.pages(words).every(fits)) return false; for (const p of FBF.bubble.pages(words)) Q.push([id, p, false]); return true; }
+  function scene(L) { if (S.id || Q.length) return false; for (const [id, w] of L) for (const p of FBF.bubble.pages(w)) Q.push([id, p, true]); return true; }
+  function close() { FBF.bubble.hide(); S.id = ''; S.open = false; S.end = now0; }
+  function stop() { Q.length = 0; if (S.id) close(); }
+  function tick(now, E) { // a drawn frame. now: the page's time (s). E holds whether the viewport shows (on), whether a bird warns or the page shows what the pilot has to read there (warn), how far down a bubble may reach (floor, px), the screen's width (wide, px), the viewport's left edge on it (left) with its width and height (size), and what stands under it (chest: render/bubble.js's TOP)
+    now0 = now; S.warn = E.warn; S.under = E.chest; S.floor = E.floor; if (!E.on) { stop(); return; }
+    if (S.id && (E.warn || !fits(S.words) || !here(S.id))) { if (S.wait) Q.unshift([S.id, S.words, true]); else Q.length = 0; close(); }
+    if (S.id) { const c = C.get(S.id); if (S.open && (E.wide !== S.wide || E.chest !== S.chest)) S.open = false; /* the phone turned, or a chest came or went: the bubble opens anew at its new place */ if (!S.open && now - S.t >= S.lead) { S.open = true; S.wide = E.wide; S.chest = E.chest; place = [E.left + (0.5 + 0.5 * MOUTH[0]) * E.size[0], (0.5 - 0.5 * MOUTH[1]) * E.size[1]]; const s = last(S.words); S.end = now + s; FBF.bubble.show(S.words, place, { wide: E.wide, chest: E.chest, s: s, seed: 3 + S.words.length % 7 }); if (S.told !== S.id) { S.told = S.id; FBF.bubble.name(c.name); S.named = now + NAME; } }
+      if (S.named && now > S.named) { S.named = 0; FBF.bubble.name(''); } if (S.open && now > S.end) close(); }
+    if (!S.id && Q.length && !E.warn && now - S.end > GAP) { const q = Q[0]; if (!here(q[0])) { Q.shift(); return; } if (!fits(q[1])) return; Q.shift(); S.lead = was === q[0] && mix > 0.99 ? 0 : OPEN; S.id = q[0]; S.words = q[1]; S.wait = q[2]; S.t = now; S.open = false; }
+    if (!S.id && !Q.length) S.told = ''; }
+  function eye(e, at, floor, dt) { // the viewport's eye (proc/pip.js's e: its place, its aim, its lens) on the one who speaks: it glides there from where it looked, and back. at: the plane's middle, floor: the ground's height there. True: it changed e
+    const to = S.id || (Q.length && !S.warn ? was : ''); if (!to && mix <= 0) { was = ''; return false; }
+    if (to && to !== was) { for (let i = 0; i < 6; i++) from[i] = (was || mix > 0 ? cur[i] : e[i] - at[i % 3]); mix = 0; gone = false; was = to; here(to); for (let i = 0; i < 3; i++) way[i] = o.way[i]; lift = o.up; }
+    if (!to && !gone) { gone = true; mix = 1; for (let i = 0; i < 6; i++) from[i] = cur[i]; } if (to && gone) { gone = false; for (let i = 0; i < 6; i++) from[i] = cur[i]; mix = 0; }
+    mix = gone ? Math.max(0, mix - dt / GLIDE) : Math.min(1, mix + dt / GLIDE); const k = gone ? 1 - mix : mix, u = k * k * (3 - 2 * k); // u: from where it was (0) to where it goes (1)
+    if (gone) { for (let i = 0; i < 6; i++) { cur[i] = from[i] + (e[i] - at[i % 3] - from[i]) * u; e[i] = at[i % 3] + cur[i]; } e[6] = LENS + (e[6] - LENS) * u; return true; }
+    const c = C.get(to); if (here(to)) { const g = 1 - Math.exp(-dt / TURN); let l = 0; lift += (o.up - lift) * g; for (let i = 0; i < 3; i++) { way[i] += (o.way[i] - way[i]) * g; l += way[i] * way[i]; } l = Math.sqrt(l) || 1; const f = Math.hypot(way[0], way[1]) || 1e-6, fx = way[0] / f, fy = way[1] / f; let zx = fx + c.side * fy, zy = fy - c.side * fx, zz = c.rise * lift; l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l; // z: from the face to the eye
+      const xl = Math.hypot(zx, zy) || 1e-6, xx = -zy / xl, xy = zx / xl, yx = -zz * xy, yy = zz * xx, yz = zx * xy - zy * xx, hh = 0.5 * c.tall, hw = hh * e[7], d = hh / Math.tan(LENS / 2), a = -MOUTH[0] * hw, b = -MOUTH[1] * hh, m = [o.mouth[0] + a * xx + b * yx, o.mouth[1] + a * xy + b * yy, o.mouth[2] + b * yz]; // x and y: the picture's right and up. m: what stands in its middle, so that the mouth stands at MOUTH
+      T6[0] = m[0] + d * zx; T6[1] = m[1] + d * zy; T6[2] = Math.max(m[2] + d * zz, floor + LOW); T6[3] = m[0]; T6[4] = m[1]; T6[5] = m[2]; for (let i = 0; i < 6; i++) T6[i] -= at[i % 3]; }
+    for (let i = 0; i < 6; i++) { cur[i] = from[i] + (T6[i] - from[i]) * u; e[i] = at[i % 3] + cur[i]; } e[6] += (LENS - e[6]) * u; return true; }
+  const T6 = new Float64Array(6);
+  function open() { return S.open ? 0.5 + 0.5 * Math.sin(now0 * 19) * Math.sin(now0 * 7.3 + 1) : 0; } // how far the speaker's mouth is open now (0 to 1), for a body that has one
+  const other = (id) => S.id !== '' && S.id !== id; // somebody else speaks
+  return { cast: cast, say: say, scene: scene, stop: stop, tick: tick, eye: eye, open: open, here: here, other: other, S: S, NEAR: NEAR };
+})();
+
+</script>
+<script>
+// ---- file: proc/says.js
+// The crew that talks today, and the moments that bring their lines (proc/talk.js has the talk, render/bubble.js the bubble). Tony, 2026-12-26: "The second viewport looks at the speaking character and we speech bubble off them over the main window."
+// - Every line stands in docs/FBF_characters.md or in docs/crew_cards/, word for word, and its moment is the one that its card gives. A new line needs Tony's word
+// - A new body gets a cast here: where its mouth is and which way its face looks. A new line gets its words in LINES and its moment in watch
+// - A joke never hides a warning or a count (docs/FBF_characters.md, "Rules for every line"): nobody talks while a bird warns, over the contents of a chest or over the sign of a wave
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.says = (function () {
+  'use strict';
+  const F = FBF, T = F.talk, LINES = {
+    pip: { three: 'Three to one.', five: 'Five to one, against us.', more: 'The numbers are being quite rude.', come: 'I have revised my estimate. Downward.', after: 'I can explain why that failed. It will not improve matters.' },
+    chris: { wind: 'ALL GODS ARE BASTARDS!', light: "Wheel's light.", port: 'Hard to port!', starboard: 'Hard to starboard!', hit: 'The ship remains broadly ship-shaped.', many: 'No cause for alarm. I have several.', out: 'Gentlemen, it has been a glide.' },
+    charlotte: { broke: 'You can all die after I finish repairing this.', again: 'If you break it again, you can learn to fly without wings.', pull: 'I told you not to pull that.' },
+    crow: { deal: "If it shines, it's mine. If it explodes, it's extra." },
+  };
+  const N = { rest: 25, again: 180, broke: 8, calm: 2.5, pull: 0.95, held: 0.6, many: 4, light: 0.25, empty: 0.02, turn: 50, within: 4 }; // s of quiet after a line, and until the same one may come again; the parts that a break takes before she speaks, and the s after it in which nothing more breaks; the share of a flap's full pull that a finger holds, and for how long (s); so many birds are several; a band under this share is light, and one under that is empty; the player's turn: so many degrees within so many s. The numbers are Claude's
+  let G = null; const M = MOMENT(), told = new Map(), E = { on: false, warn: false, wide: 0, left: 0, size: [160, 120], chest: 0, floor: Infinity };
+  function MOMENT() { return { k: -1, birds: -1, parts: -1, lost: 0, hurt: 0, fight: 0, breaks: 0, pull: 0, crow: null, wound: -1, empty: true, way: NaN, from: 0, since: 0, at: -1e9 }; } // what the last frame knew: the step, the birds, the parts that stand, those lost in this break with its time, those lost in this fight, the breaks, since when a flap is held, the crow that spoke, the wheel that Chris winds, whether the bands are empty, the plane's heading, the one that a turn is measured from and since when, and the last line's time
+
+  // ---- The characters that can talk
+  const turned = (q, x, y, z, out) => { const [a, b, c, w] = q, tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); out[0] = x + w * tx + b * tz - c * ty; out[1] = y + w * ty + c * tx - a * tz; out[2] = z + w * tz + a * ty - b * tx; };
+  const JAW = [-8.5, -6, 1.5]; // Pip's mouth from his hands (mm): to his right, ahead and up (proc/gunlook.js's figure, whose head stands at hx, hy, hz)
+  T.cast('pip', { name: 'Professor Pip', tall: 0.062, side: -0.75, rise: 0.12, see: function (o) { // he turns with his gun
+    const g = G.Gun; if (!g || !g.seat) return false; const l = Math.hypot(g.d[0], g.d[1]) || 1e-6, x = g.d[0] / l, y = g.d[1] / l; turned(g.turn, (JAW[0] * y + JAW[1] * x) / 1000, (-JAW[0] * x + JAW[1] * y) / 1000, JAW[2] / 1000 - F.gunner.FORK, o.mouth); for (let i = 0; i < 3; i++) o.mouth[i] += g.at[i]; turned(g.turn, x, y, 0, o.way); } });
+  T.cast('chris', { name: 'Captain Chris', tall: 0.075, side: 0.75, rise: 0.15, see: function (o) { // his mouth by how he stands (proc/crewlook.js's chris): so far ahead of his feet and over them (m). In his wheel he looks to the plane's left, so the eye stands ahead of the plane and the hull is behind him
+    const W = G.Crew, C = W && W.chris; if (!W || !W.on || C.j < 0 || (C.act === 'rest' && !C.way && C.to && C.to.in)) return false; const y = (C.act === 'run' ? 0.023 : C.act === 'shout' ? 0.014 : 0.011) * C.size, z = (C.act === 'run' ? 0.017 : C.act === 'shout' ? 0.029 : 0.023) * C.size - 0.018, f = C.f, u = C.u;
+    turned(W.turn, y * f[0] + z * u[0], y * f[1] + z * u[1], y * f[2] + z * u[2], o.mouth); for (let i = 0; i < 3; i++) o.mouth[i] += C.at[i]; turned(W.turn, f[0], f[1], f[2], o.way); return true; } }); // (at rest in the cabin its walls hide him, so he keeps quiet)
+  T.cast('charlotte', { name: 'Charlotte', tall: 0.055, side: -0.8, rise: 0.55, see: function (o) { // her mouth is ahead of her middle (proc/crewlook.js's charlotte). Under the plane she hangs upside down, so the eye looks up at her there. On her thread she looks back, and the plane stands behind her
+    const W = G.Crew, C = W && W.charlotte; if (!C || !F.crew.at(W, 'charlotte', o.mouth)) return false; if (C.wp) { turned(W.turn, 0.4, 1, 0, o.way); o.up = 1; return true; } const f = C.f, u = C.u, y = 0.0095, z = C.act === 'hang' ? -0.0065 : 0.001; turned(W.turn, y * f[0] + z * u[0], y * f[1] + z * u[1], y * f[2] + z * u[2], o.way); for (let i = 0; i < 3; i++) o.mouth[i] += o.way[i]; turned(W.turn, u[0], u[1], u[2], o.way); o.up = o.way[2] < -0.2 ? -1 : 1; turned(W.turn, f[0], f[1], f[2], o.way); return true; } });
+  const crow = () => F.birds.S.list.find((b) => b.kind === 'crow' && !b.gone && !b.limp && (b.st === 'beside' || b.st === 'stand'));
+  T.cast('crow', { name: 'Blackfeather', tall: 0.17, side: -0.8, rise: 0.1, see: function (o) { const b = crow(); if (!b) return false; const t = F.birds.tipOf(b); for (let i = 0; i < 3; i++) { o.mouth[i] = t[i]; o.way[i] = b.fw[i]; } } });
+
+  // ---- The moments that bring a line
+  function bring(id, line, now) { const t = LINES[id][line]; if (now - M.at < N.rest || now - (told.has(t) ? told.get(t) : -1e9) < N.again || !T.say(id, t)) return; M.at = now; told.set(t, now); }
+  function fresh() { const at = M.at; Object.assign(M, MOMENT()); M.at = at; } // another flight
+  function watch(W, now) { // once a drawn frame of a flight. W: the birds' world (proc/main.js's BW)
+    if (W.k < M.k) fresh(); M.k = W.k; const n = F.birds.heads().filter((b) => b.kind !== 'crow' && !b.gone && !b.limp && b.st !== 'leave').length, parts = F.birds.stands(W), c = crow() || null;
+    if (M.parts >= 0 && parts < M.parts) { M.lost += M.parts - parts; M.fight += n || M.birds > 0 ? M.parts - parts : 0; M.hurt = now; } M.parts = parts;
+    if (M.birds >= 0 && n > M.birds) { const come = n - M.birds; if (!M.birds) M.fight = 0; if (come === 3 && !M.birds) bring('pip', 'three', now); else if (come === 5 && !M.birds) bring('pip', 'five', now); else { if (n >= N.many) bring('chris', 'many', now); bring('pip', M.birds ? 'more' : 'come', now); } } // birds fly in: he calls the odds where his cards have them
+    if (M.birds > 0 && !n) { if (M.fight >= N.broke) bring('pip', 'after', now); M.fight = 0; } M.birds = n; // the last one is gone, and it took a part of the plane with it
+    if (M.lost && now - M.hurt > N.calm) { if (M.lost >= N.broke) { const b = ++M.breaks % 3; if (b === 2) bring('chris', 'hit', now); bring('charlotte', b ? 'broke' : 'again', now); } M.lost = 0; }
+    let p = 0; for (let i = 0; i < 4; i++) if (G.I.c[4 + i]) p = Math.max(p, Math.abs(G.I.c[i])); M.pull = p > N.pull * F.FLAP.limit * Math.PI / 180 ? M.pull || now : 0; if (M.pull && now - M.pull > N.held) bring('charlotte', 'pull', now); // a finger holds a flap at its full pull
+    const e = engines(), w = e.wound; if (w >= 0 && w !== M.wound) bring('chris', e.least < N.light ? 'light' : 'wind', now); M.wound = w; if (e.empty && !M.empty && !W.rest) bring('chris', 'out', now); M.empty = e.empty; // he starts to wind, or the last band gives out
+    const h = Math.atan2(W.ahead[1], W.ahead[0]), d = (a) => Math.atan2(Math.sin(a), Math.cos(a)) * 180 / Math.PI; if (!(Math.abs(d(h - M.way)) < 30) || W.rest) { M.from = h; M.since = now; } M.way = h; const q = d(h - M.from); if (Math.abs(q) > N.turn) { bring('chris', q > 0 ? 'port' : 'starboard', now); M.from = h; M.since = now; } else if (now - M.since > N.within) { M.from = h; M.since = now; } // the plane turned, and he orders it a beat later
+    if (c && c !== M.crow) { M.crow = c; bring('crow', 'deal', now); } }
+
+  const BANDS = { wound: -1, least: 1, empty: false };
+  function engines() { // the bands: the wheel that Chris winds now (or -1), how full that band is, and whether every band is empty
+    const W = G.Crew, mo = G.Wn.grow ? G.Wn.grow.motor : null, C = W && W.chris, KP = F.keeper, of = G.St.places ? G.St.places.of : null, R = BANDS; R.wound = -1; R.least = 1; R.empty = false; if (!W || !mo || !of) return R; let k = 0, top = 0; for (let t = 0; t < G.St.props.length && t < of.length; t++) { if (G.Sx.on[G.St.props[t][0]] !== 1) continue; const q = F.motor.charge(mo, G.K[KP.ET + of[t]]); k++; top = Math.max(top, q); if (C.goal === t && F.crew.winding(W, t) && C.act === 'run') { R.wound = t; R.least = q; } } R.empty = k > 0 && top < N.empty; return R; }
+
+  function attach(g) { G = g; F.bubble.attach(document.getElementById('ui'), g.el.pip); } // g: the page's state (proc/main.js's)
+  function tick(W, now) { // once a drawn frame, after the birds' marks. The crow opens its beak while it speaks, and Chris at his rest wakes up, turns round and shouts (proc/crew.js). W: the birds' world, now: the page's time (s)
+    const w = G.canvas.clientWidth, h = G.canvas.clientHeight, pip = G.el.pip, $ = (id) => document.getElementById(id), box = $('chest'), some = !!box && !box.hidden, opts = $('opts');
+    if (!W.flying) fresh(); E.on = W.flying && !!G.pipOn && !G.testing && !G.arena && !F.birds.S.deal && opts.hidden; if (!E.on) { T.tick(now, E); return; }
+    E.wide = w; E.size[0] = pip.clientWidth; E.size[1] = pip.clientHeight; E.left = w - E.size[0]; E.chest = !some ? 0 : $('chestAll').hidden ? 1 : 2;
+    const q = F.birds.sign(W); E.floor = (q[0] || q[1]) && w < 670 ? 0.31 * h - 14 : Infinity; // the sign of a wave stands at 0.31 of the screen's height, in its middle (proc/birdview.js's signs), some 220 px wide
+    E.warn = F.birds.comings().length > 0 || (some && $('chestGot').classList.contains('on'));
+    if (!G.C.paused) watch(W, now); T.tick(now, E); const b = T.S.id === 'crow' && crow(); if (b) b.open = 0.7 * T.open(); const C = G.Crew && G.Crew.chris; if (T.S.id === 'chris' && C && C.goal < 0 && !C.way && C.to && !C.to.in) C.since = Math.min(C.since, F.crew.CH.say - 0.3); }
+  return { LINES: LINES, N: N, M: M, attach: attach, tick: tick, crow: crow };
 })();
 
 </script>
@@ -14416,7 +14568,7 @@ FBF.main = (function () {
     const ts = draw && G.gpu.ts;
     if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; craneView(); const vp = F.nav.frame(fn, G.ring); ghostLines(); craneLines(); wheelsDraw(); F.birdview.draw(G.R, F.nav.eye, BVW); gunDraw(); { const dt = Math.min(0.1, Math.max(0, G.Q.dt)); SK.t += dt; F.render.shade(G.R, G.R.valley && fn[F.FN.follow] > 0.5 && !!G.Sx, F.nav.mid, reachNow(), SK.t, F.nav.nose(G.ring), dt); } F.render.draw(G.R, enc, vp, fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
     const win = draw && pipShow(fn[F.FN.follow] > 0.5) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
-    if (win) { const at = F.nav.piv, rc = G.pipRect, rel = (F.pip.S.who === 1 && spiderAt(SA)) || (F.pip.S.who === 2 && gunnerAt(SA)) || (F.pip.S.who === 3 && flying() && F.crew.at(G.Crew, 'chris', SA)) ? SA : null; if (rel) for (let i = 0; i < 3; i++) rel[i] -= at[i]; F.render.window(G.R, enc, F.pip.frame(at, fn[F.FN.dt], F.render.floorAt(G.R, fn, at[0] + (rel ? rel[0] : 0), at[1] + (rel ? rel[1] : 0)), rc.w / rc.h, rel), F.pip.eye, fn, rc, ts ? G.wpTs : undefined); }
+    if (win) { const at = F.nav.piv, rc = G.pipRect, rel = (F.pip.S.who === 1 && spiderAt(SA)) || (F.pip.S.who === 2 && gunnerAt(SA)) || (F.pip.S.who === 3 && flying() && F.crew.at(G.Crew, 'chris', SA)) ? SA : null; if (rel) for (let i = 0; i < 3; i++) rel[i] -= at[i]; const wp = F.pip.frame(at, fn[F.FN.dt], F.render.floorAt(G.R, fn, at[0] + (rel ? rel[0] : 0), at[1] + (rel ? rel[1] : 0)), rc.w / rc.h, rel); critters(1, F.pip.S.who > 1 || F.talk.S.id ? F.pip.eye : null); F.render.window(G.R, enc, wp, F.pip.eye, fn, rc, ts ? G.wpTs : undefined); }
     const shows = draw && F.render.shows(G.R, enc, G.C.k, ts ? G.vsTs : undefined, F.leave.turn(G.V, G.Sx)); if (shows) enc.copyBufferToBuffer(G.R.vout, 0, st.buf, L.shows, 32); // build 150: what shows in this frame, with the frame's own view, into the frame's answer. Build 153: the frame also looks at one piece, in turn
     const grab = draw && G.grabWant ? G.grabWant : null;
     if (grab) { grab.w = G.R.tex.width; grab.h = G.R.tex.height; grab.bpr = Math.ceil(grab.w * 4 / 256) * 256; grab.fmt = G.gpu.fmt; grab.buf = dev.createBuffer({ size: grab.bpr * grab.h, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); enc.copyTextureToBuffer({ texture: G.R.tex }, { buffer: grab.buf, bytesPerRow: grab.bpr }, [grab.w, grab.h]); G.grabWant = null; } // tests only
@@ -14473,7 +14625,7 @@ FBF.main = (function () {
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
     F.perf.show(G.P, G, fn);
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(G.fault + t); } } // the throws' line, and in a cruise the spider's (build 156)
-    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null);
+    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null); F.says.tick(BW, performance.now() / 1000); // the crew talks (proc/says.js)
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.awayShown) { G.awayShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
     if (G.snapEvery && G.snapNewest && fn[FN.now] - G.saveTime > F.SNAP.save * 1000) save(fn[FN.now]); // rare: a save every 10 s
   }
@@ -14521,8 +14673,10 @@ FBF.main = (function () {
   function gunDraw() { // the first gun (proc/gunner.js): the critter aims and fires and his shots fly in this frame's game time, then the strokes of all that go to the renderer. In a cruise of the game alone, and not in the accept test
     const N = G.Gun; if (!N) return; if (!flying() || G.testing || !G.grow || G.ring.newest < 0 || !G.T) { if (N.n > 0 || N.S.list.length) { F.gunner.clear(N); N.seat = null; N.n = 0; F.render.strokes(G.R, N.v, 0); } return; }
     F.touch.seen(G.T, G.ring, G.fn); if (G.T.o < 0) return; const s = G.fn[F.FN.seen], now = (s >= 0 && F.ring.has(G.ring, s) ? s : G.ring.newest) / F.TIME.rate + G.T.age; F.gunner.flock(N, BW.flying && G.arena !== 1 ? BW : null, /* (build 267: he holds his fire in the combat test's single fights) */ Math.max(0, Math.min(0.1, now - BW.t))); F.gunner.tick(N, G.C.target, G.Wn, G.Sx, G.ring.f, G.T.o, G.T.age, gunKick);
-    const W = G.Crew, n = F.gunner.strokes(N, F.nav.eye, F.opts.O.pip), HB = F.grow.HULL, side = Math.hypot(HB.BW, HB.BH); F.crew.tick(W, G.C.target, G.K, G.Sx, G.ring.f, G.T.o, G.T.age, HAD, (G.St.places || (G.St.places = F.grown.places(G.St))).of, F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), WHEEL.grow * side * side / (2 * HB.BH) / 1000, G.Wn.grow ? G.Wn.grow.motor : null, G.Sp, G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0 ? G.Cr.at : null); F.render.strokes(G.R, W.v, F.crew.strokes(W, N.v, n, F.nav.eye, F.opts.O.pip)); // and the crew, with his strokes
+    const W = G.Crew, HB = F.grow.HULL, side = Math.hypot(HB.BW, HB.BH); F.crew.tick(W, G.C.target, G.K, G.Sx, G.ring.f, G.T.o, G.T.age, HAD, (G.St.places || (G.St.places = F.grown.places(G.St))).of, F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), WHEEL.grow * side * side / (2 * HB.BH) / 1000, G.Wn.grow ? G.Wn.grow.motor : null, G.Sp, G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0 ? G.Cr.at : null); critters(0, F.nav.eye); // and the crew, with his strokes
   }
+  function critters(v, eye) { // the strokes of Pip and the crew as the eye of the view v sees them (0 the big picture, 1 the small viewport while it looks at a face), or none
+    const N = G.Gun, W = G.Crew, look = F.opts.O.pip; if (!eye || !N || (v && !(G.R.un > 0))) { F.render.strokes(G.R, null, 0, v); return; } const n = F.gunner.strokes(N, eye, look); F.render.strokes(G.R, W.v, F.crew.strokes(W, N.v, n, eye, look), v); }
   function gunnerAt(out) { const N = G.Gun; if (!N || !N.seat || !flying()) return false; for (let i = 0; i < 3; i++) out[i] = N.at[i]; return true; } // his hands' place in the world (m), for the small viewport
   const TW = [0, 0, 0];
   function gunTap(x, y) { // a tap at (x, y) on the screen (CSS px) that took no pickup and lies off the plane: his target
@@ -14666,7 +14820,7 @@ FBF.main = (function () {
     if (el.engs) { if (el.engs.hidden === many) el.engs.hidden = !many; const p = G.engsOpen ? 'true' : 'false'; if (el.engs.getAttribute('aria-pressed') !== p) el.engs.setAttribute('aria-pressed', p); }
     if (el.minis && el.minis.hidden === open) el.minis.hidden = !open; let k = 0, E = 0, P = 0, few = 99, much = 0; for (const Q of G.minis) { const e = Q.e, has = ((m >> e) & 1) !== 0, is = open && has; if (Q.el.hidden === is) Q.el.hidden = !is; if (has) { E += MO.energy(mo, K[KP.ET + e]); P += K[KP.EP + e]; few = Math.min(few, K[KP.EB + e]); much = Math.max(much, K[KP.EB + e]); } if (!is) { Q.id = -1; continue; } k++;
       const off = K[KP.EX + e] === 1, c = MO.charge(mo, K[KP.ET + e]), T = K[KP.EF + e]; leverDraw(Q, off, K[KP.EL + e], c, !off && ((K[KP.MA] >> e) & 1) !== 0, 'Engine ' + k + ' of ' + n + ' from the left');
-      if (tell) { put(Q.T, Q.id >= 0 && !off ? Math.round(100 * Q.sent) + '%' : off ? 'off' : grams(T)); Q.T.className = !off && K[KP.EA + e] > 0.03 && KP.weak(K, e) ? 'weak' : ''; put(Q.u, w ? '\u21bb ' + Math.round(100 * c) + '%' : K[KP.EP + e] > 1e-4 && T > 0.025 * K[KP.TL] ? lasts(MO.energy(mo, K[KP.ET + e]) / K[KP.EP + e]) : c < F.PHYS.hamster.windAt ? 'waits' : '\u2013'); put(Q.v, K[KP.EB + e] + ' blades'); } }
+      if (tell) { put(Q.T, Q.id >= 0 && !off ? Math.round(100 * Q.sent) + '%' : off ? 'off' : grams(T)); Q.T.className = !off && K[KP.EA + e] > 0.03 && KP.weak(K, e) ? 'weak' : ''; put(Q.u, KP.winds(K, e) ? '\u21bb ' + Math.round(100 * c) + '%' : K[KP.EP + e] > 1e-4 && T > 0.025 * K[KP.TL] ? lasts(MO.energy(mo, K[KP.ET + e]) / K[KP.EP + e]) : c < F.PHYS.hamster.windAt ? 'waits' : '\u2013'); put(Q.v, K[KP.EB + e] + ' blades'); } }
     if (!on) { G.lev.id = -1; return; } const lv = K[KP.TL], T = K[KP.TH], x = T - K[KP.TD], at = lv > 0 ? (x <= lv ? 0.5 * Math.max(0, x) / lv : 0.5 + 0.5 * Math.min(1, (x - lv) / Math.max(1e-6, K[KP.FU] - lv))) : 0; leverDraw(G.lev, K[29] === 1, K[28], MO.charge(mo, K[30]), false, 'Throttle');
     if (el.levHas) { const y = Math.round(-(2 * at - 1) * F.match.SIZE.big.L); if (y !== G.levHad) { G.levHad = y; el.levHas.style.transform = 'translateY(' + y + 'px)'; } }
     if (tell) { put(G.lev.T, K[29] === 1 ? 'off' : grams(Math.max(0, T))); G.lev.T.className = T < 0.97 * K[KP.TT] && T > 0 && K[31] > 0.98 ? 'weak' : ''; put(G.lev.u, 'of ' + grams(K[KP.TT])); put(G.lev.v, (P > 1e-3 && T > 0.05 * lv ? lasts(E / P) : '\u2013') + (many ? '' : ' \u00b7 ' + few + ' bl')); }
@@ -14709,7 +14863,7 @@ FBF.main = (function () {
     PT.last = -1e9; const el = G.el.pipSay, t = F.pip.focus(); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(PT.say); PT.say = setTimeout(function () { el.classList.remove('on'); }, 1200); }
   }
   function pipSpider() { // build 215: her marker in the small viewport, where she is, as on the big one
-    const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && spiderAt(SB) && bodyPx(SB, F.pip.eye, G.el.pip.clientHeight) < DOT) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
+    const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && !F.talk.other('charlotte') && spiderAt(SB) && bodyPx(SB, F.pip.eye, G.el.pip.clientHeight) < DOT) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
     if (PT.on !== shown) { PT.on = shown; el.hidden = !shown; }
   }
   function spiderShow() { // build 156: her marker on the screen, at her place on the frame as the newest frame shows the plane, and the Super build button with its charge
@@ -14918,6 +15072,7 @@ FBF.main = (function () {
     document.addEventListener('fullscreenchange', function () { const on = !!document.fullscreenElement, b = $('full'); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.querySelector('path').setAttribute('d', on ? 'M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20' : 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15'); }); // build 232: a picture on the options' top bar, its corners outward to fill the screen and inward to leave
     F.grip.attach($('grip')); // build 244: the sign of a finger on the plane
     F.birdview.attach($('ui'), G.el.pip); G.birdSeed = Math.floor(Math.random() * 1e6); // build 237: the birds' marks and the crow's trade. The seed: which birds this page's flights meet
+    F.says.attach(G); // the crew's talk
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
     $('accept').onclick = function () { F.accept.run({}); }; $('combat').onclick = function () { F.combat.run({}); }; // build 267: the birds' fights on their own (test/combat.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too

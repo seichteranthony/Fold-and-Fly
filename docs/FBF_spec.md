@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 272 against the game
+### 2.1 Build 275 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 272):
+**Built** (the new code, builds 95 to 275):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -91,6 +91,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The first gun (13.3, 13.6, b249): Professor Pip fires a light slingshot out of the cabin's left window, or from the open hull while the plane has no cabin. He aims by himself at the nearest bird, and a tap gives him a target. He spares the crow. His shots fly by their weight and drag, a hit turns a part of a bird into strokes and then takes it off, and each shot kicks the plane. His look is a setting (Tony, 2026-12-26: "Make it a setting."): ink on paper, brush strokes or cut paper. The gun has its small size alone. The other sizes, the other gunners and the merges are not built.
 - Charlotte the spider has a body (11.2, b272): she walks along the sticks to each part, glues it, leaps on a thread now and then, and rides behind the tail when nothing waits.
 - Captain Chris P. Hamster (11.1, b268): he runs along the plane's sticks to the band that needs him, winds it inside his wheel, and rests at the back of the cabin. The small viewport looks at him after a double tap.
+- The crew's talk (11.5, b275): the small viewport looks at the one who speaks, and a speech bubble comes off them over the main picture. Pip, Chris, Charlotte and the crow talk.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
@@ -1195,6 +1196,23 @@ Tony makes every call on the characters, and the crew file holds them (`docs/FBF
 - **When Remy boards** [Claude's reading, told to Tony on 2026-12-24, from his "Remy joins when he appears."]: with the first Lenny, so Gerald and Remy never meet. The campfire's games depend on it (13.12).
 - Their posts: the crew box's windows and platforms, with turret posts that project from the windows.
 - The crew appear when a post has room. They pack together and complain when cramped. At a split, they jump to the piece with the most engines. (b71, b84)
+
+### 11.5 The crew's talk [b275]
+
+Tony, 2026-12-26, 16:02: "Next we do the charachter conversational UI. The second viewport looks at the speaking character and we speech bubble off them over the main window."
+
+- **The small viewport** glides to the speaker's face in half a second and glides back after the talk.
+- **The bubble** [Tony, 16:25, from three drawings: "A: one brush line"]: one line from the mouth, round the words and back to it. The words are brush letters. It lets every finger through.
+- **The game flies on** while they talk [Tony, 17:00: "Fly on"]. A bubble closes by itself after 2 to 7 s, by its length.
+- **The lines** come from the character file and the cards alone, and so do their moments. A new line needs Tony's word.
+- **A joke never hides a warning** [the crew file, "Rules for every line"]: a bird that warns closes the bubble, and no bubble covers a wave's sign or what a chest held.
+- **Who talks when** [the moments are the cards', the numbers Claude's]:
+  - Pip as birds fly in, with the odds for three and for five birds, and after a fight that cost parts of the plane.
+  - Chris as he starts to wind, at a light band, when the bands are out, after a hit, at four birds or more, and a beat after the player's turn.
+  - Charlotte 2.5 s after a break of 8 parts or more, and when a finger holds a flap at its full pull.
+  - The crow as it comes beside the plane.
+  - After a line there are 25 s of quiet, and the same line waits 3 minutes.
+- **Not built**: answers to tap, voices, and "We are losing height!" (2.3, item 19), whose camera cycles through the crew's faces.
 
 ## 12. The birds [b94 and new]
 
