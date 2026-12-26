@@ -22,9 +22,10 @@ Live: `brushlab/` on the game's site. Tony, 2026-12-25: "Let's actually just bak
 
 - An outline runs where a surface ends, where a square is gone, and where the surface turns away from the eye. Tony, 2026-12-25: "The plane major solids should look more like they're drawn as a continuous line around, starting and ending at a corner or broad side where the brushwork blends." So the largest surface takes its whole border as one stroke, a smaller one takes what is left of its own, and a stroke that comes round to its start runs on past that corner and lifts off there. The slit beside a flap and a fin's foot inside its hull get no line. Each line stands just outside its edge, so its own paper hides none of it.
 - **The stroke** (`brush` in `brush.wgsl`) is the same for the plane, the props and the land: the tip goes down at a slant and presses, the line runs thinner between the corners, and at the end it thins to one side while the bristles part. A line across the picture is thinner than one down it.
-- **The props:** an S in its circle while they turn. At rest each half of the S is a blade, filled, in tan wood (`fsR`). `vsR` draws a prop on its joint, with each blade whole or broken off, or one loose blade at any place and turn that it is told.
+- **The props:** an S in its circle while they turn. At rest each half of the S is a blade, filled, in tan wood (`fsR`). Tony, 2026-12-25: "The prop should be a little less twisted and more round with red tips." So the blade's curve bends over 2.1 rad (`W.bow` in `brush.js`), its shape is a round paddle, and its last fifth is red. A turning prop shows its tips as a thin red ring, which is Claude's pick. `vsR` draws a prop on its joint, with each blade whole or broken off, or one loose blade at any place and turn that it is told.
 - A rib under paper shows only by its load: nothing in calm flight, then black, then red.
 - A stick in the open is brown with a colored head, then orange, then red.
+- **A force line fades in.** Tony, 2026-12-25: "The force lines on wings and stuff need a half second fade on, so that chatter doesn't appear." `loadC` keeps a slow load for each end of a stick (`slowly`): it takes half a second of the player's time (`W.fade`) to come up to the real load, and a fifth of that to fall. The line follows it softly. In the recorded flight no line's ink jumps by more than 15% from one picture to the next, where 46,000 a second did before. A broken stick shows at once.
 - The shake parts a line into shorter strokes at fixed places, so no cut slides along it.
 - Each stroke has its own place in the buffer, so their order never changes and nothing flickers.
 
@@ -39,6 +40,8 @@ The plane is the recorded flight, played over and over (its end blends into its 
 - **The outlines** (`vsHu`) stand where the land turns away from the eye: the land's far side draws once more in ink, pushed out by a stroke's width.
 - **The washes** (`fsVl`) are thin layers of paint over white paper (`mixPaint`: each paint takes its part of the light). A dark one starts under each line and fades out below it. Between the lines lie one soft wash and one with a wet edge. Along a line the paper stays bare. Each wash's place comes from the station and the way along the ground, so the paint holds to the land, and its size follows the distance in steps that blend.
 - **Color comes with the height** (`RISE` in `land.js`): grey ink up to 22 m over the floor, then the blue, the green and the ochre, and last the warm reds, all there at 92 m. The two heights are Claude's numbers.
+- **The washes have a picture of their own**, half as wide and half as high as the screen (`WASH` in `land.js`, `wash` paints it). Soft paint loses nothing by it. `fsPut` lays it under the ink, and the outlines, the lines, the stipple, the lines under the clouds and the plane stay at full size. At a third the hills' edges begin to show steps, so it stays at a half.
+- **Only the land in view is drawn.** Each row is cut into pieces with their own bounds (`L.B`), and `pieces` leaves out those outside the picture. In the lab's scenes 1,300 to 23,600 squares of 40,920 are left.
 - The mist is bare paper. It lies on the floor and thins upward, in banks.
 - The far hills are painted on the sky. Nothing in the world stands there.
 - The view is the lab's: 21 degrees over the plane, 2.5 times the following cam's distance, looking 300 m down the valley.
@@ -58,12 +61,13 @@ Tony, 2026-12-25: "Close to the ground, to preserve the white primary, it should
 
 - Within about 35 m the paper stays white, and the washes come in with the distance. The road, the stream and the plane are strokes.
 - **The stipple** (`stipC`, `vsDt`) is up to 24,000 points and blades of grass. Each belongs to a cell of a grid on the ground, so it holds to the ground and never slides. There is a grid for each size of cell, each twice the last. A point shows where the ground is dark enough for its own number and where its grid's cells come out at the right size on the screen. So points come and go one by one. The darkness comes from slow blotches, the foot of a wall, the banks, the road's sides, the valley's shadow, its line, and the plane's own shadow.
+- The stipple's grids are cut into tiles of 8 x 8 cells, and `grids` sends the GPU only the tiles that lie in view (4096 at the most).
 - Under the plane the game's own ground mesh draws (`fsNr`), whose triangles the wheels touch.
 
 ## The paper and the still strokes
 
 - **No grain on the screen.** Tony, 2026-12-25: "The paper grain feels like a dirty screen kinda." Up to lab 4 one grain lay still over the whole picture while the world moved under it. Now white paper is clean, a stroke's grain is its own bristles, and a wash's pigment (`grainOn`) lies on the ground with the wash. `grainAt` gives a flat 0.5 and stays only for the forest's paint, which still asks for it.
-- **Still strokes**, a button. Tony, 2026-12-25: "Make a setting, I wanna try brush stokes that anchor with the camera instead of the ground, so it's more of a static painting of a scene morphing than flying through a painted landscape." With it on, the marks keep their places before the eye: where a stroke starts and lifts off, its bristles, the washes' blotches and pigment, the points, the sky's washes (`hang` in `land.wgsl`; `H.still` in `land.js`). The scene stays the ground's in both ways: where the lines run, the colors of a place, how dark it is, the shadows, the mist. Off is the start. Tony, 2026-12-25: "Keep both as a setting". So the switch goes into the game's options with the brush, on the Graphics tab, as the one setting that the brush brings.
+- **Still strokes**, a button. Tony, 2026-12-25: "Make a setting, I wanna try brush stokes that anchor with the camera instead of the ground, so it's more of a static painting of a scene morphing than flying through a painted landscape." With it on, a brush stroke of the land keeps its place before the eye: where it starts and lifts off, and its bristles (`hang` in `land.wgsl`, `H.still` in `land.js`). Everything else stays on the ground in both ways. Tony, 2026-12-25: "The stipple, still strokes means strokes, the stipple stays still with the ground. Same for washes when high." Off is the start. Tony, 2026-12-25: "Keep both as a setting". So the switch goes into the game's options with the brush, on the Graphics tab, as the one setting that the brush brings.
 
 ## The broken blades
 
@@ -85,9 +89,15 @@ They come from the buffers that the game fills for its own drawing (`render.js`'
 
 The trees, the birds, the sticks that the spider lays across bare squares (build 221), the one crease that travels over the plane, the house by the start, the moon.
 
+## Measure
+
+The button draws three scenes into a hidden picture and times them on the GPU. Up to lab 6 each way of drawing was timed once, in a fixed order, and the phone's rows moved by a millisecond by themselves. Now nine ways come round 14 times, each time in a new order, with two pictures to warm up and six timed ones a turn. A row is the middle of its turns, and the number in brackets is how far the middle half of them lies apart. The parts are a ladder: empty pictures first, then one part more on each step, so the steps add up to the whole brush. One row paints the washes at full size, as lab 6 did.
+
+Tony's phone (Galaxy S20 Ultra, 1080 x 2033) on lab 6, 2026-12-25: 9.5 ms a picture in both flights and 7.9 ms after the crash, against 2.0, 3.3 and 1.6 ms for the game's own picture.
+
 ## Into the main build
 
-`FBF.brush.draw` calls `FBF.render.draw` with a stand-in for the command encoder to get the camera's numbers. In the game that becomes a hook in `render/render.js`: its `draw` writes the camera, then paints plain or in brush. The small viewport needs its own bind groups. `brush.shape` runs again when the plane's form changes. The stick's count of builds goes into `glueShare2`. `loadC` takes a stick's length from the high and the low parts of its joints' places (`pgap`): at 5 km the high part alone is off by up to 0.25 mm, which reads as a broken joint. `FBF.land` needs the ground mesh and its heights each time it moves (`ready`'s `mesh`).
+`FBF.brush.draw` calls `FBF.render.draw` with a stand-in for the command encoder to get the camera's numbers. In the game that becomes a hook in `render/render.js`: its `draw` writes the camera, then paints plain or in brush. The small viewport needs its own bind groups. `brush.shape` runs again when the plane's form changes. The stick's count of builds goes into `glueShare2`. `loadC` takes a stick's length from the high and the low parts of its joints' places (`pgap`): at 5 km the high part alone is off by up to 0.25 mm, which reads as a broken joint. `FBF.land` needs the ground mesh and its heights each time it moves (`ready`'s `mesh`), and the camera's `vp` for what lies in view. `FBF.land.wash` runs before the main pass, in the same encoder. The world's scale goes in as `L.V.S`: `whereAt` turns the world's meters into the valley's own (the forest page found that fault).
 
 ## To make it again
 

@@ -6,7 +6,7 @@ struct Brush {
   s: vec4<f32>,  // the picture's scale (its width over 1080 px), the game time (s), the game time since the draw before (s), 1 in dark mode
   v: vec4<f32>,  // the picture's size (px), the sticks, the free paper edges
   g: vec4<f32>,  // the glue's break bend (rad), its grip (N), the wood's push that snaps it (N), 1 on a plane that was set (no shake from the jump)
-  p: vec4<f32>,  // the props' turn (rad), how much of them spins (0 to 1), 0, 0
+  p: vec4<f32>,  // the props' turn (rad), how much of them spins (0 to 1), the real time since the draw before (s), 0
 }
 struct Stroke { // one piece of a brush stroke: from a to b
   a: vec4<f32>,  // its start, and its width there (m; 0: nothing to draw)
@@ -18,7 +18,7 @@ struct Stroke { // one piece of a brush stroke: from a to b
 }
 const OVER = 5.0; const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0; const K_WIRE = 3.0; const K_WOOD = 4.0; const K_WEB = 5.0; const K_PALE = 6.0;
 @group(0) @binding(24) var<uniform> bru: Brush;
-@group(0) @binding(25) var<storage, read_write> ldw: array<vec4<f32>>; // 6 a stick: its drawn ends with its load at each, its two middles with its shake and its age since a break (s), then its bends in the draw before
+@group(0) @binding(25) var<storage, read_write> ldw: array<vec4<f32>>; // 6 a stick: its drawn ends with its load at each, its two middles with its shake and its age since a break (s), then its bends in the draw before with its kind of break and its two slow loads
 @group(0) @binding(26) var<storage, read> ldr: array<vec4<f32>>;
 @group(0) @binding(27) var<storage, read_write> qcw: array<vec4<f32>>; // 4 a paper square: its corners. w: 0 no paper, 1 whole on its sticks, 2 loose; how far its outside faces the eye; its kind; 0
 @group(0) @binding(28) var<storage, read> qcr: array<vec4<f32>>;
@@ -35,6 +35,9 @@ fn glueShare2(k: u32, e: u32, c: u32) -> f32 { // particle/frame.wgsl's glueShar
 fn pgap(a: u32, b: u32) -> vec3<f32> { // from joint a to joint b, with the low parts of their places: far down the valley the high part alone misses by a tenth of a millimeter or more, which reads as a pull that no glue holds
   let o = (old[3u * b].xyz - old[3u * a].xyz) + (old[3u * b + 1u].xyz - old[3u * a + 1u].xyz); let p = (pos[2u * b].xyz - pos[2u * a].xyz) + (pos[2u * b + 1u].xyz - pos[2u * a + 1u].xyz); return mix(o, p, cam.a.x);
 }
+// The load that a line shows. Tony, 2026-12-25, 17:58: "The force lines on wings and stuff need a half second fade on, so that chatter doesn't appear." First a slow load: it takes FADE s of the player's time to come up to the load and a fifth of that to fall, so a load that flickers half of the time never gets far, and one that lasts shows in full. Then the line follows the slow load softly, up and down
+fn slowly(was: vec2<f32>, now: vec2<f32>) -> vec2<f32> { let dt = bru.p.z; return select(now + (was - now) * exp(-5.0 * dt / FADE), min(now, was + now * dt / FADE), now > was); }
+fn follow(was: vec2<f32>, to: vec2<f32>) -> vec2<f32> { return mix(max(was, vec2<f32>(0.0)), to, 1.0 - exp(-bru.p.z / (0.25 * FADE))); }
 @compute @workgroup_size(64) fn loadC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a stick
   let k = gi.x; let nS = u32(cam.fm.w); if (k >= nS) { return; }
   let m = mrk[k]; let o = 6u * k; if ((m & 64u) != 0u) { ldw[o] = vec4<f32>(0.0, 0.0, 0.0, -1.0); ldw[o + 4u].w = -1.0; return; } // it is not there
@@ -47,7 +50,8 @@ fn pgap(a: u32, b: u32) -> vec3<f32> { // from joint a to joint b, with the low 
     let r = max(length(bi - w4.xyz), length(bj - ldw[o + 5u].xyz)) / (dt * bru.g.x); // how fast its glue bends, in break bends a second
     sh = max(smoothstep(8.0, 220.0, r), sh * exp(-dt / 0.25)); age = select(age + dt, 0.0, mk != was);
   }
-  ldw[o] = vec4<f32>(p[0], la); ldw[o + 1u] = vec4<f32>(p[3], lb); ldw[o + 2u] = vec4<f32>(p[1], sh); ldw[o + 3u] = vec4<f32>(p[2], age); ldw[o + 4u] = vec4<f32>(bi, mk); ldw[o + 5u] = vec4<f32>(bj, 0.0);
+  var fl = min(vec2<f32>(la, lb), vec2<f32>(1.0)); if (bru.g.w < 0.5 && (m & 39u) == 0u) { let k = max(ldw[o + 5u].w, 0.0); let n = was < 0.0; fl = slowly(select(vec2<f32>(k % 1024.0, floor(k / 1024.0)) / 1023.0, vec2<f32>(0.0), n), fl); let sh2 = follow(select(vec2<f32>(ldw[o].w, ldw[o + 1u].w), vec2<f32>(0.0), n), fl); la = sh2.x; lb = sh2.y; }
+  ldw[o] = vec4<f32>(p[0], la); ldw[o + 1u] = vec4<f32>(p[3], lb); ldw[o + 2u] = vec4<f32>(p[1], sh); ldw[o + 3u] = vec4<f32>(p[2], age); ldw[o + 4u] = vec4<f32>(bi, mk); ldw[o + 5u] = vec4<f32>(bj, floor(fl.x * 1023.0 + 0.5) + 1024.0 * floor(fl.y * 1023.0 + 0.5)); // the two slow loads in one number
 }
 @compute @workgroup_size(64) fn paperB(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a paper square
   let s = gi.x; if (4u * s >= arrayLength(&qcw)) { return; }
@@ -218,6 +222,7 @@ fn ringOf(q: vec2<f32>, r0: f32, hw: f32, px: f32, sd: f32, sh: f32, dry: f32) -
 }
 
 // ---- The props: "a slowly rotating S inscribed in a circle as one smooth brushstroke." (Dec 18) At rest, and as a piece that broke off: "A single prop blade is a curve of the S as now. Just filled and made from tan woor." (Dec 25)
+// "The prop should be a little less twisted and more round with red tips." (Dec 25, 17:58) So a blade bends over BOW rad and no longer over half a circle, it is a round paddle, and its end is red. The tips draw the circle, so while it turns the circle is red too
 struct ROut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: vec3<f32>, @location(2) @interpolate(flat) b: vec4<f32> }
 @vertex fn vsR(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) t: vec4<f32>, @location(3) d: vec4<f32>) -> ROut { // an instance a prop, or a blade that flies by itself. a: its joint (or -1), its radius (m), its sense of turn, its seed.
   // b: with no joint, its hub's place in the world, and how far it is turned (rad). t: with no joint, its turn (a quaternion). d: from where to where each of its two blades is there (0 the hub, 1 the tip)
@@ -225,18 +230,20 @@ struct ROut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @locat
   let r = a.y * 1.12; let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)) * 2.0 - 1.0; let ax = qrot(q, vec3<f32>(1.0, 0.0, 0.0)); let az = qrot(q, vec3<f32>(0.0, 0.0, 1.0));
   var o: ROut; o.p = cam.vp * vec4<f32>(at + r * (c.x * ax + c.y * az), 1.0); o.q = c * 1.12; o.k = vec3<f32>(a.w, ph, spin); o.b = d; return o;
 }
-const WOOD = vec3<f32>(0.80, 0.625, 0.41);
+const WOOD = vec3<f32>(0.80, 0.625, 0.41); const TIPS = vec3<f32>(0.76, 0.13, 0.09); const TIP = 0.80; // TIP: the red begins at this share of a blade
+const BRH = 0.49 / sin(0.5 * BOW); const BCX = -BRH * cos(0.5 * BOW); const BLN = BRH * BOW; // a blade's curve from the hub to the tip, in the prop's radii: its radius, how far off the blade's line its middle lies, its length
+fn blade(s: f32) -> f32 { let q = clamp((s - 0.60) / 0.40, 0.0, 1.0); return mix(0.24, 1.0, smoothstep(0.0, 0.62, s)) * sqrt(1.0 - q * q); } // how wide a blade is along it: narrow at the hub, widest past its middle, round at the tip
 @fragment fn fsR(i: ROut) -> @location(0) vec4<f32> {
   let e = max(max(fwidth(i.q.x), fwidth(i.q.y)), 1e-5); let sd = i.k.x; let ph = i.k.y; let spin = i.k.z; let r = length(i.q);
-  let q = vec2<f32>(cos(ph) * i.q.x + sin(ph) * i.q.y, cos(ph) * i.q.y - sin(ph) * i.q.x); let up = select(-1.0, 1.0, q.y >= 0.0); let m = q * up; let c = m - vec2<f32>(0.0, 0.49); let s = clamp(atan2(c.x, -c.y) / 3.14159265, 0.0, 1.0); let d = length(c) - 0.49; // an S of two half circles: s the way along this half, from the hub to the tip, and d how far outside its curve
+  let q = vec2<f32>(cos(ph) * i.q.x + sin(ph) * i.q.y, cos(ph) * i.q.y - sin(ph) * i.q.x); let up = select(-1.0, 1.0, q.y >= 0.0); let c = q * up - vec2<f32>(BCX, 0.49); let an = atan2(c.y, c.x) / BOW + 0.5; let s = clamp(an, 0.0, 1.0); let d = length(c) - BRH; let past = (abs(an - 0.5) - 0.5) * BLN; // an S of two equal bends: s the way along this half, from the hub to the tip, d how far outside its curve, and past how far beyond its ends
   var col = INK; var a = 0.0;
-  if (spin > 0.01) { // it turns: the S and its circle, a brush stroke each
-    let th = fract((atan2(i.q.y, i.q.x) - 0.4 * ph) / 6.2831853 + 0.17 * sd); let k = 6.06 / e; let h = max(0.017 / e, 0.62); let y = (r - 0.965) / e; let br = hairs(th * 9.0, y, h, sd); a = max(brush(th * k, 1e5, y, h * (1.0 - 0.45 * th), 1.0, br, sd, 0.05 + 0.28 * th), brush(1e5, (0.12 - th) * k, y - 0.5 * h, 0.55 * h, 0.10 * k, br, sd, 0.25));
-    let l = 1.54 / e; let S = 0.5 + 0.5 * up * s; let hs = max(0.036 / e, 0.8) * (0.62 + 0.38 * sin(3.1416 * S)); a = max(a, step(0.0, c.x) * brush(S * 2.0 * l, (1.0 - S) * 2.0 * l + 2.0, up * d / e, hs, 0.7 * l, hairs(S * 5.0, up * d / e, hs, sd + 3.0), sd + 3.0, 0.04)); a *= 0.95 * spin;
+  if (spin > 0.01) { // it turns: the S in ink with its red ends, and the red circle that the tips draw, a brush stroke each
+    let th = fract((atan2(i.q.y, i.q.x) - 0.4 * ph) / 6.2831853 + 0.17 * sd); let k = 6.06 / e; let h = max(0.017 / e, 0.62); let y = (r - 0.965) / e; let br = hairs(th * 9.0, y, h, sd); let ro = max(brush(th * k, 1e5, y, h * (1.0 - 0.45 * th), 1.0, br, sd, 0.05 + 0.28 * th), brush(1e5, (0.12 - th) * k, y - 0.5 * h, 0.55 * h, 0.10 * k, br, sd, 0.25));
+    let l = BLN / e; let S = 0.5 + 0.5 * up * s; let hs = max(0.040 / e, 0.8) * (0.62 + 0.38 * sin(3.1416 * S)); let bl = step(past, 0.06) * brush(S * 2.0 * l, (1.0 - S) * 2.0 * l + 2.0, up * d / e, hs, 0.55 * l, hairs(S * 5.0, up * d / e, hs, sd + 3.0), sd + 3.0, 0.04); col = mix(INK, TIPS, max(smoothstep(TIP - 0.02, TIP + 0.05, s) * bl, ro * (1.0 - bl)) / max(max(ro, bl), 1e-3)); a = 0.95 * spin * max(ro, bl);
   }
-  if (spin < 0.99) { // at rest: each blade filled from its curve inward, tan wood with its grain, in a thin line of ink
-    let B = select(i.b.zw, i.b.xy, up > 0.0); let jag = 0.05 * (tex(d * 60.0 + sd * 9.0, 3.0) - 0.5); let W = 0.035 + 0.215 * pow(max(0.0, sin(3.14159 * pow(s, 0.82))), 0.8); let out = max(max(d - 0.028, -W - d), max((B.x + jag * step(0.01, B.x) - s) * 1.54, (s - B.y - jag * step(B.y, 0.99)) * 1.54)); let side = select(1.0, out, c.x >= 0.0);
-    let fill = smoothstep(0.7 * e, -0.7 * e, side); let gr = tex(s * 5.0 + sd * 31.0, (d + 0.6 * W * s) * 95.0 + sd * 7.0); var w = WOOD * (0.90 + 0.22 * gr) * (1.0 - 0.16 * smoothstep(-0.05, -W, d)); w = mix(w, WOOD * vec3<f32>(0.70, 0.60, 0.50), 0.55 * smoothstep(0.70, 0.86, gr));
+  if (spin < 0.99) { // at rest: each blade a round paddle about its curve, tan wood with its grain and a red end, in a thin line of ink
+    let B = select(i.b.zw, i.b.xy, up > 0.0); let jag = 0.05 * (tex(d * 60.0 + sd * 9.0, 3.0) - 0.5); let W = 0.195 * blade(s); let O = 0.085 * blade(s); let side = max(max(d - O, -W - d), max(past, max((B.x + jag * step(0.01, B.x) - s) * BLN, (s - B.y - jag * step(B.y, 0.99)) * BLN)));
+    let fill = smoothstep(0.7 * e, -0.7 * e, side); let gr = tex(s * 5.0 + sd * 31.0, (d + 0.4 * W * s) * 95.0 + sd * 7.0); var w = WOOD * (0.90 + 0.22 * gr) * (1.0 - 0.16 * smoothstep(-0.02, -W, d)); w = mix(w, WOOD * vec3<f32>(0.70, 0.60, 0.50), 0.55 * smoothstep(0.70, 0.86, gr)); w = mix(w, TIPS * (0.88 + 0.30 * gr), smoothstep(-0.008, 0.008, s - TIP - 0.05 * (tex(d * 70.0 + sd * 3.0, 9.0) - 0.5)));
     let ln = max(0.013, 0.9 * e) * (0.7 + 0.7 * tex(s * 7.0 + sd, up * 5.0)); w = mix(w, INK, smoothstep(-ln - 0.6 * e, -ln + 0.6 * e, side)); let hub = select(0.0, smoothstep(0.052 + 0.7 * e, 0.052 - 0.7 * e, r), B.x < 0.01); let k = (1.0 - spin) * max(fill, hub); w = mix(w, INK, hub); col = mix(col, w, k / max(k + a * (1.0 - k), 1e-4)); a = k + a * (1.0 - k);
   }
   if (a < 0.004) { discard; } return vec4<f32>(tone(col), min(a, 0.98));
