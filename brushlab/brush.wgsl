@@ -4,9 +4,9 @@
 // at 99%. Smoothly" (Dec 18), open sticks "brown single strokes fading to flashing orange past 90% and red at 99" (Dec 12), lines that hold still in calm air, "And more shake makes the strokes shorter, too." (Dec 24)
 struct Brush {
   s: vec4<f32>,  // the picture's scale (its width over 1080 px), the game time (s), the game time since the draw before (s), 1 in dark mode
-  v: vec4<f32>,  // the picture's size (px), the sticks, the free paper edges
+  v: vec4<f32>,  // the picture's size (px), the sticks that are on the plane, the free paper edges
   g: vec4<f32>,  // the glue's break bend (rad), its grip (N), the wood's push that snaps it (N), 1 on a plane that was set (no shake from the jump)
-  p: vec4<f32>,  // 0, 0, the real time since the draw before (s), 0
+  p: vec4<f32>,  // the paper squares that are on the plane, 0, the real time since the draw before (s), 0
 }
 struct Stroke { // one piece of a brush stroke: from a to b
   a: vec4<f32>,  // its start, and its width there (m; 0: nothing to draw)
@@ -27,6 +27,7 @@ const OVER = 5.0; const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0; con
 @group(0) @binding(31) var<storage, read> skr: array<Stroke>;
 @group(0) @binding(32) var btex: texture_2d<f32>; // a noise of 256 by 256, for the bristles and the paper's grain
 @group(0) @binding(33) var bsam: sampler;
+@group(0) @binding(34) var<uniform> its: array<vec4<u32>, 4096>; fn itOf(i: u32) -> u32 { return its[i >> 2u][i & 3u]; } // what is on the plane (brush.js's shape): its sticks, then its free paper edges, then its paper squares. The kernels and the strokes take these alone. Up to brush game 4 they went through all that the plane could ever hold: 7,610 strokes for a start plane of 393 sticks
 
 fn glueShare2(k: u32, e: u32, c: u32) -> f32 { // particle/frame.wgsl's glueShare: each glued end's own strength
   var x = (k * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
@@ -39,7 +40,7 @@ fn pgap(a: u32, b: u32) -> vec3<f32> { // from joint a to joint b, with the low 
 fn slowly(was: vec2<f32>, now: vec2<f32>) -> vec2<f32> { let dt = bru.p.z; return select(now + (was - now) * exp(-5.0 * dt / FADE), min(now, was + now * dt / FADE), now > was); }
 fn follow(was: vec2<f32>, to: vec2<f32>) -> vec2<f32> { return mix(max(was, vec2<f32>(0.0)), to, 1.0 - exp(-bru.p.z / (0.25 * FADE))); }
 @compute @workgroup_size(64) fn loadC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a stick
-  let k = gi.x; let nS = u32(cam.fm.w); if (k >= nS) { return; }
+  if (gi.x >= u32(bru.v.z)) { return; } let k = itOf(gi.x);
   let m = mrk[k]; let o = 6u * k; if ((m & 64u) != 0u) { ldw[o] = vec4<f32>(0.0, 0.0, 0.0, -1.0); ldw[o + 4u].w = -1.0; return; } // it is not there
   let lk = lnk[k]; let p = stickEnds(k); let L = bitcast<f32>(lk.z); let ab = pgap(lk.x, lk.y); let l = length(ab); let e = ab / max(l, 1e-9); let er = flapEnds(k, lne[3u * k].xyz);
   let bi = qrot(trn[2u * lk.x], er[0]) - e; let bj = qrot(trn[2u * lk.y], er[1]) - e; let si = glueShare2(k, 0u, 0u); let sj = glueShare2(k, 1u, 0u);
@@ -54,7 +55,7 @@ fn follow(was: vec2<f32>, to: vec2<f32>) -> vec2<f32> { return mix(max(was, vec2
   ldw[o] = vec4<f32>(p[0], la); ldw[o + 1u] = vec4<f32>(p[3], lb); ldw[o + 2u] = vec4<f32>(p[1], sh); ldw[o + 3u] = vec4<f32>(p[2], age); ldw[o + 4u] = vec4<f32>(bi, mk); ldw[o + 5u] = vec4<f32>(bj, floor(fl.x * 1023.0 + 0.5) + 1024.0 * floor(fl.y * 1023.0 + 0.5)); // the two slow loads in one number
 }
 @compute @workgroup_size(64) fn paperB(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a paper square
-  let s = gi.x; if (4u * s >= arrayLength(&qcw)) { return; }
+  if (gi.x >= u32(bru.p.x)) { return; } let s = itOf(u32(bru.v.z + bru.v.w) + gi.x);
   let P = paperOf(s); let c = 0.25 * (P.c0 + P.c1 + P.c2 + P.c3); let nv = psd[s] * cross(P.c2 - P.c0, P.c3 - P.c1);
   qcw[4u * s] = vec4<f32>(P.c0, select(0.0, select(1.0, 2.0, P.K != 0u), P.on > 0.5)); qcw[4u * s + 1u] = vec4<f32>(P.c1, dot(nv, cam.eye.xyz - c) / max(length(nv) * distance(cam.eye.xyz, c), 1e-12)); qcw[4u * s + 2u] = vec4<f32>(P.c2, f32(P.K)); qcw[4u * s + 3u] = vec4<f32>(P.c3, 0.0);
 }
@@ -70,10 +71,10 @@ fn ptOf(j: u32) -> vec4<f32> { if (j == 0xffffffffu) { return vec4<f32>(0.0); } 
 fn loadAt(k: u32, j: u32) -> f32 { if (k == 0xffffffffu) { return -1.0; } let i = pln[4u * k].x & 0xffffu; return select(ldr[6u * k + 1u].w, ldr[6u * k].w, i == j); } // stick k's load at its end on joint j
 const EMPTY = Stroke(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0));
 @compute @workgroup_size(64) fn strokeC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a stick, then a free paper edge, then a paper square. Each has its own place in the buffer, so the order of the strokes never changes
-  let nS = u32(bru.v.z); let nF = u32(bru.v.w); let q = gi.x;
-  if (q < nS + nF) {
-    let w0 = pln[4u * q]; let w1 = pln[4u * q + 1u]; let ru = bitcast<vec4<f32>>(pln[4u * q + 2u]); let ou = bitcast<vec4<f32>>(pln[4u * q + 3u]); let i = w0.x & 0xffffu; let j = w0.x >> 16u; let stick = q < nS;
-    let s0 = half16(w0.z, false); let s1 = half16(w0.z, true); let s2 = half16(w0.w, false); let s3 = half16(w0.w, true); let A = q; let B = nS + q; // its two places
+  let nS = u32(bru.v.z); let nF = u32(bru.v.w); if (gi.x >= nS + nF + u32(bru.p.x)) { return; } let q = itOf(gi.x);
+  if (gi.x < nS + nF) {
+    let w0 = pln[4u * q]; let w1 = pln[4u * q + 1u]; let ru = bitcast<vec4<f32>>(pln[4u * q + 2u]); let ou = bitcast<vec4<f32>>(pln[4u * q + 3u]); let i = w0.x & 0xffffu; let j = w0.x >> 16u; let stick = gi.x < nS;
+    let s0 = half16(w0.z, false); let s1 = half16(w0.z, true); let s2 = half16(w0.w, false); let s3 = half16(w0.w, true); let A = gi.x; let B = nS + gi.x; // its two places
     let turn = (onSq(s0) && onSq(s1) && faces(s0) != faces(s1)) || (onSq(s2) && onSq(s3) && faces(s2) != faces(s3)); // the surface turns away from the eye here, so this is its edge in the picture
     let c0 = max(cosOf(s0), cosOf(s1)); let c1 = max(cosOf(s2), cosOf(s3)); let corner = onSq(s0) != onSq(s1) && onSq(s2) != onSq(s3); let seen = select(1.0, smoothstep(0.0, 0.06, max(c0, c1)) * mix(1.0, 0.70, smoothstep(0.03, 0.32, min(c0, c1))), corner); // a corner of a solid: no line where both its sides turn away, a full one where one does, and a lighter one where the eye sees both
     let ink = seen > 0.05 && (turn || ((onSq(s0) != onSq(s1)) && open(s0, s1, s2, s3)) || ((onSq(s2) != onSq(s3)) && open(s2, s3, s0, s1))); let cover = faces(s0) || faces(s1) || faces(s2) || faces(s3); let seed = f32(w1.z & 0xffu); var sh = 0.0;
@@ -97,7 +98,7 @@ const EMPTY = Stroke(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0
       e.c = vec4<f32>(K_INK, select(0.5, 0.1, (w1.z & 0x10000u) != 0u), away * 1.05 * select(1.0, 1.0 - smoothstep(0.02, 0.28, min(c0, c1)), corner), sh); }
     if (stick) { skw[A] = o; } skw[B] = e; return;
   }
-  let s = q - nS - nF; let T = 2u * (nS + nF) + 4u * s; if (T + 3u >= arrayLength(&skw)) { return; }
+  let s = q; let T = 2u * nS + nF + 4u * (gi.x - nS - nF);
   let c0 = qcr[4u * s]; let c1 = qcr[4u * s + 1u]; let c2 = qcr[4u * s + 2u]; let c3 = qcr[4u * s + 3u];
   if (c0.w != 2.0) { for (var t = 0u; t < 4u; t++) { skw[T + t] = EMPTY; } return; }
   var pt = array<vec3<f32>, 4>(c0.xyz, c1.xyz, c2.xyz, c3.xyz); let l0 = distance(c0.xyz, c1.xyz); let l1 = distance(c1.xyz, c2.xyz); let l2 = distance(c2.xyz, c3.xyz); let l3 = distance(c3.xyz, c0.xyz); var at = array<f32, 5>(0.0, l0, l0 + l1, l0 + l1 + l2, l0 + l1 + l2 + l3);

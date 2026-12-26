@@ -51,6 +51,23 @@ Most pickups hang in the trees. The birds lose the plane under them (`forestlab/
 
 ## What was checked
 
+Test 5 paints the same look for less. Tony, 2026-12-26, 00:09: "Can't you just move and scale those washes kinda? They attach to the ground the washes. Or other stuff." and "Yeah we need to optimize some shit up or use cheaper things to achieve the effects." His numbers of test 4 near trees and farther: 5.77 and 4.59 ms a picture where 3 were allowed, and 3.7 ms of the CPU.
+
+| Part | Test 4 | Test 5 |
+|---|---|---|
+| The plane | 7,610 strokes and 1,540 paper squares through the GPU | 1,325 and 260 |
+| The land's paint, laid | each px of the picture looks its paint up | a quarter of them, and the picture takes that |
+| The washes | a strip or two in each picture | eight strips, and then none until the ground has moved enough: 8 in 25 pictures at 4 m, in 78 from 30 m up |
+| The stipple | up to half of its tiles worked out in each picture | only as the ground moves |
+| The far crowns | anew after 10 pictures at the most, at once | after 30, and it goes over in 8 |
+| Large washes of near crowns | at the full size | at a quarter of the px, under the ink |
+| The compass and the instruments | 14 writes to the page in each picture | only what moved |
+| The rocks | picked in each picture | in every fourth |
+
+The prices of the plane (1.3, from 2.0) and of the ground (0.75, from 1.3) in `brushlab/steps.js` are estimates until his phone has timed them. Copy numbers has a row for the land's paint now.
+
+Test 5, on build 249: 206 steps with a cut, and 148 steps of a larger plane whose gunner shoots, end in the same state as on the main page. All unit tests pass. The first gun's critter, his shots and their hits are the game's own strokes. The pictures of tests 4 and 5 look the same, with one small difference: the ink of a near trunk now lies over the soft washes of its crown, so it shows a little stronger.
+
 Test 4, on build 247: 322 steps with a cut end in the same state as on the main page. All 313 unit tests pass. The accept test's short pass gives the same answers as the main page's on a software GPU. The season follows the sky's clock (`forestlab/README.md`, "The seasons"). No phone has timed the rocks, the blend of the washes or the crowns' own distances.
 
 On a software GPU, build 246: the same touches on this page and on the main page give the same flight. 713 steps with a crash end in the same state to the last bit. That holds while no wood is on the way. Near a tree the step does its second round of the solve, and the wood pushes back.

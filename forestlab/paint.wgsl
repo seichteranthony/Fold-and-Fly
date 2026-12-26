@@ -55,16 +55,21 @@ const RIM = array<vec2<f32>, 8>(vec2<f32>(-0.4142, -1.0), vec2<f32>(0.4142, -1.0
 }
 @group(0) @binding(69) var wfar: texture_2d<f32>; // the crowns' own picture: their paint, and in its alpha how much of the land they hide
 @group(0) @binding(70) var wfnr: texture_2d<f32>; // how near the nearest crown stands there (nearOf)
-@vertex fn vsPt(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { return vec4<f32>(f32(vi & 1u) * 4.0 - 1.0, f32(vi >> 1u) * 4.0 - 1.0, abs(wpt[4].x), 1.0); } // at the depth just behind the plane, whose paper is there already
+@group(0) @binding(72) var wfa0: texture_2d<f32>; // and the same two of the crowns' picture before it, which goes over into the new one in a few pictures
+@group(0) @binding(73) var wfn0: texture_2d<f32>;
+@vertex fn vsPt(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { return vec4<f32>(f32(vi & 1u) * 4.0 - 1.0, f32(vi >> 1u) * 4.0 - 1.0, 0.5, 1.0); } // over the land and the sky in their own picture (land.js's wash), so the plane is in front of it
 // The crowns' own picture stays for some pictures while time is short, and each crown goes along with its own trunk: the place of a crown in it follows from how far off that crown stands. Up to brush game 3 all of them went along as if they stood 70 m off. So the near ones slid off their trunks and jumped back with each new picture
-@group(0) @binding(71) var<uniform> wpt: array<vec4<f32>, 5>; // the eye in the clip space of the picture that the crowns were painted for, and there 1 m on to the right, up and ahead (as this picture has them: lnd.rt, lnd.up, lnd.fw); how deep the crowns' picture lies (under 0: it is new in this picture), and the eye's way since then (m) (paint.js's laid)
-struct Ray { a: vec4<f32>, l: f32, go: f32, uv: vec2<f32> } // the way through a px, in that clip space; the length of its vector; how far the eye has moved along it (m); the px's own place in the picture
-fn rayAt(p: vec2<f32>) -> Ray { let uv = p / bru.v.xy; let q = uv * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0); let d = lnd.fw.xyz + q.x * lnd.rt.xyz + q.y * lnd.up.xyz; let l = length(d); return Ray(wpt[3] + q.x * wpt[1] + q.y * wpt[2], l, dot(d, wpt[4].yzw) / l, uv); }
-fn oldAt(r: Ray, d: f32) -> vec2<f32> { let c = wpt[0] + r.a * (max(d, 1.0) / r.l); return c.xy / max(c.w, 1e-3) * vec2<f32>(0.5, -0.5) + 0.5; } // where the point d m off on that way lies in the crowns' picture
-fn nearAt(uv: vec2<f32>) -> f32 { let s = vec2<f32>(textureDimensions(wfnr)); return textureLoad(wfnr, vec2<i32>(clamp(uv * s, vec2<f32>(0.0), s - 1.0)), 0).r; }
+@group(0) @binding(71) var<uniform> wpt: array<vec4<f32>, 10>; // for the newest crowns' picture, and then for the one before it: the eye in the clip space of the picture that the crowns were painted for, and there 1 m on to the right, up and ahead (as this picture has them: lnd.rt, lnd.up, lnd.fw); 1 (-1: the crowns' picture is new in this picture; in the one before it: how far the new one has come in, 0 to 1), and the eye's way since then (m) (paint.js's laid)
+struct Ray { a: vec4<f32>, l: f32, go: f32, uv: vec2<f32> } // the way through a px, in that clip space; the length of its vector; how far the eye has moved along it (m); its place in the picture (0 to 1 each way)
+fn rayAt(uv: vec2<f32>, k: u32) -> Ray { let q = uv * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0); let d = lnd.fw.xyz + q.x * lnd.rt.xyz + q.y * lnd.up.xyz; let l = length(d); return Ray(wpt[k + 3u] + q.x * wpt[k + 1u] + q.y * wpt[k + 2u], l, dot(d, wpt[k + 4u].yzw) / l, uv); }
+fn oldAt(r: Ray, d: f32, k: u32) -> vec2<f32> { let c = wpt[k] + r.a * (max(d, 1.0) / r.l); return c.xy / max(c.w, 1e-3) * vec2<f32>(0.5, -0.5) + 0.5; } // where the point d m off on that way lies in the crowns' picture
+fn nearAt(t: texture_2d<f32>, uv: vec2<f32>) -> f32 { let s = vec2<f32>(textureDimensions(t)); return textureLoad(t, vec2<i32>(clamp(uv * s, vec2<f32>(0.0), s - 1.0)), 0).r; }
 @fragment fn fsPt(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
-  let r = rayAt(p.xy); if (wpt[4].x < 0.0) { return textureSampleLevel(wfar, wsm, r.uv, 0.0); } // new in this picture
-  let a = nearAt(oldAt(r, 30.0)); let d = select(150.0, farAt(a), a > 0.0); let b = nearAt(oldAt(r, d - r.go)); return textureSampleLevel(wfar, wsm, oldAt(r, select(d, farAt(b), b > 0.0) - r.go), 0.0); // first as if a near crown stood there, then as far off as the crown that is there
+  let uv = p.xy / ceil(bru.v.xy / lnd.av.w); var c: vec4<f32>; if (wpt[4].x < 0.0) { c = textureSampleLevel(wfar, wsm, uv, 0.0); } else { c = textureSampleLevel(wfar, wsm, crownAt(wfnr, uv, 0u), 0.0); } // under 0: new in this picture
+  if (wpt[9].x < 1.0) { c = mix(textureSampleLevel(wfa0, wsm, crownAt(wfn0, uv, 5u), 0.0), c, wpt[9].x); } return c;
+}
+fn crownAt(t: texture_2d<f32>, uv: vec2<f32>, k: u32) -> vec2<f32> { // the place in the crowns' picture of what shows at uv: first as if a near crown stood there, then as far off as the crown that is there
+  let r = rayAt(uv, k); let a = nearAt(t, oldAt(r, 30.0, k)); let d = select(150.0, farAt(a), a > 0.0); let b = nearAt(t, oldAt(r, d - r.go, k)); return oldAt(r, select(d, farAt(b), b > 0.0) - r.go, k);
 }
 struct StOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec4<f32>, @location(1) @interpolate(flat) c: vec4<f32>, @location(2) @interpolate(flat) k: vec4<f32>, @location(3) @interpolate(flat) i: vec3<f32>, @location(4) @interpolate(flat) l: vec3<f32> }
 @vertex fn vsSt(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> StOut { // the strike: the trunk in one pull of the brush, up from the foot
@@ -74,7 +79,7 @@ struct StOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear
 @fragment fn fsSt(i: StOut) -> @location(0) vec4<f32> {
   let S = bru.s.x; let kind = i32(i.k.x); let sd = i.k.y; let u = i.q.x; let y = i.q.y + 1.2 * S * (tex(u * 0.35 / S, sd) - 0.5); let un = u / i.c.x; let h = max(i.c.y * (1.0 - 0.7 * un), 0.55 * S); let br = tex(u * 0.5 / S + sd, y / h * 3.0);
   var st = smoothstep(h + 0.6, h - 0.6, abs(y)) * smoothstep(0.95 * un * un - 0.25, 0.95 * un * un + 0.15, br) * min(1.0, i.c.y / (0.30 * S)) * mix(1.0, 0.45, smoothstep(0.1, 0.5, 0.98 - length(i.q.zw))) * i.c.z; if (st < 0.006) { discard; }
-  let ray = rayAt(i.p.xy); let at = select(oldAt(ray, farAt(i.c.w)), ray.uv, wpt[4].x < 0.0); let nr = nearAt(at); if (nr > i.c.w) { let all = 1.0 - textureSampleLevel(wfar, wsm, at, 0.0).a; st *= mix(max(all, 0.45), all, clamp((nr - i.c.w) * 9.0, 0.0, 1.0)); } // behind a crown: just behind the nearest one half of it shows, far behind it what all of them let through
+  let ray = rayAt(i.p.xy / bru.v.xy, 0u); let at = select(oldAt(ray, farAt(i.c.w), 0u), ray.uv, wpt[4].x < 0.0); let nr = nearAt(wfnr, at); if (nr > i.c.w) { let all = 1.0 - textureSampleLevel(wfar, wsm, at, 0.0).a; st *= mix(max(all, 0.45), all, clamp((nr - i.c.w) * 9.0, 0.0, 1.0)); } // behind a crown: just behind the nearest one half of it shows, far behind it what all of them let through
   let opened = smoothstep(select(2.6, 1.4, kind == 2) * S, select(6.0, 3.6, kind == 2) * S, h); let skin = smoothstep(0.9 * S + 0.7, 0.9 * S - 0.7, h - abs(y)); let ink = mix(i.i, veil(WHITE * exp(-select(0.34, 0.06, kind == 2) * (0.4 + 1.2 * br * step(y, 0.0)) * P_GREY), i.k.zw, i.l), opened * (1.0 - skin)); return vec4<f32>(tone(ink), st);
 }
 
@@ -132,7 +137,7 @@ struct DbOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @loca
   o.p = vec4<f32>((toPx(q) + s * r) * vec2<f32>(2.0, -2.0) / bru.v.xy * q.w, q.z, q.w); o.q = k; let tile = floor(h * 3.99) + select(0.0, 4.0, lv < 2.5); o.t = vec4<f32>(tile / 8.0, f32(select(kind, 1, kind == 0 && hash1(B.x * 0.53 + 1.9) > W.x)) / 4.0, r, d); o.k = vec4<f32>(turn * smoothstep(0.9, 2.4, d) * there, pg.z, B.y, lv); o.m = mistOf(A.xyz); return o;
 }
 @fragment fn fsDb(i: DbOut) -> @location(0) vec4<f32> {
-  let S = bru.s.x; let kind = i32(i.t.y * 4.0 + 0.5); let uv = i.t.xy + (i.q * 0.485 + 0.5) * vec2<f32>(0.125, 0.25); let T = textureSampleLevel(wat, wsm, uv, clamp(log2(64.0 / max(i.t.z, 1.0)), 0.0, 4.0)); let near = i.k.w > 2.5; let g = i.k.x; let left = 1.0 - i.k.y; // left: what the next pass has not taken over
+  let S = bru.s.x; let kind = i32(i.t.y * 4.0 + 0.5); let uv = i.t.xy + (i.q * 0.485 + 0.5) * vec2<f32>(0.125, 0.25); let T = textureSampleLevel(wat, wsm, uv, clamp(log2(64.0 * length(dpdx(i.q))), 0.0, 4.0)); let near = i.k.w > 2.5; let g = i.k.x; let left = 1.0 - i.k.y; // left: what the next pass has not taken over
   let cov = smoothstep(0.44, 0.56, T.r) * step(T.g * 0.8, g); let n = textureSampleLevel(ltex, lsam, i.q * 0.13 + vec2<f32>(i.k.z, i.t.z * 0.0) + i.t.xy, 1.0).r; let ed = 0.86 + 1.2 * (n - 0.5) - length(i.q); let wash = smoothstep(0.0, 0.10, ed) * smoothstep(1.0, 0.86, length(i.q)) * smoothstep(2.0, 5.0, i.t.w); let low = 1.0 - i.k.z; let low2 = skyLow(vec3<f32>(lnd.fw.xy, 0.0));
   var a = 0.0; var c = WHITE; if (near) { a = cov * 0.92; c = leafy(i.c, 0.35 + 1.0 * T.g, select(0.03 + 0.10 * T.g, 0.20 + 0.75 * T.g * T.g, kind != 0) + 0.25 * low * (1.0 - T.g)); let ink = T.b * smoothstep(14.0 * S, 34.0 * S, i.t.z); c = mix(c, BROWN, 0.85 * ink); a = max(a, 0.8 * ink); a *= g; }
   else { let w = wash * g * mix(0.14, 0.24, low) * mix(0.40, 1.0, left); let s = cov * g * left * smoothstep(7.0 * S, 18.0 * S, i.t.z); a = max(w, 0.80 * s); c = mix(leafy(i.c, 0.9, 0.15 + 0.35 * low), leafy(i.c, 0.55 + 0.8 * T.g, 0.12 + 0.55 * low * T.g), s); }

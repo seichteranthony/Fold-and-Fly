@@ -17,9 +17,9 @@ struct Land {
   an: vec4<f32>,  // where the strokes hang (hang): a station and a way across the valley (m), and the cosine and the sine of a turn. All 0, 0, 1, 0: on the ground. The eye's own: with the camera
   av: vec4<f32>,  // the season (0 cherry blossom, 1 summer, 2 autumn, 3 winter, and round again), 0; the world's scale: the world's meters in one of the valley's; px of the picture a px of the washes' own picture
   kp: mat4x4<f32>, // the camera of the washes' picture that shows now (keyAt)
-  kk: vec4<f32>,  // the first of its strips, how many strips it has, a strip's height (px) without its border of 1 px on each side; which strips are there (a bit each)
+  kk: vec4<f32>,  // 0, how many strips it has, 1 while what shows lies whole in each picture of the washes that shows; which strips are there (a bit each)
   kq: mat4x4<f32>, // the camera of the one that goes out while that one comes in (all 0: there is none)
-  kl: vec4<f32>,  // the first of its strips, and how far the other one has come in (0 to 1)
+  kl: vec4<f32>,  // 0, how far the other one has come in (0 to 1)
 }
 // ---- Where the strokes hang. Tony, 2026-12-25, 15:09: "Make a setting, I wanna try brush stokes that anchor with the camera instead of the ground, so it's more of a static painting of a scene morphing than flying through a painted landscape." With it on, a stroke's start, its bristles and its finish keep their places before the eye.
 // Only the strokes do that (17:58: "The stipple, still strokes means strokes, the stipple stays still with the ground. Same for washes when high."). The points, the washes and their pigment lie on the ground in both ways, and so does the scene: where the lines run, the colors, the shadows
@@ -67,15 +67,21 @@ fn skyLow(d: vec3<f32>) -> vec3<f32> { // the sky's color at the horizon that wa
   let dusk = 1.0 - lnd.lit.w; return mix(vec3<f32>(0.962, 0.952, 0.925) * mix(vec3<f32>(1.0), mix(vec3<f32>(0.80, 0.80, 0.80), vec3<f32>(0.70, 0.75, 0.82), lnd.fl.w), dusk * (1.0 - 0.6 * g * g)), vec3<f32>(0.985, 0.880, 0.745) * mix(vec3<f32>(1.0), vec3<f32>(0.96, 0.84, 0.80), dusk), w * clamp(1.2 - 2.2 * abs(lnd.sun.z), 0.0, 1.0));
 }
 fn ridge(a: f32, k: f32, s: f32) -> f32 { return textureSampleLevel(ltex, lsam, vec2<f32>(a * k, s), 1.0).r * 0.7 + 0.3 * textureSampleLevel(ltex, lsam, vec2<f32>(a * k * 4.0 + 0.3, s + 0.41), 1.0).r; }
+fn hill(az: f32, f: f32) -> f32 { return (0.050 - 0.017 * f) * ridge(az, 3.0 + 2.0 * f, 0.13 + 0.27 * f) * 1.6 - 0.018 - 0.002 * f; } // how high the far hills f stand that way
+fn sunOn(d: vec3<f32>, c: vec4<f32>) -> vec4<f32> { // the sun or the moon that way, over the sky's paint c. It moves on all the time, so it is no part of the paint that stays
+  if (lnd.fl.z < 0.5) { return c; } let e = d.z; let r = acos(clamp(dot(d, lnd.sun.xyz), -1.0, 1.0)) / lnd.sun.w; if (r > 1.2) { return c; }
+  let az = atan2(d.x, d.y) / 6.2831853; let q = vec2<f32>(az * 2.0 + 0.0004 * lnd.fw.w, e * 1.45 + 0.21); let n = 0.7 * textureSampleLevel(ltex, lsam, q, 1.6).r + 0.3 * textureSampleLevel(ltex, lsam, q * vec2<f32>(2.0, 2.2) + 0.3, 1.0).r; let px = 1.0 / (lnd.sun.w * cam.eye.w); let ed = r + 0.05 * (n - 0.5); var disc = 1.0 - smoothstep(1.0 - 2.0 * px, 1.0 + 3.0 * px, ed);
+  let red = WHITE * exp(-(0.80 + 0.40 * (n - 0.5) + 0.25 * smoothstep(0.84, 1.0, ed) - 0.35 * smoothstep(-0.3, 1.0, (lnd.sun.z - e) / lnd.sun.w)) * vec3<f32>(0.22, 1.95, 2.35)); if (e < 0.07) { for (var i = 0; i < 3; i++) { disc *= 1.0 - smoothstep(-1.5, 1.5, (hill(az, f32(i)) - e) * cam.eye.w); } }
+  return vec4<f32>(mix(c.rgb, select(red, vec3<f32>(0.80, 0.84, 0.88), lnd.fl.z > 1.5), disc), c.a * (1.0 - disc));
+}
 fn skyAt(d: vec3<f32>, hills: bool) -> vec4<f32> { // white paper with a few wide washes, each with one wet edge. w: how dense the tiny lines under a cloud stand there (fsPut draws them)
   let e = d.z; let az = atan2(d.x, d.y) / 6.2831853; let low = skyLow(d); let C = lnd.fl.w; let q = vec2<f32>(az * 2.0 + 0.0004 * lnd.fw.w, e * 1.45 + 0.21); let T = textureSampleLevel(ltex, lsam, q, 1.6); let U = textureSampleLevel(ltex, lsam, q * vec2<f32>(2.0, 2.2) + 0.3, 1.0); let n = 0.7 * T.r + 0.3 * U.r; let n2 = 0.7 * T.b + 0.3 * U.b;
   let toSun = length(d - lnd.sun.xyz); let band = smoothstep(0.03, 0.12, e) * (1.0 - smoothstep(0.42, 0.85, e)); let a = vec2<f32>(smoothstep(0.40, 0.75, n), 0.5 * blot(n, 0.55, 0.3).y) * band; let b = vec2<f32>(smoothstep(0.42, 0.80, n2), 0.0) * smoothstep(0.05, 0.20, e); let near = exp(-5.5 * toSun);
   let peach = C * (0.62 * near + 0.20 * a.x * smoothstep(0.50, 0.10, toSun)); let rose = C * (0.26 * b.x * exp(-1.6 * toSun) + 0.12 * near); let blue = C * 0.34 * smoothstep(0.10, 0.45, e) * smoothstep(0.25, 0.65, 0.65 * T.b + 0.35 * U.r) * smoothstep(0.2, 0.7, toSun); let dusk = (1.0 - lnd.lit.w) * (0.45 + 0.55 * smoothstep(0.0, 0.5, e)) * (1.0 - 0.75 * near) * (0.75 + 0.5 * n); let grey = (mix(0.10, 0.045, C) * a.x + 0.05 * a.y) * (1.0 - 0.5 * near) + 0.42 * dusk;
   var c = WHITE * exp(-(peach * vec3<f32>(0.02, 0.26, 0.62) + rose * P_ROSE + (blue + 0.62 * C * dusk) * P_BLUE + grey * P_GREY)); c = mix(low, c, smoothstep(0.0, 0.12, e));
   var hat = 0.85 * smoothstep(0.55, 0.75, n) * band * smoothstep(0.16, 0.45, toSun);
-  if (lnd.fl.z > 0.5) { let r = acos(clamp(dot(d, lnd.sun.xyz), -1.0, 1.0)) / lnd.sun.w; let px = 1.0 / (lnd.sun.w * cam.eye.w); let ed = r + 0.05 * (n - 0.5); let disc = 1.0 - smoothstep(1.0 - 2.0 * px, 1.0 + 3.0 * px, ed); hat *= 1.0 - disc; let moon = lnd.fl.z > 1.5; c = mix(c, c * vec3<f32>(1.0, 0.90, 0.78), select(0.8, 0.0, moon) * exp(-1.4 * max(r - 1.0, 0.0)));
-    let red = WHITE * exp(-(0.80 + 0.40 * (n - 0.5) + 0.25 * smoothstep(0.84, 1.0, ed) - 0.35 * smoothstep(-0.3, 1.0, (lnd.sun.z - e) / lnd.sun.w)) * vec3<f32>(0.22, 1.95, 2.35)); c = mix(c, select(red, vec3<f32>(0.80, 0.84, 0.88), moon), disc); }
-  if (hills && e < 0.07) { for (var i = 0; i < 3; i++) { let f = f32(i); let h = (0.050 - 0.017 * f) * ridge(az, 3.0 + 2.0 * f, 0.13 + 0.27 * f) * 1.6 - 0.018 - 0.002 * f; let m = smoothstep(-1.5, 1.5, (h - e) * cam.eye.w); let foot = smoothstep(0.0, 0.045, h - e); let k = (0.20 + 0.16 * f) * (1.0 - foot) * (0.8 + 0.5 * T.r); c = mix(c, low * exp(-k * mix(P_GREY, P_BLUE, C)), m); hat *= 1.0 - m; } }
+  if (lnd.fl.z > 0.5) { let r = acos(clamp(dot(d, lnd.sun.xyz), -1.0, 1.0)) / lnd.sun.w; c = mix(c, c * vec3<f32>(1.0, 0.90, 0.78), select(0.8, 0.0, lnd.fl.z > 1.5) * exp(-1.4 * max(r - 1.0, 0.0))); }
+  if (hills && e < 0.07) { for (var i = 0; i < 3; i++) { let f = f32(i); let h = hill(az, f); let m = smoothstep(-1.5, 1.5, (h - e) * cam.eye.w); let foot = smoothstep(0.0, 0.045, h - e); let k = (0.20 + 0.16 * f) * (1.0 - foot) * (0.8 + 0.5 * T.r); c = mix(c, low * exp(-k * mix(P_GREY, P_BLUE, C)), m); hat *= 1.0 - m; } }
   return vec4<f32>(c, hat);
 }
 struct SkOut { @builtin(position) p: vec4<f32>, @location(0) d: vec3<f32> }
@@ -84,21 +90,36 @@ struct SkOut { @builtin(position) p: vec4<f32>, @location(0) d: vec3<f32> }
 // ---- The washes' own picture. Paint is soft, so the land's washes and the sky are painted in a picture of half the size (land.js's WASH). The ink stays at full size: the strokes, the outlines, the points, and the tiny lines under a cloud.
 // Up to build lab 8 all of it was painted anew for each picture, 2.2 to 3.6 ms on Tony's phone. But the washes lie on the ground, so they hold still there while the eye moves. So now the painter paints a strip or two of eight in a picture, for the place where the eye is about to be (land.js's keys).
 // When the eight are done they come in over the eight before them, while the next eight are painted: each point of the land looks up its own paint in them (keyAt), and the sky looks up its own way. So the paint moves with the land to the pixel, and only its fine grain is a few pictures old. What moves by itself, the plane's shadow, is laid on in each picture
-@group(0) @binding(48) var wtex: texture_2d_array<f32>;
-struct Key { q: vec2<f32>, o: f32 } // a place in a washes' picture (0 to 1 each way), and how far outside it the point lies
-fn keyOf(k: vec3<f32>) -> Key { let r = k.xy / max(k.z, 1e-3) * vec2<f32>(0.5, -0.5) + 0.5; let q = clamp(r, vec2<f32>(0.0), vec2<f32>(1.0)); let o = abs(r - q); return Key(q, select(max(o.x, o.y), 9.0, k.z <= 1e-3)); }
-fn strip(q: vec2<f32>, at: f32) -> vec4<f32> { let y = q.y * lnd.kk.y; let j = min(floor(y), lnd.kk.y - 1.0); return textureSampleLevel(wtex, ssam, vec2<f32>(q.x, (1.0 + (y - j) * lnd.kk.z) / (lnd.kk.z + 2.0)), i32(at + j), 0.0); }
-fn keyAt(k: vec3<f32>, l: vec3<f32>) -> vec4<f32> { // the paint at the place k of the washes' picture that comes in (its x, y and w as its camera has them) and at the place l of the one that goes out
-  let K = keyOf(k); let q = K.q; let t = lnd.kl.y; let have = u32(lnd.kk.w); let all = (1u << u32(lnd.kk.y)) - 1u; var bare = smoothstep(0.10, 0.25, K.o); if (have == all && t < 1.0) { // where one of them does not reach, the other one is there alone
-    let M = keyOf(l); let a = t * (1.002 - smoothstep(0.0, 0.03, K.o)); let b = (1.0 - t) * (1.002 - smoothstep(0.0, 0.03, M.o)); let w = a / max(a + b, 1e-6); bare = min(bare, smoothstep(0.10, 0.25, M.o)); return mix(mix(strip(M.q, lnd.kl.x), strip(q, lnd.kk.x), w), vec4<f32>(WHITE, 0.0), bare); }
+@group(0) @binding(48) var wtex: texture_2d<f32>; // the washes' picture that comes in
+@group(0) @binding(55) var wold: texture_2d<f32>; // and the one that goes out
+fn into(m: mat4x4<f32>, P: vec4<f32>) -> vec3<f32> { let c = m * P; return vec3<f32>(c.xy * vec2<f32>(0.5, -0.5) + 0.5 * c.w, c.w); } // the place of P in a washes' picture (0 to 1 each way once its x and y are over its z)
+struct Key { q: vec2<f32>, o: f32 } // a place in a washes' picture, and how far outside it the point lies
+fn keyOf(k: vec3<f32>) -> Key { let r = k.xy / max(k.z, 1e-3); let q = clamp(r, vec2<f32>(0.0), vec2<f32>(1.0)); let o = abs(r - q); return Key(q, select(max(o.x, o.y), 9.0, k.z <= 1e-3)); }
+fn paintAt(t: texture_2d<f32>, q: vec2<f32>) -> vec4<f32> { return textureSampleLevel(t, ssam, q, 0.0); }
+fn keyAt(k: vec3<f32>, l: vec3<f32>) -> vec4<f32> { // the paint at the place k of the washes' picture that comes in, and at the place l of the one that goes out (into)
+  let t = lnd.kl.y; if (lnd.kk.z > 0.5) { let b = paintAt(wtex, k.xy / k.z); if (t >= 1.0) { return b; } return mix(paintAt(wold, l.xy / l.z), b, t); } // most of the time each of them holds all that shows
+  let K = keyOf(k); let q = K.q; let have = u32(lnd.kk.w); let all = (1u << u32(lnd.kk.y)) - 1u; var bare = smoothstep(0.10, 0.25, K.o); if (have == all && t < 1.0) { // where one of them does not reach, the other one is there alone
+    let M = keyOf(l); let a = t * (1.002 - smoothstep(0.0, 0.03, K.o)); let b = (1.0 - t) * (1.002 - smoothstep(0.0, 0.03, M.o)); let w = a / max(a + b, 1e-6); bare = min(bare, smoothstep(0.10, 0.25, M.o)); return mix(mix(paintAt(wold, M.q), paintAt(wtex, q), w), vec4<f32>(WHITE, 0.0), bare); }
   if (have != all) { let y = q.y * lnd.kk.y; let j = min(floor(y), lnd.kk.y - 1.0); let n = u32(j); if (((have >> n) & 1u) == 0u) { bare = 1.0; } else { let f = y - j + 0.7 * (textureSampleLevel(ltex, lsam, q * vec2<f32>(1.3, 1.9), 1.0).r - 0.5); if (n > 0u && ((have >> (n - 1u)) & 1u) == 0u) { bare = max(bare, 1.0 - smoothstep(0.30, 0.50, f)); } if (((have >> (n + 1u)) & 1u) == 0u && j < lnd.kk.y - 1.0) { bare = max(bare, smoothstep(0.50, 0.70, f)); } } } // while the paint still comes, it ends in a wet edge
   if (bare >= 1.0) { return vec4<f32>(WHITE, 0.0); } // no paint there yet: white paper. Just past the border, as in a quick turn, the border's paint runs on
-  return mix(strip(q, lnd.kk.x), vec4<f32>(WHITE, 0.0), bare);
+  return mix(paintAt(wtex, q), vec4<f32>(WHITE, 0.0), bare);
 }
-@fragment fn fsPut(i: SkOut) -> @location(0) vec4<f32> { // the sky, where no land is
-  let W = keyAt((lnd.kp * vec4<f32>(i.d, 0.0)).xyw, (lnd.kq * vec4<f32>(i.d, 0.0)).xyw); if (W.a < 0.012) { return vec4<f32>(tone(W.rgb), 1.0); }
-  let d = normalize(i.d); let hs = textureSampleLevel(ltex, lsam, vec2<f32>(atan2(d.x, d.y) * 9.0718 + d.z * 2.0, d.z * 11.0), 0.3).a; return vec4<f32>(mix(tone(W.rgb), tone(vec3<f32>(0.56, 0.575, 0.59)), 0.20 * stip(hs, W.a)), 1.0);
+struct PuOut { @builtin(position) p: vec4<f32>, @location(0) d: vec3<f32>, @location(1) k: vec3<f32>, @location(2) l: vec3<f32> }
+@vertex fn vsPu(@builtin(vertex_index) vi: u32) -> PuOut { let q = vec2<f32>(f32((vi << 1u) & 2u), f32(vi & 2u)) * 2.0 - 1.0; let d = lnd.fw.xyz + q.x * lnd.rt.xyz + q.y * lnd.up.xyz; return PuOut(vec4<f32>(q, 0.9999995, 1.0), d, into(lnd.kp, vec4<f32>(d, 0.0)), into(lnd.kq, vec4<f32>(d, 0.0))); }
+@fragment fn fsPut(i: PuOut) -> @location(0) vec4<f32> { // the sky, where no land is
+  let d = normalize(i.d); let W = sunOn(d, keyAt(i.k, i.l)); return vec4<f32>(tone(W.rgb), 1.0);
 }
+@fragment fn fsHat(i: PuOut) -> @location(0) vec4<f32> { // the tiny lines under a cloud. They are ink, so they come at the picture's full size
+  let d = normalize(i.d); let W = sunOn(d, keyAt(i.k, i.l)); if (W.a < 0.012) { discard; }
+  let hs = textureSampleLevel(ltex, lsam, vec2<f32>(atan2(d.x, d.y) * 9.0718 + d.z * 2.0, d.z * 11.0), 0.3).a; return vec4<f32>(tone(vec3<f32>(0.56, 0.575, 0.59)), 0.20 * stip(hs, W.a) * laidAt(i.p).a);
+}
+// ---- The land and the sky as this picture shows them. They are soft, so they lie together in a picture of the washes' own size first, with the plane's shadow and the far crowns, and the picture itself takes that as it is (Tony, 2026-12-26: "Yeah we need to optimize some shit up or use cheaper things to achieve the effects.").
+// Up to brush game 4 each px of the picture looked up its paint by itself, so the same washes cost four times as many look-ups. The ink stays at the full size: outlines, lines, trunks, points and the plane
+@group(0) @binding(49) var wback: texture_2d<f32>;
+struct BkOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32> }
+@vertex fn vsBk(@builtin(vertex_index) vi: u32) -> BkOut { let q = vec2<f32>(f32((vi << 1u) & 2u), f32(vi & 2u)); return BkOut(vec4<f32>(q * 2.0 - 1.0, 0.9999995, 1.0), vec2<f32>(q.x, 1.0 - q.y)); }
+@fragment fn fsBk(i: BkOut) -> @location(0) vec4<f32> { return vec4<f32>(textureSampleLevel(wback, ssam, i.q, 0.0).rgb, 1.0); }
+fn laidAt(p: vec4<f32>) -> vec4<f32> { return textureSampleLevel(wback, ssam, p.xy / bru.v.xy, 0.0); } // the paint that lies at the px p. a: how much of the land's ink shows there, because the trees' crowns that stand before it are in that picture already
 fn drawnRow(r: u32) -> u32 { let a = u32(lnd.sg.x); let b = u32(lnd.sg.y); return u32(lnd.rt.w) + min(r, a) + 2u * min(max(r, a) - a, b) + 4u * (max(r, a + b) - a - b); }
 fn ring(k: u32) -> u32 { return k % u32(lnd.sg.w); }
 // The land draws in pieces of 10 rows by 12 columns (land.js's pieces), all of them in at most three draws: one for each step of the columns, an instance a piece. id: 256 times the piece's place along the valley, and its place across it. vi: 13 times the row in it, and the column.
@@ -108,11 +129,11 @@ fn pieceAt(id: u32, vi: u32) -> vec2<u32> { // the ring's row and the column
   let far = r >= a + u32(lnd.sg.y); let st = select(2u, 4u, far); let mid = i32(lnd.no.y); let d = i32((c / st) * st) - mid; var e = abs(d); if (e == 38) { e = 39; } else if (e == 54) { e = 53; } else if (e == select(4, 2, far)) { e = 5; } return vec2<u32>(ring(drawnRow(r)), u32(mid + select(e, -e, d < 0)));
 }
 struct LaOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) l: vec3<f32> } // where its paint lies in the washes' picture that comes in, and in the one that goes out
-@vertex fn vsLa(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> LaOut { let q = pieceAt(id, vi); let P = vec4<f32>(lva[q.x * u32(lnd.sg.z) + q.y].xyz, 1.0); return LaOut(cam.vp * P, (lnd.kp * P).xyw, (lnd.kq * P).xyw); }
+@vertex fn vsLa(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> LaOut { let q = pieceAt(id, vi); let P = vec4<f32>(lva[q.x * u32(lnd.sg.z) + q.y].xyz, 1.0); return LaOut(cam.vp * P, into(lnd.kp, P), into(lnd.kq, P)); }
 @fragment fn fsLa(i: LaOut) -> @location(0) vec4<f32> { return vec4<f32>(tone(keyAt(i.k, i.l).rgb), 1.0); } // the land: its paint
 // The few pieces that the plane's shadow falls on, and the ground mesh, lay the shadow over it
 struct LsOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) s: vec4<f32>, @location(2) l: vec3<f32> } // s: its place on the plane's shadow's picture, 1 or more where it lies over the plane, how dark the shadow is there
-fn landAt(P: vec3<f32>) -> LsOut { let q = vec4<f32>(P, 1.0); var o: LsOut; o.p = cam.vp * q; o.k = (lnd.kp * q).xyw; o.l = (lnd.kq * q).xyw; o.s = vec4<f32>(dot(P, cam.shu.xyz) + cam.shu.w, dot(P, cam.shv.xyz) + cam.shv.w, 1.0 + dot(P, cam.sun.xyz) - cam.shc.x, 0.25 * cam.shc.z / 0.7 * mix(0.20, 0.55, smoothstep(12.0, 60.0, distance(P, cam.eye.xyz))) * step(0.5, cam.sun.w)); return o; }
+fn landAt(P: vec3<f32>) -> LsOut { let q = vec4<f32>(P, 1.0); var o: LsOut; o.p = cam.vp * q; o.k = into(lnd.kp, q); o.l = into(lnd.kq, q); o.s = vec4<f32>(dot(P, cam.shu.xyz) + cam.shu.w, dot(P, cam.shv.xyz) + cam.shv.w, 1.0 + dot(P, cam.sun.xyz) - cam.shc.x, 0.25 * cam.shc.z / 0.7 * mix(0.20, 0.55, smoothstep(12.0, 60.0, distance(P, cam.eye.xyz))) * step(0.5, cam.sun.w)); return o; }
 @vertex fn vsLg(@location(0) p: vec3<f32>) -> LsOut { return landAt(p); } // the ground mesh under the plane, the triangles that the wheels touch
 fn shaded(k: vec3<f32>, l: vec3<f32>, s: vec4<f32>) -> vec4<f32> { // the paint with the plane's own shadow over it: a soft edge, and darker as it gets smaller, so it shows the height from far up too
   var c = keyAt(k, l).rgb; let q = s.xy; if (s.z < 1.0 && s.w > 0.0 && min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) { let e = 0.0035; c *= exp(-s.w * (textureSampleLevel(smap, ssam, q + vec2<f32>(e, e), 0.0).r + textureSampleLevel(smap, ssam, q + vec2<f32>(-e, e), 0.0).r + textureSampleLevel(smap, ssam, q + vec2<f32>(e, -e), 0.0).r + textureSampleLevel(smap, ssam, q - vec2<f32>(e, e), 0.0).r) * P_GREY); }
@@ -125,6 +146,10 @@ fn inHole(w: vec2<f32>) -> bool { return lnd.gr.z > 0.5 && w.x > lnd.gr.x + 2.0 
 @fragment fn fsLh(i: LhOut) -> @location(0) vec4<f32> { if (inHole(i.w)) { discard; } return shaded(i.k, i.l, i.s); } // the few pieces round the ground mesh. The others have no discard, so the GPU skips what they hide
 @vertex fn vsDp(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> @builtin(position) vec4<f32> { let q = pieceAt(id, vi); return cam.vp * vec4<f32>(lva[q.x * u32(lnd.sg.z) + q.y].xyz, 1.0); } // the land's depth alone
 @fragment fn fsDp() {}
+struct DhOut { @builtin(position) p: vec4<f32>, @location(0) w: vec2<f32> }
+@vertex fn vsDh(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> DhOut { let q = pieceAt(id, vi); let P = lva[q.x * u32(lnd.sg.z) + q.y].xyz; return DhOut(cam.vp * vec4<f32>(P, 1.0), P.xy); }
+@fragment fn fsDh(i: DhOut) { if (inHole(i.w)) { discard; } }
+@vertex fn vsDn(@location(0) p: vec3<f32>) -> @builtin(position) vec4<f32> { return cam.vp * vec4<f32>(p, 1.0); }
 // ---- The mist: it lies on the valley's floor and thins upward, so each ridge's foot is lost in it and its top stands clear
 fn mistAt(w: vec3<f32>, zf: f32, n: f32, thin: f32) -> vec2<f32> { // how much mist lies between the eye and w, and how much of the far haze
   let v = w - cam.eye.xyz; let d = length(v); let H = lnd.mst.y; let hp = max(0.0, w.z - zf + lnd.mst.w * (n - 0.5)); let he = max(0.0, cam.eye.z - lnd.fl.x); let a = exp(-hp / H); let b = exp(-he / H); let m = select((a - b) * H / (he - hp), a, abs(he - hp) < 0.5) * mix(0.25, 2.1, smoothstep(0.42, 0.68, n));
@@ -191,7 +216,7 @@ struct HuOut { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @loca
   let q = cam.vp * vec4<f32>(P.xyz, 1.0); let t = (cam.vp * vec4<f32>(P.xyz + n * 0.02 * d, 1.0)); let e = toPx(t) - toPx(q); let l = length(e); o.p = q; if (q.w > 0.5 && t.w > 0.5 && l > 1e-3) { o.p = q + vec4<f32>(e / l * h * vec2<f32>(2.0, -2.0) / bru.v.xy * q.w, 0.0, 0.0); }
   let m = mistAt(P.xyz, S.x, textureSampleLevel(ltex, lsam, vec2<f32>(R.x, P.w) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r, 1.0); o.c = veil(mix(vec3<f32>(0.075, 0.075, 0.085), vec3<f32>(0.24, 0.28, 0.33), m.y), m, skyLow(-v)); o.k = vec3<f32>(R.x, Q.w, h); return o;
 }
-@fragment fn fsHu(i: HuOut) -> @location(0) vec4<f32> { let S = bru.s.x; if (i.k.z < 0.6 * S) { discard; } return vec4<f32>(tone(i.c), 1.0); }
+@fragment fn fsHu(i: HuOut) -> @location(0) vec4<f32> { let S = bru.s.x; if (i.k.z < 0.6 * S) { discard; } let W = laidAt(i.p); return vec4<f32>(mix(W.rgb, tone(i.c), W.a), 1.0); }
 
 @group(0) @binding(47) var<storage, read> lgr: array<f32>; // the ground mesh's heights a meter apart, 17 by 17
 fn meshZ(p: vec2<f32>) -> f32 { // the ground mesh's height under p, or -1e9 outside it
@@ -224,7 +249,7 @@ const LNS = 4u; // the parts of a curve from one drawn row to the next
   let y = i.y + (textureSampleLevel(ltex, lsam, vec2<f32>(i.s / 260.0, 0.11 * e + 0.07), 0.0).r - 0.5) * 1.1 * h0; let swell = 0.50 + 0.80 * smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.20, 1.0, t)) + 0.25 * (textureSampleLevel(ltex, lsam, vec2<f32>(i.s / 190.0, 0.13 * e + 0.31), 0.0).b - 0.5); let h = max(h0 * swell, 0.4 * S);
   let br = mix(hairs(u0, y, h, sd * 40.0), hairs(2.0 * u0, y, h, sd * 40.0), f); let px = len * ppm; let tail = clamp(0.45 * px, 4.0 * h, 60.0 * h); let ov = 0.02 + 0.14 * sd; let op = 0.02 + 0.14 * sq; let off = 0.9 * h * (sq - 0.5);
   let end = select(1.0 + ov, 0.38 + 0.55 * sd, rut); var a = brush(t * px - 1.05 * h, (end - t) * px, y - 0.6 * h * (sd - 0.5), h, tail, br, sd * 9.0, 0.02 + 0.10 * t); if (t < op && !rut) { a = max(a, brush(1e5, (op - t) * px, y - off, 0.62 * h0, min(tail, 0.45 * px), br, sq * 9.0, 0.12)); }
-  let lift = (1.0 - i.h.z * 0.95) * (1.0 - i.h.w * 0.80); a *= smoothstep(0.08, 0.45, i.k) * lift * 0.92; if (a < 0.004) { discard; } return vec4<f32>(tone(mix(vec3<f32>(0.075, 0.075, 0.085), vec3<f32>(0.24, 0.28, 0.33), 1.0 - lift)), min(0.96 * a, 1.0));
+  let lift = (1.0 - i.h.z * 0.95) * (1.0 - i.h.w * 0.80); a *= smoothstep(0.08, 0.45, i.k) * lift * 0.92; if (a < 0.004) { discard; } return vec4<f32>(tone(mix(vec3<f32>(0.075, 0.075, 0.085), vec3<f32>(0.24, 0.28, 0.33), 1.0 - lift)), min(0.96 * a, 1.0) * laidAt(i.p).a);
 }
 
 // ---- The water's wiggles. Tony, 2026-12-25, 18:52: "Add some wiggles to the river that follow the stroke rule and the river." and 19:56: "The river marks should wiggle." Short wavy strokes of thin ink between the stream's banks. Each runs along the stream through its bends, and hangs as every stroke of the land does (hang): on the camera with the still strokes, and else on the water, which drifts down the valley.
@@ -252,7 +277,7 @@ fn wvRow(k: f32, g: f32) -> Wv { let i = ring(u32(max(k, 0.0))); let nl = u32(ln
 }
 @fragment fn fsWv(i: WvOut) -> @location(0) vec4<f32> {
   let px = i.h.x; let t = i.t.x; let h = i.t.y * (0.62 + 0.55 * smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.35, 1.0, t))); let a = i.h.z * i.c * 0.80 * brush(t * px - h, (1.0 - t) * px, i.y, h, 0.42 * px, hairs(t * 3.0, i.y, h, i.h.y), i.h.y, 0.03 + 0.10 * t); if (a < 0.004) { discard; }
-  return vec4<f32>(tone(mix(vec3<f32>(0.13, 0.15, 0.18), vec3<f32>(0.05, 0.09, 0.15), lnd.fl.w)), a); // thin ink, darker and a little blue where the color comes with the height, so it shows on the washes
+  return vec4<f32>(tone(mix(vec3<f32>(0.13, 0.15, 0.18), vec3<f32>(0.05, 0.09, 0.15), lnd.fl.w)), a * laidAt(i.p).a); // thin ink, darker and a little blue where the color comes with the height, so it shows on the washes
 }
 
 // ---- The ground near the eye. The place's station and its way across come from the rows round it
@@ -274,10 +299,10 @@ fn groundAt(p: vec2<f32>, a: At) -> Gr {
 struct Dot { p: vec4<f32>, q: vec4<f32> } // its place, its radius (m); its tip from there (m), its ink
 @group(0) @binding(50) var<storage, read_write> dtw: array<Dot>;
 @group(0) @binding(51) var<storage, read> dtr: array<Dot>;
-@group(0) @binding(52) var<storage, read_write> dtn: array<atomic<u32>, 4>; // the draw's own numbers: 4 corners, the points, 0, 0
+@group(0) @binding(52) var<storage, read_write> dtn: array<atomic<u32>, 5>; // the draw's own numbers: 6 corners a point, 1, 0, 0, 0. All points of a set are one long list of triangles, because a GPU packs few vertices of many small copies
 @group(0) @binding(53) var<storage, read> grd: array<vec4<i32>>; // the tiles of 8 by 8 cells that the eye can see (land.js's grids): a tile's first cell, and its grid: its cells are 2 to that power m wide
 fn hash3(a: i32, b: i32, c: i32) -> vec4<f32> { var v = vec4<u32>(bitcast<u32>(a), bitcast<u32>(b), bitcast<u32>(c), 77u) * 1664525u + 1013904223u; v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z; v = v ^ (v >> vec4<u32>(16u)); v.x += v.y * v.w; v.y += v.z * v.x; v.z += v.x * v.y; v.w += v.y * v.z; return vec4<f32>(v >> vec4<u32>(8u)) / 16777216.0; }
-@compute @workgroup_size(1) fn zeroC() { atomicStore(&dtn[0], 4u); atomicStore(&dtn[1], 0u); atomicStore(&dtn[2], 0u); atomicStore(&dtn[3], 0u); }
+@compute @workgroup_size(1) fn zeroC() { atomicStore(&dtn[0], 0u); atomicStore(&dtn[1], 1u); atomicStore(&dtn[2], 0u); atomicStore(&dtn[3], 0u); atomicStore(&dtn[4], 0u); }
 @compute @workgroup_size(8, 8) fn stipC(@builtin(workgroup_id) wi: vec3<u32>, @builtin(local_invocation_id) li: vec3<u32>) { // a thread a cell, a group a tile
   let G = grd[wi.x]; let cx = G.x + i32(li.x); let cy = G.y + i32(li.y); let R = hash3(cx, cy, G.z); let g = exp2(f32(G.z)); let p = (vec2<f32>(f32(cx), f32(cy)) + 0.06 + 0.88 * R.xy) * g; let S = bru.s.x;
   { let v = p - cam.eye.xy; let h = max(lnd.st.w, 0.2); let d = sqrt(dot(v, v) + h * h); let x = log2(lnd.st.y * S * d / cam.eye.w / sqrt(clamp(h / d, 0.10, 1.0)) / g); let F = normalize(lnd.fw.xy); let R2 = normalize(lnd.rt.xy); let a = dot(v, F); // a first look, as if the ground were flat: most cells end here
@@ -293,12 +318,12 @@ fn hash3(a: i32, b: i32, c: i32) -> vec4<f32> { var v = vec4<u32>(bitcast<u32>(a
   // The road (Tony, 2026-12-26: "Road details."): grass between the wheel tracks, bare tracks, and loose gravel toward its edges
   if (rd < 0.0) { let x = abs(A.u - r.w); let mid = smoothstep(0.44, 0.20, x + 0.22 * (t2.b - 0.5)); let rut = smoothstep(0.24, 0.10, abs(x - 0.72)); let loose = smoothstep(1.00, 1.55, x + 0.5 * (t2.r - 0.5)); dark = (0.05 + 0.16 * smoothstep(0.5, 0.8, t2.r) + 0.34 * loose) * (1.0 - 0.9 * rut) + 0.42 * mid * smoothstep(0.25, 0.60, clump) + 0.25 * sh.on + 0.3 * sh.rim; grass = mid * smoothstep(0.30, 0.55, clump); } if (bed < 0.0) { dark = 0.35 * exp(bed / 0.25); grass = 0.0; } let wd = wooded(P.xy); let Wn = seasons(); let petal = max(Wn.x * wd.y, 0.55 * Wn.z * wd.x) * smoothstep(0.30, 0.62, t2.r); dark = clamp(max(max(dark, 0.95 * own), max(0.75 * (1.0 - 0.7 * Wn.w) * wd.x * smoothstep(0.30, 0.75, clump), 0.8 * petal)), 0.0, 1.0); let fell = fract(R.w * 7.31) < 1.3 * petal; if (fell) { grass = 0.0; }
   let px = d / cam.eye.w; let len = mix(0.004, 0.030, grass * (1.0 - 0.8 * own)) * (0.6 + 0.8 * R.w); let much = dark * part / (1.0 + len / px / (9.0 * S)); let on = much - R.z; if (on <= 0.0) { return; } let grow = smoothstep(0.0, 0.22, on / max(much, 1e-3)); // a long blade takes the ink of several points
-  let i = atomicAdd(&dtn[1], 1u); if (i >= u32(lnd.st.z)) { atomicSub(&dtn[1], 1u); return; }
+  let i = atomicAdd(&dtn[0], 6u) / 6u; if (i >= u32(lnd.st.z)) { atomicSub(&dtn[0], 6u); return; }
   let a = 6.2831853 * R.x; let rad = clamp((0.0011 + 0.0008 * R.y) / px, 0.95 * S, 2.3 * S) * mix(0.8, 1.25, dark) * px * (0.35 + 0.65 * grow) * select(1.0, 1.7, fell); dtw[i] = Dot(vec4<f32>(P, rad), vec4<f32>(0.35 * len * cos(a), 0.35 * len * sin(a), max(len, 0.8 * rad), (0.55 + 0.40 * dark) * select(1.0, -1.0, fell)));
 }
 struct DtOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) k: vec4<f32> }
-@vertex fn vsDt(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> DtOut { // a point, or a blade of grass from its foot to its tip
-  let D = dtr[ii]; var o: DtOut; let v = cam.eye.xyz - D.p.xyz; let d = length(v); let near = v / d * (0.004 + 0.004 * d); let a = cam.vp * vec4<f32>(D.p.xyz + near, 1.0); let b = cam.vp * vec4<f32>(D.p.xyz + near + D.q.xyz, 1.0); let r = D.p.w * cam.eye.w / d; let A = toPx(a); let g = toPx(b) - A; let l = length(g); let x = select(vec2<f32>(0.0, -1.0), g / l, l > 0.01); let y = vec2<f32>(-x.y, x.x);
+@vertex fn vsDt(@builtin(vertex_index) vx: u32) -> DtOut { // a point, or a blade of grass from its foot to its tip
+  let vi = vx & 3u; let D = dtr[vx >> 2u]; var o: DtOut; let v = cam.eye.xyz - D.p.xyz; let d = length(v); let near = v / d * (0.004 + 0.004 * d); let a = cam.vp * vec4<f32>(D.p.xyz + near, 1.0); let b = cam.vp * vec4<f32>(D.p.xyz + near + D.q.xyz, 1.0); let r = D.p.w * cam.eye.w / d; let A = toPx(a); let g = toPx(b) - A; let l = length(g); let x = select(vec2<f32>(0.0, -1.0), g / l, l > 0.01); let y = vec2<f32>(-x.y, x.x);
   let t = f32(vi & 1u); let side = f32(vi >> 1u) * 2.0 - 1.0; let room = r + 1.0; let q = vec2<f32>(mix(-room, l + room, t), side * room); let P = A + x * q.x + y * q.y; o.p = vec4<f32>(P * vec2<f32>(2.0, -2.0) / bru.v.xy * a.w, a.z, a.w); o.q = q; o.k = vec4<f32>(l, r, D.q.w, 0.0); return o;
 }
-@fragment fn fsDt(i: DtOut) -> @location(0) vec4<f32> { let t = clamp(i.q.x / max(i.k.x, 1e-3), 0.0, 1.0); let r = i.k.y * mix(1.0, 0.45, t * step(1.5 * i.k.y, i.k.x)); let e = length(vec2<f32>(i.q.x - clamp(i.q.x, 0.0, i.k.x), i.q.y)); let a = smoothstep(r + 0.6, r - 0.6, e) * abs(i.k.z); if (a < 0.01) { discard; } let W = seasons(); return vec4<f32>(tone(select(mix(INK, mix(vec3<f32>(0.15, 0.24, 0.13), vec3<f32>(0.25, 0.18, 0.11), max(W.z, W.w)), 0.7 * lnd.fl.w), mix(vec3<f32>(0.93, 0.56, 0.64), vec3<f32>(0.74, 0.40, 0.15), step(W.x, W.z)), i.k.z < 0.0)), a); } // under 0: a petal or a leaf that fell from a tree
+@fragment fn fsDt(i: DtOut) -> @location(0) vec4<f32> { let t = clamp(i.q.x / max(i.k.x, 1e-3), 0.0, 1.0); let r = i.k.y * mix(1.0, 0.45, t * step(1.5 * i.k.y, i.k.x)); let e = length(vec2<f32>(i.q.x - clamp(i.q.x, 0.0, i.k.x), i.q.y)); let a = smoothstep(r + 0.6, r - 0.6, e) * abs(i.k.z); if (a < 0.01) { discard; } let W = seasons(); return vec4<f32>(tone(select(mix(INK, mix(vec3<f32>(0.15, 0.24, 0.13), vec3<f32>(0.25, 0.18, 0.11), max(W.z, W.w)), 0.7 * lnd.fl.w), mix(vec3<f32>(0.93, 0.56, 0.64), vec3<f32>(0.74, 0.40, 0.15), step(W.x, W.z)), i.k.z < 0.0)), a * laidAt(i.p).a); } // under 0: a petal or a leaf that fell from a tree
