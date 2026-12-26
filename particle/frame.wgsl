@@ -27,7 +27,7 @@ struct Step {
   fa: vec4<f32>,   // the flaps (build 132), for each group of spars cos a - 1 and sin a of its angle a: the wing's left of the balance point, the wing's right
   fb: vec4<f32>,   // the tail, the fins
   fm: vec4<f32>,   // the wing's spar at the split between its halves (xy); z: 1 when a cut acts in this step (build 141), w: the place of its plane along the design's span (m)
-  pr: vec4<f32>,   // build 167: x the trim's differential of the props' pull (-1 to 1: share); build 181: y the slow motion's least kind of slot; build 205: z the rib at the split between the wing's two halves (flapCS); w 0
+  pr: vec4<f32>,   // build 167: x the trim's differential of the props' pull (-1 to 1: share); build 181: y the slow motion's least kind of slot; build 205: z the rib at the split between the wing's two halves (flapCS); build 241: w easy mode's weight in the nose (kg; masJ)
   fl: vec4<f32>,   // build 213, the float (airL; proc/keeper.js's carry): where it carries the design's own origin (m, in the world); w its share of the weight (0 to 1), below 0 while the throttle lets the plane go: then it holds the plane no more along the ground
   fq: vec4<f32>,   // the turn that it brings the plane to
   fk: vec4<f32>,   // its speed (m/s), its turn's rate (rad/s), how it slows near the goal (1/s), its grip on the speed (1/s)
@@ -2068,6 +2068,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
     let k = inc[e] >> 1u;
     if (k < nS) { if ((mrk[k] & B_GONE) == 0u) { m += jms[n + k]; } } else { let q = mrk[nS + ((k - nS) >> 1u)]; if (!noPaper(q)) { m += jms[n + k]; } else if (lies(q, (k - nS) & 1u)) { m += jms[n + D.s.z + k - nS]; } } // (build 221: or half of the stick across: jms holds it after the links)
   }
+  if (S.pr.w > 0.0 && f32(j) == jms[n + D.s.z + 2u * nQ()]) { m += S.pr.w; } // build 241: easy mode's weight in the nose
   if (m > 0.0) { pos[2u * j] = vec4<f32>(pos[2u * j].xyz, 1.0 / m); }
 }
 // ---- the paper's flaps (build 148; spec 5.4). Tony, 2026-12-12: "they can flap with one stuck edge or more." test/cpu_step.js's paper is the reference, with the model's reasons. ----

@@ -16,6 +16,9 @@
 // it follows sooner in proportion as the plane comes nearer to it than that, so no fall reaches it: at a steady fall of s m/s the gap is D / (1 + s FLOOR / D), and somewhat more where a frame's fall is large.
 // And the view stays behind the plane's course (spec 9.5: the view glides back when the plane comes off its course): a cruise has no end, so a plane that turned would show its side or its front from then on.
 // Build 142: stand() fits the plane as it stands (proc/stands.js): its own joints about their rest middle, so after a cut the view frames the plane that flies on, not the whole design.
+// Build 241 (Tony, 2026-12-25, 17:29: "View never jumps. View frame should have a 60s fade when disturbed inward, but only 1s when spreading outward."): a part that comes off or joins moves the plane's balance point at once, by up to 0.2 m, and it changes the frame that stand() fits. Up to build 240 the view took both as they came.
+// - The balance point's jumps: in a step whose summary names another generation of the pieces (word 24) the place moves by the plane's own motion and by a jump. The springs here and on the GPU (aimC) follow the place less the sum of all its jumps (J), so no jump reaches the view. The point that the view stands about is that place and W, which goes after J within rig.IN s
+// - The frame's two sides (sd): how far back the eye must stand for the joints at the right and at the left, each on proc/rig.js's fade. A wing that comes off lets its side come in within 60 s, and the other side stays. A wing that grows takes its side out within 1 s. stand() fits the sides about the balance point that the read gave it (Jf: the jumps up to there), and sides() moves them to the point that the view stands about
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.nav = (function () {
   'use strict';
@@ -25,10 +28,12 @@ FBF.nav = (function () {
   // does not spin it; rad: the course at home and in the throws (+y), and in the throws the eye's place round the plane from its course: behind it and to its left
   const SIDE = 5 * Math.PI / 180, DOWN = 22.5 * Math.PI / 180, FREE = 0.05, FOV = 55 * Math.PI / 180; // the following cam. Tony's: the eye stands SIDE to the left of straight behind ("like 5 degrees", enough to see the rudders),
   // FREE of the screen's width stays free on each side of the plane, and it looks DOWN at the plane (build 197, Tony 2026-12-18: "use 22.5 degrees"; Claude's 15 up to build 196). Claude's: the lens that the view had (FOV, top to bottom)
-  const pl = { P: null, n: 0, Sx: null, m: null, I: 0, ground: 0 }, fit = new Float64Array(4), pv = new Float64Array(3), vv = new Float64Array(3); // build 181: m the joints' masses, I the plane's inertia about its middle as a ball (proc/rig.js's spin), ground the scene's ground; pv: the rig's focus base // the plane that the following cam frames: its joints' rest places about the design's balance point, as the GPU holds them (4 numbers a joint), and the plane
+  const pl = { P: null, n: 0, Sx: null, m: null, I: 0, ground: 0 }, fit = new Float64Array(7), fr = { J: new Float64Array(3), Jf: new Float64Array(3), W: new Float64Array(6), raw: new Float64Array(3), v: new Float64Array(3), sd: new Float64Array(4), gen: 0, on: false, off: 0, L: 0, s: 0, mid: new Float64Array(3), piv: new Float64Array(3) }, // build 241: fit 4 and 5, what the joints at the right and at the left ask for (m), and 6 how far the plane reaches from its balance point (m). fr: J, Jf, W with its speed, the balance point of the step before and its generation, the sides with their speeds, how far the view's point lies from the balance point (m), the eye's distance and the view's shift as this frame has them, the balance point (mid) and the view's point (piv) in the world
+    pv = new Float64Array(3), vv = new Float64Array(3); // build 181: m the joints' masses, I the plane's inertia about its middle as a ball (proc/rig.js's spin), ground the scene's ground; pv: the rig's focus base // the plane that the following cam frames: its joints' rest places about the design's balance point, as the GPU holds them (4 numbers a joint), and the plane
   // as it stands (Sx: its joints and their rest middle, or none for the whole design); fit: 0 the screen's aspect that the fit holds for (0: none yet), 1 the eye's distance from the balance point
   // along the view (m), 2 the view's shift to its right (m), 3 the version of the plane as it stands that the fit holds for
-  const st = new Float64Array(13), aim = { on: 0, cut: 1, w: WP, at: st.subarray(0, 3) }, e = new Float64Array(8), V = new Float32Array(16), Pm = new Float32Array(16), vp = new Float32Array(16); // st: 0-2 the smoothed target, 3 the orbit angle, 4 1 once it has a target, 5-7 and 11 free, 8 the height that the floor's picture follows, 9 the course that the view stands behind (rad), 10 the newest step whose summary the spring took; aim: for the GPU's aim (render.js): 1 while the view follows the plane, 1 where its anchor starts anew, the spring's rate, the anchor's place here; e: the eye, the target, the field of view and the aspect, passed in a typed array so no number is boxed
+  const st = new Float64Array(13), aim = { on: 0, cut: 1, w: WP, at: st.subarray(0, 3), J: fr.J, k: 0, set: -1 }, // (J and k, build 241: the balance point's jumps up to the step k, the newest that this page knows; aimC adds those of the steps after it. set: the newest step that sets the plane somewhere (home, a cruise's start; proc/main.js's fill), where the view cuts, however short the way)
+    e = new Float64Array(8), V = new Float32Array(16), Pm = new Float32Array(16), vp = new Float32Array(16); // st: 0-2 the smoothed target, 3 the orbit angle, 4 1 once it has a target, 5-7 and 11 free, 8 the height that the floor's picture follows, 9 the course that the view stands behind (rad), 10 the newest step whose summary the spring took; aim: for the GPU's aim (render.js): 1 while the view follows the plane, 1 where its anchor starts anew, the spring's rate, the anchor's place here; e: the eye, the target, the field of view and the aspect, passed in a typed array so no number is boxed
   const A = new Float64Array(9); // build 180: the anchor's spring. 0-2 the plane's place, eased; 3-5 its velocity (m/s of game time): the plane's motion from its places alone, for a hit's summaries flip their
   // velocity from one slot to the next; 6-8 the place at the step before
   function ease(i, g0, g1, dt, w) { // anchor i (A[i], its velocity A[i + 3]) over dt, its goal moving from g0 to g1 in that time, with the stiffness w: the exact step of x'' = -w^2 (x - g) - 2 w x' (critical damping)
@@ -37,22 +42,29 @@ FBF.nav = (function () {
     A[i] = g1 - 2 * sl / w + (y + t) * ex; A[i + 3] = sl + (z - w * t) * ex;
   }
   const hz = (x, y) => FBF.world.heightAt(pl.Wn, x, y); // build 224: the ground's height at a place, for the line from the plane to the eye (proc/rig.js's over)
-  function reset() { st.fill(0); st[9] = HOME; st[10] = -1; A.fill(0); aim.on = 0; FBF.rig.reset(); }
+  function reset() { st.fill(0); st[9] = HOME; st[10] = -1; A.fill(0); aim.on = 0; fr.J.fill(0); fr.Jf.fill(0); fr.W.fill(0); fr.gen = 0; fr.on = false; aim.k = 0; aim.set = -1; FBF.rig.reset(); }
   st[9] = HOME; st[10] = -1;
   function plane(St, Sx, Wn) { pl.P = St.pos; pl.n = St.n; pl.Sx = Sx || null; pl.m = St.jointMass; pl.ground = FBF.world.make(St).ground; pl.Wn = Wn || null; fit[0] = 0; } // Wn (build 199): the world, whose ground under the plane the crash camera keeps over // the frame that flies, and the plane as it stands (main.js gives them at the start)
   function stand(aspect) { // where the following cam stands for a screen of this aspect. Each joint lies x across the view and z along it, from the balance point. With the eye d back and s to the right, a joint shows at
     // (x - s) / ((d + z) h) of the half width, h the half width's tangent. Within 1 - 2 FREE on the right asks d >= x / h' - z - s / h', and on the left d >= -x / h' - z + s / h' (h' = (1 - 2 FREE) h).
     // The least d holds both with the same s: half the sum of the two largest terms, and s from their difference
     const h = Math.tan(FOV / 2) * aspect * (1 - 2 * FREE), cs = Math.cos(SIDE), ss = Math.sin(SIDE), cd = Math.cos(DOWN), sd = Math.sin(DOWN), P = pl.P, Sx = pl.Sx, cx = Sx ? Sx.c[0] : 0, cy = Sx ? Sx.c[1] : 0, cz = Sx ? Sx.c[2] : 0;
-    let aR = -Infinity, aL = -Infinity, I = 0;
+    let aR = -Infinity, aL = -Infinity, I = 0, far = 0;
     for (let i = 0; i < pl.n; i++) { // the design's nose points along +y, and the eye stands behind it and to its left: the view's right is (cs, -ss, 0) and its way is (cd ss, cd cs, -sd)
       if (Sx && !Sx.on[i]) continue; // build 142: a part that left is not the plane
-      const px = P[i * 4] - cx, py = P[i * 4 + 1] - cy, pz = P[i * 4 + 2] - cz, x = px * cs - py * ss, z = cd * (px * ss + py * cs) - sd * pz;
+      const px = P[i * 4] - cx, py = P[i * 4 + 1] - cy, pz = P[i * 4 + 2] - cz, x = px * cs - py * ss, z = cd * (px * ss + py * cs) - sd * pz; far = Math.max(far, px * px + py * py + pz * pz);
       if (x / h - z > aR) aR = x / h - z;
       I += (Sx ? Sx.m[i] : pl.m ? pl.m[i] : 0) * (px * px + py * py + pz * pz); // build 181: the plane's inertia about its rest middle (build 205: from the parts that stand)
       if (-x / h - z > aL) aL = -x / h - z;
     }
-    fit[0] = aspect; fit[1] = 0.5 * (aR + aL); fit[2] = 0.5 * h * (aR - aL); fit[3] = Sx ? Sx.ver : 0; pl.I = 2 / 3 * I;
+    fit[0] = aspect; fit[1] = 0.5 * (aR + aL); fit[2] = 0.5 * h * (aR - aL); fit[3] = Sx ? Sx.ver : 0; fit[4] = aR; fit[5] = aL; fit[6] = Math.sqrt(far); pl.I = 2 / 3 * I;
+  }
+  function sides(aspect, course, dt, set) { // build 241: the frame's two sides for this frame, and from them the eye's distance (fr.L) and the view's shift to its right (fr.s). set: they stand at their goals at once (a cut, a view that starts, another shape of the screen)
+    const h = Math.tan(FOV / 2) * aspect * (1 - 2 * FREE), az = course - Math.PI - SIDE, cd = Math.cos(DOWN), J = fr.J, W = fr.W, Jf = fr.Jf; if (set) for (let c = 0; c < 3; c++) { W[c] = J[c]; W[3 + c] = 0; }
+    else if (dt > 0) { const w = FBF.rig.W_IN, ex = Math.exp(-w * dt); for (let c = 0; c < 3; c++) { const y = W[c] - J[c], t = (W[3 + c] + w * y) * dt; W[c] = J[c] + (y + t) * ex; W[3 + c] = (W[3 + c] - w * t) * ex; } }
+    const x = W[0] - Jf[0], y = W[1] - Jf[1], z = W[2] - Jf[2], r = (-Math.sin(az) * x + Math.cos(az) * y) / h, b = -cd * (Math.cos(az) * x + Math.sin(az) * y) - Math.sin(DOWN) * z; // the view's point from the balance point of the fit: to the view's right (over h), and along its way
+    const gR = fit[4] - r + b, gL = fit[5] + r + b, sd = fr.sd; if (set) { sd[0] = gR; sd[1] = 0; sd[2] = gL; sd[3] = 0; } else { FBF.rig.fade(sd, 0, gR, dt); FBF.rig.fade(sd, 2, gL, dt); }
+    fr.L = 0.5 * (sd[0] + sd[2]); fr.s = 0.5 * h * (sd[0] - sd[2]); fr.off = Math.sqrt((W[0] - J[0]) * (W[0] - J[0]) + (W[1] - J[1]) * (W[1] - J[1]) + (W[2] - J[2]) * (W[2] - J[2]));
   }
   function lookAt(M, e) { // up is +z
     const ex = e[0], ey = e[1], ez = e[2], tx = e[3], ty = e[4], tz = e[5];
@@ -77,11 +89,13 @@ FBF.nav = (function () {
       const o = FBF.ring.at(ring, ring.newest), f = ring.f; let cut = !st[4];
       for (let s = Math.max(st[10] + 1, ring.newest - 200); s <= ring.newest; s++) { // build 208: the spring takes each step's own place and time, in order
         if (!FBF.ring.has(ring, s)) continue;
-        const a = FBF.ring.at(ring, s), jx = f[a + 1] - A[6], jy = f[a + 2] - A[7], jz = f[a + 3] - A[8], set = !st[4] || jx * jx + jy * jy + jz * jz > CUT * CUT; // a set moves the plane at once, and the view cuts with it
-        for (let c = 0; c < 3; c++) { const g = f[a + 1 + c]; if (set) { A[3 + c] = f[a + 4 + c]; A[c] = g - 2 / WP * A[3 + c]; } else if (f[a + 12] > 0) ease(c, A[6 + c], g, f[a + 12], WP); A[6 + c] = g; }
+        const a = FBF.ring.at(ring, s), gn = ring.u[a + 24], q = fr.raw, jx = f[a + 1] - q[0], jy = f[a + 2] - q[1], jz = f[a + 3] - q[2], set = !st[4] || s === aim.set || jx * jx + jy * jy + jz * jz > CUT * CUT; // a set moves the plane at once, and the view cuts with it (build 241: the page says at which step, so one from less than CUT away is a set too)
+        if (!set && gn !== fr.gen) for (let c = 0; c < 3; c++) fr.J[c] += f[a + 1 + c] - q[c] - 0.5 * f[a + 12] * (f[a + 4 + c] + fr.v[c]); // build 241: the pieces changed: what the plane's own motion does not explain is a jump
+        for (let c = 0; c < 3; c++) { q[c] = f[a + 1 + c]; fr.v[c] = f[a + 4 + c]; } fr.gen = gn;
+        for (let c = 0; c < 3; c++) { const g = f[a + 1 + c] - fr.J[c]; if (set) { A[3 + c] = f[a + 4 + c]; A[c] = g - 2 / WP * A[3 + c]; } else if (f[a + 12] > 0) ease(c, A[6 + c], g, f[a + 12], WP); A[6 + c] = g; }
         if (set) { cut = true; st[4] = 1; }
       }
-      st[10] = ring.newest;
+      st[10] = ring.newest; aim.k = ring.newest;
       const lead = 2 / WP + fn[FN.age]; for (let c = 0; c < 3; c++) st[c] = A[c] + lead * A[3 + c]; // the spring's own lag at a steady speed and the newest summary's age, by the eased velocity: a steady glide stays where the frame shows the plane
       const D = FBF.world.W.glide, gap = f[o + 3] - st[8] + D; // from the floor's picture up to the plane
       st[8] += (f[o + 3] - st[8]) * (cut || gap <= 0 ? 1 : 1 - Math.exp(-dtReal * Math.max(1, D / gap) / FLOOR)); fn[FN.floor] = Math.round(f[o + 1]); fn[FN.floor + 1] = Math.round(f[o + 2]); fn[FN.floor + 2] = st[8];
@@ -92,16 +106,16 @@ FBF.nav = (function () {
     aim.cut = fw && aim.on ? 0 : 1; aim.on = fw && ring.newest >= 0 ? 1 : 0; // build 208: the GPU's anchor starts anew at the first frame that follows the plane
     if (fw) { // the following cam: behind the course and SIDE to its left, looking DOWN at the plane, at the distance that stand() finds. Build 181: the crash camera's rig (proc/rig.js) holds the eye
       // there on its springs in a glide, and in a hit it swings, zooms and sweeps round the plane from the hit's own motion, and settles behind the course after it
-      if (fit[0] !== aspect || (pl.Sx && fit[3] !== pl.Sx.ver)) stand(aspect); // build 142: and again when the plane as it stands changes
+      const odd = fit[0] !== aspect; if (odd || (pl.Sx && fit[3] !== pl.Sx.ver)) { stand(aspect); fr.Jf.set(fr.J); } // build 142: and again when the plane as it stands changes
       if (ring.newest >= 0) {
         const vh = Math.sqrt(A[3] * A[3] + A[4] * A[4]), course = vh > 1e-6 ? Math.atan2(A[4], A[3]) : st[9], half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * aspect)); if (vh > 1e-6) st[9] = course;
-        pv[0] = st[0]; pv[1] = st[1]; pv[2] = st[2];
+        sides(aspect, course, dtReal, st[12] > 0.5 || !fr.on || odd); fr.on = true; for (let c = 0; c < 3; c++) { pv[c] = st[c] + fr.W[c]; fr.piv[c] = pv[c]; fr.mid[c] = st[c] + fr.J[c]; } // build 241
         vv[0] = A[3]; vv[1] = A[4]; vv[2] = A[5];
         const gz = pl.Wn ? FBF.world.heightAt(pl.Wn, pv[0], pv[1]) : pl.ground; // build 199: the ground under the plane (the valley's, or home's flat ground)
-        const R = FBF.rig.frame(e, pv, course, vh, vv, fit[1], ring, pl.I, dtReal, half, st[12] > 0.5, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull], pl.Wn ? hz : null, fit[2]); // build 182: the crash's count and depth from proc/slowmo.js
-        const sx = -Math.sin(R.az) * fit[2], sy = Math.cos(R.az) * fit[2]; e[0] += sx; e[3] += sx; e[1] += sy; e[4] += sy; // the view's shift to its right that frames the plane between its free sides
+        const R = FBF.rig.frame(e, pv, course, vh, vv, fr.L, ring, pl.I, dtReal, half, st[12] > 0.5, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull], pl.Wn ? hz : null, fr.s, fr.off, fit[6]); // build 182: the crash's count and depth from proc/slowmo.js
+        const sx = -Math.sin(R.az) * fr.s, sy = Math.cos(R.az) * fr.s; e[0] += sx; e[3] += sx; e[1] += sy; e[4] += sy; // the view's shift to its right that frames the plane between its free sides
       }
-    } else { // M1's world: behind the plane and to its left, looking ahead into the tree's fork, with a gentle sweep that swings 0.45 rad either way
+    } else { fr.on = false; // M1's world: behind the plane and to its left, looking ahead into the tree's fork, with a gentle sweep that swings 0.45 rad either way
       const az = st[9] - BACK + 0.45 * Math.sin(st[3] * 0.25), tx = 0.5 * st[0], ty = 0.5 * st[1] + 0.3, tz = 0.5 * st[2]; // halfway between the plane and the fork's middle
       e[0] = tx + 2.5 * Math.cos(az); e[1] = ty + 2.5 * Math.sin(az); e[2] = tz + 1.2; e[3] = tx; e[4] = ty; e[5] = tz;
     }
@@ -112,5 +126,5 @@ FBF.nav = (function () {
     fn[FN.eye] = e[0]; fn[FN.eye + 1] = e[1]; fn[FN.eye + 2] = e[2]; fn[FN.eye + 3] = e[6]; // for the draw: the eye (the ground's lines fade by it), and at eye + 3 the field of view
     return vp;
   }
-  return { reset: reset, plane: plane, nose: nose, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, aim: aim, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
+  return { reset: reset, plane: plane, nose: nose, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, mid: fr.mid, piv: fr.piv, fr: fr, aim: aim, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it, less the jumps of its balance point (build 241). mid: with them, the plane's balance point (the shadow's picture lies about it). piv: the point that the view stands about (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
 })();

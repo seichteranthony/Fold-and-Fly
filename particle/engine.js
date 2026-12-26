@@ -191,7 +191,7 @@ FBF.engine = (function () {
     const SW = sweepLanes(St, C); E.SW = SW;
     const lne3 = new Float32Array(nL * 12); for (let k = 0; k < nL; k++) for (let c = 0; c < 4; c++) lne3[k * 12 + c] = St.lne[k * 4 + c]; // 3 a link: the rest direction and stiffness, then a stick's glue for the step, or a tie's share of its square (glue0 writes them)
     for (let k = St.nS; k < nL; k++) lne3[k * 12 + 4] = 1; // each tie's whole share until the first glue0
-    { const jm = new Float32Array(n + nL + St.nT); for (let i = 0; i < n; i++) jm[i] = St.lump[i]; for (let k = 0; k < nL; k++) jm[n + k] = St.mshare[k]; jm.set(St.acrossM, n + nL); put('jms', jm); } // build 170: each joint's own weights, then each link's share of its mass (masJ). Build 221: then, for each paper tie, half the mass of a stick across on its length
+    { const jm = new Float32Array(n + nL + St.nT + 1); jm[n + nL + St.nT] = St.nose ? St.nose.j : -1; for (let i = 0; i < n; i++) jm[i] = St.lump[i]; for (let k = 0; k < nL; k++) jm[n + k] = St.mshare[k]; jm.set(St.acrossM, n + nL); put('jms', jm); } // build 170: each joint's own weights, then each link's share of its mass (masJ). Build 221: then, for each paper tie, half the mass of a stick across on its length. Build 241: at the end the joint that takes easy mode's weight (-1: none)
     put('lnk', St.lnk); put('lne', lne3); put('inc', St.inc); put('swl', SW.tab); E.buf.lnw = E.buf.lne; // lnw: the same buffer, for glue0 to write
     put('blt', B.tab); mk('blm', B.mat.size * 16); // build 227: the blocks' tables, and their numbers (no part of the state: each round makes them anew)
     mk('pcf', (12 * n + 2 * St.nL) * 16); // build 187: the end's rigid correction by piece (frame.wgsl's pfS): not a part of the state
@@ -230,7 +230,7 @@ FBF.engine = (function () {
     E.bg.fitPStart = [group('fitP', { xc: 'pos' }), group('fitP', { xc: 'pos' })]; E.bg.fitCStart = [group('fitC', { xc: 'pos' }), group('fitC', { xc: 'pos' })]; // and so do the parts' fits and the joints' carries
   }
   function load(E, St) { // the frame's first state: at rest (each place's low part 0), unturned; the step before is the same place, still. Build 156: as home makes it, so with home's image (setHome), or whole
-    const q = E.dev.queue, n = E.n, pos = new Float32Array(n * 8), old = new Float32Array(n * 12), trn = new Float32Array(n * 8), H = E.home;
+    const q = E.dev.queue, n = E.n, pos = new Float32Array(n * 8), old = new Float32Array(n * 12), trn = new Float32Array(n * 8), H = E.home; E.nose = 0; // (nose, build 241: easy mode's weight in the nose as the newest recorded step has it, kg. A snapshot's way back sets it: proc/main.js)
     for (let i = 0; i < n; i++) { for (let c = 0; c < 4; c++) pos[i * 8 + c] = St.pos[i * 4 + c]; for (let c = 0; c < 3; c++) old[i * 12 + c] = St.pos[i * 4 + c]; trn[i * 8 + 3] = 1; }
     if (H && H.m) for (let i = 0; i < n; i++) pos[i * 8 + 3] = 1 / H.m[i]; // build 170: each joint's mass from the parts that home's image holds (proc/grown.js's image, as masJ makes it)
     q.writeBuffer(E.buf.pos, 0, pos); q.writeBuffer(E.buf.vel, 0, St.vel); q.writeBuffer(E.buf.old, 0, old); q.writeBuffer(E.buf.trn, 0, trn);
@@ -275,7 +275,8 @@ FBF.engine = (function () {
       const build = E.slotF[s % L.slots][7] > 0.5 || E.slotF[s % L.slots][27] > 0.5; // the step's input: a join (build 154) or a take (build 158), after a leave of the same step and before the air and the step's glue read the marks
       if (build) for (let k = 0; k < E.grw.length; k++) put(E, ps, E.grw[k]);
       const rig = E.slotF[s % L.slots][80] > 0, webs = air && (rig || E.rig || E.slotF[s % L.slots][91] > 0.5); E.rig = rig;
-      if (home || leave || build) put(E, ps, E.masJ); // build 170: the masses of the parts that are there, before the air and the step read them
+      const load = E.slotF[s % L.slots][43] !== E.nose; E.nose = E.slotF[s % L.slots][43]; // build 241: easy mode's weight in the nose is another than in the step before
+      if (home || leave || build || load) put(E, ps, E.masJ); // build 170: the masses of the parts that are there, before the air and the step read them
       const lift = air && E.slotF[s % L.slots][47] !== 0, haul = lift && rig, reel = haul || (air && E.slotF[s % L.slots][91] > 0.5), web = air && E.slotF[s % L.slots][68] > 0, grip = air && (E.slotF[s % L.slots][92] > 0 || E.slotF[s % L.slots][100] > 0); // (build 237: grip, a bird holds on) the step's input: the float (build 213), the spider's webs (build 218), the crane's string (build 214)
       if (air) for (let k = 0; k < E.airList.length; k++) put(E, ps, E.airList[k]);
       if (haul) for (let k = 0; k < E.airHaul.length; k++) put(E, ps, E.airHaul[k]);
@@ -285,7 +286,7 @@ FBF.engine = (function () {
       if (webs) put(E, ps, E.webS); // build 231: while she works on a chunk each damaged stick of it gets a web, before the step's glue reads the marks. Build 239: in each step in which the float carries the plane, and once more after it, so no stick stays free. After the air, which takes the marks as the last step left them (test/cpu_step.js's putWebs)
       for (let k = 1; k < E.perStep; k++) { if (reel && k === E.offsAt) put(E, ps, E.airTurn); put(E, ps, E.list[k]); }
       for (let k = 0; k < E.pieList.length; k++) put(E, ps, E.pieList[k]); // the pieces, after the step's summary
-      E.dispatches += E.everyStep + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (haul ? E.airHaul.length : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (grip ? 1 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build ? 1 : 0);
+      E.dispatches += E.everyStep + (air ? E.airList.length : 0) + (lift ? 1 : 0) + (haul ? E.airHaul.length : 0) + (reel ? 1 : 0) + (web ? 1 : 0) + (grip ? 1 : 0) + (home ? (E.airHome ? 2 : 1) : 0) + (cut ? 1 : 0) + (webs ? 1 : 0) + (leave ? 1 : 0) + (build ? E.grw.length : 0) + (home || leave || build || load ? 1 : 0);
     }
     ps.end();
   }

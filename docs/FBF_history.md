@@ -2940,3 +2940,33 @@ With two engines the same super build keeps the height within 0.2 m and the bank
 - **Two faults of this build's own first versions, which the checks showed**: the CPU's reference kept the force of a panel that waited to leave with no paper, and a snapshot that is taken right after Home could take an older read's plane.
 
 **Checks here**: 277 of 277 unit tests, 458 s. The software GPU against the CPU: the air's check (panels leave and join again: each joint's force within 0.05 uN, the solved form within 1.1e-6), the pieces (two parts get their own lattices in 41 runs: 0.018 uN), the growth's check, and a short form of the flight with a cut in the game's own loop (5 panels change their lattice, and the replay is the same bit for bit). The flight of a part's leave ran on no GPU here. The page starts with no error.
+
+### Build 241: the view never jumps, and easy mode (2026-12-25)
+
+Tony, 2026-12-25, 17:29, to build 240's report. To the question whether the view jumps when a repaired part joins the plane again: "View never jumps. View frame should have a 60s fade when disturbed inward, but only 1s when spreading outward." To the tail-heavy long planes (A the tail's strips alone, B a gram of weight in the nose for each step of the wing): "B as a setting. Easy mode."
+
+- **The view did jump.** In the lab half a wing came off, and joined again 90 s later. The eye took the new frame in one picture. The rig has had a spring for the pole's length since build 181, but its far limit was a share of the plane's own fit, and since build 217 that share is 0.96 (Tony's own setting). So the limit always held, and it had no spring. The view's shift to the side had none either.
+- **Now each side of the frame has Tony's rule**, and the jump of the balance point does not reach the view at all: the GPU and the page take it out of the plane's place, and the view goes after it slowly.
+- **Easy mode** is a switch in the options, under Game. The nose carries a gram for each step of the long wing, with one engine and with three. So those planes have the balance of their rank's own plane, and they come out of a dive with no help from the strips. It is off at the start.
+
+**The view in the lab** (half a wing off, then on again after 90 s):
+
+| The plane | The balance point jumps | The largest move of the plane on the screen between two pictures, build 240 | Build 241 |
+|---|---|---|---|
+| One engine | 44 mm | 14.6% | 0.8% |
+| Two engines with the cabin | 74 mm | 12.7% | 0.8% |
+| Five engines | 319 mm | 21.9% | 1.7% |
+
+**The longest plane with one engine in the lab**:
+
+| | Easy mode off | Easy mode on |
+|---|---|---|
+| Its weight | 88 g | 94 g |
+| Its margin at 0 degrees of attack | -0.13 | 0.11 |
+| The tail's strips in level flight | 9.1 degrees | 1.6 degrees |
+| Thrust of level flight | 144 mN | 160 mN |
+| With still strips, from 1.3 times its speed | it dives on | it comes back |
+
+- **Two faults of this build's own first version**, which a picture from the software GPU showed: the eye stood 60 m behind the plane, because the summary of the step that sets the plane at its start measures its reach from home. And a start near home would have counted as a jump of the balance point.
+
+**Checks here**: 282 of 282 unit tests, 447 s. On the software GPU the camera's aim stands within 0.04 mm of the reference through four jumps of the balance point, and the masses are the same as on the CPU with 4 g in the nose. The page starts and flies with a cut wing, with no error and with the plane in the frame.

@@ -23,11 +23,14 @@
 //   to S.zout at the most (ZOUT: twice, from 3 times), and the pole never goes outside them. The plane's reach still keeps the eye out of the plane.
 // Build 224 (Tony, 2026-12-24, 17:12: "The camera must take better care to not go behind the ground."): up to build 223 the rig knew the ground's height under the plane alone, so on a slope the eye went into the hillside or behind it. Now it takes the ground's height along the whole
 //   line from the plane to the eye (over), and the eye climbs until that line lies free. It climbs early and softly: a spring (W_UP) holds SOFT over the ground, for the place where the plane is and for the places where it flies in the next moments (SOON). EYE over the ground stays the hard limit.
+// Build 241 (Tony, 2026-12-25, 17:29: "View never jumps. View frame should have a 60s fade when disturbed inward, but only 1s when spreading outward."): fade is that rule, for each size of the view: a side of the frame round the plane (proc/nav.js), the plane's reach that
+//   the eye keeps out of, and what the pole takes past the plane's own frame (the debris, the crane). A size that grows is there within OUT s, and one that shrinks within IN s. Up to build 240 the pole took a new frame at once: its limits were shares of the plane's own fit, and with the far pip under the rest (S.zout 0.96, Tony's own) the limit always held. So a wing that came off, or
+//   a part that joined again, moved the eye by up to a third of its distance from one picture to the next.
 // Build 214, the crane's view: while the spider has a crane by the plane, the eye steps back until the plane and the whole crane are in view, and it looks at the middle between them (scene). It stands on the side away from the mast, up the valley of it, so the plane is in front of the crane and the take-off's way lies ahead. A crash's move that still runs ends there
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.rig = (function () {
   'use strict';
-  const W_AZ = 2, W_EL = 3, W_L = 3, W_LOOK = 4, W_F = 3; // Claude's play-feel numbers, rad/s of real time: the rest springs (heading, height, pole), the look's and the orbit middle's springs
+  const W_AZ = 2, W_EL = 3, W_LOOK = 4, W_F = 3; // Claude's play-feel numbers, rad/s of real time: the rest springs (heading, height; the pole's is fade's since build 241), the look's and the orbit middle's springs
   const ORB = 0.5, SWOOP = 1.2, WOB = 0.4, U0 = 0.2, SW0 = 2.5 / 7, SW1 = 2 / 7, ZOOM = 0.35, FOCUS = 0.5, LOW = 4 * Math.PI / 180, DIP = 6 * Math.PI / 180, LEAD = 0.05, CLEAR = 0.12, EYE = 0.08, CUTOFF = 0.3; // Claude's: the
   // depth that orbits, a swoop's largest swing (rad), an orbit's wobble (rad) and the share of its time at the wobble's peak (the sweep starts there), the least swoop's time and its rise to ORB as
   // shares of an orbit's (build 182's 2.5 s and 2 s of 7), the zoom at full depth (the near pip's start), the middle's share of the way to the hit, the ground
@@ -35,13 +38,20 @@ FBF.rig = (function () {
   const SEE = 16, SOFT = 0.2, W_UP = 6, SOON = [0, 0.4, 0.8]; // build 224 (Claude's numbers): the points of the line to the eye that are looked at; how far over the ground the spring holds the eye, as a share of the pole; its rad/s of real time; s of game time ahead
   const FLY = 40, ZOUT = 0.96, PIV = 0.05; // the starts of the options' pips (build 217, Tony's own values; with ZOOM 0.35 the nearest. Builds 197 to 216: 14 s, 2 and 0.45): an orbit's real s and the farthest view. And Claude's pivot over the balance point (a share of the rest distance: "slightly higher")
   const S = { zin: ZOOM, zout: ZOUT, fly: FLY }; // build 197: the options set them (proc/opts.js)
-  const R = { on: 0, az: 0, el: 0, L: 0, gaz: 0, gazv: 0, gel: 0, gelv: 0, gL: 0, gLv: 0, dAz: 0, dEl: 0, dL: 0, ex: 0, ev: 0, lk: new Float64Array(3), lkv: new Float64Array(3), fo: new Float64Array(3), fov: new Float64Array(3),
+  const OUT = 1, IN = 60, SETTLE = 5.834, W_OUT = SETTLE / OUT, W_IN = SETTLE / IN; // build 241, Tony's: s of real time in which a size of the view's frame grows, and in which it shrinks. SETTLE: a critically damped spring of the rate w stands within 2% of its goal after SETTLE / w
+  function fade(o, i, g, dt) { // the size o[i] with its speed o[i + 1] over dt toward g, by Tony's rule. No step of it in either way: a goal that falls under a size that still grows lets it come to its stop first
+    if (!(dt > 0)) return; const x = o[i], v = o[i + 1];
+    if (g < x && v > 0) { const ex = Math.exp(-W_OUT * dt), u = v * ex; o[i] = x + v * (1 - ex) / W_OUT; o[i + 1] = u < 1e-5 ? 0 : u; return; }
+    const w = g >= x ? W_OUT : W_IN, ex = Math.exp(-w * dt), y = x - g, t = (v + w * y) * dt; o[i] = g + (y + t) * ex; o[i + 1] = (v - w * t) * ex;
+  }
+  const R = { on: 0, az: 0, el: 0, L: 0, gaz: 0, gazv: 0, gel: 0, gelv: 0, gL: 0, sz: new Float64Array(4), // sz (build 241): what the pole takes past the plane's own frame (m) and its speed, and the plane's reach (m) and its speed
+    dAz: 0, dEl: 0, dL: 0, ex: 0, ev: 0, lk: new Float64Array(3), lkv: new Float64Array(3), fo: new Float64Array(3), fov: new Float64Array(3),
     up: 0, upv: 0, ap: new Float64Array(3), apOn: 0, // up (build 224): how much higher the eye looks from than its rest, for the ground (rad)
     apGround: 0, seen: -1, crashes: 0, pull: 0, pullHi: 0, pullMax: 0,
     mv: { on: 0, t: 0, T: 1, s: -1, r: 1, d: 0, orbit: 0, A: 0, W: 0, z: 0, e: 0, look: 0, d0: 0, e0: 0, l0: 0 } }; // g*: the rest (az, el, L, and their speeds); d*: the move's offsets from it; ap: the newest hit's place
   // mv: the move (t, T: real s; s: its first way, toward the hit's side; r: an orbit's way round; W: its wobble; d: its depth; orbit: 1 for a whole turn; A: a swoop's swing; z: its zoom's share; e: its dip; look: its look's share; d0, e0, l0: the offsets at its start)
   const Z = { on: 0, x: 0, y: 0, h: 0, w: 0, az: 0, s: 0, sv: 0, o: new Float64Array(3) }, W_Z = 2, LOWER = 0.135, TALL = 1.8; // LOWER: the eye looks this share of its distance over the plane, so the plane stands in the lower half of the view and still over the counters; TALL: its distance in the crane's height, at the least. build 214: the crane's view: on, the middle of what it holds (x and y: m, in the world), the crane's height, half the width of it all (m), the eye's heading; s: its share as it comes and goes (0 to 1), and o the way from the plane to that middle. W_Z: rad/s of real time
-  function scene(on, x, y, h, w, az) { if (!on) { Z.on = 0; return; } if (Z.on !== 1) { Z.on = 1; if (R.mv.on) { R.gaz += R.dAz; R.gel += R.dEl; R.gL += R.dL; R.gazv = 0; R.gelv = 0; R.gLv = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; R.mv.on = 0; } } Z.x = x; Z.y = y; Z.h = h; Z.w = w; Z.az = az; }
+  function scene(on, x, y, h, w, az) { if (!on) { Z.on = 0; return; } if (Z.on !== 1) { Z.on = 1; if (R.mv.on) { R.gaz += R.dAz; R.gel += R.dEl; R.sz[0] += R.L - R.gL; R.gazv = 0; R.gelv = 0; R.sz[1] = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; R.mv.on = 0; } } Z.x = x; Z.y = y; Z.h = h; Z.w = w; Z.az = az; }
   function over(hz, ground, x, y, z, L, el, m) { // build 224: the least height angle of the pole (rad), from el up, at which the line from the point (x, y, z) to the eye at the pole's end lies free over the ground: by m at the eye, and by less in proportion nearer to the plane. hz: the ground's height at a place (none: ground everywhere)
     const ca = Math.cos(R.az), sa = Math.sin(R.az); let need = el;
     for (let i = 1; i < SEE; i++) { const q = i / SEE, r = q * L, t = Math.atan2((hz ? hz(x + r * ca, y + r * sa) : ground) + q * m - z, r); if (t > need) need = Math.max(need, Math.min(t, Math.acos(q))); } // the line passes over this point's ground, or the eye stands nearer than the point
@@ -72,16 +82,16 @@ FBF.rig = (function () {
   // frame: the eye and the point it looks at, into e[0..5]. P: the plane's eased balance point (proc/nav.js), course: its eased course (rad), vh: its eased speed over the ground (m/s of game time),
   // vel: its eased velocity (3 numbers), L0: the following cam's distance, ring: the summaries, I: its inertia as a ball (kg m^2), dt: real s since the frame before, fovH: half the view's narrower
   // angle, cut: a set (the eye starts at rest), ground: the scene's ground, crashN and crashD: proc/slowmo.js's crashes and the newest one's depth, pull: the props' pull (N)
-  function frame(e, P, course, vh, vel, L0, ring, I, dt, fovH, cut, ground, SIDE, DOWN, SLOW, crashN, crashD, pull, hz, shift) { // hz (build 224): the ground's height at (x, y), or none; shift: the view's shift to its right (m; proc/nav.js)
-    const o = FBF.ring.at(ring, ring.newest), f = ring.f, reach = f[o + 27], debris = f[o + 31], M = R.mv;
+  function frame(e, P, course, vh, vel, L0, ring, I, dt, fovH, cut, ground, SIDE, DOWN, SLOW, crashN, crashD, pull, hz, shift, off, near) { // off (build 241): how far the point P lies from the plane's balance point (m), or none. near: how far the plane as it stands reaches from there (m; none: the newest summary's reach, which a set makes huge for a step, since it is measured from the balance point of the step before). hz (build 224): the ground's height at (x, y), or none; shift: the view's shift to its right (m; proc/nav.js)
+    const o = FBF.ring.at(ring, ring.newest), f = ring.f, reach = f[o + 27], debris = f[o + 31], M = R.mv, own = near > 0 ? near : reach;
     actions(ring, ground);
     const azR = course - Math.PI - SIDE, LR = vh < SLOW && !M.on && debris > 0 ? Math.max(L0, Math.min(S.zout * L0, debris / Math.tan(fovH) * 1.1)) : L0; // the pole's rest: the debris in view once stopped
     const Lz = Z.on || Z.s > 1e-3 ? Math.max(1.08 * Z.w / Math.tan(fovH), TALL * Z.h) : 0; if (Z.on) { Z.o[0] = Z.x - P[0]; Z.o[1] = Z.y - P[1]; Z.o[2] = LOWER * Lz - PIV * L0; } if (dt > 0) { ease(Z.s, Z.sv, Z.on, W_Z, dt); Z.s = Z.on || R.ex > 1e-3 ? R.ex : 0; Z.sv = Z.s > 0 ? R.ev : 0; } // build 214
     let lw = 0;
-    if (cut || !R.on) { R.on = 1; R.gaz = azR; R.gazv = 0; R.gel = DOWN; R.gelv = 0; R.gL = L0; R.gLv = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; M.on = 0; R.lk.fill(0); R.lkv.fill(0); R.fo.fill(0); R.fov.fill(0); R.crashes = crashN; R.pullHi = pull; R.pull = pull; R.pullMax = pull; }
+    if (cut || !R.on) { R.on = 1; R.gaz = azR; R.gazv = 0; R.gel = DOWN; R.gelv = 0; R.sz[0] = 0; R.sz[1] = 0; R.sz[2] = own; R.sz[3] = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; M.on = 0; R.lk.fill(0); R.lkv.fill(0); R.fo.fill(0); R.fov.fill(0); R.crashes = crashN; R.pullHi = pull; R.pull = pull; R.pullMax = pull; }
     else if (dt > 0) {
       ease(0, R.gazv, wrap((Z.on ? Z.az : azR) - R.gaz), W_AZ * (Z.on ? 0.6 : Math.min(1, vh / SLOW)), dt); R.gaz += R.ex; R.gazv = R.ev; // the rest: the heading the short way round, softer when slow
-      ease(R.gel, R.gelv, DOWN, W_EL, dt); R.gel = R.ex; R.gelv = R.ev; ease(R.gL, R.gLv, Z.on ? Math.max(L0, Lz) : LR, W_L, dt); R.gL = R.ex; R.gLv = R.ev;
+      ease(R.gel, R.gelv, DOWN, W_EL, dt); R.gel = R.ex; R.gelv = R.ev; fade(R.sz, 0, Math.max(0, (Z.on ? Lz : Math.min(LR, S.zout * L0)) - L0 * Math.min(1, S.zout)), dt); fade(R.sz, 2, own, dt); // build 241 (the pole's own spring, W_L 3, up to build 240)
       if (crashN !== R.crashes) { R.crashes = crashN; if (crashD > 0 && (!M.on || crashD > M.d + 0.2)) start(course, I, f, o, crashD, false, DOWN); } // a new crash (a bigger one starts a new move from the eye as it stands)
       R.pullMax = Math.max(pull, R.pullMax * Math.exp(-dt / 30)); R.pullHi = Math.max(pull, R.pullHi * Math.exp(-dt / 0.25)); // the props' cut from full: the pull falls from near the flight's most to under CUTOFF of it
       if (R.pullHi > 0.8 * R.pullMax && R.pullMax > 1e-3 && pull < CUTOFF * R.pullHi && R.pull >= CUTOFF * R.pullHi && !M.on) { start(course, I, f, o, 0, true, DOWN); R.pullHi = pull; } R.pull = pull;
@@ -97,8 +107,9 @@ FBF.rig = (function () {
         ease(R.fo[c], R.fov[c], FOCUS * lw * (R.apOn ? R.ap[c] - P[c] : 0), W_F, dt); R.fo[c] = R.ex; R.fov[c] = R.ev;
       }
     }
-    R.az = R.gaz + R.dAz; R.el = R.gel + R.dEl; R.L = Math.min(Math.max(S.zout * L0, Z.s > 0 ? Math.max(Lz, R.gL) : 0), Math.max(S.zin * L0, R.gL + R.dL)); // the eye: the rest and the move's offsets, within the camera's in and out (build 197)
-    const up = PIV * L0, fx = P[0] + R.fo[0] + Z.s * Z.o[0], fy = P[1] + R.fo[1] + Z.s * Z.o[1], fz = P[2] + up + R.fo[2] + Z.s * Z.o[2], Lc = reach + CLEAR + Math.sqrt(R.fo[0] * R.fo[0] + R.fo[1] * R.fo[1] + (up + R.fo[2]) * (up + R.fo[2])); // build 197: the pivot up
+    R.gL = L0 * Math.min(1, S.zout) + R.sz[0]; // build 241: the pole at rest, the plane's own frame (or the far pip's share of it) and what the debris or the crane takes past that
+    R.az = R.gaz + R.dAz; R.el = R.gel + R.dEl; R.L = Math.max(S.zin * L0, Math.min(R.gL, L0 + R.sz[0] + R.dL)); // the eye: the rest and the move's offsets, within the camera's in and out (build 197)
+    const up = PIV * L0, fx = P[0] + R.fo[0] + Z.s * Z.o[0], fy = P[1] + R.fo[1] + Z.s * Z.o[1], fz = P[2] + up + R.fo[2] + Z.s * Z.o[2], Lc = R.sz[2] + CLEAR + (off || 0) + Math.sqrt(R.fo[0] * R.fo[0] + R.fo[1] * R.fo[1] + (up + R.fo[2]) * (up + R.fo[2])); // build 197: the pivot up
     if (R.L < Lc) R.L = Lc; // never inside the plane's reach
     { const sh = shift || 0, x = fx - Math.sin(R.az) * sh, y = fy + Math.cos(R.az) * sh; let g = 0; for (const s of SOON) { const xs = x + s * vel[0], ys = y + s * vel[1], zs = fz + s * Math.min(0, vel[2]); g = Math.max(g, over(hz, ground, xs, ys, s > 0 && hz ? Math.max(Math.min(zs, fz - 3 * s), Math.min(zs, hz(xs, ys) + fz - ground)) : zs, R.L, R.el, SOFT * R.L) - R.el); } // build 224: the eye climbs with the ground. (Where the ground falls ahead, the plane may follow it: it counts as no higher over it than it is now, and as at most 3 m lower for each second ahead)
       if (cut) { R.up = g; R.upv = 0; } else if (dt > 0) { ease(R.up, R.upv, g, W_UP, dt); R.up = Math.max(0, R.ex); R.upv = R.ev; }
@@ -108,5 +119,5 @@ FBF.rig = (function () {
     return R;
   }
   function set(zin, zout, fly) { S.zin = zin; S.zout = zout; S.fly = fly; } // build 197: the options' camera in and out, and the fly-by's real s
-  return { frame: frame, reset: reset, scene: scene, Z: Z, set: set, R: R, S: S, PIV: PIV };
+  return { frame: frame, reset: reset, scene: scene, Z: Z, set: set, R: R, S: S, PIV: PIV, fade: fade, IN: IN, OUT: OUT, W_IN: W_IN };
 })();

@@ -57,6 +57,8 @@ struct Shows { // build 150: the numbers of the kernels that say what shows (vis
 struct Aim { // build 208: the numbers of the camera's aim (aimC)
   k: vec4<u32>, // the newest step that the frame draws, the steps since the draw before, 1 where the anchor starts anew, the summaries that the particle engine keeps (FBF.LAYOUT.sumSlots)
   at: vec4<f32>, // the plane's place that the page made this frame's view for (proc/nav.js's at), and the anchor's spring (rad/s of game time)
+  j: vec4<f32>,  // build 241: the balance point's jumps that the page took out of that place (proc/nav.js's J, m), and the newest step that it counted them for (u32 bits)
+  s: vec4<u32>,  // build 241: x the newest step that sets the plane somewhere (a home, a cruise's start; 0xFFFFFFFF: none), where the view cuts
 }
 @group(0) @binding(18) var<uniform> aim: Aim;
 @group(0) @binding(19) var<storage, read> sums: array<vec4<f32>>; // the particle engine's summaries: 9 vec4s a step, with the plane's balance point in words 1 to 3, its velocity in 4 to 6 and the step's time in 12
@@ -74,15 +76,23 @@ fn shadowLine(w: vec3<f32>) -> f32 { // build 216 (Tony, 2026-12-24, 00:54: "We 
 }
 
 const AIM_CUT = 2.0; // m: a move of the plane that only a set makes (proc/nav.js's CUT)
+fn aimJump(s: u32) -> vec4<f32> { // build 241 (Tony, 2026-12-25, 17:29: "View never jumps."): how far the plane's balance point jumped in step s, because a part came off or joined: the move past the plane's own, in a step whose summary names another generation of the pieces (word 24). w: 1 where the step is a set
+  let a = 9u * (s % aim.k.w); let b = 9u * ((s + aim.k.w - 1u) % aim.k.w); let ga = bitcast<u32>(sums[a + 6u].x); let gb = bitcast<u32>(sums[b + 6u].x); let d = sums[a].yzw - sums[b].yzw;
+  if (s == aim.s.x || dot(d, d) > AIM_CUT * AIM_CUT) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+  return vec4<f32>(select(d - 0.5 * sums[a + 3u].x * (sums[a + 1u].xyz + sums[b + 1u].xyz), vec3<f32>(0.0), ga == gb), 0.0);
+}
 @compute @workgroup_size(1) fn aimC() { // build 208: the view follows the plane where this frame draws it. The plane's balance point blends between the two newest steps as its joints do, an anchor follows it on a critically damped spring in game time
   // (the exact step of proc/nav.js's ease), and the view moves by the way from the page's own guess to that anchor. The GPU alone knows how long the newest steps were: in a hit they are up to 32 times shorter than the page counts
   let N = aim.k.w; let o1 = 9u * (aim.k.x % N); let o0 = 9u * ((aim.k.x + N - 1u) % N); let al = camw.a.x; let w = aim.at.w;
-  let b1 = sums[o1].yzw; let v1 = sums[o1 + 1u].xyz; let d1 = sums[o1 + 3u].x; var b0 = sums[o0].yzw;
-  if (aim.k.x == 0u || distance(b0, b1) > AIM_CUT) { b0 = b1 - d1 * v1; } // a set: the plane had no step before it
-  let g = mix(b0, b1, al); var dt = anc[0].w - (1.0 - al) * d1; // the game time since the draw before: from its moment to its newest step's end, the steps since, less the way back from the newest step's end to this moment
+  var b1 = sums[o1].yzw; let v1 = sums[o1 + 1u].xyz; let d1 = sums[o1 + 3u].x; var b0 = sums[o0].yzw;
+  // build 241: the place less all jumps of the balance point, the page's count (aim.j) and those of the steps that the page does not know yet
+  var J = aim.j.xyz; var anew = aim.k.z == 1u; let kc = bitcast<u32>(aim.j.w); var last = vec4<f32>(0.0, 0.0, 0.0, 1.0); if (aim.k.x > 0u) { last = aimJump(aim.k.x); }
+  for (var i = 0u; i < min(aim.k.x - min(kc, aim.k.x), N - 2u); i++) { let q = aimJump(aim.k.x - i); J += q.xyz; if (q.w > 0.5 && i < aim.k.y) { anew = true; } }
+  if (last.w > 0.5) { b0 = b1 - d1 * v1; } else { b0 += last.xyz; } // a set: the plane had no step before it
+  b0 -= J; b1 -= J; let g = mix(b0, b1, al); var dt = anc[0].w - (1.0 - al) * d1; // the game time since the draw before: from its moment to its newest step's end, the steps since, less the way back from the newest step's end to this moment
   for (var i = 0u; i < min(aim.k.y, N - 2u); i++) { dt += sums[9u * ((aim.k.x - i) % N) + 3u].x; }
   var x = anc[0].xyz; var v = anc[1].xyz; let g0 = anc[2].xyz;
-  if (aim.k.z == 1u || distance(g, g0) > AIM_CUT) { v = v1; x = g - (2.0 / w) * v1; }
+  if (anew || distance(g, g0) > AIM_CUT) { v = v1; x = g - (2.0 / w) * v1; }
   else if (dt > 0.0) { let sl = (g - g0) / dt; let ex = exp(-w * dt); let y = x - g0 + (2.0 / w) * sl; let z = v - sl; let t = dt * (z + w * y); x = g - (2.0 / w) * sl + ex * (y + t); v = sl + ex * (z - w * t); }
   anc[0] = vec4<f32>(x, (1.0 - al) * d1); anc[1] = vec4<f32>(v, 0.0); anc[2] = vec4<f32>(g, 0.0);
   let d = x + (2.0 / w) * v - aim.at.xyz;

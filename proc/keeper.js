@@ -239,12 +239,14 @@ FBF.keeper = (function () {
       engine(K, Wn.grow.motor, ctl || null, ground); pulls(K, P, Wn.grow.ent);
     }
     if (ctl && Wn && Wn.pk && ctl[78] > 0) Wn.pk.rank = ctl[78]; // build 219: the player promotes or demotes the plane, at home too
+    if (ctl && Wn && Wn.pk && ctl[122] > 0) Wn.pk.easy = ctl[122] - 1; // build 241: easy mode on or off
+    if (Wn && Wn.pk && P[11] > 2.5) Wn.pk.form = FBF.grow.ownForm(Wn.pk.form); // build 241: a home brings the start plane, and it grows back to its rank's own size (proc/spider.js's reset), so no weight of a long wing stays
     if (ctl && Wn && Wn.pk && P[1] === 1) { FBF.pickups.spend(Wn.pk, ctl); if (ctl[38] > 0) Wn.pk.form = ctl[38] - 1; } // build 204: the part that the spider builds or takes off in this step, in the inventory. Build 205: and the form that she works toward
     carry(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 213: the float, in a cruise of the game
     web(K, ctl || null, P, P[1] === 1 && !!Wn.grow, Wn ? Wn.pk : null); // build 214: the crane's string
     chunk(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 231: the chunk that the spider webs
     holds(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 237: the birds' holds
-    P[40] = K[35] === 1 ? K[37] : 0; P[41] = 0; P[42] = rib; P[43] = 0; // (build 205: 42 the rib at the wing's split) build 167: the trim's differential of the props' pull, while an engine acts
+    P[40] = K[35] === 1 ? K[37] : 0; P[41] = 0; P[42] = rib; P[43] = Wn && Wn.pk ? FBF.pickups.weight(Wn.pk) : 0; // (build 241: 43 easy mode's weight in the nose, kg) (build 205: 42 the rib at the wing's split) build 167: the trim's differential of the props' pull, while an engine acts
     P[3] = Wn && K[0] !== 0 && K[1] !== 4 && !(gv && gv.valley) ? 1 : 0; // the catch, on from the throw until home. Build 179: a splat has none, for its hit is the ground's. Build 199: a cruise in the valley has none
     // (Tony's call 2B at build 163: "the endless flight has a ground, and the plane crashes on it")
     P[4] = 0; P[5] = 0; P[6] = K[0] === 0 ? 0 : -P_.g; P[7] = ctl && ctl[15] > 0 && P[1] === 1 ? ctl[15] : 0; P[27] = ctl && ctl[16] > 0 && P[1] === 1 ? ctl[16] : 0; // word 27 (build 158): a take, the number of the part that comes off plus 1, while the air acts // held at home without gravity; gravity once thrown. Word 7 (builds 154 and 155): a join, the number of the part to build plus 1, while the air acts (a cruise: no part is built in a throw's crash)

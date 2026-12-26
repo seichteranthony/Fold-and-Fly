@@ -76,7 +76,7 @@ FBF.render = (function () {
     }
     { // build 208: the camera's aim on the GPU (draw.wgsl's aimC): its numbers (aimu), the anchor (anc), and the camera's buffer as aimC writes it
       const A = (b, type) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: type } }), bgl = dev.createBindGroupLayout({ entries: [A(18, 'uniform'), A(19, 'read-only-storage'), A(20, 'storage'), A(21, 'storage')] });
-      R.aimu = dev.createBuffer({ size: 32, usage: U.UNIFORM | U.COPY_DST }); R.anc = dev.createBuffer({ size: 48, usage: U.STORAGE | U.COPY_SRC | U.COPY_DST }); R.aimF = new Float32Array(8); R.aimU = new Uint32Array(R.aimF.buffer); R.aimK = 0; // aimK: the newest step of the draw before
+      R.aimu = dev.createBuffer({ size: 64, usage: U.UNIFORM | U.COPY_DST }); R.anc = dev.createBuffer({ size: 48, usage: U.STORAGE | U.COPY_SRC | U.COPY_DST }); R.aimF = new Float32Array(16); R.aimU = new Uint32Array(R.aimF.buffer); R.aimK = 0; // aimK: the newest step of the draw before
       R.abg = dev.createBindGroup({ layout: bgl, entries: [[18, R.aimu], [19, E.buf.sum], [20, R.anc], [21, R.cam]].map((e) => ({ binding: e[0], resource: { buffer: e[1] } })) });
       R.aimPromise = dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [bgl] }), compute: { module: R.mod, entryPoint: 'aimC' } });
     }
@@ -181,7 +181,7 @@ FBF.render = (function () {
     R.depthAtt.view = R.depth.createView(); R.w = w; R.h = h;
   }
   function aimAt(R, enc, aim, k) { // build 208: before the draw, the GPU moves the view onto the plane as this frame draws it (draw.wgsl's aimC). aim: proc/nav.js's; k: the newest step
-    const u = R.aimU, f = R.aimF; u[0] = k; u[1] = Math.max(0, k - R.aimK); u[2] = aim.cut || k < R.aimK || k - R.aimK > FBF.LAYOUT.sumSlots - 2 ? 1 : 0; u[3] = FBF.LAYOUT.sumSlots; f[4] = aim.at[0]; f[5] = aim.at[1]; f[6] = aim.at[2]; f[7] = aim.w; R.aimK = k;
+    const u = R.aimU, f = R.aimF; u[0] = k; u[1] = Math.max(0, k - R.aimK); u[2] = aim.cut || k < R.aimK || k - R.aimK > FBF.LAYOUT.sumSlots - 2 ? 1 : 0; u[3] = FBF.LAYOUT.sumSlots; f[4] = aim.at[0]; f[5] = aim.at[1]; f[6] = aim.at[2]; f[7] = aim.w; f[8] = aim.J[0]; f[9] = aim.J[1]; f[10] = aim.J[2]; u[11] = aim.k; u[12] = aim.set < 0 ? 0xFFFFFFFF : aim.set; R.aimK = k; // (build 241: the balance point's jumps, up to the step aim.k, and the newest set)
     R.dev.queue.writeBuffer(R.aimu, 0, f); const cp = enc.beginComputePass(); cp.setPipeline(R.aimPipe); cp.setBindGroup(0, R.abg); cp.dispatchWorkgroups(1); cp.end();
   }
   function draw(R, enc, vp, fn, ts, aim) { // one render pass: the sticks, blended at fn[FBF.FN.alpha] between the two newest steps. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none
