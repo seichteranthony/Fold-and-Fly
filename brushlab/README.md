@@ -12,9 +12,28 @@ Live: `brushlab/` on the game's site. Tony, 2026-12-25: "Let's actually just bak
 | `pack.js` | Packs the raw takes into `data/tape.bin` |
 | `tape.js` | Stands in for the particle engine: it fills the engine's buffers (`pos`, `old`, `trn`, `mrk`, `pap` and the fixed tables) for any moment of a take |
 | `brush.wgsl`, `brush.js` | **The brush.** These two go to `render/` later |
+| `steps.js` | **The painter's steps**: their order, their prices, and what a picture has time for. It goes to `render/` later too |
 | `land.wgsl`, `land.js` | **The painted land, its sky, its light and its stipple.** These two go to `render/` later too |
 | `view.js`, `lab.js`, `page.js`, `shell.html` | The camera, the run with its GPU timing, the buttons, the page |
 | `build.py` | Writes `index.html` |
+
+## The painter's steps
+
+Tony, 2026-12-25: "Remember we are sposed to do a bunch of steps and see ham uch we get drawn, not bog down. Then it's all priorities." So the painter works in small steps, by priority, and stops when the picture's time is up. What it painted stays, and the next picture adds more. A busy moment shows less detail, and it never slows the game. That is the spec's own rule (`docs/FBF_spec.md` 5.4): "the world flow is simple gen (far) then details passes as resources are available".
+
+Tony's order, 2026-12-25 ("Yes, that order"):
+
+1. **The plane:** its strokes, props and shadow, in every picture.
+2. **The flight path:** the trunks, limbs and ground that the plane can hit.
+3. **The land's lines:** cliffs, river and road.
+4. **The large paint:** the washes and the far trees.
+5. **The fine detail:** stipple, twigs, leaves and sky.
+
+- `ORDER` in `steps.js` is that list. Each step has a price: the ms that it took on Tony's phone. The prices are Claude's reading of his runs.
+- `ready` in `land.js` asks for the steps in that order. `take` gives as many as the time still allows. `some` is for what each picture needs again (lines, trees, leaves): the near ones come first, and their share changes slowly, so nothing flickers.
+- The GPU's own clock says what a picture really took, and that sets what a price is worth on this phone at this moment (`saw`).
+- The time for a picture is 5 ms here and 10 ms on the forest page. Both are Claude's numbers until the physics' own share is known.
+- **What stays:** the washes and the sky (next section) and the stipple's points. At a new place nothing is there yet, so the painting starts from white paper: the plane, the lines, the washes from near to far with a wet edge, the stipple, the sky. With 5 ms it is complete after 6 or 7 pictures.
 
 ## How the brush works
 
@@ -41,8 +60,10 @@ The plane is the recorded flight, played over and over (its end blends into its 
 - **The outlines** (`vsHu`) stand where the land turns away from the eye: the land's far side draws once more in ink, pushed out by a stroke's width.
 - **The washes** (`fsVl`) are thin layers of paint over white paper (`mixPaint`: each paint takes its part of the light). A dark one starts under each line and fades out below it. Between the lines lie one soft wash and one with a wet edge. Along a line the paper stays bare. Each wash's place comes from the station and the way along the ground, so the paint holds to the land, and its size follows the distance in steps that blend.
 - **Color comes with the height** (`RISE` in `land.js`): grey ink up to 22 m over the floor, then the blue, the green and the ochre, and last the warm reds, all there at 92 m. The two heights are Claude's numbers.
-- **The washes have a picture of their own**, half as wide and half as high as the screen (`WASH` in `land.js`, `wash` paints it). Soft paint loses nothing by it. `fsPut` lays it under the ink, and the outlines, the lines, the stipple, the lines under the clouds and the plane stay at full size. At a third the hills' edges begin to show steps, so it stays at a half.
-- **Only the land in view is drawn.** Each row is cut into pieces with their own bounds (`L.B`), and `pieces` leaves out those outside the picture. From 190 m on every second column draws and from 940 m on every fourth (`cols`), but the edges always do, because triangles smaller than a px cost the GPU much and show nothing.
+- **The washes have a picture of their own**, half as wide and half as high as the screen (`WASH` in `land.js`). Soft paint loses nothing by it. The outlines, the lines, the stipple, the lines under the clouds and the plane stay at full size.
+- **That picture stays** (`keys` in `land.js`, `keyAt` in `land.wgsl`). Up to lab 8 all of it was painted anew for each picture. But the washes lie on the ground. So now it is eight strips, a strip is a step, and a picture paints one or two of them, for the place where the eye is about to be. When the eight are done they show, until the next eight are. Each point of the land looks up its own paint there, so the paint moves with the land to the px. The plane's shadow moves by itself, so it is laid on in each picture (`fsLa`).
+- When the view turns fast, the next picture reaches farther past the screen's sides. Where the paint does not reach yet, the border's paint runs on, and farther out the paper is white.
+- **Only the land in view is drawn.** Each row is cut into pieces with their own bounds (`L.B`), and `pieces` leaves out those outside the picture. All pieces draw as instances of three patterns, so the land takes 3 draw calls and not 20 to 30, and a whole picture 23 to 26 and not 91. From 190 m on every second column draws and from 990 m on every fourth (`pieceAt` in `land.wgsl`), but the edges always do.
 - The mist is bare paper. It lies on the floor and thins upward, in banks.
 - The far hills are painted on the sky. Nothing in the world stands there.
 - The view is the lab's: 21 degrees over the plane, 2.5 times the following cam's distance, looking 300 m down the valley.
@@ -62,8 +83,8 @@ Tony, 2026-12-25: "Close to the ground, to preserve the white primary, it should
 
 - Within about 35 m the paper stays white, and the washes come in with the distance. The road, the stream and the plane are strokes.
 - **The stipple** (`stipC`, `vsDt`) is up to 24,000 points and blades of grass. Each belongs to a cell of a grid on the ground, so it holds to the ground and never slides. There is a grid for each size of cell, each twice the last. A point shows where the ground is dark enough for its own number and where its grid's cells come out at the right size on the screen. So points come and go one by one. The darkness comes from slow blotches, the foot of a wall, the banks, the road's sides, the valley's shadow, its line, and the plane's own shadow.
-- The stipple's grids are cut into tiles of 8 x 8 cells, and `grids` sends the GPU only the tiles that lie in view. Half of them are worked out in one picture and the other half in the next (`L.half`). The points stand on the ground, so they stay right in between.
-- Under the plane the game's own ground mesh draws (`fsNr`), with the triangles that the wheels touch. `ground` in `land.js` gives it each point once, where the game's drawing has six.
+- The stipple's grids are cut into tiles of 8 x 8 cells, and `grids` sends the GPU only the tiles that lie in view. They go in four sets, and a set is a step (`L.sets`). A picture works out one or two of them. The points stand on the ground, so the others stay right.
+- Under the plane the game's own ground mesh draws, with the triangles that the wheels touch. `ground` in `land.js` gives it each point once, where the game's drawing has six. It looks up its paint as the rest of the land does.
 
 ## The paper and the still strokes
 
@@ -88,25 +109,27 @@ They come from the buffers that the game fills for its own drawing (`render.js`'
 
 ## Not in it yet
 
-The trees, the birds, the sticks that the spider lays across bare squares (build 221), the one crease that travels over the plane, the house by the start, the moon.
+The birds, the sticks that the spider lays across bare squares (build 221), the one crease that travels over the plane, the house by the start, the moon.
 
 ## Measure
 
-The button draws three scenes into a hidden picture and times them on the GPU. Ten ways of drawing come round 14 times, each time in a new order, with two pictures to warm up and six timed ones a turn. A row is the middle of its turns, and the number in brackets is how far the middle half of them lies apart. The parts are a ladder: empty pictures first, then one part more on each step, so the steps add up to the whole brush. One row paints the washes at a third of the size and not at half, to show what that would save.
+The button draws three scenes into a hidden picture and times them on the GPU. Nine ways of drawing come round 12 times, each time in a new order, with two pictures to warm up and eight timed ones a turn. A row is the middle of its turns, and the number in brackets is how far the middle half of them lies apart. The parts are a ladder: empty pictures first, then one part more on each step, so the steps add up to the whole brush. There the painter has no limit.
+
+Then the painter starts from white paper with 3, 5 and 8 ms a picture. The rows say after how many pictures the painting is complete, how many steps a picture has then, and what it takes.
 
 Tony's phone (Galaxy S20 Ultra, 1080 x 2033), GPU ms a picture:
 
-| | The game today | Lab 6 | Lab 7 |
-|---|---|---|---|
-| High over the valley | 1.9 | 9.5 | 7.4 |
-| In flight | 2.3 | 9.5 | 6.9 |
-| After the crash | 2.6 | 7.9 | 5.9 |
+| | The game today | Lab 6 | Lab 7 | Lab 8 |
+|---|---|---|---|---|
+| High over the valley | 2.2 | 9.5 | 7.4 | 6.5 |
+| In flight | 2.4 | 9.5 | 6.9 | 7.2 |
+| After the crash | 3.0 | 7.9 | 5.9 | 6.7 |
 
-In lab 7 the washes and the sky were the largest part (3.9, 2.9 and 2.1 ms), then the stipple (1.0, 1.6 and 1.5) and the plane's strokes (0.5, 1.1 and 0.9).
+In lab 8 the washes and the sky were still the largest part (2.5, 2.3 and 2.2 ms), and the CPU took 1.8, 2.9 and 1.9 ms to give the GPU its orders. The river's wiggles and the stipple's grids took most of that. In lab 9 the land's part of it takes a third of the time on the machine that built this page (0.1 ms a picture, not 0.3). No phone has timed lab 9 yet.
 
 ## Into the main build
 
-`FBF.brush.draw` calls `FBF.render.draw` with a stand-in for the command encoder to get the camera's numbers. In the game that becomes a hook in `render/render.js`: its `draw` writes the camera, then paints plain or in brush. The small viewport needs its own bind groups. `brush.shape` runs again when the plane's form changes. The stick's count of builds goes into `glueShare2`. `loadC` takes a stick's length from the high and the low parts of its joints' places (`pgap`): at 5 km the high part alone is off by up to 0.25 mm, which reads as a broken joint. `FBF.land` needs the ground mesh and its heights each time it moves (`ready`'s `mesh`), and the camera's `vp` for what lies in view. `FBF.land.wash` runs before the main pass, in the same encoder. The world's scale goes in as `L.V.S`: `whereAt` turns the world's meters into the valley's own (the forest page found that fault).
+`FBF.brush.draw` calls `FBF.render.draw` with a stand-in for the command encoder to get the camera's numbers. In the game that becomes a hook in `render/render.js`: its `draw` writes the camera, then paints plain or in brush. The small viewport needs its own bind groups. `brush.shape` runs again when the plane's form changes. The stick's count of builds goes into `glueShare2`. `loadC` takes a stick's length from the high and the low parts of its joints' places (`pgap`): at 5 km the high part alone is off by up to 0.25 mm, which reads as a broken joint. `FBF.land` needs the ground mesh and its heights each time it moves (`ready`'s `mesh`), and the camera's `vp` for what lies in view. `FBF.land.wash` runs before the main pass, in the same encoder. `FBF.steps` needs the time for the picture (what the physics leaves of the refresh) and the GPU's ms of a picture (`saw`). The world's scale goes in as `L.V.S`: `whereAt` turns the world's meters into the valley's own (the forest page found that fault).
 
 ## To make it again
 

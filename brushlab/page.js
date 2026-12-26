@@ -5,8 +5,9 @@
   const size = () => { const c = $('view'), d = Math.min(window.devicePixelRatio || 1, 3), w = Math.max(1, Math.round(c.clientWidth * d)), h = Math.max(1, Math.round(c.clientHeight * d)); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return c; }; // the game's own size of picture (proc/main.js)
   function loop(now) {
     if (dead) return; requestAnimationFrame(loop); if (busy) { last = now; return; } const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now; const c = size(); try { F.lab.frame(Z, c.width, c.height, dt); } catch (e) { fail(e); return; }
-    if (dt > 0) fps += (1 / dt - fps) * 0.05; if (now - lineAt > 300) { lineAt = now; const g = Z.gms[Z.brush ? 'brush' : 'plain']; $('line').textContent = (Z.brush ? 'Brush' : 'The game today') + ' · GPU ' + (g === g ? g.toFixed(2) + ' ms a picture' : Z.q ? '...' : 'gives no time here') + ' · ' + Math.round(fps) + ' fps · time ' + Math.round(100 * Z.s * Z.speed) + '%'; }
+    if (dt > 0) fps += (1 / dt - fps) * 0.05; if (now - lineAt > 300) { lineAt = now; const g = Z.gms[Z.brush ? 'brush' : 'plain']; $('line').textContent = (Z.brush ? 'Brush' : 'The game today') + ' · GPU ' + (g === g ? g.toFixed(2) + (Z.brush ? ' of ' + Z.X.S.time : '') + ' ms a picture' : Z.q ? '...' : 'gives no time here') + (Z.brush ? steps() : '') + ' · ' + Math.round(fps) + ' fps · time ' + Math.round(100 * Z.s * Z.speed) + '%'; }
   }
+  function steps() { const S = Z.X.S; let a = 0, b = 0; for (const k in S.got) { a += S.got[k]; b += S.asked[k]; } return ' · ' + a + ' of ' + b + ' steps'; } // the painter's steps in the newest picture
   function fail(e) { dead = true; $('foot').hidden = true; say('The page stopped: ' + String((e && e.message) || e).slice(0, 300)); }
   function fingers() { // one finger turns the view, two bring it nearer
     const c = $('view'), P = new Map(); const gap = () => { const a = [...P.values()]; return Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); }; let g0 = 0, z0 = 1;

@@ -60,7 +60,9 @@ The brush, the land, the sky, the camera and the tape are the brush lab's (`brus
 | `tables[60]`, `[67]`, `[68]` | The crowns' map from above (red the shade, green the fallen blossom): its place, the picture and its sampler. The land reads them too (`wooded`) |
 | `n`, `np`, `nd` | How many far trees, pages of lines and pages of dabs this frame draws |
 
-The frame's order: `FBF.store.update` on the CPU, then in the encoder the land's washes, `FBF.paint.sheet` (the far crowns' own picture), then in the main pass the land, the far crowns, the far trunks and the lines, then the plane, then `FBF.paint.over` (the dabs). `sheet` takes the depth of the washes' picture, so `FBF.paint.keep` has that pass store its depth. `lab.js` puts `sheet` in its place with a stand-in for the encoder. In the world renderer it is one call between `FBF.land.wash` and the main pass.
+The frame's order: `FBF.store.update` on the CPU, then in the encoder the strips of the land's washes, the far crowns' own picture, then in the main pass the land, the far crowns, the far trunks and the lines, then the plane, then `FBF.paint.over` (the dabs). `FBF.land` calls the trees' painter by itself (`L.woods`), so `lab.js` has no stand-in for the encoder any more. The crowns' picture draws the land into its own depth first.
+
+**The painter's steps** (`brushlab/steps.js`, by Tony's order): how much of the trees a picture gets depends on the time that is left. `plan` in `paint.js` sorts the store's pages into four lists: trunks, limbs and branches come with the flight path, the far trees and the crowns' large washes with the large paint, and twigs, roots, clumps, petals and leaves with the fine detail. The near ones of each list come first. For that it reads three more things of the hand-over: `pg` and `dg` (the pages as the store lists them) and `n0` (where each pass's points begin). The nearest 40 pages of trunks and limbs show in every picture, because the plane can hit them. The time is 10 ms a picture on this page (`TIME` in `lab.js`, Claude's number). `FBF.forest.pass` paints with no limit, so Measure's ladder shows every part.
 
 ## The speed
 

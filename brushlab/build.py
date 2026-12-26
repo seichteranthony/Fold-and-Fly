@@ -1,9 +1,9 @@
 # The brush lab's build: it puts the game's own modules that the picture needs, the lab's scripts and its tape (data/tape.bin) into brushlab/shell.html and writes one HTML file, brushlab/index.html.
 # It takes the game's modules as they are and changes nothing outside this folder. Usage, from the repository's folder: python3 -I brushlab/build.py
 import base64, hashlib, json, os
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); LAB = '8'
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); LAB = '9'
 ORDER = [('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''), ('render/draw.wgsl', 'draw'), ('brushlab/brush.wgsl', 'brush'), ('brushlab/land.wgsl', 'land'), ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', ''), ('proc/world.js', ''), ('proc/crane.js', ''), ('particle/engine.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('proc/gpu.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''),
-         ('brushlab/tape.js', ''), ('brushlab/brush.js', ''), ('brushlab/land.js', ''), ('brushlab/view.js', ''), ('brushlab/lab.js', ''), ('brushlab/page.js', '')]
+         ('brushlab/tape.js', ''), ('brushlab/steps.js', ''), ('brushlab/brush.js', ''), ('brushlab/land.js', ''), ('brushlab/view.js', ''), ('brushlab/lab.js', ''), ('brushlab/page.js', '')]
 out = ["<script>globalThis.FBF = { wgsl: {}, BRUSHLAB: '" + LAB + "' };</script>\n"]
 for name, key in ORDER:
     with open(os.path.join(ROOT, name), encoding='utf-8', newline='') as f:
