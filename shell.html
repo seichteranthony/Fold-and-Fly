@@ -80,7 +80,7 @@ button:disabled { opacity: 0.55; }
 .head .tip { fill: none; }
 .head.hand .tip { fill: #fbf6ea; } /* the player set this engine's thrust by hand: a white tip */
 .off .head .body { fill: #efe9da; }
-/* the band's charge, in the paper round the hole (Tony, 2026-12-26: "The charge indicator ring should be wrinkles around the bottom hole."; build 216, 2026-12-24, 00:45: "Like it's only a quarter circle at empty, maybe some gentle color fade green to yellow orange to red. Anything in orange (under half) will be hamster queued.") */
+/* the band's charge, in the paper round the hole (Tony, 2026-12-26: "The charge indicator ring should be wrinkles around the bottom hole.", "100 is black, about half as many marks, and they grow longer to 200. Lose the color."): render/match.js writes the ink */
 .folds.wound { animation: gearspin 1.6s linear infinite; will-change: transform; } /* the hamster winds this band: its wrinkles turn with his wheel */
 .has { left: 14px; top: 58px; width: 36px; height: 3px; border-radius: 2px; background: #2f7ba0; box-shadow: 0 0 0 1px rgba(29, 27, 24, 0.75); will-change: transform; } /* what the engines give now, on the big throttle's own way: under the head when they cannot reach the target */
 .num { position: absolute; left: -6px; right: -6px; bottom: 0; text-align: center; font: 400 18px/16px 'Fold Brush', Georgia, 'Times New Roman', serif; color: #1d1b18; pointer-events: none; white-space: nowrap; text-shadow: 0 0 3px #f7f4ec, 0 0 3px #f7f4ec, 0 0 2px #f7f4ec; } /* build 216 (Tony, 00:37: "Add thrust values so I can understand the throttling and rubber runout."): the thrust now, then the time that its band lasts at it, then its blades */

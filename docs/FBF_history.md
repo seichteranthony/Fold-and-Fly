@@ -3508,3 +3508,11 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **Not in it** [Claude]: her weight, her pilot, her feathers and her house.
 
 **Checks here.** 396 of 396 unit tests, one of them new. Watched in the page on the software GPU: she built 20 parts of a wing at her own pace and 84 in a super build. No kernel, no input and nothing in the engine step changed. No phone has run it at its commit.
+
+### Build 273: black creases (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 17:29, on build 271: "100 is black, about half as many marks, and they grow longer to 20p. Lose the color.", and six seconds later: "200".
+
+**What changed** (spec 9.3). 18 creases go round a throttle's hole, not 36, and they are black ink with no color. Up to a full band they turn black one after the other, clockwise from the top, so half a circle is half a band, and at 100% all of them are black. The ones that wait are pale creases. From 100% on all of them grow longer, up to 200%, where they are about twice as long. At an empty band none is black: the quarter circle at empty (build 216) was there to show the red, and there is no red any more. The hole's own cracks are gone, because they looked like charge. The table of the charge's colors (build 216, `HUES` in `proc/main.js`) is gone.
+
+**Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 396 of 396 unit tests, with the one for the creases written anew. No phone has run it at its commit.

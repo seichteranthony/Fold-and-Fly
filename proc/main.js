@@ -401,8 +401,6 @@ FBF.main = (function () {
   function crowTap(x, y) { if (G.testing || !BW.flying || G.C.paused || !F.birdview.tap(x, y)) return false; const pk = G.Wn.pk; return F.birdview.trade({ sticks: pk.sticks, paper: pk.paper, bands: Math.max(0, pk.bands - F.birds.STEP.bands) }, BW, function (on) { G.C.paused = on; }); } // a tap on the crow, or on the goods over it, opens its trade, and the flight waits (it keeps one band at the least)
   function pickTap(x, y) { let best = -1, bd = PKR.tap * PKR.tap; for (let i = 0; i < PKR.n; i++) { const dx = PKR.x[i] - x, dy = PKR.y[i] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = PKR.c[i]; } } return best; } // build 203: the marker nearest a tap, within 44 px (its cell, or -1)
 
-  const HUES = [[0, 196, 44, 28], [0.5, 238, 134, 28], [0.62, 228, 188, 44], [1, 84, 150, 62], [2, 44, 130, 158]]; // build 216 (Tony, 2026-12-24, 00:45: "some gentle color fade green to yellow orange to red. Anything in orange (under half) will be hamster queued"): a charge and its color; past full it goes to blue, up to 200%
-  function hue(c) { let i = 1; while (i < HUES.length - 1 && c > HUES[i][0]) i++; const a = HUES[i - 1], b = HUES[i], t = Math.max(0, Math.min(1, (c - a[0]) / (b[0] - a[0]))); return 'rgb(' + [1, 2, 3].map((k) => Math.round(a[k] + (b[k] - a[k]) * t)).join(',') + ')'; }
   const grams = (N) => { const g = 1000 * N / F.PHYS.g; return (Math.abs(g) < 9.95 ? g.toFixed(1) : Math.round(g)) + ' g'; }, lasts = (t) => (!(t < 600) ? '10+ min' : t < 99.5 ? Math.round(t) + ' s' : (t / 60).toFixed(1) + ' min');
   function throttle(el, num, e) { // build 215: a throttle on the page. e: the engine's place, or -1 for the big one. id, y, t, t0, moved: the finger on it; val, sent: its place under the finger, and the one that it sent last; shown, name: what it shows
     const M = F.match.dress(el, e < 0), line = (tag) => { const q = document.createElement(tag); num.appendChild(q); return q; };
@@ -414,7 +412,7 @@ FBF.main = (function () {
   function leverDraw(Q, off, set, charge, wound, hand, name) { // build 164: a throttle, a matchstick poked into the paper and seen from above (render/match.js draws it). Its base is the origin. Its head stands down the screen
     // at none, over the base at half, and up the screen at all. A prop that is off shows a hollow head at the bottom. The wrinkles round the hole are the band's charge: all the way round at 100%, a quarter of it when it is empty. Made again only when a number changes
     const v = Q.id >= 0 ? Q.sent : set, t = Math.round((off ? -1 : 2 * v - 1) * Q.M.m.L), pc = Math.round(100 * charge), key = t * 4000 + pc * 8 + (off ? 1 : 0) + (wound ? 2 : 0) + (hand ? 4 : 0); if (key === Q.shown && name === Q.name) return; Q.shown = key; Q.name = name;
-    F.match.lean(Q.M, t / Q.M.m.L); F.match.charge(Q.M, charge, hue(charge)); Q.el.classList.toggle('off', off); Q.M.head.classList.toggle('hand', hand); Q.M.folds.classList.toggle('wound', wound);
+    F.match.lean(Q.M, t / Q.M.m.L); F.match.charge(Q.M, charge); Q.el.classList.toggle('off', off); Q.M.head.classList.toggle('hand', hand); Q.M.folds.classList.toggle('wound', wound);
     Q.el.title = name + ': ' + (off ? 'the prop is off' : Math.round(100 * v) + '%') + ', the band at ' + pc + '%'; Q.el.setAttribute('aria-label', Q.el.title);
   }
   function leverShow() { // build 164: the throttle. Build 215 (Tony, 2026-12-23, 22:38: "Expose all engine props individually to the user as build 94."): from two engines on each has a small one of its own. A pill in the bottom row hides and shows those
