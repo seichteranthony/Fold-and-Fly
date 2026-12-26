@@ -483,10 +483,13 @@ fn fromCap(x: X2, c: u32) -> vec3<f32> { return (x.h - capA(c).xyz) + x.l; } // 
 fn capRel(p: vec3<f32>, c: u32) -> vec3<f32> { let d = capB(c) - capA(c).xyz; return p - clamp(dot(p, d) / dot(d, d), 0.0, 1.0) * d; } // build 184: p (from capsule c's start) from its nearest point on the axis.
 // So a contact's height over a capsule holds the f32 rounding of a few cm, not of a place: build 183's heights from f32 places held up to 1e-7 m, 0.08 N at the tree's stiffness
 fn wodFar(g: u32, p: vec3<f32>, m: f32) -> bool { let G = wod[g]; let q = p - G.xyz; let far = G.w + m; return dot(q, q) > far * far; } // do all 16 lines of ball g lie past m from p
-fn lineFar(c: u32, p: vec3<f32>, m: f32) -> bool { let A = capA(c); let B = capB(c); let q = p - 0.5 * (A.xyz + B); let far = 0.5 * distance(A.xyz, B) + A.w + m; return dot(q, q) > far * far; } // and does this one
+fn lineFar(c: u32, p: vec3<f32>, m: f32) -> bool { let A = capA(c); let q = capRel(p - A.xyz, c); let far = A.w + m; return dot(q, q) > far * far; } // and does this one: p's own way to its axis
+fn woodNear(k: u32, a: vec3<f32>, h: vec3<f32>, m: f32) -> u32 { // which of the lines 32 k to 32 k + 31 do not lie past m from the way from a - h to a + h (a stick, or with no h a joint), a bit each. The searches look at the far lines here first, and take only the near ones through the whole test, so 64 threads that each have other lines near them stay in step
+  var b = 0u; let e = min(Wd.n.z, 32u * k + 32u); let l = length(h); for (var w = 32u * k; w < e; w++) { if ((w & 15u) == 0u && wodFar(w >> 4u, a, l + m)) { w += 15u; continue; } let c = Wd.n.x + w; if (lineFar(c, a, l + m)) { continue; } let A = capA(c); if (l == 0.0 || segSeg(a - h, a + h, A.xyz, capB(c)).z < A.w + m) { b |= 1u << (w & 31u); } } return b;
+}
 fn wsF(s: u32, i: u32) -> f32 { return bitcast<f32>(atomicLoad(&wst[WSW * s + i])); }
 fn wsV(s: u32, i: u32) -> vec3<f32> { return vec3<f32>(wsF(s, i), wsF(s, i + 1u), wsF(s, i + 2u)); }
-fn woodOff() -> f32 { if (Wd.n.z == 0u) { return 0.0; } return bitcast<f32>(atomicLoad(&wst[WSW * WODN])); } // how far the farthest line stands off its rest (m): the far tests take the lines at rest
+fn woodOff() -> f32 { if (Wd.n.z == 0u) { return 0.0; } return bitcast<f32>(atomicLoad(&wst[WSW * WODN])); } // how far off its rest any line stands or swings in a step (m): the far tests take the lines at rest
 struct Limb { s: u32, gone: bool, u: vec3<f32>, v: vec3<f32>, du: vec3<f32>, w: f32, ax: vec3<f32> } // a line of wood that gives: its place plus 1 (0: the wood stands still), how far it stands off its rest and its speed, how far it swings by itself in the slot, how far a newton that presses in the slot moves it (m/N, as many times as points press on it), the way along it
 fn limbOf(c: u32, dt: f32) -> Limb { // capsule c as a limb. Its bend is one spring and one mass at the line's own place (forestlab/bend.js works them out from the wood between there and the trunk), by implicit Euler over the slot. The contact's plane takes its swing and its give (giveK), so the solve and the limb find the same push: a trunk's give is nothing, a twig's nearly all
   var L = Limb(0u, false, vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0), 0.0, vec3<f32>(0.0)); if (c < Wd.n.x) { return L; } L.s = u32(wod[WODB + 2u * (c - Wd.n.x) + 1u].w + 0.5); if (L.s == 0u) { return L; }
@@ -564,7 +567,9 @@ fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (
   let gk = gearOf(j); let rw = select(0.0, Wd.m.w, gk == 1u); // build 198: a wheel touches at its rim, its radius out from its joint
   var dp = 0u; // build 208: 8 for a joint that the ground lets pass (deep reads it)
   let hop = distance(xa, ya) + select(0.0, distance(xa, xs), re) + woodOff(); // how far the joint may go in this slot, for the wood's far lines
-  for (var c = 0u; c <= Wd.n.x + Wd.n.z; c++) { // the ground first, then the capsules in order; each kept in order of gap, ties in this order
+  let nk = (Wd.n.z + 31u) / 32u; var k = 0u; var near = 0u;
+  for (var c = 0u; ; c++) { // the ground first, then the capsules in order, then the wood's near lines in order; each kept in order of gap, ties in this order
+    var cc = c - 1u; if (c > Wd.n.x) { while (near == 0u && k < nk) { near = woodNear(k, xa, vec3<f32>(0.0), rw + mg + hop); k++; } if (near == 0u) { break; } cc = Wd.n.x + 32u * (k - 1u) + firstTrailingBit(near); near &= near - 1u; }
     var g = 1e30; var pl = vec4<f32>(0.0); var kk = 0.0; var qw = 0.0;
     if (c == 0u) { // the ground: its mesh (build 198), or the flat ground outside it. pl: (normal, the joint's height over the plane at the slot's start)
       let mp = meshPl(vec3<f32>((xp.h.x - Wd.m.x) + xp.l.x, (xp.h.y - Wd.m.y) + xp.l.y, sG), rw); // sG: the joint's height over the ground's height (build 183)
@@ -572,8 +577,7 @@ fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (
       kk = select(Wd.g.z, legK(pl.xyz, vel[j].xyz), gk != 0u); // build 212: the ground pushes a wheel or a pin through its leg's spring
       let way = trn[2u * j + 1u].w; if (g < 1e29 && way > 0.0 && way < 1.5 && pl.w < -Wd.cap[1].w) { dp = 8u; let r = 1.0 - way; if (gk != 0u && r >= 0.05) { kk = kk * r * r; } else { g = 1e30; } } // build 208 (test/cpu_step.js's touch): the ground lets a joint that the spider built under it pass, until the plane has carried it out. Before, the ground pushed it out at once: a wheel built 30 mm deep left at 16 m/s and threw the plane into the air. Build 212: a new leg takes the weight slowly (way falls from 1 to 0 in PHYS.build.gear.rise, commit), so it lifts the plane onto it
     }
-    else { let cc = c - 1u; if (cc >= Wd.n.x) { let w = cc - Wd.n.x; if ((w & 15u) == 0u && wodFar(w >> 4u, xa, rw + mg + hop)) { c += 15u; continue; } if (lineFar(cc, xa, rw + mg + hop)) { continue; } }
-      let Lb = limbOf(cc, dt); if (Lb.gone) { continue; } // the limb's own frame: the wood at rest, and the joint's way less the limb's
+    else { let Lb = limbOf(cc, dt); if (Lb.gone) { continue; } // the limb's own frame: the wood at rest, and the joint's way less the limb's
       let A = capA(cc); let B = capB(cc); let r = A.w + rw; let x0 = xa - Lb.u; var d = segSeg(x0, ya - Lb.u - Lb.du, A.xyz, B).z; if (re) { d = min(d, segSeg(x0, xs - Lb.u - Lb.du, A.xyz, B).z); }
       if (d < r + mg) { let rel = capRel(fromCap(xp, cc) - Lb.u, cc); let nv = faceOut(rel, mv); let w = giveW(Lb, nv); g = d - r; pl = vec4<f32>(nv, dot(nv, rel) - r - dot(nv, Lb.du)); kk = giveK(w); qw = -softOf(Lb, w, nv, vel[j].xyz); } }
     if (!(g < mg)) { continue; }
@@ -609,9 +613,10 @@ fn rollWay(q: vec4<f32>, n: vec3<f32>) -> vec2<f32> { // build 176 (test/cpu_ste
   if (Wd.n.y == 0u || (mrk[k] & (B_SNAP | B_SEV | B_FREE)) != 0u) { return; } // a snapped or severed stick has no body between its joints (nor one that is free for now, build 239): each half folds away at its glue's break moment over L / 2 (about 0.2 N), against about 7 N for the snap
   let lk = lnk[k]; let xi = ab(xP(lk.x)); let xj = ab(xP(lk.y)); let mi = slotMove(lk.x, dt); let mj = slotMove(lk.y, dt); let mg = Wd.t.x;
   var bg = 1e30; var bc = 0u; var bt = 0.0;
-  let xm = 0.5 * (xi + xj); let hop = mg + 0.5 * distance(xi, xj) + max(length(mi), length(mj)) + select(0.0, max(distance(ab(xC(lk.x)), xi), distance(ab(xC(lk.y)), xj)), D.a.x == 2u) + woodOff(); // the stick's half length, and how far it may go in this slot, for the wood's far lines
-  for (var c = 0u; c < Wd.n.x + Wd.n.z; c++) {
-    if (c >= Wd.n.x) { let w = c - Wd.n.x; if ((w & 15u) == 0u && wodFar(w >> 4u, xm, hop)) { c += 15u; continue; } if (lineFar(c, xm, hop)) { continue; } }
+  let xm = 0.5 * (xi + xj); let hop = mg + max(length(mi), length(mj)) + select(0.0, max(distance(ab(xC(lk.x)), xi), distance(ab(xC(lk.y)), xj)), D.a.x == 2u) + woodOff(); // how far the stick may go in this slot, for the wood's far lines
+  let nk = (Wd.n.z + 31u) / 32u; var kw = 0u; var near = 0u;
+  for (var e = 0u; ; e++) {
+    var c = e; if (e >= Wd.n.x) { while (near == 0u && kw < nk) { near = woodNear(kw, xm, 0.5 * (xj - xi), hop); kw++; } if (near == 0u) { break; } c = Wd.n.x + 32u * (kw - 1u) + firstTrailingBit(near); near &= near - 1u; }
     let Lb = limbOf(c, dt); if (Lb.gone) { continue; } let i0 = xi - Lb.u; let j0 = xj - Lb.u;
     let Ar = capA(c); let A = Ar.xyz; let B = capB(c); let r = Ar.w; var dm = 1e30; var tm = 0.0;
     for (var f = 0u; f < 5u; f++) { let fr = 0.25 * f32(f); let w = segSeg(i0 + fr * (mi - Lb.du), j0 + fr * (mj - Lb.du), A, B); if (w.z < dm) { dm = w.z; tm = w.x; } }
@@ -1879,7 +1884,7 @@ fn wodPush(q: f32, f: vec3<f32>) { let o = WSW * (u32(q) - 1u) + 8u; let g = vec
   let g = vec3<i32>(bitcast<i32>(atomicExchange(&wst[o + 8u], 0u)), bitcast<i32>(atomicExchange(&wst[o + 9u], 0u)), bitcast<i32>(atomicExchange(&wst[o + 10u], 0u))); let pl = u32(Q.w + 0.5);
   if (atomicLoad(&wst[o + 3u]) == 0u) {
     let dt = slotDt(); let a = dt * R.x / R.y; let den = 1.0 + dt * 2.0 * WODZ * sqrt(R.x / R.y) + dt * a; let f0 = vec3<f32>(g) / WODF; let f = f0 - dot(f0, Q.xyz) * Q.xyz; let u0 = wsV(s, 0u); let v = (wsV(s, 4u) + (dt / R.y) * f - a * u0) / den; let u = u0 + dt * v; let l = length(u);
-    for (var c = 0u; c < 3u; c++) { atomicStore(&wst[o + c], bitcast<u32>(u[c])); atomicStore(&wst[o + 4u + c], bitcast<u32>(v[c])); } atomicMax(&wst[WSW * WODN], bitcast<u32>(l));
+    for (var c = 0u; c < 3u; c++) { atomicStore(&wst[o + c], bitcast<u32>(u[c])); atomicStore(&wst[o + 4u + c], bitcast<u32>(v[c])); } atomicMax(&wst[WSW * WODN], bitcast<u32>(l + S.t.x * length(v)));
     if (l >= R.z) { let b = pl / 1024u; if (b > 0u) { atomicOr(&wst[WSW * (b - 1u) + 3u], 1u); atomicStore(&wst[WSW * (b - 1u) + 12u], s + 1u); } }
   }
   var t = s; for (var k = 0u; k < 32u; k++) { if ((atomicLoad(&wst[WSW * t + 3u]) & 1u) != 0u) { atomicOr(&wst[o + 3u], 2u); break; } let up = u32(wod[WODL + 2u * t + 1u].w + 0.5) & 1023u; if (up == 0u) { break; } t = up - 1u; }
