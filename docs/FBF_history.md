@@ -3516,3 +3516,11 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **What changed** (spec 9.3). 18 creases go round a throttle's hole, not 36, and they are black ink with no color. Up to a full band they turn black one after the other, clockwise from the top, so half a circle is half a band, and at 100% all of them are black. The ones that wait are pale creases. From 100% on all of them grow longer, up to 200%, where they are about twice as long. At an empty band none is black: the quarter circle at empty (build 216) was there to show the red, and there is no red any more. The hole's own cracks are gone, because they looked like charge. The table of the charge's colors (build 216, `HUES` in `proc/main.js`) is gone.
 
 **Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 396 of 396 unit tests, with the one for the creases written anew. No phone has run it at its commit.
+
+### Build 274: stress in the paper (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 17:39, on build 273: "No they don't spin. It's like stress in the paper."
+
+**What changed** (spec 9.3). The 18 creases round a throttle's hole pull straight out from its torn edge now, wide at the hole and sharp at the end, some short and some long. They do not go round in any way: they do not lean to one side, they do not turn black one after the other round the hole, and they do not turn while the hamster winds. The paper's stress shows in all of them at once: pale at an empty band, darker with the charge, black at 100%, and from there longer, up to 200%. That the hamster winds shows on his wheel at the plane, as before.
+
+**Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 396 of 396 unit tests, with the one for the creases written anew. No phone has run it at its commit.
