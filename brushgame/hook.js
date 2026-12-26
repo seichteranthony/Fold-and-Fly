@@ -4,7 +4,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.hook = (function () {
   'use strict';
-  const F = FBF, KEY = 'fbf2.brush', TEST = 10; // TEST: this page's own number
+  const F = FBF, KEY = 'fbf2.brush', TEST = 11; // TEST: this page's own number
   const JOB = 60, SPARE = 0.03, LEAST = 3, MOST = 8, CLOSE = 12; // the share of a refresh that stays free besides what the pacer keeps free (proc/pacer.js's cut, which moves from build 247 on), the least ms of the GPU that a picture gets for each refresh that it stands, and the most (Claude's numbers). CLOSE (m): nearer than this to a tree, the numbers go to the row beside trees
   const O = { still: true }, was = { ready: F.render.ready, draw: F.render.draw, destroy: F.render.destroy, window: F.render.window, wheels: F.render.wheels, answer: F.perf.answer, attach: F.perf.attach, options: F.opts.attach, music: F.music.attach, get: F.store.get, put: F.store.put };
   let B = null, making = null; // B: the brush of the game's own renderer. X: the brush, L: its land, T: its trees (brushgame/grove.js), where the page has them
@@ -31,8 +31,7 @@ FBF.hook = (function () {
   F.render.ready = async function (R) { await was.ready(R); const G = game(); if (R.E === G.E && !G.testing) { B = null; try { B = await make(R); } catch (e) { N.err = String(e && e.message || e); } } return R; };
   { const flush = F.touch.flush; F.touch.flush = function (T, I, fn, on) { flush(T, I, fn, on); const c = B && B.clocks; if (c && c.sent) { const o = c.sent; c.sent = null; o.buf.mapAsync(GPUMapMode.READ).then(o.done, o.fail); } }; } // the submit that copies the times into it has gone
   { const record = F.engine.recordSteps; F.engine.recordSteps = function (E, enc, first, k, ts) { record(E, enc, first, k, ts); if (B && E === game().E) B.k1 = k; }; }
-  if (Trees) { const flush = F.touch.flush, create = F.engine.create, record = F.engine.recordSteps; F.touch.flush = function (T, I, fn, on) { flush(T, I, fn, on); if (B) Trees.look(game(), B); }; F.engine.create = function (gpu, St, W, Air) { if (W === game().Wn && !game().testing) Trees.world(W); return create(gpu, St, W, Air); };
-    F.engine.recordSteps = function (E, enc, first, k, ts) { record(E, enc, first, k, ts); if (B && k > 0 && E === game().E && !game().testing) Trees.after(game(), B, enc); }; } // the steps' wood goes in where proc/main.js hands the fingers to the steps
+  if (Trees) { const flush = F.touch.flush, create = F.engine.create; F.touch.flush = function (T, I, fn, on) { flush(T, I, fn, on); if (B) Trees.look(game(), B); }; F.engine.create = function (gpu, St, W, Air) { if (W === game().Wn && !game().testing) Trees.world(W); return create(gpu, St, W, Air); }; } // the steps' wood goes in where proc/main.js hands the fingers to the steps
   F.render.destroy = function (R) { if (B && B.X.R === R) { if (Trees) Trees.drop(B); if (B.clocks) { B.clocks.q.destroy(); B.clocks.r.destroy(); B.clocks.sum.destroy(); for (const o of B.clocks.out) o.buf.destroy(); } F.brush.free(B.Z); F.brush.drop(B.X); B = null; } was.destroy(R); };
   F.render.wheels = function (R, f, n) { for (let i = 0; i < n; i++) f[16 * i + 11] = f[16 * i + 1] === 1 && f[16 * i + 4] !== 0 ? 0.32 : 0; was.wheels(R, f, n); }; // a hamster's wheel that shakes (proc/main.js's wheelsDraw moves it to and fro) shakes in its strokes too
 

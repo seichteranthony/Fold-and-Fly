@@ -30,6 +30,7 @@ Tony's order, 2026-12-25 ("Yes, that order"):
 4. **The large paint:** the washes and the far trees.
 5. **The fine detail:** stipple, twigs, leaves and sky.
 
+- **What must not come and go** takes `keep` in `steps.js` (the trees, `forestlab/README.md`, "What comes in stays"): the time decides what begins, and what has begun stays.
 - `ORDER` in `steps.js` is that list. Each step has a price: the ms that it took on Tony's phone. The prices are Claude's reading of his runs.
 - `ready` in `land.js` asks for the steps in that order. `must` is for what every picture has, whatever its time: the plane, the ground that is there with the land's lines, the far trees' strokes, and the nearest trunks. `take` gives as many as the time still allows. `some` is for what each picture needs again (lines, trees, leaves): the near ones come first. Their share goes up slowly, so nothing flickers, and it comes down to what the time allows within 4 pictures. Nothing else is sure of its place, so the time is a hard limit (Tony, 2026-12-26, on brush game 1: "Feels choppy near trees.").
 - A line or a dab costs what it covers of the screen (`COVER`), not only what it is. A leaf beside the plane covers a thousand times what one far off covers.
@@ -78,7 +79,7 @@ The plane is the recorded flight, played over and over (its end blends into its 
 
 ## The rocks and the road
 
-Tony, 2026-12-25, 23:30: "Rocks for the stream and edge and road edge.  Road details." The rocks stand on the land as its rows paint it (`floor` in `land.js`). Near ones come first, and with little time the far ones stay out. Water lines go round those in the stream. The road has two edges and two wheel tracks.
+Tony, 2026-12-25, 23:30: "Rocks for the stream and edge and road edge.  Road details." The rocks stand on the land as its rows paint it (`floor` in `land.js`). Every picture has all rocks of its list, whatever its time (lab 17): up to then the far ones came and went. The last quarter of a full list gets smaller toward its end, so none jumps in. Water lines go round those in the stream. The road has two edges and two wheel tracks.
 
 Tony, 2026-12-26: "No stipple on river or road. Road detail strokes should be fixed, and road/ruver strokes should not draw where tge treeshide it.  It's fine if a little color of the stream winds under the trees, but no/few hard lines through tree cover."
 

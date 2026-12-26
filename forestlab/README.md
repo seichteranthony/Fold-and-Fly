@@ -38,12 +38,24 @@ The brush, the land, the sky, the camera and the tape are the brush lab's (`brus
 | 1 | the trunk and its limbs, in lines of 1/3 m | 46 |
 | 2 | the branches | 25 |
 | 3 | the twigs with their leaves | 11.5 |
-| 4 | the roots and the grass at the foot. The bark comes with the trunk's width on the screen | 8 |
+| 4 | the roots and the grass at the foot. The bark comes with the trunk's width on the screen | 40 |
 
 - Each pass starts from the lines of the one before and changes none of them, so a tree never changes its shape. Its strokes draw themselves from root to tip as it comes nearer.
-- A tree on the plane's way counts by its distance. One off the way counts as 1.9 times as far, one behind as 3 times. So the work goes to what the plane flies toward.
+- A tree on the plane's way counts by its distance. One off the way counts as up to 1.9 times as far, the more the farther it is off the way, and one behind as 3 times. So the work goes to what the plane flies toward.
+- **What is built stays** (lab 20): a pass goes only at 1.3 times its distance, or behind the eye (`STAY` in `store.js`). See "What comes in stays".
 - One job is one pass of one tree. A frame does jobs for up to 0.5 ms. The store has a fixed number of blocks, and nothing is allocated in a frame.
 - A limb is one stroke through all its lines, a smooth curve (`vsLm`). The step takes the same points as capsules: each holds its place and its radius.
+
+**The roots.** Tony, 2026-12-26, on brush game 10: "The trees dont join the ground properly. It should have some strokes that make a root v." Each trunk has four root Vs in ink: eight legs that start on the bark and end on the ground (`fourth` in `tree.js`). The trunk itself starts 0.3 m under the ground, grows wider at its foot and ends in dry streaks. The strike of a farther trunk has a foot that spreads, with one V of bare paper in it. The roots are ink alone: the plane does not hit them (`limbs.js` takes passes 1 and 2).
+
+**What comes in stays** (lab 20). Tony, 2026-12-26: "There is a lot of pop and jank. Smoothly and gradually make real the closest tree geometry in front of the plane. Once it's generated keep drawing it, there is a lot of pop-out."
+
+- **The causes:** each picture drew as many pages of trunks, branches and leaves as its time allowed, so they came and went with the time. The growth took a tree's limbs away when the plane turned, and built them again. And a near crown gave up its wash before its leaves had time, so near trees stood bare.
+- **A tree has four pieces:** the trunk with its limbs and roots, the branches, the clumps, and the twigs with their leaves. Each piece has a share from 0 to 1, and it comes and goes by that share alone, over 1.2 s (`COME` in `paint.js`, Claude's number).
+- **The time decides only what begins** (`keep` in `brushlab/steps.js`): near pieces first, up to 0.9 of the time. What has begun stays, also when a picture has less time. Only past 1.3 times the time and 0.4 ms more do the farthest pieces go, as slowly as they came. The trunks and branches within 14 m of the eye are sure.
+- **No branch before its limb, and no twig before its branch** (`borne`).
+- **A near crown is a thin, loose wash** with a torn edge and light places, and its clumps and leaves come on top of it. Nearer than six times the crown's radius it gets thinner, down to 35% (Claude's number), so the paper stays white near the ground. It fades out where the eye comes nearer than about twice the crown's own radius. The large dabs of pass 1 are not drawn any more.
+- **Checked** on a software GPU with a phone's time: on three flights through the woods, of 280 pictures each, 21 pieces came in. One went while it was in view, over 1.2 s, and no share changed by more than 0.014 from one picture to the next.
 
 **What a crown hides.** Tony, 2026-12-26: "No stipple on river or road. Road detail strokes should be fixed, and road/ruver strokes should not draw where tge treeshide it.  It's fine if a little color of the stream winds under the trees, but no/few hard lines through tree cover."
 
@@ -63,7 +75,7 @@ The brush, the land, the sky, the camera and the tape are the brush lab's (`brus
 | `tables[61]` | The points of the lines. Two vec4s a point: its place and its radius (m), then its way along its stroke (m), the stroke's length (under 0 at its last point, 0: no line), 8 times what it is and its kind, its seed |
 | `tables[62]` | The pages of lines to draw, far ones first: the first of 32 lines, how far their pass has grown (0 to 1), how much of it the next pass has taken over, the bark's detail |
 | `tables[63]` | The trees. Three vec4s a tree: its foot and its height, then its crown's radius, its trunk's radius, its kind, its seed, then its lean, where its crown begins, how open it stands |
-| `tables[64]` | The far trees to draw, far ones first: the tree, and how much of it shows |
+| `tables[64]` | The trees with a crown or a strike to draw, far ones first: the tree, and how much of it shows. From lab 20 on near trees are in it too, because their crown is this wash |
 | `tables[65]` | The dabs. Two vec4s a dab: its place and its size (m), then its seed, how high it sits in the crown, its kind, 0 |
 | `tables.dabs` | The pages of dabs to draw, 16 dabs each, as in 62. The fourth number is the pass. They take binding 62 in the dabs' draw |
 | `tables[60]`, `[67]`, `[68]` | The crowns' map from above (red the shade, green the fallen blossom): its place, the picture and its sampler. The land reads them too (`wooded`) |
@@ -71,16 +83,16 @@ The brush, the land, the sky, the camera and the tape are the brush lab's (`brus
 
 The frame's order: `FBF.store.update` on the CPU, then in the encoder the strips of the land's washes, the far crowns' own picture, the land's own picture with the far crowns and the large washes of the crowns behind the plane, then in the main pass that picture as it is, the land's lines, the far trunks and the trees' lines, then the plane, then `FBF.paint.over` (the dabs). `FBF.land` calls the trees' painter by itself (`L.woods`), so `lab.js` has no stand-in for the encoder any more. The crowns' picture draws the land into its own depth first.
 
-**The painter's steps** (`brushlab/steps.js`, by Tony's order): how much of the trees a picture gets depends on the time that is left. `plan` in `paint.js` sorts the store's pages into four lists: trunks and then limbs and branches come with the flight path, the far trees and the crowns' large washes with the large paint, and twigs, roots, clumps, petals and leaves with the fine detail. The near ones of each list come first. For that it reads three more things of the hand-over: `pg` and `dg` (the pages as the store lists them) and `n0` (where each pass's points begin). The nearest 24 pages of trunks and their limbs show in every picture, because the plane can hit them. The time is 10 ms a picture on this page (`TIME` in `lab.js`, Claude's number). `FBF.forest.pass` paints with no limit, so Measure's ladder shows every part.
+**The painter's steps** (`brushlab/steps.js`, by Tony's order): how much of the trees a picture gets depends on the time that is left. `plan` in `paint.js` sorts the store's pages into four lists: trunks and then limbs and branches come with the flight path, the far trees and the crowns' large washes with the large paint, and twigs, roots, clumps, petals and leaves with the fine detail. The near ones of each list come first. For that it reads three more things of the hand-over: `pg` and `dg` (the pages as the store lists them) and `n0` (where each pass's points begin). From lab 20 on each list is one of trees and not of pages, and it follows "What comes in stays". The time is 10 ms a picture on this page (`TIME` in `lab.js`, Claude's number). `FBF.forest.pass` paints with no limit, so Measure's ladder shows every part.
 
 **The time is a hard limit** (lab 11). Tony, 2026-12-26, on brush game 1: "Feels choppy near trees." His phone took 16.9 ms for a picture that had 3.
 
 - **The cause, as counted on a software GPU:** each page of dabs had the same price, near or far. Beside one tree 20 pages of leaves cover the screen about 8 times, and most of it showed nothing: dabs that finer ones had taken over, or that had not grown yet.
 - **The price is the screen that a page covers** (`prices` in `paint.js`, `COVER` in `brushlab/steps.js`), so a page near the plane costs what it costs.
-- **What does not show is not drawn** (`vsDb` in `paint.wgsl`). The faint haze under finer dabs is a list of its own, and it comes last.
-- **Only the near trunks are sure of their place.** The branches, the crowns and the leaves get what is left, the near ones first. A quarter of the far trees and half of the branches showed whatever the time before.
+- **What does not show is not drawn** (`vsDb` in `paint.wgsl`). Up to lab 19 the faint haze under finer dabs was a list of its own.
+- **Only the near trunks and branches are sure of their place.** The rest gets what is left, the near ones first. A quarter of the far trees and half of the branches showed whatever the time before.
 - **The far crowns' picture stays** for 30 pictures at the most, and each crown moves along by its own distance (`laid`, and `oldAt` in `paint.wgsl`). Up to lab 12 all of them moved as if they stood 70 m off, so near ones slid off their trunks and jumped back. A new one comes when the view has moved by 10% of the picture, or by 3% where there is time to spare, and it goes over the old one within 8 pictures (lab 14). Up to lab 13 it came at once: then the change from picture to picture was 2.5 times the usual one, and now it stays even. It is laid only over the part of the screen that holds crowns (`part`).
-- **Near branches are sure** (from lab 13 on): those within 14 m of the eye show in every picture, 32 pages at the most (`CLOSE`, `TWIGS`), as the nearest trunks do. In brush game 3 on Tony's phone the time was out before any branch.
+- **Near branches are sure** (from lab 13 on): those within 14 m of the eye show in every picture (`CLOSE`), as the nearest trunks do. In brush game 3 on Tony's phone the time was out before any branch.
 
 **What stands before what** (lab 12). Tony, 2026-12-26, on brush game 2: "Trees are rendering over/through the plane".
 
@@ -133,7 +145,7 @@ The spec (5.4): "Only stuff we might hit enters the gpu physics sim, and only th
 
 Tony, 2026-12-26: "We don't need breakable trees. We dont need falling trees. We're starting to run out of resources.", and on the branches that broke when the plane hit them: "Take them out". Up to forest lab 18 thin wood bent and broke in the step (`bend.js`, his pick of weak wood).
 
-- **What the plane hits:** trunks, deadfalls, roots and branches from 25 mm on (`HOLDS` in `limbs.js`). They stand still. The plane used to break a branch 20 mm thick, and one of 28 mm held.
+- **What the plane hits:** trunks, deadfalls and branches from 25 mm on (`HOLDS` in `limbs.js`). The roots are ink from lab 20 on ("The roots"). They stand still. The plane used to break a branch 20 mm thick, and one of 28 mm held.
 - **What it flies through:** all that is thinner, and the leaves. The picture shows them as before, and nothing moves or falls.
 - **What it saves:** counted with the same 2,120 trees and the same places, 5-prop plane. The lines of wood in the step are those at 90% of the looks (and the most), and the full crash work is the share of the steps that have wood on the way (`meets`).
 
@@ -147,7 +159,7 @@ Tony, 2026-12-26: "We don't need breakable trees. We dont need falling trees. We
 
 - Two crashes into trunks (0.33 and 0.68 m thick) come out the same to the last bit as before, on a software GPU: 260 steps each. The phone has not timed anything of this.
 - A look for wood takes 0.04 to 0.08 ms, where it took 0.04 to 0.11, on the machine that built this page. The CPU does not read the limbs back any more, moves no points in the painter's tables, and the growth writes no list of what hangs on what.
-- **For `brushgame/`:** its next build works as it is. The branches that break are out of it too, because `FBF.fly.wood` no longer makes a bend, so what it still has for them does nothing. `brushgame_bend.patch` beside this file takes that out: the entry `forestlab/bend.js` in its `build.py`, the reads of the limbs, `heal` and `after` in `grove.js`, and the call of `after` in `hook.js`. Apply it from the repo's root with `git apply forestlab/brushgame_bend.patch`, then delete `forestlab/bend.js` and the patch. Until then `bend.js` stays, so that no build breaks. Checked on a software GPU: the page builds and flies past trees with the new `limbs.js`, `fly.js` and `store.js` beside the old `bend.js`, with no errors.
+- **`brushgame/`** has the same from test 11 on. `bend.js` is gone, and so is what the page had for it.
 - **Still in the shared step:** the code for wood that gives (`wst`, `limbOf`, `woodF` and `woodV` in `particle/frame.wgsl`, `setLimb` and `sendLimbs` in `particle/engine.js`, `limbOf`, `limbHit` and `limbsMove` in `test/cpu_step.js`). No line asks for it any more. It comes out in a change of its own, once build 255's solve runs right on Tony's phone: that build found that the phone reads some texts of the shader wrong, so a change of the text now would hide what is being looked for.
 
 ## The seasons
