@@ -330,9 +330,12 @@ FBF.lattice = (function () {
   }
   function make(B, St, nu, nw) {
     const cg = St.cg, cells = cellsOf(B, cg), cover = cells.filter((c) => c.cover), surfs = mergeCells(cells.filter((c) => !c.cover)), M = mesh(surfs, nu, nw), sticks = sticksOf(B, cg);
+    const sqOf = new Map(); for (let s = 0; s < St.nQ; s++) sqOf.set(St.from[St.nS + 2 * s], s); // a skin's place in B.skins -> its square in the live structure
+    // build 253: the strips in the order of the plane's sizes (proc/frame.js), each strip with its panels in a row. A strip has the size of its first square. np: for each size, how many panels a plane of that size has at the most, the first ones
+    const runs = []; for (const p of M.panels) { const r = runs[runs.length - 1], key = St.keyP[St.nS + sqOf.get(p.cell.k)]; if (r && r.surf === p.surf && r.strip === p.strip) { r.key = Math.min(r.key, key); r.p.push(p); } else runs.push({ surf: p.surf, strip: p.strip, key: key, p: [p] }); }
+    runs.sort((a, b) => a.key - b.key); M.panels = [].concat(...runs.map((r) => r.p)); const np = St.sizes.map((z, c) => runs.reduce((a, r) => a + (r.key <= c ? r.p.length : 0), 0));
     const m = model(surfs, M.panels, {}, sticks, M.spans);
     m.cover = cover.map((c) => ({ c: c.cen, n: c.n, area: c.area, chord: Math.sqrt(c.area), id: c.id, k: -1 })); // covering paper on a truss: skin friction along it, no lift (build 94's planeBodyGen)
-    const sqOf = new Map(); for (let s = 0; s < St.nQ; s++) sqOf.set(St.from[St.nS + 2 * s], s); // a skin's place in B.skins -> its square in the live structure
     const N = m.N, host = new Int32Array(N * 4), sq = new Int32Array(N), w = new Float64Array(N * 12), side = new Float64Array(N); // w: the weights of C, M and Pc
     m.panels.forEach((p, k) => {
       const c = p.cell, s = sqOf.get(c.k); if (s === undefined) throw new Error('a lifting square with no place in the live structure: ' + c.id);
@@ -341,7 +344,7 @@ FBF.lattice = (function () {
       side[k] = dot(cross(sub(c.Q[2], c.Q[0]), sub(c.Q[3], c.Q[1])), p.n) < 0 ? -1 : 1;
     });
     const coverSq = cover.map((c) => { const s = sqOf.get(c.k); return s === undefined ? -1 : s; });
-    return { model: m, surfs: surfs, cells: cells, N: N, host: host, sq: sq, w: w, side: side, coverSq: coverSq };
+    return { model: m, surfs: surfs, cells: cells, N: N, host: host, sq: sq, w: w, side: side, coverSq: coverSq, np: np };
   }
   return { horseshoe: horseshoe, CORE2: CORE2, make: make, model: model, mesh: mesh, cellsOf: cellsOf, mergeCells: mergeCells, sticksOf: sticksOf, aero: aero, luDecompose: luDecompose, luSolve: luSolve, deadPanels: deadPanels, weights: weights, DEBUG: DEBUG };
 })();

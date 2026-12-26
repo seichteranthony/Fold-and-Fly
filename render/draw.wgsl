@@ -107,7 +107,7 @@ struct VOut {
 
 fn qrot(q: vec4<f32>, v: vec3<f32>) -> vec3<f32> { let t = 2.0 * cross(q.xyz, v); return v + q.w * t + cross(q.xyz, t); }
 fn flapEnds(k: u32, e0: vec3<f32>) -> array<vec3<f32>, 2> { // stick k's rest direction at each end now: its own, and at a flap spar's root end its own turned about the crease by its group's angle
-  var er = array<vec3<f32>, 2>(e0, e0); let base = u32(cam.a.z); let w = sqr[base + (k >> 2u)][k & 3u];
+  var er = array<vec3<f32>, 2>(e0, e0); let base = u32(cam.a.z); let w = sqr[base + (k >> 2u)][k & 3u] & 0xffffu;
   if (w != 0u) {
     let t = sqr[base + u32(cam.a.w) + (w >> 1u) - 1u]; let ax = bitcast<vec3<f32>>(t.xyz);
     var cs = cam.fm.xy; let g = t.w & 7u; let r = f32(t.w >> 3u) - 64.0; // (build 205: its surface and its rib, as particle/frame.wgsl's flapCS)

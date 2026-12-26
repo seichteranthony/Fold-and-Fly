@@ -42,12 +42,14 @@ FBF.pacer = (function () {
   // - the cut starts at 90%, so the work that is due may fill the GPU, and the phone raises the clock. How long each frame's work waits behind the frame before (the GPU's own time stamps against the page's clock) steers it: down to 75% while the work waits, up to 95% while it does not
   // - a slot's price is the middle one of the last three answers, so one odd answer moves nothing (before: down halfway at once and up a tenth of the way, so the noise alone held it under the true number)
   // - the game's clock runs at the share of its speed that fits (load), so an overload slows the game evenly. Before, the steps that did not fit were cut off refresh by refresh, and the shown time went on by 1, 2, 2, 1 steps
-  const CUT = 0.9, LEAST = 0.75, MOST = 0.95, WAITS = 2.5, FREE = 1, JUMP = 200; // Claude's: the cut at the start and its limits, and the wait (ms) over which it falls and under which it rises. Slots of 10 ms each go 1, 2, 1, 2 to a refresh, and each second refresh waits for a part of one, so both waits grow with the slot's own time
+  // Build 253 (Tony's phone log of build 247: in the steps with all of the solve the GPU stood at 12.5 ms a frame, 75% of a refresh, and the game at 59 steps a second): on his phone each frame waits 2 to 3 ms for the screen's own work, whatever the game sends. Build 247 took that for a queue and lowered the cut to 85%. So a wait counts from 5 ms on, the cut
+  // falls to 88% at the least, and the game's clock comes back twice as fast once the steps fit again
+  const CUT = 0.92, LEAST = 0.88, MOST = 0.97, WAITS = 5, FREE = 3.5, JUMP = 200; // Claude's: the cut at the start and its limits, and the wait (ms) over which it falls and under which it rises. Slots of 10 ms each go 1, 2, 1, 2 to a refresh, and each second refresh waits for a part of one, so both waits grow with the slot's own time
   function need(Q, fn) { return (fn[FN.pace] > 0 ? fn[FN.pace] : FBF.TIME.rate) * Q.period / 1000; } // the slots a refresh that the clock asks for at its scale
   function room(Q, ms) { return Math.max(0.1, (Q.period * Q.cut - Q.drawMs / Q.N) / Math.max(ms, 1e-3)); } // the slots of ms each that fit in a refresh
   function fits(Q, soon) { return soon ? Math.min(Q.allow, Math.max(1, room(Q, Math.max(Q.heavy, Q.slotMs)))) : Q.allow; } // soon: a contact may come, whose slots cost more (heavy: what one took last), so the queue in front of them stays short (builds 181 to 246: one slot at the most)
   function load(Q, fn, soon) { // each refresh, before the clock goes on: the share of its speed that the GPU keeps up with, into fn[FN.load]
-    const n = need(Q, fn), can = 0.98 * fits(Q, soon), aim = Q.timed && n > can ? can / n : 1; Q.load += (aim - Q.load) * (aim < Q.load ? 0.35 : 0.06); fn[FN.load] = Q.load;
+    const n = need(Q, fn), can = 0.98 * fits(Q, soon), aim = Q.timed && n > can ? can / n : 1; Q.load += (aim - Q.load) * (aim < Q.load ? 0.35 : 0.12); fn[FN.load] = Q.load;
   }
   function credit(Q, soon) { Q.credit = Math.min(Q.credit + Q.allow, 2 * Math.max(Q.allow, 1)); return Math.floor(soon ? Math.min(Q.credit, Math.ceil(fits(Q, true))) : Q.credit); } // the slots this refresh may send
   function spent(Q, k) { Q.credit -= k; if (Q.credit < -1) Q.credit = -1; }

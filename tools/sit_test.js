@@ -19,7 +19,7 @@ for (const z of sizes) {
   for (let i = 0; i < n; i++) if (!on(i)) { O.x[i * 3 + 2] += 1; O.xm[i * 3 + 2] += 1; } // a joint that is not built stands a metre higher, clear of the floor (the step holds it still)
   const x0 = Float64Array.from(O.x), mrk0 = Uint32Array.from(O.brk); let M = 0; for (let i = 0; i < n; i++) if (on(i)) M += O.m[i];
   let sub = 0, vEnd = 0, peak = { r: 0, pt: '-', k: -1, s: 0 }; const force = new Float64Array(n);
-  const worstNow = (s) => { for (let k = 0; k < nS; k++) { if (O.brk[k] & 100) continue; F.cpuStep.brkOf(O, k, bt); for (let e = 0; e < 2; e++) { if (!Number.isFinite(bt[e])) continue; const lim = bb * F.frame.share(k, e, O.cnt[k]), r = (bt[e] + lim) / lim; if (r > peak.r) peak = { r: r, pt: St.part[k], k: k, s: s }; } } }; // the worst glued end against its break bend in this slot, kept if it is the run's worst
+  const worstNow = (s) => { for (let k = 0; k < nS; k++) { if (O.brk[k] & 100) continue; F.cpuStep.brkOf(O, k, bt); for (let e = 0; e < 2; e++) { if (!Number.isFinite(bt[e])) continue; const lim = bb * F.frame.share(St.die[k], e, O.cnt[k]), r = (bt[e] + lim) / lim; if (r > peak.r) peak = { r: r, pt: St.part[k], k: k, s: s }; } } }; // the worst glued end against its break bend in this slot, kept if it is the run's worst
   for (let s = 1; s <= SLOTS; s++) {
     const tr = F.cpuStep.step(O, { acc: [0, 0, -g], catch: false }); if (tr && tr.sub) sub++; if (s <= 120 || s % 12 === 0) worstNow(s);
     if (process.env.TRACE && s % +process.env.TRACE === 0) { const ct = O.ct, f = new Map(); if (ct) for (let r = 0; r < ct.nj; r++) { const J = ct.jj[r], sg = ct.jn[r * 3] * O.x[J * 3] + ct.jn[r * 3 + 1] * O.x[J * 3 + 1] + ct.jn[r * 3 + 2] * O.x[J * 3 + 2] - ct.jc[r]; if (sg < 0) f.set(J, (f.get(J) || 0) + ct.jk[r] * -sg); } const w1 = wb[1], roll = Math.atan2(O.x[w1 * 3 + 2] - O.x[w0 * 3 + 2], O.x[w1 * 3] - O.x[w0 * 3]) / D; let cz = 0, cx = 0; for (let i = 0; i < n; i++) if (on(i)) { cz += O.m[i] * O.x[i * 3 + 2]; cx += O.m[i] * O.x[i * 3]; }
@@ -34,8 +34,8 @@ for (const z of sizes) {
   for (let k = 0; k < nS; k++) {
     if (O.brk[k] & 64) continue; const nb = O.brk[k] & ~mrk0[k] & 39; if (nb) { nNew++; const pt = St.part[k]; newB[pt] = (newB[pt] || 0) + 1; }
     if (O.brk[k] & 36) continue; F.cpuStep.brkOf(O, k, bt);
-    for (let e = 0; e < 2; e++) { if (!Number.isFinite(bt[e])) continue; const lim = bb * F.frame.share(k, e, O.cnt[k]), r = (bt[e] + lim) / lim, pt = St.part[k]; if (!worst[pt] || r > worst[pt].r) worst[pt] = { r: r, k: k, e: e }; }
-    if (Number.isFinite(bt[5])) { const gi = grip * Math.min(F.frame.share(k, 0, O.cnt[k]), F.frame.share(k, 1, O.cnt[k])), r = (bt[5] + gi) / gi, pt = St.part[k]; if (!pulls[pt] || r > pulls[pt].r) pulls[pt] = { r: r, k: k }; }
+    for (let e = 0; e < 2; e++) { if (!Number.isFinite(bt[e])) continue; const lim = bb * F.frame.share(St.die[k], e, O.cnt[k]), r = (bt[e] + lim) / lim, pt = St.part[k]; if (!worst[pt] || r > worst[pt].r) worst[pt] = { r: r, k: k, e: e }; }
+    if (Number.isFinite(bt[5])) { const gi = grip * Math.min(F.frame.share(St.die[k], 0, O.cnt[k]), F.frame.share(St.die[k], 1, O.cnt[k])), r = (bt[5] + gi) / gi, pt = St.part[k]; if (!pulls[pt] || r > pulls[pt].r) pulls[pt] = { r: r, k: k }; }
   }
   let peels = 0; for (let s = 0; s < St.nQ; s++) { const m = O.brk[nS + s]; if (m !== 255 && (m & ~mrk0[nS + s] & 15)) peels++; }
   let dzMax = 0, dzAt = -1, cz0 = 0, cz1 = 0; for (let i = 0; i < n; i++) if (on(i)) { cz0 += O.m[i] * x0[i * 3 + 2]; cz1 += O.m[i] * O.x[i * 3 + 2]; } const sag = (cz0 - cz1) / M;

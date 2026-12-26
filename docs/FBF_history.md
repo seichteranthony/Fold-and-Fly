@@ -3229,3 +3229,34 @@ Tony, 2026-12-26, 02:54, after build 251 went live: "Golden eagle should be way 
 
 **Checks here**: 330 of 330 unit tests. The eagle alone and wave 21 flew on the page's own loop on a software GPU with no error, and a turn of 14 degrees on the red line dodged it. Against the slingshot, in 12 waves of the lab, the eagle made all of its strikes, as before. The step itself did not change.
 
+### Build 253: its own size (2026-12-26)
+
+Tony, 2026-12-25, 21:55, with build 246's phone log: "Fix whatever is late first. Do a perf scan." Build 247 was the scan. Its phone log (23:59, PASS, no words) showed what was still late.
+
+**What the log said.** The cruise of the whole plane ran at 76.9% of the game's speed, after 92.4% at build 246. Claude's report of build 247 had expected all of it. The start plane in the valley made 53 of 120 steps a second.
+
+**Why:**
+
+- **The light steps came only in the open.** Each surface near the plane asked for all of the solve, and so did the first half second of each flight. Two steps of five took it, at twice the time.
+- **A small plane paid for the largest one.** The frame holds the parts of all forms of the plane, 1030 joints. The start plane has 224 of them. The phone's time for a step goes with the size of the frame.
+- **Low flight got one step a refresh**, because the page took each near surface for a hit to come.
+- **The pacer gave back a part of the GPU's time** for a wait of 2.7 ms that the phone's own screen makes, whatever the game sends.
+
+**The mends.** Each size of the plane has its own lists of work, and all tables hold the parts of the smaller sizes first. Low flight takes one round of the solve with the contacts, and only a surface that comes faster than 2 m/s asks for more. A light step leaves out its first sweep. The pacer takes no such wait for a full GPU.
+
+**The growth.** Tony, 2026-12-26, 00:34: "Take care to keep smooth growth working." That check found a fault that no other test had shown. In a super build from one engine to two the plane tore apart in one step, 92 steps after it had left its first size. A joint that the spider had just built still hung on sticks that only a larger plane has. The small lists never make the numbers of those sticks, so they pulled with the numbers of an old step, toward places more than 2 m behind the plane. Now each loop over a joint's links leaves such a stick out. The accept test builds such a joint too, and it fails without the mend.
+
+**From main.** Tony, 2026-12-26, 03:02, named four clashes with builds 248 to 251, all mended:
+
+- The build's number: 253, since another conversation pushed 252 meanwhile.
+- The step's word 70 names the joints of a gun's kick since build 249. The size stands in word 127, which nothing used.
+- The save's version 48 is the first gun's. This build has 49, so a flight saved by an older build does not come back.
+- `calm` and `touchSoon` keep the call for a forest's wood on the plane's way and do all of the crash work when it says yes. `comes`, build 251's rule for the birds' stones, stays.
+
+**The parts have other numbers now**, since the tables hold the smaller sizes first. The brush lab's recorded flights went by the old numbers, so its tape is renumbered in the same push. All six pages of the other conversations build on this tree, and the brush game and the builder's flight ran with no error.
+
+**One rule changed on the way**: her webs lie across a square only where a plane of its size has paper. Two repairs of a cracked wing in the lab went the same with both rules.
+
+**What a step costs here**, on the software GPU, in ms, build 252 and then 253: with one engine 219 and 56 in free flight, and 513 and 155 with a contact and all of the solve. With five engines 222 and 194, and 541 and 506. A phone's gain is smaller, since each kernel has a fixed cost there.
+
+**Checks here**: 357 of 357 unit tests, 525 s. In the lab, build 247 against this one: a climb with a turn within 0.3 degrees, a landing, a take-off, a dive at 4 m/s and a touch at 5 m/s within 0.1 degree, and a crash at 9 m/s the same. Eleven dives into the ground broke the same, but one with 250 glued ends in place of 247 and one with 171 in place of 155. The growth from one engine to two had the same count of parts at each time, at her own pace and (but for one part of 583) in a super build, with no break. The software GPU: 440 steps of the game's own loop with 272 parts built, two kicks of a gun, a flight between four trunks and a wing that meets a fifth (89 steps with contacts, 71 glued ends broken), on the small lists and again on the whole ones, bit for bit the same. So were 33 parts built back on planes of one to four engines, and a wing that bends a limb. The growth's, the wheels' and the air's own checks passed. The accept test ran on no phone before the push.

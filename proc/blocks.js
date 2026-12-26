@@ -82,29 +82,35 @@ FBF.blocks = (function () {
     return { levels: levels, nbr: nbr };
   }
   function make(St) { // the tables, all in one array of words (tab), and where each starts (at). Counts: nb blocks, ne edges, ns places for the blocks between two blocks (the edges' and the fill's), nw workgroups of the edges' lanes
-    const n = St.n, R = blocksOf(St), nb = R.nb, of = R.of, joints = Array.from({ length: nb }, () => []), adj = Array.from({ length: nb }, () => new Set()), by = new Map();
-    for (let i = 0; i < n; i++) joints[of[i]].push(i);
+    const n = St.n, R = blocksOf(St), nb = R.nb, of = R.of, joints = Array.from({ length: nb }, () => []), adj = Array.from({ length: nb }, () => new Set()), by = new Map(), nz = St.sizes.length, kb = new Uint8Array(nb).fill(255); // build 253: nz, the plane's sizes (proc/frame.js), and kb, each block's size: the least of its joints'. The blocks are numbered in the joints' order, so the smaller sizes' blocks come first
+    for (let i = 0; i < n; i++) { joints[of[i]].push(i); kb[of[i]] = Math.min(kb[of[i]], St.keyJ[i]); }
     for (const l of joints) if (l.length > MOST) throw new Error('a block of the coarse correction holds ' + l.length + ' joints, and the step takes ' + MOST);
     for (let k = 0; k < St.nL; k++) { const a = of[St.lnk[k * 4]], b = of[St.lnk[k * 4 + 1]]; if (a !== b) { adj[a].add(b); adj[b].add(a); } }
-    const E = order(nb, adj), pos = new Int32Array(nb), seq = []; for (const l of E.levels) for (const p of l) { pos[p] = seq.length; seq.push(p); }
+    const E = order(nb, adj), pos = new Int32Array(nb), seq = []; for (const l of E.levels) { const at0 = new Map(l.map((p, i) => [p, i])); l.sort((a, b) => kb[a] - kb[b] || at0.get(a) - at0.get(b)); } // (build 253: in each level the blocks of the smaller sizes first. They share no edge, so their order is free)
+    for (const l of E.levels) for (const p of l) { pos[p] = seq.length; seq.push(p); }
     const row = [], col = [], place = new Map(), first = new Int32Array(nb + 1); // the places: each block's own row, its later neighbors in order, the blocks in the order in which they go
     seq.forEach((p, s) => { first[s] = row.length; for (const u of E.nbr[p].sort((a, b) => pos[a] - pos[b])) { place.set(p * nb + u, row.length); row.push(p); col.push(u); } }); first[nb] = row.length;
     for (let k = 0; k < St.nL; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], a = of[i], b = of[j]; if (a === b) continue; const up = pos[a] < pos[b], s = place.get(up ? a * nb + b : b * nb + a); if (!by.has(s)) by.set(s, []); by.get(s).push(k * 2 + (up ? 1 : 0)); } // a link's entry names its end that lies in the edge's later block
     const edges = [...by.keys()].sort((a, b) => a - b), eOf = new Map(edges.map((s, e) => [s, e])), be = Array.from({ length: nb }, () => []); edges.forEach((s, e) => { be[row[s]].push(e * 2); be[col[s]].push(e * 2 + 1); });
-    const lanes = []; { let used = 64; edges.forEach((s, e) => { const m = Math.min(64, by.get(s).length); if (used + m > 64) { while (lanes.length % 192) lanes.push(0); used = 0; } for (let l = 0; l < m; l++) lanes.push(e, used, m); used += m; }); while (lanes.length % 192) lanes.push(0); } // the edges' lanes: whole edges packed into workgroups of 64, a lane a link (an edge with more loops over them): (the edge, its first lane, its lanes; 0: idle)
-    const lev = [], tgt = [], con = [], seen = new Set(edges); let s0 = 0, p0 = 0;
+    const lanes = [], laneK = []; { let used = 64; const ek = edges.map((s) => Math.max(kb[row[s]], kb[col[s]])); edges.map((s, e) => e).sort((a, b) => ek[a] - ek[b] || a - b).forEach((e) => { const s = edges[e], m = Math.min(64, by.get(s).length); if (used + m > 64) { while (lanes.length % 192) lanes.push(0); used = 0; laneK.push(ek[e]); } for (let l = 0; l < m; l++) lanes.push(e, used, m); used += m; }); while (lanes.length % 192) lanes.push(0); } // the edges' lanes: whole edges packed into workgroups of 64, a lane a link (an edge with more loops over them): (the edge, its first lane, its lanes; 0: idle). Build 253: the smaller sizes' edges first (laneK: the size from which on a workgroup has work)
+    const ends = Array.from({ length: nz }, () => []), lev = [], tgt = [], con = [], seen = new Set(edges); let s0 = 0, p0 = 0;
     for (const l of E.levels) { // a level: its blocks, their rows' places, and what their going changes: each target with its pairs of places
       const T = new Map(), add = (key, a, b) => { if (!T.has(key)) T.set(key, []); T.get(key).push(a, b); }, t0 = tgt.length / 3, s1 = first[p0 + l.length];
       for (let s = p0; s < p0 + l.length; s++) for (let a = first[s]; a < first[s + 1]; a++) { add(DIAG + col[a], a, a); for (let b = a + 1; b < first[s + 1]; b++) add(place.get(col[a] * nb + col[b]), a, b); }
-      for (const [key, c] of [...T].sort((x, y) => x[0] - y[0])) { const fresh = key < DIAG && !seen.has(key); if (key < DIAG) seen.add(key); tgt.push(fresh ? key + FRESH : key, con.length / 2, con.length / 2 + c.length / 2); con.push(...c); }
+      // build 253: a target's size: from there on it may change. One that starts from zero here counts by its own two blocks alone, since a block that goes later adds to it
+      const sizeOf = (key, c) => { let own, least = 255; if (key >= DIAG) own = kb[key - DIAG]; else own = Math.max(kb[row[key]], kb[col[key]]); if (key < DIAG && !seen.has(key)) return own; for (let i = 0; i < c.length; i += 2) least = Math.min(least, kb[row[c[i]]]); return Math.max(own, least); };
+      const Q = [...T].map(([key, c]) => [key, c, sizeOf(key, c)]).sort((x, y) => x[2] - y[2] || x[0] - y[0]); for (let c = 0; c < nz; c++) { let p = 0, u = 0; while (p < l.length && kb[l[p]] <= c) p++; while (u < Q.length && Q[u][2] <= c) u++; ends[c].push(p0, p0 + p, s0, first[p0 + p], t0, t0 + u); }
+      for (const [key, c] of Q) { const fresh = key < DIAG && !seen.has(key); if (key < DIAG) seen.add(key); tgt.push(fresh ? key + FRESH : key, con.length / 2, con.length / 2 + c.length / 2); con.push(...c); }
       lev.push(p0, p0 + l.length, s0, s1, t0, tgt.length / 3); p0 += l.length; s0 = s1;
     }
+    for (let b = 1; b < nb; b++) if (kb[b] < kb[b - 1]) throw new Error('the blocks do not stand in the order of their sizes');
     const tab = [], at = {}, put = (name, l) => { at[name] = tab.length; for (const v of l) tab.push(v); };
     put('of', of); { const o = tab.length + 4 * nb, w = []; let a = o; for (let b = 0; b < nb; b++) { w.push(a, joints[b].length); a += joints[b].length; w.push(a, be[b].length); a += be[b].length; } put('block', w); for (let b = 0; b < nb; b++) { for (const j of joints[b]) tab.push(j); for (const e of be[b]) tab.push(e); } } // a block: where its joints start, their count, where its edges start, their count
     { let a = tab.length + 5 * edges.length; const w = []; for (const s of edges) { const l = by.get(s).length; w.push(row[s], col[s], s, a, a + l); a += l; } put('edge', w); for (const s of edges) for (const v of by.get(s)) tab.push(v); } // an edge: its two blocks, its place, where its links start and end
-    put('lane', lanes); put('level', lev); put('piv', seq.flatMap((p, s) => [p, first[s], first[s + 1]])); put('slot', row.flatMap((p, s) => [p, col[s]])); put('tgt', tgt); put('con', con);
+    put('lane', lanes); put('level', lev); put('levels', ends.flat()); // (build 253: levels, the same for each size: how far a level's work goes)
+    put('piv', seq.flatMap((p, s) => [p, first[s], first[s + 1]])); put('slot', row.flatMap((p, s) => [p, col[s]])); put('tgt', tgt); put('con', con);
     const ns = row.length, mat = { join: nb, diag: nb + n, y: nb + n + 7 * nb, edge: nb + n + 9 * nb, slot: nb + n + 9 * nb + 7 * edges.length }; mat.hold = mat.slot + 9 * ns; mat.size = mat.hold + 7 * nb; // where the GPU's matrices start (vec4s): each block's own piece; each joint's 1 when it takes part; the blocks' own matrices (7 each) and right sides (2); the edges' stiffness (7); the places (9); each block's links to joints that take no part (7)
-    return { nb: nb, ne: edges.length, ns: ns, nw: lanes.length / 192, nl: E.levels.length, of: of, name: R.name, joints: joints, tab: Uint32Array.from(tab), at: at, mat: mat, ops: con.length / 2, colors: colors(St), whisk: whisker(St), most: Math.max(...joints.map((l) => l.length)), DIAG: DIAG, FRESH: FRESH };
+    return { nb: nb, ne: edges.length, ns: ns, nw: lanes.length / 192, nl: E.levels.length, sizes: ends.map((e, c) => { let l = E.levels.length; while (l > 0 && [0, 2, 4].every((k) => e[6 * (l - 1) + k] === e[6 * (l - 1) + k + 1])) l--; return { blocks: kb.filter((k) => k <= c).length, lanes: laneK.filter((k) => k <= c).length, levels: l, ends: e }; }), of: of, name: R.name, joints: joints, tab: Uint32Array.from(tab), at: at, mat: mat, ops: con.length / 2, colors: colors(St), whisk: whisker(St), most: Math.max(...joints.map((l) => l.length)), DIAG: DIAG, FRESH: FRESH };
   }
   function of(St) { return St.blocks || (St.blocks = make(St)); } // a frame's tables, made once
   // ---- the solve on the CPU, in f64, by the same tables as the GPU's (test/cpu_step.js) ----
@@ -114,10 +120,10 @@ FBF.blocks = (function () {
     for (let j = 0; j < 6; j++) { let s = D[o + j * 7]; for (let k = 0; k < j; k++) s -= L[j * 6 + k] * L[j * 6 + k]; const d = Math.sqrt(Math.max(s, 1e-300)); L[j * 7] = d; for (let i = j + 1; i < 6; i++) { let t = D[o + i * 6 + j]; for (let k = 0; k < j; k++) t -= L[i * 6 + k] * L[j * 6 + k]; L[i * 6 + j] = t / d; } }
     for (let c = 0; c < 6; c++) for (let r = 0; r < 6; r++) { if (r < c) { D[o + r * 6 + c] = 0; continue; } let s = r === c ? 1 : 0; for (let k = c; k < r; k++) s -= L[r * 6 + k] * D[o + k * 6 + c]; D[o + r * 6 + c] = s / L[r * 7]; }
   }
-  function solve(B, M) { // the exact solve of all blocks: D and S hold the matrix, Y the right side, and Y the answer afterwards
+  function solve(B, M, c) { // the exact solve of all blocks: D and S hold the matrix, Y the right side, and Y the answer afterwards. c (build 253; a test's): on the lists of that size of the plane alone, as the GPU has them
     const T = B.tab, at = B.at, D = M.D, Y = M.Y, S = M.S, W = M.W, z = M.z;
     for (let l = 0; l < B.nl; l++) {
-      const o = at.level + 6 * l;
+      const o = c === undefined ? at.level + 6 * l : at.levels + 6 * (B.nl * c + l);
       for (let t = T[o]; t < T[o + 1]; t++) { const p = T[at.piv + 3 * t]; low(D, 36 * p, M.L); for (let r = 0; r < 6; r++) { let s = 0; for (let k = 0; k <= r; k++) s += D[36 * p + r * 6 + k] * Y[6 * p + k]; z[r] = s; } for (let r = 0; r < 6; r++) Y[6 * p + r] = z[r]; }
       for (let s = T[o + 2]; s < T[o + 3]; s++) { const p = T[at.slot + 2 * s]; for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) { let v = 0; for (let k = 0; k <= r; k++) v += D[36 * p + r * 6 + k] * S[36 * s + k * 6 + c]; W[r * 6 + c] = v; } S.set(W, 36 * s); }
       for (let t = T[o + 4]; t < T[o + 5]; t++) {
@@ -126,7 +132,7 @@ FBF.blocks = (function () {
           if (dg) { const p = T[at.slot + 2 * (a / 36)]; for (let r = 0; r < 6; r++) { let v = 0; for (let k = 0; k < 6; k++) v += S[a + k * 6 + r] * Y[6 * p + k]; Y[6 * id + r] -= v; } } }
       }
     }
-    for (let t = B.nb - 1; t >= 0; t--) { const p = T[at.piv + 3 * t]; for (let r = 0; r < 6; r++) z[r] = Y[6 * p + r];
+    for (let t = B.nb - 1; t >= 0; t--) { const p = T[at.piv + 3 * t]; if (c !== undefined && p >= B.sizes[c].blocks) continue; for (let r = 0; r < 6; r++) z[r] = Y[6 * p + r];
       for (let s = T[at.piv + 3 * t + 1]; s < T[at.piv + 3 * t + 2]; s++) { const u = T[at.slot + 2 * s + 1]; for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) z[r] -= S[36 * s + r * 6 + c] * Y[6 * u + c]; }
       for (let r = 0; r < 6; r++) { let v = 0; for (let k = r; k < 6; k++) v += D[36 * p + k * 6 + r] * z[k]; Y[6 * p + r] = v; } }
   }

@@ -127,6 +127,7 @@ FBF.main = (function () {
     if (G.onStep) G.onStep(s); // build 200: a test's look at the logic of each step it records (the accept test's super wind)
     if (P[11] > 1.5) { F.nav.aim.set = s; F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.stands.design(G.Sx); G.Sx.step = s; G.readOut = -1; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15]) F.inputs.dropAhead(G.I, s, kd); { const gw = P[11] === 4 ? G.Wn.grow : null; F.trim.reset(G.Tr, gw ? gw.act : null, gw && gw.act ? gw.act[8] : NaN, gw ? gw.pull0 : NaN); } if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more, nor a snapshot's part: build 240) // Build 156: home makes the plane of its image (the start plane when the growth is on), and the spider starts again at her seat with a full load
     U[12] = G.E.n; U[13] = G.E.m; U[14] = s; U[15] = s % L.sumSlots;
+    P[127] = F.stands.word(G.Sx, s, P); // build 253: the size of the plane as it stands, for the GPU's work in this step (particle/engine.js's recordSteps)
     P[41] = F.clock.next(G.C, s); // build 181: the slow motion's least kind for this slot (proc/clock.js), which the GPU's tdecide reads
   }
   function noseIs(m, home) { // build 241: easy mode's weight in the nose is m kg from this step on: the plane's masses on the CPU take it (proc/frame.js's masses), and the auto trim solves for the new balance point. home: the step brings the plane home, which reads it anew
@@ -136,8 +137,8 @@ FBF.main = (function () {
     // slots hold (the newest summary's place, its speed, the plane's reach: word 27), and the newest summary's slot had none. So a hit's first slots wait in no long queue (build 182: one a refresh)
     const r = G.ring; if (r.newest < 0 || !G.Wn) return false; const o = F.ring.at(r, r.newest), f = r.f;
     if (r.newest < G.touchAt) G.touchAt = -1e9; if (r.u[o + 14] & L.flag.touch) { G.touchAt = r.newest; return false; } if (r.newest - G.touchAt < 30) return false; // build 247: a plane that hopped off the ground a moment ago comes back with no hit. Before, each hop of a rolling plane held the page to one slot a refresh, half of the game's speed
-    const v = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]), ahead = G.C.tSub - G.C.tKnown + T.kmax * F.clock.h;
-    return F.world.gap(G.Wn, f[o + 1], f[o + 2], f[o + 3]) - f[o + 27] < v * ahead + F.SOLVE.touch.margin || (!!G.Wn.wood && G.Wn.wood.meets(G.Wn.box, r, r.newest, ahead)); // and a forest's wood on the plane's way (forestlab/limbs.js)
+    const ahead = G.C.tSub - G.C.tKnown + T.kmax * F.clock.h;
+    return F.keeper.closing(G.Wn, f, o, ahead, F.SOLVE.touch.margin) > F.keeper.HARD || (!!G.Wn.wood && G.Wn.wood.meets(G.Wn.box, r, r.newest, ahead)); // build 253: one that comes fast. Before, a low flight along the ground counted too, and it held the page to one slot a refresh, half of the game's speed. And a forest's wood on the plane's way (forestlab/limbs.js)
   }
   function submit(useClock, maxSteps, draw) { // the one path that records steps, a snapshot and a draw, and submits them: the frame loop, the warm-up and the replay all use it (its time at G.fn[FN.now], set by the caller)
     const dev = G.gpu.dev, first = G.C.k + 1, fn = G.fn, now = fn[F.FN.now];
