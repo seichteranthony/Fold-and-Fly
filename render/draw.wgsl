@@ -460,6 +460,24 @@ fn pside(P: Paper, s: u32, first: bool) -> vec3<f32> { // the outside of one of 
 struct POut {
   @builtin(position) p: vec4<f32>,
   @location(0) c: vec3<f32>,
+  @location(1) q: vec2<f32>, // build 262: the place on the square, for its feathers: across the plane's length, and along it from the front (0) to the tail (1)
+  @location(2) @interpolate(flat) v: u32, // what it is made of (proc/loot.js's KINDS; 0: paper)
+}
+// ---- The feathers that the plane wears (build 262; Tony, 2026-12-26: "I'll put you in charge of loot feather color"). Three feathers make a square, side by side, with their tips to the tail, in the colors of the bird that left them: a starling's is dark with a green and violet shine and pale tips, a merlin's blue gray with dark bars, a raven's black
+// with a blue shine, a falcon's slate with cream bars, a bald eagle's brown with a white end, a golden eagle's gold with brown bars. Colors: Claude's. small: how much of a feather a pixel takes, so far away only its color stays
+fn plume(v: u32, q: vec2<f32>, small: f32) -> vec3<f32> {
+  let x = clamp(q.x, 0.0, 0.9999) * 3.0; let lane = floor(x); let f = (x - lane) * 2.0 - 1.0; let y = clamp(q.y, 0.0, 1.0) + 0.03 * (lane - 1.0) * (lane - 1.0); let vee = y - 0.16 * abs(f); // vee: along a barb, which runs from the shaft back to the edge
+  let sheen = 0.5 + 0.5 * sin(5.0 * vee + 2.1 * lane + 1.4 * f); let bar = smoothstep(0.32, 0.62, sin(26.0 * vee + 0.6)); let tip = smoothstep(0.70, 0.76, vee);
+  var a = vec3<f32>(0.0); var m = vec3<f32>(0.0); // its color here, and its mean
+  if (v == 1u) { a = mix(mix(vec3<f32>(0.10, 0.27, 0.22), vec3<f32>(0.27, 0.15, 0.36), sheen), vec3<f32>(0.86, 0.80, 0.62), 0.9 * smoothstep(0.78, 0.84, vee) * smoothstep(0.75, 0.45, abs(f))); m = vec3<f32>(0.21, 0.23, 0.31); }
+  else if (v == 2u) { a = mix(mix(vec3<f32>(0.50, 0.60, 0.70), vec3<f32>(0.25, 0.31, 0.39), bar), vec3<f32>(0.90, 0.89, 0.84), 0.85 * smoothstep(0.84, 0.88, vee)); m = vec3<f32>(0.45, 0.53, 0.61); }
+  else if (v == 3u) { a = mix(vec3<f32>(0.09, 0.10, 0.14), vec3<f32>(0.24, 0.30, 0.52), 0.75 * sheen * smoothstep(1.0, 0.2, abs(f))); m = vec3<f32>(0.13, 0.15, 0.24); }
+  else if (v == 4u) { a = mix(vec3<f32>(0.34, 0.41, 0.48), vec3<f32>(0.90, 0.82, 0.64), bar * smoothstep(0.10, 0.34, abs(f))); m = vec3<f32>(0.52, 0.54, 0.54); }
+  else if (v == 5u) { a = mix(vec3<f32>(0.33, 0.22, 0.14) + 0.07 * sheen, vec3<f32>(0.98, 0.97, 0.93), smoothstep(0.42, 0.50, vee + 0.03 * sin(9.0 * f))); m = vec3<f32>(0.70, 0.64, 0.58); }
+  else { a = mix(mix(vec3<f32>(0.90, 0.67, 0.22), vec3<f32>(0.98, 0.83, 0.42), sheen), vec3<f32>(0.45, 0.27, 0.10), 0.85 * max(bar * step(vee, 0.62), tip)); m = vec3<f32>(0.80, 0.58, 0.24); }
+  a *= 0.96 + 0.08 * sin(90.0 * vee); let edge = max(smoothstep(0.90, 0.99, abs(f)), smoothstep(0.93, 0.985, y + 0.17 * f * f)); a = mix(a, 0.42 * m, 0.75 * edge); // its barbs, and the shade in which it lies on the next one
+  let bright = v == 1u || v == 3u; a = mix(a, select(vec3<f32>(0.20, 0.15, 0.11), vec3<f32>(0.52, 0.50, 0.50), bright), smoothstep(0.10, 0.05, abs(f)) * step(y, 0.93)); // its shaft
+  return mix(a, m, smoothstep(0.22, 0.60, small));
 }
 fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: the triangles (0, 1, 2) and (0, 2, 3), or (0, 2, 1) and (0, 3, 2) where the outside lies on the other side
   if (t == 0u || t == 3u) { return 0u; }
@@ -473,7 +491,7 @@ fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: t
   // a stick in the paper's own plane then lies behind the paper from the outside and in front of it from the inside. Each triangle has its own shade, so a fold shows its crease
   let s = vi / 6u; let t = vi % 6u; let P = paperOf(s);
   var o: POut;
-  if (P.on < 0.5) { o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); o.c = vec3<f32>(0.0); return o; } // no paper: its six vertices at one point outside the view, so it draws nothing
+  if (P.on < 0.5) { o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); o.c = vec3<f32>(0.0); o.q = vec2<f32>(0.0); o.v = 0u; return o; } // no paper: its six vertices at one point outside the view, so it draws nothing
   var flip = psd[s] < 0.0;
   if (P.K == 10u) { flip = cross(P.c1 - P.c0, P.c3 - P.c0).z < 0.0; } // build 149: a square at rest on the ground has its upper face as its front face, so the front faces' bias holds it in front of the ground whichever side lies up (the eye never stands under the ground). Its shade still goes by its own outside
   let r = prot(P.K); let ci = (pcorner(t, flip) + r) & 3u; let first = t < 3u;
@@ -485,9 +503,13 @@ fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: t
   let sh = select(0.80 + 0.10 * max(0.0, -d), 0.90 + 0.10 * max(0.0, d), out); // its outside is clean white in the light, and its inside a shade darker
   o.p = cam.vp * vec4<f32>(pget(P, ci), 1.0);
   o.c = vec3<f32>(0.98, 0.97, 0.94) * sh;
+  let nS = u32(cam.fm.w); o.v = (mrk[2u * nS + arrayLength(&psd) + s] >> 12u) & 15u; o.q = vec2<f32>(0.0); // (the square's count of builds and its material: particle/frame.wgsl's cntAt. psd has one word a square)
+  if (o.v != 0u) { let c = sqr[6u * s]; let y0 = rst[c.x].y; let y1 = rst[c.y].y; let y2 = rst[c.z].y; let y3 = rst[c.w].y; let du = y1 + y2 - y0 - y3; let dw = y2 + y3 - y0 - y1; let a = select(0.0, 1.0, ci == 1u || ci == 2u); let b = select(0.0, 1.0, ci >= 2u); // the way of the square that runs along the plane at rest
+    if (abs(du) > abs(dw)) { o.q = vec2<f32>(b, select(a, 1.0 - a, du > 0.0)); } else { o.q = vec2<f32>(a, select(b, 1.0 - b, dw > 0.0)); } }
   return o;
 }
 @fragment fn fsP(i: POut) -> @location(0) vec4<f32> {
+  let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(plume(i.v, i.q, small) * i.c.x / 0.94, 1.0); }
   return vec4<f32>(i.c, 1.0);
 }
 @vertex fn vsS(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { // build 216: the paper as the sun sees it: each square that shows, as the page draws it (its holes, its flaps, its loose squares in the air), from straight along the sun's way. No stick

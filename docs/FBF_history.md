@@ -3369,3 +3369,23 @@ Claude made these as three builds (255 to 257), and none of them went out before
 **How.** `render/coil.js` makes the line's points anew when something of it moved by a third of a px, and lays one outline round them on a canvas. A drawing takes 0.11 to 0.14 ms on the computer here. The page writes 4.5 times a picture, as before.
 
 **Checks here**, on the software GPU: 118 steps with a cut end in the same state as in build 260. 375 of 375 unit tests, with a new one that follows the line at each height and climb. No phone has run it at its commit.
+
+### Build 262: chests from the birds, and their feathers on the plane (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 15:02, on build 258: "The dial is a little large and a little rough. Needs to look like feathers a little. I need a loot chest with stuff to appear after each bird. A chest and counter. I open them individually or as a pile. I'll put you in charge of loot feather color and performance on the plane.  Not the instance items the natural paper."
+
+**What stands now** (spec 12.16 and 12.18).
+
+- The mark of a coming hit is a wreath of 12 barred feathers, a fifth smaller, with a feathered arrow. Its time, its lock and its pulse are as before.
+- Each bird leaves a chest. A drawn chest with a count stands under the small viewport. A tap opens one, "Open all" opens the pile.
+- The feathers of each kind of bird have their own colors, grip and weight. The spider mends with them, and she dresses the wing and the tail in them when she has nothing else to do.
+
+**In the step.** A square's count of builds holds its material in the bits above 12: the kind, its seams' share and its weight. The seams' dice, the build of a square and the joints' masses read it. Paper has 0 there, so a plane with no feather flies to the last bit as before. A free word of the step's inputs (95) carries the material of the square that is built.
+
+**A chest is one number** of 24 bits: the kind, the level, beaten or not, the strokes lost, and the dice. Its contents follow from it, so the log holds one input for each chest and one for each opening (kind 26), and a replay opens the same.
+
+**The save** is version 52, and a flight of version 51 comes over whole. Up to now each new version ended the flight.
+
+**Changed on the way, Claude's picks**: the feathers of a chest go by the bird's points, twice as many when it was beaten. The dressing counts as rest, because the waves wait while the spider mends, and they would wait for a whole wing of feathers.
+
+**Checks here**: all unit tests, seven of them new (`test/unit_loot.js`). The accept test's square that bends has squares of each kind now: masses, seams, marks and counts agree on the software GPU and the CPU step. The page's own loop with five chests ran with no error, and so did its save, also as version 51. No phone has run it yet.

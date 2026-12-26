@@ -146,5 +146,5 @@ FBF.dials = (function () {
     if (now - S.text > 1000 * TEXT || !S.last) { S.text = now; S.last = 1; digits(el.v, say(v), 44, 16, 1.32, -1, 'm/s'); digits(el.z, (vz > 0.05 ? '+' : vz < -0.05 ? '\u2212' : '') + say(Math.abs(vz)), 44, 16, 1.32, 1, 'm/s'); digits(el.t, say(S.h), 52, 15, S.h >= 999.5 ? 1.2 : 1.42, 0, 'm'); pools(); }
     speed(G, now);
   }
-  return { show: show, S: S, P: P, on: on, parts: () => el, share: share, level: LEVEL, pie: pie };
+  return { pen: { ink: ink, fill: fill, pic: pic, word: word, arc: arc, INK: INK, PAPER: PAPER, RED: RED, TAN: TAN, BARK: BARK }, show: show, S: S, P: P, on: on, parts: () => el, share: share, level: LEVEL, pie: pie };
 })();

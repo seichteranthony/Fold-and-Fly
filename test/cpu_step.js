@@ -15,7 +15,7 @@ FBF.cpuStep = (function () {
     O.ys = new Float64Array(3 * n); // build 180: the end of the slot's free move, on which its contacts were searched (touch, and again after each round with the solve's own move)
     O.jb = new Uint8Array(n); O.thru = new Uint8Array(n); // build 230: each joint's count of ends that let go, and 1 when it holds no paper (glueJ)
     O.poff = new Uint8Array(St.nQ); O.poffN = 0; // build 192: each square's paper flag (over), and their count
-    O.cnt = new Uint32Array(St.nS + St.nQ); O.over = 0; // build 190: each part's count of builds (particle/frame.wgsl's mrk after the marks), whose dice it rolls (Tony, 2026-12-16, 21:41), and the overspeed's charge in us (pcs's header + 8). Home keeps the counts
+    O.cnt = new Uint32Array(St.nS + St.nQ); O.vane = O.cnt.subarray(St.nS); /* build 262: the squares' own counts, with their materials (proc/loot.js) */ O.over = 0; // build 190: each part's count of builds (particle/frame.wgsl's mrk after the marks), whose dice it rolls (Tony, 2026-12-16, 21:41), and the overspeed's charge in us (pcs's header + 8). Home keeps the counts
     O.rk = new Float64Array(RKN * RKW); // build 243: the raven's stones (rocks)
     O.gone = new Uint8Array(n); // build 152: 1 for each joint of a part that left the step (particle/frame.wgsl's pieL, and pcs's last region). The step holds it where it is
     O.und = new Float64Array(n); O.unN = new Uint8Array(n); O.sink = new Float64Array(n); // sink (build 212): how far the ground bends each leg at the slot's end (m, straight up): the draw lifts its wheel or pin by it. Build 208: 1 for a joint that the spider built and that still stands under the ground, as the slot starts and as its contacts found it (trn's w on the GPU)
@@ -31,7 +31,7 @@ FBF.cpuStep = (function () {
     O.und.fill(0); if (!O.rest0) O.rest0 = new Uint8Array(St.nS + St.nQ); for (let t = 0; t < St.nT; t++) O.gl.share[t] = EN.share(St, O.rest0, St.nS + t); // each tie's share with no break: 1, or a half on a flap's strip
     if (!O.er) O.er = new Float64Array(St.nS * 6); setFlap(O, null); // each stick end's rest direction, with no flap bent
     for (let i = 0; i < O.n; i++) { for (let c = 0; c < 3; c++) { O.x[i * 3 + c] = St.pos[i * 4 + c]; O.v[i * 3 + c] = 0; O.xm[i * 3 + c] = O.x[i * 3 + c]; O.vm[i * 3 + c] = 0; O.w[i * 3 + c] = 0; } O.q[i * 4] = 0; O.q[i * 4 + 1] = 0; O.q[i * 4 + 2] = 0; O.q[i * 4 + 3] = 1; }
-    O.m.set(St.jointMass); if (O.brk) FBF.frame.masses(St, O.brk, O.m); // build 170 (particle/frame.wgsl's pre, then masJ): the design's masses, then each joint's from the parts that home's image holds
+    O.m.set(St.jointMass); if (O.brk) FBF.frame.masses(St, O.brk, O.m, O.vane); // build 170 (particle/frame.wgsl's pre, then masJ): the design's masses, then each joint's from the parts that home's image holds
   }
   function home(O, set) { // build 156: home, or a set, as particle/frame.wgsl's pre makes it. set { v, q, c }: every joint at the pose (the turn q, then the shift c) and at the velocity v, as if it had
     // always moved so (a cruise's start); without it the plane at rest. A joint that home's image holds as not built stands still where the pose puts it
@@ -690,9 +690,9 @@ FBF.cpuStep = (function () {
     for (let k = 0; k < St.nS; k++) if (lab[St.lnk[k * 4]] === r || lab[St.lnk[k * 4 + 1]] === r) O.brk[k] |= 64;
     for (let s = 0; s < St.nQ; s++) { const m = O.brk[St.nS + s], t = St.nS + 2 * s + (m & EN.OTHER ? 1 : 0); if (m >= EN.ACROSS && (lab[St.lnk[t * 4]] === r || lab[St.lnk[t * 4 + 1]] === r)) O.brk[St.nS + s] = 255; } // build 221: a stick across goes with the joint that it ends at
     if (!was) O.pc.gen++;
-    FBF.frame.masses(St, O.brk, O.m); // build 170 (masJ): a stick that left takes its half off the joint on the plane
+    FBF.frame.masses(St, O.brk, O.m, O.vane); // build 170 (masJ): a stick that left takes its half off the joint on the plane
   }
-  function buildPart(O, p, ang) { // builds 154 and 155 (spec 5.4; particle/frame.wgsl's grwA, grwS and grwB; Tony, 2026-12-13: what is missing is repaired in place, one part at a time: "stick stick
+  function buildPart(O, p, ang, mat) { // (mat, build 262: the material of a paper square, proc/loot.js's MAT; none: paper) builds 154 and 155 (spec 5.4; particle/frame.wgsl's grwA, grwS and grwB; Tony, 2026-12-13: what is missing is repaired in place, one part at a time: "stick stick
     // stick stick stick paper stick stick"). The part p is built: a stick k as k, a paper square s as sticks + s.
     // A stick that is not built (the mark 64) with both ends on the plane is glued where its ends stand: no mark, and no flow in its glue's history. With one end on the plane and its other
     // end gone, it brings that joint. The joint takes the place, the turn and the whole history of a point that is fixed to the frame of the stick's end on the plane: the place and the
@@ -724,14 +724,14 @@ FBF.cpuStep = (function () {
       }
     } else if (p - nS >= St.nQ) { // build 221: a stick across the bare square s, as the part sticks + squares + 2 s + w: along its tie w (proc/energy.js's ACROSS). What is on the square goes in the same step: paper, or another stick
       const s = (p - nS - St.nQ) >> 1, w = (p - nS - St.nQ) & 1, holds = (k) => k === FBF.frame.NONE || (O.brk[k] & 100) === 0;
-      if (s < St.nQ && !(O.poff[s] & 2) && [0, 1, 2, 3].every((e) => !gone[St.sq[s * 8 + e]] && holds(St.sq[s * 8 + 4 + e]))) { O.brk[nS + s] = 255 | EN.ACROSS | (w ? EN.OTHER : 0); O.cnt[nS + s]++; out = 0; }
+      if (s < St.nQ && !(O.poff[s] & 2) && [0, 1, 2, 3].every((e) => !gone[St.sq[s * 8 + e]] && holds(St.sq[s * 8 + 4 + e]))) { O.brk[nS + s] = 255 | EN.ACROSS | (w ? EN.OTHER : 0); O.cnt[nS + s] = (O.cnt[nS + s] + 1) & 0xfff; out = 0; }
     } else {
       const s = p - nS, holds = (k) => k === FBF.frame.NONE || (O.brk[k] & 100) === 0;
       if (!O.poff[s] && [0, 1, 2, 3].every((e) => !gone[St.sq[s * 8 + e]] && holds(St.sq[s * 8 + 4 + e]))) { O.brk[nS + s] = 0; // build 192: not a square that would peel again (the paper's flag)
-         O.pap.fill(0, s * PP, (s + 1) * PP); O.cnt[p]++; out = 0; } // build 190: and new dice for its seams
+         O.pap.fill(0, s * PP, (s + 1) * PP); O.cnt[p] = ((O.cnt[p] + 1) & 0xfff) | ((mat || 0) << 12); out = 0; } // build 190: and new dice for its seams
     }
     O.pc.gen++; O.pc.cnt = [-1, -1, -1]; // the generation, and counts that no summary gives: the search starts again in this step (searchStep; grwB)
-    FBF.frame.masses(St, O.brk, O.m); // build 170 (particle/frame.wgsl's masJ, after grwS): each joint's mass from its built parts, so a part's mass comes with it
+    FBF.frame.masses(St, O.brk, O.m, O.vane); // build 170 (particle/frame.wgsl's masJ, after grwS): each joint's mass from its built parts, so a part's mass comes with it
     return out;
   }
   function takePart(O, p) { // build 158 (spec 5.4; particle/frame.wgsl's grwS, grwB and pieG; Tony, 2026-12-15: "reconfigured one piece at a time after its been broken, then built again"). The
@@ -752,7 +752,7 @@ FBF.cpuStep = (function () {
           gone[j] = 1; lab[j] = j; for (let c = 0; c < 3; c++) { O.v[j * 3 + c] = 0; O.vm[j * 3 + c] = 0; O.xm[j * 3 + c] = O.x[j * 3 + c]; O.w[j * 3 + c] = 0; } } }
     } else if (p - nS < St.nQ && O.brk[p] !== 255) { O.brk[p] = 255; out = 0; }
     O.pc.gen++; O.pc.cnt = [-1, -1, -1];
-    FBF.frame.masses(St, O.brk, O.m); // build 170 (masJ): a part that came off takes its mass with it. An end with no built part keeps its mass until the search takes it out
+    FBF.frame.masses(St, O.brk, O.m, O.vane); // build 170 (masJ): a part that came off takes its mass with it. An end with no built part keeps its mass until the search takes it out
     return out;
   }
   const qbp = new Float64Array(4);
@@ -760,7 +760,7 @@ FBF.cpuStep = (function () {
     const n = O.n, h = 1 / FBF.TIME.rate, St = O.St, x = O.x, v = O.v, y = O.y, W = O.W, tr = { b: -1, al: [], als: [], rl: 0, G: [], dt: h, contacts: 0, sub: false, restart: false, hold: false, j: 0 }; // inp.catch: the catch is on
     if (O.brk && inp.leave !== undefined && inp.leave !== null && inp.leave < n) leavePart(O, inp.leave); // build 152: a leave that names a joint's number names that joint's piece (pieL), at the step's start: the step holds the part from this slot on
     if (O.brk && inp.take !== undefined && inp.take !== null) tr.took = takePart(O, inp.take); // build 158: a take (grwS, grwB), the part that the input names. A step with a take builds none
-    else if (O.brk && inp.build !== undefined && inp.build !== null) tr.joined = buildPart(O, inp.build, inp.flap); // builds 154 and 155: a join (grwA, grwS, grwB), the part that the input names, at the step's start, after a leave of the same step
+    else if (O.brk && inp.build !== undefined && inp.build !== null) tr.joined = buildPart(O, inp.build, inp.flap, inp.mat); // builds 154 and 155: a join (grwA, grwS, grwB), the part that the input names, at the step's start, after a leave of the same step
     if (inp.cut !== undefined && inp.cut !== null) { // the double tap's cut (build 141; particle/frame.wgsl's cutS): every stick of the plane that crosses the chordwise plane at inp.cut along the design's span snaps, before the slot reads the breaks
       const x0 = Math.fround(inp.cut), lab = O.pc.lab, main = O.pc.main;
       for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1]; if ((St.pos[i * 4] - x0) * (St.pos[j * 4] - x0) < 0 && lab[i] === main && lab[j] === main) O.brk[k] |= 4; }

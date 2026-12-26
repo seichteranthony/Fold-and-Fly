@@ -219,7 +219,7 @@ FBF.keeper = (function () {
     // Build 205: the plane does not feel a motor change: the lever moves to where the new motor pulls as the old one did (at standby and at full it stays), and a new engine shares the pull of the engines before it
     // Build 215: each engine has a charge of its own (CH: a share of a full band). The bands stay split evenly, so an engine keeps its charge when a new one takes a part of its bands, and the new one starts with the mean charge; the unwound bands of a lost engine thin out the charge of the others
     const pk = Wn.pk, G = Wn.grow; if (!G || !G.margs) return; let part = 1, moved = false; const M0 = G.motor, m0 = K[EM], n0 = bits(m0); // part: each engine's pull after, as a share of its pull before
-    if (c[34] > 0 || c[29] > 0 || c[109] > 0) for (let e = 0; e < NE; e++) CH[e] = (m0 >> e) & 1 ? FBF.motor.charge(M0, K[ET + e]) : 0;
+    if (c[34] > 0 || c[29] > 0 || c[109] > 0 || c[142] > 0 || c[147] > 0) for (let e = 0; e < NE; e++) CH[e] = (m0 >> e) & 1 ? FBF.motor.charge(M0, K[ET + e]) : 0;
     if (c[34] > 0 && c[34] - 1 !== m0) { const m1 = c[34] - 1, n1 = bits(m1), kept = m0 & m1, add = bits(m1 & ~m0); let sum = 0, act = 0; for (let e = 0; e < NE; e++) if ((kept >> e) & 1) { sum += CH[e]; act += K[EA + e]; }
       const k = bits(kept), fresh = n0 > 0 ? (add > 0 ? Math.max(0, sum * (n1 / n0 - 1) / add) : 0) : FBF.motor.charge(M0, K[30]); // (a plane with no engine kept its last charge in K[30])
       for (let e = 0; e < NE; e++) { if (!((m1 >> e) & 1)) CH[e] = 0; else if ((m0 >> e) & 1) CH[e] *= Math.min(1, n1 / n0); else { CH[e] = fresh; K[EX + e] = K[29]; K[EA + e] = k > 0 ? act / k : K[31]; K[EL + e] = K[EA + e]; } }
@@ -229,6 +229,7 @@ FBF.keeper = (function () {
     for (let i = 0; i < c[29]; i++) { const cell = c[30 + i]; if (!FBF.pickups.take(pk, cell)) continue; const g = c[79 + i] || 0, k = FBF.pickups.sizeOf(Wn.Wd.valley, cell, g), what = FBF.pickups.kindOf(Wn.Wd.valley, cell, g); // (g, build 225: what the page's pickup held)
       if (what === 1) { pk.sticks += k; continue; } if (what === 2) { pk.paper += k; continue; } if (what === 3) { pk.blades += k; continue; } gain(k); } // build 204: sticks and paper go into the inventory
     if (c[109] > 0) { pk.sticks = Math.max(0, pk.sticks + c[110]); pk.paper = Math.max(0, pk.paper + c[111]); if (c[112] > 0) gain(c[112]); else if (c[112] < 0) { pk.bands = Math.max(1, pk.bands + c[112]); moved = true; } } // build 237: a trade with the crow (an input of kind 21). Its bands join wound, as a pickup's, and the ones that the player gives leave with their share of the charge
+    if (c[142] > 0 || c[147] > 0) { const q = FBF.loot.step(pk, c); if (q) { pk.sticks += q.sticks; pk.paper += q.paper; if (q.bands > 0) gain(q.bands); } } // build 262: the birds' chests come and open. Their bands join wound, as a pickup's do
     if (moved) { const M = motorOf(Wn), V = K[34], m = K[EM], n = Math.max(1, bits(m)); let turns = 0, act = 0; G.motor = M;
       for (let e = 0; e < NE; e++) if ((m >> e) & 1) { const t0 = (m0 >> e) & 1 ? K[ET + e] : K[30], t = FBF.motor.turnsAt(M, CH[e]); if (!((K[MA] >> e) & 1) && K[EA + e] > 0 && K[EA + e] < 1) { const T0 = FBF.motor.run(M0, K[EA + e], false, t0, V, EO, K[EB + e]).T; if (T0 > 1e-4) K[EA + e] = FBF.motor.leverFor(M, T0 * part, t, V, K[EB + e]); } K[ET + e] = t; turns += t; act += K[EA + e]; } // (build 216: the engines that follow the big throttle; one that the player set by hand keeps its share)
       if (m) { K[30] = turns / n; K[31] = act / n; } }
@@ -279,6 +280,7 @@ FBF.keeper = (function () {
     web(K, ctl || null, P, P[1] === 1 && !!Wn.grow, Wn ? Wn.pk : null); // build 214: the crane's string
     chunk(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 231: the chunk that the spider webs
     holds(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 237: the birds' holds
+    P[95] = ctl && ctl[15] > 0 && P[1] === 1 ? FBF.loot.MAT[ctl[141]] : 0; // build 262: the material of the square that this step builds (particle/frame.wgsl's grwS), in a word that the first hold leaves free
     rocks(K, ctl || null, P, P[1] === 1 && !!Wn.grow, ring, s); // build 243: the raven's stones
     gun(K, ctl || null, P, P[1] === 1 && !!Wn.grow, ring, q); // the first gun's kick
     P[71] = calm(K, s, P, Wn, ring, q);

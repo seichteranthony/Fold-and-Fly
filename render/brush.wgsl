@@ -192,7 +192,7 @@ fn shaken(u: f32, seed: f32, sh: f32, ppm: f32, h: f32) -> vec3<f32> { // the sh
 }
 
 // ---- The paper: clean white, and a shade darker from its inside. It hides what lies behind it
-@fragment fn fsPB(i: POut) -> @location(0) vec4<f32> { let inside = step(i.c.x, 0.87); return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * (1.0 - 0.07 * inside)), 1.0); }
+@fragment fn fsPB(i: POut) -> @location(0) vec4<f32> { let inside = step(i.c.x, 0.87); let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(tone(plume(i.v, i.q, small) * (1.0 - 0.10 * inside)), 1.0); } /* build 262: a square of feathers */ return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * (1.0 - 0.07 * inside)), 1.0); }
 // ---- The land for now: bare white paper that hides what lies behind it, with the outline of the plane's shadow
 @fragment fn fsWB(i: WOut) -> @location(0) vec4<f32> { return land(i.w); }
 @fragment fn fsTB(i: TOut) -> @location(0) vec4<f32> { let w = i.w; let c = land(w); if (w.x > cam.pat.x && w.x < cam.pat.z && w.y > cam.pat.y && w.y < cam.pat.w) { discard; } return c; }

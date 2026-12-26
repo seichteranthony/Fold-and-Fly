@@ -39,7 +39,7 @@ struct Step {
   fs: vec4<f32>,   // build 218, the spider's webs on what broke off, while the float carries the plane (webS, haulF, airL, webT; FBF.PHYS.reel): how a part slows near its place in the plane (1/s; 0: no float), its fastest turn (rad/s; build 239), its most speed (m/s), the webs' grip on that motion (1/s)
   ba: vec4<f32>,   // build 231, the chunk that the spider webs (proc/keeper.js's chunk): the low corner of its box (m, in the design); w (build 239): 1 while the listed sticks are free, 2 while every damaged stick is (webS)
   bb: vec4<f32>,   // the box's high corner; w 1 while she works on it (0: no chunk)
-  hd: array<vec4<f32>, 4>, // build 237, the birds' two holds (proc/keeper.js's holds), 2 a hold: the part that a bird holds plus 1 (0: none), its place there (on a stick the share of the way from joint i to joint j, on a paper square its edge), the bird's most pull (N), 0; then the load that the part takes from it in the step (N, in the world), 0
+  hd: array<vec4<f32>, 4>, // build 237, the birds' two holds (proc/keeper.js's holds), 2 a hold: the part that a bird holds plus 1 (0: none), its place there (on a stick the share of the way from joint i to joint j, on a paper square its edge), the bird's most pull (N), 0 (build 262: in the first hold's place the material of the square that this step builds, proc/loot.js's MAT; grwS); then the load that the part takes from it in the step (N, in the world), 0
   fr: array<vec4<f32>, 2>, // build 239: up to 8 sticks, each as its number and 1 (0: none), which are free from this step on, or with a minus free no more (webS)
   rk: array<vec4<f32>, 3>, // (the last word, build 253: the size of the plane and its paper squares: proc/stands.js's word) build 243, the raven's stones (rockS): (the stone that starts in this step plus 1, 1 while one is in play, its mass (kg), its radius (m)), (its place (m, in the world), 0), (its speed (m/s), 0)
 }
@@ -267,15 +267,15 @@ const LSLOTS = 64u; // build 181: FBF.LAYOUT.sumSlots, the GPU's ring of summari
 const NONE = 0xFFFFFFFFu; // a square's edge with no stick: a flap's strip has one, its edge 3, and it holds no paper (build 130; FBF.frame.NONE)
 fn nQ() -> u32 { return (D.s.z - D.s.y) / 2u; } // the paper squares: two ties each, links nS + 2 s and nS + 2 s + 1 (tie A from corner 0 to 2, tie B from corner 1 to 3)
 fn glued(m: u32, e: u32, b: u32) -> f32 { return select(0.0, 1.0, ((m >> e) & 1u) == 0u && (b & (B_SNAP | B_SEV)) == 0u); } // edge e of a square with the peeled edges m and its stick's breaks b: 1 while it holds the paper (a snapped or severed stick lets it go)
-fn cntAt(p: u32) -> u32 { return D.s.y + nQ() + p; } // build 190: where mrk holds part p's count of builds (a stick k as k, a paper square s as sticks + s), after the marks. Home keeps them
+fn cntAt(p: u32) -> u32 { return D.s.y + nQ() + p; } // (build 262: a paper square's word holds its material too, above the count's 12 bits: proc/loot.js. 0 there is plain paper) build 190: where mrk holds part p's count of builds (a stick k as k, a paper square s as sticks + s), after the marks. Home keeps them
 fn poffAt(s: u32) -> u32 { return 2u * (D.s.y + nQ()) + s; } // build 192: where mrk holds paper square s's flag (1: overspeed would peel it again if it were patched now; over), after the counts
 fn glueShare(k: u32, e: u32, c: u32) -> f32 { // glued end e of stick k: its strength's seeded scatter, 1 + s (2 u - 1) with u from a hash of the end (proc/frame.js's share, the same hash). Build 190: c, the stick's count of builds, joins the hash (0: the dice of before)
   var x = (dieOf(k) * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
   return 1.0 + Wd.b.z * (2.0 * (f32(x >> 9u) / 8388608.0) - 1.0);
 }
 fn seamShare(k: u32, e: u32, c: u32) -> f32 { // build 182: a paper seam's dice (edge e of tie k, the band's numbering), proc/frame.js's seam: the glue's scatter, or a critical fail (Wd.n.w rolls of 65536 at Wd.q.w). Build 190: c, its square's count of builds, joins the hash
-  var x = (dieOf(k) * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
-  return select(1.0 + Wd.b.z * (2.0 * (f32(x >> 9u) / 8388608.0) - 1.0), Wd.q.w, (x & 0xFFFFu) < Wd.n.w);
+  var x = (dieOf(k) * 2u + e + 0x9e3779b9u) ^ ((c & 0xFFFu) * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
+  return (1.0 + f32((c >> 16u) & 0xFFu) / 128.0) * select(1.0 + Wd.b.z * (2.0 * (f32(x >> 9u) / 8388608.0) - 1.0), Wd.q.w, (x & 0xFFFFu) < Wd.n.w); // (build 262: a feather's seams hold more than paper's)
 }
 fn tackF(k: u32, dl: f32) -> vec2<f32> { // a cracked stick's tack at its stretch dl (build 128: Tony's 2B at build 117 and his A at build 118; proc/energy.js's tack): its pull, and its stiffness for the
   // step's matrix. Each cracked end's glue string pulls with the tack T, rising over the glue's thickness t (ks = T (1 - t / F) / t) and fading to nothing at the fade F, the stretch shared between the cracked ends
@@ -2221,7 +2221,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
     if (i != a || a >= nQ()) { return; }
     let c = sqr[SQ * a]; let ed = sqr[SQ * a + 1u];
     if ((mrk[poffAt(a)] & 2u) == 0u && gst(c.x) == 0u && gst(c.y) == 0u && gst(c.z) == 0u && gst(c.w) == 0u && bholds(ed.x) && bholds(ed.y) && bholds(ed.z) && bholds(ed.w)) {
-      mrk[nS + a] = Q_NONE | ACROSS | select(0u, OTHER, (q & 1u) == 1u); mrk[cntAt(nS + a)] = mrk[cntAt(nS + a)] + 1u;
+      mrk[nS + a] = Q_NONE | ACROSS | select(0u, OTHER, (q & 1u) == 1u); mrk[cntAt(nS + a)] = (mrk[cntAt(nS + a)] + 1u) & 0xFFFu;
     }
     return;
   }
@@ -2229,7 +2229,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
   if (i != s || s >= nQ()) { return; }
   let c = sqr[SQ * s]; let ed = sqr[SQ * s + 1u];
   if (mrk[poffAt(s)] == 0u && gst(c.x) == 0u && gst(c.y) == 0u && gst(c.z) == 0u && gst(c.w) == 0u && bholds(ed.x) && bholds(ed.y) && bholds(ed.z) && bholds(ed.w)) { // build 192: not a square that would peel again (the paper's flag, over) // whole in its place. Paper of it that still flies goes (Tony: the repair takes its place back)
-    mrk[nS + s] = 0u; mrk[cntAt(nS + s)] = mrk[cntAt(nS + s)] + 1u; // build 190: and new dice for its seams
+    mrk[nS + s] = 0u; mrk[cntAt(nS + s)] = ((mrk[cntAt(nS + s)] + 1u) & 0xFFFu) | (u32(S.hd[0].w + 0.5) << 12u); // build 262: with the material that the input names (feathers, or 0: paper). A square that is whole takes it too, in place of what it was made of. build 190: and new dice for its seams
     for (var t = 0u; t < PPV; t++) { pap[PPV * s + t] = vec4<f32>(0.0); }
   }
 }
@@ -2258,7 +2258,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
   var m = jms[j];
   for (var e = inc[j]; e < inc[j + 1u]; e++) {
     let k = inc[e] >> 1u;
-    if (k < nS) { if ((mrk[k] & B_GONE) == 0u) { m += jms[n + k]; } } else { let q = mrk[nS + ((k - nS) >> 1u)]; if (!noPaper(q)) { m += jms[n + k]; } else if (lies(q, (k - nS) & 1u)) { m += jms[n + D.s.z + k - nS]; } } // (build 221: or half of the stick across: jms holds it after the links)
+    if (k < nS) { if ((mrk[k] & B_GONE) == 0u) { m += jms[n + k]; } } else { let q = mrk[nS + ((k - nS) >> 1u)]; if (!noPaper(q)) { m += jms[n + k] * (1.0 + f32(bitcast<i32>(mrk[cntAt(nS + ((k - nS) >> 1u))]) >> 24u) / 128.0); } else if (lies(q, (k - nS) & 1u)) { m += jms[n + D.s.z + k - nS]; } } // (build 221: or half of the stick across: jms holds it after the links)
   }
   if (S.pr.w > 0.0 && f32(j) == jms[n + D.s.z + 2u * nQ()]) { m += S.pr.w; } // build 241: easy mode's weight in the nose
   if (m > 0.0) { pos[2u * j] = vec4<f32>(pos[2u * j].xyz, 1.0 / m); }

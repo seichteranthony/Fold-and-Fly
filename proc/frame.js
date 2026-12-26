@@ -198,8 +198,9 @@ FBF.frame = (function () {
   }
   function seam(k, e, c) { // build 182: a paper seam's dice (edge e & 1 of tie k, the band's numbering): the glue's scatter (share's), or a critical fail at critShare in one seam of 1 / crit (spec 5.2; particle/frame.wgsl's seamShare, the same hash).
     // Build 190 (Tony, 2026-12-16, 21:41: "When the spider repairs stuff it should get new dice"): c, its square's count of builds, joins the hash. A count of 0 (or none) rolls the dice of build 182
-    let x = ((k * 2 + e + 0x9e3779b9) ^ Math.imul(c || 0, 0x85ebca6b)) >>> 0; x = (x ^ (x >>> 16)) >>> 0; x = Math.imul(x, 0x7feb352d) >>> 0; x = (x ^ (x >>> 15)) >>> 0; x = Math.imul(x, 0x846ca68b) >>> 0; x = (x ^ (x >>> 16)) >>> 0;
-    const g = PHYS.build.glue; return (x & 0xFFFF) < Math.round(g.crit * 65536) ? g.critShare : 1 + g.scatter * (2 * ((x >>> 9) / 8388608) - 1);
+    // Build 262: the bits above the count's 12 hold the square's material, and a feather's seams hold more than paper's (proc/loot.js)
+    let x = ((k * 2 + e + 0x9e3779b9) ^ Math.imul(c & 0xfff, 0x85ebca6b)) >>> 0; x = (x ^ (x >>> 16)) >>> 0; x = Math.imul(x, 0x7feb352d) >>> 0; x = (x ^ (x >>> 15)) >>> 0; x = Math.imul(x, 0x846ca68b) >>> 0; x = (x ^ (x >>> 16)) >>> 0;
+    const g = PHYS.build.glue; return (1 + ((c >>> 16) & 255) / 128) * ((x & 0xFFFF) < Math.round(g.crit * 65536) ? g.critShare : 1 + g.scatter * (2 * ((x >>> 9) / 8388608) - 1));
   }
   function share(k, e, c) { // glued end e of stick k: its strength's seeded scatter, 1 + s (2 u - 1) with u from a hash of the end (spec 5.2; particle/frame.wgsl's glueShare, the same hash).
     // Build 190: c, the stick's count of builds, joins the hash, so each build rolls new dice. A count of 0 (or none) rolls the dice of build 121
@@ -220,13 +221,13 @@ FBF.frame = (function () {
   // a paper edge's grip (Tony's call A at build 128: the glue lets go of the stick or of the paper, whichever is weaker, and the same glue holds both): the glue's grip as a peel energy (J/m^2), the elastic
   // energy its layer holds when its stress reaches its strength, strength^2 t / (2 E): 30 J/m^2. So it follows the glue's feel strength. Before build 129: the paper's own splitting, 20 J/m^2
   const peel = PHYS.build.glue.strength * PHYS.build.glue.strength * PHYS.build.glue.t / (2 * PHYS.build.glue.E);
-  function masses(St, mrk, m) { // build 170 (spec 5.1; particle/frame.wgsl's masJ): each joint's mass from the parts that are there. A joint's own weights (a prop and the hamster's wheel, a gear's wheel),
+  function masses(St, mrk, m, vane) { // (vane, build 262: each square's count of builds with its material, proc/loot.js: a feather weighs less or more than paper. None: all paper) build 170 (spec 5.1; particle/frame.wgsl's masJ): each joint's mass from the parts that are there. A joint's own weights (a prop and the hamster's wheel, a gear's wheel),
     // then, in the joint's order of links, half of each stick that is built (no mark 64) and a quarter of the paper of each square that is there (not 255), through its two ties, or (build 221) half of the stick across a bare square. A joint with
     // nothing there keeps the mass that m holds: it is gone, or a take left it, and the pieces' search takes it out of the step (pieG). mrk: each stick's marks, then each square's (the step's).
     // With every part there it is the design's mass (jointMass, which make sums in the build's own order, so the design's numbers stay as they were)
     // St.nose.m (build 241): easy mode's weight as the newest step has it (kg), at the joint St.nose.j
     const n = St.n, nS = St.nS, inc = St.inc, sh = St.mshare, lp = St.lump, bare = FBF.energy.bare, nw = St.nose && St.nose.m > 0 ? St.nose : null;
-    for (let j = 0; j < n; j++) { let s = lp[j]; for (let e = inc[j]; e < inc[j + 1]; e++) { const k = inc[e] >> 1; if (k < nS ? (mrk[k] & 64) === 0 : !bare(mrk[nS + ((k - nS) >> 1)])) s += sh[k]; else if (FBF.energy.lies(mrk[nS + ((k - nS) >> 1)], (k - nS) & 1)) s += St.acrossM[k - nS]; } if (nw !== null && j === nw.j) s += nw.m; if (s > 0) m[j] = s; }
+    for (let j = 0; j < n; j++) { let s = lp[j]; for (let e = inc[j]; e < inc[j + 1]; e++) { const k = inc[e] >> 1; if (k < nS ? (mrk[k] & 64) === 0 : !bare(mrk[nS + ((k - nS) >> 1)])) s += vane && k >= nS ? sh[k] * (1 + (vane[(k - nS) >> 1] >> 24) / 128) : sh[k]; else if (FBF.energy.lies(mrk[nS + ((k - nS) >> 1)], (k - nS) & 1)) s += St.acrossM[k - nS]; } if (nw !== null && j === nw.j) s += nw.m; if (s > 0) m[j] = s; }
     return m;
   }
   return { make: make, sizeOf: sizeOf, masses: masses, KIND: KIND, NONE: 0xFFFFFFFF, skinCorners: skinCorners, hullsOf: hullsOf, share: share, loss: loss, glueF: glueF, peel: peel, seam: seam }; // NONE: a square's edge with no stick (St.sq holds it for a strip's free edge)

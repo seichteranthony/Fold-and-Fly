@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 259 against the game
+### 2.1 Build 262 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 259):
+**Built** (the new code, builds 95 to 262):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -87,7 +87,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The ground (9.6): the gear on its springy legs (b212), the float that carries a plane at rest on the ghosts of its missing legs (b213), the spider's crane that winches a plane over which lies on its back or its side (b214), wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and Home.
 - The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. It is drawn in brush, with washes, stipple and rocks, and the woods of cherry, elm, birch and oak stand along it, solid from 25 mm on, through four seasons (b256; `render/README.md`, `forestlab/README.md`). The sun and the moon cross the sky, and the paper casts the outline of its shadow (b216).
 - The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238), and so do the raven (b243), the falcon and the starlings (b248), and the eagle (b251). The other birds' calls wait for those birds, the fire's sound waits for a fire, and the nine guns' sounds (b242) wait for the first gun.
-- The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243), with levels 1 to 10 (b245). The falcon that strikes the wing's root with its fists (12.11, b248), with levels 1 to 10. The flock of starlings that takes one part each off the wing tips (12.12, b248), 6 birds at level 1 and 24 at level 10. The golden eagle, the boss at level 10, that tears off half of the tail or more (12.13, b251). The bald eagle that charges at the tail in the waves before the boss (12.17, b258). The waves that they come in, with levels that go up (12.14, b251).
+- The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243), with levels 1 to 10 (b245). The falcon that strikes the wing's root with its fists (12.11, b248), with levels 1 to 10. The flock of starlings that takes one part each off the wing tips (12.12, b248), 6 birds at level 1 and 24 at level 10. The golden eagle, the boss at level 10, that tears off half of the tail or more (12.13, b251). The bald eagle that charges at the tail in the waves before the boss (12.17, b258). The waves that they come in, with levels that go up (12.14, b251). From b262 on each bird leaves a chest of loot, and the spider dresses the plane in its feathers (12.18).
 - The first gun (13.3, 13.6, b249): Professor Pip fires a light slingshot out of the cabin's left window, or from the open hull while the plane has no cabin. He aims by himself at the nearest bird, and a tap gives him a target. He spares the crow. His shots fly by their weight and drag, a hit turns a part of a bird into strokes and then takes it off, and each shot kicks the plane. His look is a setting (Tony, 2026-12-26: "Make it a setting."): ink on paper, brush strokes or cut paper. The gun has its small size alone. The other sizes, the other gunners and the merges are not built.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
@@ -502,6 +502,7 @@ Each break comes at a slot's end, so its load moves to the links nearby in the n
 - **Overspeed** [Tony, 2026-12-16, 21:25 and 21:37: "Oh, when speed is over 7ish, we should start losing squares to overspeed", and "A. but it should be very gradual if we're scaling by glue dice, put critical fails down near 5. And calc each seam so all have to fail for it to fly away. Very spread out, maybe a global proc cap, like a few per second"]. A seam's limit is 7 m/s times its dice, at the square's own airspeed. One seam lets go at a time, the most past its limit first, at most 3 a second [Claude's number from "a few per second"]. **The zip** [Tony, 2026-12-17: "A." and "Like a whole square"]: a seam's limit falls with the square root of its square's seams that still hold, so a whole square, a whole strip too, holds to 7 m/s times its dice, and a square with fewer seams lets go sooner.
 - **The paper's flag** [Tony, 2026-12-17, 22:08: "Skip paper that would peel"]: a square that would peel again at once, if the spider patched it now, carries a flag. The spider leaves it until the plane slows. Since b221 the flag has two more meanings. A square that stands out of its shape gets no paper, because new paper would let go at once. And a bare square once a corner of it stood off its shape by 0.35 of what paper takes needs a stick across [Claude's number, 0.5 up to b221: in the lab an end of the start plane's bare nose cracked while its squares stood off by 0.4 of it].
 - **New dice for each build** [Tony, 2026-12-16, 21:41: "When the spider repairs stuff it should get new dice"]: each part counts its builds, and the dice's hash reads the count.
+- **A square of feathers** [b262]: its seams take its kind's share of the energy that tears paper off, with the same dice, and it weighs its kind's share of paper (12.18). So overspeed, hits and bends take it later.
 
 Still to build:
 - **Paper's glue strings** [Tony after build 198]: "The sticky glue breaks that string out are meant to be on the paper that falls off. So it can dangle speed lost squares a bit before breaking away." Today only a stick's cracked end has a string.
@@ -771,7 +772,7 @@ Still to build:
 - **The design page** [new: Tony, 2026-12-02, builds 71 and 80]: a button that appears once the player has found the matchstick plane. It works in flight or on the ground, and the spider then grows the plane toward the new design, one part at a time. Anchor points cast rays at chosen angles, and the builder fills between them. The player sets the wing sweep, the prop spacing and place, the band spar's length, a few driving numbers, body features and the crew's posts. The page computes its numbers once per 20 s, or on a change of view. Later [later]: it drags whole structures (the tail, or a wing by its tip to set its lean).
 - **A new engine as a level up** [Tony, 2026-12-02]: a prop goes on when the body can support it. It plays out in view: the spider builds the new engine's hull and wing stub from the decoration (railings, antennas, a flag, hull paper the frame does not need, the crew box), attaches a prop, and the hamster winds it.
 - **Shrinkage** [new: build 71]: a shot-up plane shrinks. Repairs aim at the nearest stable layout that the parts on hand allow. Parts leave evenly from the wing tips down to a stable two-prop core, so control authority stays. Asymmetry is fine if the plane flies. Tony, 2026-12-11: "The parts will be transfered from good wingtip to broken wing to stabilize the craft while the player reaches in and tugs the edge of the paper". [Claude's reading, to confirm when it is built: she moves a part only when the stock cannot mend the break]
-- **Storage and materials** [new: builds 57 and 71]: a part-count slider from the current count to a predicted maximum from the step's times, with parts past it in storage. Paper and matchsticks build the central frame. Grass serves at 75% when they are short, at the extents. Feathers from birds replace paper at 125% (three feathers to a square). Materials spread evenly to keep the balance. In an emergency the spider builds a basic two-engine plane of grass.
+- **Storage and materials** [new: builds 57 and 71]: a part-count slider from the current count to a predicted maximum from the step's times, with parts past it in storage. Paper and matchsticks build the central frame. Grass serves at 75% when they are short, at the extents. Feathers from birds replace paper at 125% (three feathers to a square) [built at b262, with a grip and a weight for each kind of bird: 12.18]. Materials spread evenly to keep the balance. In an emergency the spider builds a basic two-engine plane of grass.
 - [later] A flying wing with no proper tail, as a challenge. Soup cans skin a fuselage past a count of bands, to show a beefy ball of bands.
 
 ### 9.2 Power
@@ -1411,7 +1412,7 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
 - **On the screen**: the most urgent birds have the marks, the small viewport and pictures of their own. All others share one picture. What it costs: 12.15.
 - **"Send a bird"** brings the eagle first, at level 10 and at level 1, then waves 5, 12 and 21, then the single birds.
 - **Professor Pip against a wave** (13.6, in the lab, waves 3, 10, 20 and 25, five each, with build 250's tougher big birds): one bird in seven or so falls to his slingshot, all of them merlins and falcons of level 1 to 3. The larger ones lose their attack at a hit and stay up. The wave takes 55 to 95 s.
-- **Not built yet**: the chests of a wave.
+- **The chests** [b262]: each bird of a wave leaves one (12.18). Not built yet: weapon cards in them (13.10).
 
 ### 12.15 What the birds cost [b251]
 
@@ -1429,19 +1430,19 @@ Tony, 2026-12-26, 01:02: "And do a performance check." His phone's report of bui
 - **The bodies**: a mesh lies in the bird's own frame, and the GPU turns it (a table of 64 turns). What is small on the screen has few faces, what is tiny has fewer, and both keep their mesh for 1/30 s and 1/20 s of the flight's time, so their wings move in steps, as in a cartoon, while their flight stays smooth. What no view shows is not made.
 - **The step**: a ball of a bird asks for all rounds of the solve only while it may meet the plane within 0.2 s (`comes` in `proc/keeper.js`).
 
-### 12.16 The mark of a coming hit [b258]
+### 12.16 The mark of a coming hit [b258, its feathers b262]
 
-Tony, 2026-12-26, 10:29: "No line from the bird, just the incoming hit.  It should be a nice 3d thing oriented wth the plane and with timing indicators." 12:04, after the first pictures: "Let's make the pips of that ring a little less tall. And the dodge window shrinks to 1/3rd. It's a little to bright red maybe. Add some dark orange accents throughout. And it should have an instability to it, like a pulse of the ring diameter and the pieces move apart and together". The shape and the numbers are Claude's.
+Tony, 2026-12-26, 10:29: "No line from the bird, just the incoming hit.  It should be a nice 3d thing oriented wth the plane and with timing indicators." 12:04, after the first pictures: "Let's make the pips of that ring a little less tall. And the dodge window shrinks to 1/3rd. It's a little to bright red maybe. Add some dark orange accents throughout. And it should have an instability to it, like a pulse of the ring diameter and the pieces move apart and together". 15:02, on build 258: "The dial is a little large and a little rough. Needs to look like feathers a little." The shape and the numbers are Claude's.
 
-- **A thing of folded paper on the plane**: a dial of 12 blocks lies round the place that the hit will take, and an arrow stands over it and points down. It is turned as the plane is, so it pitches, rolls and moves with the plane. It is cut paper with a rim and a shadow, as the birds are, and it lies over the page, so no wing and no tail hides it.
-- **The time**: the dial holds all of the time from the first warning to the hit. One block after another sinks, from the nose round to the right. The arrow comes down with the time, and it touches the plane as the hit does.
-- **The lock**: the blocks of the time after the lock, the last four, are red from the start, so the pilot sees it come. At the lock the arrow turns from amber to red, and the mark jumps a little. That is the sign to turn.
-- **Its colors**: amber before the lock and a dark red after it. The sides of the blocks and every second face of the arrow are dark orange. A sunk block is as pale as paper.
-- **It does not hold still**: each block keeps its size and goes out and back along its own way, so the ring grows and shrinks and the gaps between its pieces open and close. It beats 1.4 times a second as the warning starts and 4.5 times at the hit. Before the lock the ring gets up to 20% wider, and after it up to 40%. Each piece adds a bit of its own, so the ring is never quite round. All of it follows the flight's time, so slow motion slows it too.
-- **The way out shows**: after the lock the arrow stands where the bird aims, and the dial stays on the part. A plane that turns moves the dial out from under the arrow. The arrow reaches the edge when the plane is as far off as the bird still corrects. Once the arrow is outside, it turns blue, the mark shrinks away, and the hit misses.
+- **A thing of cut paper on the plane**: a wreath of 12 feathers lies round the place that the hit will take, and an arrow with a feather tail stands over it and points down. Each feather has a shaft, two halves that slope down from it, and bands. It is turned as the plane is, so it pitches, rolls and moves with the plane. It is cut paper with a rim and a shadow, as the birds are, and it lies over the page, so no wing and no tail hides it.
+- **The time**: the wreath holds all of the time from the first warning to the hit. One feather after another folds and gets pale, from the nose round to the right. The arrow comes down with the time, and it touches the plane as the hit does.
+- **The lock**: the feathers of the time after the lock, the last four, are red from the start, so the pilot sees it come. At the lock the arrow turns from amber to red, and the mark jumps a little. That is the sign to turn.
+- **Its colors**: amber before the lock and a dark red after it. The bands of the feathers and every second face of the arrow are dark orange. A folded feather is as pale as paper.
+- **It does not hold still**: each feather keeps its length, goes out and back along its own way and turns a little with it, so the wreath grows and shrinks and the gaps between its pieces open and close. It beats 1.4 times a second as the warning starts and 4.5 times at the hit. Before the lock it goes out by 10% of the dial's radius, and after it by 24%. Each piece adds a bit of its own, so the wreath is never quite round. All of it follows the flight's time, so slow motion slows it too.
+- **The way out shows**: after the lock the arrow stands where the bird aims, and the wreath stays on the part. A plane that turns moves the wreath out from under the arrow. The arrow reaches the edge when the plane is as far off as the bird still corrects. Once the arrow is outside, it turns blue, the mark shrinks away, and the hit misses.
 - **For the raven's stone** the mark stands where the stone will meet the plane, and it goes over the plane as the plane turns. It is as wide as the rock. Where no part is under it, it turns blue.
 - **For the swarm** the first bite has the whole mark. Each bite after it has a small arrow alone.
-- **Its size** stays the same on the screen however far the eye is: about 80 px on a phone for a bird of level 1, and 5% more for each level.
+- **Its size** stays the same on the screen however far the eye is: about 64 px on a phone for a bird of level 1 (80 px up to b260), and 5% more for each level.
 - **At the edge of the picture** [b258]: a wing tip can stand at the side of a phone's picture. There the mark comes in toward the plane's middle, just as far as all of it needs to show.
 
 ### 12.17 The bald eagle, as built [b258]
@@ -1454,6 +1455,30 @@ Tony, 2026-12-26, 10:44: "Golden eagles are only bosses and final bosses. Add so
 - **In the waves**: from wave 9 on (12.14).
 - **Its look**: a big snow-white head with a ruff of white feathers, a heavy yellow beak, a white tail, broad dark wings that it holds flat, and bare yellow feet. Its eyes look more ahead than those of the other birds, so the pilot sees them as it charges. For each level over the first it wears a star of gold paper on its breast.
 - **Its voice** is the eagle's (14), until it gets one of its own.
+
+### 12.18 The chests and the feathers, as built [b262]
+
+Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bird. A chest and counter. I open them individually or as a pile. I'll put you in charge of loot feather color and performance on the plane.  Not the instance items the natural paper." So the weapons and their cards stay his (13.9, 13.10). The numbers, the colors and the look here are Claude's, and he can change each one. `proc/loot.js` and `render/chest.js` hold them.
+
+- **Each bird leaves one chest** when its visit ends: at once when it is beaten, or as it flies off after it attacked, also when it missed. A flock is one bird. The crow trades and leaves none, and neither does a bird that never attacked.
+- **The counter**: a drawn chest stands under the small viewport while there is one to open, with the count of the pile at its foot. A feather under its lid shows which bird left the oldest one. A new chest flies there from its bird's place in the picture.
+- **To open**: a tap opens the oldest chest. "Open all" opens the pile. The contents are on board at once, and they show under the chest for some seconds. The flight goes on meanwhile, with no panel over it. A pile holds 24 chests, and one more opens the oldest by itself, so none is lost.
+- **What is in it**: the bird's own feathers, and finds of bands, sticks or paper. A bird's points are its tier times its level (12.14). It leaves feathers for one square and for one more with each point, twice as many when it was beaten, and one feather more for each stroke that it lost. It leaves one find, and one more for each four points, eight at the most: 1 to 3 bands, or 5, 10 or 15 sticks or squares. So a merlin of level 1 leaves 6 feathers, and the golden eagle 153, or 306 when it is beaten.
+- **The feathers are natural paper** (9.1): three make one square. Each kind has its own grip (the energy that tears its seams, against paper's) and its own weight:
+
+| Feather | Grip | Weight | Its colors on the plane |
+|---|---|---|---|
+| Starling | 1.10 | 0.40 | dark, with a green and violet shine and pale tips |
+| Merlin | 1.25 | 0.75 | blue gray with dark bars |
+| Raven | 1.80 | 1.20 | black with a blue shine |
+| Falcon | 1.55 | 0.60 | slate with cream bars |
+| Bald eagle | 2.10 | 0.90 | brown with a white end |
+| Golden eagle | 2.60 | 0.50 | gold with brown bars |
+
+- **What that does**: more grip holds the square on in a fast dive, in a hit and on a bent frame. A square with 1.25 times the grip stands 12% more speed, and one with 2.60 times 61% more. Paper is an eighth of the plane's weight, so starling feathers on all of the wing and the tail make the start plane 3% lighter (48.2 g and 46.6 g). A bird's bite takes a feather square as it takes paper.
+- **Who puts them on**: the spider. She builds and mends with feathers before she takes paper, and a square gets the kind that its twin on the other side has. With nothing else to do she dresses the plane: a feather square takes the place of a paper one in one step, so the wing never has a hole, and the paper goes back on board. She goes from the wing's tips in, a pair at a time, and one kind makes a band of its own color. No bird and no float waits for this work. She takes no feather square off for a better one.
+- **Home** keeps the feathers on the plane, and a new cruise keeps the pile and the feathers on board. A new flight from the start plane has none.
+- **Three feathers show on each square**, side by side, with their tips to the tail.
 
 ## 13. The crew phase: the hidden twist [new: Tony's calls of 2026-12-02 to 2026-12-25]
 
@@ -1860,6 +1885,6 @@ These rules came from faults that the builds found. Keep them.
 
 - **The flight's save** [built]. A snapshot copies the GPU's state and the CPU's state at one step, every 2 s of real time, and the newest snapshot goes to storage every 10 s (Tony, 2026-12-02: a closed app keeps the run). A load, or a lost GPU device, resumes the flight from it, paused until a touch.
 - The save lives in localStorage (`fbf2.`), because IndexedDB does not open on Tony's phone page (a `content:` page in Chrome). It writes in chunks of 64 KB, one a frame, into the slot that the newest save does not use. The header goes last, with a checksum, so a save cut short leaves the one before it whole.
-- A snapshot has a version (36 at build 205: its header holds the flight's pickups, its pool of bands, its inventory and the plane's form). A snapshot of an older version does not fit, and a new flight starts. From build 251 on its header holds the number of the last wave of birds too.
+- A snapshot has a version (52 at build 262: its header holds the birds' chests and their feathers too, and a flight of version 51 comes over whole; 36 at build 205: its header holds the flight's pickups, its pool of bands, its inventory and the plane's form). A snapshot of an older version does not fit, and a new flight starts. From build 251 on its header holds the number of the last wave of birds too.
 - The options live apart (`fbf2.opts`, 4.5).
 - **The run's save** [b94 in part, new with the run's loop]: the date and time of the last play (for the week of 4.2), the stock, the waiting plane, the critters' levels and skills, the player's design and the best distances. One save with a version, and each step of migration lifts an older save one version, so a new part never breaks an old save.

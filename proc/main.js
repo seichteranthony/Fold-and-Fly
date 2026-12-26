@@ -44,7 +44,7 @@ FBF.main = (function () {
     G.snapStage = dev.createBuffer({ size: F.snapshot.stageSize(G.E), usage: U.MAP_READ | U.COPY_DST }); G.snapBusy = false;
     G.snapDoneFn = function () { snapDone(gen); };
     G.reads = []; G.readAt = -1; G.readOut = -1; G.readLook = false; G.lookAt = -Infinity; // build 142: two stages for the reads of the structure as it stands (the marks, then the pieces)
-    for (let i = 0; i < 2; i++) { const rs = { buf: dev.createBuffer({ size: G.E.m * 4 + G.E.pcsBytes + (G.E.m - G.E.nS) * 4, usage: U.MAP_READ | U.COPY_DST }), busy: false, step: -1, gen: gen }; rs.done = function () { readDone(rs); }; rs.fail = function () { if (rs.gen === G.gen) rs.busy = false; }; G.reads.push(rs); }
+    for (let i = 0; i < 2; i++) { const rs = { buf: dev.createBuffer({ size: G.E.m * 4 + G.E.pcsBytes + (G.E.m - G.E.nS) * 8, usage: U.MAP_READ | U.COPY_DST }), busy: false, step: -1, gen: gen }; rs.done = function () { readDone(rs); }; rs.fail = function () { if (rs.gen === G.gen) rs.busy = false; }; G.reads.push(rs); }
     G.snapFailFn = function () { if (gen === G.gen) G.snapBusy = false; };
     if (G.gpu.ts) {
       G.qs = dev.createQuerySet({ type: 'timestamp', count: 8 }); // 8 from build 198: the bird camera's window's pass too
@@ -113,7 +113,7 @@ FBF.main = (function () {
   }
   function readDone(rs) { // a read of the structure is back: the marks and the pieces after step rs.step. An older read than the plane as it stands holds changes nothing
     if (rs.gen !== G.gen) return;
-    const u = new Uint32Array(rs.buf.getMappedRange()), m = G.E.m, pw = G.E.pcsBytes / 4, rec = F.stands.record(u.subarray(0, m), u.subarray(m, m + pw), rs.step, G.St, u.subarray(m + pw)); // build 192: the marks, the pieces, and each square's paper flag
+    const u = new Uint32Array(rs.buf.getMappedRange()), m = G.E.m, pw = G.E.pcsBytes / 4, nq = m - G.E.nS, rec = F.stands.record(u.subarray(0, m), u.subarray(m, m + pw), rs.step, G.St, u.subarray(m + pw + nq), u.subarray(m + pw, m + pw + nq)); // build 192: the marks, the pieces, and each square's paper flag. Build 262: and its count with its material
     rs.buf.unmap(); rs.busy = false; if (rs.look) { F.stands.look(G.Sx, rec); return; } if (G.readOut === rs.step) G.readOut = -1; // build 212
     if (rs.step > G.Sx.step) { F.stands.read(G.Sx, rec); F.trim.ask(G.Tr, true); } // build 161: and the auto trim solves for the plane as it stands now (trimWork)
     const S = G.snapPending; if (S && G.snapBusy && S.wait === rs.step) { F.stands.put(S.st, rec); S.wait = -1; snapWhole(); } // and a snapshot that waits for this read takes its record
@@ -161,7 +161,7 @@ FBF.main = (function () {
     for (let i = 0; i < G.stages.length; i++) if (!G.stages[i].busy) { st = G.stages[i]; break; }
     if (k > 0) F.engine.copySummaries(G.E, enc, first, k, st.buf, 0);
     let rs = null; // build 142: the structure as it stands after this step, in a free read stage (watch kept one free)
-    if (k > 0 && G.readAt === G.C.k) { for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { rs = G.reads[i]; break; } enc.copyBufferToBuffer(G.E.buf.mrk, 0, rs.buf, 0, G.E.m * 4); enc.copyBufferToBuffer(G.E.buf.pcs, 0, rs.buf, G.E.m * 4, G.E.pcsBytes); enc.copyBufferToBuffer(G.E.buf.mrk, 8 * G.E.m, rs.buf, G.E.m * 4 + G.E.pcsBytes, (G.E.m - G.E.nS) * 4); rs.step = G.C.k; rs.busy = true; rs.look = G.readLook; G.readLook = false; G.readAt = -1; }
+    if (k > 0 && G.readAt === G.C.k) { for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { rs = G.reads[i]; break; } enc.copyBufferToBuffer(G.E.buf.mrk, 0, rs.buf, 0, G.E.m * 4); enc.copyBufferToBuffer(G.E.buf.pcs, 0, rs.buf, G.E.m * 4, G.E.pcsBytes); enc.copyBufferToBuffer(G.E.buf.mrk, 4 * (G.E.m + G.E.nS), rs.buf, G.E.m * 4 + G.E.pcsBytes, (G.E.m - G.E.nS) * 8); /* build 262: each square's count with its material, then the paper's flags: they lie side by side */ rs.step = G.C.k; rs.busy = true; rs.look = G.readLook; G.readLook = false; G.readAt = -1; }
     if (snap) {
       const S = G.snaps[G.snaps[0] === G.snapNewest ? 1 : 0], f0 = F.snapshot.record(G.E, enc, G.C.k, G.snapStage);
       F.snapshot.capture(S, G.E, G.C.k, f0, G.K, G.rng, G.Wn.mesh, G.Wn.pk, F.birds.S.wave);
@@ -229,7 +229,7 @@ FBF.main = (function () {
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
     F.perf.show(G.P, G, fn);
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(G.fault + t); } } // the throws' line, and in a cruise the spider's (build 156)
-    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); poolShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null);
+    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null);
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.awayShown) { G.awayShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
     if (G.snapEvery && G.snapNewest && fn[FN.now] - G.saveTime > F.SNAP.save * 1000) save(fn[FN.now]); // rare: a save every 10 s
   }
@@ -369,6 +369,11 @@ FBF.main = (function () {
     D.have[0] = own ? pk.paper : S.full[1]; D.have[1] = own ? pk.sticks : S.full[0]; D.need[0] = W[1]; D.need[1] = W[0]; D.need[2] = fly ? W[2] : 0; D.words = d ? d[0].toUpperCase() + d.slice(1) : D.ready ? 'Engine ' + (r + 1) + ' is ready' : '';
     let n = 0, runs = 0; for (let e = 0; e < K.NE; e++) if ((G.K[K.EM] >> e) & 1) { if (flying() && G.K[29] !== 1 && G.K[K.EX + e] !== 1 && G.K[K.EF + e] > 1e-4) runs |= 1 << n; n++; } D.runs = runs; let used = 0; for (let e = 0; e < K.NE; e++) if ((G.K[K.EM] >> e) & 1) used += G.K[K.EB + e] - F.motor.BASE; const left = pk.blades - used; D.blades = left > 1 && n > 0 ? left : 0; // (blades, build 216: the prop blades that find no engine) the engines from left to right, as the props stand: a bit for each one that pulls
   }
+  const NEWS = []; // build 262: the chests that the birds left since the last frame, each as a place on the page (px)
+  function chestShow() { // build 262 (proc/loot.js, render/chest.js): the counter of the birds' chests, and where a new one comes from: its bird's place in the picture, or the nearest edge when that is out of sight
+    NEWS.length = 0; const l = F.birds.S.chests; if (l.length) { const W = G.canvas.clientWidth, Hh = G.canvas.clientHeight, s = G.T.s; for (const q of l) { F.touch.screen(G.T, F.nav.vp, q.p[0], q.p[1], q.p[2], W, Hh); const back = s[2] <= 1e-6; NEWS.push([back ? 0.5 * W : Math.max(0, Math.min(W, s[0])), back ? Hh : Math.max(0, Math.min(Hh, s[1]))]); } l.length = 0; }
+    F.chest.show(G.Wn ? G.Wn.pk : null, F.dials.P.on && G.I.live, NEWS, performance.now());
+  }
   const ASK = { k: new Float64Array(9), go: false }; // build 224: the numbers that the last answer holds for, and the answer
   function rankMay() { // build 224: may the player's count go one higher (proc/spider.js's may)? Asked again when one of its numbers changed. What is missing stands in S.ask
     const S = G.Sp, pk = G.Wn.pk, r = G.rankWant || pk.rank, k = ASK.k; let same = true; const see = (i, v) => { if (k[i] !== v) { k[i] = v; same = false; } };
@@ -479,7 +484,7 @@ FBF.main = (function () {
   function fresh() { // the flight's first state, on the CPU and the GPU
     patchApply(-2, -2, 0); G.patchSent = null; // build 199: home's flat ground mesh
     G.St.nose.m = 0; G.easyAt = 0; F.engine.load(G.E, G.St); F.clock.reset(G.C, 0); F.hear.reset(0); if (G.Sm) F.slowmo.reset(G.Sm); G.K.fill(0); G.rng[0] = KP.seed; F.ring.clear(G.ring); F.inputs.seek(G.I, 1); F.nav.reset();
-    F.stands.design(G.Sx); G.Sx.want = 0; G.Sx.pwant = 0; G.Sx.step = -1; G.Sx.last = -Infinity; G.readAt = -1; G.readOut = -1; G.readLook = false; G.lookAt = -Infinity; // the plane whole
+    G.Sx.vane.fill(0); F.stands.design(G.Sx); G.Sx.want = 0; G.Sx.pwant = 0; G.Sx.step = -1; G.Sx.last = -Infinity; G.readAt = -1; G.readOut = -1; G.readLook = false; G.lookAt = -Infinity; // the plane whole
     if (G.Wn.pk) F.pickups.reset(G.Wn.pk); pickForget(); G.rankWant = 0; // build 203: and no pickup taken, and no pool yet. Build 219: and the first rank
     F.birds.reset(); F.leave.reset(G.V); F.render.forget(G.R); // and no leave sent (build 150), and the view's history starts again (build 153)
     if (G.Sp) { F.spider.reset(G.Sp, 0); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (G.grow) G.K[1] = 3; // build 156: the spider at her seat; and the start plane's first flight is the cruise (the three throws at the tree stay the accept test's)
@@ -678,7 +683,7 @@ FBF.main = (function () {
     G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levStick = $('leverStick'); G.el.levHead = $('leverHead'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; // build 164: the throttle
     if (G.el.lev) G.lev = throttle(G.el.lev, G.el.levStick, G.el.levHead, G.el.levNum, -1, LEVER.reach); G.el.minis = $('minis'); G.minis = []; minis(); // build 215: and the engines' own
     G.el.engs = $('engs'); try { G.engsOpen = localStorage.getItem('fbf.engines') !== '0'; } catch (e) { G.engsOpen = true; } if (G.el.engs) G.el.engs.onclick = function () { G.engsOpen = !G.engsOpen; try { localStorage.setItem('fbf.engines', G.engsOpen ? '1' : '0'); } catch (e) { /* kept for this page's life */ } }; // the pill (Tony: "They have a little hide throttled pill that hides and shows them.")
-    G.rankWant = 0; F.dials.on.rank = rankPush; F.dials.on.hand = F.rig.hand; F.dials.on.picks = (c, pt) => { const V = G.Wn.Wd.valley, pk = G.Wn.pk; return pk && pickOn() && !F.pickups.taken(pk, c) && PKR.pend.indexOf(c) < 0 && F.pickups.at(V, c, pt) ? F.pickups.kindOf(V, c, PKR.gift.get(c) || 0) : -1; }; // build 219: the player's rank. Build 260: the instruments ask for it, for a turn of the view, and for what hangs near
+    G.rankWant = 0; F.chest.on.open = (which) => F.inputs.push(G.I, 26, 1, which, 0, performance.now()); F.dials.on.rank = rankPush; F.dials.on.hand = F.rig.hand; F.dials.on.picks = (c, pt) => { const V = G.Wn.Wd.valley, pk = G.Wn.pk; return pk && pickOn() && !F.pickups.taken(pk, c) && PKR.pend.indexOf(c) < 0 && F.pickups.at(V, c, pt) ? F.pickups.kindOf(V, c, PKR.gift.get(c) || 0) : -1; }; // build 219: the player's rank. Build 260: the instruments ask for it, for a turn of the view, and for what hangs near
     G.spX = 0; G.spY = 0; G.spOn = false; G.supShown = -2; G.windShown = -9; // build 156: the spider's marker, and her Super build (build 157's name). Build 200: the super wind's button
     G.el.sup.onclick = function () { if (!G.testing && !G.C.paused && flying() && G.Sp) F.spider.superBuild(G.Sp, G.C.k); };
     if (G.el.wind) G.el.wind.onclick = function () { if (!G.testing && !G.C.paused && flying()) F.inputs.push(G.I, 12, 0, 0, 0, performance.now()); }; // build 200: a press of the super wind, into the log at the next step to record; the logic takes it while it is ready
@@ -692,7 +697,7 @@ FBF.main = (function () {
     try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     await plant(GAME); // build 157: the game's plane
     watchLoss(G.gpu.dev);
-    const saved = await F.store.get('flight'), why = saved ? F.snapshot.check(saved, G.E) : 'none';
+    const saved = F.snapshot.older(await F.store.get('flight')), why = saved ? F.snapshot.check(saved, G.E) : 'none';
     const kept = F.place.read(await F.store.get('place')); if (kept) SK.t = kept.sky; // the sky goes on from where it was, and with it the season
     if (saved && !why) { let k = restoreFrom(saved); const up = F.place.up(saved, G); if (up > 0) { F.snapshot.lift(saved, G.E, up); k = restoreFrom(saved); } status('Resumed the saved flight at step ' + k + '. Touch to go on.');
       if (G.Wn.wood && G.K[0] !== 0 && !F.store.by('flight')) { const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; G.Wn.wood.open = { x: f[o + 1], y: f[o + 2], r: f[o + 27] }; } } // build 256: this flight was saved before the trees came, so its plane may stand where a trunk would. No tree grows whose crown reaches over it (forestlab/woods.js's closed)
