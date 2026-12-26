@@ -6,7 +6,7 @@ struct Brush {
   s: vec4<f32>,  // the picture's scale (its width over 1080 px), the game time (s), the game time since the draw before (s), 1 in dark mode
   v: vec4<f32>,  // the picture's size (px), the sticks, the free paper edges
   g: vec4<f32>,  // the glue's break bend (rad), its grip (N), the wood's push that snaps it (N), 1 on a plane that was set (no shake from the jump)
-  p: vec4<f32>,  // the props' turn (rad), how much of them spins (0 to 1), the real time since the draw before (s), 0
+  p: vec4<f32>,  // 0, 0, the real time since the draw before (s), 0
 }
 struct Stroke { // one piece of a brush stroke: from a to b
   a: vec4<f32>,  // its start, and its width there (m; 0: nothing to draw)
@@ -118,7 +118,7 @@ fn toPx(c: vec4<f32>) -> vec2<f32> { return vec2<f32>(0.5, -0.5) * bru.v.xy * c.
 fn ribbon(s: Stroke, vi: u32) -> SOut {
   var o: SOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (s.a.w <= 0.0) { return o; }
   let S = bru.s.x; let rib = s.c.x == K_RIB; let ea = cam.eye.xyz - s.a.xyz; let eb = cam.eye.xyz - s.b.xyz; let da = length(ea); let db = length(eb); let up = select(select(1.1, s.c.y, s.c.x == K_INK) * max(s.a.w, s.b.w) + 0.0015, 0.0, s.c.x == K_STICK || s.c.x == K_WIRE || s.c.x == K_WOOD || s.c.x == K_PALE); // an ink line, a rib and a web move toward the eye, over its own paper
-  var A = cam.vp * vec4<f32>(s.a.xyz + ea * (up / da), 1.0); var B = cam.vp * vec4<f32>(s.b.xyz + eb * (up / db), 1.0); let near = 0.05; if (A.w < near && B.w < near) { return o; }
+  var A = cam.vp * vec4<f32>(s.a.xyz + ea * (select(up, -0.002, s.a.w < 0.0004) / da), 1.0); var B = cam.vp * vec4<f32>(s.b.xyz + eb * (select(up, -0.002, s.b.w < 0.0004) / db), 1.0); let near = 0.05; if (A.w < near && B.w < near) { return o; }
   var u0 = s.u.x; var u1 = s.u.y; if (A.w < near) { let t = (near - A.w) / (B.w - A.w); A = mix(A, B, t); u0 = mix(u0, u1, t); } else if (B.w < near) { let t = (near - B.w) / (A.w - B.w); B = mix(B, A, t); u1 = mix(u1, u0, t); }
   var pa = toPx(A); var pb = toPx(B); let d = pb - pa; var L = max(length(d), 1e-3); var x = d / L; var y = vec2<f32>(-x.y, x.x); let far = clamp(cam.eye.w / (min(da, db) * 380.0 * S), 0.0, 1.0); let least = select(select(1.1, 0.8, rib) * max(far, 0.42), 1.25, s.c.x == K_INK) * S; var ha = 0.5 * max(s.a.w * cam.eye.w / da, 2.0 * least); var hb = 0.5 * max(s.b.w * cam.eye.w / db, 2.0 * least);
   var ma = vec2<f32>(0.0); var mb = vec2<f32>(0.0); var ka = 1.0; var kb = 1.0; // the halves of its corners, in its own frame. A sharp corner has none: there both pieces end round
@@ -221,13 +221,26 @@ fn ringOf(q: vec2<f32>, r0: f32, hw: f32, px: f32, sd: f32, sh: f32, dry: f32) -
   let a = max(max(rim, fine), max(sp, max(hub, mid))); if (a < 0.02) { discard; } var c = vec3<f32>(0.52, 0.52, 0.505); c = mix(c, vec3<f32>(0.30, 0.30, 0.29), clamp(rim, 0.0, 1.0)); c = mix(c, vec3<f32>(0.84, 0.84, 0.82), mid * (1.0 - hub)); c = mix(c, vec3<f32>(0.24, 0.24, 0.23), hub); return vec4<f32>(tone(c), a);
 }
 
+// ---- A solid tree that the plane can hit (proc/world.js's capsules: the start's tree): each part a round tube with round ends, in thinned ink with its bark along it and a dark edge
+struct TkOut { @builtin(position) p: vec4<f32>, @location(0) w: vec3<f32>, @location(1) n: vec3<f32>, @location(2) q: vec3<f32>, @location(3) @interpolate(flat) s: f32 }
+@vertex fn vsTk(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>) -> TkOut { // 14 sides, and 5 bands: two round each end, one along it. a: an end and the radius (m)
+  let c = array<vec2<u32>, 6>(vec2<u32>(0u, 0u), vec2<u32>(1u, 0u), vec2<u32>(1u, 1u), vec2<u32>(0u, 0u), vec2<u32>(1u, 1u), vec2<u32>(0u, 1u))[vi % 6u]; let t = f32((vi / 6u) % 14u + c.x) * 0.44879895; let k = vi / 84u + c.y;
+  let ax = normalize(b.xyz - a.xyz); let e1 = normalize(cross(ax, select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), abs(ax.z) < 0.9))); let e2 = cross(ax, e1); let up = array<f32, 6>(-1.0, -0.7071, 0.0, 0.0, 0.7071, 1.0)[k];
+  var o: TkOut; o.n = sqrt(max(0.0, 1.0 - up * up)) * (cos(t) * e1 + sin(t) * e2) + up * ax; o.w = select(a.xyz, b.xyz, k > 2u) + a.w * o.n; o.p = cam.vp * vec4<f32>(o.w, 1.0); o.q = vec3<f32>(t * a.w, dot(o.w - a.xyz, ax), a.w); o.s = f32(ii) * 7.0; return o;
+}
+@fragment fn fsTk(i: TkOut) -> @location(0) vec4<f32> {
+  let n = normalize(i.n); let v = normalize(cam.eye.xyz - i.w); let f = clamp(dot(n, v), 0.0, 1.0); let k = 24.0 / max(i.q.z, 0.05); let br = 0.6 * tex(i.q.x * k * 2.0 + i.s, i.q.y * k * 0.16) + 0.4 * tex(i.q.x * k * 5.0 + 9.0, i.q.y * k * 0.4 + i.s); let soft = tex(i.w.x * 9.0 + i.w.z * 5.0, i.w.y * 9.0 - i.w.z * 7.0);
+  let px = max(fwidth(f), 1e-4); let side = 0.5 + 0.5 * dot(n, normalize(vec3<f32>(-0.55, -0.35, 0.45))); let wash = 0.34 + 0.34 * (1.0 - side) + 0.22 * (1.0 - f) + 0.16 * (soft - 0.5); let bark = smoothstep(0.56, 0.74, br) * (0.35 + 0.45 * (1.0 - side)); let edge = smoothstep(0.30 + 0.12 * (br - 0.5) + px, 0.30 + 0.12 * (br - 0.5) - px, f);
+  let c = mix(PAPER, mix(INK, vec3<f32>(0.30, 0.22, 0.16), 0.55 * side), clamp(wash + bark, 0.0, 0.94)); return vec4<f32>(tone(mix(c, INK, max(edge, 0.7 * shadowLine(i.w)))), 1.0);
+}
+
 // ---- The props: "a slowly rotating S inscribed in a circle as one smooth brushstroke." (Dec 18) At rest, and as a piece that broke off: "A single prop blade is a curve of the S as now. Just filled and made from tan woor." (Dec 25)
 // "The prop should be a little less twisted and more round with red tips." (Dec 25, 17:58) So it is a round paddle with a red end. "The blade needs to straighten some more.  Just make it straight." (Dec 25, 18:52) So at rest a blade is straight, and a prop that turns bends into its S, over BOW rad a half.
 // "Black prop outline, a hint of red just inside it. Transparent 40% prop draws when running." (Dec 25, 20:11) So the circle is a stroke of ink with a thin soft red line inside it, and the S that turns lets 40% of what is behind it through (SEE)
 struct ROut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: vec3<f32>, @location(2) @interpolate(flat) b: vec4<f32> }
 @vertex fn vsR(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) t: vec4<f32>, @location(3) d: vec4<f32>) -> ROut { // an instance a prop, or a blade that flies by itself. a: its joint (or -1), its radius (m), its sense of turn, its seed.
-  // b: with no joint, its hub's place in the world, and how far it is turned (rad). t: with no joint, its turn (a quaternion). d: from where to where each of its two blades is there (0 the hub, 1 the tip)
-  var q = t; var at = b.xyz; var ph = b.w; var spin = 0.0; if (a.x >= 0.0) { let j = u32(a.x); q = trn[2u * j]; at = pjoint(j) + qrot(q, vec3<f32>(0.0, 0.012, 0.0)); ph = a.z * bru.p.x + a.w; spin = bru.p.y; }
+  // b: with a joint, how much of it spins (0 to 1), and with none, its hub's place in the world; then how far it is turned (rad). t: with no joint, its turn (a quaternion). d: from where to where each of its two blades is there (0 the hub, 1 the tip)
+  var q = t; var at = b.xyz; let ph = b.w; var spin = 0.0; if (a.x >= 0.0) { let j = u32(a.x); q = trn[2u * j]; at = pjoint(j) + qrot(q, vec3<f32>(0.0, 0.012, 0.0)); spin = b.x; }
   let r = a.y * 1.12; let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)) * 2.0 - 1.0; let ax = qrot(q, vec3<f32>(1.0, 0.0, 0.0)); let az = qrot(q, vec3<f32>(0.0, 0.0, 1.0));
   var o: ROut; o.p = cam.vp * vec4<f32>(at + r * (c.x * ax + c.y * az), 1.0); o.q = c * 1.12; o.k = vec3<f32>(a.w, ph, spin); o.b = d; return o;
 }

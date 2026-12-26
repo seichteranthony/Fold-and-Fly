@@ -1,15 +1,15 @@
 // The painter's steps. Tony, 2026-12-25, 19:26: "Remember we are sposed to do a bunch of steps and see ham uch we get drawn, not bog down. Then it's all priorities." and, on the order below, 19:27: "Yes, that order".
 // So the painter works in small steps, by priority, and stops when the picture's time is up. What it painted stays, and the next picture adds more. A busy moment shows less detail, and it never slows the game.
-// A step has a price: the GPU ms that it took on Tony's phone (Galaxy S20 Ultra, 1080 x 2033, brush lab 9 and forest lab 5). The GPU's own clock then says how much a price is worth here (rate), so another phone, another size of picture or a hot day needs no other table.
+// A step has a price: the GPU ms that it took on Tony's phone (Galaxy S20 Ultra, 1080 x 2033, brush lab 9; the trees' from forest lab 7, whose first prices counted a branch as dear as a trunk, so near trunks went missing when time was short). The GPU's own clock then says how much a price is worth here (rate), so another phone, another size of picture or a hot day needs no other table.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.steps = (function () {
   'use strict';
   const ORDER = [ // [the step, its price, whose it is]. Tony's order. The prices are Claude's reading of his phone's runs
     ['plane', 2.0, 1], // its strokes, props and shadow, in every picture (with the empty picture's own time)
-    ['ground', 1.3, 2], ['limb', 0.04, 2], // what the plane can hit: the land's paint that is there already, laid at its place, and a page of 32 lines of the trunks, limbs and branches
+    ['ground', 1.3, 2], ['trunk', 0.017, 2], ['branch', 0.002, 2], // what the plane can hit: the land's paint that is there already, laid at its place, a page of 32 lines of the trunks and their limbs, and one of the branches
     ['line', 0.025, 3], // 10 rows of the land's lines (cliffs, river, road)
-    ['wash', 0.42, 4], ['far', 0.003, 4], ['crown', 0.14, 4], // a strip of the washes, a far tree, and 16 of the large dabs of paint that make a near crown
-    ['dots', 0.5, 5], ['set', 0.12, 5], ['twig', 0.01, 5], ['leaf', 0.015, 5], ['sky', 0.42, 5] // the stipple's points that are there, a quarter of them worked out anew, a page of 32 lines of twigs and roots, 16 dabs of leaves or petals, and a strip of the sky
+    ['wash', 0.42, 4], ['far', 0.0045, 4], ['crown', 0.02, 4], // a strip of the washes, a far tree, and 16 of the large dabs of paint that make a near crown
+    ['dots', 0.5, 5], ['set', 0.12, 5], ['twig', 0.002, 5], ['leaf', 0.005, 5], ['sky', 0.42, 5] // the stipple's points that are there, a quarter of them worked out anew, a page of 32 lines of twigs and roots, 16 dabs of leaves or petals, and a strip of the sky
   ];
   const PRICE = {}, NAMES = ORDER.map((o) => o[0]); for (const [k, p] of ORDER) PRICE[k] = p;
   const TIME = 5; // ms of the GPU for one picture (Claude's number: the game's physics needs the most of a refresh)

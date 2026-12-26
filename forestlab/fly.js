@@ -71,5 +71,5 @@ FBF.fly = (function () {
     const r = G.ring; if (r.newest < 1) return ''; const o = F.ring.at(r, r.newest), f = r.f, br = r.u[o + 13] >>> 8, v = Math.hypot(f[o + 4], f[o + 5], f[o + 6]), K = G.K; return v.toFixed(1) + ' m/s, ' + (f[o + 3] - F.world.heightAt(G.W, f[o + 1], f[o + 2])).toFixed(1) + ' m up. Broken: ' + (br % 4096) + ' glued ends, ' + Math.floor(br / 4096) + ' sticks\nWood in the step: ' + G.L.n + ' lines, ' + G.L.secs.toFixed(1) + ' s ahead' + (G.bend && G.bend.broke ? '. Broken off the trees: ' + G.bend.broke : '') + (G.stepMs === G.stepMs ? '. A step ' + G.stepMs.toFixed(1) + ' ms, a picture ' + G.drawMs.toFixed(1) + ' ms' : '');
   }
   const rests = (G) => flying(G) && G.K[2] > 0.6; // the plane lies still
-  return { make: make, place: place, begin: begin, again: again, stop: stop, frame: frame, lay: lay, flying: flying, rests: rests, say: say };
+  return { make: make, place: place, begin: begin, again: again, stop: stop, frame: frame, wood: wood, lay: lay, flying: flying, rests: rests, say: say };
 })();

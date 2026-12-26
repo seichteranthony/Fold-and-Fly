@@ -184,7 +184,8 @@ FBF.render = (function () {
     const u = R.aimU, f = R.aimF; u[0] = k; u[1] = Math.max(0, k - R.aimK); u[2] = aim.cut || k < R.aimK || k - R.aimK > FBF.LAYOUT.sumSlots - 2 ? 1 : 0; u[3] = FBF.LAYOUT.sumSlots; f[4] = aim.at[0]; f[5] = aim.at[1]; f[6] = aim.at[2]; f[7] = aim.w; f[8] = aim.J[0]; f[9] = aim.J[1]; f[10] = aim.J[2]; u[11] = aim.k; u[12] = aim.set < 0 ? 0xFFFFFFFF : aim.set; R.aimK = k; // (build 241: the balance point's jumps, up to the step aim.k, and the newest set)
     R.dev.queue.writeBuffer(R.aimu, 0, f); const cp = enc.beginComputePass(); cp.setPipeline(R.aimPipe); cp.setBindGroup(0, R.abg); cp.dispatchWorkgroups(1); cp.end();
   }
-  function draw(R, enc, vp, fn, ts, aim) { // one render pass: the sticks, blended at fn[FBF.FN.alpha] between the two newest steps. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none
+  function draw(R, enc, vp, fn, ts, aim) { stage(R, enc, vp, fn, aim); R.desc.timestampWrites = ts; paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg, 0); } // one picture: what it needs, then its own pass
+  function stage(R, enc, vp, fn, aim) { // what a picture needs before its pass, whoever paints it (this file, or the brush: brushlab/brush.js): the camera's numbers, with the sticks blended at fn[FBF.FN.alpha] between the two newest steps, the shadow's picture and the birds' pictures. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none
     const c = R.camData;
     for (let i = 0; i < 16; i++) c[i] = vp[i];
     c[16] = fn[FBF.FN.alpha]; c[17] = FBF.PHYS.build.glue.whole * 2 * FBF.PHYS.build.glue.strength * FBF.PHYS.build.glue.t / (FBF.PHYS.build.glue.E * FBF.PHYS.build.stick.width); // the glue's break bend at a whole joint (build 230: 0.043 rad) shows the full warm color
@@ -207,9 +208,7 @@ FBF.render = (function () {
     if (aim && aim.on) aimAt(R, enc, aim, fn[FBF.FN.step]);
     if (c[55] > 0) { const sp = enc.beginRenderPass(R.sdesc); sp.setPipeline(R.spipe); sp.setBindGroup(0, R.pbg); sp.draw(R.nq * 6); sp.end(); }
     R.tex = R.ctx.getCurrentTexture(); R.color.view = R.tex.createView();
-    R.desc.timestampWrites = ts;
     if (R.bn > 0) birdPics(R, enc, 0, vp, R.cam, c, R.w, R.h);
-    paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg, 0);
   }
   function paint(R, pass, bg, wbg, pbg, v) { // one view's pass (build 198: the main view's, or the bird camera's window's), with that view's bind groups on its camera
     if (R.wn > 0) { // the world, then the sticks: the ground, its lines, then the tree
@@ -365,5 +364,5 @@ FBF.render = (function () {
     const T = R.terr; let v = R.valley ? R.gp + R.wn - R.gn : R.wn; if (R.valley && T && T.ready) for (let i = 0; i < T.slots; i++) if (T.key[i] !== null) v += T.vt;
     return { sticks: R.E.nS, squares: R.paper ? R.nq : 0, tris: v / 3, depth: '24-bit depth', samples: 1, shade: R.stex || R.base ? SHADE.size : 0, shadeSamples: 4 };
   }
-  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
+  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, stage: stage, birdPaint: birdPaint, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();

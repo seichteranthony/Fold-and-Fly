@@ -2,7 +2,7 @@
 
 One page that draws a recording of the game in the final look, so the brush and its GPU cost are settled before they go into the main build. The game's own files are not changed by it.
 
-Live: `brushlab/` on the game's site. Tony, 2026-12-25: "Let's actually just bake a frame/recording from the game and start drawing it for now. [...] We will donit Inna subfolder and then apply to the main build later."
+Live: `brushlab/` on the game's site. The whole game in brush, to fly, is in `brushgame/`. Tony, 2026-12-25: "Let's actually just bake a frame/recording from the game and start drawing it for now. [...] We will donit Inna subfolder and then apply to the main build later."
 
 ## What is in it
 
