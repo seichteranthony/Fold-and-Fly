@@ -30,7 +30,7 @@ FBF.paint = (function () {
   }
   function plan(D, T, k) { // how much of the trees this picture gets, by the painter's order. k: 2 the flight path, 4 the large paint, 5 the fine detail
     const S = D.S, F = FBF.steps, Q = D.dev.queue; if (k === 2) { const pg = S.pg, dg = S.dg, tw = S.n0[2]; D.nw = sort(pg, S.np, D.wood, (o) => pg[o] < tw); D.nl = sort(dg, S.nd, D.leaf, (o) => dg[o + 3] < 1.5); if (S.np) Q.writeBuffer(D.wb, 0, D.wood, 0, S.np * 4); if (S.nd) Q.writeBuffer(D.lb, 0, D.leaf, 0, S.nd * 4); D.w = [0, 0]; D.l = [0, 0]; D.w[0] = F.some(T, 'limb', D.nw, SURE); }
-    else if (k === 4) { D.far = F.some(T, 'far', S.n); D.l[0] = F.some(T, 'crown', D.nl); } else { D.w[1] = F.some(T, 'twig', S.np - D.nw); D.l[1] = F.some(T, 'leaf', S.nd - D.nl); }
+    else if (k === 4) { D.far = F.some(T, 'far', S.n, 0, 0.25); D.l[0] = F.some(T, 'crown', D.nl, 0, 0.25); } else { D.w[1] = F.some(T, 'twig', S.np - D.nw, 0, 0.15); D.l[1] = F.some(T, 'leaf', S.nd - D.nl, 0, 0.15); }
   }
   function sheet(D, enc) { // the far crowns' own picture, before the picture itself. It has the size of the washes (land.js's WASH). The land goes into its depth first, so a hill hides what stands behind it
     const R = D.R, L = D.L, w = Math.ceil(R.w / L.q), h = Math.ceil(R.h / L.q); D.g.put = D.g.strike = null; if (!D.far) return; let S = D.sheets.find((x) => x.w === w && x.h === h);
