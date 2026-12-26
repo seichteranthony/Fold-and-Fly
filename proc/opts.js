@@ -25,6 +25,7 @@
 // - Build 236 (Tony, 2026-12-25, to "with their sliders in the Sound tab?": "Quietly though."): three more groups in the Sound tab, the birds, the fire and the night. The list of sliders is proc/hear.js's GROUPS now, the sound's and the wild's together.
 // - Build 241 (Tony, 2026-12-25, 17:29, to a gram of weight in the nose for each step of the long wing: "B as a setting. Easy mode."): easy mode, on or off (O.easy). Off at the start (Claude's choice): the tail's strips hold the long planes. On: the nose carries the weight, so those planes balance by themselves (proc/pickups.js's weight). It acts at once, in the flight that
 //   runs too (proc/main.js's pickWatch). The accept test runs with it off.
+// - Build 242 (Tony, 2026-12-25, to "Should I put the guns' sounds in the game, with their sliders in its Sound tab?": "Put them in"): the group Weapons, the sliders of proc/arms.js.
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
@@ -62,7 +63,7 @@ FBF.opts = (function () {
   function pitch() { const q = FBF.sound.PAIR, r = row('', null), H = FBF.hear.H, lo = pip(r, q.a), hi = pip(r, 'Pitch ' + q.b), fill = r.querySelector('.fill'), nums = r.querySelector('.nums'); nums.innerHTML = '<span></span><span></span>'; const s = nums.querySelectorAll('span');
     const put = () => { const a = toPos(q, H.P[q.lo]), b = toPos(q, H.P[q.hi]); lo.value = String(a); hi.value = String(b); fill.style.left = 100 * a / STEPS + '%'; fill.style.width = 100 * (b - a) / STEPS + '%'; s[0].textContent = q.a + ' ' + q.txt(H.P[q.lo]); s[1].textContent = q.b + ' ' + q.txt(H.P[q.hi]); };
     lo.oninput = function () { H.P[q.lo] = Math.min(toVal(q, +lo.value), H.P[q.hi]); H.dirty = true; put(); save(); }; hi.oninput = function () { H.P[q.hi] = Math.max(toVal(q, +hi.value), H.P[q.lo]); H.dirty = true; put(); save(); }; O.el.snd.push(put); return r; } // the pips never cross
-  const PART = [['main', 'Volume'], ['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['river', 'River'], ['birds', 'Birds'], ['fire', 'Fire'], ['night', 'Night']];
+  const PART = [['main', 'Volume'], ['crash', 'Crash'], ['flight', 'Flight'], ['props', 'Props'], ['river', 'River'], ['birds', 'Birds'], ['fire', 'Fire'], ['night', 'Night'], ['arms', 'Weapons']];
   function numbers() { const P = FBF.hear.H.P, q = FBF.sound.PAIR, o = ['Fold & Fly ' + FBF.BUILD.id + ' sound numbers', q.a + ' ' + q.txt(P[q.lo]) + ', ' + q.b + ' ' + q.txt(P[q.hi])]; for (const [k, n] of PART) { o.push(n + ':'); for (const g of FBF.hear.GROUPS[k]) for (const f of g) o.push('  ' + f.n + ': ' + FBF.sound.say(f, P[f.k]) + (P[f.k] === FBF.hear.P0[f.k] ? '' : ' (moved)')); } o.push('', FBF.hear.line(), 'For the game: ' + JSON.stringify(P)); return o.join('\n'); } // the sliders as text, for a message
   function sound($) { const E = O.el, box = $('optSound'); E.snd = []; E.sndOn = $('optSndOn'); E.sndOff = $('optSndOff'); if (!box || !E.sndOn) { E.sndOn = null; return; }
     for (const b of [E.sndOn, E.sndOff]) b.onclick = function () { O.sound = b === E.sndOn; FBF.hear.set(O.sound); show(); save(); };

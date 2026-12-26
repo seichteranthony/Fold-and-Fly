@@ -2970,3 +2970,25 @@ Tony, 2026-12-25, 17:29, to build 240's report. To the question whether the view
 - **Two faults of this build's own first version**, which a picture from the software GPU showed: the eye stood 60 m behind the plane, because the summary of the step that sets the plane at its start measures its reach from home. And a start near home would have counted as a jump of the balance point.
 
 **Checks here**: 282 of 282 unit tests, 447 s. On the software GPU the camera's aim stands within 0.04 mm of the reference through four jumps of the balance point, and the masses are the same as on the CPU with 4 g in the nose. The page starts and flies with a cut wing, with no error and with the plane in the frame.
+
+### Build 242: the guns have their sounds (2026-12-25)
+
+From Tony's sound conversation: "Next up is weapons." (15:11). Claude made the nine guns' sounds on the sound test page first (sound lab 8) and asked "Should I put the guns' sounds in the game, with their sliders in its Sound tab?" His answer: "Put them in" (18:01).
+
+- **The game holds `proc/arms.js` now**, the same file that the test page plays. The Sound tab has the group Weapons with its 18 sliders: the volume of all guns, of the loads, the shots and the hits, one for each gun, and five characters (bands, wood and metal, fire and air, hits, tone).
+- **The levels are Claude's own.** Tony sent no numbers for them, and nobody has listened to them yet.
+- **No gun is in the game yet.** The first one waits in his weapons conversation. So nothing calls these sounds today, and the game sounds as it did.
+- **For a gun's code** there is one call: `FBF.hear.gun(name, act, post, x, y, z, o)`. It takes the side and the distance from the camera. In a pause, with the sound off and at a new flight the calls are dropped, so no shot sounds late.
+
+**The CPU time here**, ms for a 16.7 ms frame, on the sound's own thread (the median of 9 runs of 6 s). Each slingshot loads, shoots and hits every 1.4 s, which is as fast as the light one can.
+
+| What plays | With no gun | With slingshots |
+|---|---|---|
+| The wind, one prop and the stream | 0.070 | 0.094 (one) |
+| The same with a merlin that chatters | | 0.105 (one) |
+| The wind, five props and the stream | 0.078 | 0.162 (five) |
+| The same with a merlin that chatters | 0.090 | 0.173 (five) |
+
+The heaviest moment (the largest plane's crash with five props, birds, a fire and the night) takes 0.24 ms with all nine guns at their largest, and 0.20 without them. The page's own thread takes 0.0001 ms for each thing that a gun does. The GPU has no part in it.
+
+**Checks here**: 284 of 284 unit tests, 275 s, 2 of them new. With no gun the sound is the same, sample by sample. `node soundlab/check_arms.js` is within its figures. No kernel changed, so no GPU check ran.

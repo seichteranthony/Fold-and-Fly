@@ -1,5 +1,5 @@
 # The sound lab's build: it puts the lab's scripts and its data (data/lab.bin) into soundlab/shell.html and writes one HTML file, soundlab/index.html. It reads six of the game's own modules as they
-# are (the frame's numbers, the perf overlay, the sound's generator with the birds, the fire and the night, its thread, and the music), and proc/arms.js, which the game does not hold yet, and changes nothing outside this folder.
+# are (the frame's numbers, the perf overlay, the sound's generator with the birds, the fire, the night and the guns, its thread, and the music), and changes nothing outside this folder.
 # Usage, from the repository's folder: python3 -I soundlab/build.py
 import base64, os, re, subprocess, hashlib
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)

@@ -20,7 +20,7 @@ The Everything panel has "Birds attack" (with the battle theme), "Fire" and "Nig
 
 9. **Weapons** (lab 8, Tony, 2026-12-25: "Next up is weapons."): the nine guns of the spec (13.6). A tap on a gun plays its load, its shot and its hit, and the next tap plays its next size: the slingshot has four, and the guns that grow have two. "Load", "Shot" and "Hit" play one of the three alone, and "Hit" goes from a bird to wood to the ground. "All nine" plays them in turn.
 
-The Everything panel has "Guns": the crew winds, fires and hits, on two posts of the small plane or five of the large one, and all nine guns come by turns. With "Birds attack" it is a fight under the battle theme. **The game does not have the weapons' sounds yet**: they wait for Tony's yes. Every start is Claude's.
+The Everything panel has "Guns": the crew winds, fires and hits, on two posts of the small plane or five of the large one, and all nine guns come by turns. With "Birds attack" it is a fight under the battle theme. **The game has these sounds since build 241** (Tony, 2026-12-25: "Put them in"), and they wait there for its first gun. Every start is Claude's.
 
 ## Files
 
@@ -30,7 +30,7 @@ The Everything panel has "Guns": the crew winds, fires and hits, on two posts of
 - `../proc/sound.js`: the generator. This page, `check.js` and the game run the same text. Its host gives it each frame's clock and state as one row of numbers (`pack`, `read`), and the breaks (`events`). Its `GROUPS` is the list of sliders for this page and for the game's options.
 - `../proc/speaker.js`: the sound thread, at 32000 samples a second, with the measure of its CPU time.
 - `../proc/wild.js`: the birds, the fire and the night. It is a part of the generator, and `proc/sound.js` makes it where a page holds the file. With the three off, the samples are the same as without it, bit for bit.
-- `../proc/arms.js`: the weapons. It is a part of the generator in the same way, on the pages that hold the file: this one, so far. With no gun at work, or without the file, the samples are the same, bit for bit.
+- `../proc/arms.js`: the weapons. It is a part of the generator in the same way. With no gun at work, or without the file, the samples are the same, bit for bit.
 - `guns.js`: the pictures of the nine guns, in some strokes each.
 - `check_arms.js`: measures the pitches of the guns' parts, holds each size against the one before, measures the fight's loudness, and prints CPU times.
 - `scene.js`: the clock with its slow motion, and what each panel tells the sound. `view.js`: the picture (WebGL2). `page.js`: the controls and the perf monitor.
@@ -97,7 +97,7 @@ Claude's own numbers, with no figure behind them: every loudness, how long each 
 
 A bigger size is lower and louder in every gun: 2 to 10 dB for each step. The fight on the large plane, the guns alone, measures -18.6 LUFS, and the battle theme about -21. The crew's fight leaves out the band across the wing, since the player fires that one.
 
-**How the game starts a gun's sound**: `FBF.arms.say(list, t, gun, act, o)` puts one event of 11 numbers at the end of a list, and `FBF.speaker.send` takes the list as its last argument. `gun`: `FBF.arms.GUN.sling` and so on. `act`: `FBF.arms.ACT.load`, `.shot`, `.hit` or `.stop`. `o`: `size` (0 the smallest), `post` (the gun's own number on the plane), `pan` (-1 to 1), `dist` (m from the eye), `len` (s of game time: how long the winding takes, or how long a gatling or the lens holds), `on` (`FBF.arms.ON.bird`, `.wood` or `.ground`, for a hit) and `dice` (0 to 1). For the light slingshot that is one load as the critter starts to draw (`len: 1.2`), one shot as the BB leaves, and one hit where it lands. A shot ends its own gun's load, and a stop silences a gun that was lost. A page also lists `proc/arms.js` between `proc/sound.js` and `proc/speaker.js`.
+**How the game starts a gun's sound**: `FBF.arms.say(list, t, gun, act, o)` puts one event of 11 numbers at the end of a list, and `FBF.speaker.send` takes the list as its last argument. `gun`: `FBF.arms.GUN.sling` and so on. `act`: `FBF.arms.ACT.load`, `.shot`, `.hit` or `.stop`. `o`: `size` (0 the smallest), `post` (the gun's own number on the plane), `pan` (-1 to 1), `dist` (m from the eye), `len` (s of game time: how long the winding takes, or how long a gatling or the lens holds), `on` (`FBF.arms.ON.bird`, `.wood` or `.ground`, for a hit) and `dice` (0 to 1). For the light slingshot that is one load as the critter starts to draw (`len: 1.2`), one shot as the BB leaves, and one hit where it lands. A shot ends its own gun's load, and a stop silences a gun that was lost. A page also lists `proc/arms.js` between `proc/sound.js` and `proc/speaker.js`. In the game `proc/hear.js` does all this: its `gun(name, act, post, x, y, z, o)` takes a place in the world, and it works out the side and the distance.
 
 **CPU**, in node on Claude's computer, ms for a 16.7 ms frame: one gun 0.015 to 0.055 while it loads, fires and hits, the most for the rack of rockets. The large plane's cruise takes 0.085, with a wave of birds 0.14, and with the fight too 0.18. With birds, fire and night it takes 0.16, and with the fight too 0.21. With no gun at work it costs nothing. Measure on the page gives a phone's own times.
 

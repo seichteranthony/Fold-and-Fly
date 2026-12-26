@@ -1,6 +1,6 @@
 // The weapons' sounds (sound lab 8; spec 13.6, 13.7, 14). Tony, 2026-12-25, after the birds, the fire and the night: "Next up is weapons."
 // It is a part of the sound's generator (proc/sound.js), as proc/wild.js is: where a page holds this file, the generator makes it (make), gives it the sliders (set), and adds it up in each block (block), under
-// the same limiter, the same clock and the same pitch. The game's page does not hold it yet (build.py's ORDER). The sound lab (soundlab/) holds it, where Tony tunes it.
+// the same limiter, the same clock and the same pitch. The game holds it since build 241 (Tony, 2026-12-25: "Put them in"), where proc/hear.js's gun() starts its sounds, and the sound lab (soundlab/) holds it too. Both tune it.
 // The nine guns of the spec, each with three sounds: its load, its shot and its hit. Every gun is junk, so each sound is made of what its junk does: a band that snaps back, a clothespin that claps shut, a pawl
 // that falls from tooth to tooth, a match that flares. No recordings, and no firearm. Nothing is allocated while it plays, and it costs nothing while no gun sounds.
 //
