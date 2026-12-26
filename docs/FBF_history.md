@@ -3276,3 +3276,21 @@ Tony, 2026-12-25, 21:55, with build 246's phone log: "Fix whatever is late first
 **The save** is version 50, since a flight that build 253 saved on a phone may hold wrong numbers. A kept place that no flight reaches is left out too.
 
 **Checks here**: 358 of 358 unit tests, 520 s. Cuts at seven places of the standing start plane, which build 253 lost at two of them. Cuts at four places of the forms with one, two and three engines, the same on the own and on the whole lists, bit for bit. The growth's check, a page start with a tap, a start at a kept place after a refused save, a saved flight that goes on after the page loads again, and the fault line with zeros in the table and with no answer. No phone has started it yet.
+
+### Build 255, the solve holds again (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 10:43, with build 254's phone log (FAIL): "Damage is way down in crashes. In a bad way."
+
+**What the log showed.** The GPU step was 358 um from the CPU step after a kick (0.2 um in build 247), the wing did not ring, and the nose crash of the whole plane broke 347 glued ends (1546 in build 247), the start plane's 35 (293). With every coarse correction set to zero, the software GPU gives the phone's three numbers of the kick to 0.01 um. So the phone's coarse correction was garbage in nearly every step, and the guard of build 254 threw it away and said nothing. In build 253, without the guard, the first step with one round took the garbage as it was, and the plane was gone: "I can see the initial draw but can't tap to fly".
+
+**Claude's report of build 254 named a wrong cause.** The long table of dispatches was not it: the same log says that the phone reads all of a uniform buffer of 296 KB right.
+
+**The cause.** Between build 252 and build 253 two lines changed in the kernels of the coarse correction: a `continue` at the head of the loops of `blkK` and `blkA`, for sticks of a larger plane. The numbers are healthy and the tables have the same form, so the phone's compiler probably makes something wrong of that text. The accept test now runs each of these changes alone, so the next log tells.
+
+**The mend.** The text of these kernels is build 252's again. What the two lines were for now stands in the data: a stick that is not built holds nothing by its own numbers. The solve's small floor under a joint's turn (the whisker) is ten times larger, since a loose wheel's block came out below it and cost the whole plane its correction. The guard marks what it throws away, the summary carries the mark, and the status line and the accept test say it.
+
+**From main.** "The view goes round the trunks" (9c2cfde, another conversation) is in this build.
+
+**The save** is version 51.
+
+**Checks here**: 362 of 362 unit tests, 500 s. The kick's check 0.09 um. The growth's check, with no joint past 5 um. New joints on planes of one to four engines whose sticks belong to a larger one, and cuts at eight places, the same on the own and on the whole lists, bit for bit. The start plane's nose crash at 10 m/s on the software GPU: 301 glued ends broken, 17 sticks snapped and 103 paper edges peeled (the phone in build 247: 293, 17 and 110), with no correction thrown away. The six changes of the text run right on the software GPU. No phone has run it yet.

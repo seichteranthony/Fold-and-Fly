@@ -98,7 +98,7 @@ FBF.SOLVE = {    // M1's step (spec 5.7; tools/frame_lab.py's step_ngs): BDF2, s
   lineHalve: 5,  // a coarse correction tries this many lengths: 1 to 1/16, else no move; 7 at most
   wide: 9,       // build 227: the levels of the blocks' solve that run a thread a task, each in dispatches of its own; the levels after them run in one workgroup (particle/engine.js). Build 231: 9, by the phone's own times on the game's frame (a solve in flight, ms: 3 levels 1.64, 6 levels 1.39, 9 levels 1.25, all 27 1.33; on the ground 6 levels 1.51 and 9 levels 1.40)
   leaf: 12,      // a cell of the wing, a tail or a fin, a block of the coarse correction, comes from this many sticks at most (build 94's cell tree)
-  whisker: 1e-6, // build 94's whisker on the turns: this share of the largest turn stiffness
+  whisker: 1e-5, // build 94's whisker on the turns: this share of the largest turn stiffness (Claude's number; 1e-6 up to build 254: below the rounding of a loose wheel's block, 3e-6 N m, so its turn came out with no number and the whole plane's coarse correction with it)
   touch: {       // contacts in a world (spec 5.5): a point within margin of a surface on the slot's move is a contact (m); a joint keeps its 3 nearest planes; friction rounds off
     margin: 0.002, planes: 3, slide: 0.01, // below slide (m/s) of sideways speed
     under: 1e-4,   // build 208: m; a joint that the spider built deeper under the ground than this does not touch it until the plane has carried it out (a contact at rest is 5 to 50 um deep)

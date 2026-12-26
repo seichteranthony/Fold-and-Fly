@@ -7,10 +7,10 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.engine = (function () {
   'use strict';
-  const L = FBF.LAYOUT, SV = FBF.SOLVE, DSLOT = 256, MOSTD = 65536, DSIZE = 160; // DSIZE: frame.wgsl's Disp, 10 vec4s from build 253
+  const L = FBF.LAYOUT, SV = FBF.SOLVE, DSLOT = 256, DSIZE = 160; // DSIZE: frame.wgsl's Disp, 10 vec4s from build 253
   const BIND = { pos: 2, vel: 3, old: 4, trn: 5, yb: 6, qy: 7, xc: 8, qc: 9, grd: 10, dz: 11, lnk: 12, lne: 13, inc: 14, swl: 15, blt: 16, blm: 17, part: 28, ctl: 29, sum: 30, lnw: 31, mrk: 33, sqr: 34, rst: 35, ast: 36, amx: 37, adn: 38, asw: 39, asv: 40, amp: 41, pcs: 42, agr: 43, agw: 44, agv: 45, pap: 46, hom: 47, jms: 48, pcf: 49, wod: 50, wst: 51 }; // 32: the world (a uniform); 36 to 38: the air (build 131); 39 to 41: the solved form as the paper changes it (builds 136 and 240); 42: the pieces (build 137); 46: the paper's flaps (build 148); 49: the end's rigid correction by piece (build 187)
   const READ = new Set(['wod', 'jms', 'hom', 'ast', 'amx', 'asv', 'amp', 'agr', 'rst', 'sqr', 'lnk', 'lne', 'inc', 'swl', 'blt']); // declared read-only in the shader
-  const CTL = 18 * 16; // the bytes of ctl (build 208: 18 vec4s; the last two hold the start's sums and point of what broke off)
+  const CTL = 19 * 16; // the bytes of ctl (build 208: 18 vec4s; the last two hold the start's sums and point of what broke off. Build 255: one more, the stamp of the step that threw a correction away)
   const KERNELS = { // each kernel's buffers
     pre: ['vel', 'pos', 'old', 'trn', 'mrk', 'rst', 'hom'], touchJ: ['pos', 'vel', 'yb', 'trn', 'sqr', 'xc', 'wod', 'wst'], touchS: ['pos', 'vel', 'lnk', 'yb', 'mrk', 'xc', 'wod', 'wst'], tdecide: ['pos', 'vel', 'old', 'lnk', 'yb', 'sum', 'pcs', 'wst'], // wst (the forest's limbs that bend and break): their 8 buffers are all that a kernel may bind
     hist: ['pos', 'vel', 'old', 'trn', 'yb', 'pcs'], glue0: ['pos', 'old', 'trn', 'lnk', 'lnw', 'yb', 'mrk', 'sqr'], predict: ['pos', 'vel', 'old', 'trn', 'yb', 'qy', 'pcs'], fitA: ['yb', 'xc', 'part', 'pcs'], fitB: ['part', 'yb', 'ctl', 'pcs'], fitP: ['pcs', 'yb', 'xc'], fitC: ['pcs', 'yb', 'xc'], rstop: ['pos', 'yb', 'lnk', 'ctl', 'pcs'], // fitP, fitC (build 138): each part's own fit, and each joint's own carry
@@ -24,7 +24,7 @@ FBF.engine = (function () {
     press: ['pos', 'vel', 'old', 'lnk', 'yb', 'wst'], over: ['vel', 'sqr', 'mrk', 'pcs', 'yb', 'sum', 'pos', 'lnk'], // over (build 190): overspeed, one workgroup after press. Build 192: the paper's flags, and their count in the summary's word 35. Build 221: the flag of a square out of its shape (pos, lnk)
     rockS: ['pos', 'vel', 'old', 'lnk', 'lne', 'sqr', 'mrk', 'pcs'], // rockS (build 243): the raven's stones, after over, in a step while one is in play
     papS: ['pos', 'old', 'trn', 'lnk', 'mrk', 'sqr', 'pcs', 'pap'], // papS (build 148): the paper's flaps, after the slot's end. Its 8 buffers are all that a kernel may bind
-    sum1: ['pos', 'vel', 'trn', 'part', 'mrk', 'pcs', 'sum', 'lnk'], sum2: ['part', 'sum', 'yb', 'adn', 'old'],
+    sum1: ['pos', 'vel', 'trn', 'part', 'mrk', 'pcs', 'sum', 'lnk'], sum2: ['part', 'sum', 'yb', 'adn', 'old', 'ctl'],
     airA: ['pos', 'vel', 'rst', 'part', 'pcs'], airB: ['part', 'adn', 'vel', 'pcs', 'agr', 'ast'], airM: ['agr', 'pcs', 'pos', 'vel', 'rst', 'adn', 'ast'], airP: ['pos', 'vel', 'ast', 'adn', 'mrk', 'sqr', 'pcs', 'agr'], airW: ['adn', 'ast', 'pcs', 'pos'], airN: ['adn', 'ast', 'agr', 'agv'], airG: ['asv', 'ast', 'adn', 'agv'], airV: ['adn', 'ast', 'agr'], airK: ['amx', 'ast', 'adn', 'agr'], airF: ['ast', 'adn', 'asv'], airJ: ['pos', 'vel', 'mrk', 'ast', 'adn', 'yb', 'sqr', 'trn'], airR: ['mrk', 'ast', 'yb', 'trn'], haulW: ['pcs', 'inc', 'lnk', 'mrk', 'adn'], haulF: ['pos', 'pcs', 'rst', 'trn', 'adn'], airL: ['pos', 'pcs', 'adn', 'yb', 'vel'], webT: ['pcs', 'inc', 'mrk', 'trn', 'adn', 'lne', 'lnk'], webJ: ['pos', 'pcs', 'adn', 'yb', 'rst'], // the air (build 131), in a step whose input says it acts; airM (build 145): each other body's own frame; airW, airN and airV (build 146): the flow between the bodies
     airQ: ['adn', 'agr'], airX: ['adn', 'agr', 'amx', 'asv'], airU: ['adn', 'agr', 'asv'], airY: ['adn', 'amx', 'asw', 'agw'], airH: ['asw', 'amp', 'agw', 'hom'], // the solved form follows the paper (builds 136 and 240): the panels that change it in a step, what the change needs, a join's two products, the change; and home's solved form
     gripJ: ['lnk', 'mrk', 'sqr', 'yb'], // build 237: the birds' holds, after the air, in a step whose input has one
@@ -110,8 +110,8 @@ FBF.engine = (function () {
     return { tab: tab, first: first, count: count, upTo: upTo };
   }
   function slotsOf(E) { return E.St.sizes.map((z, c) => { const slots = [], S = slotsFor(E, slots, c); S.slots = slots; return S; }); } // build 253: a set of slots for each size of the plane (proc/frame.js's sizes), the last one the whole frame's
-  function table(E, S) { // a size's slots on the GPU, in a uniform buffer of its own. Build 254: each is as short as the one table up to build 252 (33 KB). Build 253 put all sizes into one buffer of 296 KB, so a dispatch's place in it went past 64 KB, and on Tony's phone (an Adreno 6xx) the first picture came and no flight started
-    const b = E.dev.createBuffer({ size: S.slots.length * DSLOT, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); if (b.size > MOSTD) throw new Error('a table of dispatches is longer than a phone reads: ' + b.size + ' bytes'); S.slots.forEach((f, i) => E.dev.queue.writeBuffer(b, i * DSLOT, f)); return b; }
+  function table(E, S) { // a size's slots on the GPU, in a uniform buffer of its own (build 254). Build 253 had all sizes in one of 296 KB, and Claude took that for the reason why no flight started on Tony's phone. It was not: the phone reads such a buffer right, with every offset (the log of build 254)
+    const b = E.dev.createBuffer({ size: S.slots.length * DSLOT, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST }); S.slots.forEach((f, i) => E.dev.queue.writeBuffer(b, i * DSLOT, f)); return b; }
   function slotsFor(E, slots, zc) { // the dispatches' numbers for the size at place zc: one 256-byte slot each, the frame's constants in every slot
     const St = E.St, Air = E.Air, n = E.n, B = E.B, C = B.colors, SW = E.SW, at = B.at, mt = B.mat, z = St.sizes[zc], zb = B.sizes[zc], ends = zb.ends, np = Air ? Air.L.np[zc] : 0;
     const slot = (a, b, u, v, w) => { const f = new Float32Array(64), q = new Uint32Array(f.buffer); f[0] = St.kg; f[1] = St.kt; f[2] = B.whisk; f[3] = FBF.PHYS.air.rho; f[5] = FBF.frame.loss.up; f[6] = FBF.PHYS.air.nu; f[7] = FBF.PHYS.plate.cn90; FBF.frame.loss.arms.forEach((r, i) => { f[32 + i] = r.tau; }); q[8] = n; q[9] = St.nS; q[10] = St.nL; q[36] = z.joints; q[37] = z.sticks; q[38] = z.squares; q[39] = np; for (const [o, x] of [[12, a], [16, b], [20, u], [24, v], [28, w]]) if (x) for (let k = 0; k < 4; k++) q[o + k] = x[k] || 0; slots.push(f); return (slots.length - 1) * DSLOT; };
@@ -251,8 +251,13 @@ FBF.engine = (function () {
     load(E, St);
     return E;
   }
-  async function study(E, k, consts) { // build 195: kernel k built with these pipeline constants (frame.wgsl's STUDY), for the accept test's profile alone
-    const lay = E.layouts[k], entry = FREE[k] || k; return E.dev.createComputePipelineAsync({ layout: E.dev.createPipelineLayout({ bindGroupLayouts: [lay] }), compute: { module: E.mod, entryPoint: entry, constants: consts } });
+  async function study(E, k, consts, mod) { // build 195: kernel k built with these pipeline constants (frame.wgsl's STUDY), for the accept test's profile alone. Build 255: or from a module of its own (texted)
+    const lay = E.layouts[k], entry = FREE[k] || k; return E.dev.createComputePipelineAsync({ layout: E.dev.createPipelineLayout({ bindGroupLayouts: [lay] }), compute: { module: mod || E.mod, entryPoint: entry, constants: consts || (FREE[k] ? { TOUCH: 0 } : {}) } });
+  }
+  async function texted(E, pairs, kernels) { // build 255, for the accept test alone: this engine's kernels of that list from the step's text with some words changed ([from, to] each, and each from stands there once). Returns a way back to the game's own
+    let code = airConsts() + webConsts() + FBF.wgsl.frame; for (const [a, b] of pairs) { if (code.split(a).length !== 2) throw new Error('the text moved: ' + a.slice(0, 60)); code = code.replace(a, function () { return b; }); }
+    const mod = E.dev.createShaderModule({ code: code }), made = await Promise.all(kernels.map((k) => study(E, k, null, mod))), was = new Map(); for (const Z of E.by) for (const l of [Z.list, Z.calm]) for (const d of l) { const i = kernels.indexOf(d.k); if (i >= 0 && !was.has(d)) { was.set(d, d.p); d.p = made[i]; } }
+    return function () { was.forEach((p, d) => { d.p = p; }); };
   }
   function bindAll(E) { // every bind group
     const group = (k, swap) => E.group(k, swap, E.disp);
@@ -264,7 +269,7 @@ FBF.engine = (function () {
     const q = E.dev.queue, n = E.n, pos = new Float32Array(n * 8), old = new Float32Array(n * 12), trn = new Float32Array(n * 8), H = E.home; E.sized = -1; E.nose = 0; // (nose, build 241: easy mode's weight in the nose as the newest recorded step has it, kg. A snapshot's way back sets it: proc/main.js)
     for (let i = 0; i < n; i++) { for (let c = 0; c < 4; c++) pos[i * 8 + c] = St.pos[i * 4 + c]; for (let c = 0; c < 3; c++) old[i * 12 + c] = St.pos[i * 4 + c]; trn[i * 8 + 3] = 1; }
     if (H && H.m) for (let i = 0; i < n; i++) pos[i * 8 + 3] = 1 / H.m[i]; // build 170: each joint's mass from the parts that home's image holds (proc/grown.js's image, as masJ makes it)
-    q.writeBuffer(E.buf.pos, 0, pos); q.writeBuffer(E.buf.vel, 0, St.vel); q.writeBuffer(E.buf.old, 0, old); q.writeBuffer(E.buf.trn, 0, trn);
+    q.writeBuffer(E.buf.ctl, 18 * 16, new Float32Array(4)); q.writeBuffer(E.buf.pos, 0, pos); q.writeBuffer(E.buf.vel, 0, St.vel); q.writeBuffer(E.buf.old, 0, old); q.writeBuffer(E.buf.trn, 0, trn);
     const last = new Float32Array(L.old.last + E.nS * L.old.stick + L.old.rock); last[0] = 1 / FBF.TIME.rate; last[2] = 1; q.writeBuffer(E.buf.old, 4 * n * L.old.joint, last); const mk0 = new Uint32Array(E.mrkWords); if (H) mk0.set(H.mrk); q.writeBuffer(E.buf.mrk, 0, mk0); // build 190: and no build counted yet. The last slot: a step of h, and the glue's flow is the bends now (at rest, so none kept yet); no marks, or the image's
     const La = H && E.Air ? H.La : null;
     if (E.Air) { q.writeBuffer(E.buf.asv, 0, La ? La.S : E.Air.inv); q.writeBuffer(E.buf.agr, 0, La ? La.agr : new Uint32Array(E.Air.N)); } q.writeBuffer(E.buf.agv, 0, new Uint32Array(E.agvBytes / 4)); // the solved form and each panel's place in it: home's image's, or the design's with every panel
@@ -355,5 +360,5 @@ FBF.engine = (function () {
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; E.sized = -1; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); for (const Z of E.by) Z.disp.destroy(); }
-  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
+  return { CTL: CTL, airAt: airAt, study: study, texted: texted, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
 })();

@@ -22,7 +22,7 @@ FBF.main = (function () {
     stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
     Sp: null, Gr: null, grow: false, spSaid: '', spKey: -1, spUnfit: 0, plane: '', // Sp: the spider (build 156, proc/spider.js); Gr: the growth (proc/grown.js: the start's image, its ranks, its flight); grow: home makes the start plane
-    stopAt: Infinity, run: false, expectLoss: false, lostCount: 0, badStamps: 0, nonFinite: 0, onAnswer: null, onSnap: null, onStep: null, el: {},
+    stopAt: Infinity, run: false, expectLoss: false, lostCount: 0, badStamps: 0, nonFinite: 0, lostSolve: 0, onAnswer: null, onSnap: null, onStep: null, el: {},
     test: location.hash.indexOf('test') >= 0 || location.search.indexOf('bench') >= 0, grabWant: null, // test mode; a test's request to read the next drawn frame back
     skel: false, hides: 0, hidMs: 0, hidAt: -1, hidFirst: -1, hidLog: [], // build 147: the Skeleton button's view (the sticks alone); and how often and how long the phone hid the page, for the accept test's report
     views: [], // build 179: the accept test's views of its checks' engines, the newest on top (look)
@@ -70,7 +70,7 @@ FBF.main = (function () {
     for (let i = 0; i < st.k; i++) {
       const s = st.first + i, o = i * L.sum * 4;
       F.ring.put(G.ring, s, dv, o); if (!G.testing && !sane(s)) { st.buf.unmap(); health(performance.now()); G.run = false; return; } G.fn[F.FN.told] = dv.getFloat32(o + 48, true); const fl = dv.getUint32(o + 56, true); G.C.flat = (fl & L.flag.touch) && !(fl & (L.flag.hold | L.flag.hit)) ? 1 : 0; F.clock.learn(G.C, s, G.fn); if (G.Sm) F.slowmo.look(G.Sm, G.ring, s, G.C, G.Sx, G.Wn); F.hear.look(G.ring, s, G.Sx); // (build 226: hear, what breaks in this slot for the sound) build 181: a hit's slow motion, from its first slot's summary
-      if (i === 0) st.hard = false; if (fl & L.flag.touch) st.hard = true; if (dv.getUint32(o + 32, true) !== s) G.badStamps++;
+      if (fl & L.flag.lost) { G.lostSolve++; HL.lost++; } if (i === 0) st.hard = false; if (fl & L.flag.touch) st.hard = true; if (dv.getUint32(o + 32, true) !== s) G.badStamps++;
       if (dv.getFloat32(o + 28, true) > 0) G.nonFinite++;
       if (G.onAnswer) G.onAnswer(s);
     }
@@ -513,16 +513,18 @@ FBF.main = (function () {
     st.buf.mapAsync(GPUMapMode.READ).then(st.done, st.fail);
     await idle();
   }
-  const HL = { k: -1, s: -1, t: 0, ts: 0, bad: '', seen: 0, set: -1e9, at: new Float64Array(3) }; // set and at: the newest start's step and the place that it sets the plane to (fill)
+  const HL = { k: -1, s: -1, t: 0, ts: 0, bad: '', seen: 0, set: -1e9, at: new Float64Array(3), lost: 0, w0: 0, often: 0 }; // lost, w0 and often (build 255): the steps of the window from step w0 on that threw a correction away, and how many the last whole window had. set and at: the newest start's step and the place that it sets the plane to (fill)
   function sane(s) { // build 254: are the numbers of step s's answer those of a plane? In build 253 they were not on Tony's phone: the first picture stood there and a tap started nothing. A place that is no number froze the page (the valley's code ran up to it without end). Now such an answer stops the steps, and the status line says it in a line that he can send
     const o = F.ring.at(G.ring, s), f = G.ring.f, v = Math.hypot(f[o + 4], f[o + 5], f[o + 6]), ok = f[o] > 0 && Math.abs(f[o + 1]) < 1e7 && Math.abs(f[o + 2]) < 1e7 && Math.abs(f[o + 3]) < 1e5 && v < 1e3;
     const far = s > HL.set && s < HL.set + 24 ? Math.hypot(f[o + 1] - HL.at[0], f[o + 2] - HL.at[1], f[o + 3] - HL.at[2]) : 0, rest = G.K[0] === 0 && s >= Math.max(8, F.nav.aim.set + 4); // far: a start sets the plane at its place, and the first answers after it find it there. rest: at home the plane is whole and still. An answer that breaks one of these two shows the line, and the steps go on
     if (ok && far < 5 && !(rest && (v > 1 || f[o + 15] > 0))) { if (HL.bad && s > HL.seen + 240) HL.bad = ''; return true; }
     HL.seen = s; HL.bad = 'The GPU gives wrong numbers. Step ' + s + ': the plane weighs ' + (1000 * f[o]).toFixed(1) + ' g, moves at ' + v.toFixed(2) + ' m/s, has ' + f[o + 15] + ' breaks and stands ' + far.toFixed(1) + ' m from its start.'; return ok;
   }
+  const WINDOW = 240; // steps (Claude's number)
   function health(now) { // build 254: once a refresh: the first GPU error, an answer with wrong numbers, or no answer for 8 s go to the status line
     if (now - HL.ts > 1000 || G.C.paused || G.testing || G.ring.newest !== HL.s || G.C.k !== HL.k) HL.t = now; HL.ts = now; HL.k = G.C.k; HL.s = G.ring.newest; // a step or an answer came, or the page was hidden
-    let m = G.gpu.err ? 'A GPU error: ' + G.gpu.err : HL.bad ? HL.bad : now - HL.t > 8000 ? 'The GPU gives no answer. Step ' + G.C.k + ', newest answer ' + G.ring.newest + ', ' + G.inFlight + ' submits out, ' + G.lostCount + ' resets.' : '';
+    if (G.C.k < HL.w0) { HL.w0 = G.C.k; HL.lost = 0; HL.often = 0; } else if (G.C.k - HL.w0 >= WINDOW) { HL.often = HL.lost > WINDOW / 4 ? HL.lost : 0; HL.w0 = G.C.k; HL.lost = 0; }
+    let m = G.gpu.err ? 'A GPU error: ' + G.gpu.err : HL.bad ? HL.bad : HL.often ? 'The solve on this GPU gives wrong numbers. In ' + HL.often + ' of the last ' + WINDOW + ' steps its correction was thrown away, so the plane bends and breaks too little.' : now - HL.t > 8000 ? 'The GPU gives no answer. Step ' + G.C.k + ', newest answer ' + G.ring.newest + ', ' + G.inFlight + ' submits out, ' + G.lostCount + ' resets.' : '';
     if (m) m += ' (' + F.BUILD.id + ', ' + G.gpu.name + '. Please send me this line.) ';
     if (m !== G.fault) { G.fault = m; if (m) G.el.status.hidden = false; status(m + (G.said || '')); }
   }

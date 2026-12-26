@@ -459,7 +459,7 @@ FBF.cpuStep = (function () {
   }
   function tie(O, x) { // two of the rounding's spreads in G at places x: each link's pull times an ulp of its length (f64: 2^-52); values closer than this are a tie (the GPU's rule, with f32's ulp)
     const St = O.St; let s = 0;
-    for (let k = 0; k < St.nL; k++) { const bk = O.brk && k < St.nS ? O.brk[k] : 0; if (bk & 36) continue; const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], l = Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]), f = (k < St.nS ? (bk & 3) && l > St.L64[k] : l < St.L64[k]) ? 0 : St.k64[k] * (k < St.nS ? 1 : O.gl.share[k - St.nS]) * (l - St.L64[k]), u = 2.220446049250313e-16 * l; s += f * f * u * u; } // a snapped stick holds nothing, a cracked one holds push only, and a tie holds its share in pull only (frame.wgsl's noise)
+    for (let k = 0; k < St.nL; k++) { const bk = O.brk && k < St.nS ? O.brk[k] : 0; if (bk & 100) continue; const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], l = Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]), f = (k < St.nS ? (bk & 3) && l > St.L64[k] : l < St.L64[k]) ? 0 : St.k64[k] * (k < St.nS ? 1 : O.gl.share[k - St.nS]) * (l - St.L64[k]), u = 2.220446049250313e-16 * l; s += f * f * u * u; } // a snapped stick holds nothing, a cracked one holds push only, and a tie holds its share in pull only (frame.wgsl's noise)
     const ct = O.ct; // a contact's push times an ulp of its point's place, and its friction's force times the same
     if (ct) for (let r = 0; r < ct.nj + ct.ne; r++) { const T = r < ct.nj ? planeT(ct, r, x) : pointT(O, ct, r - ct.nj, x), J = r < ct.nj ? ct.jj[r] : St.lnk[ct.es[r - ct.nj] * 4], u = 2.220446049250313e-16 * Math.hypot(x[J * 3], x[J * 3 + 1], x[J * 3 + 2]), f2 = T.g[0] * T.g[0] + T.g[1] * T.g[1] + T.g[2] * T.g[2]; s += f2 * u * u; }
     return 2 * Math.sqrt(s);
@@ -639,7 +639,7 @@ FBF.cpuStep = (function () {
     for (const L of Ls) out.set(L, 0);
     const add = (L, v) => { const o = out.get(L); if (o !== undefined) out.set(L, o + v); };
     if (ties) {
-      for (let k = 0; k < St.nL; k++) { const bk = O.brk && k < St.nS ? O.brk[k] : 0; if (bk & 36) continue; const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], l = Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]), f = (k < St.nS ? (bk & 3) && l > St.L64[k] : l < St.L64[k]) ? 0 : St.k64[k] * (k < St.nS ? 1 : O.gl.share[k - St.nS]) * (l - St.L64[k]), u = 2.220446049250313e-16 * l; add(lab[i], f * f * u * u); }
+      for (let k = 0; k < St.nL; k++) { const bk = O.brk && k < St.nS ? O.brk[k] : 0; if (bk & 100) continue; const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], l = Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]), f = (k < St.nS ? (bk & 3) && l > St.L64[k] : l < St.L64[k]) ? 0 : St.k64[k] * (k < St.nS ? 1 : O.gl.share[k - St.nS]) * (l - St.L64[k]), u = 2.220446049250313e-16 * l; add(lab[i], f * f * u * u); }
       if (ct) for (let r = 0; r < ct.nj + ct.ne; r++) { const T = r < ct.nj ? planeT(ct, r, x) : pointT(O, ct, r - ct.nj, x), J = r < ct.nj ? ct.jj[r] : St.lnk[ct.es[r - ct.nj] * 4], u = 2.220446049250313e-16 * Math.hypot(x[J * 3], x[J * 3 + 1], x[J * 3 + 2]); add(lab[J], (T.g[0] * T.g[0] + T.g[1] * T.g[1] + T.g[2] * T.g[2]) * u * u); }
       for (const L of Ls) out.set(L, 2 * Math.sqrt(out.get(L)));
       return out;
