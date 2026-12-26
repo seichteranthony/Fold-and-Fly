@@ -1,0 +1,43 @@
+// The crew's talk: who says what, for how long, and what the small viewport looks at meanwhile. bubble.js draws the words.
+// Tony, 2026-12-26: "The second viewport looks at the speaking character and we speech bubble off them over the main window."
+//   FBF.talk.cast(id, { name, tall, side, rise, see(o) })   a character that can talk. see(o) puts the place of the mouth (m, in the world) into o.mouth and the way that the face looks into o.way, and gives false while the character is not there.
+//                                                            tall: how much of the character the viewport shows from top to bottom (m). side, rise: how far to the face's right and how far up the eye stands, as shares of its way in front
+//   FBF.talk.say(id, words)                                  one line. It is dropped while someone talks or a bird warns, since a joke may never hide a warning (docs/FBF_characters.md, "Rules for every line")
+//   FBF.talk.scene([[id, words], ...])                       lines that belong together. They wait for a bird that warns, and go on after it
+// A body of the crew needs nothing more: it calls cast once, and any code may let it talk.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.talk = (function () {
+  'use strict';
+  const LENS = 40 * Math.PI / 180, MOUTH = [-0.175, -0.12], GLIDE = 0.45, OPEN = 0.3, GAP = 0.25, NAME = 1.6, TURN = 0.25, LOW = 0.01, NEAR = 0.008, FAR = 400; // the viewport's lens on a face, and where the mouth stands in it (-1 to 1, from its middle); s in which its eye goes to the speaker and back, and from then until the bubble opens; s between two bubbles; s that the name shows; s in which the eye follows a face that turns; m that the eye stays over the ground, and what the lens sees (m). The numbers are Claude's
+  const last = (t) => Math.max(2.2, Math.min(7, 1.1 + 0.058 * t.length)); // how long a bubble stands (s): some 17 letters a second and a moment to find it
+  const C = new Map(), Q = [], S = { id: '', words: '', t: 0, end: 0, open: false, wait: false, told: '', stops: false, held: false, tap: false }; // Q: the bubbles still to come, [id, words, wait]. t: the page's time as this one began (s), end: as it ends. stops: a talk stops the game, and a tap brings the next bubble (Tony's call is open)
+  const o = { mouth: [0, 0, 0], way: [0, 1, 0] }, way = [0, 1, 0], from = new Float64Array(6), cur = new Float64Array(6), on = { hold: null }; let mix = 0, was = '', now0 = 0, gone = false, place = null;
+  function cast(id, c) { C.set(id, Object.assign({ name: id, tall: 0.06, side: -0.75, rise: 0.12 }, c)); }
+  const here = (id) => C.has(id) && C.get(id).see(o) !== false;
+  function say(id, words) { if (S.id || Q.length || S.warn || !here(id)) return false; for (const p of FBF.bubble.pages(words)) Q.push([id, p, false]); return true; }
+  function scene(L) { if (S.id || Q.length) return false; for (const [id, w] of L) for (const p of FBF.bubble.pages(w)) Q.push([id, p, true]); return true; }
+  function close() { FBF.bubble.hide(); S.id = ''; S.open = false; S.tap = false; S.end = now0; }
+  function stop() { Q.length = 0; if (S.id) close(); hold(false); }
+  function hold(v) { if (S.held !== v) { S.held = v; if (on.hold) on.hold(v); } }
+  function tap() { if (S.open) S.tap = true; } // the next bubble, in a talk that stops the game
+  function tick(now, E) { // a drawn frame. now: the page's time (s). E holds whether the viewport shows (on) and a bird warns (warn), the screen's width (wide, px), the viewport's left edge on it (left) with its width and height (size), and whether a chest stands under it (chest)
+    now0 = now; S.warn = E.warn; if (!E.on) { stop(); return; }
+    if (S.id && (E.warn || !here(S.id))) { if (S.wait) Q.unshift([S.id, S.words, true]); else Q.length = 0; close(); }
+    if (S.id) { const c = C.get(S.id); if (S.open && E.wide !== S.wide) S.open = false; /* the phone turned: the bubble opens anew at its new place */ if (!S.open && now - S.t >= S.lead) { S.open = true; S.wide = E.wide; place = [E.left + (0.5 + 0.5 * MOUTH[0]) * E.size[0], (0.5 - 0.5 * MOUTH[1]) * E.size[1]]; const s = last(S.words); S.end = now + s; FBF.bubble.show(S.words, place, { wide: E.wide, chest: E.chest, s: s, tap: S.stops, seed: 3 + S.words.length % 7 }); if (S.told !== S.id) { S.told = S.id; FBF.bubble.name(c.name); S.named = now + NAME; } }
+      if (S.named && now > S.named) { S.named = 0; FBF.bubble.name(''); } if (S.open && (S.tap || (!S.stops && now > S.end))) close(); }
+    if (!S.id && Q.length && !E.warn && now - S.end > GAP) { const q = Q[0]; if (!here(q[0])) { Q.shift(); return; } Q.shift(); S.lead = was === q[0] && mix > 0.99 ? 0 : OPEN; S.id = q[0]; S.words = q[1]; S.wait = q[2]; S.t = now; S.open = false; if (S.stops) hold(true); }
+    if (!S.id && !Q.length) { S.told = ''; hold(false); } }
+  function eye(e, at, floor, dt) { // the viewport's eye (proc/pip.js's e: its place, its aim, its lens) on the one who speaks: it glides there from where it looked, and back. at: the plane's middle, floor: the ground's height there. True: it changed e
+    const to = S.id || (Q.length && !S.warn ? was : ''); if (!to && mix <= 0) { was = ''; return false; }
+    if (to && to !== was) { for (let i = 0; i < 6; i++) from[i] = (was || mix > 0 ? cur[i] : e[i] - at[i % 3]); mix = 0; gone = false; was = to; here(to); for (let i = 0; i < 3; i++) way[i] = o.way[i]; }
+    if (!to && !gone) { gone = true; mix = 1; for (let i = 0; i < 6; i++) from[i] = cur[i]; } if (to && gone) { gone = false; for (let i = 0; i < 6; i++) from[i] = cur[i]; mix = 0; }
+    mix = gone ? Math.max(0, mix - dt / GLIDE) : Math.min(1, mix + dt / GLIDE); const k = gone ? 1 - mix : mix, u = k * k * (3 - 2 * k); // u: from where it was (0) to where it goes (1)
+    if (gone) { for (let i = 0; i < 6; i++) { cur[i] = from[i] + (e[i] - at[i % 3] - from[i]) * u; e[i] = at[i % 3] + cur[i]; } e[6] = LENS + (e[6] - LENS) * u; return true; }
+    const c = C.get(to); if (here(to)) { const g = 1 - Math.exp(-dt / TURN); let l = 0; for (let i = 0; i < 3; i++) { way[i] += (o.way[i] - way[i]) * g; l += way[i] * way[i]; } l = Math.sqrt(l) || 1; const f = Math.hypot(way[0], way[1]) || 1e-6, fx = way[0] / f, fy = way[1] / f; let zx = fx + c.side * fy, zy = fy - c.side * fx, zz = c.rise; l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l; // z: from the face to the eye
+      const xl = Math.hypot(zx, zy) || 1e-6, xx = -zy / xl, xy = zx / xl, yx = -zz * xy, yy = zz * xx, yz = zx * xy - zy * xx, hh = 0.5 * c.tall, hw = hh * e[7], d = hh / Math.tan(LENS / 2), a = -MOUTH[0] * hw, b = -MOUTH[1] * hh, m = [o.mouth[0] + a * xx + b * yx, o.mouth[1] + a * xy + b * yy, o.mouth[2] + b * yz]; // x and y: the picture's right and up. m: what stands in its middle, so that the mouth stands at MOUTH
+      T6[0] = m[0] + d * zx; T6[1] = m[1] + d * zy; T6[2] = Math.max(m[2] + d * zz, floor + LOW); T6[3] = m[0]; T6[4] = m[1]; T6[5] = m[2]; for (let i = 0; i < 6; i++) T6[i] -= at[i % 3]; }
+    for (let i = 0; i < 6; i++) { cur[i] = from[i] + (T6[i] - from[i]) * u; e[i] = at[i % 3] + cur[i]; } e[6] += (LENS - e[6]) * u; return true; }
+  const T6 = new Float64Array(6);
+  function open() { return S.open ? 0.5 + 0.5 * Math.sin(now0 * 19) * Math.sin(now0 * 7.3 + 1) : 0; } // how far the speaker's mouth is open now (0 to 1), for a body that has one
+  return { cast: cast, say: say, scene: scene, stop: stop, tap: tap, tick: tick, eye: eye, open: open, here: here, S: S, on: on, NEAR: NEAR, FAR: FAR };
+})();
