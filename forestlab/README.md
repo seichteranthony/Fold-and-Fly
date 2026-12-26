@@ -28,7 +28,7 @@ Live: `forestlab/` on the game's site. It replaces the first forest page, a copy
 | `lab.js`, `page.js`, `shell.html` | The scenes, the GPU timing, the page |
 | `build.py` | Writes `index.html` |
 
-The brush, the land, the sky, the camera and the tape are the brush lab's (`brushlab/`, lab 8, commit 6fb3f30). The step and the controls are build 242's.
+The brush, the land, the sky, the camera and the tape are the brush lab's (`brushlab/`, lab 8, commit 6fb3f30). The step and the controls are build 243's.
 
 ## How a tree builds up
 
@@ -66,7 +66,8 @@ The frame's order: `FBF.store.update` on the CPU, then in the encoder the land's
 
 Tony's phone (Galaxy S20 Ultra, 1080 x 2033) on lab 4, 2026-12-26: 28.8 ms a picture at the edge, 25.7 among the trunks and 17.6 over the crowns. The far trees took 18.2, 16.4 and 10.7 ms of it, all the lines 0.1 to 2.9 and all the dabs 0.1 to 1.4. The CPU took 8.6 to 9.0 ms a frame for the trees.
 
-- **The far trees** (lab 5): each tree was one box round its crown and its trunk. Together the boxes covered the screen about four times, and more than half of that was empty. Now the crown is eight corners and the trunk a strip. The crowns paint at half the size, as the land's washes do. The trunks stay at the full size, because they are ink. The phone has not timed it yet.
+- **The far trees** (lab 5): each tree was one box round its crown and its trunk. Together the boxes covered the screen about four times, and more than half of that was empty. Now the crown is eight corners and the trunk a strip. The crowns paint at half the size, as the land's washes do. The trunks stay at the full size, because they are ink. So they paint about a fifth of the pixels, and one cheap copy lays the crowns over the land. The phone has not timed it yet.
+- **The growth on the CPU** (lab 6): each frame asked 3,000 trees twice, each an object of its own in memory. Now what a frame asks of a tree lies in one row of numbers (`store.js`'s `at`, `woods.js`'s `B` and `G`). On the machine that built this page the trees' work fell from 0.30 to 0.36 ms a frame to 0.09 to 0.12, and a look for wood from 0.13 to 0.06. The tables that go to the painter are the same to the last bit over 1,200 frames. A part of the phone's 9 ms may be code that the browser had not made fast yet: lab 4's Measure ran it about 60 times, and here the first 60 frames cost up to 15 times the later ones. The live flight in Measure runs long enough to show the true number.
 
 ## Measure
 
@@ -85,7 +86,7 @@ The spec (5.4): "Only stuff we might hit enters the gpu physics sim, and only th
 
 - Every 6 steps `limbs.js` takes the plane's newest place, its speed and how its course turns, and lays out its path for 1.5 s of game time. Each painted line of wood that comes within the plane's own reach of that path (its farthest joint, and 0.31 m for how far it can bend off the path until the next look) goes to the step.
 - The lines are the painter's own points (`D.A`), so the plane hits what the page shows. The step holds 512. On the planned way through the forest it held 7 in the middle look and 110 at the most (770 looks), and each line that the plane could reach in the next 0.25 s was there (1,093 of 1,093).
-- One look costs 0.13 ms in the middle and 0.23 ms at 99% on the machine that built this page.
+- One look costs 0.06 ms in the middle and 0.23 ms at 99% on the machine that built this page.
 - Wood of 7 mm across or more stops the plane. Thinner twigs and the leaves let it through: a twig 0.5 m long and that thin breaks at the force that breaks a stick of the plane, both of the same wood.
 - In the shared files: `particle/frame.wgsl` (touchJ and touchS loop over the scene's capsules and then these lines), `particle/engine.js` (`setWood`), `test/cpu_step.js`. With no wood the step gives build 242's result to the last bit, on a software GPU, in the air and in two crashes, and so does the CPU step in a nosedive. No phone has checked it.
 - Limbs do not bend or break, and trees do not fall yet.
