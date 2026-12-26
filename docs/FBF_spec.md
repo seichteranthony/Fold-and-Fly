@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 249 against the game
+### 2.1 Build 250 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 249):
+**Built** (the new code, builds 95 to 250):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1261,6 +1261,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 - **One part at a time** (Tony, 17:56): "Piecemeal is best, so just the individual feather, etc." A shot that hits a feather turns that feather alone, before any contact with the plane. A bite starts at the beak and runs over the whole bird in a quarter of a second.
 - **Back again** (Tony, 17:56): "It turns back into cutouts if you land or get really far away. It doesn't heal." A lost feather stays lost. Far away is 40 m [Claude's number].
 - **Strong and weak** (Tony, 17:53): "whatever they have the most of makes them strong Inna way, and what they have the least of makes them weak in a way. Birds will need variation and inside a type as well." A merlin has 9 strokes and a crow 10, and each bird shares them out by its own dice: the wings (speed), the tail (its turn), the body (its weight) and the legs (its hold). A merlin has 15 mixes. A lost stroke is lost strength, so a merlin with too little wing flees. The cutout does not show the mix.
+- **A big bird takes more hits** [b250; Tony, 2026-12-26, 06:52, to the question if big birds should take more hits from Pip before they fall: "Yes, make them tougher"]: a feather breaks through its section, so the push that takes a stroke off grows with the square of the bird's span. A slingshot's hit takes one off a merlin of level 1. A falcon of level 1 needs two for each, a merlin of level 10 three, and a falcon of level 10 six. A body takes as many times that as it has strokes. Any hit still breaks off an attack.
 - **Slower inside** (Tony, 17:56: "They're a little slower in our drawing."): 15% with all of it strokes, by the drag of the strokes.
 - **The merlin** (tier 1): 0.9 m wide. It comes up the valley from ahead, circles in the pilot's view, takes a place ahead of the nose, warns for 1.5 s and dashes. It holds on for 0.75 s and tugs, and then it bites a piece out and flies ahead with it for 3 s. Four passes, then it leaves down the river. It goes for the outermost place: a wing's tip, and the tail from the third pass on.
 - **The merlin's bite is a chomp** [b248; Tony, 2026-12-25, 22:24: "The basic bird bite should be mire than a single paper. It should chomp me good there, sticks and paper. It's tge swarm that just takes 1 part bites."; and 23:14, after the pictures of a bite with 4 papers at level 1 and 15 at level 10: "How about 1 paper per level."]: a bite takes one paper for each level of the bird, with the sticks that broke under them. In the step its beak goes through the plane as the falcon's fists do (12.11): a ball with the merlin's own mass behind it, as wide as so many papers need, and what it meets breaks by its own strength. The bird carries the whole piece in its beak. In the game on the start plane: 1 paper with 2 or 3 sticks at level 1, 5 with 11 at level 5, and 10 with 22 at level 10. The bite of one part stays for the swarm.

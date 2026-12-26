@@ -3161,3 +3161,15 @@ Tony, 2026-12-25, 17:18: "For now we are going small to medium to large to struc
 **From main**: the save of the flight's place (8939bbb) is in the page from this build on. The number of the CPU state's words is 168 and the snapshot's version is 48, after build 247's 164 and 47.
 
 **Checks here**: 337 of 337 unit tests. The software GPU against the CPU step: a kick of 1 m/s on his two joints agrees to 0.98 um after 3 steps, and the GPU twice is the same. On the page's own loop he met the merlin, the falcon and the starlings of level 1 with no error. No phone ran the build before the push.
+
+### Build 250: tougher big birds (2026-12-26)
+
+Build 249's lab flights showed that a bird of level 10 fell more often than one of level 1, since it is a larger target and each hit took one stroke whatever the bird's size. Tony, 06:52, to the question if big birds should take more hits before they fall: "Yes, make them tougher", and 07:32, after the test page: "Put them in".
+
+**The rule is a feather's strength** (spec 12.9): its section grows with the square of the span, so the push that breaks it does too. No level and no kind has a number of its own.
+
+**What it does** (the lab, 80 visits each, hull and window): a merlin of level 1 falls in 39 and 41%, as before. One of level 10 falls in 16 and 9% (59% from the hull before). A falcon of level 1 falls in 24 and 10% (66% from the hull before), and one of level 10 never (94% before). It still loses 0.1 to 0.4 of its 3 stoops, because a hit breaks an attack off.
+
+**From main**: a step near a tree does all of the crash work only for wood on the plane's way (7d3fb66), and that is in the page from this build on.
+
+**Checks here**: 341 of 341 unit tests, one of them new. A falcon of level 10 came on the page's own loop, was hit 4 times, stayed up, and no error came. The step itself did not change. No phone ran the build before the push.

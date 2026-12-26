@@ -249,7 +249,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b249', title: 'Professor Pip', date: '2026-12-26' };
+FBF.BUILD = { id: 'b250', title: 'Tougher big birds', date: '2026-12-26' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -2188,22 +2188,25 @@ FBF.world = (function () {
   function throwVelocity(Wd, speed) { // a throw at speed (m/s) along the throw's direction, aimed up so that it reaches the arms at home's height: up by g t / 2, t the time across the gap
     const t = Wd.W.gap / speed, d = Wd.dir; return [d[0] * speed, d[1] * speed, d[2] * speed + 0.5 * FBF.PHYS.g * t];
   }
+  function boxOf(St) { // how far the plane reaches from its balance point, in the design's axes (m): the lowest x, y and z, then the highest. One box for all of the frame's forms, each round its own balance point
+    const b = [0, 0, 0, 0, 0, 0], P = St.pos, m = St.jointMass; for (let f = 0; f < (St.forms || 1); f++) { const on = (i) => !St.fmJ || ((St.fmJ[i] >> f) & 1) === 1, c = [0, 0, 0]; let M = 0; for (let i = 0; i < St.n; i++) if (on(i)) { M += m[i]; for (let a = 0; a < 3; a++) c[a] += m[i] * P[i * 4 + a]; }
+      for (let i = 0; i < St.n; i++) if (on(i)) for (let a = 0; a < 3; a++) { const d = P[i * 4 + a] - c[a] / M; if (d < b[a]) b[a] = d; if (d > b[3 + a]) b[3 + a] = d; } }
+    return b;
+  }
   function slotOf(h, dmax) { // an impact's slot (build 122): h / 2^j for the least j (at most FBF.SOLVE.touch.fine) with h / 2^j <= dmax, the longest slot that each approaching contact allows; returns j
     let j = 0, d = h; const fine = FBF.SOLVE.touch.fine; while (d > dmax && j < fine) { d *= 0.5; j++; } return j;
   }
   function numbers(St) { // the world's numbers for the step (the particle engine and test/cpu_step.js): the capsules and the ground, wood on bark as stiff as a stick along its length (E a^2 / L), the ground
     // softer by the square of the contact times, the friction, the contact rules (FBF.SOLVE.touch), the stop speed, and the finest slot of an impact (h / 2^fine)
     const Wd = make(St), C = FBF.PHYS.build, P = FBF.PHYS, T = FBF.SOLVE.touch, kw = C.wood * C.stick.width * C.stick.width / C.stick.length; Wd.nFork = Wd.caps.length; valleyOf(Wd); // build 202: and the start's tree (valleyOf puts it in)
-    return { caps: Wd.caps, ground: Wd.ground, mesh: Wd.mesh, wheel: C.gear.radius, leg: C.gear.leg, legBack: C.gear.back, legRise: 1 / C.gear.rise, kw: kw, kgd: kw * (C.contactTime / C.groundTime) * (C.contactTime / C.groundTime), mu: P.course.friction, roll: P.course.wheel, g: P.g, margin: T.margin, K: T.planes, slide: T.slide, stop: P.course.stopSpeed, fine: T.fine, Wd: Wd, pk: FBF.pickups ? FBF.pickups.make() : null }; // build 203: pk, a flight's band pickups (proc/pickups.js) // build 198: the mesh, and a wheel's radius (its rim touches)
+    return { caps: Wd.caps, ground: Wd.ground, mesh: Wd.mesh, wheel: C.gear.radius, leg: C.gear.leg, legBack: C.gear.back, legRise: 1 / C.gear.rise, kw: kw, kgd: kw * (C.contactTime / C.groundTime) * (C.contactTime / C.groundTime), mu: P.course.friction, roll: P.course.wheel, g: P.g, margin: T.margin, K: T.planes, slide: T.slide, stop: P.course.stopSpeed, fine: T.fine, Wd: Wd, box: boxOf(St), pk: FBF.pickups ? FBF.pickups.make() : null }; // build 203: pk, a flight's band pickups (proc/pickups.js) // build 198: the mesh, and a wheel's radius (its rim touches)
   }
   const GP = new Float64Array(4);
-  function gap(Wd, x, y, z) { // build 181: from the point (x, y, z) to the scene's nearest surface (m): the ground (build 198: its mesh), a capsule's wood, or a line of a forest's wood near the plane's way (forestlab/limbs.js: 8 floats a line, the ends and the thickness at them)
+  function gap(Wd, x, y, z) { // build 181: from the point (x, y, z) to the scene's nearest surface (m): the ground (build 198: its mesh) or a capsule's wood. A forest's wood says itself whether the plane's way meets it (forestlab/limbs.js's meets)
     let g = z - Wd.ground; if (Wd.mesh) { const m = meshPlane(Wd.mesh, x, y, z - Wd.ground, 0, GP); if (m) g = m[3]; else if (Wd.mesh.mode === 1) g = z - heightAt(Wd, x, y); } // build 199: the valley's own height outside the mesh
     for (let i = 0; i < Wd.caps.length; i++) { const c = Wd.caps[i], a = c.a, b = c.b, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], L2 = ux * ux + uy * uy + uz * uz;
       let t = L2 > 0 ? ((x - a[0]) * ux + (y - a[1]) * uy + (z - a[2]) * uz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
       const dx = x - a[0] - t * ux, dy = y - a[1] - t * uy, dz = z - a[2] - t * uz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - c.r; if (d < g) g = d; }
-    if (Wd.wood) { const f = Wd.wood.f; for (let i = 0; i < Wd.wood.n; i++) { const o = 8 * i, dx = f[o + 4] - f[o], dy = f[o + 5] - f[o + 1], dz = f[o + 6] - f[o + 2], qx = x - f[o], qy = y - f[o + 1], qz = z - f[o + 2]; let s = (qx * dx + qy * dy + qz * dz) / (dx * dx + dy * dy + dz * dz + 1e-12); s = s < 0 ? 0 : s > 1 ? 1 : s;
-      const ex = qx - s * dx, ey = qy - s * dy, ez = qz - s * dz, d = Math.sqrt(ex * ex + ey * ey + ez * ez) - f[o + 3]; if (d < g) g = d; } }
     return g;
   }
   return { make: make, numbers: numbers, throwVelocity: throwVelocity, slotOf: slotOf, gap: gap, W: W, MESH: MESH, mesh: mesh, bumps: bumps, heightAt: heightAt, meshPlane: meshPlane, closest: closest, tri: tri, sit: sit, patch: patch, patchFor: patchFor, valleyOf: valleyOf, valleyStart: valleyStart, roadStart: roadStart, treeCaps: treeCaps, TREE: TREE, VAL: VAL, PATCH: PATCH, stepZ: stepZ };
@@ -4374,6 +4377,7 @@ FBF.keeper = (function () {
     if (P[47] !== 0) return 2; // the float carries the plane, and its webs pull lost parts back (word 80): a plane with all of its legs broken came up and was mended the same with one round, at the same steps
     if (K[QL] > 0 && s - K[QL] < HOP) return 2;
     const v = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]); if (!(FBF.world.gap(Wn, f[o + 1], f[o + 2], f[o + 3]) - f[o + 27] > CLEAR + SOON * v)) return 0;
+    if (Wn.wood && Wn.wood.meets(Wn.box, ring, q, 2 * FBF.TIME.lag / FBF.TIME.rate)) return 0; // and no wood of a forest on the plane's way: from the summary's step to this one, and as long again
     return f[o + 31] > 0 ? 2 : 1; }
   const NAMES = ['barely', 'solid', 'fast', 'glide', 'splat'];
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many), deg = (d) => (d > 0 ? '+' : '') + d + '\u00b0';
@@ -7748,7 +7752,8 @@ FBF.birds = (function () {
     load: 0.04, pull: 3, neck: 3, reach: 0.09, near: 0.45, // the tug's share of the plane's weight; the beak's most pull in weights of the bird; its neck's speed in a yank (m/s) and its reach (m); how far the plane may be off the locked line (m)
     turnIn: 0.25, drag: 0.38, far: 40, gone: 110, // s in which the change runs from the beak over the whole bird; how much more drag strokes have than cut paper (all of it: 15% slower); m: it is a cutout again; m: it is gone
     lose: 0.5, find: 1, seek: [4, 0.6, 3, 1.5], // s: a plane under the trees is out of their sight after so long, and seen again after so long in the open; how high over the treetops a bird looks for it, and in how wide a circle (m), at first and at last
-    lift: 4.5, weak: 1.3 }; // the most lift of a whole bird in weights; under this much it flees
+    lift: 4.5, weak: 1.3, // the most lift of a whole bird in weights; under this much it flees
+    quill: 6.2e-4 }; // build 250: the push that takes a stroke off, for a bird 1 m wide (N s): a slingshot's hit of 1.3 mN s takes one off a merlin of level 1, 2 one off a falcon, and 6 one off a falcon of level 10
   const VAL = { bands: 35, sticks: 7, paper: 5 }, CUT = 1.25; // the crow's prices: one average pickup of each kind is worth the same (proc/pickups.js), so 1 band = 5 sticks = 7 squares; it wants a quarter more than it gives
   const add = (o, a, k) => { o[0] += a[0] * k; o[1] += a[1] * k; o[2] += a[2] * k; return o; }, len = (a) => Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]), sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   const unit = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], clamp = (v, a, b) => (v < a ? a : v > b ? b : v), ease = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, bits = (m) => { let n = 0; for (; m; m &= m - 1) n++; return n; };
@@ -7761,7 +7766,7 @@ FBF.birds = (function () {
   const allOf = (m) => { let a = (1 << PART.head) | (1 << PART.body) | (1 << PART.legL) | (1 << PART.legR); for (let i = 0; i < m.wing; i++) a |= (1 << (PART.left + i)) | (1 << (PART.right + i)); for (let i = 0; i < m.tail; i++) a |= 1 << (PART.tail + i); return a; }; // the parts that a bird of this mix has
   function sized(kind, level) { // build 245: a kind's own numbers at a level. A bird that is g times as long weighs g^3 times as much on g^2 times the wing, so it flies faster by the root of g, and it needs as much more room for a turn
     const K = N[kind], g = BD.MIX[kind].top ? 1 + N.grow * (level - 1) : 1, r = Math.sqrt(g); return Object.assign({}, K, { span: K.span * g, kg: K.kg * g * g * g, cruise: K.cruise * r, dash: K.dash * r, turn: K.turn / r, room: r }); } // room: how much further away it keeps, so that it fits the picture
-  function born(kind, seed, level) { const lv = BD.MIX[kind].top ? clamp(Math.round(level || 1), 1, 10) : 1, K = sized(kind, lv), m = BD.roll(kind, seed, lv), b = { id: ++S.ids, kind: kind, level: lv, seed: seed, mix: m, all: allOf(m), ink: 0, lost: 0, hits: 0, turning: [], K: K, st: 'in', t: 0, pass: 0, p: [0, 0, 0], v: [0, 0, 0], a: [0, 0, 0], R: [1, 0, 0, 0, 1, 0, 0, 0, 1], fw: [0, 1, 0], up: [0, 0, 1], ph: seed * 0.7, beat: 5, amp: 0.5, spread: 1, fan: 0.3, legs: 0, nod: 0, look: 0, open: 0, th: 0, side: seed & 1 ? 1 : -1, hold: null, has: null, aim: null, limp: 0, gone: false }; body(b); S.list.push(b); return b; }
+  function born(kind, seed, level) { const lv = BD.MIX[kind].top ? clamp(Math.round(level || 1), 1, 10) : 1, K = sized(kind, lv), m = BD.roll(kind, seed, lv), b = { id: ++S.ids, kind: kind, level: lv, seed: seed, mix: m, all: allOf(m), ink: 0, lost: 0, worn: [], turning: [], K: K, st: 'in', t: 0, pass: 0, p: [0, 0, 0], v: [0, 0, 0], a: [0, 0, 0], R: [1, 0, 0, 0, 1, 0, 0, 0, 1], fw: [0, 1, 0], up: [0, 0, 1], ph: seed * 0.7, beat: 5, amp: 0.5, spread: 1, fan: 0.3, legs: 0, nod: 0, look: 0, open: 0, th: 0, side: seed & 1 ? 1 : -1, hold: null, has: null, aim: null, limp: 0, gone: false }; body(b); S.list.push(b); return b; }
   function body(b) { // what a bird can do now, from the strokes that it still has. A whole bird of its kind's own mix has the kind's own numbers
     const o = BD.own(b.kind, b.level), m = b.mix, left = b.all & ~b.lost, w = bits(left & 0xffff) / (2 * o.wing), t = bits((left >> PART.tail) & 255) / o.tail, ink = bits(b.ink & left) / Math.max(1, bits(left)), kg = 0.6 + 0.4 * m.body / o.body; // the wings' lift and the tail's turn against the kind's own; how much of it is strokes; its weight
     const v = Math.sqrt(w / ((0.7 + 0.3 * m.body / o.body) * (1 + N.drag * ink))); // the speed at which its wings' push meets its drag
@@ -8036,10 +8041,11 @@ FBF.birds = (function () {
 
   // ---- For the guns (the weapons' own channel): what they can aim at, and a hit
   function targets() { return S.list.filter((b) => !b.gone).map((b) => ({ id: b.id, kind: b.kind, role: b.kind === 'crow' ? 'trader' : b.kind === 'raven' ? 'dropper' : b.kind === 'falcon' ? 'striker' : b.kind === 'starlings' ? 'swarm' : 'biter', p: b.p, v: b.v, r: 0.35 * b.K.span, kg: b.kg, beaten: !!b.fled || !!b.limp, parts: BD.spots(b.kind, pose(b)).filter((q) => !((b.lost >> q[0]) & 1)) })); } // parts: [the part's number, x, y, z] each
-  function hit(W, id, at, push) { // something of our drawing meets the bird at the place at (m) with the push (N s). The part that it meets turns into strokes. One that is strokes already comes off, and it does not grow back
+  const tough = (b, i) => N.quill * b.K.span * b.K.span * (i === PART.body ? b.mix.body : 1); // the push (N s) that takes a stroke off: a feather breaks through its section, and that grows with the square of the bird's size. A body of more strokes takes as many times that (Tony, 2026-12-26, to "Should big birds take more hits from Pip before they fall?": "Yes, make them tougher")
+  function hit(W, id, at, push) { // something of our drawing meets the bird at the place at (m) with the push (N s). The part that it meets turns into strokes. One that is strokes already wears with each push (b.worn), and comes off once they reach what it takes (tough). It does not grow back
     const b = S.list.find((q) => q.id === id); if (!b || b.gone) return null; let best = -1, bd = 1e9; for (const q of BD.spots(b.kind, pose(b))) { if ((b.lost >> q[0]) & 1) continue; const d = Math.hypot(q[1] - at[0], q[2] - at[1], q[3] - at[2]); if (d < bd) { bd = d; best = q[0]; } } if (best < 0) return null;
-    const was = (b.ink >> best) & 1; if (!was) turnPart(b, best); else if (best === PART.body && ++b.hits < b.mix.body) { /* a heavy bird takes more */ } else { b.lost |= 1 << best; body(b); }
-    if (b.hold) letGo(W, b); drop(b); for (let i = 0; i < 3; i++) b.v[i] += push[i] / b.kg; if (LIVE[b.st] && b.st !== 'in' && b.kind !== 'crow') { if (b.kind === 'raven' && b.load > 0 && (b.st === 'tell' || b.st === 'drop')) { b.pass++; b.load = 0; b.ring = null; } to(b, 'past'); } /* a raven that is hit while it aims loses its stones */ if (((b.lost >> PART.head) & 1) || ((b.lost >> PART.body) & 1) || b.lift < 1) { b.limp = 1; b.t = 0; } return { part: best, off: !!was, kg: b.kg }; }
+    const was = (b.ink >> best) & 1; if (!was) turnPart(b, best); else { b.worn[best] = (b.worn[best] || 0) + len(push); if (b.worn[best] >= tough(b, best)) { b.lost |= 1 << best; body(b); } }
+    if (b.hold) letGo(W, b); drop(b); for (let i = 0; i < 3; i++) b.v[i] += push[i] / b.kg; if (LIVE[b.st] && b.st !== 'in' && b.kind !== 'crow') { if (b.kind === 'raven' && b.load > 0 && (b.st === 'tell' || b.st === 'drop')) { b.pass++; b.load = 0; b.ring = null; } to(b, 'past'); } /* a raven that is hit while it aims loses its stones */ if (((b.lost >> PART.head) & 1) || ((b.lost >> PART.body) & 1) || b.lift < 1) { b.limp = 1; b.t = 0; } return { part: best, off: !!((b.lost >> best) & 1), kg: b.kg }; }
 
   function pose(b) { const f = b.amp * Math.sin(b.ph) + (b.spread < 0.2 ? -1.05 : 0.12); return { at: b.p, R: b.R, span: b.K.span, spread: b.spread, rock: b.load > 0 ? b.r : 0, flap: f, hand: 0.45 * b.amp * Math.sin(b.ph - 1.1), twist: -0.25 * b.amp * Math.cos(b.ph), fan: b.fan, tailUp: b.st === 'hold' ? -0.35 : 0, legs: b.legs, nod: b.nod, look: b.look, open: b.open, down: b.legs === 2 ? [-b.R[2], -b.R[5], -b.R[8]] : undefined, mix: b.mix, level: b.level, ink: b.ink & b.all, lost: b.lost, seed: b.seed % 97 }; }
   return { N: N, PICKS: PICKS, S: S, heads: heads, VAL: VAL, STEP: STEP, KINDS: KINDS, LIVE: LIVE, reset: reset, tick: tick, send: send, call: call, targets: targets, hit: hit, target: target, gripAt: gripAt, pose: pose, tipOf: tipOf, goods: goods, open: open, put: put, holds: holds, under: under, roof: roof, skin: skin, root: root, fists: fists, mouth: mouth, gape: gape, freed: freed, fair: fair, worth: worth, close: close, body: body, born: born, sized: sized };
@@ -12279,7 +12285,7 @@ FBF.main = (function () {
     const r = G.ring; if (r.newest < 0 || !G.Wn) return false; const o = F.ring.at(r, r.newest), f = r.f;
     if (r.newest < G.touchAt) G.touchAt = -1e9; if (r.u[o + 14] & L.flag.touch) { G.touchAt = r.newest; return false; } if (r.newest - G.touchAt < 30) return false; // build 247: a plane that hopped off the ground a moment ago comes back with no hit. Before, each hop of a rolling plane held the page to one slot a refresh, half of the game's speed
     const v = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]), ahead = G.C.tSub - G.C.tKnown + T.kmax * F.clock.h;
-    return F.world.gap(G.Wn, f[o + 1], f[o + 2], f[o + 3]) - f[o + 27] < v * ahead + F.SOLVE.touch.margin;
+    return F.world.gap(G.Wn, f[o + 1], f[o + 2], f[o + 3]) - f[o + 27] < v * ahead + F.SOLVE.touch.margin || (!!G.Wn.wood && G.Wn.wood.meets(G.Wn.box, r, r.newest, ahead)); // and a forest's wood on the plane's way (forestlab/limbs.js)
   }
   function submit(useClock, maxSteps, draw) { // the one path that records steps, a snapshot and a draw, and submits them: the frame loop, the warm-up and the replay all use it (its time at G.fn[FN.now], set by the caller)
     const dev = G.gpu.dev, first = G.C.k + 1, fn = G.fn, now = fn[F.FN.now];
