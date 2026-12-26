@@ -200,7 +200,7 @@ FBF.keeper = (function () {
   function rocks(K, c, P, live, ring, s) { // build 243 (spec 12.10): the raven's stones in a step, its words 116 to 127 (particle/frame.wgsl's rockS). The page sends a stone as four inputs of kind 24 (proc/birds.js), and from then on the step flies it, so a replay needs no raven. K[147..149]: for each stone 0, or the step in which it
     // started, plus 1, while it may still fall: until the summary of a step after that one shows that it lies on the ground, or for ROCK.life s
     P.fill(0, 116, 128); if (!live) { K.fill(0, 147, 150); return; }
-    if (c && c[123] === 15 && c[124] < 3) { K[147 + c[124]] = s + 1; P[116] = c[124] + 1; P[118] = c[131]; P[119] = c[132]; P[120] = c[125]; P[121] = c[126]; P[122] = c[127]; P[124] = c[128]; P[125] = c[129]; P[126] = c[130]; }
+    const n = c ? c[124] & 3 : 3; if (c && c[123] === 15 && n < 3) { K[147 + n] = s + 1; P[116] = n + 1; P[123] = c[124] >> 2; P[118] = c[131]; P[119] = c[132]; P[120] = c[125]; P[121] = c[126]; P[122] = c[127]; P[124] = c[128]; P[125] = c[129]; P[126] = c[130]; }
     const q = s - T.lag; for (let i = 0; i < 3; i++) { const at = K[147 + i]; if (at > 0 && ((q >= at && FBF.ring.has(ring, q) && ring.f[FBF.ring.at(ring, q) + 39 + 8 * i] % 4 !== 1) || s - at > ROCK.life * T.rate)) K[147 + i] = 0; if (K[147 + i] > 0) P[117] = 1; }
   }
   const ROCK = { life: 20 }; // s: a stone that fell this long stops, wherever it is (a fall of 2 km)

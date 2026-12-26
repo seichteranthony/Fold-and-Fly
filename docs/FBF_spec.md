@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 247 against the game
+### 2.1 Build 248 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there. The woods are not.
 
-**Built** (the new code, builds 95 to 247):
+**Built** (the new code, builds 95 to 248):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -86,8 +86,8 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The cameras (9.5): the following cam, the crash camera, and the small viewport (the bird camera's window), which orbits the plane while no bird exists and looks at the spider after a double tap (b215). The GPU holds the view on the plane that the frame draws (b208). The eye keeps a free line over the ground to the plane (b224).
 - The ground (9.6): the gear on its springy legs (b212), the float that carries a plane at rest on the ghosts of its missing legs (b213), the spider's crane that winches a plane over which lies on its back or its side (b214), wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and Home.
 - The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. Its picture is Claude's stand-in: tiles colored by kind, and a fog. The sun and the moon cross the sky, and the paper casts the outline of its shadow (b216).
-- The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238), and so does the raven (b243). The other birds' calls wait for those birds, the fire's sound waits for a fire, and the nine guns' sounds (b242) wait for the first gun.
-- The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243), with levels 1 to 10 (b245).
+- The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238), and so do the raven (b243), the falcon (b248) and the starlings (b248). The other birds' calls wait for those birds, the fire's sound waits for a fire, and the nine guns' sounds (b242) wait for the first gun.
+- The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243), with levels 1 to 10 (b245). The falcon that strikes the wing's root with its fists (12.11, b248), with levels 1 to 10. The flock of starlings that takes one part each off the wing tips (12.12, b248), 6 birds at level 1 and 24 at level 10.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
@@ -572,7 +572,7 @@ Still to build:
 - **Heights** come from a place's high and low parts, so a contact's push matches the CPU step's [b183, b184].
 - **A crash comes to rest** [b183 to b188, Tony's "A" of 2026-12-17, 07:55: "every crash comes to rest"]: the end's rigid correction for each piece (6.7) puts the crumpled plane's whole weight on its springs, so its friction holds. The ground stops a frame's joint at the slot's end, and a leg's joint not [b212].
 
-Still to build: the woods' trees (5.4), the birds' talons, beaks, rocks and bites as pushes and pulls on the joints they touch (12.5), and water [later].
+Still to build: the woods' trees (5.4), the eagle's talons as pushes on the joints they touch (12.5), and water [later].
 
 ### 6.6 The body frame [built]
 
@@ -1193,6 +1193,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 
 - Birds come in waves from ahead, up the valley. An ominous fly-in shows how many attackers the wave holds. The birds retreat down the river path, ahead of the plane (Tony's 1, 2026-12-21, 08:03: "That way they pull you forward.").
 - A wave rolls against a points pool that grows each wave, loosely and at random, in the style of Tony's list. A tier opens once the pool reaches twice its cost, and the eagle's tier opens at wave 21. Each wave rolls its own share of higher-tier picks, from 15% to 35%.
+- **The birds' levels in the waves** [new: Tony, 2026-12-25, 21:00, after a flight with the raven of level 10 (12.10)]: "Bird waves will get chance for high levels, going up with waves progress. The boss is a level 10." So each bird of a wave rolls its level, and the chance of a high one goes up from wave to wave. [Claude's reading: "the boss" is the golden eagle of the waves (12.1), and the final boss (13.1) is no less.] The chances wait for the waves.
 - Each bird keeps its own cycle and timing.
 - Each wave feels like a little boss fight.
 - Cooldowns fall toward half over the waves met, and toward half over a fight's length: to a quarter at most.
@@ -1210,13 +1211,13 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 
 ### 12.4 Tells and fairness [b94]
 
-- A red ring marks the part a bird targets, and the ring tightens toward the dive. A dashed lane shows a dive's line. A ring marks where a rock will fall (as built: 12.10).
+- A red ring marks the part a bird targets, and the ring tightens toward the dive. A dashed lane shows a dive's line. A ring marks where a rock will fall (as built: 12.10). The falcon's line is 12.11, the starlings' 12.12.
 - An arrow at the screen's edge points to a bird out of view. The arrow is amber while the bird stalks or circles, and red while it attacks. The crow's arrow is blue-gray.
 - A dash fixes its lane when its tell begins. Once committed, a bird can bend its line only a little, so a turn after the lane locks makes it miss.
 - The tells come early enough for a phone player, and the windows to dodge are generous.
 - From the SKY RATS doc (1 and 6), in force: a recognizable silhouette and personality, a readable tell, a distinct problem, and a satisfying counter. Telegraph an attack near the part it threatens. Avoid tiny precision taps and long input sequences. Never rely on sound alone. Avoid unavoidable damage from off the screen. Limit the threats at once, so difficulty comes from decisions, not clutter. When an attack is countered, show it: the attack visibly fails, and the bird reacts.
 
-### 12.5 Strikes on the live structure [new; the bite built at b237, the raven's stones at b243]
+### 12.5 Strikes on the live structure [new; the bite built at b237, the raven's stones at b243, the falcon's fists at b248, the starlings' pecks at b248]
 
 - **Birds attack the plane, never the crew** (Tony, 2026-12-21, 07:36): "So birds bite if wing paper and sticks, and they drop rocks, and they dive and attack tge plane e structure. Weapons can be lost. The cute crew animals always make the jump and never end up in bird talons unless it's scripted."
 - A strike is a force on the joints the bird touches. Talons and beaks push, bites grip and pull, and rocks hit with their own momentum. What breaks is what the physics gives.
@@ -1260,7 +1261,9 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 - **Back again** (Tony, 17:56): "It turns back into cutouts if you land or get really far away. It doesn't heal." A lost feather stays lost. Far away is 40 m [Claude's number].
 - **Strong and weak** (Tony, 17:53): "whatever they have the most of makes them strong Inna way, and what they have the least of makes them weak in a way. Birds will need variation and inside a type as well." A merlin has 9 strokes and a crow 10, and each bird shares them out by its own dice: the wings (speed), the tail (its turn), the body (its weight) and the legs (its hold). A merlin has 15 mixes. A lost stroke is lost strength, so a merlin with too little wing flees. The cutout does not show the mix.
 - **Slower inside** (Tony, 17:56: "They're a little slower in our drawing."): 15% with all of it strokes, by the drag of the strokes.
-- **The merlin** (tier 1): 0.9 m wide. It comes up the valley from ahead, circles in the pilot's view, takes a place ahead of the nose, warns for 1.5 s and dashes. It holds on for 0.75 s and tugs, and then it yanks the part off and flies ahead with it for 3 s. Four passes, then it leaves down the river. A pass takes the outermost part: the paper of a wing's tip, the stick once that is bare, and the tail from the third pass on.
+- **The merlin** (tier 1): 0.9 m wide. It comes up the valley from ahead, circles in the pilot's view, takes a place ahead of the nose, warns for 1.5 s and dashes. It holds on for 0.75 s and tugs, and then it bites a piece out and flies ahead with it for 3 s. Four passes, then it leaves down the river. It goes for the outermost place: a wing's tip, and the tail from the third pass on.
+- **The merlin's bite is a chomp** [b248; Tony, 2026-12-25, 22:24: "The basic bird bite should be mire than a single paper. It should chomp me good there, sticks and paper. It's tge swarm that just takes 1 part bites."; and 23:14, after the pictures of a bite with 4 papers at level 1 and 15 at level 10: "How about 1 paper per level."]: a bite takes one paper for each level of the bird, with the sticks that broke under them. In the step its beak goes through the plane as the falcon's fists do (12.11): a ball with the merlin's own mass behind it, as wide as so many papers need, and what it meets breaks by its own strength. The bird carries the whole piece in its beak. In the game on the start plane: 1 paper with 2 or 3 sticks at level 1, 5 with 11 at level 5, and 10 with 22 at level 10. The bite of one part stays for the swarm.
+- **The merlin has levels** [b248], as the raven has (12.10): 15% of the span and one stroke more with each. It wears a necklace of paper squares from planes that it bit, one for each level over the first. The crow has none, because it trades.
 - **The way out**: a turn, a climb or a brake after the line is locked, or a hard stroke of the controls while it holds on, which tears the part out of its beak.
 - **The line locks for the last half second of the warning** [Claude's change of 12.4, open for Tony]. Up to build 94 it locked when the warning began. In the lab a plane that the spider was building then drifted 1.7 m in that time, and every bite missed. While it still follows the plane the line is dashed and amber, and locked it is whole and red.
 - **The crow**: 0.3 m wide. It flies beside the plane ahead of its nose, and lands beside the nose of a plane that rests. A tap on it opens the trade, and the game waits. The player pulls from its pile and plays from his own, and Buy lights up when the trade is fair. Then he looks it over, and a trade that costs him more than twice the price says so (Tony, 2026-12-19). It keeps the player at one band at the least.
@@ -1283,17 +1286,49 @@ Tony, 2026-12-25, 18:03: "Add the calls and do another bird." Then, on which one
 - **Its strokes**: 12, in the wings, the tail, the body and the legs, by its own dice as the others (12.9): 19 mixes.
 - **The first contact**: the stone alone touches our drawing, so the stone alone turns into strokes, with a splash of ink and red. The raven stays cut paper until a shot hits it. [Claude's reading of Tony's answer above, told to him]
 - **A shot at it while it aims**: it loses its stones and breaks off that pass.
-- **When**: it is the third in the turn of merlin, crow and raven. The button "Send a bird" brings the ravens first (b245: level 10, then level 1), then the merlin, then the crow. A plane at rest gets the crow. [Claude's order]
+- **When**: it is the third in the turn of merlin, crow, raven and falcon. The button "Send a bird" brings the falcons first (b248: 12.11), then the ravens (b245: level 10, then level 1), then the merlins (b248: level 1, then level 10), then the crow. A plane at rest gets the crow. [Claude's order]
 - **Its calls**: the knocking and the croak of b236 (14), as Tony's sound conversation made them.
 - **Its levels** [b245]. Tony, 2026-12-25, 19:49, after a flight with the raven of b243: "That's a lv 1,  that could never kill my lv 1 plane maybe. show me a lv 10." So the raven above is level 1, and a level 10 must be able to kill the start plane. Every number here is Claude's.
   - **The body**: 15% of level 1's span more with each level, and the weight goes with the cube: 1.8 m and 4 kg at level 1, 4.2 m and 53 kg at level 10. It flies faster by the root of its size and keeps further away by the same factor, so it fits the picture.
   - **The strokes**: one more with each level, 12 at level 1 and 21 at level 10.
-  - **The rock**: 65% of level 1's radius more with each level. At level 10 it is 26 cm wide and weighs 24 kg (15 to 37 kg by the raven's body strokes). A stone too wide for one foot takes both, so a bird of a high level brings one a pass.
+  - **The rock** [Tony, 2026-12-25, 21:00: "Linear rock size 1 to 10."]: its width goes up by the same step with each level, 2.5 cm (65% of level 1's width), from 3.8 cm to 26 cm. Its weight goes with the cube. At level 10 it is 26 cm wide and weighs 24 kg (15 to 37 kg by the raven's body strokes). A stone too wide for one foot takes both, so a bird of a high level brings one a pass.
   - **The aim**: the higher the level, the nearer to the middle of the plane, where the wing sits on the body. It aims only at paper with nothing over it, so the ring never lies hidden under a wing. The ring is as wide as the rock needs.
   - **The way out is the same**: the same height over the plane (4.5 m), so the same second to turn away.
   - **The look**: a burnt match in the feathers of its head for each level over the first (what is left of the planes that it broke), ragged feathers, and from level 6 on a scar over the right eye.
   - **What a hit costs**: on the start plane each of ten hits near the middle broke 100 to 300 glued ends. The plane came down each time that the run went on to the ground, and in most of them its nose broke off. The plane with five engines stayed in one piece under a rock of 15 kg, with 50 to 150 of its 755 squares gone.
-  - **When**: "Send a bird" brings the raven of level 10 first, then the one of level 1, the merlin and the crow. The birds that come by themselves stay at level 1 until Tony says when higher levels come.
+  - **When**: "Send a bird" brings the raven of level 10 first, then the one of level 1, the merlin and the crow. The birds that come by themselves stay at level 1 until the waves are built (12.2: the chance of a high level goes up with the waves).
+
+### 12.11 The falcon, as built [b248]
+
+Tony, 2026-12-25, 21:10: "Build more birds. Then the waves." The falcon is Claude's pick for the first of them. The order that he was told: the falcon, the starlings, the golden eagle as the level 10 boss, then the waves. Its numbers and its colors are Claude's, but for build 94's.
+
+- **What it does** (tier 2, the Wingtip Harrier): a peregrine, 1.5 m wide with 3 kg at level 1 [b94, 1.5 times life size]. It comes up the valley and circles once. Then it flies beside the wing, just out of reach and a little ahead, and looks at it for 2 s. It feints: it jerks at the wing with open claws for 0.7 s, and no line shows. Then it goes ahead of the nose, turns on the plane, warns for 1.5 s and stoops at the wing's root. After a pass it may change the side. Three passes [b94], then it leaves.
+- **The warning** is the merlin's: a ring on the root and a line from the bird. Both are amber and follow the plane for a second. For the last half second they are red and stand still.
+- **The way out**: turn as the line gets red. The falcon follows the root by at most 18 cm off the locked line. In the lab a plane that flew on was 1 mm off it, and one with a full stroke of its strips at the red line was 26 cm off it, so each level missed.
+- **The hit is a real push** (12.5), with no rule of its own. The falcon hits with its two feet clenched, as a real one does. In the step they are a ball as wide as the fists with the falcon's own mass behind it, and it goes the way of the raven's stone (kind 24 in the log, `rockS`), at 21 m/s at level 1. The bird carries it, so no gravity pulls on it, and it ends 15 cm behind the root, where the bird lifts its feet. The bird keeps the speed that the ball has left.
+- **What a hit costs** on the start plane: at level 1, with fists 3.4 to 4.8 cm wide, 8 to 30 parts of the root break. The plane flies on with a hurt wing and sinks after two passes unless the spider mends it. That is her wing rescue (12.1). At level 10, with fists 8 to 11 cm wide and about 36 kg behind them, 42 to 67 parts break and the plane falls apart.
+- **Strong and weak** (12.9): strokes in the legs make wider fists, strokes in the body a heavier blow, strokes in the wings a faster one. With one leg shot off it hits with one fist, and with none it flees. It has 11 strokes at level 1 and 20 at level 10.
+- **The first contact**: its feet and its breast turn into strokes first, and the whole bird within a tenth of a second, because it goes by so fast.
+- **Its levels** go as the raven's (12.10): 15% of the span with each level, the weight with the cube, one stroke more with each level. At level 10 it is 3.5 m wide. It wears a paper dart on its wings for each level over the first, as a fighter pilot counts wins, and ragged feathers.
+- **When**: it is the fourth in the turn, at level 1. "Send a bird" brings one of level 1 and one of level 10.
+- **Its calls**: the kaks and the wail of b236 (14), as Tony's sound conversation made them.
+
+### 12.12 The starlings, as built [b248]
+
+Tony, 2026-12-25, 22:24: "It's tge swarm that just takes 1 part bites." And build 61's call: one bite each, then done. The rest of the numbers and the colors are Claude's, but for build 94's.
+
+- **What they do** (tier 2, the Swarm): a flock comes up the valley as a cloud that turns and breathes, 60 cm a bird [b94, 1.5 times life size]. It circles once ahead of the plane. Then it makes two lines, one beside each wing, the first bird next to the tip and the others further ahead, where the pilot sees them all. They look at the wing and scold for 1.5 s. Then one bird after another darts at a wing tip and takes one part off, a paper or a stick, left and right in turn, from the outside in, one every 0.16 s. They spare the tail. Each bird flies off with its piece, and the flock leaves down the river.
+- **Levels** [Claude's reading of "whatever they have the most of makes them strong"]: a starling does not grow. A flock of level 1 has 6 birds, and each level adds 2, so level 10 has 24.
+- **What a visit costs** on the start plane: 6 parts at level 1 and 24 at level 10. A level 10 flock takes both tips down to bare sticks, and the plane flies on with a short wing and sinks slowly.
+- **The warning**: a line from the first bird and a ring on the first part, amber for a second and red for the last half second. While they bite, a red line shows each bird's way.
+- **The way out**: turn as the line gets red, and hold the turn while they come. Each bird locks its own line 0.3 s before its bite and corrects by at most 12 cm. In the game a full stroke of the strips at the red line made all 6 miss. A bird that missed does not come back.
+- **The bite** is a pull on one part (kind 20 in the log, the second of the step's two holds), with the work that this part's glue or wood takes. So the plane feels each peck, and nothing next to the part breaks.
+- **Strong and weak** (12.9): each bird has 7 strokes in a mix of its own, and its size differs by up to 8%. One hit or two takes a starling out of the sky, but there are many.
+- **The first contact**: each bird is cut paper until its own bite. So a flock is half paper and half strokes in the middle of its attack.
+- **Its look**: a plump body, short wings like triangles, a stub of a tail, a long yellow beak, a purple head, a teal back and pale spots. A starling has about 500 flat faces (a merlin has 1,700), because up to 24 fly at once.
+- **Under the trees** (12.3) the whole flock looks for the plane as one bird does.
+- **When**: they are the fifth in the turn, at level 1. "Send a bird" brings the flock of level 1 first and the one of level 10 next.
+- **Its calls**: the flock's chatter and wings, and the snarls, of b236 (14). The flock calls as one bird.
 
 ## 13. The crew phase: the hidden twist [new: Tony's calls of 2026-12-02 to 2026-12-25]
 

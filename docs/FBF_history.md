@@ -3105,3 +3105,34 @@ Tony, 2026-12-25, 21:55, with build 246's phone log (PASS): "The loop feels pret
 **Merged**: the forest lab's faster search for near wood the birds that lose the plane under trees, and the pickups that hang in them, the seasons of the woods (a8cf348, 37ee84b, 0c9dce2, 3f9f9d5), from Tony's other conversations. The game's valley has no trees yet, so its pickups keep their places.
 
 **Checks here**: 311 of 311 unit tests, 515 s, four of them new and two anew. The software GPU: the growth's check with a step on the short list (0.06 um from the CPU step), the wheels with two steps of a plane that rolls (0.96 um), the nosedive, the tree hit, the air and the pieces. The accept test ran on no phone before the push.
+
+### Build 248, its first part: the falcon, and the merlin's chomp (2026-12-25)
+
+Tony, 2026-12-25, 21:10, after his flight with the raven of level 10: "Build more birds. Then the waves." The falcon came first (spec 12.11).
+
+**The hit needed no new physics.** Build 94's falcon had a rule of its own for the root (`rootShear`). Now its fists are a ball in the step, as the raven's stone is, with the falcon's mass behind it. Two things are new in `rockS` and in `rocks`: a ball that a bird carries feels no gravity, and it ends after the steps that the bird gives it.
+
+**What the lab said about the way in** (one hit on the start plane's root, 3 kg at 21 to 22 m/s): from the side and above, fists 4.2 cm wide broke 9 to 14 sticks and fists 6 cm wide 15 to 24. From ahead along the wing's chord, fists 4.8 cm wide broke 15 to 18. From ahead is also where the pilot looks, so the falcon comes over the nose. The first try came from beside and above the wing, and on a phone held upright the bird stood out of the picture for its whole warning.
+
+**Too good a hunter**: with the merlin's reach (45 cm off the locked line) a full turn at the red line did not shake it off. The turn takes the root 26 cm off the line in that time. So the falcon's reach is 18 cm.
+
+**The merlin's chomp.** Tony, 22:24, while the falcon waited for his yes: "The basic bird bite should be mire than a single paper. It should chomp me good there, sticks and paper. It's tge swarm that just takes 1 part bites." So the merlin's beak is a ball in the step too (spec 12.9). The first try went out along the bird's own pull, up and ahead, and took one paper and three sticks, because the tip's corner is all that lies there. Now the ball starts inside the wing and comes out over the tip, in the wing's own plane. It took 4 papers and 10 sticks at level 1, and 15 and 38 at level 10. Tony, 23:14: "How about 1 paper per level." So the ball is as wide as so many papers need, and the bird takes exactly that many. The merlin got levels with it.
+
+**The accept test's growth check** got two more kinds of slots: the rock of the level 10 raven (24 kg) on the wing's middle, on its side and on the tail, and the fists of a level 10 falcon in the wing. Each is one slot from the same plane.
+
+**Checks here**: 303 of 303 unit tests, four of them new, in 108 s as four parts at the same time. The software GPU against the CPU step: the growth's check passes near the ground, with 142 parts met in the four new slots, all within 0.44 um, and the rock itself within 0.06 um. The checks of the air's step, the peel, the catch and the camera's aim pass. Falcons of level 1 and 10 flew their passes in the page's loop, with a turn that both missed. No phone ran the build before the push.
+
+### Build 248, its second part: the starlings (2026-12-26)
+
+Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 23:14: "Continue." The starlings are the second of the birds left (spec 12.12). They take the bite of one part that build 237 gave the merlin, because Tony said at 22:24: "It's tge swarm that just takes 1 part bites."
+
+**A flock is one bird to the rest of the game.** `flock` flies the middle of the cloud with the merlin's own way in and circle (`comes`), and the marks, the sounds and the cover under the trees know the flock and not its 24 birds (`heads`). Each bird is in the list for itself, so each can be hit for itself.
+
+**The pictures.** A frame has room for 5 pictures of cut paper, so the flock has three: its left line, its right line, and the birds that bite or fly off. The lines stood too far out at first, and a phone held upright cut the left one off.
+
+**The fault of the first flight**: one sum lacked its factor, so the birds had no place at all. The test world has flat ground and did not mind. The game's ground search never ended. The test now asks for the two lines beside the wings, which fails without a place.
+
+**From main**: the falcon was packed as build 247 first, and another of Tony's conversations pushed its own build 247 ("On time", c4100d4) before it went up, so both parts are build 248. A step with a bird's hold or with a ball in it takes all rounds of the solve, as that build's `calm` asks (words 92, 100 and 117). The cover under the trees came from the woods' conversation (37ee84b). The falcon and the flock take part in it, and `test/unit_cover.js` flies all four hunters.
+
+**Checks here**: 318 of 318 unit tests, 11 of them new. The software GPU: the growth's check with the rock and the fists (0.27 um from the CPU step at the most among the new slots), and one visit each of the merlin at level 5, the raven at level 10, the falcon at level 1 and the flock at level 10. The page's own loop with "Send a bird" ran with no error. The accept test ran on no phone before the push.
+
