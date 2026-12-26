@@ -56,7 +56,7 @@ Tony, 2026-12-26, 00:51: "The second viewport is on the old style. Bring it up t
 
 - The plane is the big picture's, stroke for stroke: the same kernels write its strokes once more for this eye. So are the birds and the gunner.
 - The land and the sky are washes at half of the viewport's size, anew in each picture. Its major lines are ink. No stipple, rocks, outlines of hills or clouds' lines.
-- A tree is a trunk in one pull and a crown in one wash, for the nearest 96 within 130 m. The colors go with the season.
+- A tree is a trunk in one pull and a crown in one wash, for the nearest 96 within 130 m. The colors go with the season. The nearest 64 hide the strokes of the river and the road, as in the big picture (`forestlab/README.md`, "What a crown hides"). Up to test 9 those strokes ran over the crowns.
 - The land gets coarser with the height: each row up to 8 m over the ground, each second one up to 40 m, each fourth one from there. It ends in haze after 130 to 260 m, or five times the height.
 - The big picture paints nothing where the viewport lies on it.
 - All plain draws of a picture: 24, from 102.
@@ -77,6 +77,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+Test 10, on build 252 as test 9. Tony, 2026-12-26: "No stipple on river or road. Road detail strokes should be fixed, and road/ruver strokes should not draw where tge treeshide it.  It's fine if a little color of the stream winds under the trees, but no/few hard lines through tree cover." (`brushlab/README.md`, "The rocks and the road", and `forestlab/README.md`, "What a crown hides"). 114 steps with a cut end in the same state as on build 252's page. The way home and a lost GPU give no errors, and both lab pages run. The river and the road were looked at from 10 to 28 m, in blossom time, autumn and winter, with and without time for the crowns. Build 254 mends the cut of build 253: 118 steps with it end in the same state on both pages. The page moves there once a phone has started build 254, because build 253 did not start on Tony's phone. No phone has timed it.
 
 Test 9 stands on build 252, not on the newest one: on build 253 the main page itself loses the plane two steps after a double tap's cut (the state is no number any more, on a software GPU), and the page then stops in the valley's height. Without a cut build 253 flies there as it should. 114 steps with a cut end in the same state as on build 252's page. A lost GPU gives no errors, and a new size of the picture is taken up. No phone has timed it.
 

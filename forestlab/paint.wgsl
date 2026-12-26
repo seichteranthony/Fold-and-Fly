@@ -15,6 +15,13 @@ struct Wood { m: vec4<f32> } // the crowns' map: its corner (m), 1 over its size
 const HINT = 0.20; // how much of its color a crown keeps near the ground
 const MISTAT = 14.0; // m past which the mist starts among trees
 fn wooded(p: vec2<f32>) -> vec2<f32> { let q = (p - wdu.m.xy) * wdu.m.z; if (wdu.m.w < 0.5 || min(q.x, q.y) <= 0.0 || max(q.x, q.y) >= 1.0) { return vec2<f32>(0.0); } let e = min(min(q.x, q.y), min(1.0 - q.x, 1.0 - q.y)); return textureSampleLevel(wmp, wsm, q, 0.0).rg * smoothstep(0.0, 0.08, e); }
+// How much of a stroke of the river or the road, at the place P, shows past the crowns that stand near the eye (0: none). A crown is an ellipsoid from its first limb to its top, as forestlab/woods.js's cover has it, and as thick as its leaves of the season, so bare crowns hide nothing. It asks the trees and not their paint: on Tony's phone the time is out before the crowns nearby get theirs
+@group(0) @binding(74) var<storage, read> whd: array<vec4<f32>>; // paint.js's hides: how many crowns; then 2 a crown, near ones first: its middle and 1 over its radius; 1 over its half height, how thick it is (1 a m)
+fn crowned(P: vec3<f32>) -> f32 {
+  let e = cam.eye.xyz; let v = P - e; let l = length(v); let n = u32(whd[0].x); var t = 0.0;
+  for (var i = 0u; i < n; i++) { let A = whd[2u * i + 1u]; let B = whd[2u * i + 2u]; let k = vec3<f32>(A.w, A.w, B.x); let o = (e - A.xyz) * k; let d = v * k; let a = dot(d, d); let b = dot(o, d); let D = b * b - a * (dot(o, o) - 1.0); if (D <= 0.0) { continue; } let r = sqrt(D); t += max(0.0, min(1.0, (r - b) / a) - max(0.0, (-b - r) / a)) * l * B.y; if (t > 0.6) { return 0.0; } }
+  return 1.0 - smoothstep(0.12, 0.60, t);
+}
 const BROWN = vec3<f32>(0.135, 0.105, 0.085);
 // A crown's color goes with the season (land.wgsl's seasons): cherry blossom, then green, then the reds and the golds, then bare twigs. Tony's kinds: cherry, elm, birch, oak. The colors of the last three seasons are Claude's pick
 fn hint(kind: i32, W: vec4<f32>) -> vec3<f32> {

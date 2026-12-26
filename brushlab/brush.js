@@ -7,7 +7,7 @@ FBF.brush = (function () {
   // game time of one picture. On Tony's phone a step comes in every fourth picture near trees and in a hit's slow motion, so each step read as four times the shake, and every line of the plane fell to pieces. Tony, 2026-12-26, 01:40: "Our lines are dropping to wierd particle stuff on impact."
   const SPAN = 1 / 60 - 1e-4;
   const W = { big: 0.0114, mid: 0.0080, small: 0.0054, tiny: 0.0036, hole: 0.0040, stick: 0.0040, loose: 0.0034, prop: 0.13, bow: 2.1, fade: 0.5, wire: 0.0020, crane: 0.0090, web: 0.0050 }; // m, Claude's numbers from the test frame: the outline's width round a surface of more than 60, 36 and 5 squares, of fewer, round a hole, a matchstick's stroke, a loose square's, a prop's radius, how far each half of its S bends while it turns (rad), how long a load takes to come up on a line (s: Tony's half second), a leg's wire, a stick of the spider's crane, and a web's strand with the clean paper round it
-  const BARE = '\nconst MISTAT = 125.0; fn wooded(p: vec2<f32>) -> vec2<f32> { return vec2<f32>(0.0); }\n'; // a land with no forest (forestlab/paint.wgsl says it for one with a forest)
+  const BARE = '\nconst MISTAT = 125.0; fn wooded(p: vec2<f32>) -> vec2<f32> { return vec2<f32>(0.0); } fn crowned(P: vec3<f32>) -> f32 { return 1.0; }\n'; // a land with no forest (forestlab/paint.wgsl says it for one with a forest)
   const NONE = 0xffff, FLAT = 0.8; // FLAT: two squares with an edge in common are one surface where their outsides turn by less than about 37 degrees
   const hash = (x) => (Math.imul(x + 7, 2654435761) >>> 24) & 255; // each line's own seed
   const wide = (n) => (n > 60 ? W.big : n > 36 ? W.mid : n > 5 ? W.small : W.tiny);
