@@ -8,6 +8,7 @@ FBF.quill = (function () {
   'use strict';
   const NIB = -38 * Math.PI / 180, r2 = (v) => Math.round(v * 100) / 100; // the brush's angle on the paper (from the right, down is +)
   const rnd = (seed) => { let s = (seed * 2654435761 + 1013904223) >>> 0; return () => { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 3266489917) >>> 0; return (s >>> 8) / 16777216; }; };
+  const CN = Math.cos(NIB), SN = Math.sin(NIB), nib = (dx, dy, thin) => thin + (1 - thin) * Math.abs(dy * CN - dx * SN) / (Math.sqrt(dx * dx + dy * dy) || 1); // the share of its width that the brush leaves on a way along dx, dy
   function curve(d) { // a path of M, L and C (numbers apart by spaces or commas) as points
     const out = [], q = d.match(/[MLC]|-?[\d.]+/g); let i = 0, c = 'M', x = 0, y = 0; const n = () => parseFloat(q[i++]);
     while (i < q.length) { if (/[MLC]/.test(q[i])) c = q[i++]; if (c === 'M') { x = n(); y = n(); out.push([x, y]); c = 'L'; } else if (c === 'L') { const a = n(), b = n(); for (let k = 1; k <= 8; k++) out.push([x + (a - x) * k / 8, y + (b - y) * k / 8]); x = a; y = b; }
@@ -21,7 +22,7 @@ FBF.quill = (function () {
   function stroke(P, w, o) {
     o = o || {}; const Q = even(typeof P === 'string' ? curve(P) : P, Math.max(0.6, Math.min(2.2, w * 0.45))), n = Q.length, L = Q.L, R = rnd(o.seed || 1), thin = o.thin === undefined ? 0.28 : o.thin, land = Math.min(0.45 * L, o.land === undefined ? 1.3 * w : o.land), lift = Math.min(0.6 * L, o.lift === undefined ? 3 * w : o.lift), rough = o.rough === undefined ? 0.13 : o.rough, dry = o.dry === undefined ? 0.16 : o.dry;
     const N = [], H = [], U = []; let ra = 0, rb = 0; const A = [], B = [];
-    for (let i = 0; i < n; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; N.push([-dy / l, dx / l]); const s = L * i / (n - 1), e = Math.max(0, L - s), k = o.even ? 1 : thin + (1 - thin) * Math.abs(Math.sin(Math.atan2(dy, dx) - NIB)); let p = (s < land ? 0.25 + 0.75 * Math.sin(0.5 * Math.PI * s / land) : 1) * (e < lift ? Math.pow(e / lift, 0.55) : 1); if (o.press) p *= o.press(i / (n - 1)); H.push(0.5 * w * k * p); U.push(i / (n - 1)); }
+    for (let i = 0; i < n; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; N.push([-dy / l, dx / l]); const s = L * i / (n - 1), e = Math.max(0, L - s), k = o.even ? 1 : nib(dx, dy, thin); let p = (s < land ? 0.25 + 0.75 * Math.sin(0.5 * Math.PI * s / land) : 1) * (e < lift ? Math.pow(e / lift, 0.55) : 1); if (o.press) p *= o.press(i / (n - 1)); H.push(0.5 * w * k * p); U.push(i / (n - 1)); }
     { const S = H.slice(); for (let i = 0; i < n; i++) { let a = 0, b = 0; for (let k = -3; k <= 3; k++) if (i + k >= 0 && i + k < n) { a += S[i + k]; b++; } H[i] = a / b; } }
     const cut = dry > 0 && w > 1.6 ? Math.max(3, Math.round((1 - dry) * (n - 1))) : n - 1, at = (i, h) => r2(Q[i][0] + N[i][0] * h) + ' ' + r2(Q[i][1] + N[i][1] * h);
     for (let i = 0; i <= cut; i++) { ra += 0.55 * (R() - 0.5 - 0.6 * ra); rb += 0.55 * (R() - 0.5 - 0.6 * rb); A.push(at(i, H[i] * (1 + 2 * rough * ra))); B.push(at(i, -H[i] * (1 + 2 * rough * rb))); }
@@ -39,5 +40,5 @@ FBF.quill = (function () {
   const made = new Map(); // each one is made once
   function glyph(c, w) { const g = GLYPH[c], k = c + (w || ''); let d = made.get(k); if (d !== undefined) return d; d = g && g.length > 1 ? g.slice(1).map((d, i) => stroke(d, w || 2.05, { thin: 0.26, land: 0.9, lift: 1.6, dry: 0, rough: 0.08, streak: 0, seed: c.charCodeAt(0) + 31 * i })).join('') : ''; made.set(k, d); return d; }
   const width = (t) => { let x = 0; for (const c of t) x += (GLYPH[c] || GLYPH[' '])[0]; return x; };
-  return { stroke: stroke, curve: curve, glyph: glyph, GLYPH: GLYPH, width: width, rnd: rnd };
+  return { stroke: stroke, curve: curve, even: even, nib: nib, glyph: glyph, GLYPH: GLYPH, width: width, rnd: rnd };
 })();

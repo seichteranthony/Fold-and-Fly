@@ -11,6 +11,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `dials.js` | The instruments: the round piece with the map, the compass, the bands and the engines, the altitude's line, the two lines of the right margin and the pie. HTML and SVG alone, from the newest step's numbers |
 | `quill.js` | The page's own brush: strokes, digits and letters as filled SVG shapes, for the instruments |
 | `globe.js` | The map in the compass, a ball with the valley on it |
+| `coil.js` | The altitude's scale as one line, with its coils and the loop round the number |
 | `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |
 | `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
 | `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
@@ -66,7 +67,8 @@ Tony, 2026-12-26: "all into one beautiful drawn look" (all of his words: `docs/F
 
 - **The brush of the page** (`quill.js`): a stroke is as wide as a flat brush leaves it that is held at one angle, so a curve swells and thins by itself, and a ring, a digit and a chevron have the same hand. A stroke ends in hairs, and light streaks run in it. Each picture is made once.
 - **What moves** goes by a transform alone, so the page's thread draws nothing for it. What is drawn anew: the map 8 times a second at the most, the horizon's ring when the pitch goes 3 degrees on, digits and the pie when they change. In a flight the page writes 4.5 times a picture, from 4.8 in build 258.
-- **The margins' lines** stand still while the loop or the level moves: each part lies in a window that moves, and the picture in it moves back by as much.
+- **The altitude's line** is one stroke on a canvas of its own (`coil.js`), drawn anew when something of it moved by a third of a px. The coils are the line itself.
+- **The right margin's lines** stand still while their level moves: each lies in a window that moves, and the picture in it moves back by as much.
 - **The map** goes with the view: a finger that turns the view turns the ball and the compass under it, and the red plane on the ball stands across. The acorn is Claude's reading of "we are meant to follow the acorn": it stands on the ring on the way down the valley. When it is behind the plane it beats, and a line says so.
 - **For a look without a browser** walk the divs of `FBF.dials.parts()` with their places and transforms into one SVG.
 
@@ -97,6 +99,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+Build 261, the altitude as one line: the same 118 steps end in the same state as in build 260, and all 375 unit tests pass. No phone has run it at its commit.
 
 Build 260, the drawn instrument: 118 steps with a cut end in the same state as on build 259's page, and all 374 unit tests pass. No phone has run it at its commit.
 

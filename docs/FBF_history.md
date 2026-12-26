@@ -3359,3 +3359,13 @@ Claude made these as three builds (255 to 257), and none of them went out before
 **Changed on the way, Claude's picks**: the right margin's lines go by what the next thing takes and not by a log scale to 10000 (Tony's plan of 2026-12-15). On the log scale 200 sticks where 395 are needed stand at 88% of the need's height, so nobody would feel what is missing. The line of words under the counters ("Engine 2 needs 395 sticks ...") is gone, because the lines show it. What the spider does still stands there in words.
 
 **Checks here**, on the software GPU: 118 steps with a cut end in the same state as on the page of the build before it. In a flight the page writes 4.5 times a picture, from 4.8. The instruments were looked at in made-up flights and in the page's own flight, upright and lying, with no error. 374 unit tests. No phone has run it at its commit.
+
+### Build 261: the altitude is one line (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 15:11, on build 260: "The coil scale should appear to be the one line". In build 260 the scale was five pictures on top of each other: the line over the number, the line under it, the loop, a scribble laid over the line, and the ground. The seams showed, and the coils looked like a second line.
+
+**What stands now** (spec 9.3). One stroke from the wing's corner to the ground. The coils are the line itself, wound up beside the number. In level flight a few small curls stand still. In a climb they grow under the number, in a fall over it, and the line ahead of the number is pulled straight.
+
+**How.** `render/coil.js` makes the line's points anew when something of it moved by a third of a px, and lays one outline round them on a canvas. A drawing takes 0.11 to 0.14 ms on the computer here. The page writes 4.5 times a picture, as before.
+
+**Checks here**, on the software GPU: 118 steps with a cut end in the same state as in build 260. 375 of 375 unit tests, with a new one that follows the line at each height and climb. No phone has run it at its commit.
