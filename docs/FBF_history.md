@@ -3445,3 +3445,19 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **A fault that it found, Claude's own from build 237**: `destroy` in `render/render.js` went by a list of names, and one of them (`pic`) is a number since then. So once a bird was on the screen, `plant` stopped with an error. The accept test plants its plane first, so it stopped at its first step whenever a bird came before it. `destroy` takes all buffers and textures that the birds' drawing has now, whatever their names, and the pictures of the birds go too, which stayed on the GPU before.
 
 **A finding for Tony**: with the critter's gun, a falcon of level 4 did not strike once in 24 s. Each hit makes a bird break off (`hit` in `proc/birds.js`), whatever its size, and a shot came every 3 s.
+
+### Build 268: Chris runs, winds and rests (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 15:58: "Pip is part way in. Let's have all the characters and the hamster properly implemented." Up to build 267 the hamster wound the bands and only his wheels showed. On two sheets of drawings Tony chose at 16:30: "1A 2B 3. AB. Paper veil blows off, it doesn't last. Repeatedly." So Chris runs inside his wheel, and he wears a folded paper hat. (The veil is Sister's, for a later build.) On the pictures of this build, at 16:57: "Put Chris in".
+
+**What changed** (spec 11.1).
+
+- **His run.** He runs along the plane's own sticks at build 94's 0.6 m/s: up the hull, over the wing's front edge, across the wing and down into the cabin. The way comes from the sticks that are there and whole, so it fits each size of the plane, and a break sends him round it. When his part of the plane leaves, he leaps back to the rest.
+- **His work.** He goes to the wheel of the band that the engine step winds, and near the ground to the emptiest one. In the air a wheel turns only while he is in it. He stays there until another band needs him.
+- **His rest.** Once all bands stand at 90% or more he goes to the back of the cabin and sleeps there. With no cabin he shouts at the crew from the middle of the wing, sits down and sleeps.
+- **The small viewport** looks at him too: the double tap goes from the plane to the spider, to the gunner, to Chris and back.
+- His look follows Pip's setting: ink on paper, brush strokes or cut paper.
+
+**Not in it** [Claude]: his weight, his arrival after the first empty bands, his skills and the kitchen. The band winds from the step that chose it, up to 2.4 s before he gets there.
+
+**Checks here.** 391 of 391 unit tests, five of them new. A flight in the page showed that he turned to and fro at a full band, which the step winds every second step. So a band counts as work only under 97% of its top, and the wheels shake by the same rule. Looked at in the page on the software GPU: the run, the wheel, both rests and the small viewport, in the three looks. No kernel, no input and nothing in the engine step changed. No phone has run it at its commit.

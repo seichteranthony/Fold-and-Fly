@@ -101,6 +101,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 
 ## What was checked
 
+Build 268, Chris in his wheels: no kernel and no input changed, and all 391 unit tests pass. No phone has run it at its commit.
+
 Build 266, matches to count by: the same 119 steps end in the same state as in build 265, and all 383 unit tests pass. No phone has run it at its commit.
 
 Build 264, the instruments at the sides: 119 steps with a cut end in the same state as in build 263, and all 381 unit tests pass. No phone has run it at its commit.

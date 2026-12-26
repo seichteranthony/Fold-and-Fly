@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 267 against the game
+### 2.1 Build 268 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 267):
+**Built** (the new code, builds 95 to 268):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -89,11 +89,12 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238), and so do the raven (b243), the falcon and the starlings (b248), and the eagle (b251). The other birds' calls wait for those birds, the fire's sound waits for a fire, and the nine guns' sounds (b242) wait for the first gun.
 - The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243), with levels 1 to 10 (b245). The falcon that strikes the wing's root with its fists (12.11, b248), with levels 1 to 10. The flock of starlings that takes one part each off the wing tips (12.12, b248), 6 birds at level 1 and 24 at level 10. The golden eagle, the boss at level 10, that tears off half of the tail or more (12.13, b251). The bald eagle that charges at the tail in the waves before the boss (12.17, b258). The waves that they come in, with levels that go up (12.14, b251). From b262 on each bird leaves a chest of loot, and the spider dresses the plane in its feathers (12.18).
 - The first gun (13.3, 13.6, b249): Professor Pip fires a light slingshot out of the cabin's left window, or from the open hull while the plane has no cabin. He aims by himself at the nearest bird, and a tap gives him a target. He spares the crow. His shots fly by their weight and drag, a hit turns a part of a bird into strokes and then takes it off, and each shot kicks the plane. His look is a setting (Tony, 2026-12-26: "Make it a setting."): ink on paper, brush strokes or cut paper. The gun has its small size alone. The other sizes, the other gunners and the merges are not built.
+- Captain Chris P. Hamster (11.1, b268): he runs along the plane's sticks to the band that needs him, winds it inside his wheel, and rests at the back of the cabin. The small viewport looks at him after a double tap.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
 - The paper phase (10): the fold round, the dart, its controls and its camera, and the falcon.
-- The engines: the hamster himself (his picture, his weight, his walk). The auto manager is in since b216. Tony, 2026-12-18, 15:25: "There are engine examples that are good prototypes with some issues to smooth out in build 94, and a working auto manager."
+- The engines: the hamster's weight, his arrival and his skills (his picture and his run are in since b268: 11.1). The auto manager is in since b216. Tony, 2026-12-18, 15:25: "There are engine examples that are good prototypes with some issues to smooth out in build 94, and a working auto manager."
 - The birds of tier 4 (12.1), and the spider's pilot and her feathers (11.2). Her catch is in since b231 (6.4).
 - The other trims (9.4): the reactive trim, the rudder linkage, the loose-part trim, and the throttle trim's cap.
 - The view that the player turns with one finger or a pinch beside the plane, and the trim boxes (9.3, 9.5). The map turns it since b260.
@@ -131,7 +132,7 @@ Build 226 is the sound (14), which Tony tuned on a test page of its own (`soundl
    - The throttle's part of the growth, to see again in the lab with the target and the manager. Up to build 215, with the lever at the least pull that holds the plane level, the plane grew from one engine to two in 91 s with its wings within 9 degrees of level and a loss of height of about 2 m, half of it in the second in which the new prop goes on (build 211). In a super build with the target's center (b216, the lab): 10 s, within 10 degrees of level, 1.4 m of height lost.
    - The cap of the throttle trim (9.4): one engine alone at full pull is past what the fins can hold.
    - The collective throttle [built at b216; Tony, 2026-12-22, 21:04: "The current visible throttle is the collective throttle. It's center detent, yes. It's meant to hold enough thrust/speed for stable level flight. Higher trends us up. Lower trends us down.  It should work together with the auto trim, not against."].
-   - The hamster himself (his picture, his weight, his run up the wing, across it and down to the cabin), and the counter-rotating props drawn. The hamster joins as 11.1 says (Tony, 2026-12-21).
+   - The hamster's weight and his arrival (his picture and his run are built at b268), and the counter-rotating props drawn. The hamster joins as 11.1 says (Tony, 2026-12-21).
    - The props' size, when they are drawn: the engines stand 0.29 m apart, and the motor's matched two-blade prop is 0.33 to 0.41 m wide (b211). More blades make a smaller prop for the same pull.
 4. **The tunnels** (the rest of C, 5.3): where the floor has no room, the road runs in a tunnel beside the stream, in place of build 202's shelf. A plane can fly through a tunnel, so the step needs the inside of a tube as a shape (a capsule that holds the plane inside it), on the GPU and on the CPU step, and the mesh needs a hole or the tube's floor. The road's plan (`lay` in `proc/valley.js`) marks the stretches: where the road's edge stands past the floor's edge (about a quarter of the valley's length today: the canyons and the crevasses).
 5. **The rim wind** (5.2): above the valley's edge, more than 5 m over the ground, the wind blows a plane back to the valley.
@@ -150,7 +151,7 @@ Build 226 is the sound (14), which Tony tuned on a test page of its own (`soundl
 
 1. **The spider equalizes first after a loss**, and then builds the plane that the parts at hand allow (11.2). Tony, 2026-12-15: "That's why the spider has to equalize first though, later we will have limited pieces so losing a wing, we have to make the plane we can make right now, quickly." The second half is built at b207 (9.1): the plane shrinks to what the parts on board make whole. Still to build: she equalizes first, before the repair.
 2. **The UI workover** (9.3): the big matchstick that commands the path (1 A) and replaces the autopilot's button, the margins' two bars, dark mode, and the icon with its compass, with the globe under it (2026-12-21).
-3. **The engine step's parts** (9.2): the hamster's run, and the counter-rotating props drawn, with the blades that each engine has (their count, their power and their pickups are built at b216).
+3. **The engine step's parts** (9.2): the counter-rotating props drawn, with the blades that each engine has (their count, their power and their pickups are built at b216).
 4. **The peel-down** (9.1, 2026-12-16, 11:12) is built: for a new engine at b205 and for a repair at b207.
 5. **The big daddy's windows** open to the top ("Frame as needed for strength otherwise open"). The matchstick plane's crew box has its windows since build 169. The big daddy is a lab design now.
 6. **Turrets on the windows**, "when we get there": the crew phase, whose weapons Tony called on 2026-12-19 and 2026-12-21 (13). Build nothing of it before Tony calls for its build. On 2026-12-25 he called the first part: one small slingshot that shoots (13.2).
@@ -836,7 +837,7 @@ Still to build:
 - **The bands of continuous flight** [`carry` in `proc/motor.js`, build 82's rule]: the least pool with which the plane holds level while the hamster winds one engine and the others pull. At half charge the engines that run can pull the level drag, and he winds what they spend with a margin of 1.2. With their cabins, two engines take 115 bands, three 162, four 291 and five 343 [b212; 108, 168, 280 and 353 when Tony said "You about nailed pace and band power"]. Three quarters of them are what the player's count needs since b224 (9.1). Up to b218 the spider waited for all of them from the third engine on. Since b216 the manager flies so by itself (9.4).
 
 Still to build (the engine step, 2.2, item 2):
-- The hamster himself: his picture, his weight, and his run up the wing, across it and down to the cabin (11.1).
+- The hamster's weight, his arrival, his skills and his kitchen (11.1).
 - The props drawn as two rotors each, with the blades that each engine has (their count is built at b216).
 - The bands that a player owns, kept between flights with the stock (4.3).
 
@@ -1132,15 +1133,16 @@ Tony makes every call on the characters, and the crew file holds them (`docs/FBF
 
 ### 11.1 Captain Chris P. Hamster [b94 unless tagged]
 
-- He weighs 1.5 g.
+- He weighs 1.5 g. [His weight is not in the step yet: b268.]
+- **His look** [b268; Tony, 2026-12-26, 16:30, on Claude's drawings: "1A 2B"]: round and golden with singed tips, and a captain's hat folded from paper. He runs inside his wheel. His figure comes in the three looks of Pip's setting (`proc/crewlook.js`).
 - **His arrival** [new: Tony, 2026-12-21, 08:01, in place of his 2026-12-02 rule of a 500 m flight that lands by a tree]: "The hamster joins and charges you up after the first time you run out of bands and land whole enough to fly." Later, a cutscene shows it (2026-12-02). Until then, paper covers each wheel's spot, and nothing winds the bands: the plane flies on the charge it starts with and on band pickups. When he appears, the spider removes that paper and puts a hamster wheel at each prop. [Today he winds from the start.]
-- He runs along decks on the wing between the hulls, so his weight shifts the balance. The reactive trim holds it.
-- He winds the props that are off or at idle. He fills each prop before he moves to the next, the emptiest first. If every prop runs, he stays where he is. When all are full, he camps at the middle hull.
+- He runs along decks on the wing between the hulls [built at b268: along the plane's own whole sticks, on the tops, so a break sends him round it; when his part leaves the plane he leaps back], so his weight shifts the balance. The reactive trim holds it.
+- He winds the props that are off or at idle. He fills each prop before he moves to the next, the emptiest first. If every prop runs, he stays where he is. When all are full, he camps at the middle hull. [Built at b268: with a cabin he goes to its back once all bands stand at 90% or more, and with none he sits on the wing over the middle hull. The band winds from the step that chose it, up to 2.4 s before he is there.]
 - He winds 10% of a full band a second while the plane's middle is under 1 m over the ground [built at b201]. Higher, 2% [built].
 - While every running prop is in good order, he winds an off prop past full, to 200%, at 75% of his pace [built].
 - When the player sets a prop to off, he moves to it, so the balance shifts to that side: extra authority in tight spots.
 - **His wheels** [built at b201, Tony, 2026-12-18, 16:27]: "Each prop will get a permanent wheel slightly larger than the fuselage rank it replaces (visual only), in grey hues." Each wheel shakes a little while the fast wind acts, "just enough to grab attention not like breaking the plane".
-- **His run and his rest** [new, Tony, 16:27]: "The hamster runs and climbs up the wing and runs across the wing and down to rest in the back of the cabin where there will be a like kitchen dining zone they rest at when resting for character portrait stuff while he's chillin. The kitchen is later. We need charging."
+- **His run and his rest** [new, Tony, 16:27]: "The hamster runs and climbs up the wing and runs across the wing and down to rest in the back of the cabin where there will be a like kitchen dining zone they rest at when resting for character portrait stuff while he's chillin. The kitchen is later. We need charging." [His run and his rest are built at b268, the kitchen is not.]
 - **Skills** [new: b71]: strength (his wind rate) and stamina (his time at full pace). Out of stamina, he naps 60 s in his nest. If two props are below 25% and the plane is within 1.5 treetop heights of the ground, he works at 75% for 180 s instead. Big planes reach endless flight through his strength skill, not a higher base rate (b74).
 
 ### 11.2 The spider [b94 unless tagged]
