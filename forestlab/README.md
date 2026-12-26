@@ -63,7 +63,15 @@ The brush, the land, the sky, the camera and the tape are the brush lab's (`brus
 
 The frame's order: `FBF.store.update` on the CPU, then in the encoder the strips of the land's washes, the far crowns' own picture, then in the main pass the land, the far crowns, the far trunks and the lines, then the plane, then `FBF.paint.over` (the dabs). `FBF.land` calls the trees' painter by itself (`L.woods`), so `lab.js` has no stand-in for the encoder any more. The crowns' picture draws the land into its own depth first.
 
-**The painter's steps** (`brushlab/steps.js`, by Tony's order): how much of the trees a picture gets depends on the time that is left. `plan` in `paint.js` sorts the store's pages into four lists: trunks and then limbs and branches come with the flight path, the far trees and the crowns' large washes with the large paint, and twigs, roots, clumps, petals and leaves with the fine detail. The near ones of each list come first. For that it reads three more things of the hand-over: `pg` and `dg` (the pages as the store lists them) and `n0` (where each pass's points begin). The nearest 60 pages of trunks and their limbs show in every picture, because the plane can hit them. The time is 10 ms a picture on this page (`TIME` in `lab.js`, Claude's number). `FBF.forest.pass` paints with no limit, so Measure's ladder shows every part.
+**The painter's steps** (`brushlab/steps.js`, by Tony's order): how much of the trees a picture gets depends on the time that is left. `plan` in `paint.js` sorts the store's pages into four lists: trunks and then limbs and branches come with the flight path, the far trees and the crowns' large washes with the large paint, and twigs, roots, clumps, petals and leaves with the fine detail. The near ones of each list come first. For that it reads three more things of the hand-over: `pg` and `dg` (the pages as the store lists them) and `n0` (where each pass's points begin). The nearest 24 pages of trunks and their limbs show in every picture, because the plane can hit them. The time is 10 ms a picture on this page (`TIME` in `lab.js`, Claude's number). `FBF.forest.pass` paints with no limit, so Measure's ladder shows every part.
+
+**The time is a hard limit** (lab 11). Tony, 2026-12-26, on brush game 1: "Feels choppy near trees." His phone took 16.9 ms for a picture that had 3.
+
+- **The cause, as counted on a software GPU:** each page of dabs had the same price, near or far. Beside one tree 20 pages of leaves cover the screen about 8 times, and most of it showed nothing: dabs that finer ones had taken over, or that had not grown yet.
+- **The price is the screen that a page covers** (`prices` in `paint.js`, `COVER` in `brushlab/steps.js`), so a page near the plane costs what it costs.
+- **What does not show is not drawn** (`vsDb` in `paint.wgsl`). The faint haze under finer dabs is a list of its own, and it comes last.
+- **Only the near trunks are sure of their place.** The branches, the crowns and the leaves get what is left, the near ones first. A quarter of the far trees and half of the branches showed whatever the time before.
+- **The far crowns' picture stays** while time is short, for 10 pictures at the most, and it moves along with the view (`laid`). It is new in each picture that has the time for it.
 
 ## The seasons
 

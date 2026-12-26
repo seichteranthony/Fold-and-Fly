@@ -18,10 +18,11 @@ The page holds no copy of a module: `brushlab/` has the brush and the land, `for
 
 - **The picture:** `FBF.render.draw`. `render/render.js` gives its first half as `stage` (the camera's numbers, the plane's shadow picture, the birds' pictures), and the brush takes it from there. `birdPaint` draws the birds over the brush.
 - **The trees:** `world` puts the forest's wood into the world's numbers before the step's engine is made. `look` hands the step the wood on the plane's way before the steps of each refresh, `after` reads back how the limbs stand, and `show` grows the trees and gives the painter its lists before each picture. Home makes every tree whole again.
-- **The painter's time:** what the physics leaves. The GPU may fill 85% of the time between two pictures. The steps that the game needs in that time and the small viewport go off first, and the painter gets the rest: 3 ms at the least and 8 ms at the most (Claude's numbers). `brushlab/steps.js` spends it in Tony's order: the plane, the flight path, the land's lines, the large paint, the fine detail.
+- **The painter's time:** what the physics leaves. The GPU may fill 85% of the time between two pictures. The steps that the game needs in that time and the small viewport go off first, and the painter gets the rest: 3 ms at the least for each refresh that the picture stands, and 8 ms at the most (Claude's numbers). This is a hard limit from test 2 on (`forestlab/README.md`, "The painter's steps"). `brushlab/steps.js` spends it in Tony's order: the plane, the flight path, the land's lines, the large paint, the fine detail.
 - **The light:** the sun goes round the valley's end by day, and the moon by night, on the game's own sky clock.
 - **The setting:** Options, Graphics, "Brush strokes": Still strokes (at the start) or On the ground. Tony, 2026-12-25: "Keep both as a setting".
-- **Copy numbers** (the same tab) copies what the GPU and the CPU took since the page opened or since the last copy.
+- **Copy numbers** (the same tab) copies what the GPU and the CPU took since the page opened or since the last copy, in two columns: nearer than 12 m to a tree, and farther. It says how fast the game's time ran, the steps a second, the GPU's load, the time of each part of a picture, and how much of each part was painted. "Two frames at once" is the share of the time in which the GPU still painted one frame while the next one's steps ran. Those times count twice in the rows, and once in the load.
+- **The step's time** comes from the steps' own pass. Test 1 showed the whole frame's time as a step, picture and all, so its 16.2 ms was no step.
 - The page keeps its own saved flight and its own setting, so the main game's stay as they are.
 
 ## What the brush does not draw yet
@@ -34,7 +35,7 @@ The page holds no copy of a module: `brushlab/` has the brush and the land, `for
 - The traveling crease of a fold.
 - The season: cherry blossom, always.
 
-Birds and pickups do not know the trees yet, so they go through them.
+Pickups do not know the trees yet. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
 
 ## For the main build
 
@@ -44,3 +45,5 @@ Birds and pickups do not know the trees yet, so they go through them.
 ## What was checked
 
 On a software GPU, build 246: the same touches on this page and on the main page give the same flight. 713 steps with a crash end in the same state to the last bit. That holds while no wood is on the way. Near a tree the step does its second round of the solve, and the wood pushes back.
+
+Test 2, the same way: 376 steps with a cut and a crash in the open end in the same state as on the main page. A branch that broke counts as one in "Limbs broken", and the step's own marks say the same. Low in the woods, with the time and the rate of Tony's flight, a picture took 23 ms on a software GPU where test 1's painter took 50 for the same woods. Beside one single tree there was no difference (33 and 31 ms). The phone has not timed test 2 yet, so whether it is smooth near trees is open.
