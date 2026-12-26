@@ -54,7 +54,7 @@ A bay is one matchstick, 48 mm. The table shows the plane with 5 engines.
 - **The nose of shape A:** with today's nose, a plane with 5 engines and no cabin went under that limit. One more bay of nose fixes it. That bay also gives a longer band spar.
 - **Engine out:** the fins need less travel than today, 10 degrees at most. Today they need up to 11.
 - **Roll:** with still strips, a plane with two engines or more still rolls slowly into a turn. The wing's own hold stops that, as it does today. Both shapes roll more slowly than today's plane.
-- **Strength:** shape A breaks more than today's plane. After a straight nosedive at 10 m/s with 1 engine, 52% of its joints still stand together, and today 85%. The game's limit is 45%. So step 1 must also make the longer body stronger.
+- **Strength:** shape A breaks more than today's plane. After a straight nosedive at about 10 m/s with 1 engine, 43 to 52% of its joints still stand together, and today 85%. The game's test asks for 45%. So step 1 must also make the longer body stronger.
 - **The limit of the study:** the balance and the dives used a stiff plane on the CPU. Shape B has no crash test yet, and its study left out the planes with no cabin. No shape flew on Tony's phone yet.
 
 ## The handles
