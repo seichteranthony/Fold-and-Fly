@@ -115,6 +115,10 @@ button:disabled { opacity: 0.55; }
 #opts input[type=range]::-moz-range-thumb { pointer-events: auto; width: 20px; height: 20px; border-radius: 50%; background: #f7f4ec; border: 2px solid #7a3b22; }
 #opts .seg { display: flex; gap: 6px; margin: 4px 0 10px; } /* build 214 (Tony, 2026-12-23, 21:30: "Move accept test, full screen, skeleton and restart into options."): the first two rows hold these four */
 #opts .seg + .seg { margin-top: -4px; }
+#arena { position: fixed; z-index: 20; inset: 0; touch-action: none; } /* build 267: the combat test's sheet over the page (test/combat.js): it takes the touches, and its strip names the fight */
+#arena[hidden] { display: none; }
+#arena div { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 10px; background: rgba(247, 244, 236, 0.92); color: #1f2d27; font: 14px/1.35 system-ui, sans-serif; }
+#arena span { flex: 1; }
 #opts .seg button { flex: 1; padding: 6px 4px; min-height: 36px; }
 #opts .seg button[aria-pressed=true] { background: #1f2d27; color: #f7f4ec; }
 #opts .ends { display: flex; justify-content: space-between; font-size: 11px; color: #6b6a63; margin: -6px 0 6px; } /* build 226: the two characters that a sound's slider runs between */
@@ -174,7 +178,7 @@ button:disabled { opacity: 0.55; }
     <div id="optBody">
       <section data-tab="Game" hidden>
         <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide status</button><button id="accept">Accept test</button></div>
-        <div class="seg"><button id="sendBird" disabled>Send a bird</button></div>
+        <div class="seg"><button id="sendBird" disabled>Send a bird</button><button id="combat">Combat test</button></div>
         <div class="rate"><b id="perfFps"></b><span id="perfBuild"></span></div>
         <canvas id="perfGraph" width="720" height="144" role="img" aria-label="The time of each of the last 240 frames"></canvas>
         <div id="perfKey"></div>
@@ -224,11 +228,12 @@ button:disabled { opacity: 0.55; }
     <pre id="report" hidden></pre>
   </div>
 </div>
+<div id="arena" hidden><div><span id="arenaSay" role="status"></span><button id="arenaStop">End the test</button></div></div>
 <script>
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b266', title: 'Matches to count by', date: '2026-12-26' };
+FBF.BUILD = { id: 'b267', title: 'The combat test', date: '2026-12-26' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -3611,10 +3616,10 @@ FBF.render = (function () {
     const ink = dev.createRenderPipelineAsync({ layout: lay(X.bgl), vertex: { module: R.mod, entryPoint: 'vsV', buffers: [{ arrayStride: 4 * FBF.bird.PIECE, stepMode: 'instance', attributes: attr(7, 0) }] }, fragment: { module: R.mod, entryPoint: 'fsV', targets: [{ format: R.fmt, blend: over }] }, primitive: { topology: 'triangle-strip' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less' } });
     const off = (e) => dev.createRenderPipelineAsync({ layout: lay(X.dgl), vertex: { module: R.mod, entryPoint: 'vsD', buffers: [{ arrayStride: 32, stepMode: 'instance', attributes: attr(2, 0) }] }, fragment: { module: R.mod, entryPoint: e, targets: [{ format: 'r8unorm' }] }, primitive: { topology: 'triangle-list' } }); // how far each place of a picture lies from its bird: the ink edge, the rim and the shadow follow from it
     X.ready = Promise.all([cut, lie, ink, off('fsD'), off('fsE'), own]).then((p) => { X.own = p[5]; X.cut = p[0]; X.lie = p[1]; X.ink = p[2]; X.far1 = p[3]; X.far2 = p[4]; });
-    X.hold = () => { if (X.pic) return; // the pictures: made with the first bird, so a flight with no bird keeps no memory for them
+    X.tex = []; X.hold = () => { if (X.pic) return; // the pictures: made with the first bird, so a flight with no bird keeps no memory for them
       const n = 256, d = new Uint8Array(n * n); let k = 12345; for (let i = 0; i < d.length; i++) { k = (Math.imul(k, 1664525) + 1013904223) >>> 0; d[i] = k >>> 24; } X.noise = dev.createTexture({ size: [n, n], format: 'r8unorm', usage: T.TEXTURE_BINDING | T.COPY_DST }); dev.queue.writeTexture({ texture: X.noise }, d, { bytesPerRow: n }, [n, n]);
       X.sam = dev.createSampler({ magFilter: 'linear', minFilter: 'linear' }); X.sam2 = dev.createSampler({ magFilter: 'linear', minFilter: 'linear', addressModeU: 'repeat', addressModeV: 'repeat' }); X.pic = 1;
-      X.pages = PAGES.map((L) => L.map(([w, h]) => { const p = { w: w, h: h, bg: null }, make = (format, k, use) => dev.createTexture({ size: [w / k, h / k], format: format, usage: T.RENDER_ATTACHMENT | (use ? T.TEXTURE_BINDING : 0) }).createView(), far = (v) => ({ colorAttachments: [{ view: v, clearValue: { r: 1, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }] }), from = (v) => dev.createBindGroup({ layout: X.dgl, entries: [{ binding: 24, resource: v }, { binding: 25, resource: X.sam }] });
+      X.pages = PAGES.map((L) => L.map(([w, h]) => { const p = { w: w, h: h, bg: null }, make = (format, k, use) => { const t = dev.createTexture({ size: [w / k, h / k], format: format, usage: T.RENDER_ATTACHMENT | (use ? T.TEXTURE_BINDING : 0) }); X.tex.push(t); return t.createView(); }, far = (v) => ({ colorAttachments: [{ view: v, clearValue: { r: 1, g: 0, b: 0, a: 1 }, loadOp: 'clear', storeOp: 'store' }] }), from = (v) => dev.createBindGroup({ layout: X.dgl, entries: [{ binding: 24, resource: v }, { binding: 25, resource: X.sam }] });
         p.pv = make('rgba8unorm', 1, 1); p.d1 = make('r8unorm', 2, 1); p.d2 = make('r8unorm', 2, 1); p.far1 = far(p.d1); p.far2 = far(p.d2); p.g1 = from(p.pv); p.g2 = from(p.d1); p.desc = { colorAttachments: [{ view: p.pv, clearValue: { r: 0, g: 0, b: 0, a: 0 }, loadOp: 'clear', storeOp: 'store' }], depthStencilAttachment: { view: make('depth24plus', 1, 0), depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' } }; return p; })); };
     X.vb = (k, bytes) => { if (X[k] && X[k].size >= bytes) return X[k]; if (X[k]) X[k].destroy(); return (X[k] = dev.createBuffer({ size: Math.ceil(bytes * 1.25 / 4) * 4, usage: U.VERTEX | U.COPY_DST })); };
     return X;
@@ -3734,7 +3739,7 @@ FBF.render = (function () {
     if (!R.nq || R.base) return;
     R.dev.queue.writeBuffer(R.vis, 0, R.zero, 0, 2 * R.nq); R.dev.queue.writeBuffer(R.visj, 0, R.zero, 0, Math.ceil(R.E.n / 4) * 4);
   }
-  function destroy(R) { if (R.ubuf) { R.ubuf.destroy(); R.ubuf = null; R.un = 0; } if (R.bird && !R.base) { const X = R.bird; for (const k of ['mesh', 'ink0', 'ink1', 'inst0', 'inst1', 'tile0', 'tile1', 'pic', 'deep', 'noise', 'd1', 'd2']) if (X[k]) { X[k].destroy(); X[k] = null; } X.view = [{}, {}]; R.bn = 0; } if (R.whbuf) { R.whbuf.destroy(); R.whbuf = null; R.whn = 0; } if (R.stex) { R.stex.destroy(); R.sms.destroy(); R.stex = null; } if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
+  function destroy(R) { if (R.ubuf) { R.ubuf.destroy(); R.ubuf = null; R.un = 0; } if (R.bird && !R.base) { const X = R.bird; for (const t of X.tex) t.destroy(); for (const o of [X, ...X.view]) for (const k in o) if (o[k] && typeof o[k].destroy === 'function' && !o[k].createBuffer) o[k].destroy(); X.view = [{}, {}]; R.bn = 0; } /* build 267: its own buffers and textures, whatever their names. Up to build 265 a list of names held one that was no buffer, so once a bird was on the screen no other plane could be planted: the accept test stopped at its first step */ if (R.whbuf) { R.whbuf.destroy(); R.whbuf = null; R.whn = 0; } if (R.stex) { R.stex.destroy(); R.sms.destroy(); R.stex = null; } if (R.aimu) { R.aimu.destroy(); R.anc.destroy(); } if (R.terr) { R.terr.buf.destroy(); R.terr = null; } if (R.win) { R.win.cam.destroy(); if (R.win.tex) { R.win.tex.destroy(); R.win.dtex.destroy(); } R.win = null; } R.cam.destroy(); R.wbuf.destroy(); R.lbuf.destroy(); if (R.hbuf) R.hbuf.destroy(); if (R.cbuf) R.cbuf.destroy(); if (R.psd) R.psd.destroy(); if (R.vis) { R.vis.destroy(); R.vout.destroy(); R.vu.destroy(); R.visj.destroy(); } if (R.depth) R.depth.destroy(); R.w = 0; R.h = 0; }
   function facts(R) { // build 232: what one picture holds, for the options' Graphics tab (proc/perf.js)
     const T = R.terr; let v = R.valley ? R.gp + R.wn - R.gn : R.wn; if (R.valley && T && T.ready) for (let i = 0; i < T.slots; i++) if (T.key[i] !== null) v += T.vt;
     return { sticks: R.E.nS, squares: R.paper ? R.nq : 0, tris: v / 3, depth: '24-bit depth', samples: 1, shade: R.stex || R.base ? SHADE.size : 0, shadeSamples: 4 };
@@ -4511,7 +4516,7 @@ FBF.opts = (function () {
       hi.oninput = function () { let v = toVal(P, +hi.value); if (v < O[P.lo]) v = O[P.lo]; O[P.hi] = v; apply(); show(); save(); }; }
     E.btn.onclick = function () { E.box.hidden = !E.box.hidden; show(); };
     E.done.onclick = function () { E.box.hidden = true; };
-    for (const id of ['home', 'hidePanels', 'full', 'skel', 'accept', 'sendBird']) { const b = $(id); if (b) b.addEventListener('click', function () { E.box.hidden = true; }); } // build 214: the buttons of the first two rows act (proc/main.js) and close the panel. Build 216: Home and the panels' switch among them
+    for (const id of ['home', 'hidePanels', 'full', 'skel', 'accept', 'sendBird', 'combat']) { const b = $(id); if (b) b.addEventListener('click', function () { E.box.hidden = true; }); } // build 214: the buttons of the first two rows act (proc/main.js) and close the panel. Build 216: Home and the panels' switch among them
     for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; apply(); show(); save(); };
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };
@@ -12965,6 +12970,83 @@ FBF.accept = (function () {
 
 </script>
 <script>
+// ---- file: test/combat.js
+// The combat test (build 267; Tony, 2026-12-26: "Give me a contained combat test set and new button."): the birds' fights one after another, in the game's own loop on the screen, and a report of what each one did. Its button stands in the options.
+// Contained: it flies planes of its own, it saves nothing, and at its end the player's flight stands where it was, with its parts and its chests. A sheet over the page (shell.html's arena) takes the touches while it runs, names the fight and holds the button that ends it.
+// Each fight starts from one snapshot, so every bird meets the same plane at the same place and speed. All of the game runs: the birds, the marks of their hits, the spider, the trees and the sound. The critter's gun fires in the wave alone, because a bird that it hits breaks off, and then its strike does not show (G.arena: 1 a fight without the gun, 2 with it). It runs at real time with no slow motion (Tony's rule 16 for a test's flights), and no bird circles before it attacks.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.combat = (function () {
+  'use strict';
+  const F = FBF;
+  const FIGHTS = [ // what flies, in turn. on: the plane must fly on after it (Tony, 2026-12-25, on a level 1: "that could never kill my lv 1 plane maybe"). again: the flight runs again from its log, and must end in the same state bit for bit. dodge: a hard pull of the tail and the fins as the aim locks, and the bird must miss (the pull itself may loosen a paper). five: the plane with five engines
+    { kind: 'merlin', level: 1, on: true }, { kind: 'merlin', level: 10, again: true }, { kind: 'starlings', level: 3 }, { kind: 'falcon', level: 4 }, { kind: 'falcon', level: 4, dodge: true, on: true }, { kind: 'raven', level: 1, on: true }, { kind: 'raven', level: 10, again: true },
+    { kind: 'bald', level: 4 }, { kind: 'eagle', level: 10, again: true }, { kind: 'wave', level: 6, secs: 34 }, { kind: 'chests', secs: 10 }, { kind: 'eagle', level: 10, five: true }];
+  const N = { after: 3.5, secs: 22, late: 1.4, swerve: [[2, 25], [3, -20]], seed: 4, start: 45, stuck: 25, sink: 1, worth: [['merlin', 5], ['raven', 5], ['falcon', 5], ['bald', 5], ['eagle', 10]] }; // Claude's numbers. after: s of flight after the hit; secs: the most that a fight takes; late: s after the mark's end in which the first damage comes (a merlin pulls for 0.75 s first); swerve: the surfaces of the dodge and how far they go (degrees; proc/inputs.js's kind 3: 2 the tail, 3 the fins), until the mark ends; start: steps of the cruise before the snapshot; stuck: s with no new step that end the test; sink: m/s, a plane that falls faster comes down; worth: the chests that the last flight opens
+  const NAME = { merlin: 'a merlin', starlings: 'starlings', falcon: 'a falcon', raven: 'a raven', bald: 'a bald eagle', eagle: 'the golden eagle' }, title = (q) => (q.kind === 'wave' ? 'wave ' + q.level : q.kind === 'chests' ? 'five chests, and their feathers on the plane' : NAME[q.kind] + ', level ' + q.level + (q.dodge ? ', and a dodge' : '') + (q.five ? ', against five engines' : ''));
+  const says = () => document.getElementById('arenaSay').textContent, say = (s) => { document.getElementById('arenaSay').textContent = s; };
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), num = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  let busy = false, stop = false;
+
+  function judge(q, r) { // what is wrong with the fight q, from what was seen (r): a list of short lines, none when it is right
+    const bad = []; if (r.error) bad.push(r.error); if (r.bad > 0) bad.push('the GPU gave ' + num(r.bad, 'step', 'steps') + ' with wrong numbers'); if (r.again === false) bad.push('the same flight from its log ends in another state');
+    if (q.kind === 'chests') { if (r.came !== N.worth.length) bad.push(r.came + ' of ' + N.worth.length + ' chests came'); if (r.nb !== 0) bad.push(num(r.nb, 'chest', 'chests') + ' did not open'); if (!(r.feathers > 0)) bad.push('no feather came on board'); if (!(r.worn > 0)) bad.push('no feather went on the plane'); return bad; }
+    if (r.stopped) return bad; if (q.kind !== 'wave') { if (!(r.due > 0)) bad.push('no mark of a hit showed'); if (q.dodge ? r.struck > 0 || !r.missed : !r.hit) bad.push(q.dodge ? 'the dodge did not help' : 'no damage came'); if (!q.dodge && r.hit && r.due > 0 && (r.hit < r.due - 0.15 || r.hit > r.due + N.late)) bad.push('the damage came ' + (r.hit - r.due).toFixed(2) + ' s after the mark\'s end'); }
+    else if (!r.hit) bad.push('no damage came'); if (q.on && !r.flies) bad.push('the plane came down'); if (q.kind !== 'wave' && !q.dodge && r.chests < 1) bad.push('no chest came'); return bad; }
+  function line(i, q, r) { // the report's line of the fight q
+    const bad = judge(q, r), s = [], t = (v) => v.toFixed(1) + ' s'; if (q.kind === 'chests') s.push(r.came + ' came and ' + r.opened + ' opened: ' + num(r.feathers, 'feather', 'feathers') + ' on board, ' + num(r.worn, 'square', 'squares') + ' of feathers on the plane after ' + t(r.secs) + ', the plane ' + r.m0.toFixed(1) + ' g before and ' + r.m1.toFixed(1) + ' g after');
+    else { if (r.due > 0) s.push('the mark ends at ' + t(r.due) + (r.missed && !r.struck ? ', a miss' : '')); s.push(r.hit ? 'first damage at ' + t(r.hit) : 'no damage'); s.push('lost ' + num(r.sticks, 'stick', 'sticks') + ' and ' + num(r.paper, 'paper', 'papers') + ' of ' + r.all + ', ' + r.ends + ' glued ends and ' + r.edges + ' paper edges broke' + (r.took > 0 ? ', and it took ' + num(r.took, 'part', 'parts') : '')); s.push(r.flies ? 'flies on at ' + r.v.toFixed(1) + ' m/s, ' + r.up.toFixed(1) + ' m up' : 'comes down, ' + r.up.toFixed(1) + ' m up'); s.push(num(r.chests, 'chest', 'chests')); if (q.kind === 'wave') s.push('the gun took ' + num(r.shots, 'stroke', 'strokes') + ' off'); }
+    if (r.again !== undefined) s.push('again from its log: ' + (r.again ? 'the same' : 'ANOTHER end')); if (r.fps) s.push(r.fps.toFixed(0) + ' fps, ' + r.late + ' late, the game at ' + (100 * r.pace).toFixed(0) + '%' + (r.step > 0 ? ', ' + r.step.toFixed(2) + ' ms a step' : '')); if (r.stopped) s.push('ended by hand'); return (i + 1) + '. ' + title(q) + ': ' + s.join(' | ') + (bad.length ? ' | WRONG: ' + bad.join('; ') : ' | right'); }
+
+  async function until(G, ok, secs) { // waits for ok(), for at most so many s of the flight's time. False when they are over, when the test ends by hand, or when no step comes any more while the page shows
+    const s0 = G.ring.newest; let s = s0, idle = 0, t = performance.now(); for (;;) { if (ok()) return true; if (stop || (G.ring.newest - s0) / F.TIME.rate > secs) return false; await sleep(8); const n = performance.now(); idle = G.ring.newest !== s || document.hidden ? 0 : idle + n - t; s = G.ring.newest; t = n; if (idle > 1000 * N.stuck) throw new Error('no new step for ' + N.stuck + ' s'); } }
+  async function hold(G, M) { G.run = false; await M.idle(); }
+  async function starts(G, M) { // the plane of the fights in its cruise in the air over the valley, a third of a second after its start: the snapshot that each fight starts from
+    await hold(G, M); M.fresh(); await M.summary0(); F.inputs.clear(G.I); G.I.live = true; G.C.paused = false; G.K[1] = 3; const g = G.Wn.grow; g.glide = g.glideAir; F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); G.run = true;
+    if (!(await until(G, () => G.K[0] === 1 && G.C.k > G.K[3] + N.start && M.world.flying, 20)) && !stop) throw new Error('the cruise did not start'); await hold(G, M); return (await M.snapNow()).buf.slice(0); }
+
+  async function fight(G, M, q, S0) {
+    const B = F.birds, W = M.world, R = F.TIME.rate, pk = G.Wn.pk, r = { hit: 0, due: 0, missed: false, bad: 0, chests: 0, sticks: 0, paper: 0, ends: 0, edges: 0, flies: false }, f = G.ring.f, u = G.ring.u; await hold(G, M); M.restoreFrom(S0); G.arena = q.kind === 'wave' ? 2 : 1; const k0 = G.C.k, at = (s) => F.ring.at(G.ring, s), o0 = at(G.ring.newest), e0 = [f[o0 + 15], f[o0 + 16]], ends = (o) => (f[o + 15] % 4096) + Math.floor(f[o + 15] / 4096);
+    const nS = G.St.nS, there = () => { const m = G.Sx.mrk; let a = 0, b = 0; for (let p = 0; p < m.length; p++) if ((p < nS ? !(m[p] & 100) : m[p] !== 255 && !(m[p] & 64)) && !B.freed(W, p)) { if (p < nS) a++; else b++; } return [a, b]; }; let was = null, first = 0; const low = [1e9, 1e9];
+    G.onAnswer = (s) => { const o = at(s); if (f[o + 7] > 0 || !(f[o] > 0)) r.bad++; r.ends = Math.max(r.ends, ends(o) - ends(o0)); r.edges = Math.max(r.edges, f[o + 16] - e0[1]); if (!first && (f[o + 15] > e0[0] || f[o + 16] > e0[1])) first = s; }; G.birdSeed = N.seed; G.C.paused = false; F.inputs.clear(G.I); F.inputs.seek(G.I, k0 + 1); G.I.live = true;
+    const d0 = [G.Q.drawn, G.Q.lateDrawn, G.C.ideal, G.C.target], t0 = performance.now(), h0 = G.hidMs, look = () => { const n = there(); if (!first) was = n; low[0] = first ? low[0] : n[0]; low[1] = first ? low[1] : n[1]; low[0] = Math.min(low[0], n[0]); low[1] = Math.min(low[1], n[1]); };
+    try {
+      G.run = true; await until(G, () => W.flying && G.C.k > k0 + 10, 5); look(); r.all = was[0] + was[1]; if (q.kind === 'chests') await chests(G, W, q, r, at); else {
+        const b = q.kind === 'wave' ? B.wave(W, q.level) : B.send(W, q.kind, q.level), foes = q.kind === 'wave' ? B.heads().slice() : [b]; let turned = false, due = 0, end = 0, nb = pk.nb + pk.opened;
+        const over = () => { look(); for (const x of foes) if (x.st === 'circle' && !x.pass && x.t < B.N.look && q.kind !== 'wave') x.t = B.N.look; const m = B.comings()[0]; if (m && m.left > 0) { if (!due || (!first && !end)) due = W.t + m.left; if (m.out > 0) r.missed = true; if (q.dodge && m.red && !turned) { turned = true; for (const [s, a] of N.swerve) F.inputs.push(G.I, 3, s, a / 57.3, 1, performance.now()); } } if (turned === true && due && W.t > due) { turned = 2; for (const [s] of N.swerve) F.inputs.push(G.I, 3, s, 0, 0, performance.now()); }
+          if (q.kind === 'wave') return !B.S.list.length; const now = G.ring.newest / R; if (!end && due && (first ? now > first / R : now > due + N.late)) end = now; return end > 0 && now > end + (q.dodge ? 1 : N.after); };
+        await until(G, over, q.secs || N.secs); look(); if (first) r.hit = first / R - k0 / R; if (due) r.due = due - k0 / R;
+        const o = at(G.ring.newest); r.v = Math.hypot(f[o + 4], f[o + 5], f[o + 6]); r.up = f[o + 3] - W.ground(f[o + 1], f[o + 2]); r.flies = r.v > 1.5 && r.up > 1 && f[o + 6] > -N.sink && f[o] > 0.5 * f[o0]; r.sticks = was[0] - low[0]; r.paper = was[1] - low[1];
+        let shots = 0; for (const x of foes) for (const y of x.birds || [x]) for (let l = y.lost; l; l &= l - 1) shots++; r.shots = shots; r.struck = foes.reduce((a, x) => a + (x.struck || 0) + (x.bites || 0), 0); r.took = foes.reduce((a, x) => a + (x.birds || [x]).reduce((c, y) => c + (y.took || 0), 0), 0); for (const x of B.heads()) if (x.st !== 'leave' && x.st !== 'fall') { x.st = 'leave'; x.t = 0; } await until(G, () => pk.nb + pk.opened > nb, 1.5); r.chests = pk.nb + pk.opened - nb; }
+      const ms = performance.now() - t0 - (G.hidMs - h0), pm = [0]; F.perf.mid(G.P, G.P.gs, G.P.sn, pm, 0); r.fps = 1000 * (G.Q.drawn - d0[0]) / ms; r.late = G.Q.lateDrawn - d0[1]; r.pace = (G.C.target - d0[3]) / Math.max(1e-9, G.C.ideal - d0[2]); r.step = pm[0]; r.stopped = stop;
+      if (q.again && !stop) { say(says() + ', again from its log'); await hold(G, M); const end = G.C.k, X = new Uint32Array(await M.readState()); G.I.live = false; M.restoreFrom(S0); G.C.paused = false; G.stopAt = end; let n = 0; while (G.C.k < end && n++ < 4000) { G.fn[F.FN.now] = performance.now(); M.submit(false, F.TIME.kmax, true); await M.idle(); } const Y = new Uint32Array(await M.readState()); r.again = X.length === Y.length && X.every((v, i) => v === Y[i]); }
+    } finally { G.onAnswer = null; G.stopAt = Infinity; G.I.live = true; await hold(G, M); }
+    return r; }
+  async function chests(G, W, q, r, at) { // chests of birds of level 5 and of the golden eagle come one after another, all open at once, and the spider puts their feathers on
+    const pk = G.Wn.pk, f = G.ring.f, X = F.loot, fe = () => Array.from(pk.fe).reduce((a, b) => a + b, 0); r.m0 = 1000 * f[at(G.ring.newest)]; const was = pk.nb, k = G.ring.newest;
+    for (const [kind, level] of N.worth) { const n = pk.nb, w = X.word(kind, level, true, 3, 900); W.push(26, 0, w, 0); F.birds.S.chests.push({ p: W.mid.slice(), w: w }); await until(G, () => pk.nb > n, 2); } r.came = pk.nb - was; await until(G, () => false, 1); F.chest.tap(0); await until(G, () => pk.nb === 0, 2); r.nb = pk.nb; r.opened = pk.opened; r.feathers = fe();
+    const worn = () => { let n = 0; for (const c of G.Sx.vane) if (X.kindOf(c)) n++; return n; }; await until(G, () => false, q.secs); r.worn = worn(); r.secs = (G.ring.newest - k) / F.TIME.rate; r.m1 = 1000 * f[at(G.ring.newest)]; }
+
+  async function run(opt) { // opt.only: the places in FIGHTS that fly, for a run in parts on a slow GPU
+    const M = F.main.internals, G = M.G; if (busy) { stop = true; return null; } if (!G.gpu || !G.run || G.testing) return null; busy = true; stop = false;
+    const $ = (id) => document.getElementById(id), sheet = $('arena'), list = opt && opt.only ? opt.only.map((i) => FIGHTS[i]) : FIGHTS, rows = [], out = [], errs = [], t0 = performance.now(), bottom = G.C.bottom, real = G.C.real, seed = G.birdSeed, every = G.snapEvery; let back = null, pass = true, five = false, lost = 0; const gpuErr = (e) => { if (lost++ < 3) errs.push('GPU: ' + String(e.error && e.error.message).slice(0, 300)); };
+    $('report').hidden = true; for (const id of ['copy', 'dl', 'hideReport']) $(id).hidden = true; $('arenaStop').onclick = () => { stop = true; say('The test ends...'); }; sheet.hidden = false; say('The combat test starts...');
+    try {
+      await hold(G, M); back = (await M.snapNow()).buf.slice(0); F.store.ready() && await F.store.put('flight', back, true); G.arena = 1; G.snapEvery = false; await M.plant(M.GAME); G.gpu.dev.addEventListener('uncapturederror', gpuErr); G.C.real = 1; G.C.bottom = 1; let S0 = await starts(G, M);
+      for (let i = 0; i < list.length && !stop; i++) { const q = list[i]; say('Combat test, ' + (i + 1) + ' of ' + list.length + ': ' + title(q)); let r; try { if (!!q.five !== five) { five = !!q.five; await hold(G, M); await M.plant(five ? M.WHOLE : M.GAME, five); G.C.real = 1; G.C.bottom = 1; S0 = await starts(G, M); } r = await fight(G, M, q, S0); } catch (e) { r = { error: String(e && e.message || e), bad: 0, all: 0, sticks: 0, paper: 0, ends: 0, edges: 0, chests: 0, hit: 0, due: 0, came: 0, opened: 0, feathers: 0, worn: 0, secs: 0, m0: 0, m1: 0 }; errs.push(title(q) + ': ' + (e && e.stack || e)); }
+        rows.push(r); const l = line(i, q, r); out.push(l); if (judge(q, r).length) pass = false; }
+    } catch (e) { pass = false; errs.push('the test stopped: ' + (e && e.stack || e)); }
+    say('Your flight comes back...'); try { await hold(G, M); G.gpu.dev.removeEventListener('uncapturederror', gpuErr); await M.plant(M.GAME); if (back) M.restoreFrom(back); } catch (e) { errs.push('your flight did not come back: ' + (e && e.message || e)); }
+    G.onAnswer = null; G.stopAt = Infinity; G.C.real = real; G.C.bottom = bottom; G.birdSeed = seed; G.snapEvery = every; G.arena = 0; G.I.live = true; G.run = true; sheet.hidden = true; if (errs.length) pass = false; const all = rows.length === list.length, word = !all ? 'ENDED BY HAND' : pass ? 'PASS' : 'FAIL';
+    const text = ['FBF ' + F.BUILD.id + ' combat test | ' + new Date().toISOString() + ' | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + word, 'gpu: ' + G.gpu.name + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(0) + ' Hz | ' + navigator.userAgent, '', ...out, '', 'errors: ' + (errs.length ? errs.join('; ') : 'none')].join('\n'); show(M, $, text, word);
+    busy = false; stop = false; return { pass: pass, rows: rows, text: text }; }
+  function show(M, $, text, word) { // the report, with its buttons: the page's own places for a test's report (test/accept.js uses the same ones)
+    const rep = $('report'), hr = $('hideReport'); rep.textContent = text; for (const e of [rep, $('copy'), $('dl'), hr]) e.hidden = false; hr.textContent = 'Hide report'; hr.setAttribute('aria-pressed', 'false'); $('copy').onclick = () => navigator.clipboard.writeText(text).then(() => M.status('Copied. Paste it into our chat.'), () => M.status('This browser does not copy from here. Tap Download.'));
+    $('dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = 'fbf_combat_' + (/Android/.test(navigator.userAgent) ? 'phone' : 'desktop') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); }; M.status('The combat test: ' + word + '. Tap Copy and paste the text into our chat.'); }
+  return { run: run, FIGHTS: FIGHTS, N: N, judge: judge, line: line, title: title };
+})();
+
+</script>
+<script>
 // ---- file: forestlab/tree.js
 // A tree's lines, built up in passes. The spec (5.4), Tony: "The ground and the world and trees build up like a Bob Ross painting, details layer on. Trees go from a fading in blob and a strike and enlarge as we approach, further brustrokes adding
 // detail as they become more prominent features", "simple segmented lines in 1/3rd meter segments with a curve function on the renderer that's matched by the 3d shapes. The world handler feeds trees to the physics as lines and diameters".
@@ -13860,7 +13942,7 @@ FBF.hook = (function () {
   F.render.ready = async function (R) { await was.ready(R); const G = game(); if (R.E === G.E && !G.testing) { B = null; try { B = await make(R); } catch (e) { N.err = String(e && e.message || e); } } return R; };
   { const flush = F.touch.flush; F.touch.flush = function (T, I, fn, on) { flush(T, I, fn, on); const c = B && B.clocks; if (c && c.sent) { const o = c.sent; c.sent = null; o.buf.mapAsync(GPUMapMode.READ).then(o.done, o.fail); } }; } // the submit that copies the times into it has gone
   { const record = F.engine.recordSteps; F.engine.recordSteps = function (E, enc, first, k, ts) { record(E, enc, first, k, ts); if (B && E === game().E) B.k1 = k; }; }
-  if (Trees) { const flush = F.touch.flush, create = F.engine.create; F.touch.flush = function (T, I, fn, on) { flush(T, I, fn, on); if (B) Trees.look(game(), B); }; F.engine.create = function (gpu, St, W, Air) { const G = game(); if (W && W === G.Wn && G.Gr && G.Gr.fly.name === F.main.GAME) Trees.world(W); return create(gpu, St, W, Air); }; } // the game's own plane flies among trees, also after an accept test, which plants it again while it still runs. The test's planes have none. The steps' wood goes in where proc/main.js hands the fingers to the steps
+  if (Trees) { const flush = F.touch.flush, create = F.engine.create; F.touch.flush = function (T, I, fn, on) { flush(T, I, fn, on); if (B) Trees.look(game(), B); }; F.engine.create = function (gpu, St, W, Air) { const G = game(); if (W && W === G.Wn && G.Gr && (G.Gr.fly.name === F.main.GAME || G.arena)) Trees.world(W); return create(gpu, St, W, Air); }; } // the game's own plane flies among trees, also after an accept test, which plants it again while it still runs. The test's planes have none, but those of the combat test do (G.arena: test/combat.js). The steps' wood goes in where proc/main.js hands the fingers to the steps
   F.render.destroy = function (R) { if (B && B.X.R === R) { if (Trees) Trees.drop(B); if (B.clocks) { B.clocks.q.destroy(); B.clocks.r.destroy(); B.clocks.sum.destroy(); for (const o of B.clocks.out) o.buf.destroy(); } F.brush.free(B.Z); F.brush.drop(B.X); B = null; } was.destroy(R); };
   F.render.wheels = function (R, f, n) { for (let i = 0; i < n; i++) f[16 * i + 11] = f[16 * i + 1] === 1 && f[16 * i + 4] !== 0 ? 0.32 : 0; was.wheels(R, f, n); }; // a hamster's wheel that shakes (proc/main.js's wheelsDraw moves it to and fro) shakes in its strokes too
 
@@ -14200,7 +14282,7 @@ FBF.main = (function () {
   function gunKick(vx, vy, vz, a, b) { if (!G.I.live) return; const t = performance.now(); F.inputs.push(G.I, 25, 0, vx, vy, t); F.inputs.push(G.I, 25, 1, vz, a * 2048 + b, t); } // a shot's kick, for the next step that the CPU records
   function gunDraw() { // the first gun (proc/gunner.js): the critter aims and fires and his shots fly in this frame's game time, then the strokes of all that go to the renderer. In a cruise of the game alone, and not in the accept test
     const N = G.Gun; if (!N) return; if (!flying() || G.testing || !G.grow || G.ring.newest < 0 || !G.T) { if (N.n > 0 || N.S.list.length) { F.gunner.clear(N); N.seat = null; N.n = 0; F.render.strokes(G.R, N.v, 0); } return; }
-    F.touch.seen(G.T, G.ring, G.fn); if (G.T.o < 0) return; const s = G.fn[F.FN.seen], now = (s >= 0 && F.ring.has(G.ring, s) ? s : G.ring.newest) / F.TIME.rate + G.T.age; F.gunner.flock(N, BW.flying ? BW : null, Math.max(0, Math.min(0.1, now - BW.t))); F.gunner.tick(N, G.C.target, G.Wn, G.Sx, G.ring.f, G.T.o, G.T.age, gunKick); F.render.strokes(G.R, N.v, F.gunner.strokes(N, F.nav.eye, F.opts.O.pip));
+    F.touch.seen(G.T, G.ring, G.fn); if (G.T.o < 0) return; const s = G.fn[F.FN.seen], now = (s >= 0 && F.ring.has(G.ring, s) ? s : G.ring.newest) / F.TIME.rate + G.T.age; F.gunner.flock(N, BW.flying && G.arena !== 1 ? BW : null, /* (build 267: he holds his fire in the combat test's single fights) */ Math.max(0, Math.min(0.1, now - BW.t))); F.gunner.tick(N, G.C.target, G.Wn, G.Sx, G.ring.f, G.T.o, G.T.age, gunKick); F.render.strokes(G.R, N.v, F.gunner.strokes(N, F.nav.eye, F.opts.O.pip));
   }
   function gunnerAt(out) { const N = G.Gun; if (!N || !N.seat || !flying()) return false; for (let i = 0; i < 3; i++) out[i] = N.at[i]; return true; } // his hands' place in the world (m), for the small viewport
   const TW = [0, 0, 0];
@@ -14469,7 +14551,7 @@ FBF.main = (function () {
     restoreFrom(G.snap0);
   }
   function save(now, sync) { // the newest whole snapshot into storage: the store copies it at once, then writes a chunk a frame; sync: every chunk now (the page hides)
-    if (!G.snapNewest || !F.store.ready()) return;
+    if (!G.snapNewest || !F.store.ready() || G.arena) return; // (arena, build 267: the combat test flies planes of its own, and the player's flight stays saved)
     G.saveTime = now;
     const p = F.store.put('flight', G.snapNewest.buf, !!sync); if (G.testing) return;
     const at = F.place.note(G, SK.t); if (sync) F.store.put('place', at, true); else p.then((ok) => { if (ok) F.store.put('place', at); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js)
@@ -14537,7 +14619,7 @@ FBF.main = (function () {
     return on;
   }
 
-  async function plant(name) { // build 157: the page's plane. A stage of the family (proc/grow.js) becomes the engine's frame, with its blocks, its air, its growth (the start plane: its middle), its
+  async function plant(name, full) { // full (build 267): the flights start with the whole plane, not with its start plane (the combat test's five engines). build 157: the page's plane. A stage of the family (proc/grow.js) becomes the engine's frame, with its blocks, its air, its growth (the start plane: its middle), its
     // jobs and a new engine and renderer on the device, and the flight stands at home in the start plane, paused, as a warm-up leaves it. The game plants its plane (GAME) at its start. The
     // accept test plants the big daddy for its own flights, and the game's plane again at its end. The plane before goes with its GPU buffers, its snapshots and its input log: none of
     // them fits another frame. The engine's pipelines stay (particle/engine.js keeps them with the device)
@@ -14547,7 +14629,7 @@ FBF.main = (function () {
     const B = F.grow.plane(name); G.St = F.frame.make(B); F.blocks.of(G.St); G.Wn = F.world.numbers(G.St); // build 130: the frame with the flaps' strips, its box placed on the air's lattice (proc/grow.js's plane)
     G.Air = F.air.make(B, G.St); G.Tr = F.trim.make(G.St, G.Air); G.Wn.glide = F.trim.glide(G.Tr, G.Wn.Wd); G.Sx = F.stands.make(G.St); G.Sm = F.slowmo.make(G.St); G.T = F.touch.make(G.St, G.Sx); G.Gun = F.gunner.make(G.St); G.Gun.say = F.hear.gun; F.nav.plane(G.St, G.Sx, G.Wn); F.pip.plane(G.St, G.Sx); // build 131: the air's tables for the GPU, and the glide's start at the rigid trim (Tony's call A, 2026-12-11)
     { // build 156: the growth. The start plane (the design's middle), its image for home with its lattice, the order of the parts, each prop's pull (the pull that holds the whole design level), and the start plane's own trim with that pull
-      const St = G.St, g = F.PHYS.g, built = F.grown.start(St), img = F.grown.image(St, built, 0); img.La = F.air.solved(G.Air, St, img);
+      const St = G.St, g = F.PHYS.g, built = full ? F.grown.whole(St) : F.grown.start(St), img = F.grown.image(St, built, 0); img.La = F.air.solved(G.Air, St, img);
       const zs = (b) => F.grown.props(St, b).map((j) => St.pos[j * 4 + 2]), pull = F.air.design(G.Air, St).pull, vw = F.air.view(G.Air, St, built, img.mrk), lv = F.trim.level(G.Tr, { on: built, c: img.c, M: img.M, mrk: img.mrk }, pull), tr = lv.r; // build 166: a cruise starts in level flight, on the pull that holds the start plane's height (lv.pull). Builds 163 to 165 started on the whole design's own pull, on which the start plane of a plane of hulls sinks
       G.Gr = { built: built, img: img, rk: F.grown.ranks(St, built), rkWhole: F.grown.ranks(St, F.grown.whole(St)), fly: { name: name, props: F.grown.props(St, built).length, pull: pull, pull0: lv.pull, glideSky: tr.ok ? F.trim.start(tr, G.Wn.Wd) : F.air.start(G.Air, St, G.Wn.Wd, { model: vw.model, cg: img.c, zs: zs(built), pull: pull, M: img.M }), glide: null, act: tr.ok ? F.trim.numbers(tr) : null } }; // act (build 161; build 244: all twelve numbers): the start plane's auto trim, which the keeper takes at a cruise's start. Build 163: a cruise starts at that trim's own flight (its speed, its pitch, its path), and its attack is where the first solve's search starts in flight. A start plane with no balance starts at its rigid flight with flat strips, as before
       { const gt = G.Wn.glide.trim, ma = F.motor.margs(B, St, G.Air, gt), lf = ma.at || [], mo = F.motor.make(ma); G.Gr.fly.motor = mo; G.Gr.fly.margs = ma; G.Gr.fly.eng0 = Math.max(1, F.grown.engines(St, built, null)); G.Gr.fly.mask0 = F.grown.mask(St, built, null); G.Gr.fly.ent = F.grown.places(St).ent; G.Gr.fly.level0 = tr.ok ? tr.level : lv.pull * Math.max(1, G.Gr.fly.props); G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0; G.Gr.fly.lever0 = F.motor.leverFor(mo, lv.pull, mo.full, tr.ok ? tr.V : gt.V);
@@ -14600,7 +14682,7 @@ FBF.main = (function () {
     F.grip.attach($('grip')); // build 244: the sign of a finger on the plane
     F.birdview.attach($('ui'), G.el.pip); G.birdSeed = Math.floor(Math.random() * 1e6); // build 237: the birds' marks and the crow's trade. The seed: which birds this page's flights meet
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
-    $('accept').onclick = function () { F.accept.run({}); };
+    $('accept').onclick = function () { F.accept.run({}); }; $('combat').onclick = function () { F.combat.run({}); }; // build 267: the birds' fights on their own (test/combat.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")

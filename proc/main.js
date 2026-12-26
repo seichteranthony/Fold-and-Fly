@@ -276,7 +276,7 @@ FBF.main = (function () {
   function gunKick(vx, vy, vz, a, b) { if (!G.I.live) return; const t = performance.now(); F.inputs.push(G.I, 25, 0, vx, vy, t); F.inputs.push(G.I, 25, 1, vz, a * 2048 + b, t); } // a shot's kick, for the next step that the CPU records
   function gunDraw() { // the first gun (proc/gunner.js): the critter aims and fires and his shots fly in this frame's game time, then the strokes of all that go to the renderer. In a cruise of the game alone, and not in the accept test
     const N = G.Gun; if (!N) return; if (!flying() || G.testing || !G.grow || G.ring.newest < 0 || !G.T) { if (N.n > 0 || N.S.list.length) { F.gunner.clear(N); N.seat = null; N.n = 0; F.render.strokes(G.R, N.v, 0); } return; }
-    F.touch.seen(G.T, G.ring, G.fn); if (G.T.o < 0) return; const s = G.fn[F.FN.seen], now = (s >= 0 && F.ring.has(G.ring, s) ? s : G.ring.newest) / F.TIME.rate + G.T.age; F.gunner.flock(N, BW.flying ? BW : null, Math.max(0, Math.min(0.1, now - BW.t))); F.gunner.tick(N, G.C.target, G.Wn, G.Sx, G.ring.f, G.T.o, G.T.age, gunKick); F.render.strokes(G.R, N.v, F.gunner.strokes(N, F.nav.eye, F.opts.O.pip));
+    F.touch.seen(G.T, G.ring, G.fn); if (G.T.o < 0) return; const s = G.fn[F.FN.seen], now = (s >= 0 && F.ring.has(G.ring, s) ? s : G.ring.newest) / F.TIME.rate + G.T.age; F.gunner.flock(N, BW.flying && G.arena !== 1 ? BW : null, /* (build 267: he holds his fire in the combat test's single fights) */ Math.max(0, Math.min(0.1, now - BW.t))); F.gunner.tick(N, G.C.target, G.Wn, G.Sx, G.ring.f, G.T.o, G.T.age, gunKick); F.render.strokes(G.R, N.v, F.gunner.strokes(N, F.nav.eye, F.opts.O.pip));
   }
   function gunnerAt(out) { const N = G.Gun; if (!N || !N.seat || !flying()) return false; for (let i = 0; i < 3; i++) out[i] = N.at[i]; return true; } // his hands' place in the world (m), for the small viewport
   const TW = [0, 0, 0];
@@ -545,7 +545,7 @@ FBF.main = (function () {
     restoreFrom(G.snap0);
   }
   function save(now, sync) { // the newest whole snapshot into storage: the store copies it at once, then writes a chunk a frame; sync: every chunk now (the page hides)
-    if (!G.snapNewest || !F.store.ready()) return;
+    if (!G.snapNewest || !F.store.ready() || G.arena) return; // (arena, build 267: the combat test flies planes of its own, and the player's flight stays saved)
     G.saveTime = now;
     const p = F.store.put('flight', G.snapNewest.buf, !!sync); if (G.testing) return;
     const at = F.place.note(G, SK.t); if (sync) F.store.put('place', at, true); else p.then((ok) => { if (ok) F.store.put('place', at); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js)
@@ -613,7 +613,7 @@ FBF.main = (function () {
     return on;
   }
 
-  async function plant(name) { // build 157: the page's plane. A stage of the family (proc/grow.js) becomes the engine's frame, with its blocks, its air, its growth (the start plane: its middle), its
+  async function plant(name, full) { // full (build 267): the flights start with the whole plane, not with its start plane (the combat test's five engines). build 157: the page's plane. A stage of the family (proc/grow.js) becomes the engine's frame, with its blocks, its air, its growth (the start plane: its middle), its
     // jobs and a new engine and renderer on the device, and the flight stands at home in the start plane, paused, as a warm-up leaves it. The game plants its plane (GAME) at its start. The
     // accept test plants the big daddy for its own flights, and the game's plane again at its end. The plane before goes with its GPU buffers, its snapshots and its input log: none of
     // them fits another frame. The engine's pipelines stay (particle/engine.js keeps them with the device)
@@ -623,7 +623,7 @@ FBF.main = (function () {
     const B = F.grow.plane(name); G.St = F.frame.make(B); F.blocks.of(G.St); G.Wn = F.world.numbers(G.St); // build 130: the frame with the flaps' strips, its box placed on the air's lattice (proc/grow.js's plane)
     G.Air = F.air.make(B, G.St); G.Tr = F.trim.make(G.St, G.Air); G.Wn.glide = F.trim.glide(G.Tr, G.Wn.Wd); G.Sx = F.stands.make(G.St); G.Sm = F.slowmo.make(G.St); G.T = F.touch.make(G.St, G.Sx); G.Gun = F.gunner.make(G.St); G.Gun.say = F.hear.gun; F.nav.plane(G.St, G.Sx, G.Wn); F.pip.plane(G.St, G.Sx); // build 131: the air's tables for the GPU, and the glide's start at the rigid trim (Tony's call A, 2026-12-11)
     { // build 156: the growth. The start plane (the design's middle), its image for home with its lattice, the order of the parts, each prop's pull (the pull that holds the whole design level), and the start plane's own trim with that pull
-      const St = G.St, g = F.PHYS.g, built = F.grown.start(St), img = F.grown.image(St, built, 0); img.La = F.air.solved(G.Air, St, img);
+      const St = G.St, g = F.PHYS.g, built = full ? F.grown.whole(St) : F.grown.start(St), img = F.grown.image(St, built, 0); img.La = F.air.solved(G.Air, St, img);
       const zs = (b) => F.grown.props(St, b).map((j) => St.pos[j * 4 + 2]), pull = F.air.design(G.Air, St).pull, vw = F.air.view(G.Air, St, built, img.mrk), lv = F.trim.level(G.Tr, { on: built, c: img.c, M: img.M, mrk: img.mrk }, pull), tr = lv.r; // build 166: a cruise starts in level flight, on the pull that holds the start plane's height (lv.pull). Builds 163 to 165 started on the whole design's own pull, on which the start plane of a plane of hulls sinks
       G.Gr = { built: built, img: img, rk: F.grown.ranks(St, built), rkWhole: F.grown.ranks(St, F.grown.whole(St)), fly: { name: name, props: F.grown.props(St, built).length, pull: pull, pull0: lv.pull, glideSky: tr.ok ? F.trim.start(tr, G.Wn.Wd) : F.air.start(G.Air, St, G.Wn.Wd, { model: vw.model, cg: img.c, zs: zs(built), pull: pull, M: img.M }), glide: null, act: tr.ok ? F.trim.numbers(tr) : null } }; // act (build 161; build 244: all twelve numbers): the start plane's auto trim, which the keeper takes at a cruise's start. Build 163: a cruise starts at that trim's own flight (its speed, its pitch, its path), and its attack is where the first solve's search starts in flight. A start plane with no balance starts at its rigid flight with flat strips, as before
       { const gt = G.Wn.glide.trim, ma = F.motor.margs(B, St, G.Air, gt), lf = ma.at || [], mo = F.motor.make(ma); G.Gr.fly.motor = mo; G.Gr.fly.margs = ma; G.Gr.fly.eng0 = Math.max(1, F.grown.engines(St, built, null)); G.Gr.fly.mask0 = F.grown.mask(St, built, null); G.Gr.fly.ent = F.grown.places(St).ent; G.Gr.fly.level0 = tr.ok ? tr.level : lv.pull * Math.max(1, G.Gr.fly.props); G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0; G.Gr.fly.lever0 = F.motor.leverFor(mo, lv.pull, mo.full, tr.ok ? tr.V : gt.V);
@@ -676,7 +676,7 @@ FBF.main = (function () {
     F.grip.attach($('grip')); // build 244: the sign of a finger on the plane
     F.birdview.attach($('ui'), G.el.pip); G.birdSeed = Math.floor(Math.random() * 1e6); // build 237: the birds' marks and the crow's trade. The seed: which birds this page's flights meet
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
-    $('accept').onclick = function () { F.accept.run({}); };
+    $('accept').onclick = function () { F.accept.run({}); }; $('combat').onclick = function () { F.combat.run({}); }; // build 267: the birds' fights on their own (test/combat.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")

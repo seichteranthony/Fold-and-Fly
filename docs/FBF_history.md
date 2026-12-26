@@ -3435,3 +3435,13 @@ Checks: `node test/unit_birds.js` measures the lean at four moments: 45, 30, 15 
 - The two arrows moved outward, to leave room for five engines.
 
 **Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it. 383 of 383 unit tests, with two new ones for the pile and the engines. Looked at over a real flight in his phone's shape. No phone has run it at its commit.
+
+### Build 267: the combat test (2026-12-26)
+
+Tony, 16:13: "Accept is broken. Give me a contained combat test set and new button."
+
+**The test** (spec 15.6, `test/combat.js`): 12 rounds in the game's own loop, each from one snapshot, with a report of its own. `plant` in `proc/main.js` takes `full`, so a flight can start with the whole plane: the last round flies the plane with five engines, whose fight with the golden eagle was never flown here before. `G.arena` is 1 in a single fight and 2 in the wave. With it the page saves nothing, the test's planes fly among trees, and the critter fires in the wave alone.
+
+**A fault that it found, Claude's own from build 237**: `destroy` in `render/render.js` went by a list of names, and one of them (`pic`) is a number since then. So once a bird was on the screen, `plant` stopped with an error. The accept test plants its plane first, so it stopped at its first step whenever a bird came before it. `destroy` takes all buffers and textures that the birds' drawing has now, whatever their names, and the pictures of the birds go too, which stayed on the GPU before.
+
+**A finding for Tony**: with the critter's gun, a falcon of level 4 did not strike once in 24 s. Each hit makes a bird break off (`hit` in `proc/birds.js`), whatever its size, and a shot came every 3 s.

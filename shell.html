@@ -115,6 +115,10 @@ button:disabled { opacity: 0.55; }
 #opts input[type=range]::-moz-range-thumb { pointer-events: auto; width: 20px; height: 20px; border-radius: 50%; background: #f7f4ec; border: 2px solid #7a3b22; }
 #opts .seg { display: flex; gap: 6px; margin: 4px 0 10px; } /* build 214 (Tony, 2026-12-23, 21:30: "Move accept test, full screen, skeleton and restart into options."): the first two rows hold these four */
 #opts .seg + .seg { margin-top: -4px; }
+#arena { position: fixed; z-index: 20; inset: 0; touch-action: none; } /* build 267: the combat test's sheet over the page (test/combat.js): it takes the touches, and its strip names the fight */
+#arena[hidden] { display: none; }
+#arena div { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 10px; background: rgba(247, 244, 236, 0.92); color: #1f2d27; font: 14px/1.35 system-ui, sans-serif; }
+#arena span { flex: 1; }
 #opts .seg button { flex: 1; padding: 6px 4px; min-height: 36px; }
 #opts .seg button[aria-pressed=true] { background: #1f2d27; color: #f7f4ec; }
 #opts .ends { display: flex; justify-content: space-between; font-size: 11px; color: #6b6a63; margin: -6px 0 6px; } /* build 226: the two characters that a sound's slider runs between */
@@ -174,7 +178,7 @@ button:disabled { opacity: 0.55; }
     <div id="optBody">
       <section data-tab="Game" hidden>
         <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide status</button><button id="accept">Accept test</button></div>
-        <div class="seg"><button id="sendBird" disabled>Send a bird</button></div>
+        <div class="seg"><button id="sendBird" disabled>Send a bird</button><button id="combat">Combat test</button></div>
         <div class="rate"><b id="perfFps"></b><span id="perfBuild"></span></div>
         <canvas id="perfGraph" width="720" height="144" role="img" aria-label="The time of each of the last 240 frames"></canvas>
         <div id="perfKey"></div>
@@ -224,6 +228,7 @@ button:disabled { opacity: 0.55; }
     <pre id="report" hidden></pre>
   </div>
 </div>
+<div id="arena" hidden><div><span id="arenaSay" role="status"></span><button id="arenaStop">End the test</button></div></div>
 <!--SCRIPTS-->
 <script>
 FBF.main.boot().catch(function (e) { document.getElementById('status').textContent = 'The game stopped: ' + (e && e.message ? e.message : e); });
