@@ -823,7 +823,7 @@ FBF.cpuStep = (function () {
     const st = inp.keep ? (tr.st = { start: O.xc.slice(), sweep: [], dz: [], tries: [], t0: [], line: [] }) : null; // inp.keep: the solve's places at each stage, each round's correction and its G at every length
     if (inp.stop === 'start') return tr; // (a check of the GPU's parts stops here, or after the first sweep or coarse correction)
     pieceOfBlocks(O); // build 227: each block's own piece, once a slot
-    for (let r = 0; r < SV.rounds; r++) {
+    for (let r = 0, rn = inp && inp.calm ? 1 : SV.rounds; r < rn; r++) { // (build 244: calm: free flight, one round of the solve)
       if (st) (st.cts || (st.cts = [])).push(O.ct); // build 180: the contacts that each round takes
       sweep(O, hh); if (st) st.sweep.push(O.xc.slice()); if (inp.stop === 'sweep') return tr;
       tr.al.push(coarse(O, hh, inp.path ? (inp.path.als ? inp.path.als[r] : inp.path.al[r]) : undefined, st)); tr.als.push(O.lineL); if (st) st.line.push(O.xc.slice()); if (inp.stop === 'coarse') return tr; // build 188: inp.path.als, each round's lengths by label (else al: one length for every piece)

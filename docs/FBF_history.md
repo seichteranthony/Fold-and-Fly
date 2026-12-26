@@ -3013,3 +3013,31 @@ Tony, 2026-12-25, 18:03: "Add the calls and do another bird." The merlin and the
 **Checks here**: 288 of 288 unit tests, 4 of them new, in 100 s as four parts at the same time. The software GPU against the CPU: 120 stones on the game's plane, 119 hits and 174 broken parts, none different, within 1.9 um. The growth's check of the accept test passes with the stone in it (0.2 um), and so do the air's step, the peel, the stick across, the slide, the slack sticks, the catch, the camera's aim and the wheels. This software GPU (Mesa's, not Chrome's) drops the low half of a place that is 3 km up, so the growth's check ran near the ground, and two checks of a hit take another path on it, at build 242 as at 243. The raven flew its pass in the page's own loop three times with no error: a hit with two stones, a hit on the tail, and a miss after a stroke of the controls. The Accept test ran on no phone before the push. Tony, 2026-12-25, 19:15, on a test page or the live one: "Push it live instead".
 
 The app that Tony talks to Claude in shows an attached page as code. So a build that he is to fly needs its page on the game's site.
+
+### Build 244: the controls answer (2026-12-25)
+
+Tony, 2026-12-25, 18:46, with build 241's phone log: "The flight controls feel really unresponsive. Something went sideways when you moved the air to gpu." And: "And I'm always spinning out trying to climb now, the trim solver?" At 19:51: "Controls have a display feedback problem.  You can't tell if it feels the touch or what surface you have."
+
+He was right on both, and Claude's hold of build 240 was the main cause. There were four faults.
+
+- **The spin in a climb.** Build 240's hold turned all of the thrust past level flight into a climb at once. The light plane with two engines pulls more than its weight at full throttle (1058 mN of thrust, 949 mN of weight). So its nose went past the vertical, and the wing's lean rolled it over. The same loop is in build 239, but there the nose rose more slowly.
+- **The wide planes did not come out of a bank.** The wing's lean gave half a degree of strip for a degree of bank on every plane. A wide plane needs 0.52 to 0.61 only to hold its turn. So after a finger lifted, the plane with five engines turned on, with its strips at their limit, and a second finger could add nothing.
+- **The middle of the tail was dead for a pull up or down.** The fin's edge stands in front of it on the screen and took the finger. The rudder answers only to a swipe from side to side. Build 94 had a rule for that, and it is back. The sign of the touch showed this fault: a pull of 124 px read "Rudder 1%".
+- **The pace.** Game time ran at 55% of real time on his phone, against 79.6% at build 239, so each answer came late. One kernel of the air took 0.51 ms a step (0.01 before), and the rest was mostly the phone's warm clock.
+
+**What is new**: the auto trim measures how each plane answers its strips, and both holds go by that (spec 9.4). A finger on the wing takes the lean's place, and a finger on the tail asks for an attack. The touch has a sign (spec 9.3). A step in free flight takes one round of the solve (spec 6.7).
+
+**Quick flights as a rigid body** (`tools/fly_rigid.js`), a turn in a climb at full throttle, the time until the plane is level after the finger lifts:
+
+| Plane | Build 239 | Build 241 | Build 244 |
+|---|---|---|---|
+| One engine | 0.5 s | 2.4 s | 0.5 s |
+| Two engines | 0.8 s | 3.6 s | 0.8 s |
+| Five engines | 2.5 s | never | 1.3 s |
+
+- At full throttle with no finger the light plane with two engines looped in builds 239 and 241. Now its path goes to 38 degrees at the most, and then it climbs steadily at 20 degrees.
+- All 27 planes came back from a full throttle, a turn, a climbing turn, a dive, a cut of the throttle, a push of the wind, a lost wing end, a turn by the throttles and a pull on the tail.
+- **On the plane that bends** (`tools/fly_trim.js`): the same full throttle ends in a steady climb of 20 degrees at 4.57 m/s (build 241 tumbles at 3 s). A climbing turn with two engines banks by 30 degrees and climbs on (build 241: 71 degrees and a dive). Take-offs, the growth at full throttle and the long wing's super build are clean.
+- **One round against two**: the largest difference over 260 to 1080 steps is 0.1 degree and 0.01 m/s, on the start plane, on five engines in a climbing turn and on the long wing's super build. On a plane whose outer wing hangs on a hinge it is 0.3 degrees. No stick more breaks. The step takes a third less time on the CPU. On his phone Claude expects about 90% of real time. His log will say.
+
+**Checks here**: 297 of 297 unit tests, 450 s, 9 of them new. The software GPU against the CPU: the air's forces within 4.0e-6 of the largest. The page's own loop with a finger on it: the sign's name, its percent and the strips are right on the wing, the tail, a fin, off the plane, and on the way to a strip. The accept test ran on no phone before the push.

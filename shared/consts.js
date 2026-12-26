@@ -36,7 +36,8 @@ FBF.FLAP = { // the flaps' control (build 132; spec 9.3). Play-feel numbers, Cla
   limit: 20,     // degrees: a surface's largest angle either way (the rudder's lean of spec 9.4)
   rate: 60,      // degrees a second of game time: how fast a surface's angle moves toward its pull, and back to the trim. At this rate the glue at a spar's root bends 5 mrad, of 29 at its break
   drag: 0.25,    // of the screen's short side: the finger's travel for the full angle. The angle grows with the square of the travel (proc/touch.js's move)
-  reach: 0.12,   // of the screen's short side: how near a strip a touch must land to take its control
+  far: 0.12,     // of that travel: how far a finger on a fin moves up or down until it has the tail's strips too (build 244; build 94's rule, spec 9.3)
+  reach: 0.2,    // of the screen's short side: how near a strip a touch must come to take its control (0.12 up to build 243: 49 px on Tony's phone, and a touch that landed 60 px away did nothing and showed nothing)
   words: function (a, ao, P, o, sp) { // a step's flap inputs (LAYOUT.step's words 28-37) from the four surfaces' angles at a[ao..] (rad) and the split sp (bays; none: 0): for each of the five groups cos a - 1 and sin a,
     // into P at o. Returns the rib at the split (word 42), whose spar takes the fifth
     const r = Math.round(sp || 0), t = 0.5 + r - (sp || 0);
@@ -46,11 +47,37 @@ FBF.FLAP = { // the flaps' control (build 132; spec 9.3). Play-feel numbers, Cla
   pair: function (g, rib, r) { return g > 1 ? g : rib < r ? 0 : rib > r ? 1 : 4; }, // the group of a spar: g its surface (0 the wing, 2 the tail, 3 the fins), rib its place along the wing (proc/frame.js's flaps), r the rib at the split
   angle: function (a, g, rib, sp) { const r = Math.round(sp || 0), k = g > 1 ? g : rib < r ? 0 : rib > r ? 1 : 4; return k < 4 ? a[k] : a[0] + (0.5 + r - (sp || 0)) * (a[1] - a[0]); } // and that spar's angle (rad), for the CPU's trim
 };
-FBF.LEVEL = { // the auto trim's hold on the bank (build 162; spec 9.4; Tony's call A at build 161). Play-feel numbers, Claude's to choose until Tony flies them: the report of build 162 lists them
-  lean: 0.5,     // degrees of the wing's strips for a degree of bank: the strips lean against the bank at once
-  walk: 0.5,     // degrees of strip for a degree of bank, a second of game time: the lean that stays walks at this rate, until the wings are level
-  band: 6,       // degrees of bank: the walk reads no more bank than this, so a large bank (a turn, a roll) moves it no faster, and the wings come level without a swing past it
-  air: 3.4       // m/s along the nose (build 205): the strips have their full hold on the bank from this speed on (about the level flight of the small planes), and under it the walk's rate goes with the speed's square, as their force does. Under half of it the walk goes back to 0 in about a second: a plane that stands on its wheels cannot roll, and what walked there would bank it at its take-off
+FBF.LEVEL = { // the plane's own hold on its flight: the wing's strips hold the bank (build 162; Tony's call A at build 161), and the tail's hold the attack (build 240). Made anew at build 244 (spec 9.4), after Tony's words on build 241 (2026-12-25, 18:46: "The flight controls feel really unresponsive.", "I'm always spinning
+  // out trying to climb now, the trim solver?"). The auto trim measures how the plane as it stands answers its strips (proc/trim.js: ease, hang, stiff), so these numbers are the same for each plane. Claude's numbers, from the flights of tools/fly_rigid.js on all 27 planes, until Tony flies them
+  // the wing
+  roll: 3,       // 1/s: how fast a bank goes back once no finger holds it: the strips roll the plane by this many degrees a second for each degree of bank, as far as they reach, and on top of that they hold what a turn asks of them (up to build 242 half a degree of strip a degree of bank on every plane: too little for a wide one, which turned on)
+  still: 2,      // s: in about this time a bank that stays, what the trim missed, is gone too (the walk)
+  comes: 3,      // degrees a second: while the bank goes back faster than this the walk waits, so it does not wind up and swing the plane past level
+  band: 6,       // degrees: the walks read no more bank, and no more attack, than this
+  most: 20,      // degrees: the largest strip angle against a bank
+  quick: 8,      // 1/s: a finger on the wing rolls a wide plane as fast as the start plane, as far as its strips reach: its pull counts for more strip on a plane that a strip rolls slower than this (the start plane: 8.5, five engines: 2.3)
+  bank: 55,      // degrees: the farthest that a finger banks the plane,
+  share: 0.9,    // or this share of the bank that its strips can still bring back, when that is less
+  soft: 12,      // degrees: a finger's pull fades over this much bank before that end
+  // the tail
+  nose: 0.5,     // degrees of strip for a degree of attack off its place, at the least. With the plane's own stiffness it makes 1 at the least, so a tail-heavy plane stands as firm as another
+  lead: 0.15,    // s: the strips read ahead by how fast the attack moves
+  walk: 0.5,     // 1/s: and what stays off its place walks away at this rate
+  way: 0.3,      // degrees of attack for a degree of path off the climb that the thrust gives: it stops the swing between speed and height
+  up: 1,         // degrees: as far over the trim's attack as the path lifts it (the wing gains lift for 4 to 6 degrees past the trim, and then it stalls)
+  down: 12,      // degrees: and as far under it
+  climb: 20,     // degrees: the steepest climb that the plane takes by itself. What the engines give past that makes it faster, so its strips have more force. (Up to build 242 it stood its nose up for all of the thrust: the light plane with two engines went past the vertical at full throttle and fell over)
+  ceil: 0.3,     // 1/s: how fast the attack goes down while the path is steeper than that
+  unload: 0.1,   // degrees of attack down for each degree of strip that a bank asks for past the strips' reach: the nose goes down, the turn opens and the speed gives the strips their force back
+  pull: 5,       // degrees: the most attack that a finger on the tail adds,
+  push: 12,      // degrees: and the most that it takes away
+  steep: 40,     // degrees: the steepest path to which that finger takes the plane
+  // the speeds along the nose (m/s)
+  air: 3.4,      // the walks have their full rate from this speed on (build 205: about the level flight of the small planes), and under it the rate goes with the speed's square. Under half of it they go back to 0 in about a second: a plane that stands on its wheels cannot roll, and what walked there would bank it at its take-off
+  firm: 2.6,     // the tail's hold has its full strength from this speed on
+  slow: 2,       // and the wing's from this one
+  ease: 1.2,     // 1/m: the roll of a plane for which no trim is known yet (proc/trim.js's ease)
+  hang: 1.5      // degrees of strip for a degree of bank: no turn asks for more than this
 };
 FBF.LEAVE = { // the leave off the screen (build 150; spec 5.4). Claude's numbers, and the report of build 150 lists them
   grace: 120,    // steps (1 s of game time): what did not show in any frame drawn in this time leaves the step

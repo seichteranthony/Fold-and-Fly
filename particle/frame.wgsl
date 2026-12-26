@@ -2489,6 +2489,17 @@ fn paperOn(s: u32) -> f32 { // the share of square s's tension field that is sti
     workgroupBarrier();
   }
   if (li == 0u) { frameSet(0u, wa[0], wb[0], wc[0], wd[0], wk[0], wk[64u], wk[128u], pcs[3u * D.s.x]); }
+  // Build 244: and the plane's stall onset (proc/air.js's onset: from the span and the area of its flat panels as one wing), 64 threads together. Builds 240 to 242 had one thread of airM add up all the panels in each step, which took 0.5 ms of the phone's step
+  let N = D.a.x; var e = vec4<f32>(1e9, 1e9, 0.0, 0.0); // the least end of a flat panel along the span, the greatest one's opposite, the area, and the panels in another body's block of the solved form
+  for (var k = li; k < N; k += 64u) { let h = agr[k]; if (h == NONE) { continue; } if (h != 0u) { e.w += 1.0; continue; } let x1 = apan(k, 8u).w; if (x1 > UPRIGHT) { e.x = min(e.x, apan(k, 7u).w); e.y = min(e.y, -x1); e.z += apan(k, 3u).w; } }
+  workgroupBarrier();
+  wa[li] = e;
+  workgroupBarrier();
+  for (var s = 32u; s > 0u; s = s >> 1u) {
+    if (li < s) { let q = wa[li + s]; wa[li] = vec4<f32>(min(wa[li].xy, q.xy), wa[li].zw + q.zw); }
+    workgroupBarrier();
+  }
+  if (li == 0u) { let w = wa[0]; adn[4].w = STALL_BASE + STALL_LOW * exp(-(w.x + w.y) * (w.x + w.y) / (max(w.z, 1e-9) * STALL_SCALE)); adn[AQ].w = w.w; }
 }
 fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32>, f: vec4<f32>, g: vec4<f32>, root: u32) { // a body's frame from airA's sums about its joint root, into adn at o (AF vec4s)
     let M = a.x; let dc = a.yzw / M; let uc = b.xyz / M; let pcn = g.yzw / M;
@@ -2503,24 +2514,22 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
     adn[o + 6u] = vec4<f32>(Rt * vc - cross(Rt * om, pcn), 0.0); adn[o + 7u] = vec4<f32>(Rt * om, 0.0); adn[o + 8u] = vec4<f32>(Rt * S.wind.xyz, 0.0); // 6: the velocity of the design's own origin. The fit's joints have their rest middle at pcn, which is the origin
     // only while the plane is whole (build 137), and a body point r moves at vc + om x R (r - pcn)
 }
-@compute @workgroup_size(64) fn airM(@builtin(global_invocation_id) gi: vec3<u32>) { // each body that has a panel in the solved form: its stall onset (proc/air.js's onset: from the span and the area of its flat panels as one wing), and for a body other than the plane its own frame (build 145).
-  // A thread a joint, at the body's least joint. It adds up airA's terms over its body's joints in one thread, as fitP does (a body's joints lie at or after its least joint), and makes airB's frame from them. The plane keeps airA's workgroups and airB's frame
+@compute @workgroup_size(64) fn airM(@builtin(global_invocation_id) gi: vec3<u32>) { // each body other than the plane that has a panel in the solved form: its stall onset, as airB has the plane's, and its own frame (build 145).
+  // A thread a joint, at the body's least joint. It adds up airA's terms over its body's joints in one thread, as fitP does (a body's joints lie at or after its least joint), and makes airB's frame from them. While no such body flies (airB's count) every thread ends at once
   let r = gi.x; let N = D.a.x; let n = D.s.x;
-  if (r >= n || pcs[r] != r || gone(r)) { return; }
-  let own = onPlane(r); let g = select(r + 1u, 0u, own); var m = 0u; var e0 = 1e9; var e1 = -1e9; var ar = 0.0;
+  if (r >= n || adn[AQ].w == 0.0 || pcs[r] != r || gone(r) || onPlane(r)) { return; }
+  let g = r + 1u; var m = 0u; var e0 = 1e9; var e1 = -1e9; var ar = 0.0;
   for (var k = 0u; k < N; k++) { if (agr[k] != g) { continue; } m++; let x1 = apan(k, 8u).w; if (x1 > UPRIGHT) { e0 = min(e0, apan(k, 7u).w); e1 = max(e1, x1); ar += apan(k, 3u).w; } }
   if (m == 0u) { return; }
-  let o = select(afr(r), 0u, own);
-  if (!own) {
-    var s0 = vec4<f32>(0.0); var s1 = vec4<f32>(0.0); var s2 = vec4<f32>(0.0); var s3 = vec4<f32>(0.0); var s4 = vec4<f32>(0.0); var s5 = vec4<f32>(0.0); var s6 = vec4<f32>(0.0);
-    for (var j = r; j < n; j++) {
-      if (pcs[j] != r) { continue; }
-      let mj = 1.0 / pos[2u * j].w; let d = dif(xP(j), xP(r)); let u = vel[j].xyz - vel[r].xyz; let p = rst[j].xyz; let c = cross(d, u);
-      s0 += vec4<f32>(mj, mj * d); s1 += vec4<f32>(mj * u, mj * c.x); s2 += vec4<f32>(mj * c.y, mj * c.z, mj * d.x * d.x, mj * d.y * d.y); s3 += vec4<f32>(mj * d.z * d.z, mj * d.x * d.y, mj * d.x * d.z, mj * d.y * d.z);
-      s4 += vec4<f32>(mj * d.x * p, mj * d.y * p.x); s5 += vec4<f32>(mj * d.y * p.y, mj * d.y * p.z, mj * d.z * p.x, mj * d.z * p.y); s6 += vec4<f32>(mj * d.z * p.z, mj * p);
-    }
-    frameSet(o, s0, s1, s2, s3, s4, s5, s6, r);
+  let o = afr(r);
+  var s0 = vec4<f32>(0.0); var s1 = vec4<f32>(0.0); var s2 = vec4<f32>(0.0); var s3 = vec4<f32>(0.0); var s4 = vec4<f32>(0.0); var s5 = vec4<f32>(0.0); var s6 = vec4<f32>(0.0);
+  for (var j = r; j < n; j++) {
+    if (pcs[j] != r) { continue; }
+    let mj = 1.0 / pos[2u * j].w; let d = dif(xP(j), xP(r)); let u = vel[j].xyz - vel[r].xyz; let p = rst[j].xyz; let c = cross(d, u);
+    s0 += vec4<f32>(mj, mj * d); s1 += vec4<f32>(mj * u, mj * c.x); s2 += vec4<f32>(mj * c.y, mj * c.z, mj * d.x * d.x, mj * d.y * d.y); s3 += vec4<f32>(mj * d.z * d.z, mj * d.x * d.y, mj * d.x * d.z, mj * d.y * d.z);
+    s4 += vec4<f32>(mj * d.x * p, mj * d.y * p.x); s5 += vec4<f32>(mj * d.y * p.y, mj * d.y * p.z, mj * d.z * p.x, mj * d.z * p.y); s6 += vec4<f32>(mj * d.z * p.z, mj * p);
   }
+  frameSet(o, s0, s1, s2, s3, s4, s5, s6, r);
   adn[o + 4u].w = STALL_BASE + STALL_LOW * exp(-(e1 - e0) * (e1 - e0) / (max(ar, 1e-9) * STALL_SCALE)); // (a body with no flat panel has none that reads it)
 }
 @compute @workgroup_size(64) fn airP(@builtin(global_invocation_id) gi: vec3<u32>) { // each panel: its square's normal now, and its own speed past the rigid motion, both in the body frame; then its right side
@@ -2546,20 +2555,19 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
   adn[adyn(k, 0u)] = vec4<f32>(nb, select(-dot(uC, nb), 0.0, fill == 0.0 || off)); adn[adyn(k, 1u)] = vec4<f32>(Vb, ws); adn[adyn(k, 2u)] = vec4<f32>(nw, fill);
   adn[adyn(k, 7u)] = vec4<f32>(select(-1.0, f32(g), one && fill > 0.0), 0.0, select(0.0, 1.0, off), bitcast<f32>(b)); // x: the block that it belongs to now, or -1 (airQ); z: 1 for a panel that does not lift; w: where its frame starts (build 145)
 }
-var<workgroup> wql: array<u32, 64>; var<workgroup> wqj: array<u32, 64>; var<workgroup> wqb: array<u32, 64>;
-@compute @workgroup_size(64) fn airQ(@builtin(local_invocation_index) li: u32) { // build 240: which panels change the solved form in this step: the lowest CH of those that must leave it, or, when none must, the lowest CH of those that wait to join. One workgroup: each thread looks at 32 panels in a row (2048 at the most)
-  let N = D.a.x; var lv = 0u; var jn = 0u; var fl = 0u;
-  for (var b = 0u; b < 32u; b++) {
-    let k = 32u * li + b; if (k >= N) { break; } let h = agr[k]; let want = adn[adyn(k, 7u)].x;
-    if (h == NONE) { if (want >= 0.0) { jn |= 1u << b; } } else if (f32(h) != want) { lv |= 1u << b; } else if (h != 0u) { fl = 1u; }
+var<workgroup> wql: array<atomic<u32>, 64>; var<workgroup> wqj: array<atomic<u32>, 64>; var<workgroup> wqb: atomic<u32>;
+@compute @workgroup_size(64) fn airQ(@builtin(local_invocation_index) li: u32) { // build 240: which panels change the solved form in this step: the lowest CH of those that must leave it, or, when none must, the lowest CH of those that wait to join. One workgroup, and its threads share the panels (2048 at the most; build 244: every 64th panel to a thread, where builds 240 to 242 gave 32 in a row to each of 13 threads)
+  let N = D.a.x;
+  for (var k = li; k < N; k += 64u) {
+    let h = agr[k]; let want = adn[adyn(k, 7u)].x; let b = 1u << (k & 31u);
+    if (h == NONE) { if (want >= 0.0) { atomicOr(&wqj[k >> 5u], b); } } else if (f32(h) != want) { atomicOr(&wql[k >> 5u], b); } else if (h != 0u) { atomicOr(&wqb, 1u); }
   }
-  wql[li] = lv; wqj[li] = jn; wqb[li] = fl;
   workgroupBarrier();
   if (li != 0u) { return; }
-  var cl = 0u; var cj = 0u; fl = 0u; for (var i = 0u; i < 64u; i++) { cl += countOneBits(wql[i]); cj += countOneBits(wqj[i]); fl |= wqb[i]; }
+  var cl = 0u; var cj = 0u; let nw = (N + 31u) / 32u; for (var i = 0u; i < nw; i++) { cl += countOneBits(atomicLoad(&wql[i])); cj += countOneBits(atomicLoad(&wqj[i])); }
   let kind = select(select(0.0, 2.0, cj > 0u), 1.0, cl > 0u); var at = vec4<f32>(-1.0); var to = vec4<f32>(-1.0); var c = 0u;
-  for (var i = 0u; i < 64u; i++) { var m = select(wqj[i], wql[i], cl > 0u); while (m != 0u && c < CH) { let k = 32u * i + firstTrailingBit(m); m = m & (m - 1u); at[c] = f32(k); to[c] = adn[adyn(k, 7u)].x; c++; } }
-  adn[AQ] = vec4<f32>(kind, f32(cl + cj), f32(fl), 0.0); adn[AQ + 1u] = at; adn[AQ + 2u] = to;
+  for (var i = 0u; i < nw && cl + cj > 0u; i++) { var m = select(atomicLoad(&wqj[i]), atomicLoad(&wql[i]), cl > 0u); while (m != 0u && c < CH) { let k = 32u * i + firstTrailingBit(m); m = m & (m - 1u); at[c] = f32(k); to[c] = adn[adyn(k, 7u)].x; c++; } }
+  adn[AQ] = vec4<f32>(kind, f32(cl + cj), f32(atomicLoad(&wqb)), 0.0); adn[AQ + 1u] = at; adn[AQ + 2u] = to;
 }
 @compute @workgroup_size(64) fn airX(@builtin(global_invocation_id) gi: vec3<u32>) { // what the change needs of each panel i in the solved form: for a leave its entries with the panels that leave (S_iD and S_Di), for a join the matrix's with the new ones (A_iJ and A_Ji), on the body that each joins
   let i = gi.x; let N = D.a.x; let kind = adn[AQ].x;
