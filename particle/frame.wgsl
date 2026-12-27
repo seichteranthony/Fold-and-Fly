@@ -430,6 +430,7 @@ fn tterm(dP: vec3<f32>, n: vec3<f32>, s0: f32, k: f32, fr: vec4<f32>) -> TT { //
 fn nplanes(j: u32) -> u32 { if (!TOUCH) { return 0u; } return bitcast<u32>(yb[yp(j)].x) & 7u; }
 fn deep(j: u32) -> bool { return (bitcast<u32>(yb[yp(j)].x) & 8u) != 0u; } // build 208: touchJ found joint j, which the spider built, still under the ground
 fn onLeg(j: u32, p: u32) -> bool { return (bitcast<u32>(yb[yp(j)].x) & 16u) != 0u && yb[yp(j) + 2u + 2u * p].x > 0.5; } // build 212: joint j is a wheel or a pin, and its plane p is the ground's, so its leg's spring stands between the ground and the frame
+fn onTurf(j: u32, p: u32) -> bool { return yb[yp(j) + 2u + 2u * p].x > 1.5; } // build 284: joint j's plane p is the turf's blades, which give, so nothing stops there and no slot is short for it
 fn planeFr(j: u32, p: u32) -> vec4<f32> { let c = yb[yp(j)]; let b = yb[yp(j) + 2u + 2u * p]; return vec4<f32>(c.y, c.z, b.y, b.z); } // build 176: joint j's friction on its plane p (touchJ's)
 fn planeT(j: u32, p: u32, dP: vec3<f32>) -> TT { let a = yb[yp(j) + 1u + 2u * p]; let b = yb[yp(j) + 2u + 2u * p]; return tterm(dP, a.xyz, a.w, b.w, planeFr(j, p)); }
 fn planesE(j: u32, dP: vec3<f32>) -> f32 { var E = 0.0; for (var p = 0u; p < nplanes(j); p++) { E += planeT(j, p, dP).E; } return E; } // joint j's planes' energy with the joint moved by dP since the slot's start
@@ -573,14 +574,16 @@ fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (
   let nk = (Wd.n.z + 31u) / 32u; var k = 0u; var near = 0u;
   for (var c = 0u; ; c++) { // the ground first, then the capsules in order, then the wood's near lines in order; each kept in order of gap, ties in this order
     var cc = c - 1u; if (c > Wd.n.x) { while (near == 0u && k < nk) { near = woodNear(k, xa, vec3<f32>(0.0), rw + mg + hop); k++; } if (near == 0u) { break; } cc = Wd.n.x + 32u * (k - 1u) + firstTrailingBit(near); near &= near - 1u; }
-    var g = 1e30; var pl = vec4<f32>(0.0); var kk = 0.0; var qw = 0.0;
+    var g = 1e30; var pl = vec4<f32>(0.0); var kk = 0.0; var qw = 0.0; var tf = vec2<f32>(0.0); var gt = 1e30;
     if (c == 0u) { // the ground: its mesh (build 198), or the flat ground outside it. pl: (normal, the joint's height over the plane at the slot's start)
       let mp = meshPl(vec3<f32>((xp.h.x - Wd.m.x) + xp.l.x, (xp.h.y - Wd.m.y) + xp.l.y, sG), rw); // sG: the joint's height over the ground's height (build 183)
       if (mp.w < 1e29) { g = mp.w + min(0.0, min(dot(mp.xyz, mv), dot(mp.xyz, xs - xa))); pl = mp; } else if (Wd.mn.z == 0u) { g = min(min(xa.z, ya.z), xs.z) - Wd.g.x - rw; pl = vec4<f32>(0.0, 0.0, 1.0, sG - rw); } // build 199: no ground outside the valley's mesh
+      if (gk == 0u && g < 1e29) { tf = turfAt(pl.w, -dot(pl.xyz, mv), select(0.0, -dot(pl.xyz, xs - xa), re), give(dot(pl.xyz, vel[j].xyz), TURF_BACK)); gt = g - tf.x; g += TURF_SOIL; pl.w += TURF_SOIL; } // build 284 (test/cpu_step.js's touch): a joint of the frame meets the turf's blades first, and the hard soil TURF_SOIL under the drawn ground. A wheel and a pin stand on the drawn ground
       kk = select(Wd.g.z, legK(pl.xyz, vel[j].xyz), gk != 0u); // build 212: the ground pushes a wheel or a pin through its leg's spring
-      let way = trn[2u * j + 1u].w; if (g < 1e29 && way > 0.0 && way < 1.5 && pl.w < -Wd.cap[1].w) { dp = 8u; let r = 1.0 - way; if (gk != 0u && r >= 0.05) { kk = kk * r * r; } else { g = 1e30; } } // build 208 (test/cpu_step.js's touch): the ground lets a joint that the spider built under it pass, until the plane has carried it out. Before, the ground pushed it out at once: a wheel built 30 mm deep left at 16 m/s and threw the plane into the air. Build 212: a new leg takes the weight slowly (way falls from 1 to 0 in PHYS.build.gear.rise, commit), so it lifts the plane onto it
+      let way = trn[2u * j + 1u].w; if (g < 1e29 && way > 0.0 && way < 1.5 && pl.w < -Wd.cap[1].w) { dp = 8u; let r = 1.0 - way; if (gk != 0u && r >= 0.05) { kk = kk * r * r; } else { g = 1e30; tf.y = 0.0; } } // build 208 (test/cpu_step.js's touch): the ground lets a joint that the spider built under it pass, until the plane has carried it out. Before, the ground pushed it out at once: a wheel built 30 mm deep left at 16 m/s and threw the plane into the air. Build 212: a new leg takes the weight slowly (way falls from 1 to 0 in PHYS.build.gear.rise, commit), so it lifts the plane onto it
     }
-    else { let Lb = limbOf(cc, dt); if (Lb.gone) { continue; } // the limb's own frame: the wood at rest, and the joint's way less the limb's
+    if (tf.y > 0.0) { g0 = gt; p0 = vec4<f32>(pl.xyz, pl.w - TURF_SOIL - tf.x); k0 = tf.y; q0 = 2.0; } // the first plane found, so it takes the first place
+    if (c > 0u) { let Lb = limbOf(cc, dt); if (Lb.gone) { continue; } // the limb's own frame: the wood at rest, and the joint's way less the limb's
       let A = capA(cc); let B = capB(cc); let r = A.w + rw; let x0 = xa - Lb.u; var d = segSeg(x0, ya - Lb.u - Lb.du, A.xyz, B).z; if (re) { d = min(d, segSeg(x0, xs - Lb.u - Lb.du, A.xyz, B).z); }
       if (d < r + mg) { let rel = capRel(fromCap(xp, cc) - Lb.u, cc); let nv = faceOut(rel, mv); let w = giveW(Lb, nv); g = d - r; pl = vec4<f32>(nv, dot(nv, rel) - r - dot(nv, Lb.du)); kk = giveK(w); qw = -softOf(Lb, w, nv, vel[j].xyz); } }
     if (!(g < mg)) { continue; }
@@ -599,7 +602,13 @@ fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (
   yb[o + 5u] = p2; yb[o + 6u] = vec4<f32>(q2, d2, k2);
 }
 fn wodCount(q: f32, p: vec4<f32>, go: vec3<f32>) { if (q < 0.0 && p.w + dot(p.xyz, go) < 0.0) { atomicAdd(&wst[WSW * (u32(-q) - 1u) + 11u], 1u); } } // one more point presses on the limb, by the search's own move
-fn legK(n: vec3<f32>, v: vec3<f32>) -> f32 { return Wd.cap[3].w * clamp(1.0 - dot(n, v) / Wd.cap[5].w, 0.05, 1.0); } // build 212 (test/cpu_step.js's legK): a leg's stiffness in this slot (N/m). It gives back less the faster it springs out (v, its joint's velocity at the slot's start), so a hard landing does not throw the plane
+fn give(v: f32, V: f32) -> f32 { let q = max(0.0, v) / V; let u = q * q; return 1.0 / (1.0 + u * u); } // build 284 (test/cpu_step.js's give): a spring's push while it springs out at v m/s, over its push at rest: half of it at V
+fn turfAt(h: f32, way: f32, wz: f32, back: f32) -> vec2<f32> { // build 284 (test/cpu_step.js's turf): the blades under a joint that stands h over the drawn ground, by their push's tangent in the slot: how far over the drawn ground that spring ends, and its stiffness (0: the joint does not reach them)
+  let d = TURF_TOP - h; if (!(d + max(0.0, max(way, wz)) > 0.0)) { return vec2<f32>(0.0); }
+  let e = clamp(d + 0.5 * way, 1e-4, TURF_TOP + TURF_SOIL); let u = e * e / (TURF_D0 * TURF_D0);
+  return vec2<f32>(TURF_TOP - e * 2.0 * u / (1.0 + 3.0 * u), TURF_K * (1.0 + 3.0 * u) * back);
+}
+fn legK(n: vec3<f32>, v: vec3<f32>) -> f32 { return Wd.cap[3].w * give(dot(n, v), Wd.cap[5].w); } // build 212 (test/cpu_step.js's legK): a leg's stiffness in this slot (N/m). It gives back less the faster it springs out (v, its joint's velocity at the slot's start), so a hard landing does not throw the plane
 fn rollWay(q: vec4<f32>, n: vec3<f32>) -> vec2<f32> { // build 176 (test/cpu_step.js's frOf): a wheel's rolling way on a plane of normal n, in the plane's tangents: n x its axle, the design's span way turned as its joint (q, at the slot's
   // start) and laid on the plane; (0, 0) when its axle stands square to the plane, so that it grips as the frame
   var a = qrot(q, vec3<f32>(1.0, 0.0, 0.0)); a -= dot(a, n) * n; let al = length(a); if (!(al > 1e-6)) { return vec2<f32>(0.0); }
@@ -657,13 +666,13 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
   let vm = wa[0].xyz / wa[0].w;
   workgroupBarrier();
   let C = (n + nS + 63u) / 64u; let e0 = li * C; let e1 = select(min(e0 + C, n + nS), e0, free); var cnt = 0u;
-  var fast = -1e30; var gnd = 0.0; var dm = 1e30; var fo = -1e30; var bj = NONE; var bx = vec3<f32>(0.0); var bn = vec3<f32>(0.0); // each lane a run of the list: the joints, then the sticks; gnd: a joint's plane is the ground's; fo, bj, bx, bn (build 181; build 208: of the plane's own): the lane's fastest contact, its approach, joint, place and normal
+  var fast = -1e30; var gnd = 0.0; var hard = 0.0; var dm = 1e30; var fo = -1e30; var bj = NONE; var bx = vec3<f32>(0.0); var bn = vec3<f32>(0.0); // each lane a run of the list: the joints, then the sticks; gnd: a joint's plane is the ground's; fo, bj, bx, bn (build 181; build 208: of the plane's own): the lane's fastest contact, its approach, joint, place and normal
   for (var e = e0; e < e1; e++) { // dm: the longest slot each approaching contact allows (build 122), its height over its plane at the slot's start, or one margin within the margin, over its approach
     if (e < n) {
       let np = nplanes(e); cnt += np; if (np == 0u) { continue; }
       let mine = onPlane(e);
       for (var p = 0u; p < np; p++) {
-        if (onLeg(e, p)) { gnd = 1.0; continue; } // build 212: a leg takes the ground softly, so its contact is no hit and its slot stays whole
+        if (onTurf(e, p)) { continue; } if (onLeg(e, p)) { gnd = 1.0; continue; } hard = 1.0; // build 212: a leg takes the ground softly, so its contact is no hit and its slot stays whole
         let q = -yb[yp(e) + 2u + 2u * p].x; if (fract(max(q, 0.0)) > 0.25) { continue; } // a light limb is no hit (softOf)
         let a = yb[yp(e) + 1u + 2u * p]; var va = -dot(a.xyz, vel[e].xyz); if (mine) { va = max(va, -dot(a.xyz, vm)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); } // build 208: the plane's middle's speed counts for the plane's own contacts alone. Before, a square that only lay on the ground took the plane's speed, and it made every slot an impact's while the plane flew on
         if (mine && va > fo) { fo = va; bj = e; bx = ab(xP(e)); bn = a.xyz; }
@@ -671,16 +680,17 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
       }
     } else {
       let k = e - n; if (!hasPoint(k)) { continue; }
-      cnt += 1u; let lk = lnk[k]; let mine = onPlane(lk.x);
+      cnt += 1u; hard = 1.0; let lk = lnk[k]; let mine = onPlane(lk.x);
       let q = yb[ys(k) + 2u].z; if (fract(q) > 0.25) { continue; }
       let t = yb[ys(k) + 2u].x; let a = yb[ys(k)]; var va = -dot(a.xyz, (1.0 - t) * vel[lk.x].xyz + t * vel[lk.y].xyz); if (mine) { va = max(va, -dot(a.xyz, vm)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); }
       if (mine && va > fo) { fo = va; bj = select(lk.y, lk.x, t < 0.5); bx = (1.0 - t) * ab(xP(lk.x)) + t * ab(xP(lk.y)); bn = a.xyz; }
       fast = max(fast, va); if (va > 0.0) { dm = min(dm, max(a.w, Wd.t.x) / va); }
     }
   }
-  wu[li] = cnt; wa[li] = vec4<f32>(fast, gnd, dm, bitcast<f32>(bj)); wb[li] = vec4<f32>(bx, fo); wc[li] = vec4<f32>(bn, 0.0);
+  wu[li] = cnt; wa[li] = vec4<f32>(fast, gnd, dm, bitcast<f32>(bj)); wb[li] = vec4<f32>(bx, fo); wc[li] = vec4<f32>(bn, hard);
   workgroupBarrier();
   if (li == 0u) {
+    var stiff = false; for (var l = 0u; l < 64u; l++) { stiff = stiff || wc[l].w > 0.5; } // build 284 (test/cpu_step.js's hard): the slot touches something that does not give: wood or the soil
     var total = 0u; var fastest = -1e30; var ground = 0.0; var dmin = 1e30;
     for (var l = 0u; l < 64u; l++) { total += wu[l]; fastest = max(fastest, wa[l].x); ground = max(ground, wa[l].y); dmin = min(dmin, wa[l].z); }
     let rows = min(total, 255u); var hd = yb[yh()];
@@ -693,7 +703,7 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
       let js = min(u32(S.pr.y + 0.5), u32(Wd.t.w)); if (js > jj && !hold && (!any || impact)) { jj = js; dt = h; for (var q = 0u; q < jj; q++) { dt = 0.5 * dt; } } // build 181 (Tony, 2026-12-17: "this time we are doing the slowmo by changing the timestep"): the slow motion's least kind, h / 2^js, which proc/clock.js sets from the time's scale, so a frame keeps its few slots. Build 182: not in a slot that rests on a contact with no impact, which keeps implicit Euler at h (build 175): the splat of build 181 slid on BDF2's short slots, its jitter read as hits, and the slow motion never let go
       var bl = 0u; for (var l = 1u; l < 64u; l++) { if (wb[l].w > wb[bl].w) { bl = l; } } // build 181: the slot's fastest contact, for the CPU's guess at a hit's loss (proc/slowmo.js) and the camera's view of the hit (proc/nav.js). Build 208: the plane's own fastest. Before, a lost part's hit turned the camera to that part, and it held the slow motion
       let so = S.n.w * SUMV; let hit = wb[bl].w > -1e29; sum[so + 6u].y = bitcast<f32>(select(NONE, bitcast<u32>(wa[bl].w), hit)); sum[so + 6u].z = select(0.0, max(wb[bl].w, 0.0), hit); sum[so + 7u] = vec4<f32>(select(vec3<f32>(0.0), wb[bl].xyz, hit), 0.0); sum[so + 8u] = vec4<f32>(select(vec3<f32>(0.0), wc[bl].xyz, hit), 0.0); // words 25-26, 28-30, 32-34: its joint (NONE: none), its approach (m/s), its place and its plane's normal; sum2 writes 27 and 31
-      let euler = any && !hold && jj == 0u; let kd = select(jj, u32(Wd.t.w) + 1u, euler); // build 175 (test/cpu_step.js's step): a slot of h whose move touches is implicit Euler, and an impact's substeps and every slot that touches nothing are BDF2. kd: the slot's kind, j for BDF2 at h / 2^j, fine + 1 for implicit Euler at h
+      let euler = any && !hold && jj == 0u && stiff; let kd = select(jj, u32(Wd.t.w) + 1u, euler); // build 175 (test/cpu_step.js's step): a slot of h whose move touches is implicit Euler, and an impact's substeps and every slot that touches nothing are BDF2. Build 284: and so is a slot that touches only what gives, the legs' wires and the turf: such a contact lasts many slots, and implicit Euler took a wreck's wobble out within 0.2 s. kd: the slot's kind, j for BDF2 at h / 2^j, fine + 1 for implicit Euler at h
       let restart = !hold && kd != u32(old[3u * D.s.x].y + 0.5); // BDF2 restarts wherever the slot's step changes (the last slot's kind: its time or its way), so w is 1 in every BDF2 slot; a held slot is BDF2's at h
       let a0 = select(1.5, 1.0, euler);
       let fl = select(0u, F_SUB, jj > 0u) | select(0u, F_TOUCH, any) | select(0u, F_RS, restart) | select(0u, F_HOLD, hold) | select(0u, F_HIT, impact) | (kd << F_J);
@@ -1922,14 +1932,14 @@ fn wodPush(q: f32, f: vec3<f32>) { let o = WSW * (u32(q) - 1u) + 8u; let g = vec
   if ((uflags(li) & (F_TOUCH | F_HOLD)) != F_TOUCH) { return; } // nothing to stop in a held slot (the catch)
   let n = D.k.x; let nS = D.k.y; let C = (n + nS + 63u) / 64u; let e0 = li * C; let e1 = min(e0 + C, n + nS); var cnt = 0u; // each lane a run of the list: the joints, then the sticks
   for (var e = e0; e < e1; e++) {
-    if (e < n) { for (var p = 0u; p < nplanes(e); p++) { if (pressedJ(e, p)) { cnt++; } } }
+    if (e < n) { for (var p = 0u; p < nplanes(e); p++) { if (pressedJ(e, p) && !onTurf(e, p)) { cnt++; } } }
     else if (hasPoint(e - n) && pressedS(e - n)) { cnt++; }
   }
   wu[li] = cnt;
   workgroupBarrier();
   var r = 0u; for (var l = 0u; l < li; l++) { r += wu[l]; }
   for (var e = e0; e < e1; e++) { // this lane's pressed points' places in the list
-    if (e < n) { for (var p = 0u; p < nplanes(e); p++) { if (pressedJ(e, p)) { if (r < 256u) { wpl[r] = (p << 28u) | e; } r++; } } }
+    if (e < n) { for (var p = 0u; p < nplanes(e); p++) { if (pressedJ(e, p) && !onTurf(e, p)) { if (r < 256u) { wpl[r] = (p << 28u) | e; } r++; } } }
     else if (hasPoint(e - n) && pressedS(e - n)) { if (r < 256u) { wpl[r] = 0x80000000u | (e - n); } r++; }
   }
   workgroupBarrier();

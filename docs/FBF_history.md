@@ -3658,3 +3658,21 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 The distance, the olive and the speed of it are Claude's numbers.
 
 **Checks here**, on the software GPU: by day the picture is that of the build before (0.2% of its pixels differ, by 3 of 255 at the most), and 119 steps with a cut end in the same state. A live flight with one engine and with two runs without an error. The change from sun to moon was flown with the sky's clock 20 times as fast: from one picture to the next the light never changed by more than 1%. The night was looked at in light mode and in dark mode, in all four seasons, near the ground and high up, upright and on the side. 418 of 418 unit tests, a new one among them. No phone has run it at its commit.
+
+### Build 284: a wreck wobbles before it lies still (2026-12-27)
+
+**Why.** Tony, 2026-12-22, 21:04: "In crashes the damping is probably still too high, there is no wiggle and come to rest." The report of build 241 asked how long a wreck shall shake: A about 1 s, B about 3 s, like loose springs. His answer, 2026-12-25, 18:46: "B."
+
+**What was wrong.** A wreck lay dead 0.1 to 0.3 s after its last touch. In each step on the ground the solver took the motion out (implicit Euler, from build 175), and the ground under the frame was hard. The frame itself cannot show a wiggle: it is a stiff truss that swings by less than half a millimeter.
+
+**What changed** (spec 6.5, 6.7, 9.6, 15.6).
+
+- **The ground is turf.** A part of the frame meets soft blades 10 mm over the drawn ground, and the hard soil 12 mm under it. So a wreck rocks and bobs in the blades before it lies still.
+- **The legs and the blades keep a small wobble and swallow a slam.** What they give back depends on how fast they spring out: nearly all of it in a slow wobble, nearly nothing in a slam.
+- **The solver takes no motion out** where the plane stands on its legs or in the blades. It still does where wood meets wood or soil.
+- **The float waits until the wreck lies still**, as Tony said on 2026-12-22, 21:04: "then it floats after settling and repairs begin". Before, it took the plane 0.6 s after it slowed down.
+- **The accept test** flies at real time again (rule 16 of the spec). In builds 269 to 283 its two flights ran at the speed of the player's own options, a fault of build 269. The start plane dives with its engine off, so the test shows its wobble, the float and the repair on the ground, in 9 s after the hit in place of 14.
+
+**How long it wobbles.** The start plane on the CPU step: 1.7 to 3.2 s after the hit it stands in its last place to the millimeter, with 13 to 16 turns up and down on the way (build 280: 5 to 10 turns). In the page's own test it came down 1.2 s after the hit and lay still at 2.6 to 3.0 s. The damage of twelve crashes is the same as before. A hard landing springs back by 9.5 cm in place of 5.
+
+**Checks here.** The GPU's step against the CPU's step: 12 of 12 checks right. All unit tests, two of them new: a plane that falls on its side wobbles and then lies still, and the float waits for it. The phone's test in short form to its report. No phone has run it at its commit.

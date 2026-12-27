@@ -325,6 +325,12 @@ FBF.keeper = (function () {
   function resting(K, Wn) { // build 200: a cruise in the valley at rest on its ground (slower than the stop speed for the stop time): its flight goes on, and the page offers the restart
     const g = Wn && K[1] === 3 ? (Wn.grow ? Wn.grow.glide : Wn.glide) : null; return K[0] === 1 && !!(g && g.valley) && K[2] >= P_.course.stopTime - 1e-9;
   }
+  const LIE = { v: 0.04, turn: 0.03, secs: 0.3, most: 3 }; // Claude's numbers: m/s of the plane's middle; its angular momentum over its mass and the square of its reach (1/s: some 0.15 rad/s of turn); s in which it stays under both; s of rest after which no more is asked
+  function lies(K, ring) { // build 284 (Tony, 2026-12-22, 21:04: "then it floats after settling and repairs begin"): does a plane at rest (resting) lie still, so that its wobble is over? The summaries of the last secs say so
+    if (K[2] >= LIE.most) return true; if (K[2] < LIE.secs) return false; const f = ring.f, n = Math.round(LIE.secs * T.rate);
+    for (let i = 0; i < n; i += 3) { const s = ring.newest - i; if (s < 0 || !FBF.ring.has(ring, s)) return false; const o = FBF.ring.at(ring, s), r = f[o + 27]; if (f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6] > LIE.v * LIE.v || Math.sqrt(f[o + 9] * f[o + 9] + f[o + 10] * f[o + 10] + f[o + 11] * f[o + 11]) > LIE.turn * f[o] * r * r) return false; }
+    return true;
+  }
   function picked(n) { return n > 0 ? ' ' + n + (n === 1 ? ' pickup' : ' pickups') + ' so far.' : ''; } // build 203
   function say(K, Wn, ring) { // the status line for the phase
     if (!Wn) return '';
@@ -349,5 +355,5 @@ FBF.keeper = (function () {
     else said = (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     return said;
   }
-  return { HARD: HARD, closing: closing, NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, AT: AT, NO: NO, AO: AO, RR: RR, SF: SF, AC: AC, CW: CW, takes: takes, acts: acts, NH: NH, NW: NW, nose: nose, bank: bank, rise: rise, uses: uses, spent: spent, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, chunk: chunk, holds: holds, rocks: rocks, calm: calm, pool: pool, motorOf: motorOf, resting: resting, low: low, winds: winds, windsLow: windsLow };
+  return { HARD: HARD, closing: closing, NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, AT: AT, NO: NO, AO: AO, RR: RR, SF: SF, AC: AC, CW: CW, takes: takes, acts: acts, NH: NH, NW: NW, nose: nose, bank: bank, rise: rise, uses: uses, spent: spent, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, chunk: chunk, holds: holds, rocks: rocks, calm: calm, pool: pool, motorOf: motorOf, resting: resting, lies: lies, low: low, winds: winds, windsLow: windsLow };
 })();

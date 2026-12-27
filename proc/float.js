@@ -72,7 +72,7 @@ FBF.float = (function () {
     if (st === 1 && on && K[43] >= 1) Fl.up = true;
     const work = k - Fl.busy <= (S.unfit > 0 ? WAIT : FT.rest) * T.rate;
     if (st === 3) { if (work || Fl.miss > 0) put(I, k + 1, null, 1); return; } // she has work again while the plane comes down: up again, to the same goal
-    if (st === 0) { if (work || Fl.miss > 0 || (!Fl.tried && off)) put(I, k + 1, Fl.goal, 1); return; }
+    if (st === 0) { if ((work || Fl.miss > 0 || (!Fl.tried && off)) && FBF.keeper.lies(K, ring)) put(I, k + 1, Fl.goal, 1); return; } // (lies, build 284: a wreck wobbles first, and once it lies still the float takes it)
     const end = !work && Fl.miss === 0 && on; if (end) Fl.tried = true; // she is done, and the plane stands where its legs reach the ground
     if (end || apart(Fl.goal, Fl.sent, 0.001, 0.2)) { Fl.goal[0] = Fl.sent[0]; Fl.goal[1] = Fl.sent[1]; put(I, k + 1, Fl.goal, end ? 0 : null); } // another form's legs, or another ground: a new goal, at the same place
   }
