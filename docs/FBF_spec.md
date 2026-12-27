@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 279 against the game
+### 2.1 Build 281 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 279):
+**Built** (the new code, builds 95 to 281):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1304,7 +1304,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 1. Every enemy has a distinct tactical purpose.
 2. Every dangerous attack is telegraphed.
 3. The player has a meaningful response.
-4. Component damage changes play. It does not simply subtract health.
+4. Component damage changes play. It does not simply subtract health. (Since b281 a bird has health as well, on Tony's word: 12.9.)
 5. Enemy combinations create choices, not visual chaos.
 6. Mobile controls favor clear, forgiving actions.
 7. Different builds answer different threats.
@@ -1320,7 +1320,24 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 - **One part at a time** (Tony, 17:56): "Piecemeal is best, so just the individual feather, etc." A shot that hits a feather turns that feather alone, before any contact with the plane. A bite starts at the beak and runs over the whole bird in a quarter of a second.
 - **Back again** (Tony, 17:56): "It turns back into cutouts if you land or get really far away. It doesn't heal." A lost feather stays lost. Far away is 40 m [Claude's number].
 - **Strong and weak** (Tony, 17:53): "whatever they have the most of makes them strong Inna way, and what they have the least of makes them weak in a way. Birds will need variation and inside a type as well." A merlin has 9 strokes and a crow 10, and each bird shares them out by its own dice: the wings (speed), the tail (its turn), the body (its weight) and the legs (its hold). A merlin has 15 mixes. A lost stroke is lost strength, so a merlin with too little wing flees. The cutout does not show the mix.
-- **A big bird takes more hits** [b250; Tony, 2026-12-26, 06:52, to the question if big birds should take more hits from Pip before they fall: "Yes, make them tougher"]: a feather breaks through its section, so the push that takes a stroke off grows with the square of the bird's span. A slingshot's hit takes one off a merlin of level 1. A falcon of level 1 needs two for each, a merlin of level 10 three, and a falcon of level 10 six. A body takes as many times that as it has strokes. Any hit still breaks off an attack.
+- **A big bird takes more hits** [b250; Tony, 2026-12-26, 06:52, to the question if big birds should take more hits from Pip before they fall: "Yes, make them tougher"]: a feather breaks through its section, so the push that takes a stroke off grows with the square of the bird's span. A slingshot's hit takes one off a merlin of level 1. A falcon of level 1 needs two for each, a merlin of level 10 three, and a falcon of level 10 six. A body takes as many times that as it has strokes.
+- **Health by the level** [b281; Tony, 2026-12-26, 19:00, to the question if a bird should break off only when a shot takes a stroke off it or pushes it aside: "Yes, only then / They need a level based hp and the guaranteed interrupty requires hitting for at least a quarter total health over a timer or something."]. Up to b280 any hit ended the attack of any bird, and four pebbles on its head brought down a merlin of level 10. The numbers are Claude's.
+  - **A bird's whole health** is what all of its strokes take together (`whole` in `proc/birds.js`). So it grows with the level by itself, because a bird of a higher level is wider and has more strokes. Each hit takes its push off the health. The bird falls once its health is gone.
+  - **The strokes** still come off where the shots hit, and they cost the bird its speed, its turn and its lift. A bird with too little wing still flees or falls. The head and the body stay on as long as it has health.
+  - **A sure break**: a quarter of its whole health within 5 s of game time, from all guns together. It lets go, drops what it carries, and flies on for its next pass. Then the count starts again. Two shots of the slingshot fit into 5 s.
+  - **A lost stroke can do it, too**: the chance is the share of that quarter that the bird lost in the last 5 s. So a break needs a lost stroke or a quarter of its health. A light hit changes nothing.
+  - **A push aside** needs no rule of its own: a quarter of its health moves a bird by only 1 to 4 mm/s, so a shot that pushes it aside takes far more than that.
+
+  | Hits of the slingshot (1.3 mN s) | Level 1: to fall | in 5 s for a sure break | Level 5 | | Level 10 | |
+  |---|---|---|---|---|---|---|
+  | Merlin | 6 | 2 | 20 | 5 | 57 | 15 |
+  | Raven | 30 | 8 | 96 | 24 | 255 | 64 |
+  | Falcon | 20 | 5 | 64 | 16 | 171 | 43 |
+  | Bald eagle | 87 | 22 | 298 | 75 | 801 | 201 |
+  | Golden eagle | 304 | 76 | 943 | 236 | 2,497 | 625 |
+
+  - A starling has no level: 2 hits, and 1 for a sure break. A stray pebble is enough for the crow, and Pip does not shoot at it.
+  - **So Pip alone** can only stop merlins of level 1 for sure, because he shoots once in 3 s. In the lab, 16 merlins of level 1 landed 46 of 64 bites (25 before), and 16 of level 4 landed 60 (36 before). The other fighters and larger guns have to do the rest.
 - **Slower inside** (Tony, 17:56: "They're a little slower in our drawing."): 15% with all of it strokes, by the drag of the strokes.
 - **The merlin** (tier 1): 0.9 m wide. It comes up the valley from ahead, circles in the pilot's view, takes a place ahead of the nose, warns for 1.5 s and dashes. It holds on for 0.75 s and tugs, and then it bites a piece out and flies ahead with it for 3 s. Four passes, then it leaves down the river. It goes for the outermost place: a wing's tip, and the tail from the third pass on.
 - **The merlin's bite is a chomp** [b248; Tony, 2026-12-25, 22:24: "The basic bird bite should be mire than a single paper. It should chomp me good there, sticks and paper. It's tge swarm that just takes 1 part bites."; and 23:14, after the pictures of a bite with 4 papers at level 1 and 15 at level 10: "How about 1 paper per level."]: a bite takes one paper for each level of the bird, with the sticks that broke under them. In the step its beak goes through the plane as the falcon's fists do (12.11): a ball with the merlin's own mass behind it, as wide as so many papers need, and what it meets breaks by its own strength. The bird carries the whole piece in its beak. In the game on the start plane: 1 paper with 2 or 3 sticks at level 1, 5 with 11 at level 5, and 10 with 22 at level 10. The bite of one part stays for the swarm.
@@ -1350,7 +1367,7 @@ Tony, 2026-12-25, 18:03: "Add the calls and do another bird." Then, on which one
 - **How many stones**: one a pass, or two with 0.45 s between them when the raven has 2 strokes or more in its legs [Claude's number].
 - **Its strokes**: 12, in the wings, the tail, the body and the legs, by its own dice as the others (12.9): 19 mixes.
 - **The first contact**: the stone alone touches our drawing, so the stone alone turns into strokes, with a splash of ink and red. The raven stays cut paper until a shot hits it. [Claude's reading of Tony's answer above, told to him]
-- **A shot at it while it aims**: it loses its stones and breaks off that pass.
+- **A shot at it while it aims**: if it breaks off (12.9, health by the level), it loses its stones and that pass.
 - **When**: in the waves (12.14). The button "Send a bird" brings the falcons first (b248: 12.11), then the ravens (b245: level 10, then level 1), then the merlins (b248: level 1, then level 10), then the crow. A plane at rest gets the crow. [Claude's order]
 - **Its calls**: the knocking and the croak of b236 (14), as Tony's sound conversation made them.
 - **Its levels** [b245]. Tony, 2026-12-25, 19:49, after a flight with the raven of b243: "That's a lv 1,  that could never kill my lv 1 plane maybe. show me a lv 10." So the raven above is level 1, and a level 10 must be able to kill the start plane. Every number here is Claude's.
@@ -1453,7 +1470,7 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
 - **The taunts** (Tony's SKY RATS doc, 2.1, in his own words): after a bite the merlin says "Still here!", "You missed a spot!" or, before it goes for the tail, "Nice tail. Shame if something happened to it." It stands on a scrap of paper under the bird, where the picture is free down to the plane's nose, and over a bird that is lower than that. After a pass that the pilot dodged it says nothing. The other birds have no lines yet: the doc gives them none.
 - **On the screen**: the most urgent birds have the marks, the small viewport and pictures of their own. All others share one picture. What it costs: 12.15.
 - **"Send a bird"** brings the eagle first, at level 10 and at level 1, then waves 5, 12 and 21, then the single birds.
-- **Professor Pip against a wave** (13.6, in the lab, waves 3, 10, 20 and 25, five each, with build 250's tougher big birds): one bird in seven or so falls to his slingshot, all of them merlins and falcons of level 1 to 3. The larger ones lose their attack at a hit and stay up. The wave takes 55 to 95 s.
+- **Professor Pip against a wave** (13.6, in the lab, waves 3, 10, 20 and 25, five each, with build 250's tougher big birds): one bird in seven or so fell to his slingshot, all of them merlins and falcons of level 1 to 3. Since b281, with health by the level, 3 of 111 fell, all merlins of level 1, and 34 attacks broke off. The wave takes 55 to 95 s.
 - **The chests** [b262]: each bird of a wave leaves one (12.18). Not built yet: weapon cards in them (13.10).
 
 ### 12.15 What the birds cost [b251]

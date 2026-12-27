@@ -3614,3 +3614,17 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 - **The sign**: a round pane in a gold ring, half day with the sun and half night with the moon. A tap turns it over, so the half on top is the one that the game is in. It stands at the top in the room between the round piece and the buttons, so nothing of the set layout moved, and in the middle of the top edge on a phone that lies on its side.
 
 **Checks here**, on the software GPU: in light mode the game's picture is the same as that of build 278 to the pixel, and 119 steps with a cut end are in the same state as on the page of the build before it. A live flight with two engines and their throttles open runs without an error. In dark the pictures were looked at upright and on the side: near the ground and high up, in blossom, summer and autumn, with the skeleton, the crew in the small viewport, birds near and far, a speech bubble and a chest. 410 of 410 unit tests, a new one among them: ink and paper change places, seven colors keep their hue and get no paler, every painter of `render/draw.wgsl` goes through the swap, and the panels' words stand out in both. The instruments' pictures are drawn from the page's own parts, not by a browser, and the Options panel was only checked by numbers. No phone has run it at its commit.
+
+### Build 281: the birds have health (2026-12-26)
+
+**Why.** Any hit from the critter's gun ended the attack of any bird, even of the golden eagle of level 10. Claude asked if a bird should break off only when a shot takes a stroke off it or pushes it aside. Tony, 2026-12-26, 19:00: "Yes, only then / They need a level based hp and the guaranteed interrupty requires hitting for at least a quarter total health over a timer or something."
+
+**What changed** (spec 12.9, 12.10, 12.14). Only `proc/birds.js`. No kernel, no input kind and no word of a snapshot.
+
+- **Health.** A bird's whole health is what all of its strokes take together, so it grows with its level. Each hit takes its push off, and the bird falls once the health is gone. The head and the body no longer come off before that.
+- **A break.** A quarter of the whole health within 5 s breaks an attack off for sure. A lost stroke does it by chance, and the chance is the share of that quarter. A light hit changes nothing.
+- **The combat test** says for the wave how often the gun hit, and how many attacks and birds it stopped.
+
+**What it does to Pip.** With one shot in 3 s he can stop merlins of level 1 for sure, and larger birds only by luck. In waves 3, 10, 20 and 25, five each, 3 of 111 birds fell. Before it was about one in seven. A test of his (`test/unit_shots.js`) let 36 of 48 bites land at the most, and now it lets 42.
+
+**Checks here**, on the software GPU: all unit tests, one of them new, and the rounds of the combat test that the change can touch. No phone has run it at its commit.
