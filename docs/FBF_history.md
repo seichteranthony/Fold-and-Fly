@@ -3642,3 +3642,19 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **Not in it** [Claude]: her fatigue, her frying pan (a find among the cards), and words of her own for this.
 
 **Checks here.** 417 of 417 unit tests, six of them new. In six visits of a merlin of level 1 the plane lost 88 parts with her and 132 without, and the merlins had 4% of their health left. In the page on the software GPU she took a sheet off the plane, picked one up from the ground and hit a merlin that bit. No kernel changed. No phone has run it at its commit.
+
+### Build 283: the night (2026-12-27)
+
+**Why.** Tony, 2026-12-24: "dark mode only. Night changes view distance and tge trees are darker while dark mode does the dark mode thing and doesn't mute pizazz." 2026-12-27, 01:42Z, to "Should I build the darker night next?": "Build the night".
+
+**What changed** (spec 5.1). Up to now a night was a day with a pale disc in place of the sun.
+
+- **One number** says how much night it is, from 0 to 1 (`night` in `render/land.js`). It is 1 while the moon is up, and it follows the sun's height under the horizon: none while the sun touches it, all of it at the lowest point of the sun's way. So the night comes over 85 s and goes the same way, and its 2 minutes are the darkest.
+- **How far one sees**: the haze stands at 325 m in place of 1250 m, and it is more of a wall than a slope, so what is near stays clear. What lies past it goes into the paper all the way, and so do the far hills, in the big picture and in the small viewport.
+- **The trees** get darker, near and far: their own color laid on thicker, over a wash of dark olive. In dark mode they are painted with less light, so they get darker there too.
+- **The moon** is a crescent of blue ink, as on the picture of the look that Tony approved. The warm wash along the horizon goes with the sun. The paper keeps its color, and the plane, the river and the instruments keep theirs.
+- **The page's address with `?night`** opens a minute before the moon comes, so nobody has to wait 8 minutes to look at it.
+
+The distance, the olive and the speed of it are Claude's numbers.
+
+**Checks here**, on the software GPU: by day the picture is that of the build before (0.2% of its pixels differ, by 3 of 255 at the most), and 119 steps with a cut end in the same state. A live flight with one engine and with two runs without an error. The change from sun to moon was flown with the sky's clock 20 times as fast: from one picture to the next the light never changed by more than 1%. The night was looked at in light mode and in dark mode, in all four seasons, near the ground and high up, upright and on the side. 418 of 418 unit tests, a new one among them. No phone has run it at its commit.

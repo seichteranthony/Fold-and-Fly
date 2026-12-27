@@ -46,7 +46,7 @@ Revert build 256's commit and push. The page is build 255's again a minute later
 - **The picture:** `FBF.render.draw`. `render/render.js` gives its first half as `stage` (the camera's numbers, the plane's shadow picture, the birds' pictures), and the brush takes it from there. `birdPaint` draws the birds over the brush.
 - **The trees:** `world` puts the forest's wood into the world's numbers before the step's engine is made. `look` hands the step the wood on the plane's way before the steps of each refresh, and `show` grows the trees and gives the painter its lists before each picture.
 - **The painter's time:** what the physics leaves. The GPU may fill the pacer's own share of the time between two pictures (75 to 95% from build 247 on), less 3%. The steps that the game needs in that time and the small viewport go off first, and the painter gets the rest: 3 ms at the least for each refresh that the picture stands, and 8 ms at the most (Claude's numbers). This is a hard limit from test 2 on (`forestlab/README.md`, "The painter's steps"). `render/steps.js` spends it in Tony's order: the plane, the flight path, the land's lines, the large paint, the fine detail.
-- **The light:** the sun goes round the valley's end by day, and the moon by night, on the game's own sky clock.
+- **The light:** the sun goes round the valley's end by day, and the moon by night, on the game's own sky clock. At night one sees about a quarter as far, and the trees are darker (`night` in `land.js`, `nightly` in `land.wgsl`). The page's address with `?night` opens a minute before the moon comes.
 - **The setting:** Options, Graphics, "Brush strokes": Still strokes (at the start) or On the ground. Tony, 2026-12-25: "Keep both as a setting".
 - **Copy numbers** (the same tab) copies what the GPU and the CPU took since the page opened or since the last copy, in two columns: nearer than 12 m to a tree, and farther. It says how fast the game's time ran, the steps a second, the GPU's load, the time of each part of a picture, and how much of each part was painted. "Two frames at once" is the share of the time in which the GPU still painted one frame while the next one's steps ran. Those times count twice in the rows, and once in the load.
 - **The step's time** comes from the steps' own pass. Test 1 showed the whole frame's time as a step, picture and all, so its 16.2 ms was no step.
@@ -56,7 +56,6 @@ Revert build 256's commit and push. The page is build 255's again a minute later
 - The birds, their stones and the sticks across bare squares: the game's own drawing, on top of the brush.
 - The accept test: the game's own drawing.
 - The house at the start: only the ground's shape.
-- The night: the moon shows, and nothing gets darker yet.
 - The traveling crease of a fold.
 
 Most pickups hang in the trees. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
@@ -103,6 +102,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+Build 283, the night: by day the picture is that of build 282 but for differences of 3 of 255 at the most, the same 119 steps end in the same state, and all 418 unit tests pass. No phone has run it at its commit.
 
 Build 282, Sister at work: her new poses, the sheet, the Chopper and a cut foot join the crew's strokes. No kernel changed, and all 417 unit tests pass. No phone has run it at its commit.
 

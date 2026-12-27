@@ -15,7 +15,7 @@ struct Land {
   gr: vec4<f32>,  // the ground mesh under the plane (proc/world.js's patch): its corner, 1 where it is there, the ground's height
   st: vec4<f32>,  // the stipple: 0, the least px between two points, the most points, the eye's height over the ground
   an: vec4<f32>,  // where the strokes hang (hang): a station and a way across the valley (m), and the cosine and the sine of a turn. All 0, 0, 1, 0: on the ground. The eye's own: with the camera
-  av: vec4<f32>,  // the season (0 cherry blossom, 1 summer, 2 autumn, 3 winter, and round again), 0; the world's scale: the world's meters in one of the valley's; px of the picture a px of the washes' own picture
+  av: vec4<f32>,  // the season (0 cherry blossom, 1 summer, 2 autumn, 3 winter, and round again), how much night it is (0 to 1: land.js's night); the world's scale: the world's meters in one of the valley's; px of the picture a px of the washes' own picture
   kp: mat4x4<f32>, // the camera of the washes' picture that shows now (keyAt)
   kk: vec4<f32>,  // 0, how many strips it has, 1 while what shows lies whole in each picture of the washes that shows; which strips are there (a bit each)
   kq: mat4x4<f32>, // the camera of the one that goes out while that one comes in (all 0: there is none)
@@ -61,9 +61,13 @@ fn blot(n: f32, at: f32, soft: f32) -> vec2<f32> { // a blotch of wet paint wher
   let x = n - at; return vec2<f32>(smoothstep(-0.008, 0.012, x) * mix(1.0, 0.45, smoothstep(0.0, soft, x)), smoothstep(-0.008, 0.004, x) * smoothstep(0.034, 0.006, x));
 }
 
+// ---- The night. Tony, 2026-12-24: "Night changes view distance and tge trees are darker while dark mode does the dark mode thing and doesn't mute pizazz." So the paper keeps its color. What lies far off goes into it all the way, not only nearly, and it does so much sooner (land.js's NIGHT). The trees get darker on the screen in light mode and in dark mode alike: more paint on white paper, and less paint on black paper
+fn lost(m: f32) -> f32 { return m * mix(0.88, 1.0, lnd.av.y); } // how much of the far haze m covers what stands in it
+fn stays(m: f32) -> f32 { return 1.0 - lnd.av.y * smoothstep(0.70, 0.97, m); } // and what still shows of a tree there: at night none is left as a pale shape before the sky
+fn nightly(p: vec3<f32>) -> vec3<f32> { return select(p * (1.0 + 0.6 * lnd.av.y) + 1.05 * lnd.av.y * vec3<f32>(0.92, 0.95, 1.16), p * (1.0 - 0.62 * lnd.av.y), bru.s.w > 0.5); } // the paint p of a tree: its own color laid on thicker, over a wash of dark olive
 // ---- The sky: warm paper, a wash of cloud, the far hills, the sun
 fn skyLow(d: vec3<f32>) -> vec3<f32> { // the sky's color at the horizon that way, which the mist takes too
-  let h = normalize(d.xy + vec2<f32>(1e-6, 0.0)); let s = normalize(lnd.sun.xy + vec2<f32>(1e-6, 0.0)); let g = 0.5 + 0.5 * dot(h, s); let w = pow(max(g, 0.0), 22.0) * lnd.fl.w * select(1.0, 0.15, lnd.fl.z > 1.5);
+  let h = normalize(d.xy + vec2<f32>(1e-6, 0.0)); let s = normalize(lnd.sun.xy + vec2<f32>(1e-6, 0.0)); let g = 0.5 + 0.5 * dot(h, s); let w = pow(max(g, 0.0), 22.0) * lnd.fl.w * (1.0 - lnd.av.y);
   let dusk = 1.0 - lnd.lit.w; return mix(vec3<f32>(0.962, 0.952, 0.925) * mix(vec3<f32>(1.0), mix(vec3<f32>(0.80, 0.80, 0.80), vec3<f32>(0.70, 0.75, 0.82), lnd.fl.w), dusk * (1.0 - 0.6 * g * g)), vec3<f32>(0.985, 0.880, 0.745) * mix(vec3<f32>(1.0), vec3<f32>(0.96, 0.84, 0.80), dusk), w * clamp(1.2 - 2.2 * abs(lnd.sun.z), 0.0, 1.0));
 }
 fn ridge(a: f32, k: f32, s: f32) -> f32 { return textureSampleLevel(ltex, lsam, vec2<f32>(a * k, s), 1.0).r * 0.7 + 0.3 * textureSampleLevel(ltex, lsam, vec2<f32>(a * k * 4.0 + 0.3, s + 0.41), 1.0).r; }
@@ -71,17 +75,20 @@ fn hill(az: f32, f: f32) -> f32 { return (0.050 - 0.017 * f) * ridge(az, 3.0 + 2
 fn sunOn(d: vec3<f32>, c: vec4<f32>) -> vec4<f32> { // the sun or the moon that way, over the sky's paint c. It moves on all the time, so it is no part of the paint that stays
   if (lnd.fl.z < 0.5) { return c; } let e = d.z; let r = acos(clamp(dot(d, lnd.sun.xyz), -1.0, 1.0)) / lnd.sun.w; if (r > 1.2) { return c; }
   let az = atan2(d.x, d.y) / 6.2831853; let q = vec2<f32>(az * 2.0 + 0.0004 * lnd.fw.w, e * 1.45 + 0.21); let n = 0.7 * textureSampleLevel(ltex, lsam, q, 1.6).r + 0.3 * textureSampleLevel(ltex, lsam, q * vec2<f32>(2.0, 2.2) + 0.3, 1.0).r; let px = 1.0 / (lnd.sun.w * cam.eye.w); let ed = r + 0.05 * (n - 0.5); var disc = 1.0 - smoothstep(1.0 - 2.0 * px, 1.0 + 3.0 * px, ed);
-  let red = WHITE * exp(-(0.80 + 0.40 * (n - 0.5) + 0.25 * smoothstep(0.84, 1.0, ed) - 0.35 * smoothstep(-0.3, 1.0, (lnd.sun.z - e) / lnd.sun.w)) * vec3<f32>(0.22, 1.95, 2.35)); if (e < 0.07) { for (var i = 0; i < 3; i++) { disc *= 1.0 - smoothstep(-1.5, 1.5, (hill(az, f32(i)) - e) * cam.eye.w); } }
-  return vec4<f32>(mix(c.rgb, select(red, vec3<f32>(0.80, 0.84, 0.88), lnd.fl.z > 1.5), disc), c.a * (1.0 - disc));
+  let red = WHITE * exp(-(0.80 + 0.40 * (n - 0.5) + 0.25 * smoothstep(0.84, 1.0, ed) - 0.35 * smoothstep(-0.3, 1.0, (lnd.sun.z - e) / lnd.sun.w)) * vec3<f32>(0.22, 1.95, 2.35)); if (e < 0.07) { for (var i = 0; i < 3; i++) { disc *= 1.0 - (1.0 - lnd.av.y) * smoothstep(-1.5, 1.5, (hill(az, f32(i)) - e) * cam.eye.w); } }
+  if (lnd.fl.z < 1.5) { return vec4<f32>(mix(c.rgb, red, disc), c.a * (1.0 - disc)); }
+  // the moon: a crescent of thin blue ink, laid on in one round pull, full along its back and dry toward its two ends. It goes down into the haze
+  let mx = normalize(cross(lnd.sun.xyz, vec3<f32>(0.0, 0.0, 1.0))); let my = cross(mx, lnd.sun.xyz); let p = vec2<f32>(dot(d, mx), dot(d, my)) / lnd.sun.w; let bite = length(p - vec2<f32>(0.46, 0.20)) + 0.05 * (n - 0.5); let horn = abs(atan2(-0.20 * p.x + 0.46 * p.y, -0.46 * p.x - 0.20 * p.y)); let hair = textureSampleLevel(ltex, lsam, vec2<f32>(0.10 * horn * sign(p.y) + 0.3, 0.9 * r), 0.0).b;
+  let ink = disc * smoothstep(0.86 - 2.0 * px, 0.86 + 3.0 * px, bite) * mix(1.0, smoothstep(0.30, 0.62, hair), smoothstep(0.9, 2.0, horn)) * smoothstep(0.0, 0.05, e); return vec4<f32>(mix(c.rgb, WHITE * exp(-(0.95 + 0.7 * (hair - 0.5) + 0.35 * smoothstep(0.86, 1.0, ed)) * vec3<f32>(1.25, 1.02, 0.72)), 0.94 * ink), c.a * (1.0 - ink));
 }
 fn skyAt(d: vec3<f32>, hills: bool) -> vec4<f32> { // white paper with a few wide washes, each with one wet edge. w: how dense the tiny lines under a cloud stand there (fsPut draws them)
   let e = d.z; let az = atan2(d.x, d.y) / 6.2831853; let low = skyLow(d); let C = lnd.fl.w; let q = vec2<f32>(az * 2.0 + 0.0004 * lnd.fw.w, e * 1.45 + 0.21); let T = textureSampleLevel(ltex, lsam, q, 1.6); let U = textureSampleLevel(ltex, lsam, q * vec2<f32>(2.0, 2.2) + 0.3, 1.0); let n = 0.7 * T.r + 0.3 * U.r; let n2 = 0.7 * T.b + 0.3 * U.b;
   let toSun = length(d - lnd.sun.xyz); let band = smoothstep(0.03, 0.12, e) * (1.0 - smoothstep(0.42, 0.85, e)); let a = vec2<f32>(smoothstep(0.40, 0.75, n), 0.5 * blot(n, 0.55, 0.3).y) * band; let b = vec2<f32>(smoothstep(0.42, 0.80, n2), 0.0) * smoothstep(0.05, 0.20, e); let near = exp(-5.5 * toSun);
-  let peach = C * (0.62 * near + 0.20 * a.x * smoothstep(0.50, 0.10, toSun)); let rose = C * (0.26 * b.x * exp(-1.6 * toSun) + 0.12 * near); let blue = C * 0.34 * smoothstep(0.10, 0.45, e) * smoothstep(0.25, 0.65, 0.65 * T.b + 0.35 * U.r) * smoothstep(0.2, 0.7, toSun); let dusk = (1.0 - lnd.lit.w) * (0.45 + 0.55 * smoothstep(0.0, 0.5, e)) * (1.0 - 0.75 * near) * (0.75 + 0.5 * n); let grey = (mix(0.10, 0.045, C) * a.x + 0.05 * a.y) * (1.0 - 0.5 * near) + 0.42 * dusk;
+  let warm = C * (1.0 - lnd.av.y); let peach = warm * (0.62 * near + 0.20 * a.x * smoothstep(0.50, 0.10, toSun)); let rose = warm * (0.26 * b.x * exp(-1.6 * toSun) + 0.12 * near); let blue = C * 0.34 * smoothstep(0.10, 0.45, e) * smoothstep(0.25, 0.65, 0.65 * T.b + 0.35 * U.r) * smoothstep(0.2, 0.7, toSun); let dusk = (1.0 - lnd.lit.w) * (0.45 + 0.55 * smoothstep(0.0, 0.5, e)) * (1.0 - 0.75 * near) * (0.75 + 0.5 * n); let grey = (mix(0.10, 0.045, C) * a.x + 0.05 * a.y) * (1.0 - 0.5 * near) + 0.42 * dusk;
   var c = WHITE * exp(-(peach * vec3<f32>(0.02, 0.26, 0.62) + rose * P_ROSE + (blue + 0.62 * C * dusk) * P_BLUE + grey * P_GREY)); c = mix(low, c, smoothstep(0.0, 0.12, e));
   var hat = 0.85 * smoothstep(0.55, 0.75, n) * band * smoothstep(0.16, 0.45, toSun);
   if (lnd.fl.z > 0.5) { let r = acos(clamp(dot(d, lnd.sun.xyz), -1.0, 1.0)) / lnd.sun.w; c = mix(c, c * vec3<f32>(1.0, 0.90, 0.78), select(0.8, 0.0, lnd.fl.z > 1.5) * exp(-1.4 * max(r - 1.0, 0.0))); }
-  if (hills && e < 0.07) { for (var i = 0; i < 3; i++) { let f = f32(i); let h = hill(az, f); let m = smoothstep(-1.5, 1.5, (h - e) * cam.eye.w); let foot = smoothstep(0.0, 0.045, h - e); let k = (0.20 + 0.16 * f) * (1.0 - foot) * (0.8 + 0.5 * T.r); c = mix(c, low * exp(-k * mix(P_GREY, P_BLUE, C)), m); hat *= 1.0 - m; } }
+  if (hills && e < 0.07) { for (var i = 0; i < 3; i++) { let f = f32(i); let h = hill(az, f); let m = smoothstep(-1.5, 1.5, (h - e) * cam.eye.w); let foot = smoothstep(0.0, 0.045, h - e); let k = (0.20 + 0.16 * f) * (1.0 - foot) * (0.8 + 0.5 * T.r); let there = m * (1.0 - lnd.av.y); c = mix(c, low * exp(-k * mix(P_GREY, P_BLUE, C)), there); hat *= 1.0 - there; } }
   return vec4<f32>(c, hat);
 }
 struct SkOut { @builtin(position) p: vec4<f32>, @location(0) d: vec3<f32> }
@@ -155,11 +162,11 @@ struct DhOut { @builtin(position) p: vec4<f32>, @location(0) w: vec2<f32> }
 // ---- The mist: it lies on the valley's floor and thins upward, so each ridge's foot is lost in it and its top stands clear
 fn mistAt(w: vec3<f32>, zf: f32, n: f32, thin: f32) -> vec2<f32> { // how much mist lies between the eye and w, and how much of the far haze
   let v = w - cam.eye.xyz; let d = length(v); let H = lnd.mst.y; let hp = max(0.0, w.z - zf + lnd.mst.w * (n - 0.5)); let he = max(0.0, cam.eye.z - lnd.fl.x); let a = exp(-hp / H); let b = exp(-he / H); let m = select((a - b) * H / (he - hp), a, abs(he - hp) < 0.5) * mix(0.25, 2.1, smoothstep(0.42, 0.68, n));
-  return vec2<f32>(1.0 - exp(-lnd.mst.x * thin * max(0.0, d - MISTAT) * m), 1.0 - exp(-pow(d / lnd.mst.z, 1.5)));
+  return vec2<f32>(1.0 - exp(-lnd.mst.x * thin * max(0.0, d - MISTAT) * m), 1.0 - exp(-pow(d / lnd.mst.z, 1.5 + 1.1 * lnd.av.y))); // at night it is a wall more than a slope: what is near stays clear
 }
 fn veil(c: vec3<f32>, m: vec2<f32>, low: vec3<f32>) -> vec3<f32> { // the color c seen through the mist m, with the sky's color low behind it
   let l = dot(c, vec3<f32>(0.3, 0.5, 0.2)); let far = mix(c, mix(vec3<f32>(0.39, 0.43, 0.46), vec3<f32>(0.93, 0.93, 0.90), smoothstep(0.05, 0.95, l)), 0.80 * smoothstep(0.0, 0.42, m.y)); // the far land goes grey first, with a little blue, then into the light
-  return mix(mix(far, low, m.y * 0.88), mix(vec3<f32>(0.980, 0.970, 0.945), low, 0.20 + 0.65 * m.y), m.x);
+  return mix(mix(far, low, lost(m.y)), mix(vec3<f32>(0.980, 0.970, 0.945), low, 0.20 + 0.65 * m.y), m.x);
 }
 
 // ---- The land: washes between the major lines
@@ -263,7 +270,7 @@ const LNS = 4u; // the parts of a curve from one drawn row to the next
   let br = mix(hairs(u0, y, h, sd * 40.0), hairs(2.0 * u0, y, h, sd * 40.0), f); let px = len * ppm; let tail = clamp(0.45 * px, 4.0 * h, 60.0 * h); let ov = 0.02 + 0.14 * sd; let op = 0.02 + 0.14 * sq; let off = 0.9 * h * (sq - 0.5);
   let end = select(1.0 + ov, 0.38 + 0.55 * sd, rut); var a = brush(t * px - 1.05 * h, (end - t) * px, y - 0.6 * h * (sd - 0.5), h, tail, br, sd * 9.0, 0.02 + 0.10 * t); if (t < op && !rut) { a = max(a, brush(1e5, (op - t) * px, y - off, 0.62 * h0, min(tail, 0.45 * px), br, sq * 9.0, 0.12)); }
   if (shore) { a *= mix(0.10, 1.0, smoothstep(0.36, 0.50, textureSampleLevel(ltex, lsam, vec2<f32>(i.s / 47.0, 0.11 * e + 0.53), 0.0).b)); } // the stream's banks leave off in places: there the wash's own edge is the bank
-  let lift = (1.0 - i.h.z * 0.95) * (1.0 - i.h.w * 0.80); a *= smoothstep(0.08, 0.45, i.k) * lift * 0.92; if (a < 0.004) { discard; } let W = laidAt(i.p).a; return vec4<f32>(tone(mix(vec3<f32>(0.075, 0.075, 0.085), vec3<f32>(0.24, 0.28, 0.33), 1.0 - lift)), min(0.96 * a, 1.0) * select(W, thin(W), bank));
+  let lift = (1.0 - i.h.z * 0.95) * (1.0 - i.h.w * mix(0.80, 1.0, lnd.av.y)); a *= smoothstep(0.08, 0.45, i.k) * lift * 0.92; if (a < 0.004) { discard; } let W = laidAt(i.p).a; return vec4<f32>(tone(mix(vec3<f32>(0.075, 0.075, 0.085), vec3<f32>(0.24, 0.28, 0.33), 1.0 - lift)), min(0.96 * a, 1.0) * select(W, thin(W), bank));
 }
 
 // ---- The water's wiggles. Tony, 2026-12-25, 18:52: "Add some wiggles to the river that follow the stroke rule and the river." and 19:56: "The river marks should wiggle." Short wavy strokes of thin ink between the stream's banks. Each runs along the stream through its bends, and hangs as every stroke of the land does (hang): on the camera with the still strokes, and else on the water, which drifts down the valley.
@@ -287,7 +294,7 @@ fn wvRow(k: f32, g: f32) -> Wv { let i = ring(u32(max(k, 0.0))); let nl = u32(ln
   let c = lnPt(q[0], 10u); let c1 = lnPt(q[1], 10u); if (min(c.w, c1.w) < 0.3) { return o; } let gx = toPx(c1) - toPx(c); let x = gx / max(length(gx), 1e-3); let y = vec2<f32>(-x.y, x.x); let d = length(cam.eye.xyz - q[0]);
   let h = clamp(0.19 * cam.eye.w * lnd.av.z / d, 0.80 * S, 2.6 * S) * mix(0.75, 1.0, 1.0 - x.x * x.x); let room = 1.9 * h + 2.0 * S; o.p = c + vec4<f32>(y * side * room * vec2<f32>(2.0, -2.0) / bru.v.xy * c.w, 0.0, 0.0); o.y = side * room; o.t = vec2<f32>(t, h); o.h = vec3<f32>(px, (40.0 * fract(h1 + 3.0 * h2) + 7.0 * h1 + 0.1) * select(1.0, -1.0, fract(h1 * 7.3 + 0.2) > 0.62), N.w); // under 0: a stroke of light
   let r = mix(R1.r, R2.r, f); let zf = mix(lra[7u * ring(u32(max(floor(k), 0.0))) + 1u].x, lra[7u * ring(u32(max(floor(k), 0.0) + 1.0)) + 1u].x, f); let hz = textureSampleLevel(ltex, lsam, vec2<f32>(s, r.y) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r; let mm = mistAt(q[0], zf, hz, 1.0);
-  o.c = (1.0 - 0.95 * mm.x) * (1.0 - 0.80 * mm.y) * smoothstep(1.9, 3.0, abs(r.y + r.z * (1.0 - 2.0 * g) - r.w)) * crowned(q[0]); return o; // under a bridge it ends, and behind a crown
+  o.c = (1.0 - 0.95 * mm.x) * (1.0 - mix(0.80, 1.0, lnd.av.y) * mm.y) * smoothstep(1.9, 3.0, abs(r.y + r.z * (1.0 - 2.0 * g) - r.w)) * crowned(q[0]); return o; // under a bridge it ends, and behind a crown
 }
 @fragment fn fsWv(i: WvOut) -> @location(0) vec4<f32> {
   let px = i.h.x; let t = i.t.x; let h = i.t.y * (0.62 + 0.55 * smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.35, 1.0, t))); let a = i.h.z * i.c * 0.80 * brush(t * px - h, (1.0 - t) * px, i.y, h, 0.42 * px, hairs(t * 3.0, i.y, h, abs(i.h.y)), abs(i.h.y), 0.03 + 0.10 * t); if (a < 0.004) { discard; }
