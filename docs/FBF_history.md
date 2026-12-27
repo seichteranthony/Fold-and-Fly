@@ -3761,3 +3761,18 @@ The distance, the olive and the speed of it are Claude's numbers.
 **Not in it** [Claude]: his two extra slots, the odd thing in every recipe, the inspection and the strike.
 
 **Checks here.** 439 of 439 unit tests, four of them new. In the page on the software GPU he said hello with his bubble, and thanked a Lenny after his jump. No kernel changed. No phone has run it at its commit.
+
+### Build 292: a body that snaps out (2026-12-27)
+
+**Why.** Tony, 2026-12-27, 03:13Z, on the flying copy of the spider's moves: "Love it. The spider should stick a crank in the wing and spin it to shift the wingtip.  The spider has to build around the fuselage so that is all believable kinda.  It should have like a roll out effect from one end and snap like it's spring loaded to the extents, and winch shut real slow." 14:38Z: "Put the spider stuff live on the main game then you can update the page." And 14:39Z: "Touch the physics as little as possible. The slide out should just be a ton of sticks and paper flipped on after the effect."
+
+**What changed** (spec 9.1, "The slide").
+
+- **One engine more**: the spider lays the new body folded around the side of the outermost fuselage, from the tail to the nose, in 3.5 s. She walks to a crank in the wing and lets it go, and the body snaps out in half a second. Then all its sticks and paper turn on in one step. Before, she carried them one by one: 40 s for the second engine and 59 s for the third.
+- **One engine fewer**: the parts turn off first and go back into the inventory. Then she winds the drawn body in with the crank for 8.2 s and takes it off.
+- **The physics is the same.** The slide is a picture alone. The step that turns the parts on is the kind of step that starts each cruise. No kernel of the step changed.
+- **It costs the parts.** The slide takes what the new body has out of the inventory, as part by part [Claude: in the flying copy it was free].
+
+**Not in it**: the crank for the wing's ends. Flat ends are another shape of the plane, and that needs new physics.
+
+**Checks here.** 452 of 452 unit tests, 13 of them new. In the page on the software GPU: from one to five engines and back to three, with real prices, after Home, after a snapshot's way back, and with a cut in the wing during the lay, the snap and the winch. No stick and no glue broke at a flip, and the joints that stay moved 0.3 to 0.9 mm at the most. No phone has run it at its commit.

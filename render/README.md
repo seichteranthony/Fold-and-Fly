@@ -20,6 +20,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `coil.js` | The altitude's scale as one line, with its coils and the loop round the number |
 | `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |
 | `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
+| `slide.js`, `slide.wgsl` | The picture of a body that slides out of the wing or into it (build 292). It fills copies of the plane's places, turns, marks and flags, and the brush draws those while the slide lasts. The steps never read them. `proc/slide.js` says where each part stands |
 | `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
 | `steps.js` | The painter's steps, by Tony's order (`brushlab/README.md`, `forestlab/README.md`) |
 | `render.js`, `draw.wgsl`, `bird.js` | The game's drawing before build 256. It still paints what the brush does not have yet, and the accept test |
@@ -103,6 +104,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+Build 292, a body that snaps out: `slide.wgsl` is new, and the brush and the small viewport draw its copies while the spider's slide lasts (`X.look`). Pictures of the lay, the snap and the winch on the software GPU at 360 by 640 and 900 by 520. No kernel of the step changed, and all 452 unit tests pass. No phone has run it at its commit.
 
 Build 291, Remy's kitchen: Remy's poses and the set of his show join the crew's strokes, and the small viewport's view may have an up of its own. No kernel changed, and all 439 unit tests pass. No phone has run it at its commit.
 

@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 291 against the game
+### 2.1 Build 292 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 291):
+**Built** (the new code, builds 95 to 292):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -755,6 +755,15 @@ Still to build:
   - After a loss the rank stays [Tony, 2026-12-24, 09:57: "The target plane build stays."]. She goes back up to it by herself once the parts are there. A player who wants the smaller plane whole, with its cabin, demotes it. An engine that comes down for want of parts takes the count down with it [b222; Tony, 2026-12-24, 10:21: "Below that surface lean threshold the plane sizes down and needs manual promotion again."]. (Since b222 above the lean limit alone, below.)
   - At her own pace: from five engines to three 15 s, from four to two 14 s, from three to two 12 s, from two to one 14 s, from three to one 15 s, from five to one 26 s. Up: from one to two 40 s, from two to three 59 s, from one to three 132 s, from one to five 316 s. In a super build a part a step.
   - In the lab (the CPU step, in the air): no part cracked on the way from two engines to one and from three to one at her own pace, and from one to three and from five to three in a super build. When an engine leaves a light plane, the nose swings by up to 22 degrees up and down for about two seconds, and the plane loses up to 1.4 m of height.
+- **The slide** [b292; Tony, 2026-12-27, 03:13Z, on a flying copy of the moves: "Love it. The spider should stick a crank in the wing and spin it to shift the wingtip.  The spider has to build around the fuselage so that is all believable kinda.  It should have like a roll out effect from one end and snap like it's spring loaded to the extents, and winch shut real slow." 14:38Z: "Put the spider stuff live on the main game then you can update the page." 14:39Z: "Touch the physics as little as possible. The slide out should just be a ton of sticks and paper flipped on after the effect."] (`proc/slide.js`, `render/slide.wgsl`):
+  - **One engine more** comes in one move. She lays the new body folded around the side of the outermost fuselage, from the tail to the nose (3.5 s). She walks to a crank that stands in the wing over it and lets it go. The body runs out along the wing, leaves each rib at its place and snaps to its stop (0.5 s). Then all its parts turn on in one step. The cabin follows part by part.
+  - **One engine fewer** begins with that step: the parts turn off and go back into the inventory. Then she winds the drawn body in with the crank (8.2 s), and takes the folded body off (1.5 s). [The times: Claude's, but the slow winch is Tony's.]
+  - **The slide is a picture.** The steps fly the small plane until the parts turn on. That step is a set, the same as at a cruise's start, at the plane's own place, speed and turn. No kernel of the step changed.
+  - **The price**: what the new body has more comes out of the inventory, as part by part [Claude's choice, open: on the flying copy it was free].
+  - **Over several engines** she goes one body after the other, and builds no cabin on the way.
+  - **A hit** before the step drops the drawn body, and the plane flies on as it was. A hit while she winds the body in does the same to the picture.
+  - **Part by part as before** go the first engine, the cabin, a long wing, the super build, the way back after Home, a plane with a broken stick or more than 8 bare squares, a plane near the ground or at rest, and a plane whose next body is not all on board. The rules below on the balance and the pairs hold for those.
+  - **The wing's ends** stay as they are. A crank that makes them flat or puts them up (the flying copy has it) needs another shape of the plane in the step.
 - **What each engine waits for** [b204 and b205; Tony, 2026-12-22, 08:22: "She builds beyond 2 engines when there is enough capacity for continuous flight with the hamster charging one. She builds the second engine right away, but never leaves it half finished, she waits till the parts are in inventory to put it up smoothly.", and 11:40, above]:
   - The start plane's two tips (64 sticks, 20 squares): she builds them as the parts come.
   - The second engine (351 sticks and 90 squares past what comes off [b222; 120 squares up to b221]): she adds no part of it until the inventory holds them all and the plane under it stands whole. Then she puts it up in one go: 70 s of game time at her own pace, a few seconds in a super build. Its cabin (240 sticks, 102 squares) comes next, once its own parts are there.

@@ -84,13 +84,15 @@ FBF.air = (function () {
     for (let k = 0; k < N; k++) { const j0 = L.host[k * 4], p = lab[j0]; let one = !(gone && gone[j0]); for (let e = 1; e < 4; e++) if (lab[L.host[k * 4 + e]] !== p) one = false; grp[k] = one && Air.fill0[k] * held(Air, St, rec.mrk, L.sq[k]) > 0 ? (p === rec.main ? 0 : p + 1) : NONE; }
     return grp;
   }
-  function solve(L, agr, S) { // build 240: the solved form for the panels' places agr, into S (f32 or f64): for each block the inverse of the lattice's matrix on its panels, and 0 between two blocks and for a panel that is out. Exact, all at once: the GPU's own changes come to the same (particle/frame.wgsl's airY)
+  function solve(L, agr, S) { const g = solveJob(L, agr, S); while (!g.next().done); return S; }
+  function* solveJob(L, agr, S) { // build 240: the solved form for the panels' places agr, into S (f32 or f64): for each block the inverse of the lattice's matrix on its panels, and 0 between two blocks and for a panel that is out. Exact, all at once: the GPU's own changes come to the same (particle/frame.wgsl's airY)
     const N = L.N, A = L.model.A, by = new Map(); S.fill(0); for (let k = 0; k < N; k++) if (agr[k] !== NONE) { if (!by.has(agr[k])) by.set(agr[k], []); by.get(agr[k]).push(k); }
-    for (const P of by.values()) { const n = P.length, M = new Float64Array(n * n), e = new Float64Array(n), x = new Float64Array(n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) M[i * n + j] = A[P[i] * N + P[j]]; const lu = FBF.lattice.luDecompose(M, n);
-      for (let c = 0; c < n; c++) { e.fill(0); e[c] = 1; FBF.lattice.luSolve(lu, e, x); for (let a = 0; a < n; a++) S[P[a] * N + P[c]] = x[a]; } }
+    for (const P of by.values()) { const n = P.length, M = new Float64Array(n * n), e = new Float64Array(n), x = new Float64Array(n); for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) M[i * n + j] = A[P[i] * N + P[j]]; const piv = new Int32Array(n).map((_, i) => i), lu = { a: M, piv: piv, N: n }; for (let k = 0; k < n; k++) { FBF.lattice.luStep(M, piv, n, k); if (k % 8 === 7) yield; } // (build 292: it stops for a moment now and then, so a flight can work on it a little in each picture: proc/slide.js)
+      for (let c = 0; c < n; c++) { if (c % 8 === 7) yield; e.fill(0); e[c] = 1; FBF.lattice.luSolve(lu, e, x); for (let a = 0; a < n; a++) S[P[a] * N + P[c]] = x[a]; } }
     return S;
   }
-  function solved(Air, St, rec) { const agr = groupsOf(Air, St, rec); return { agr: agr, S: solve(Air.L, agr, new Float32Array(Air.N * Air.N)) }; } // the lattice of a record's plane, as the GPU holds it: home's image takes it (proc/main.js), and the tests
+  function solved(Air, St, rec) { const g = solvedJob(Air, St, rec); let r; do r = g.next(); while (!r.done); return r.value; } // the lattice of a record's plane, as the GPU holds it: home's image takes it (proc/main.js), and the tests
+  function* solvedJob(Air, St, rec) { const agr = groupsOf(Air, St, rec), S = new Float32Array(Air.N * Air.N); yield; yield* solveJob(Air.L, agr, S); return { agr: agr, S: S }; } // the same, a piece at a time
   function bodyToWorld(alpha, gamma) { // build 94's, with no slip, bank or heading: the body's y along the path's direction (gamma up from level), turned up by the attack
     const d = [0, Math.cos(gamma), Math.sin(gamma)], x0 = [1, 0, 0], z0 = V3.cross(x0, d), Wm = [x0[0], d[0], z0[0], x0[1], d[1], z0[1], x0[2], d[2], z0[2]], ca = Math.cos(alpha), sa = Math.sin(alpha);
     return V3.mm(Wm, [1, 0, 0, 0, ca, -sa, 0, sa, ca]);
@@ -174,5 +176,5 @@ FBF.air = (function () {
     const w = o || last(A, St), T = trim(A.L, (w ? w.M : St.mass) * PHYS.g, w || undefined), th = T.a + T.gam; // the pose: a turn about x by the attack and the path angle together
     return { v: [0, T.V * Math.cos(T.gam), T.V * Math.sin(T.gam)], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: T };
   }
-  return { make: make, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, solve: solve, solved: solved, onsets: onsets, groupsOf: groupsOf, spanOf: spanOf, held: held, UP: UP, PV: PV, PH: PH, NONE: NONE };
+  return { make: make, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, solve: solve, solved: solved, solvedJob: solvedJob, onsets: onsets, groupsOf: groupsOf, spanOf: spanOf, held: held, UP: UP, PV: PV, PH: PH, NONE: NONE };
 })();

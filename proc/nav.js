@@ -28,7 +28,7 @@ FBF.nav = (function () {
   // does not spin it; rad: the course at home and in the throws (+y), and in the throws the eye's place round the plane from its course: behind it and to its left
   const SIDE = 5 * Math.PI / 180, DOWN = 22.5 * Math.PI / 180, FREE = 0.05, FOV = 55 * Math.PI / 180; // the following cam. Tony's: the eye stands SIDE to the left of straight behind ("like 5 degrees", enough to see the rudders),
   // FREE of the screen's width stays free on each side of the plane, and it looks DOWN at the plane (build 197, Tony 2026-12-18: "use 22.5 degrees"; Claude's 15 up to build 196). Claude's: the lens that the view had (FOV, top to bottom)
-  const pl = { P: null, n: 0, Sx: null, m: null, I: 0, ground: 0 }, fit = new Float64Array(7), fr = { J: new Float64Array(3), Jf: new Float64Array(3), W: new Float64Array(6), raw: new Float64Array(3), v: new Float64Array(3), sd: new Float64Array(4), gen: 0, on: false, off: 0, L: 0, s: 0, mid: new Float64Array(3), piv: new Float64Array(3) }, // build 241: fit 4 and 5, what the joints at the right and at the left ask for (m), and 6 how far the plane reaches from its balance point (m). fr: J, Jf, W with its speed, the balance point of the step before and its generation, the sides with their speeds, how far the view's point lies from the balance point (m), the eye's distance and the view's shift as this frame has them, the balance point (mid) and the view's point (piv) in the world
+  const pl = { P: null, n: 0, Sx: null, m: null, I: 0, ground: 0 }, fit = new Float64Array(8), fr = { J: new Float64Array(3), Jf: new Float64Array(3), W: new Float64Array(6), raw: new Float64Array(3), v: new Float64Array(3), sd: new Float64Array(4), gen: 0, on: false, off: 0, L: 0, s: 0, mid: new Float64Array(3), piv: new Float64Array(3) }, // build 241: fit 4 and 5, what the joints at the right and at the left ask for (m), and 6 how far the plane reaches from its balance point (m). fr: J, Jf, W with its speed, the balance point of the step before and its generation, the sides with their speeds, how far the view's point lies from the balance point (m), the eye's distance and the view's shift as this frame has them, the balance point (mid) and the view's point (piv) in the world
     pv = new Float64Array(3), vv = new Float64Array(3); // build 181: m the joints' masses, I the plane's inertia about its middle as a ball (proc/rig.js's spin), ground the scene's ground; pv: the rig's focus base // the plane that the following cam frames: its joints' rest places about the design's balance point, as the GPU holds them (4 numbers a joint), and the plane
   // as it stands (Sx: its joints and their rest middle, or none for the whole design); fit: 0 the screen's aspect that the fit holds for (0: none yet), 1 the eye's distance from the balance point
   // along the view (m), 2 the view's shift to its right (m), 3 the version of the plane as it stands that the fit holds for
@@ -49,12 +49,12 @@ FBF.nav = (function () {
     // (x - s) / ((d + z) h) of the half width, h the half width's tangent. Within 1 - 2 FREE on the right asks d >= x / h' - z - s / h', and on the left d >= -x / h' - z + s / h' (h' = (1 - 2 FREE) h).
     // The least d holds both with the same s: half the sum of the two largest terms, and s from their difference
     const h = Math.tan(FOV / 2) * aspect * (1 - 2 * FREE), cs = Math.cos(SIDE), ss = Math.sin(SIDE), cd = Math.cos(DOWN), sd = Math.sin(DOWN), P = pl.P, Sx = pl.Sx, cx = Sx ? Sx.c[0] : 0, cy = Sx ? Sx.c[1] : 0, cz = Sx ? Sx.c[2] : 0;
-    let aR = -Infinity, aL = -Infinity, I = 0, far = 0;
+    let aR = -Infinity, aL = -Infinity, I = 0, far = 0; const go = FBF.slide ? FBF.slide.reach() : null; fit[7] = go ? 1 : 0; // go (build 292): a body that slides out or in, which the view keeps room for
     for (let i = 0; i < pl.n; i++) { // the design's nose points along +y, and the eye stands behind it and to its left: the view's right is (cs, -ss, 0) and its way is (cd ss, cd cs, -sd)
-      if (Sx && !Sx.on[i]) continue; // build 142: a part that left is not the plane
+      const there = !Sx || Sx.on[i]; if (!there && !(go && go.of[i] >= 0)) continue; // build 142: a part that left is not the plane
       const px = P[i * 4] - cx, py = P[i * 4 + 1] - cy, pz = P[i * 4 + 2] - cz, x = px * cs - py * ss, z = cd * (px * ss + py * cs) - sd * pz; far = Math.max(far, px * px + py * py + pz * pz);
       if (x / h - z > aR) aR = x / h - z;
-      I += (Sx ? Sx.m[i] : pl.m ? pl.m[i] : 0) * (px * px + py * py + pz * pz); // build 181: the plane's inertia about its rest middle (build 205: from the parts that stand)
+      if (there) I += (Sx ? Sx.m[i] : pl.m ? pl.m[i] : 0) * (px * px + py * py + pz * pz); // build 181: the plane's inertia about its rest middle (build 205: from the parts that stand)
       if (-x / h - z > aL) aL = -x / h - z;
     }
     fit[0] = aspect; fit[1] = 0.5 * (aR + aL); fit[2] = 0.5 * h * (aR - aL); fit[3] = Sx ? Sx.ver : 0; fit[4] = aR; fit[5] = aL; fit[6] = Math.sqrt(far); pl.I = 2 / 3 * I;
@@ -106,7 +106,7 @@ FBF.nav = (function () {
     aim.cut = fw && aim.on ? 0 : 1; aim.on = fw && ring.newest >= 0 ? 1 : 0; // build 208: the GPU's anchor starts anew at the first frame that follows the plane
     if (fw) { // the following cam: behind the course and SIDE to its left, looking DOWN at the plane, at the distance that stand() finds. Build 181: the crash camera's rig (proc/rig.js) holds the eye
       // there on its springs in a glide, and in a hit it swings, zooms and sweeps round the plane from the hit's own motion, and settles behind the course after it
-      const odd = fit[0] !== aspect; if (odd || (pl.Sx && fit[3] !== pl.Sx.ver)) { stand(aspect); fr.Jf.set(fr.J); } // build 142: and again when the plane as it stands changes
+      const odd = fit[0] !== aspect; if (odd || (pl.Sx && (fit[3] !== pl.Sx.ver || fit[7] !== (FBF.slide ? FBF.slide.shift() : 0)))) { stand(aspect); fr.Jf.set(fr.J); } // build 142: and again when the plane as it stands changes
       if (ring.newest >= 0) {
         const vh = Math.sqrt(A[3] * A[3] + A[4] * A[4]), course = vh > 1e-6 ? Math.atan2(A[4], A[3]) : st[9], half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * aspect)); if (vh > 1e-6) st[9] = course;
         sides(aspect, course, dtReal, st[12] > 0.5 || !fr.on || odd); fr.on = true; for (let c = 0; c < 3; c++) { pv[c] = st[c] + fr.W[c]; fr.piv[c] = pv[c]; fr.mid[c] = st[c] + fr.J[c]; } // build 241

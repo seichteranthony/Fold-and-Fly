@@ -274,7 +274,8 @@ FBF.engine = (function () {
     q.writeBuffer(E.buf.pap, 0, pap); // no flap (build 148)
   }
   const f32bits = (v) => new Uint32Array(new Float32Array([v]).buffer)[0];
-  function homeHeader(H) { const h = new Uint32Array(16); h[0] = H.main; h[3] = f32bits(H.cnt[0]); h[4] = f32bits(H.cnt[1]); h[5] = f32bits(H.cnt[2]); h[6] = H.count; return h; } // the pieces' header as home makes it (frame.wgsl's pieA): the plane, the marks' counts as the summary gives them (f32 bits), so no search starts at home, and the pieces
+  function homeHeader(H) { const h = new Uint32Array(16); h[0] = H.main; h[3] = f32bits(H.cnt[0]); h[4] = f32bits(H.cnt[1]); h[5] = f32bits(H.cnt[2]); h[6] = H.count; h[7] = H.gen || 0; return h; } // the pieces' header as home makes it (frame.wgsl's pieA): the plane, the marks' counts as the summary gives them (f32 bits), so no search starts at home, and the pieces
+  function setMade(E, p, word) { E.dev.queue.writeBuffer(E.buf.mrk, 4 * (E.m + p), Uint32Array.of(word)); } // build 292: part p's count of builds, with what a square is made of (frame.wgsl's cntAt), from the next submit on
   function setHome(E, H) { // build 156: home's image from now on (frame.wgsl's hom, which pre, pieH and airH read in a step that takes the plane home): H, proc/grown.js's image with La, its lattice (proc/air.js's solved of
     // it); or none for the whole plane. amp takes the image's solved form. The state does not change: the next home, throw, set or load makes the image
     const n = E.n, m = E.m, N = E.Air ? E.Air.N : 0, u = new Uint32Array(Math.ceil(E.homWords / 4) * 4), q = E.dev.queue;
@@ -357,5 +358,5 @@ FBF.engine = (function () {
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; E.sized = -1; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); for (const Z of E.by) Z.disp.destroy(); }
-  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
+  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
 })();

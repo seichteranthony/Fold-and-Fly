@@ -77,13 +77,13 @@ FBF.grown = (function () {
     for (let i = 0; i < n; i++) if (b[i] && find(i) !== best) b[i] = 0; // a joint that the cut left with no way to the rest comes with the growth
     return b;
   }
-  function image(St, built, form) { // the plane in a form (build 205; none given: the last one) with the joints of built, as home makes it. mrk, lab, gone, main, count: a read's record of it (proc/stands.js's record). cnt: the summary's counts of
+  function image(St, built, form, has) { // the plane in a form (build 205; none given: the last one) with the joints of built, as home makes it. has (build 292, proc/slide.js): in place of the two, 1 for each part that stands. mrk, lab, gone, main, count: a read's record of it (proc/stands.js's record). cnt: the summary's counts of
     // its marks (the broken glued ends, the peeled edges, the severed sticks), so no search for the pieces starts at home. M, c: its mass and its balance point at rest. m (build 170): each
     // joint's mass from the parts that the image holds (proc/frame.js's masses; a joint that it does not hold keeps the design's)
     const n = St.n, nS = St.nS, nQ = St.nQ, lnk = St.lnk, mrk = new Uint32Array(nS + nQ), lab = new Uint32Array(n), gone = new Uint32Array(n), par = new Int32Array(n), ms = new Float64Array(n);
     const find = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; }, join = (a, b) => { const ra = find(a), rb = find(b); if (ra < rb) par[rb] = ra; else if (rb < ra) par[ra] = rb; }; // the lower joint stays the root
     let sev = 0, M = 0, cx = 0, cy = 0, cz = 0, nb = 0;
-    const fb = bitOf(St, form), bt = Uint8Array.from(built, (v, i) => (v && (St.fmJ[i] & fb) ? 1 : 0)), out = (q) => (St.fmP[q] & fb) === 0; // build 205: bt the joints there, and out: a part of the other forms
+    const fb = bitOf(St, form), bt = has ? new Uint8Array(n) : Uint8Array.from(built, (v, i) => (v && (St.fmJ[i] & fb) ? 1 : 0)), out = has ? (q) => has[q] === 0 : (q) => (St.fmP[q] & fb) === 0; if (has) for (let k = 0; k < nS; k++) if (has[k]) { bt[lnk[k * 4]] = 1; bt[lnk[k * 4 + 1]] = 1; } // build 205: bt the joints there, and out: a part of the other forms
     for (let i = 0; i < n; i++) { par[i] = i; gone[i] = bt[i] ? 0 : 1; }
     for (let k = 0; k < nS; k++) { const a = bt[lnk[k * 4]], b = bt[lnk[k * 4 + 1]]; mrk[k] = a && b ? (out(k) ? SEV | GONE : 0) : !a && !b ? GONE : SEV | GONE; if (mrk[k] & SEV) sev++; else if (mrk[k] === 0 || (!a && !b)) join(lnk[k * 4], lnk[k * 4 + 1]); } // (a stick of the other forms between two joints that stay: not built, and no link. Build 219: with the mark SEV too, as a take leaves it. Without it the step held two sticks of the half cabins in a plane with the whole cabin, unseen, and one of them cracked the nose when its other joint left)
     for (let s = 0; s < nQ; s++) { let on = !out(nS + s); for (let e = 0; e < 4; e++) if (!bt[St.sq[s * 8 + e]]) on = false; mrk[nS + s] = on ? 0 : Q_NONE; }

@@ -45,6 +45,7 @@ FBF.stands = (function () {
     if (Sx.img) { read(Sx, Sx.img); Sx.gen = 0; Sx.step = -1; return; }
     Sx.on.fill(1); Sx.mrk.fill(0); Sx.poff.fill(0); Sx.lab.fill(0); Sx.gone.fill(0); Sx.main = 0; Sx.count = 1; Sx.gen = 0; middle(Sx); sized(Sx); Sx.ver++;
   }
+  function turn(Sx, img, s) { read(Sx, Object.assign({}, img, { step: s, poff: Sx.poff.slice() })); } // build 292 (proc/slide.js): step s turns the plane into that of the image img. Each square's count of builds and its flag stay, as the step keeps them
   function setHome(Sx, img) { Sx.img = img || null; } // build 156: home's image from now on, or none for the whole plane
   function record(mrk, pcs, step, St, poff, vane) { // (vane, build 262: each square's count with its material) a read's record: the marks and the pieces as the GPU held them after a step (u32 words: particle/frame.wgsl's mrk and pcs), copied. Build 192: poff, each square's paper flag (or none)
     const n = St.n, H = 3 * n;
@@ -71,5 +72,5 @@ FBF.stands = (function () {
     Sx.sent.length = 0; Sx.left.fill(0); Sx.size = Math.max(stood(Sx), part[3] - 1); // build 253: with the parts that went out between that read and the snapshot
     Sx.want = part[0] === NONE ? -1 : part[0]; Sx.last = part[1] === NONE ? -Infinity : part[1]; Sx.pwant = part[2];
   }
-  return { make: make, middle: middle, design: design, setHome: setHome, record: record, read: read, look: look, sizeAt: sizeAt, word: word, words: words, put: put, save: save, load: load };
+  return { make: make, middle: middle, design: design, turn: turn, setHome: setHome, record: record, read: read, look: look, sizeAt: sizeAt, word: word, words: words, put: put, save: save, load: load };
 })();

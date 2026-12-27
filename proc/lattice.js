@@ -346,5 +346,5 @@ FBF.lattice = (function () {
     const coverSq = cover.map((c) => { const s = sqOf.get(c.k); return s === undefined ? -1 : s; });
     return { model: m, surfs: surfs, cells: cells, N: N, host: host, sq: sq, w: w, side: side, coverSq: coverSq, np: np };
   }
-  return { horseshoe: horseshoe, CORE2: CORE2, make: make, model: model, mesh: mesh, cellsOf: cellsOf, mergeCells: mergeCells, sticksOf: sticksOf, aero: aero, luDecompose: luDecompose, luSolve: luSolve, deadPanels: deadPanels, weights: weights, DEBUG: DEBUG };
+  return { horseshoe: horseshoe, CORE2: CORE2, make: make, model: model, mesh: mesh, cellsOf: cellsOf, mergeCells: mergeCells, sticksOf: sticksOf, aero: aero, luDecompose: luDecompose, luStep: luStep, luSolve: luSolve, deadPanels: deadPanels, weights: weights, DEBUG: DEBUG };
 })();

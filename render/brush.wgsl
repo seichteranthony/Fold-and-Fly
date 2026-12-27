@@ -42,6 +42,7 @@ fn follow(was: vec2<f32>, to: vec2<f32>) -> vec2<f32> { return mix(max(was, vec2
 @compute @workgroup_size(64) fn loadC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a stick
   if (gi.x >= u32(bru.v.z)) { return; } let k = itOf(gi.x);
   let m = mrk[k]; let o = 6u * k; if ((m & 64u) != 0u) { ldw[o] = vec4<f32>(0.0, 0.0, 0.0, -1.0); ldw[o + 4u].w = -1.0; return; } // it is not there
+  if ((m & 0x40000000u) != 0u) { let q = stickEnds(k); ldw[o] = vec4<f32>(q[0], 0.0); ldw[o + 1u] = vec4<f32>(q[3], 0.0); ldw[o + 2u] = vec4<f32>(q[1], 0.0); ldw[o + 3u] = vec4<f32>(q[2], 99.0); ldw[o + 4u] = vec4<f32>(0.0); ldw[o + 5u] = vec4<f32>(0.0); return; } // build 292: a stick of a body that slides out or in (slide.wgsl): a picture, with no load on its glue
   let lk = lnk[k]; let p = stickEnds(k); let L = bitcast<f32>(lk.z); let ab = pgap(lk.x, lk.y); let l = length(ab); let e = ab / max(l, 1e-9); let er = flapEnds(k, lne[3u * k].xyz);
   let bi = qrot(trn[2u * lk.x], er[0]) - e; let bj = qrot(trn[2u * lk.y], er[1]) - e; let si = glueShare2(k, 0u, 0u); let sj = glueShare2(k, 1u, 0u);
   let f = lne[3u * k].w * (l - L); let ax = select(-f / bru.g.z, f / (bru.g.y * min(si, sj)), f > 0.0); // its pull against its glue, or its push against the wood

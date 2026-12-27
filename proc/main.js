@@ -126,7 +126,8 @@ FBF.main = (function () {
     const touches = F.inputs.forStep(G.I, s, P, G.fn); if (G.Wn && G.Wn.wood && PARTS.ver !== G.Sx.ver) { PARTS.ver = G.Sx.ver; G.Wn.parts = F.world.partsOf(G.St, G.Sx.on, G.Sx.c, PARTS); }
     F.keeper.step(G.K, s, P, G.ring, touches, G.Wn, G.I.c); if (P[43] !== G.St.nose.m) noseIs(P[43], P[11] > 1.5); // the logic: the pull, a throw or the way home on a touch, and the flaps from the controls
     if (G.onStep) G.onStep(s); // build 200: a test's look at the logic of each step it records (the accept test's super wind)
-    if (P[11] > 1.5) { HL.set = P[11] === 4 ? s : -1e9; HL.at[0] = P[24]; HL.at[1] = P[25]; HL.at[2] = P[26]; F.nav.aim.set = s; F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.stands.design(G.Sx); G.Sx.step = s; G.readOut = -1; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15]) F.inputs.dropAhead(G.I, s, kd); { const gw = P[11] === 4 ? G.Wn.grow : null; F.trim.reset(G.Tr, gw ? gw.act : null, gw && gw.act ? gw.act[8] : NaN, gw ? gw.pull0 : NaN); } if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more, nor a snapshot's part: build 240) // Build 156: home makes the plane of its image (the start plane when the growth is on), and the spider starts again at her seat with a full load
+    if (G.I.c[153] > 0) { const H = G.E.home, im = F.slide.flip(G, s, P); if (im) { F.engine.setHome(G.E, im); for (const q of im.plain) F.engine.setMade(G.E, G.St.nS + q, G.Sx.vane[q]); G.turned = { H: H }; } else F.slide.reset(); } // build 292: the plane turns into its next form in this step (proc/slide.js): a set, whose image takes home's place on the GPU for this one submit (submit)
+    if (P[11] > 1.5 && P[11] < 4.5) { HL.set = P[11] === 4 ? s : -1e9; HL.at[0] = P[24]; HL.at[1] = P[25]; HL.at[2] = P[26]; F.nav.aim.set = s; F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.stands.design(G.Sx); G.Sx.step = s; G.readOut = -1; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } F.slide.reset(); if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15, 27]) F.inputs.dropAhead(G.I, s, kd); { const gw = P[11] === 4 ? G.Wn.grow : null; F.trim.reset(G.Tr, gw ? gw.act : null, gw && gw.act ? gw.act[8] : NaN, gw ? gw.pull0 : NaN); } if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more, nor a snapshot's part: build 240) // Build 156: home makes the plane of its image (the start plane when the growth is on), and the spider starts again at her seat with a full load
     U[12] = G.E.n; U[13] = G.E.m; U[14] = s; U[15] = s % L.sumSlots;
     P[127] = F.stands.word(G.Sx, s, P); // build 253: the size of the plane as it stands, for the GPU's work in this step (particle/engine.js's recordSteps)
     P[41] = F.clock.next(G.C, s); // build 181: the slow motion's least kind for this slot (proc/clock.js), which the GPU's tdecide reads
@@ -148,14 +149,15 @@ FBF.main = (function () {
     while (k < cap && G.C.k < G.stopAt && (!useClock || F.clock.due(G.C)) && gateOk(G.C.k + 1)) {
       const pm = F.inputs.find(G.I, G.C.k + 1, 11); if (pm >= 0) { if (k > 0) break; patchApply(G.I.v[pm * 4 + 1], G.I.v[pm * 4 + 2], G.I.v[pm * 4 + 3]); } // build 199: the ground mesh moves before this step, between two submits
       // (before the watch: a watch that asks for a read after this step, and then a move's break, would leave the read's ask with no read)
-      const s = G.C.k + 1, two = s < G.stopAt && s !== G.snapAt && !F.keeper.lone(G.K, s, G.ring) && F.inputs.find(G.I, s + 1, 11) < 0; // build 287: may this step go with the next one, as one slot of twice the time (proc/keeper.js's far)? Then both wait until both can go
+      const s = G.C.k + 1, two = s < G.stopAt && s !== G.snapAt && !F.keeper.lone(G.K, s, G.ring) && F.inputs.find(G.I, s + 1, 11) < 0 && F.inputs.find(G.I, s, 27) < 0 && F.inputs.find(G.I, s + 1, 27) < 0; const turns = F.inputs.find(G.I, s, 27) >= 0; if (turns && k > 0) break; // (build 292: a step that turns the plane goes in a submit of its own)
+      // build 287: may this step go with the next one, as one slot of twice the time (proc/keeper.js's far)? Then both wait until both can go
       if (two && ((k > 0 && k + 2 > cap) || !gateOk(s + 1) || !G.reads.some(unread))) break;
       const w = watch(s); if (w === 2) break; // build 142: a read of the structure that no stage can take yet: the steps wait
       fill(s); if (two && w === 0 && F.keeper.far(G.K, s, G.E.slotF[s % L.slots], G.Wn, G.ring)) {
         const w1 = watch(s + 1), P = G.E.slotF[s % L.slots], Q = G.E.slotF[(s + 1) % L.slots]; fill(s + 1); if (F.keeper.far(G.K, s + 1, Q, G.Wn, G.ring) && F.keeper.join(P, Q)) { F.clock.pair(G.C, s); pairs++; }
         G.C.k += 2; k += 2; if (G.C.k === G.snapAt || w1 === 1) break; continue; }
       G.C.k++; k++;
-      if (G.C.k === G.snapAt || w === 1) break; // a snapshot asked for at this step holds exactly this step, and so does a read of the structure (build 142)
+      if (G.C.k === G.snapAt || w === 1 || turns) break; // a snapshot asked for at this step holds exactly this step, and so does a read of the structure (build 142)
     }
     if (useClock) F.clock.settle(G.C);
     if (G.Sp && k > 0) F.spider.charge(G.Sp, k / T.rate, flying()); // build 156: the super build charges by the cruise's own time
@@ -177,7 +179,7 @@ FBF.main = (function () {
       if (G.C.k === G.snapAt) G.snapAt = -1;
     }
     const ts = draw && G.gpu.ts;
-    if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; F.nav.aim.two = G.C.two; craneView(); const vp = F.nav.frame(fn, G.ring); ghostLines(); craneLines(); wheelsDraw(); F.birdview.draw(G.R, F.nav.eye, BVW); gunDraw(); { const dt = Math.min(0.1, Math.max(0, G.Q.dt)); SK.t += dt; F.render.shade(G.R, G.R.valley && fn[F.FN.follow] > 0.5 && !!G.Sx, F.nav.mid, reachNow(), SK.t, F.nav.nose(G.ring), dt); } F.render.draw(G.R, enc, vp, fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
+    if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; F.slide.seen(G, fn[F.FN.alpha]); F.slide.sound(); F.nav.aim.two = G.C.two; craneView(); const vp = F.nav.frame(fn, G.ring); ghostLines(); craneLines(); wheelsDraw(); F.birdview.draw(G.R, F.nav.eye, BVW); gunDraw(); { const dt = Math.min(0.1, Math.max(0, G.Q.dt)); SK.t += dt; F.render.shade(G.R, G.R.valley && fn[F.FN.follow] > 0.5 && !!G.Sx, F.nav.mid, reachNow(), SK.t, F.nav.nose(G.ring), dt); } F.render.draw(G.R, enc, vp, fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
     const win = draw && pipShow(fn[F.FN.follow] > 0.5) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
     if (win) { const at = F.nav.piv, rc = G.pipRect, rel = (F.pip.S.who === 1 && spiderAt(SA)) || (F.pip.S.who === 2 && gunnerAt(SA)) || (F.pip.S.who === 3 && flying() && F.crew.at(G.Crew, 'chris', SA)) ? SA : null; if (rel) for (let i = 0; i < 3; i++) rel[i] -= at[i]; const wp = F.pip.frame(at, fn[F.FN.dt], F.render.floorAt(G.R, fn, at[0] + (rel ? rel[0] : 0), at[1] + (rel ? rel[1] : 0)), rc.w / rc.h, rel); critters(1, F.pip.S.who > 1 || F.talk.S.id ? F.pip.eye : null); F.render.window(G.R, enc, wp, F.pip.eye, fn, rc, ts ? G.wpTs : undefined); }
     const shows = draw && F.render.shows(G.R, enc, G.C.k, ts ? G.vsTs : undefined, F.leave.turn(G.V, G.Sx)); if (shows) enc.copyBufferToBuffer(G.R.vout, 0, st.buf, L.shows, 32); // build 150: what shows in this frame, with the frame's own view, into the frame's answer. Build 153: the frame also looks at one piece, in turn
@@ -185,7 +187,7 @@ FBF.main = (function () {
     if (grab) { grab.w = G.R.tex.width; grab.h = G.R.tex.height; grab.bpr = Math.ceil(grab.w * 4 / 256) * 256; grab.fmt = G.gpu.fmt; grab.buf = dev.createBuffer({ size: grab.bpr * grab.h, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); enc.copyTextureToBuffer({ texture: G.R.tex }, { buffer: grab.buf, bytesPerRow: grab.bpr }, [grab.w, grab.h]); G.grabWant = null; } // tests only
     if (ts) { enc.resolveQuerySet(G.qs, 0, 8, G.qres, 0); enc.copyBufferToBuffer(G.qres, 0, st.buf, TS, 64); } // 6 from build 150: the steps' pass, the draw's pass, and the pass that says what shows
     else if (k === 0) enc.copyBufferToBuffer(G.E.buf.sum, 0, st.buf, 0, 16); // something for the answer to carry
-    G.sub[0] = enc.finish(); st.sub = performance.now(); dev.queue.submit(G.sub); G.sub[0] = null;
+    G.sub[0] = enc.finish(); st.sub = performance.now(); dev.queue.submit(G.sub); G.sub[0] = null; if (G.turned) { F.engine.setHome(G.E, G.turned.H); G.turned = null; } // build 292: home's image again
     st.busy = true; st.frame = ++G.frameNo; st.first = first; st.k = k; st.pairs = pairs; st.t = now; st.ts = ts; st.shows = shows; st.win = win; G.inFlight++; if (useClock) F.pacer.spent(G.Q, k);
     st.buf.mapAsync(GPUMapMode.READ).then(st.done, st.fail);
     if (snap) { G.snapBusy = true; G.snapTime = now; G.snapStage.mapAsync(GPUMapMode.READ).then(G.snapDoneFn, G.snapFailFn); }
@@ -230,7 +232,7 @@ FBF.main = (function () {
     F.hear.tick(G, fn[FN.now]); // build 226: what this moment sounds like
     pickWatch(); // build 203: the magnet, and the engines' count for the pool
     birdsWatch(); // build 237: the birds
-    trimWork();
+    trimWork(); F.slide.tick(TRIM_MS);
     if (!draw) return;
     fn[FN.iv] = G.Q.dt * 1000; fn[FN.cpu] = performance.now() - fn[FN.now]; F.perf.frame(G.P, fn, G.kSince, G.Q.lastLate); F.pacer.lateFrame(G.Q, G.Q.lastLate); G.kSince = 0; // a drawn frame's steps: all since the draw before. Build 182: on a device with no timestamps the frames' lateness steers the slots a refresh
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
@@ -261,6 +263,7 @@ FBF.main = (function () {
   function offWaits() { const K = G.K; return K[29] === 1 && K[F.keeper.EM] > 0 && G.Sp.now === 0 && !(G.Sp.unfit > 0) && F.keeper.resting(K, G.Wn) ? 2 : 0; } // build 222: 2 while a plane whose engines work rests with all of them off, and the spider has nothing to do
   function spiderLine() { // build 156: the spider's line in a cruise, made again only when one of its numbers changes
     const S = G.Sp; if (!S || !flying() || !G.grow) { G.spKey = -1; return ''; }
+    { const t = F.slide.say(); if (t) { G.spKey = -1; return ' ' + t + F.board.line(G.Crew.board); } } // build 292
     const cr = G.Cr ? (G.Cr.st === 2 && G.Cr.ph === 3 ? 6 : G.Cr.st) : 0, side = cr === 0 || cr === 5 ? craneWaits() || offWaits() : 0, key = S.built * 4096 + S.left + (S.sticks * 32 + S.paper) * 1e9 + (S.now + (G.C.k < S.until ? 4 : 0) + (S.back ? 8 : 0)) * 1e13 + side * 1e15 + cr * 1e16;
     if (key !== G.spKey || S.unfit !== G.spUnfit) { G.spKey = key; G.spUnfit = S.unfit; G.spSaid = ' ' + (HELP[side] || CRSAY[cr] || F.spider.say(S, G.C.k)); }
     return G.spSaid + F.board.line(G.Crew.board); // and who just came aboard
@@ -271,7 +274,7 @@ FBF.main = (function () {
   function wheelsDraw() { // the wheels, drawn in the world by the renderer (build 216; Tony, 2026-12-24, 01:15: "All kinds of wheels are drawn out of order and pop through." Builds 165 to 215 laid them over the picture). Each hangs on its own joint, so one that a crash takes off flies and lies with it
     // The legs' wheels (build 165), and (build 213) the pale ones of the legs that the float's plane does not have yet. The hamster's wheels are the crew's (proc/crew.js). HAD says here which props have theirs: one at each engine (build 201; Tony, 2026-12-18, 16:27: "Each prop will get a permanent wheel")
     const St = G.St, Sx = G.Sx, f = G.ring ? G.ring.f : null; whn = 0; if (St && Sx && f && G.ring.newest >= 0 && G.T) { const P = St.pos, c = Sx.c, half = F.PHYS.build.gear.width / 2, W = St.wheels || [];
-      for (let w = 0; w < W.length; w++) { const j = W[w]; if (!Sx.gone[j]) { wheelPut(j, 0, St.wheelR, half, 0, 0, 0, 0); continue; } if (!(ghostly() && ((St.fmJ[j] >> G.Sp.form) & 1) !== 0)) continue;
+      for (let w = 0; w < W.length; w++) { const j = W[w], sl = F.slide.wheel(j); if (sl < 0) continue; if (sl > 0 || !Sx.gone[j]) { wheelPut(j, 0, St.wheelR, half, 0, 0, 0, 0); continue; } if (!(ghostly() && ((St.fmJ[j] >> G.Sp.form) & 1) !== 0)) continue;
         const Tt = G.T; F.touch.seen(Tt, G.ring, G.fn); const o = Tt.o; if (o < 0) continue; F.touch.turn(Tt, f, o + 20, P[j * 4] - c[0], P[j * 4 + 1] - c[1], P[j * 4 + 2] - c[2]); const x = f[o + 1] + Tt.age * f[o + 4] + Tt.w[0], y = f[o + 2] + Tt.age * f[o + 5] + Tt.w[1], z = Math.max(f[o + 3] + Tt.age * f[o + 6] + Tt.w[2], F.world.heightAt(G.Wn, x, y) + St.wheelR);
         const q = 16 * whn; wheelPut(-1, 2, St.wheelR, half, x, y, z, 0); if (16 * whn > q) for (let t = 0; t < 2; t++) { F.touch.turn(Tt, f, o + 20, t === 0 ? 1 : 0, t === 1 ? 1 : 0, 0); WH[q + 8 + 4 * t] = Tt.w[0]; WH[q + 9 + 4 * t] = Tt.w[1]; WH[q + 10 + 4 * t] = Tt.w[2]; } } // a wheel that is not there yet stands on the ground at its place in the plane
       const n = St.props ? Math.min(St.props.length, HAD.length) : 0;
@@ -324,6 +327,7 @@ FBF.main = (function () {
       if (WB.ver !== G.Sp.ver || WB.pull !== pull) { WB.ver = G.Sp.ver; WB.pull = pull; WB.n = F.spider.webbing(G.Sp, WB.j); } const v = G.Cr.v, a = 4 + 0.8 * (pull === 1 ? G.K[43] : 1);
       for (let i = 0; i < 2 * WB.n && 4 * n + 4 <= v.length; i++) { v[n * 4] = WB.j[i]; v[n * 4 + 1] = 0; v[n * 4 + 2] = 0; v[n * 4 + 3] = a; n++; }
     }
+    if (G.Cr && G.Sx && flying()) n = F.slide.lines(G.Cr.v, n, G.Sx.on); // build 292: the threads of the crank in the wing
     if (n > 0 || G.R.cn > 0) F.render.crane(G.R, G.Cr.v, n);
   }
   const WQ = new Float64Array(3);
@@ -507,7 +511,7 @@ FBF.main = (function () {
   function setGrow(on) { // build 156: home makes the growth's start plane from now on (proc/grown.js's image), or the whole plane (the accept test's flights). The next fresh, home, throw or set makes it
     const Gr = G.Gr; G.grow = !!on;
     F.engine.setHome(G.E, on ? Gr.img : null); F.stands.setHome(G.Sx, on ? Gr.img : null);
-    G.Wn.grow = on ? Gr.fly : null; G.Sp = F.spider.make(G.St, on ? Gr.rk : Gr.rkWhole, on ? Gr.built : null); G.Fl = F.float.make(G.St); G.Cr = F.crane.make(G.St); G.Sp.pk = G.Wn.pk; G.Sp.carry = on ? Gr.fly.endless : null; // build 204: she takes her parts from the player's inventory. carry: the bands of endless flight at each count of engines, which the counter names (build 219: no engine waits for them any more)
+    G.Wn.grow = on ? Gr.fly : null; G.Sp = F.spider.make(G.St, on ? Gr.rk : Gr.rkWhole, on ? Gr.built : null); G.Fl = F.float.make(G.St); G.Cr = F.crane.make(G.St); G.Sp.pk = G.Wn.pk; F.slide.on(G); G.Sp.carry = on ? Gr.fly.endless : null; // build 204: she takes her parts from the player's inventory. carry: the bands of endless flight at each count of engines, which the counter names (build 219: no engine waits for them any more)
   }
   async function summary0() { // the summary of state 0, which the first steps' logic reads
     const dev = G.gpu.dev, U = G.E.slotU[0];
@@ -544,7 +548,7 @@ FBF.main = (function () {
     F.clock.reset(G.C, k); F.hear.reset(k); if (G.Sm) F.slowmo.reset(G.Sm); F.inputs.seek(G.I, k + 1); F.nav.reset(); G.C.paused = true;
     G.readAt = -1; G.readOut = -1; G.readLook = false; G.lookAt = -Infinity; F.stands.load(G.Sx, F.snapshot.stands(buf)); // build 144: the reads' schedule, and the plane as the newest read held it
     F.birds.reset(); F.birds.S.wave = F.snapshot.waves(buf); F.leave.reset(G.V); F.render.forget(G.R); // build 150: the sender starts again. Build 153: and the view's history, at any step that the flight goes to (build 150 left that to the draw's kernel, which saw only a way back to an older step)
-    if (G.Sp) { F.spider.reset(G.Sp, k); F.float.reset(G.Fl); F.crane.reset(G.Cr); } // build 156: and the spider, at her seat with a full load (her state is not in the snapshot; the log holds the parts that she sent)
+    F.slide.reset(); if (G.Sp) { F.spider.reset(G.Sp, k); F.float.reset(G.Fl); F.crane.reset(G.Cr); } // build 156: and the spider, at her seat with a full load (her state is not in the snapshot; the log holds the parts that she sent)
     F.trim.reset(G.Tr, F.keeper.acts(G.K)); F.trim.ask(G.Tr); // build 161: the trim that acts is the keeper's own from the snapshot, and a new solve looks at the plane as it stands
     return k;
   }
