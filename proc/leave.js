@@ -47,5 +47,7 @@ FBF.leave = (function () {
     if (part !== 0) { V.parts++; FBF.inputs.pushFrom(I, 6, part - 1, V.zero, 0, 0, fn); } // a part: its number is its label
     else FBF.inputs.pushFrom(I, 6, n + c - 1, V.zero, 0, 0, fn); // a paper square s: joints + s
   }
-  return { make: make, reset: reset, turn: turn, answer: answer };
+  function lift(V, s, I, n, fn, k) { // Sister picks up the loose square s for her veil (proc/sister.js): it leaves the step as one that left the view does, with the same gap. False: not now
+    const at = k + 1, last = V.at > I.c[14] ? V.at : I.c[14]; if (!I.live || at - last < FBF.LEAVE.gap) return false; V.at = at; V.sent++; FBF.inputs.pushFrom(I, 6, n + s, V.zero, 0, 0, fn); return true; }
+  return { make: make, reset: reset, turn: turn, answer: answer, lift: lift };
 })();

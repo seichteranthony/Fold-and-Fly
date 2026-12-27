@@ -3628,3 +3628,17 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **What it does to Pip.** With one shot in 3 s he can stop merlins of level 1 for sure, and larger birds only by luck. In waves 3, 10, 20 and 25, five each, 3 of 111 birds fell. Before it was about one in seven. A test of his (`test/unit_shots.js`) let 36 of 48 bites land at the most, and now it lets 42.
 
 **Checks here**, on the software GPU: all unit tests, one of them new, and the rounds of the combat test that the change can touch. No phone has run it at its commit.
+
+### Build 282: Sister at work (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 18:37: "Sister takes a paper off the plane to make a veil when the plane is stopped. Prefer one already on the ground. She jump/flies to fetch it. She jump flies to melee attack birds as they take bites, amazing their general health with a face hit, and can late game cut of free feet during claw strikes with her "Chopper"". To "Should I put Sister's part in with Chopper A or B?", 19:19: "Both are valid weapons."
+
+**What changed** (spec 11.4).
+
+- **Her veil** no longer comes back in the air. When the plane stands, she flies to the nearest loose sheet on the ground and folds a veil from it. With none near, she takes a sheet off the top of the plane, and Charlotte puts a new one there from the stock.
+- **A bird that bites** gets blows in the face for as long as it bites. Each one comes off its health (build 281), and a quarter of that within 5 s makes it let go.
+- **Her Chopper** cuts the feet of eagles as they strike: a bald eagle's at once, the golden eagle's at the second cut. A claw that holds the wing lets go when it is cut. Tony, 2026-12-26, 19:19, on the pictures of a razor blade on a match (A) and a tin lid on a match (B): "Both are valid weapons." So she has both, and they take turns, an eagle's visit each [the turns: Claude].
+
+**Not in it** [Claude]: her fatigue, her frying pan (a find among the cards), and words of her own for this.
+
+**Checks here.** 417 of 417 unit tests, six of them new. In six visits of a merlin of level 1 the plane lost 88 parts with her and 132 without, and the merlins had 4% of their health left. In the page on the software GPU she took a sheet off the plane, picked one up from the ground and hit a merlin that bit. No kernel changed. No phone has run it at its commit.

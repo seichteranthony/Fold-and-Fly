@@ -104,6 +104,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 
 ## What was checked
 
+Build 282, Sister at work: her new poses, the sheet, the Chopper and a cut foot join the crew's strokes. No kernel changed, and all 417 unit tests pass. No phone has run it at its commit.
+
 Build 280, dark mode (`render/tone.js`): the light picture is the same as in build 278 to the pixel, the same 119 steps end in the same state, and all 410 unit tests pass. No phone has run it at its commit.
 
 Build 278, the crew comes aboard: four more figures join the crew's strokes. No kernel and no input changed, and all 406 unit tests pass. No phone has run it at its commit.
