@@ -18,7 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #f2e6d6; }
 #pipSay { position: absolute; left: 6px; bottom: 5px; padding: 1px 7px; border-radius: 8px; background: rgba(247, 244, 236, 0.88); color: #1f2d27; font: 400 15px/17px 'Fold Brush', system-ui, sans-serif; opacity: 0; transition: opacity 0.4s; } /* whom it looks at, for a moment after a double tap */
 #pipSay.on { opacity: 1; transition: none; }
 #pip[hidden] { display: block; visibility: hidden; } /* build 214: it keeps its place, so no button moves when it comes and goes */
-#bottom { position: absolute; left: 6px; right: 6px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+#bottom { position: absolute; left: calc(6px + env(safe-area-inset-left, 0px)); right: 6px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 #status { background: rgba(247, 244, 236, 0.78); color: #1f2d27; border-radius: 6px; padding: 6px 9px; font: 14px/1.4 system-ui, sans-serif; margin-bottom: 6px; }
 #status:empty { display: none; }
 .row > button { opacity: 0.86; } /* build 260 (Tony, 2026-12-26: "Give the ui a little blend transparency."): the throttles, the status and these buttons let the game show through a little, as the instruments do (render/dials.js) */
@@ -73,6 +73,12 @@ button:disabled { opacity: 0.55; }
 #engs .prop { display: block; fill: none; stroke: currentColor; stroke-linecap: round; }
 #engs[aria-pressed=false] .prop { opacity: 0.4; }
 #levers[hidden] { display: none; }
+@media (max-height: 600px) { /* a phone that lies on its side: the altitude's line runs down the left side to the ground (render/dials.js), so the lower row begins right of it, and the throttles stand in that row, right of their pill and under the round piece */
+  #bottom { left: calc(70px + env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; pointer-events: none; }
+  #bottom .row { display: contents; }
+  #status, #report { flex: 0 0 100%; box-sizing: border-box; margin: 0; }
+  #engs { order: 1; } #levers { order: 2; margin: 0; flex: none; } #bottom .row > button:not(#engs) { order: 3; } #pie { order: 4; } #report { order: 5; }
+}
 #lever { position: relative; width: 64px; height: 164px; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; color: #1d1b18; }
 #lever i { position: absolute; display: block; pointer-events: none; }
 .stick, .shade, .head { will-change: transform; } /* build 270 (render/match.js; Tony, 2026-12-26: "Make them be yge prototypical stick, the most tightly defined of any the player is exposed to. These are tge ones we touch."): the throttles' matches */

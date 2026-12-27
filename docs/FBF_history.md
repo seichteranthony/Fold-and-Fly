@@ -3542,3 +3542,13 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **Not in it** [Claude]: answers to tap, sounds of voices, the crew's portraits, and the acorn exchange, since the game has no acorn yet. Pip has the odds for three and for five birds, because his cards have no others.
 
 **Checks here.** 404 of 404 unit tests, eight of them new. A flight of 240 steps with a cut and a talk ends in the same state as on the page of the build before it. Looked at in his phone's shape and on its side: a wave of three, a chest under the viewport, a crow, a break, a held flap, and Chris in his wheel and on the wing. No phone has run it at its commit.
+
+### Build 276: the altitude on its side (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 17:53, after he called the creases of build 274 "Perfect.": "The alti thing is broken in horizontal."
+
+**What was wrong**: on a phone that lies on its side the altitude's line had a place of its own (from build 260 on), 128 px from the left. So it stood alone in the picture, cut off from the wing's stroke that fades out where the line should go on, and it ran through the engines' own throttles from the second engine on.
+
+**What changed** (spec 9.3). There is one layout for both ways to hold the phone (`seat` in `render/dials.js`), and only its scale differs: 0.8 upright, 0.6 on its side. The wing's corner stands at the left edge, and its stroke runs on as the altitude's line down to the ground at the lower edge. The line begins as thin as the smaller wing's stroke is and swells to its own width. The lower row begins right of the line: first the throttles' pill, then the throttles beside it, under the round piece (`shell.html`). The left side keeps clear of a camera's hole in the screen (`safe-area-inset-left`). When the phone turns, the line is drawn anew at once.
+
+**Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it, and a live flight with two engines and their throttles open without an error. 404 of 404 unit tests: the one for the altitude's line goes through short lines too. The pictures of the screen on its side are drawn from the page's own parts, not by a browser. No phone has run it at its commit.
