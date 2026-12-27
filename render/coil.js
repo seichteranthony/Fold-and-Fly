@@ -27,9 +27,9 @@ FBF.coil = (function () {
   }
   function ends(tall) { const x = bend(1 - (FOOT + TURN) / tall), y = tall - FOOT; return Q.stroke('M' + x + ' ' + (y - TURN) + 'C' + x + ' ' + (y - 4) + ' ' + (x + 2) + ' ' + (y + 0.6) + ' ' + (x + 11) + ' ' + y + 'C' + (x + 22) + ' ' + (y - 1.4) + ' ' + (x + 36) + ' ' + (y + 2.2) + ' 56 ' + (y - 1.4), 3.85, { seed: 91, thin: 0.3, dry: 0.42, land: 0, lift: 20, rough: 0.07, streak: 3 }); } // the ground, the same line's last way
   const share = (A, u) => 1 - Math.pow(1 - A, u); // how much ink a stroke still lays when the share u of it is left, so that share(A, u) and share(A, 1 - u) on top of each other are as dark as A alone
-  function make(cv, tall, rgb, A, paper, thin) { // rgb and A: the ink's color and how much of it stands on the picture. thin: as for trace. The wing's picture is that much smaller too, and so is the way over which its stroke fades out
+  function make(cv, tall, ink, A, paper, thin) { // ink and A: the ink's color (render/tone.js) and how much of it stands on the picture. thin: as for trace. The wing's picture is that much smaller too, and so is the way over which its stroke fades out
     const k = Math.min(2, window.devicePixelRatio || 1); cv.width = Math.round(WIDTH * k); cv.height = Math.round(tall * k); cv.style.width = WIDTH + 'px'; cv.style.height = tall + 'px'; const x = cv.getContext && cv.getContext('2d'); if (!x || typeof Path2D !== 'function') return null;
-    const fade = x.createLinearGradient(0, 0, 0, FADE * thin), n = 16; for (let i = 0; i <= n; i++) fade.addColorStop(i / n, 'rgba(' + rgb + ',' + share(A, i / n).toFixed(4) + ')'); // the wing's stroke fades out over the same way (render/dials.js), so no seam shows
+    const fade = x.createLinearGradient(0, 0, 0, FADE * thin), n = 16; for (let i = 0; i <= n; i++) fade.addColorStop(i / n, FBF.tone.css(ink, share(A, i / n).toFixed(4))); // the wing's stroke fades out over the same way (render/dials.js), so no seam shows
     return { cv: cv, x: x, k: k, tall: tall, thin: thin, fade: fade, paper: paper, end: new Path2D(ends(tall)) };
   }
   const side = (g, i, h, first) => { // the outline's next point: h px to the side of point i

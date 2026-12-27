@@ -4,7 +4,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.birdview = (function () {
   'use strict';
-  const F = FBF, B = F.birds, BD = F.bird, NS = 'http://www.w3.org/2000/svg', RED = '#b5321c', AMBER = '#d98a1f', BLUE = '#5b7188', CREAM = '#f7f4ec';
+  const F = FBF, B = F.birds, BD = F.bird, NS = 'http://www.w3.org/2000/svg', RED = '#b5321c', AMBER = '#d98a1f', BLUE = '#5b7188', CREAM = 'rgb(var(--paper))';
   const V = { buf: null, ink: null, el: null, on: false, warn: false }, NOW = [0, 0, 0];
 
   // ---- The bodies
@@ -68,7 +68,7 @@ FBF.birdview = (function () {
 
   // ---- The marks on the page
   function make(tag, at, up) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); up.appendChild(e); return e; }
-  const INK = '#1f2d27', words = (s, size) => make('text', { 'text-anchor': 'middle', 'font-family': 'system-ui, sans-serif', 'font-weight': 600, 'font-size': size, fill: INK, stroke: CREAM, 'stroke-width': 4, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, s);
+  const INK = 'rgb(var(--text))', words = (s, size) => make('text', { 'text-anchor': 'middle', 'font-family': 'system-ui, sans-serif', 'font-weight': 600, 'font-size': size, fill: INK, stroke: CREAM, 'stroke-width': 4, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, s);
   function write(e, text, x, y) { if (e.textContent !== text) e.textContent = text; show(e, !!text); if (text) { e.setAttribute('x', x.toFixed(1)); e.setAttribute('y', y.toFixed(1)); } }
   function signs(W, w, h) { // build 251: who comes, and the countdown that flashes (proc/birds.js's sign), over the nose of the plane: under the small viewport of a phone, and under the birds as they fly in
     const E = V.el, L = B.sign(W), y = 0.31 * h, on = Math.floor(performance.now() / 450) % 3 !== 2; write(E.sign[0], L[0], w / 2, y); write(E.sign[1], on ? L[1] : '', w / 2, L[0] ? y + 18 : y); }

@@ -134,9 +134,7 @@ fn ribbon(s: Stroke, vi: u32) -> SOut {
   return o;
 }
 const INK = vec3<f32>(0.085, 0.075, 0.07); const BRN = vec3<f32>(0.30, 0.185, 0.105); const RED = vec3<f32>(0.74, 0.16, 0.10); const ORANGE = vec3<f32>(0.93, 0.50, 0.10); const PAPER = vec3<f32>(0.988, 0.976, 0.953);
-fn tone(c: vec3<f32>) -> vec3<f32> { // dark mode: black and white change places, and each color keeps its hue and its full strength
-  if (bru.s.w < 0.5) { return c; } let d = (c + 1.0 - max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * 0.93 + 0.045; let l = (d.r + d.g + d.b) / 3.0; return clamp(vec3<f32>(l * 1.03) + (d - l) * 1.7, vec3<f32>(0.0), vec3<f32>(1.0));
-}
+fn tone(c: vec3<f32>) -> vec3<f32> { return turnedBy(c, bru.s.w); } // dark mode (draw.wgsl's turnedBy), by the brush's own numbers: not every picture of the brush has the camera's
 fn tex(u: f32, v: f32) -> f32 { return textureSampleLevel(btex, bsam, vec2<f32>(u, v) * 0.00390625, 0.0).r; }
 fn grainAt(p: vec2<f32>) -> f32 { return 0.5; } // no grain on the screen (Tony, 2026-12-25, 15:07: "The paper grain feels like a dirty screen kinda."): white paper is clean, a stroke's grain is its own bristles, and the land's washes carry theirs on the ground (land.wgsl's grainOn). It stays for the trees' paint alone (forestlab), which still asks for it
 fn hash1(x: f32) -> f32 { return fract(sin(x * 12.9898 + 4.1414) * 43758.5453); }

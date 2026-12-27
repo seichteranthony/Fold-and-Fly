@@ -17,7 +17,7 @@ struct Cam {
   fm: vec4<f32>,  // the wing's spar at the split between its halves, and (z, build 205) that split's rib. Build 147, for the paper: w the count of sticks (a square's marks follow the sticks' in mrk)
   eye: vec4<f32>, // the eye's place, and the pixels a meter takes at a meter from it
   floor: vec4<f32>, // the shift of the ground and its lines (build 135): none at home and in a throw. In a cruise the floor's picture follows the plane: whole meters along x and y, and a set depth under the plane's smoothed height. w: how far the lines reach each way from their middle (m)
-  gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), 0, 0, 0
+  gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), then 1 in dark mode (turned), 0, 0
   pat: vec4<f32>,  // build 199: in the valley, the ground mesh's square (x0, y0, x1, y1), where the terrain draws nothing (fsT): the mesh is the step's own ground there
   fog: vec4<f32>,  // build 199: the terrain's fog to the sky, from x m to y m from the eye
   sun: vec4<f32>,  // build 216: the way to the still light behind the camera that casts the plane's shadow (a unit vector: render.js's LAMP; build 223: it turns with the plane's heading), and lights nothing else; w 1 while the paper casts its shadow's outline
@@ -27,6 +27,11 @@ struct Cam {
   orb: vec4<f32>,  // the disc in the sky: x 0 none, 1 the sun, 2 the moon; y its size (the tangent of its radius); z, w the way to it, its x and its y
 }
 @group(0) @binding(0) var<uniform> cam: Cam;
+// Dark mode (render/tone.js; Tony, 2026-12-15: "This game will require a dark mode with inverted white/black for all graphical features.", and 2026-12-24: it "doesn't mute pizazz"): black and white change places, and each color keeps its hue and its full strength. Every color that a picture gets goes through this one place, here and in the brush (its tone)
+fn turnedBy(c: vec3<f32>, dark: f32) -> vec3<f32> {
+  if (dark < 0.5) { return c; } let d = (c + 1.0 - max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * 0.93 + 0.045; let l = (d.r + d.g + d.b) / 3.0; return clamp(vec3<f32>(l * 1.03) + (d - l) * 1.7, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+fn turned(c: vec3<f32>) -> vec3<f32> { return turnedBy(c, cam.gnd.y); }
 @group(0) @binding(1) var<storage, read> pos: array<vec4<f32>>; // 2 a joint: the place's high part, its low part (a line needs only the high part)
 @group(0) @binding(2) var<storage, read> old: array<vec4<f32>>; // 3 a joint: the place a step before (high, low), then its velocity
 @group(0) @binding(3) var<storage, read> lnk: array<vec4<u32>>;
@@ -173,7 +178,7 @@ struct WOut {
   return o;
 }
 @fragment fn fsW(i: WOut) -> @location(0) vec4<f32> {
-  return vec4<f32>(mix(i.c, vec3<f32>(0.13, 0.12, 0.1), shadowLine(i.w)), 1.0);
+  return vec4<f32>(turned(mix(i.c, vec3<f32>(0.13, 0.12, 0.1), shadowLine(i.w))), 1.0);
 }
 struct TOut {
   @builtin(position) p: vec4<f32>,
@@ -191,7 +196,7 @@ struct TOut {
   let line = shadowLine(i.w);
   if (i.w.x > cam.pat.x && i.w.x < cam.pat.z && i.w.y > cam.pat.y && i.w.y < cam.pat.w) { discard; }
   let f = smoothstep(cam.fog.x, cam.fog.y, distance(i.w, cam.eye.xyz));
-  return vec4<f32>(mix(mix(i.c, vec3<f32>(0.13, 0.12, 0.1), line), vec3<f32>(0.95, 0.9, 0.84), f), 1.0);
+  return vec4<f32>(turned(mix(mix(i.c, vec3<f32>(0.13, 0.12, 0.1), line), vec3<f32>(0.95, 0.9, 0.84), f)), 1.0);
 }
 struct OOut {
   @builtin(position) p: vec4<f32>,
@@ -207,7 +212,7 @@ struct OOut {
 @fragment fn fsO(i: OOut) -> @location(0) vec4<f32> { // a disc, or the crescent that a second disc leaves of it, in one flat color: a stand-in until the brush draws them
   let r = length(i.q); let e = max(fwidth(r), 1e-4); let m = length(i.q - vec2<f32>(0.42, 0.18)); let n = max(fwidth(m), 1e-4);
   let moon = cam.orb.x > 1.5; let full = 1.0 - smoothstep(1.0 - e, 1.0 + e, r);
-  return vec4<f32>(select(vec3<f32>(0.93, 0.5, 0.22), vec3<f32>(0.42, 0.47, 0.58), moon), full * select(1.0, smoothstep(0.86 - n, 0.86 + n, m), moon));
+  return vec4<f32>(turned(select(vec3<f32>(0.93, 0.5, 0.22), vec3<f32>(0.42, 0.47, 0.58), moon)), full * select(1.0, smoothstep(0.86 - n, 0.86 + n, m), moon));
 }
 struct LOut {
   @builtin(position) p: vec4<f32>,
@@ -227,7 +232,7 @@ struct LOut {
   // shows on no screen: a dense screen still drew the lines at a quarter of their strength there
   let v = cam.eye.xyz - i.w; let d = max(length(v), 1e-3); let px = cam.eye.w * abs(v.z) / (d * d);
   let rim = max(abs(i.w.x - cam.floor.x), abs(i.w.y - cam.floor.y)); let edge = clamp((cam.floor.w - rim) / (0.3 * cam.floor.w), 0.0, 1.0);
-  return vec4<f32>(vec3<f32>(0.55, 0.62, 0.45) * 0.9136 * 0.78, clamp(1.0 - 2.0 / max(px, 1e-6), 0.0, 1.0) * edge);
+  return vec4<f32>(turned(vec3<f32>(0.55, 0.62, 0.45) * 0.9136 * 0.78), clamp(1.0 - 2.0 / max(px, 1e-6), 0.0, 1.0) * edge);
 }
 
 struct GOut {
@@ -239,7 +244,7 @@ struct GOut {
   var o: GOut; o.p = cam.vp * vec4<f32>(q.xyz, 1.0); o.p = vec4<f32>(o.p.xy + o.p.w * s * vec2<f32>(f32(t & 1u), f32(t >> 1u)), o.p.zw); o.a = q.w;
   return o;
 }
-@fragment fn fsG(i: GOut) -> @location(0) vec4<f32> { return vec4<f32>(0.97, 0.98, 1.0, i.a); }
+@fragment fn fsG(i: GOut) -> @location(0) vec4<f32> { return vec4<f32>(turned(vec3<f32>(0.97, 0.98, 1.0)), i.a); }
 
 struct COut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> }
 @vertex fn vsC(@builtin(instance_index) t: u32, @location(0) q: vec4<f32>) -> COut { // build 214: the spider's crane and its web string (render.js's crane), as lines two pixels wide, as the ghosts are. q: a place in the world, and w what the line is there and how strong it shows: 0 to 1 a stick of the crane, 2 to 3 the web,
@@ -250,7 +255,7 @@ struct COut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> }
   o.p = cam.vp * vec4<f32>(x, 1.0); o.p = vec4<f32>(o.p.xy + o.p.w * s * vec2<f32>(f32(t & 1u), f32(t >> 1u)), o.p.zw);
   return o;
 }
-@fragment fn fsC(i: COut) -> @location(0) vec4<f32> { return i.c; }
+@fragment fn fsC(i: COut) -> @location(0) vec4<f32> { return vec4<f32>(turned(i.c.rgb), i.c.a); }
 
 // ---- The birds (build 237). Outside our drawing a bird is a cartoon on cut paper that lies over the page; each part of it that touches something of ours turns into brush strokes in the drawing (Tony, 2026-12-25: "cartoon paper cutouts ... to the standard line art of our drawing", "just the individual feather, etc.")
 // The cutout: its mesh (render/bird.js) goes into a small picture of its own (vsB, fsB), and then that picture lies over the page with its ink edge, its rim of paper and its shadow (vsQ, fsQ)
@@ -270,9 +275,9 @@ struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's
   let m = cam.vp * vec4<f32>(mid.xyz + base0, 1.0); var o: BOut; o.p = cam.vp * vec4<f32>(x, 1.0); if (crop.z > 0.0) { o.p = vec4<f32>((o.p.xy - (birdMid(m, mid.w) + crop.xy) * o.p.w) / crop.zw, o.p.zw); } o.c = vec4<f32>(c.rgb, g.w); o.n = n; o.w = e - x; return o;
 }
 @fragment fn fsB(i: BOut) -> @location(0) vec4<f32> { // flat color with one step of shade, as a cartoon has it
-  if (i.c.a > 0.0) { return vec4<f32>(0.10, 0.095, 0.09, 1.0); }
+  if (i.c.a > 0.0) { return vec4<f32>(turned(vec3<f32>(0.10, 0.095, 0.09)), 1.0); }
   var n = normalize(i.n); n = select(-n, n, dot(n, i.w) >= 0.0); let l = dot(n, normalize(vec3<f32>(-0.35, -0.5, 0.8)));
-  return vec4<f32>(i.c.rgb * mix(0.74, 1.04, smoothstep(0.02, 0.06, l)), 1.0);
+  return vec4<f32>(turned(i.c.rgb * mix(0.74, 1.04, smoothstep(0.02, 0.06, l))), 1.0);
 }
 @group(0) @binding(24) var birdPic: texture_2d<f32>;
 @group(0) @binding(25) var birdSam: sampler;
@@ -308,7 +313,7 @@ fn birdOff(i: QOut, q: vec2<f32>) -> f32 { // how far a point lies from the bird
   let top = 0.94 * birdTop(i); let r = min(0.8 * top, i.w.y * (0.80 + 0.40 * birdN(own.x * 0.045, own.y * 0.045))); // the scissors' cut is not quite even
   let ink = max(col.a, clamp(i.w.x - d + 0.5, 0.0, 1.0)); let a = max(ink, clamp(r - d + 0.5, 0.0, 1.0));
   let sh = 0.58 * (1.0 - smoothstep(0.0, min(top, r + i.w.z), birdOff(i, q - i.w.w * vec2<f32>(0.5, 0.87)))) + 0.22 * (1.0 - smoothstep(r - 1.0, max(r, min(top, r + 0.55 * i.w.z)), d)); // its shadow falls down and to the right, and a little lies all round where the paper is close over the page
-  var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = mix(c, vec3<f32>(0.085, 0.08, 0.075), ink); c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
+  var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = turned(mix(c, vec3<f32>(0.085, 0.08, 0.075), ink)); /* its own colors have changed places in the picture already (fsB, fsV) */ c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
   return vec4<f32>(c * a, a + (1.0 - a) * min(sh, 0.62));
 }
 // The strokes: ribbons that face the eye, the brush lab's own stroke (render/brush.wgsl's vsK and fsK) in plain ink. An instance is one piece of a stroke
@@ -343,7 +348,7 @@ fn birdGrain(p: vec2<f32>, S: f32) -> f32 { let q = p / S; let a = 0.6 * birdN(q
   let v = clamp(y / h, -1.0, 1.0) * 0.5 + 0.5; let br = 0.62 * birdN(u * 14.0 + seed * 17.3, v * 10.0 + seed * 3.1) + 0.38 * birdN(u * 52.0 + seed * 5.0, v * 23.0 + 31.0); let dr = i.k.z * (0.15 + 0.75 * smoothstep(0.35, 1.0, un)) * clamp(h / (2.2 * S), 0.25, 1.0);
   a *= smoothstep(dr - 0.16, dr + 0.16, br + 0.12); a = clamp(a * (0.92 + 0.15 * smoothstep(0.55, 0.95, B) + 0.1 * (br - 0.5)) * 1.04, 0.0, 1.0); a = 0.3 * (clamp(2.0 * a, 0.0, 1.0) * g + clamp(2.0 * a - 1.0, 0.0, 1.0) * (1.0 - g)) + 0.7 * a; // the paper's grain takes the ink on its peaks first
   let paint = floor(i.k.w / 100.0); a *= select(1.0, fract(i.k.w), paint > 1.5); // build 243: a mark's own paint (render/bird.js's RED and INK) and how strong it is. A bird's strokes are plain ink
-  return vec4<f32>(select(vec3<f32>(0.085, 0.075, 0.07), vec3<f32>(0.76, 0.13, 0.07), paint == 2.0) * a, a);
+  return vec4<f32>(turned(select(vec3<f32>(0.085, 0.075, 0.07), vec3<f32>(0.76, 0.13, 0.07), paint == 2.0)) * a, a);
 }
 
 struct HOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) k: u32 }
@@ -361,7 +366,8 @@ fn wheelAt(vi: u32, a: vec4<f32>, b: vec4<f32>, x: vec4<f32>, y: vec4<f32>) -> H
   } else { let t = 0.2617994 * f32((vi - 12u) / 6u + select(0u, 1u, one)); c += select(-1.0, 1.0, two) * axle + cos(t) * u + sin(t) * v; o.q = vec2<f32>(t, select(0.0, 1.0, two)); o.k = kind + 4u; }
   o.p = cam.vp * vec4<f32>(c, 1.0); return o;
 }
-@fragment fn fsH(i: HOut) -> @location(0) vec4<f32> { // a leg's wheel is ink with a light hub. A hamster's is an open wheel in greys: a rim, eight spokes and a hub
+@fragment fn fsH(i: HOut) -> @location(0) vec4<f32> { let c = wheelInk(i); return vec4<f32>(turned(c.rgb), c.a); }
+fn wheelInk(i: HOut) -> vec4<f32> { // a leg's wheel is ink with a light hub. A hamster's is an open wheel in greys: a rim, eight spokes and a hub
   let r = length(i.q); let e = fwidth(r); let kind = i.k & 3u; let band = i.k >= 4u; let f = abs(fract(atan2(i.q.y, i.q.x) / 0.7853982) - 0.5) * 0.7853982 * r; // f: the way across to the next spoke, as a share of the radius
   if (!band && r > 1.0) { discard; }
   if (kind == 1u) {
@@ -387,7 +393,8 @@ struct UOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear)
 }
 fn penH(p: vec2<f32>) -> f32 { let q = fract(p * vec2<f32>(0.1031, 0.1030) + 0.137); let d = q + dot(q, q.yx + 33.33); return fract((d.x + d.y) * d.x * 7.13); }
 fn penN(p: vec2<f32>) -> f32 { let i = floor(p); let f = fract(p); let w = f * f * (3.0 - 2.0 * f); return mix(mix(penH(i), penH(i + vec2<f32>(1.0, 0.0)), w.x), mix(penH(i + vec2<f32>(0.0, 1.0)), penH(i + vec2<f32>(1.0, 1.0)), w.x), w.y); }
-@fragment fn fsU(i: UOut) -> @location(0) vec4<f32> {
+@fragment fn fsU(i: UOut) -> @location(0) vec4<f32> { let c = figure(i); return vec4<f32>(turned(c.rgb), c.a); }
+fn figure(i: UOut) -> vec4<f32> {
   let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let d = length(e); let r = mix(i.s.y, i.s.z, t); let mode = floor(0.5 * i.s.w);
   if (mode < 0.5) { let v = i.c.w * mix(i.s.w, 1.0, t) * clamp(r + 0.5 - d, 0.0, 1.0); if (v < 0.02) { discard; } return vec4<f32>(i.c.xyz, v); }
   let k = i.s.w - 2.0 * mode; let mm = i.u.z; let X = i.u.xy; let Y = vec2<f32>(-X.y, X.x); let P = (i.m.xy + X * i.q.x + Y * i.q.y - i.m.zw) / mm; let n = (X * e.x + Y * e.y) / max(r, 0.5); // P: the place on the figure (mm on its picture, y up); n: the way out from the stroke's middle
@@ -403,7 +410,7 @@ fn penN(p: vec2<f32>) -> f32 { let i = floor(p); let f = fract(p); let w = f * f
 }
 
 @fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
-  return i.c;
+  return vec4<f32>(turned(i.c.rgb), i.c.a);
 }
 
 // ---- The paper (build 147, spec 4.1): each paper square as two triangles on its four corners, in front of its own sticks for an eye on its outside (vsP). It hides what is
@@ -510,8 +517,8 @@ fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: t
   return o;
 }
 @fragment fn fsP(i: POut) -> @location(0) vec4<f32> {
-  let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(plume(i.v, i.q, small) * i.c.x / 0.94, 1.0); }
-  return vec4<f32>(i.c, 1.0);
+  let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(turned(plume(i.v, i.q, small) * i.c.x / 0.94), 1.0); }
+  return vec4<f32>(turned(i.c), 1.0);
 }
 @vertex fn vsS(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { // build 216: the paper as the sun sees it: each square that shows, as the page draws it (its holes, its flaps, its loose squares in the air), from straight along the sun's way. No stick
   let P = paperOf(vi / 6u); if (P.on < 0.5 || P.K == 10u) { return vec4<f32>(2.0, 2.0, 2.0, 1.0); } // (10: it lies on the ground)

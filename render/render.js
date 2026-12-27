@@ -14,11 +14,12 @@ FBF.render = (function () {
     }
     return o;
   }
+  const DAY = { r: 0.95, g: 0.9, b: 0.84, a: 1 }, NIGHT = { r: 0.233, g: 0.154, b: 0.059, a: 1 }; // the sky behind the older drawing, and the same in dark mode (draw.wgsl's turnedBy)
   function create(gpu, E, base) { // base (build 179): a renderer whose shaders and pipelines this one shares, for a view of a test's own engine (the accept test's checks on the screen): it makes only
     // its own buffers and bind groups, and no record of what shows (shows takes no such view)
     const dev = gpu.dev, U = GPUBufferUsage;
     const R = { dev: dev, ctx: gpu.ctx, fmt: gpu.fmt, E: E, cam: dev.createBuffer({ size: CAMF * 4, usage: U.UNIFORM | U.STORAGE | U.COPY_SRC | U.COPY_DST }), camData: new Float32Array(CAMF), depth: null, w: 0, h: 0, paper: true, nq: 0, psd: null, base: base || null, win: null };
-    const B = (b, type) => ({ binding: b, visibility: GPUShaderStage.VERTEX, buffer: { type: type } });
+    const B = (b, type) => ({ binding: b, visibility: b ? GPUShaderStage.VERTEX : GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: type } }); // 0, the camera's numbers: the fragments read dark mode there
     R.bgl = base ? base.bgl : dev.createBindGroupLayout({ entries: [B(0, 'uniform'), B(1, 'read-only-storage'), B(2, 'read-only-storage'), B(3, 'read-only-storage'), B(4, 'read-only-storage'), B(5, 'read-only-storage'), B(6, 'read-only-storage'), B(8, 'read-only-storage')] });
     R.bg = dev.createBindGroup({ layout: R.bgl, entries: [{ binding: 0, resource: { buffer: R.cam } }].concat(['pos', 'old', 'lnk', 'lne', 'trn', 'mrk'].map((k, i) => ({ binding: i + 1, resource: { buffer: E.buf[k] } }))).concat([{ binding: 8, resource: { buffer: E.buf.sqr } }]) }); // sqr: the flaps' table after the squares
     const Wv = worldMesh(E.W); R.wn = Wv.length / 9; R.gn = Wv.gn || 0; R.gp = Wv.gp || 0; R.valley = false; R.terr = null; // the world's triangles: place, normal, color: 9 floats a vertex. The ground's R.gn vertices come first (build 198: its mesh,
@@ -81,7 +82,7 @@ FBF.render = (function () {
       R.abg = dev.createBindGroup({ layout: bgl, entries: [[18, R.aimu], [19, E.buf.sum], [20, R.anc], [21, R.cam]].map((e) => ({ binding: e[0], resource: { buffer: e[1] } })) });
       R.aimPromise = dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [bgl] }), compute: { module: R.mod, entryPoint: 'aimC' } });
     }
-    R.color = { view: null, clearValue: { r: 0.95, g: 0.9, b: 0.84, a: 1 }, loadOp: 'clear', storeOp: 'store' }; // a pastel sky for now
+    R.color = { view: null, clearValue: DAY, loadOp: 'clear', storeOp: 'store' }; // a pastel sky for now
     R.depthAtt = { view: null, depthClearValue: 1, depthLoadOp: 'clear', depthStoreOp: 'discard' };
     R.desc = { colorAttachments: [R.color], depthStencilAttachment: R.depthAtt, timestampWrites: undefined };
     return R;
@@ -185,7 +186,7 @@ FBF.render = (function () {
     const u = R.aimU, f = R.aimF; u[0] = k; u[1] = Math.max(0, k - R.aimK); u[2] = aim.cut || k < R.aimK || k - R.aimK > FBF.LAYOUT.sumSlots - 2 ? 1 : 0; u[3] = FBF.LAYOUT.sumSlots; f[4] = aim.at[0]; f[5] = aim.at[1]; f[6] = aim.at[2]; f[7] = aim.w; f[8] = aim.J[0]; f[9] = aim.J[1]; f[10] = aim.J[2]; u[11] = aim.k; u[12] = aim.set < 0 ? 0xFFFFFFFF : aim.set; R.aimK = k; // (build 241: the balance point's jumps, up to the step aim.k, and the newest set)
     R.dev.queue.writeBuffer(R.aimu, 0, f); const cp = enc.beginComputePass(); cp.setPipeline(R.aimPipe); cp.setBindGroup(0, R.abg); cp.dispatchWorkgroups(1); cp.end();
   }
-  function draw(R, enc, vp, fn, ts, aim) { stage(R, enc, vp, fn, aim); R.desc.timestampWrites = ts; paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg, 0); } // one picture: what it needs, then its own pass
+  function draw(R, enc, vp, fn, ts, aim) { stage(R, enc, vp, fn, aim); R.color.clearValue = R.dark ? NIGHT : DAY; R.desc.timestampWrites = ts; paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg, 0); } // one picture: what it needs, then its own pass
   function stage(R, enc, vp, fn, aim) { // what a picture needs before its pass, whoever paints it (this file, or the brush: render/brush.js): the camera's numbers, with the sticks blended at fn[FBF.FN.alpha] between the two newest steps, the shadow's picture and the birds' pictures. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none
     const c = R.camData;
     for (let i = 0; i < 16; i++) c[i] = vp[i];
@@ -197,6 +198,7 @@ FBF.render = (function () {
     // Build 199: not in the valley, whose ground stays where it is (Tony's "A, ish")
     if (R.valley && W) terrainUpdate(R, fn[FBF.FN.eye], fn[FBF.FN.eye + 1]); // build 199: the valley's tiles round the eye
     c[36] = fl ? fn[FBF.FN.floor] : 0; c[37] = fl ? fn[FBF.FN.floor + 1] : 0; c[38] = fl ? Math.max(0, fn[FBF.FN.floor + 2] - W.Wd.W.glide - W.ground) : 0; c[39] = R.reach; // and the lines' reach, for their fade toward the field's end
+    if (FBF.tone) R.dark = FBF.tone.dark; c[41] = R.dark || 0; // dark mode (render/tone.js); a lab has its own switch
     c[40] = R.gn; // build 198: the ground's vertices at the world's start (draw.wgsl's vsW shifts them alone)
     const M = W && W.mesh; // build 199: in the valley, the mesh's square, where the terrain draws nothing (draw.wgsl's fsT), and the terrain's fog; elsewhere a square that holds nothing
     if (R.valley && M) { c[44] = M.x0; c[45] = M.y0; c[46] = M.x0 + M.N * M.dg; c[47] = M.y0 + M.N * M.dg; } else { c[44] = 1; c[45] = 1; c[46] = -1; c[47] = -1; } c[48] = TT.fog[0]; c[49] = TT.fog[1];
@@ -244,8 +246,8 @@ FBF.render = (function () {
   const BIRD = { max: 8, all: 16, px: 768, wide: 1024, ink: 0.0085, rim: 0.026, soft: 0.022, fall: 0.022, line: 0.0042 }; // Claude's numbers: the pictures of cut paper at once (build 243: 5, a raven's stones have their own; build 251: 7, for a wave; build 258: 8, the marks of the hits have one), the things in the list of a frame (those with a picture come first), a picture's longest side (px; build 251: 768 in place of 512, so a near bird is sharp, and 1024 for a picture that many birds share), and in shares of a bird's span: the ink edge, the paper's rim, the soft edge of its shadow, how far the shadow falls, and the ink lines inside
   function birdMake(R) {
     const dev = R.dev, U = GPUBufferUsage, T = GPUTextureUsage, V = GPUShaderStage.VERTEX, F = GPUShaderStage.FRAGMENT, X = { list: [], view: [{}, {}] }, attr = (n, first, off) => Array.from({ length: n }, (_, i) => ({ shaderLocation: first + i, offset: (off || 0) + 16 * i, format: 'float32x4' }));
-    X.bgl = dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: V, buffer: { type: 'uniform' } }, { binding: 1, visibility: V, buffer: { type: 'read-only-storage' } }, { binding: 2, visibility: V, buffer: { type: 'read-only-storage' } }, { binding: 24, visibility: F, texture: {} }, { binding: 25, visibility: F, sampler: {} }, { binding: 26, visibility: F, texture: {} }, { binding: 27, visibility: F, sampler: {} }, { binding: 28, visibility: F, texture: {} }, { binding: 30, visibility: V, buffer: { type: 'uniform' } }] }); X.dgl = dev.createBindGroupLayout({ entries: [{ binding: 24, visibility: F, texture: {} }, { binding: 25, visibility: F, sampler: {} }] });
-    X.cgl = dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: V, buffer: { type: 'uniform' } }, { binding: 1, visibility: V, buffer: { type: 'read-only-storage' } }, { binding: 2, visibility: V, buffer: { type: 'read-only-storage' } }, { binding: 29, visibility: V, buffer: { type: 'uniform' } }] }); X.turn = dev.createBuffer({ size: 48 * FBF.bird.TURNS, usage: U.UNIFORM | U.COPY_DST }); // build 251: each bird's turn (render/bird.js's table)
+    X.bgl = dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: V | F, buffer: { type: 'uniform' } }, { binding: 1, visibility: V, buffer: { type: 'read-only-storage' } }, { binding: 2, visibility: V, buffer: { type: 'read-only-storage' } }, { binding: 24, visibility: F, texture: {} }, { binding: 25, visibility: F, sampler: {} }, { binding: 26, visibility: F, texture: {} }, { binding: 27, visibility: F, sampler: {} }, { binding: 28, visibility: F, texture: {} }, { binding: 30, visibility: V, buffer: { type: 'uniform' } }] }); X.dgl = dev.createBindGroupLayout({ entries: [{ binding: 24, visibility: F, texture: {} }, { binding: 25, visibility: F, sampler: {} }] });
+    X.cgl = dev.createBindGroupLayout({ entries: [{ binding: 0, visibility: V | F, buffer: { type: 'uniform' } }, { binding: 1, visibility: V, buffer: { type: 'read-only-storage' } }, { binding: 2, visibility: V, buffer: { type: 'read-only-storage' } }, { binding: 29, visibility: V, buffer: { type: 'uniform' } }] }); X.turn = dev.createBuffer({ size: 48 * FBF.bird.TURNS, usage: U.UNIFORM | U.COPY_DST }); // build 251: each bird's turn (render/bird.js's table)
     const inst = { arrayStride: 96, stepMode: 'instance', attributes: attr(6, 4) }, over = { color: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } }, lay = (l) => dev.createPipelineLayout({ bindGroupLayouts: [l] });
     const cut = dev.createRenderPipelineAsync({ layout: lay(X.cgl), vertex: { module: R.mod, entryPoint: 'vsB', buffers: [{ arrayStride: FBF.bird.STRIDE, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'snorm8x4' }, { shaderLocation: 3, offset: 20, format: 'unorm8x4' }] }, inst] }, fragment: { module: R.mod, entryPoint: 'fsB', targets: [{ format: 'rgba8unorm' }] }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' } });
     const own = dev.createRenderPipelineAsync({ layout: lay(X.cgl), vertex: { module: R.mod, entryPoint: 'vsB', buffers: [{ arrayStride: FBF.bird.STRIDE, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }, { shaderLocation: 1, offset: 12, format: 'snorm8x4' }, { shaderLocation: 2, offset: 16, format: 'snorm8x4' }, { shaderLocation: 3, offset: 20, format: 'unorm8x4' }] }, inst] }, fragment: { module: R.mod, entryPoint: 'fsB', targets: [{ format: R.fmt }] }, primitive: { topology: 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less' } }); // what a bird carries, in the drawing
@@ -326,7 +328,7 @@ FBF.render = (function () {
     const c = P.c; c.set(R.camData); for (let i = 0; i < 16; i++) c[i] = vp[i]; // the main view's numbers, with this view's own
     c[32] = eye[0]; c[33] = eye[1]; c[34] = eye[2]; c[35] = 0.5 * h / Math.tan(0.5 * eye[6]); c[65] = Math.max(0.7, 0.5 * c[65]); // (build 216: a thinner outline)
     dev.queue.writeBuffer(P.cam, 0, c);
-    P.desc.timestampWrites = ts;
+    P.color.clearValue = R.dark ? NIGHT : DAY; P.desc.timestampWrites = ts;
     if (R.bn > 0) birdPics(R, enc, 1, vp, P.cam, c, w, h);
     paint(R, enc.beginRenderPass(P.desc), P.bg, P.wbg, P.pbg, 1);
     P.dst.texture = R.tex; P.dst.origin.x = rect.x; P.dst.origin.y = rect.y; enc.copyTextureToTexture(P.src, P.dst, P.size); // its descriptors made once (the perf spec: no allocation in the frame loop)

@@ -7,7 +7,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.bubble = (function () {
   'use strict';
-  const Q = FBF.quill, INK = '#1d1b18', PAPER = '#f7f4ec', r1 = (v) => Math.round(v * 100) / 100, pts = (P) => P.map((p) => r1(p[0]) + ' ' + r1(p[1])).join('L');
+  const Q = FBF.quill, INK = 'rgb(var(--ink))', PAPER = 'rgb(var(--paper))', r1 = (v) => Math.round(v * 100) / 100, pts = (P) => P.map((p) => r1(p[0]) + ' ' + r1(p[1])).join('L');
   const K = 1.42, W = 2, LINE = 24, MOST = 194, ROWS = 3, PAD = [19, 15.5], SIDE = 28, TOP = [141, 196, 228], RUN = 0.3, WORDS = 0.42; // the letters' scale and their brush; px from line to line, of the longest line, and the most lines; px from the outline to the words; px from the screen's right side (the paper's line stands there: render/dials.js) and from its top: with nothing under the viewport, under a bird's chest, and under the button that opens a pile of them (render/chest.js); s in which the line runs in, and the share of a line's time in which its words come. The numbers are Claude's
   const CSS = '#bubble{position:absolute;z-index:1;left:0;top:env(safe-area-inset-top,0px);width:0;height:0;pointer-events:none;opacity:0;transition:opacity 0.16s;will-change:opacity}#bubble.on{opacity:1;transition:none}#bubble svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}#bubble .run{stroke-dasharray:1 1;animation:bbrun ' + RUN + 's cubic-bezier(0.3,0,0.4,1) backwards}@keyframes bbrun{from{stroke-dashoffset:1}}#bubble .in{animation:bbin 0.12s ease-out backwards}@keyframes bbin{from{opacity:0}}' +
     '#bubbleWho{position:absolute;right:9px;bottom:5px;opacity:0;transition:opacity 0.4s;pointer-events:none}#bubbleWho.on{opacity:1;transition:none}#bubbleWho svg{display:block;overflow:visible}';

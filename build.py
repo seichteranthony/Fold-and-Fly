@@ -4,7 +4,7 @@
 import sys, os, json, hashlib, subprocess
 
 ORDER = [  # the modules, in the order in which the page runs them; a .wgsl file goes in as a string, under its key in FBF.wgsl
-    ('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''),
+    ('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''), ('render/tone.js', ''),
     ('particle/frame.wgsl', 'frame'), ('render/draw.wgsl', 'draw'), ('render/brush.wgsl', 'brush'), ('render/land.wgsl', 'land'), ('render/rocks.wgsl', 'rocks'), ('forestlab/paint.wgsl', 'paint'), ('render/small.wgsl', 'small'),
     ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', ''), ('proc/world.js', ''), ('proc/pickups.js', ''), ('proc/loot.js', ''), ('proc/energy.js', ''), ('proc/blocks.js', ''),
     ('particle/engine.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('render/steps.js', ''), ('render/brush.js', ''), ('render/rocks.js', ''), ('render/land.js', ''), ('proc/gpu.js', ''), ('proc/rng.js', ''), ('proc/clock.js', ''), ('proc/inputs.js', ''), ('proc/ring.js', ''), ('proc/slowmo.js', ''), ('proc/opts.js', ''),

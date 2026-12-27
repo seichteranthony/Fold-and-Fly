@@ -58,7 +58,6 @@ Revert build 256's commit and push. The page is build 255's again a minute later
 - The house at the start: only the ground's shape.
 - The night: the moon shows, and nothing gets darker yet.
 - The traveling crease of a fold.
-- The sun and moon sign with the dark mode.
 
 Most pickups hang in the trees. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
 
@@ -104,6 +103,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+Build 280, dark mode (`render/tone.js`): the light picture is the same as in build 278 to the pixel, the same 119 steps end in the same state, and all 410 unit tests pass. No phone has run it at its commit.
 
 Build 278, the crew comes aboard: four more figures join the crew's strokes. No kernel and no input changed, and all 406 unit tests pass. No phone has run it at its commit.
 
