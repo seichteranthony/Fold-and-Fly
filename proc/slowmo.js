@@ -28,9 +28,9 @@ FBF.slowmo = (function () {
     const mid = new Float64Array(St.nS * 3); for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4] * 4, j = St.lnk[k * 4 + 1] * 4; for (let c = 0; c < 3; c++) mid[k * 3 + c] = 0.5 * (St.pos[i + c] + St.pos[j + c]); }
     const B = FBF.PHYS.build, g = B.glue, w = B.stick.width, area = 4 * w * w; // the four sides that grip an end, one stick width deep (Tony's call 1B at build 112)
     const s = g.strength * g.whole, fEnd = s * (area + g.endGrain * w * w), eEnd = s * s * g.t / (2 * g.E) * area; // N: a glued end's strength in pull; J: the energy its glue holds at that strength. Build 230: at a whole joint, as the first end to let go has it
-    return { St: St, xs: xs, mid: mid, fEnd: fEnd, eStick: 2 * eEnd, on: 0, until: 0, t: 0, breaks: -1, guess: 0, depth: 0, from: 0, crashes: 0, order: new Int32Array(St.nS), dep: new Float64Array(St.nS), last: null }; // from: the first step that counts (a reset's)
+    return { St: St, xs: xs, mid: mid, fEnd: fEnd, eStick: 2 * eEnd, on: 0, until: 0, t: 0, breaks: -1, guess: 0, depth: 0, from: 0, asked: 0, crashes: 0, order: new Int32Array(St.nS), dep: new Float64Array(St.nS), last: null }; // from: the first step that counts (a reset's). asked (build 284): the depth that the page asks for before a hit (ask)
   }
-  function reset(M, C, s) { M.on = 0; M.until = 0; M.t = 0; M.breaks = -1; M.guess = 0; M.depth = 0; M.last = null; M.from = s || 0; if (C) C.goal = 0; } // home, a throw or a set (from step s): no hit holds the slow motion, and the clock eases back to the top pip
+  function reset(M, C, s) { M.on = 0; M.until = 0; M.t = 0; M.breaks = -1; M.guess = 0; M.depth = 0; M.last = null; M.asked = 0; M.from = s || 0; if (C) C.goal = 0; } // home, a throw or a set (from step s): no hit holds the slow motion, and the clock eases back to the top pip
   function guess(M, ring, o, Sx, Wn) { // the fast solve of the one rank for the hit in the summary at o: the slow motion's depth. Sx: the plane as it stands (its joints and their rest middle)
     const St = M.St, P = St.pos, f = ring.f, j = ring.u[o + 25], va = f[o + 26]; if (j === NONE || j >= St.n) return 0;
     let Mm = 0, I = 0; const c = Sx ? Sx.c : [0, 0, 0], jm = Sx ? Sx.m : St.jointMass, on = (i) => !Sx || Sx.on[i] === 1, built = (s) => !Sx || (Sx.mrk[s] & 100) === 0, paper = (s) => !Sx || !FBF.energy.bare(Sx.mrk[St.nS + s]); // (build 205: only the parts that stand. The frame holds the parts of every form of the plane)
@@ -63,7 +63,9 @@ FBF.slowmo = (function () {
     const hit = u[o + 25] !== NONE && f[o + 26] > FBF.PHYS.course.stopSpeed && !hold, broke = M.breaks >= 0 && br !== M.breaks; M.breaks = br;
     if (hit && !M.on) { const d = guess(M, ring, o, Sx, Wn); M.guess = d; if (d > 0) { M.on = 1; M.depth = d; M.until = M.t + S.hold * FBF.clock.scaleAt(C, d); M.crashes++; if (d > C.goal) C.goal = d; } } // M.crashes: one more crash, for the camera (proc/rig.js)
     else if (M.on && (hit || broke)) M.until = M.t + S.hold * FBF.clock.scaleAt(C, M.depth); // the hold's real s as game time at the depth's scale
-    if (M.on && M.t > M.until) { M.on = 0; M.depth = 0; C.goal = 0; }
+    if (M.on && M.t > M.until) { M.on = 0; M.depth = 0; C.goal = M.asked; }
   }
-  return { make: make, reset: reset, look: look, guess: guess, PARTS: PARTS, HOLD: HOLD, S: S };
+  function ask(M, C, x) { // build 284: the page slows time to the scale x before a hit (proc/jump.js), between the two pips, and 0 lets go. A hit's own depth holds beside it
+    const t = FBF.clock.top(C), b = Math.min(C.bottom, t), d = x > 0 && x < t && b < t ? Math.min(1, Math.log(x / t) / Math.log(b / t)) : 0; M.asked = d; C.goal = Math.max(M.on ? M.depth : 0, d); }
+  return { make: make, reset: reset, look: look, guess: guess, ask: ask, PARTS: PARTS, HOLD: HOLD, S: S };
 })();

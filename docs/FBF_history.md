@@ -3687,3 +3687,16 @@ The distance, the olive and the speed of it are Claude's numbers.
 - **`lives` in `proc/birds.js`** gives the list: each bird once, a flock of starlings as one, no crow and none that leaves.
 
 **Checks here.** All unit tests, three of them new. Looked at in the page on the software GPU: a wave of four and one with the golden eagle, by day, in dark mode and on a phone that lies on its side. No phone has run it at its commit.
+
+### Build 286: the lemmings' jump (2026-12-26)
+
+**Why.** Tony, 2026-12-20: "It should be possible to preserve Gerald, he is activatable. The player chooses the first hit to shield. Then Lenny returns in his place.", and "at critical moments Gerald highlights but after Lenny just goes." To two pictures of how Gerald leaves the plane, a drift under his scarf (A) and a fall with a wave (B), 21:00: "Ending B, he falls and waves".
+
+**What changed** (spec 11.4).
+
+- **Gerald's shield.** When a hit is about to cost the plane ten parts or more, time slows, light falls on Gerald, and a shield button shows beside him. A tap sends him into the way of the hit, and the plane keeps its wing or its tail. He falls behind the plane and waves [Tony, 2026-12-26, 21:00: "Ending B, he falls and waves"].
+- **Lenny.** The next landing brings Lenny to Gerald's seat. He jumps by himself at the next such hit, and each landing after that brings a new Lenny.
+
+**Not in it** [Claude]: a shield against trees and the ground, Gerald's other lines, and Remy, who is to come with the first Lenny.
+
+**Checks here.** 428 of 428 unit tests, five of them new: he stops a falcon, a bald eagle, both of the golden eagle's attacks and a raven's heavy stones, and passes clear of the plane. In the page on the software GPU he met a falcon and the wing stayed whole, and a stone of level 5 broke 87 parts without a jump and none with one. No kernel changed. No phone has run it at its commit.

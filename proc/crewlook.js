@@ -80,9 +80,12 @@ FBF.crewlook = (function () {
   function lemming(q) { // Gerald: a tan lemming with bright eyes and a long scarf that always finds the wind. Lenny: a lemming, a little different from last time (q.v: which Lenny)
     const G = q.who === 'gerald', t = q.t || 0, v = q.v || 0, br = 1 + 0.018 * sin(2.2 * t), act = q.act, k = G ? 1 : [1, 0.93, 1.06][v % 3], hy = 1.5, hz = 33, fur = C.tan, back = C.umber, q0 = Q; Q *= k;
     S(0, -3, 11.5, 11.4 * br, 0, -1, 23.5, 8.6, fur); S(0, 2.6, 10.5, 8, 0, 3, 21, 5.8, C.cream, 0); S(0, -9, 11, 5.4, 0, -6.5, 26, 4.2, back, 0); S(0, -13.5, 5.5, 2, 0, -17, 5.5, 1.4, back, 1);
-    for (const s of [-1, 1]) { S(6.5 * s, 1, 4.6, 4.2, 7.5 * s, 6, 3.2, 2.8, fur); S(7.5 * s, 6, 2.2, 1.9, 8.4 * s, 12.5, 2.4, 1.6, C.rose, 1); }
+    const legs = act === 'leap' ? [6.5, -4, 6, 7, -12, 4, 7.5, -18, 2.5] : act === 'shield' ? [7.5, 1, 6, 14, 2, 0.5, 17.5, 7, -2] : act === 'fall' ? [6, 1, 4, 6.6, 3 + 1.5 * sin(5 * t), -4, 7.4, 9 + 2 * sin(5 * t), -6] : [6.5, 1, 4.6, 7.5, 6, 3.2, 8.4, 12.5, 2.4], k9 = act === 'leap' || act === 'shield' || act === 'fall' ? 1 : 0;
+    for (const s of [-1, 1]) { S(legs[0] * s, legs[1], legs[2], 4.2, legs[3] * s, legs[4], legs[5], 2.8, fur); S(legs[3] * s, legs[4], legs[5] - (k9 ? 0 : 1), 1.9, legs[6] * s, legs[7], legs[8], 1.6, C.rose, 1); }
     const arm = (s, e, h9, c) => { S(7.6 * s, 0, 23, 3, e[0], e[1], e[2], 2.5, fur); S(e[0], e[1], e[2], 2.5, h9[0], h9[1], h9[2], 2, fur); ball(h9[0], h9[1], h9[2], 2, C.rose, 1); void c; };
-    if (G) { arm(1, [10, 6, 17.5], [3.2, 9.6, 21.5]); if (act === 'pose') arm(-1, [-14.5, 3, 27], [-19, 9, 35]); else arm(-1, [-11.5, 4, 15.5], [-7, 9, 12.5]); } // a paw on his heart, and in his pose the other flung out
+    if (act === 'leap') { arm(1, [10, 9, 28], [6, 17, 33]); arm(-1, [-10, 9, 28], [-6, 17, 33]); } else if (act === 'shield') { arm(1, [16, 2, 26], [25, 4, 31]); arm(-1, [-16, 2, 26], [-25, 4, 31]); } // on his jump (proc/jump.js): he reaches out, and then makes himself as wide as he can
+    else if (act === 'fall' || act === 'wave') { arm(1, [13, 2, 29], [18 + 3 * sin(9 * t), 4, 39]); arm(-1, [-13, 2, 29], [-18 + 3 * sin(9 * t + 1), 4, 39]); } // away from the plane he waves
+    else if (G) { arm(1, [10, 6, 17.5], [3.2, 9.6, 21.5]); if (act === 'pose') arm(-1, [-14.5, 3, 27], [-19, 9, 35]); else arm(-1, [-11.5, 4, 15.5], [-7, 9, 12.5]); } // a paw on his heart, and in his pose the other flung out
     else if (act === 'pose') { arm(1, [13.5, 4, 27], [12.5, 9, 35]); arm(-1, [-13, 2, 17], [-8, 6, 13]); } else { arm(1, [11, 5, 16], [6, 9.5, 13]); arm(-1, [-11, 5, 16], [-6, 9.5, 13]); }
     bend([0, hy, hz], G ? 0.2 : 0.04, G ? 0.18 : -0.1); core(0, hy, hz, 0); const h = (x, y, z) => [x, hy + y, hz + z];
     S(...h(0, -2, 0), 8.4, ...h(0, 4.4, -1.4), 6.4, fur); S(...h(0, -4.5, 4.4), 5.4, ...h(0, 0.4, 5.2), 4, back, 0); S(...h(0, 5.6, -3.2), 3.9, ...h(0, 8.4, -2.8), 2.6, C.cream, 0);
@@ -179,7 +182,10 @@ FBF.crewlook = (function () {
     const a = q.a || 0, c = cos(a), s = sin(a), e = 4 * sin(1.7 * a), at2 = (y, z) => [y * c - z * s, y * s + z * c]; for (const [y, z] of [[-3.2, -3.2], [0, 0.5], [3.2, 3.2]]) { const p = at2(y, z), r = at2(y + 2.4, z + 1.2 + 0.3 * e); S(-8 + 0.2 * e, p[0], p[1], 2.7, 8, r[0], r[1], 2.7, C.paper, 1); }
   }
 
-  const WHO = { wheel: wheel, veil: veil, chris: chris, charlotte: charlotte, gerald: (q) => { q.who = 'gerald'; lemming(q); }, lenny: (q) => { q.who = 'lenny'; lemming(q); }, harold: harold, ants: ants, sister: sister, foot: foot, remy: remy };
+  function rays(q) { // the light that falls on Gerald at a critical moment: gold rays round him, long and short in turn, that go slowly round
+    const t = q.t || 0, m = 14; for (let i = 0; i < m; i++) { const a = (q.a || 0) + 2 * Math.PI * i / m, c = cos(a), s = sin(a), l = (i & 1 ? 9 : 17) * (1 + 0.18 * sin(6 * t + 2.1 * i)); S(30 * c, 0, 30 * s, 1.9, (30 + l) * c, 0, (30 + l) * s, 0.7, C.spark, 0.2); }
+  }
+  const WHO = { rays: rays, wheel: wheel, veil: veil, chris: chris, charlotte: charlotte, gerald: (q) => { q.who = 'gerald'; lemming(q); }, lenny: (q) => { q.who = 'lenny'; lemming(q); }, harold: harold, ants: ants, sister: sister, foot: foot, remy: remy };
   function draw(name, look, N, put, j, o, fwd, up, scale, eye, q) { // a figure whose feet stand at o (m), which looks along fwd with its head toward up: places and ways about the joint j in the design's frame, or in the world with j -1. eye: the eye's place there. scale: 1 as drawn
     li = look || 0; L = W3[li]; n = 0; tn = 0; B = null; KL = -1e9; O = o; Q = 1; EY = eye; const s = 0.001 * (scale || 1), rx = fwd[1] * up[2] - fwd[2] * up[1], ry = fwd[2] * up[0] - fwd[0] * up[2], rz = fwd[0] * up[1] - fwd[1] * up[0]; R = [s * rx, s * ry, s * rz]; Y = [s * fwd[0], s * fwd[1], s * fwd[2]]; Z = [s * up[0], s * up[1], s * up[2]];
     WHO[name](q); for (let i = 0; i < n; i++) { A[8 * i + 3] *= s; A[8 * i + 7] *= s; wid[i] *= 1; } for (let i = 0; i < tn; i++) { top[9 * i + 3] *= s; top[9 * i + 7] *= s; } Q = s; send(put, N, j); Q = 1; return n + tn;
