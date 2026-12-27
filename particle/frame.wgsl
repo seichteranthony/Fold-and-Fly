@@ -700,16 +700,16 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
       if (impact) { let fine = u32(Wd.t.w); loop { if (dt <= dmin || jj >= fine) { break; } dt = 0.5 * dt; jj++; } }
       let jl = u32(old[3u * D.s.x].y + 0.5); let jr = select(0u, jl - 1u, jl >= 1u && jl <= u32(Wd.t.w) && !hold); // build 180 (test/cpu_step.js's step), the floor's reach: after an impact's substeps the slot's time grows back at most twofold a slot
       if (jr > jj) { jj = jr; dt = h; for (var q = 0u; q < jj; q++) { dt = 0.5 * dt; } }
-      let js = min(u32(S.pr.y + 0.5), u32(Wd.t.w)); if (js > jj && !hold && (!any || impact)) { jj = js; dt = h; for (var q = 0u; q < jj; q++) { dt = 0.5 * dt; } } // build 181 (Tony, 2026-12-17: "this time we are doing the slowmo by changing the timestep"): the slow motion's least kind, h / 2^js, which proc/clock.js sets from the time's scale, so a frame keeps its few slots. Build 182: not in a slot that rests on a contact with no impact, which keeps implicit Euler at h (build 175): the splat of build 181 slid on BDF2's short slots, its jitter read as hits, and the slow motion never let go
+      let js = min(u32(max(S.pr.y, 0.0) + 0.5), u32(Wd.t.w)); if (js > jj && !hold && (!any || impact)) { jj = js; dt = h; for (var q = 0u; q < jj; q++) { dt = 0.5 * dt; } } // build 181 (Tony, 2026-12-17: "this time we are doing the slowmo by changing the timestep"): the slow motion's least kind, h / 2^js, which proc/clock.js sets from the time's scale, so a frame keeps its few slots. Build 182: not in a slot that rests on a contact with no impact, which keeps implicit Euler at h (build 175): the splat of build 181 slid on BDF2's short slots, its jitter read as hits, and the slow motion never let go
       var bl = 0u; for (var l = 1u; l < 64u; l++) { if (wb[l].w > wb[bl].w) { bl = l; } } // build 181: the slot's fastest contact, for the CPU's guess at a hit's loss (proc/slowmo.js) and the camera's view of the hit (proc/nav.js). Build 208: the plane's own fastest. Before, a lost part's hit turned the camera to that part, and it held the slow motion
       let so = S.n.w * SUMV; let hit = wb[bl].w > -1e29; sum[so + 6u].y = bitcast<f32>(select(NONE, bitcast<u32>(wa[bl].w), hit)); sum[so + 6u].z = select(0.0, max(wb[bl].w, 0.0), hit); sum[so + 7u] = vec4<f32>(select(vec3<f32>(0.0), wb[bl].xyz, hit), 0.0); sum[so + 8u] = vec4<f32>(select(vec3<f32>(0.0), wc[bl].xyz, hit), 0.0); // words 25-26, 28-30, 32-34: its joint (NONE: none), its approach (m/s), its place and its plane's normal; sum2 writes 27 and 31
       let euler = any && !hold && jj == 0u && stiff; let kd = select(jj, u32(Wd.t.w) + 1u, euler); // build 175 (test/cpu_step.js's step): a slot of h whose move touches is implicit Euler, and an impact's substeps and every slot that touches nothing are BDF2. Build 284: and so is a slot that touches only what gives, the legs' wires and the turf: such a contact lasts many slots, and implicit Euler took a wreck's wobble out within 0.2 s. kd: the slot's kind, j for BDF2 at h / 2^j, fine + 1 for implicit Euler at h
       let restart = !hold && kd != u32(old[3u * D.s.x].y + 0.5); // BDF2 restarts wherever the slot's step changes (the last slot's kind: its time or its way), so w is 1 in every BDF2 slot; a held slot is BDF2's at h
-      let a0 = select(1.5, 1.0, euler);
+      let w = select(dt / old[3u * D.s.x].x, 1.0, euler || hold || restart); let a0 = select((1.0 + 2.0 * w) / (1.0 + w), 1.0, euler); // build 287: w, the slot's time over the slot's before, for variable-step BDF2 (test/cpu_step.js's bdf): a slot of two steps (far) beside one of a single step. Else it is 1, as the kinds that differ restart
       let fl = select(0u, F_SUB, jj > 0u) | select(0u, F_TOUCH, any) | select(0u, F_RS, restart) | select(0u, F_HOLD, hold) | select(0u, F_HIT, impact) | (kd << F_J);
       hd = vec4<f32>(dt, dt / a0, bitcast<f32>(fl), bitcast<f32>(rows));
       yb[yh() + 3u] = D.e.y / (vec4<f32>(1.0) + (dt / a0) / D.r); // each of the glue's relaxations as a spring in the slot, up / (1 + hh / tau_i): once a slot, where each link in each sweep computed it before (build 126)
-      yb[yh() + 1u] = vec4<f32>(vm, fastest); yb[yh() + 2u] = select(vec4<f32>(1.5, -2.0, 0.5, 1.0), vec4<f32>(1.0, -1.0, 0.0, 1.0), euler); // BDF2's weights at a steady step, or implicit Euler's (x+ - x = dt v+)
+      yb[yh() + 1u] = vec4<f32>(vm, fastest); yb[yh() + 2u] = select(vec4<f32>(a0, -(1.0 + w), w * w / (1.0 + w), w), vec4<f32>(1.0, -1.0, 0.0, 1.0), euler); // BDF2's weights (3/2, -2, 1/2 at a steady step), or implicit Euler's (x+ - x = dt v+)
     } else { hd.z = bitcast<f32>((bitcast<u32>(hd.z) & ~F_TOUCH) | select(0u, F_TOUCH, total > 0u)); hd.w = bitcast<f32>(rows); }
     yb[yh()] = hd;
   }
@@ -1958,12 +1958,23 @@ fn bad3(v: vec3<f32>) -> bool {
   let e = (bitcast<vec3<u32>>(v) >> vec3<u32>(23u)) & vec3<u32>(255u);
   return any(e == vec3<u32>(255u));
 }
+// Build 287 (Tony, 2026-12-25, 21:55: "Fix whatever is late first."): two steps of a plane that flies free go as one slot of twice the time (proc/keeper.js's far, proc/main.js's submit). The slot has the second step's number, and the first step's summary comes from the slot's two ends (halfway)
+fn paired() -> bool { return S.pr.y < -0.5; }
+fn sumAt(back: u32) -> u32 { return ((S.n.w + LSLOTS - back) % LSLOTS) * SUMV; } // where the summary of the step back steps before this one lies
+fn halfway() { // the summary of a pair's first step: the slot's own, with the plane's place, speed and turn halfway between the slot's two ends, and half of the slot's time for each of the two steps
+  let o = sumAt(0u); let p = sumAt(1u); let q = sumAt(2u); let h = 0.5 * sum[o + 3u].x; sum[o + 3u].x = h;
+  for (var i = 0u; i < SUMV; i++) { sum[p + i] = sum[o + i]; }
+  let v0 = sum[q + 1u].xyz; let v1 = sum[o + 1u].xyz; sum[p] = vec4<f32>(sum[o].x, 0.5 * (sum[q].yzw + sum[o].yzw) - 0.25 * h * (v1 - v0)); sum[p + 1u] = vec4<f32>(0.5 * (v0 + v1), sum[o + 1u].w); // (the middle of the path whose speed goes from v0 to v1)
+  sum[p + 2u] = vec4<f32>(bitcast<f32>(S.n.z - 1u), 0.5 * (sum[q + 2u].yzw + sum[o + 2u].yzw));
+  let q0 = sum[q + 5u]; let q1 = sum[o + 5u]; let qm = q0 * select(1.0, -1.0, dot(q0, q1) < 0.0) + q1; let l = length(qm); if (l > 1.0) { sum[p + 5u] = qm / l; }
+  for (var i = 0u; i < RKN; i++) { let a = 9u + 2u * i; if (sum[q + a].w == sum[o + a].w && sum[o + a].w > 0.5) { sum[p + a] = vec4<f32>(0.5 * (sum[q + a].xyz + sum[o + a].xyz), sum[o + a].w); sum[p + a + 1u] = vec4<f32>(0.5 * (sum[q + a + 1u].xyz + sum[o + a + 1u].xyz), sum[o + a + 1u].w); } } // the birds' stones that fall
+}
 @compute @workgroup_size(64) fn sum1(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // the summary's sums by workgroup: mass, its moment, momentum, joints that are not finite, angular momentum about the origin
   let j = wg.x * 64u + li;
   var a = vec4<f32>(0.0); var b = vec4<f32>(0.0); var c = vec4<f32>(0.0); var d = vec4<f32>(0.0); var r = vec4<f32>(0.0);
   if (j < D.k.x) {
     let p = pos[2u * j]; let v = vel[j]; let m = select(0.0, 1.0 / p.w, onPlane(j)); // the plane's own joints carry the summary's mass, balance point and momentum (build 137): a part that left has none
-    let cp = sum[((S.n.w + LSLOTS - 1u) % LSLOTS) * SUMV].yzw; let dr = length(p.xyz + pos[2u * j + 1u].xyz - cp); // build 181: each joint's reach from the slot before's balance point. The plane's joints (with mass) give the plane's reach; the joints of a part that left the plane but not the step give the debris' (pcG's word 0)
+    let cp = sum[sumAt(select(1u, 2u, paired()))].yzw; let dr = length(p.xyz + pos[2u * j + 1u].xyz - cp); // build 181: each joint's reach from the slot before's balance point. The plane's joints (with mass) give the plane's reach; the joints of a part that left the plane but not the step give the debris' (pcG's word 0)
     if (onPlane(j) && p.w > 0.0) { r.x = dr; } else if (!onPlane(j) && pcs[pcG() + j] == 0u) { r.y = dr; }
     a = vec4<f32>(m, m * p.xyz); b = vec4<f32>(m * v.xyz, select(0.0, 1.0, bad3(p.xyz) || bad3(v.xyz) || bad3(trn[2u * j].xyz))); c = vec4<f32>(m * cross(p.xyz, v.xyz), 0.0);
     // (build 253: every stick and every square of the frame counts at every size, the marks of what is not built too, so a change of the size starts no search for the pieces)
@@ -2024,6 +2035,7 @@ fn liveLink(k: u32) -> bool { // link k still holds its joints together
   if (li != 0u) { return; }
   let H = pcH(); let o = S.n.w * SUMV;
   sum[o + 6u].x = bitcast<f32>(pcs[H + 7u]); // build 142: the pieces' generation, as the last finished search left it (build 181: word 24 alone, tdecide and sum2 write the rest of the vec4)
+  if (paired()) { halfway(); } // the summary stands whole here
   let a = bitcast<u32>(sum[o + 3u].w); let b = bitcast<u32>(sum[o + 4u].x); let c = bitcast<u32>(sum[o + 4u].w); // the broken glued ends and the snapped sticks, the peeled edges, the severed sticks
   let go = a != pcs[H + 3u] || b != pcs[H + 4u] || c != pcs[H + 5u];
   pcs[H + 2u] = select(0u, 1u, go);

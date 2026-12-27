@@ -311,6 +311,17 @@ FBF.keeper = (function () {
     if (Wn.wood && Wn.wood.meets(Wn.box, ring, q, 2 * FBF.TIME.lag / FBF.TIME.rate)) return 0; // a forest's wood on the plane's way: from the summary's step to this one, and as long again (forestlab/limbs.js), also while the plane rolls or hops
     if (K[QL] > 0 && s - K[QL] < HOP) return 2;
     return c >= 0 || f[o + 31] > 0 ? 2 : 1; }
+  // Build 287 (Tony, 2026-12-25, 21:55: "Fix whatever is late first.", and his phone's log of build 284: the whole plane's cruise made 76 of 120 steps a second): two steps in a row of a plane that nothing can touch go to the GPU as one slot of twice the time. All of the logic still runs step by step, on each step's own input.
+  // Which steps pair up hangs on the step's number and on the logic's own state alone, never on the device's speed, so a replay forms the same pairs and every device flies the same plane
+  function lone(K, s) { return (s & 1) === 0 || K[0] !== 1 || K[1] !== 3 || s < K[QT] || (K[QL] > 0 && s - K[QL] < HOP); } // before the logic of step s: is it sure that the step goes alone? A pair begins at an odd step
+  function far(K, s, P, Wn, ring) { // after the logic of step s, with its input P: may it be half of a pair? It flies free (calm at 1), or a surface is near (2) but none that the plane can meet in the next 0.1 s. A step of the slow motion is a shorter one already (word 41)
+    if (P[41] > 0 || P[47] !== 0 || !(P[71] > 0)) return false; if (P[71] < 1.5) return true; const q = s - T.lag; if ((K[QL] > 0 && s - K[QL] < HOP) || !FBF.ring.has(ring, q)) return false; return closing(Wn, ring.f, FBF.ring.at(ring, q), 0.1, 0.05) < 0; }
+  const ONCE = [7, 27, 116]; // the words of a step's input that stand for one event: a part that is built (its material: 95), one that comes off, a stone that starts
+  function join(P, Q) { // the pair of the steps with the inputs P and Q, as one slot with the input Q. False when each has an event, or the plane's size, its weight in the nose or its paper changes between them: then each goes alone. The numbers that change step by step (the strips, the engines' pulls) are the second step's
+    let p = 0, q = 0; for (const w of ONCE) { if (P[w] > 0) p++; if (Q[w] > 0) q++; } if (p + q > 1 || P[127] !== Q[127] || P[43] !== Q[43]) return false;
+    if (p > 0) { if (P[116] > 0) return false; Q[7] = P[7]; Q[27] = P[27]; Q[95] = P[95]; }
+    if (P[71] > Q[71]) Q[71] = P[71]; P[71] = -1; Q[0] = 2 / T.rate; Q[41] = -1; return true;
+  }
   const NAMES = ['barely', 'solid', 'fast', 'glide', 'splat'];
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many), deg = (d) => (d > 0 ? '+' : '') + d + '\u00b0';
   function breaks(m, pe, pq, pp) { const e = m % 4096, s = Math.floor(m / 4096); return plural(e, 'glued end', 'glued ends') + ' broken (' + pp + ' in pull), ' + plural(s, 'stick', 'sticks') + ' snapped, ' + plural(pe, 'paper edge', 'paper edges') + ' peeled on ' + plural(pq, 'square', 'squares'); } // a summary's breaks (the broken glued ends, plus 4096 for each snapped stick), its peeled paper edges, the squares with one, and the glued ends that let go in pull
@@ -355,5 +366,5 @@ FBF.keeper = (function () {
     else said = (K[10] ? 'Caught before the ground: ' : 'Stopped: ') + breaks(K[6], K[7], K[8], K[9]) + ' (red). Touch to bring it home.';
     return said;
   }
-  return { HARD: HARD, closing: closing, NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, AT: AT, NO: NO, AO: AO, RR: RR, SF: SF, AC: AC, CW: CW, takes: takes, acts: acts, NH: NH, NW: NW, nose: nose, bank: bank, rise: rise, uses: uses, spent: spent, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, chunk: chunk, holds: holds, rocks: rocks, calm: calm, pool: pool, motorOf: motorOf, resting: resting, lies: lies, low: low, winds: winds, windsLow: windsLow };
+  return { HARD: HARD, closing: closing, NE: NE, EM: EM, EL: EL, EX: EX, ET: ET, EF: EF, EA: EA, EB: EB, EP: EP, TL: TL, TD: TD, TT: TT, TH: TH, MA: MA, HE: HE, GO: GO, VZ: VZ, WG: WG, AIR: AIR, FU: FU, AT: AT, NO: NO, AO: AO, RR: RR, SF: SF, AC: AC, CW: CW, takes: takes, acts: acts, NH: NH, NW: NW, nose: nose, bank: bank, rise: rise, uses: uses, spent: spent, fit: fit, engines: engines, top: top, bits: bits, pulls: pulls, pull: pull, still: still, weak: weak, others: others, turning: turning, make: make, step: step, say: say, breaks: breaks, NAMES: NAMES, flaps: flaps, engine: engine, carry: carry, web: web, chunk: chunk, holds: holds, rocks: rocks, calm: calm, pool: pool, motorOf: motorOf, resting: resting, lies: lies, lone: lone, far: far, join: join, low: low, winds: winds, windsLow: windsLow };
 })();

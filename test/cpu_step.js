@@ -766,7 +766,8 @@ FBF.cpuStep = (function () {
   }
   const qbp = new Float64Array(4);
   function step(O, inp) { // one slot; inp holds acc (3 numbers: the pull, gravity in it in a world), kick (3 numbers, or null), set (a velocity for every joint, or null), flap (the four flap angles, or none), cut (the place of a cut's plane, or none)
-    const n = O.n, h = 1 / FBF.TIME.rate, St = O.St, x = O.x, v = O.v, y = O.y, W = O.W, tr = { b: -1, al: [], als: [], rl: 0, G: [], dt: h, contacts: 0, sub: false, restart: false, hold: false, j: 0 }; // inp.catch: the catch is on
+    const n = O.n, h = (inp.far ? 2 : 1) / FBF.TIME.rate, // inp.far (build 287): two steps that need no more go as one slot of twice the time (proc/keeper.js's far). The slot before or after it may have another time, so BDF2 takes its weights for the two times (bdf): no restart
+      St = O.St, x = O.x, v = O.v, y = O.y, W = O.W, tr = { b: -1, al: [], als: [], rl: 0, G: [], dt: h, contacts: 0, sub: false, restart: false, hold: false, j: 0 }; // inp.catch: the catch is on
     if (O.brk && inp.leave !== undefined && inp.leave !== null && inp.leave < n) leavePart(O, inp.leave); // build 152: a leave that names a joint's number names that joint's piece (pieL), at the step's start: the step holds the part from this slot on
     if (O.brk && inp.take !== undefined && inp.take !== null) tr.took = takePart(O, inp.take); // build 158: a take (grwS, grwB), the part that the input names. A step with a take builds none
     else if (O.brk && inp.build !== undefined && inp.build !== null) tr.joined = buildPart(O, inp.build, inp.flap, inp.mat); // builds 154 and 155: a join (grwA, grwS, grwB), the part that the input names, at the step's start, after a leave of the same step

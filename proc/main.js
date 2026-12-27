@@ -81,7 +81,7 @@ FBF.main = (function () {
     let drawMs = -1, visMs = -1;
     let pipMs = -1, waitMs = -1; // build 198: the bird camera's window's pass. Build 247: how long the frame's work waited for the GPU
     let passMs = -1; if (st.ts) { const c = (u64(dv, TS + 8) - u64(dv, TS)) / 1e6, r = (u64(dv, TS + 24) - u64(dv, TS + 16)) / 1e6, v = st.shows ? (u64(dv, TS + 40) - u64(dv, TS + 32)) / 1e6 : 0, p = st.win ? (u64(dv, TS + 56) - u64(dv, TS + 48)) / 1e6 : 0; if (c >= 0 && r >= 0 && v >= 0 && p >= 0) { if (st.k > 0) waitMs = F.pacer.begins(G.Q, u64(dv, TS) / 1e6, st.sub); gpuMs = c + r + v + p; drawMs = r; passMs = c; if (st.shows) visMs = v; if (st.win) pipMs = p; if (st.k > 0) stepMs = gpuMs / st.k; } }
-    st.buf.unmap(); st.busy = false; G.inFlight--; F.pacer.answered(G.Q, st, passMs, drawMs >= 0 ? drawMs + Math.max(0, visMs) + Math.max(0, pipMs) : -1, waitMs); if (st.k > 0) { F.perf.way(G.P, G.E.slotF[(st.first + st.k - 1) % L.slots][71], st.hard, st.k, passMs, drawMs, performance.now()); } // build 182: the slots a refresh, from the frame's GPU time (build 198: the window's pass is draw time too)
+    st.buf.unmap(); st.busy = false; G.inFlight--; F.pacer.answered(G.Q, st, passMs, drawMs >= 0 ? drawMs + Math.max(0, visMs) + Math.max(0, pipMs) : -1, waitMs); if (st.k > 0) { F.perf.way(G.P, G.E.slotF[(st.first + st.k - 1) % L.slots][71], st.hard, st.k, passMs, drawMs, performance.now(), st.pairs); } // build 182: the slots a refresh, from the frame's GPU time (build 198: the window's pass is draw time too)
     G.fn[F.FN.ansMs] = performance.now() - st.t; G.fn[F.FN.ansGpu] = gpuMs; G.fn[F.FN.ansStep] = stepMs; G.fn[F.FN.ansDraw] = drawMs; G.fn[F.FN.ansVis] = visMs; G.fn[F.FN.ansPip] = pipMs; F.perf.answer(G.P, G.frameNo - st.frame, G.fn);
   }
   function snapDone(gen) { // a snapshot's GPU part has arrived
@@ -140,14 +140,20 @@ FBF.main = (function () {
     const ahead = G.C.tSub - G.C.tKnown + T.kmax * F.clock.h;
     return F.keeper.closing(G.Wn, f, o, ahead, F.SOLVE.touch.margin) > F.keeper.HARD || (!!G.Wn.wood && G.Wn.wood.meets(G.Wn.box, r, r.newest, ahead)); // build 253: one that comes fast. Before, a low flight along the ground counted too, and it held the page to one slot a refresh, half of the game's speed. And a forest's wood on the plane's way (forestlab/limbs.js)
   }
+  const unread = (r) => !r.busy;
   function submit(useClock, maxSteps, draw) { // the one path that records steps, a snapshot and a draw, and submits them: the frame loop, the warm-up and the replay all use it (its time at G.fn[FN.now], set by the caller)
     const dev = G.gpu.dev, first = G.C.k + 1, fn = G.fn, now = fn[F.FN.now];
-    let k = 0; const cap = useClock ? Math.min(maxSteps, F.pacer.credit(G.Q, G.soon)) : maxSteps; // build 182: the slots that the GPU's time allows this refresh (proc/pacer.js's credit)
+    let k = 0, pairs = 0; const cap = useClock ? Math.min(maxSteps, F.pacer.credit(G.Q, G.soon)) : maxSteps; // build 182: the slots that the GPU's time allows this refresh (proc/pacer.js's credit)
     while (k < cap && G.C.k < G.stopAt && (!useClock || F.clock.due(G.C)) && gateOk(G.C.k + 1)) {
       const pm = F.inputs.find(G.I, G.C.k + 1, 11); if (pm >= 0) { if (k > 0) break; patchApply(G.I.v[pm * 4 + 1], G.I.v[pm * 4 + 2], G.I.v[pm * 4 + 3]); } // build 199: the ground mesh moves before this step, between two submits
       // (before the watch: a watch that asks for a read after this step, and then a move's break, would leave the read's ask with no read)
-      const w = watch(G.C.k + 1); if (w === 2) break; // build 142: a read of the structure that no stage can take yet: the steps wait
-      fill(G.C.k + 1); G.C.k++; k++;
+      const s = G.C.k + 1, two = s < G.stopAt && s !== G.snapAt && !F.keeper.lone(G.K, s) && F.inputs.find(G.I, s + 1, 11) < 0; // build 287: may this step go with the next one, as one slot of twice the time (proc/keeper.js's far)? Then both wait until both can go
+      if (two && ((k > 0 && k + 2 > cap) || !gateOk(s + 1) || !G.reads.some(unread))) break;
+      const w = watch(s); if (w === 2) break; // build 142: a read of the structure that no stage can take yet: the steps wait
+      fill(s); if (two && w === 0 && F.keeper.far(G.K, s, G.E.slotF[s % L.slots], G.Wn, G.ring)) {
+        const w1 = watch(s + 1), P = G.E.slotF[s % L.slots], Q = G.E.slotF[(s + 1) % L.slots]; fill(s + 1); if (F.keeper.far(G.K, s + 1, Q, G.Wn, G.ring) && F.keeper.join(P, Q)) { G.C.two = s + 1; pairs++; }
+        G.C.k += 2; k += 2; if (G.C.k === G.snapAt || w1 === 1) break; continue; }
+      G.C.k++; k++;
       if (G.C.k === G.snapAt || w === 1) break; // a snapshot asked for at this step holds exactly this step, and so does a read of the structure (build 142)
     }
     if (useClock) F.clock.settle(G.C);
@@ -179,7 +185,7 @@ FBF.main = (function () {
     if (ts) { enc.resolveQuerySet(G.qs, 0, 8, G.qres, 0); enc.copyBufferToBuffer(G.qres, 0, st.buf, TS, 64); } // 6 from build 150: the steps' pass, the draw's pass, and the pass that says what shows
     else if (k === 0) enc.copyBufferToBuffer(G.E.buf.sum, 0, st.buf, 0, 16); // something for the answer to carry
     G.sub[0] = enc.finish(); st.sub = performance.now(); dev.queue.submit(G.sub); G.sub[0] = null;
-    st.busy = true; st.frame = ++G.frameNo; st.first = first; st.k = k; st.t = now; st.ts = ts; st.shows = shows; st.win = win; G.inFlight++; if (useClock) F.pacer.spent(G.Q, k);
+    st.busy = true; st.frame = ++G.frameNo; st.first = first; st.k = k; st.pairs = pairs; st.t = now; st.ts = ts; st.shows = shows; st.win = win; G.inFlight++; if (useClock) F.pacer.spent(G.Q, k);
     st.buf.mapAsync(GPUMapMode.READ).then(st.done, st.fail);
     if (snap) { G.snapBusy = true; G.snapTime = now; G.snapStage.mapAsync(GPUMapMode.READ).then(G.snapDoneFn, G.snapFailFn); }
     if (rs) rs.buf.mapAsync(GPUMapMode.READ).then(rs.done, rs.fail);
@@ -511,7 +517,7 @@ FBF.main = (function () {
     const st = G.stages[0];
     F.engine.copySummaries(G.E, enc, 0, 1, st.buf, 0);
     dev.queue.submit([enc.finish()]);
-    st.busy = true; st.frame = ++G.frameNo; st.first = 0; st.k = 1; st.t = performance.now(); st.ts = false; st.shows = false; st.win = false; G.inFlight++; st.est = 0; // build 181: step 0's summary, no work that the pacer counts
+    st.busy = true; st.frame = ++G.frameNo; st.first = 0; st.k = 1; st.pairs = 0; st.t = performance.now(); st.ts = false; st.shows = false; st.win = false; G.inFlight++; st.est = 0; // build 181: step 0's summary, no work that the pacer counts
     st.buf.mapAsync(GPUMapMode.READ).then(st.done, st.fail);
     await idle();
   }

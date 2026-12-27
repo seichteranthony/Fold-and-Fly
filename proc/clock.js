@@ -13,12 +13,12 @@ FBF.clock = (function () {
   'use strict';
   const T = FBF.TIME, FN = FBF.FN, h = 1 / T.rate, X = 64; // X: the slots that the clock remembers its own kind for (more than kmax x inFlight)
   const W_IN = 12, W_OUT = 3; // build 181, Claude's play-feel numbers: rad/s of real time, the slow motion's depth on a critically damped spring, into a hit (about 0.3 s to most of it) and out of it (about 1.3 s)
-  function make() { return { k: 0, target: 0, hold: 0, paused: false, ideal: 0, slips: 0, kKnown: 0, tKnown: 0, dKnown: h, real: 0, top: T.top, bottom: T.slow, d: 0, dv: 0, goal: 0, exp: new Float64Array(X).fill(h), tSub: 0, js: 0, flat: 0 }; } // flat (build 182): 1 while the newest told slot rested on a contact with no impact, where the GPU keeps a slot of h
+  function make() { return { k: 0, target: 0, hold: 0, paused: false, ideal: 0, slips: 0, kKnown: 0, tKnown: 0, dKnown: h, real: 0, top: T.top, bottom: T.slow, d: 0, dv: 0, goal: 0, exp: new Float64Array(X).fill(h), tSub: 0, js: 0, flat: 0, two: -1 }; } // flat (build 182): 1 while the newest told slot rested on a contact with no impact, where the GPU keeps a slot of h
   // k: slots done; target: the game time to show (s); hold: real ms until a hit-stop ends; kKnown, tKnown, dKnown: the newest slot whose time the GPU has told, the game time then, and that slot's time.
   // real (build 179): 1 while the accept test flies, where the top is real time itself. top, bottom: the options' two pips (build 181). d, dv: the slow motion's depth (0 none, 1 the bottom pip) and its
   // rate on its spring; goal: the depth that proc/slowmo.js asks for. exp: each slot's own kind's time (h / 2^js), by its number; tSub: the time of slot k as the clock counts it (at most its true
   // time); js: the kind that the next slots take
-  function reset(C, k) { C.k = k; C.target = k * h; C.hold = 0; C.ideal = 0; C.slips = 0; C.kKnown = k; C.tKnown = k * h; C.dKnown = h; C.d = 0; C.dv = 0; C.goal = 0; C.exp.fill(h); C.tSub = k * h; C.js = 0; C.flat = 0; }
+  function reset(C, k) { C.k = k; C.target = k * h; C.hold = 0; C.ideal = 0; C.slips = 0; C.kKnown = k; C.tKnown = k * h; C.dKnown = h; C.d = 0; C.dv = 0; C.goal = 0; C.exp.fill(h); C.tSub = k * h; C.js = 0; C.flat = 0; C.two = -1; }
   function top(C) { return C.real ? 1 : C.top; } // the scale of normal play
   function scaleAt(C, d) { const t = top(C), b = Math.min(C.bottom, t); return t * Math.pow(b / t, d); } // the scale at the slow motion's depth d: from the top pip at depth 0 to the bottom pip at depth 1, evenly in its logarithm
   function scale(C) { return scaleAt(C, C.d); } // the scale now
@@ -40,7 +40,7 @@ FBF.clock = (function () {
   }
   function due(C) { return C.tSub < C.target - 1e-9; } // the newest slot is older than the time to show: one more slot is due
   function settle(C) { if (C.tSub < C.target - 1e-9) { C.target = C.tSub; C.slips++; } } // the slots that could run set game time
-  function alpha(C, fn) { const e = C.k > C.kKnown ? est(C, C.k) : C.dKnown, a = 1 - (C.tSub - C.target) / e; fn[FN.alpha] = a < 0 ? 0 : a > 1 ? 1 : a; } // where the time to show sits between the two newest slots
+  function alpha(C, fn) { const e = (C.k > C.kKnown ? est(C, C.k) : C.dKnown) * (C.two === C.k ? 2 : 1), a = 1 - (C.tSub - C.target) / e; fn[FN.alpha] = a < 0 ? 0 : a > 1 ? 1 : a; } // where the time to show sits between the two newest slots. two (build 287): the newest pair's second step. When the newest slot is that pair, it is two steps long
   function shown(C, fn, s) { fn[FN.show] = C.target; fn[FN.age] = s >= C.kKnown ? C.target - tOf(C, s) : C.target - C.tKnown; fn[FN.seen] = s; } // for the view (build 139): the game time that the frame shows, and how old step s's summary is then (s of game time). And s itself (build 141), so a touch sees the plane where the frame showed it.
   // The draw blends the two newest slots to the time to show, and the newest summary on the CPU is some slots older, so the plane shows ahead of that summary's place
   return { make: make, reset: reset, learn: learn, tOf: tOf, advance: advance, due: due, settle: settle, alpha: alpha, shown: shown, next: next, scale: scale, scaleAt: scaleAt, top: top, kind: kind, h: h };

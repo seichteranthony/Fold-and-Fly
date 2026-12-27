@@ -27,7 +27,7 @@ Tony, 2026-12-19: "The spec keeps the current and future dev." So for each syste
   - The **matchstick plane** is the one plane of the matchstick phase. It grows from one prop to five props, with its cabin. It has no stages of its own (2.1). A **form** is its shape at one count of engines, with its cabin or without it (9.1). The word is for the code and this spec, not for the player.
   - The **start plane** is the matchstick plane at its smallest, where each flight of the game begins today.
   - The **big daddy** is build 94's five-prop plane. It stays as a lab design.
-  - A **slot** is one solve of the step: a step of game time (h, 1/120 s), or a shorter substep in a hit.
+  - A **slot** is one solve of the step: a step of game time (h, 1/120 s), a shorter substep in a hit, or two steps in one while the plane flies free [b287].
   - The **CPU step** (`test/cpu_step.js`) is the step in f64 on the CPU, the reference that the GPU's step stands against.
   - The **accept test** is the page's own test on the phone (15.6).
   - The rest of the game's words: 4.1.
@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 286 against the game
+### 2.1 Build 287 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 286):
+**Built** (the new code, builds 95 to 287):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -590,7 +590,7 @@ Still to build: the woods' trees (5.4), and water [later]. The eagle's feet are 
 
 ### 6.7 The solver [built]
 
-- **One fixed step** in game time: h = 1/120 s. On one device the same inputs give the same flight, bit for bit. Two GPUs round numbers differently, so a flight on another device comes out close, not bit for bit (Tony, 2026-12-08).
+- **One fixed step** in game time: h = 1/120 s. (Free flight takes two of them in one slot: below.) On one device the same inputs give the same flight, bit for bit. Two GPUs round numbers differently, so a flight on another device comes out close, not bit for bit (Tony, 2026-12-08).
 - **The effort follows the slow motion alone**, never the device's speed, so every device flies the same plane.
 - **The objective**: each slot lowers the step's objective, the energy plus the inertia's pull toward the predicted places. The start takes the point of least objective on the line from the shape carried rigidly toward the predicted places to the predicted places, so a solve adds no strain.
 - **The solve**: two rounds of a sweep (each joint's own Newton step on its place and its turn, by colors, and each step lowers the objective) and a coarse correction (fixed blocks of joints, solved together exactly), one round while the plane flies free [b244, below], rolls or rests [b247, below] or flies low [b253, below], then a final sweep, then the end's rigid correction (each piece of two joints or more moved as one rigid body to its least objective, with its contacts and friction). Each piece takes its own length on each line.
@@ -598,6 +598,7 @@ Still to build: the woods' trees (5.4), and water [later]. The eagle's feet are 
   - **The short list** [b247]: such a step also leaves out each kernel that has nothing to do there: the search for contacts, the search for the start's best point, and the line search, whose answers were the same in every such step. The numbers stay the same, bit for bit. A loose part that is still in the step ends the short list, since it may come to the ground.
 - **One round while the plane rolls, hops, rests or hangs on the float** [b247, Claude's, for the pace: Tony, 2026-12-25, 21:55, "Fix whatever is late first."]: with all of the contacts, but with no search and no rigid correction at the end. A landing, a roll, a take-off and a repair on the float come out the same in the lab. Her webs in the air, the crane, a bird's hold and a stone take the whole solve. A hit brings the whole solve back for 0.2 s, and a break for half a second.
 - **One round in low flight** [b253, Claude's, for the pace: the phone's log of build 247]: a surface that is near asks for the contacts, but not for the whole solve. One that comes nearer faster than 2 m/s (a hard landing's touch) brings the whole solve 0.2 s before it, and for 0.2 s more. A forest's wood on the plane's way always brings it. Up to b252 each surface near the plane did, so two steps of five in a cruise took it.
+- **Two steps in one slot** [b287, Claude's, for the pace: Tony, 2026-12-25, 21:55, "Fix whatever is late first.", and his phone's log of build 284, where the whole plane's cruise made 76 of 120 steps a second]: two steps in a row of a plane that nothing can touch go to the GPU as one slot of 1/60 s. The logic still runs for each step of 1/120 s, and the first step's summary lies halfway between the slot's two ends. Nothing can touch the plane while it flies free, or while no surface stands within 5 cm and the way of 0.1 s. After a break, a hit or a touch, in the slow motion, on the float, with a web, the crane, a bird's hold or a near stone, and in the woods each step goes alone. The rule reads the flight alone, never the device's speed, so every device flies the same plane, and a replay forms the same pairs. The flight is the same: in the lab a turn of 160 degrees ends 6 degrees of heading apart on the start plane and 2 on the whole plane.
 - **A step with one round has no sweep before its coarse correction** [b253]: a climb with a turn, a landing, a take-off and a hard touch came out within 0.3 degrees of the whole solve.
 - **The exact solve stands on a small floor** [b255]: a joint whose sticks are all cut has nothing that holds its turn, and what is left of its stiffness is rounding, of either sign. So each joint's turn has a small stiffness of its own (the whisker, 1e-5 of the stiffest turn; 1e-6 up to b254, which was less than the rounding of a loose wheel). Such a joint else costs the whole plane its coarse correction. After a cut the next 24 steps take both rounds [b254].
 - **No link is much stiffer than a sound stick** [b259]: the exact solve takes the blocks apart in f32, so one link of 1e12 N/m leaves nothing but rounding in the blocks beside it. A law that divides by a length keeps that length off zero (the web's turn, 9.6). With that, the pivots of a crashed plane on her webs stand 2000 roundings or more over zero in the lab.
@@ -1880,7 +1881,7 @@ Tony, 18:25: "C may come with a mini game while the spider repairs on the ground
 - The sound [b226]: 0.5 ms of CPU for a 16.7 ms frame (the perf spec, 2), on its own thread. The options' Sound tab shows it, and the row `sound` of the accept test measures it (`?accept=sound` on the phone). On the phone it took up to 1.01 ms in a crash and about 0.8 ms otherwise [b232], and Tony lets that stand (2026-12-25, 08:27: "I think it will be fine, it all sounds really good. Unless there are simple optimizations that won't reduce the quality."). b233 has the simple ones: about a fifth less in a crash, and the same sound.
 - The GPU: at most about 60% load in steady flight, so the big moments have headroom.
 - The particle engine in steady flight (S1): it keeps the game clock at the top pip's speed within its share of the GPU. In a big break (S3, S4) it keeps the slow motion's curve. When it lags, game time slows, and the bench reports how much.
-- **The pace warns, and does not fail** (Tony, 2026-12-18, 07:45: "The game feels smooth. Switch our fail to a warn on the gpu time and let's move on."). Late frames and GPU waits still fail the pace line. On 2026-12-25, 21:55, he asked for it again: "Fix whatever is late first. Do a perf scan." Build 247 is that scan. The accept test's log names what a step of the game's own plane costs in free flight, on the ground and at rest ("where the time goes"). Build 253 mends what that build's log showed. The handoff holds the numbers and the ideas left.
+- **The pace warns, and does not fail** (Tony, 2026-12-18, 07:45: "The game feels smooth. Switch our fail to a warn on the gpu time and let's move on."). Late frames and GPU waits still fail the pace line. On 2026-12-25, 21:55, he asked for it again: "Fix whatever is late first. Do a perf scan." Build 247 is that scan. The accept test's log names what a step of the game's own plane costs in free flight, on the ground and at rest ("where the time goes"). Build 253 mends what that build's log showed, and build 287 what the log of build 284 showed at real time (6.7). The handoff holds the numbers and the ideas left.
 
 ### 15.4 The perf spec's parts in force
 
@@ -1907,7 +1908,7 @@ What the new code replaced in the perf spec (Tony's calls of 2026-12-02 and 2026
 - The CPU as the authority with no read back from the GPU: the GPU is the authority, and the CPU reads the summaries late and never waits (15.1).
 - Cells that carry sticks, damage jobs, the tear plan, chunk bodies and debris pools for sticks and paper: the live structure, where a break is local, a crack spreads by itself, and a loose part stays a live piece until it leaves the view (6).
 - A fixed time dilation of 0.35 for 350 ms: Tony's eased slow motion (8.2).
-- The ladder's last step, physics from 120 Hz to 60 Hz: the step is the same on every device, and game time slows instead.
+- The ladder's last step, physics from 120 Hz to 60 Hz: the step is the same on every device, and game time slows instead. (Two steps in one slot, 6.7, is no such step: every device takes it, in free flight alone.)
 - The perf spec's open questions are answered: the heaviest piece stays the plane (6.4), the renderer is WebGPU, and the structure is per stick.
 
 ### 15.5 Rules of the engine [built]

@@ -294,6 +294,7 @@ FBF.engine = (function () {
   function recordSteps(E, enc, first, count, T) { // count steps in one compute pass, each its whole chain of dispatches and its summary; T: the pass descriptors that write the timestamps ({ both }), or null
     const ps = enc.beginComputePass(T ? T.both : PD); E.last = null;
     for (let s = first; s < first + count; s++) {
+      if (E.slotF[s % L.slots][71] < -0.5) continue; // build 287: this step goes with the next one, as one slot of twice the time (proc/keeper.js's join)
       E.dyn[0] = (s % L.slots) * L.slot;
       const air = E.airList.length > 0 && E.slotF[s % L.slots][1] > 0.5; // the step's input: 1 while the air acts
       const way = E.slotF[s % L.slots][71], calm = way > 0.5 && way < 1.5, kick = E.slotF[s % L.slots][11] > 0.5; if (!calm && kick) put(E, ps, E.list[0]); // pre, in a step with a kick, a throw, a set or the way home (build 253: in no other). Build 244: the step's input: 1, it flies free (build 247: its own short list), 2 (build 247): it rolls or rests with one round of the solve (proc/keeper.js's calm)

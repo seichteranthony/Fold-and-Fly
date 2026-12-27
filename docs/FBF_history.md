@@ -3700,3 +3700,15 @@ The distance, the olive and the speed of it are Claude's numbers.
 **Not in it** [Claude]: a shield against trees and the ground, Gerald's other lines, and Remy, who is to come with the first Lenny.
 
 **Checks here.** 428 of 428 unit tests, five of them new: he stops a falcon, a bald eagle, both of the golden eagle's attacks and a raven's heavy stones, and passes clear of the plane. In the page on the software GPU he met a falcon and the wing stayed whole, and a stone of level 5 broke 87 parts without a jump and none with one. No kernel changed. No phone has run it at its commit.
+
+### Build 287: two steps in one (2026-12-27)
+
+**Why.** Tony, 2026-12-25, 21:55: "Fix whatever is late first." Build 284's accept test ran at real time again, and his phone's log of it (2026-12-26, 20:58) showed the whole plane's cruise at 76 of 120 steps a second, with 32 late pictures in 8 s. A step in free flight took 6.4 ms on the warm phone, and a picture 5 ms with its small viewport. Two steps and a picture do not fit into a refresh of 16.6 ms.
+
+**What changed** (spec 6.7). While nothing can touch the plane, two steps go to the GPU as one slot of twice the time. So free flight takes about half of the GPU's work for the physics. All else keeps its steps of 1/120 s and shorter: a crash, the ground, the woods, the half second after a break, a bird's bite and the webs.
+
+- **The same on every device.** Which steps go together hangs on the flight alone, never on the device's speed. So every device flies the same plane, and a replay forms the same pairs.
+- **The same flight.** The lab flew the same climbs and turns both ways: after a turn of 160 degrees the start plane's heading differs by 6 degrees, the whole plane's by 2. A super build put up the same parts, and nothing broke in either.
+- **The logic did not change.** The strips, the engines, the spider and the birds still take each step of 1/120 s on its own.
+
+**Checks here.** The GPU's step against the CPU's: 12 of 12 checks right, with pairs and with single steps after them. A replay of the whole plane's cruise is the same bit for bit. All unit tests, four of them new. A cruise and a take-off in the page. No phone has run it at its commit.
