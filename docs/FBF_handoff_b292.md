@@ -765,7 +765,7 @@ Tony, 2026-12-24, 22:01: "The crane was pissed turning us over. Took 20 tries. I
 
 ## Known limits of build 292
 
-- The slide (build 292): no phone has run it. The wing's ends do not go flat and up by the crank as in `builderlab/moves/game`: flat ends are another shape of the plane, so they need new physics. While the body slides the plane still flies as the small one: the picture's body has no weight, no air and no contacts, and a tree goes through it. At the step that turns the parts on the plane weighs 19 to 77% more at once and loses some speed. The two small viewports (the bird camera and the talk) draw the body too, and the older drawing, which stands in when the brush cannot start, does not.
+- The slide (build 292): no phone has run it. The wing's ends do not go flat and up by the crank yet, as in `builderlab/moves/game`. Flat ends are another form of the plane. With one to three engines the frame holds their parts already (the straight bays of the long wing), so three more forms and a flip would do, with no new physics. With four and five engines the frame would need more sticks. Tony was asked. While the body slides the plane still flies as the small one: the picture's body has no weight, no air and no contacts, and a tree goes through it. At the step that turns the parts on the plane weighs 19 to 77% more at once and loses some speed. The two small viewports (the bird camera and the talk) draw the body too, and the older drawing, which stands in when the brush cannot start, does not.
 
 - Remy's two extra slots (build 291): his item cards are not in the game yet, so he only cooks, hosts his show and talks.
 

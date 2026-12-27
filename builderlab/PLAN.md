@@ -177,7 +177,7 @@ Not checked: the phone's GPU, a hit or a gust during a pull, a landing, the cabi
 - **The body's move is a picture there.** She lays the new body against the fuselage, the crank lets it go, and it snaps out. Then one step turns all its sticks and paper on. On the way back that step comes first, and then the slow winch.
 - **The physics did not change.** That step is the kind that starts each flight. In tests from 1 to 5 engines nothing cracked.
 - **So the plane needs no pull in the physics for this.** The three needs from the physics step above fall away for the body. A new layout from the builder can come the same way: a picture first, then one step.
-- **The wing ends are not in the game.** Flat ends are another shape of the plane, so they need the pull, or a plane with both kinds of ends in its frame.
+- **The crank for the wing ends is not in the game yet.** Flat ends can come the same way, as a picture and one step. With 1 to 3 engines the plane's frame has the sticks already, from the long wing. With 4 and 5 engines it needs more.
 - **Shape A has the move too.** Its [test page](fly/) holds build 292.
 
 ## What must survive

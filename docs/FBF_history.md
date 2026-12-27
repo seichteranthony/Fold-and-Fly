@@ -3773,6 +3773,6 @@ The distance, the olive and the speed of it are Claude's numbers.
 - **The physics is the same.** The slide is a picture alone. The step that turns the parts on is the kind of step that starts each cruise. No kernel of the step changed.
 - **It costs the parts.** The slide takes what the new body has out of the inventory, as part by part [Claude: in the flying copy it was free].
 
-**Not in it**: the crank for the wing's ends. Flat ends are another shape of the plane, and that needs new physics.
+**Not in it**: the crank for the wing's ends. Flat ends are another form of the plane, with a button of their own. With one to three engines the frame has their parts already, and with four and five it does not. Tony was asked.
 
 **Checks here.** 452 of 452 unit tests, 13 of them new. In the page on the software GPU: from one to five engines and back to three, with real prices, after Home, after a snapshot's way back, and with a cut in the wing during the lay, the snap and the winch. No stick and no glue broke at a flip, and the joints that stay moved 0.3 to 0.9 mm at the most. No phone has run it at its commit.
