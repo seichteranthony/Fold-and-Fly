@@ -242,7 +242,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b289', title: 'A steady plane', date: '2026-12-27' };
+FBF.BUILD = { id: 'b290', title: 'An engine for a bare wreck', date: '2026-12-27' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -5832,6 +5832,11 @@ FBF.spider = (function () {
   }
   const stepsOf = (S, sec) => Math.max(1, Math.round(sec * T.rate / S.swift)); // (swift, build 214: how many times as fast as in the air she works now)
   function ready(S, k) { S.free = Math.max(S.free, k); S.now = 2; } // build 214: she stands ready with the next part
+  function store(S) { // the joint where she takes a new load: the nearest engine (Tony, 2026-12-11), or -1 with no joint on the plane. A wreck that lost every engine has its load where an engine of her form belongs, at the joint that stands nearest to that place. Up to build 289 she took none there, so
+    // she stopped for good once her 20 sticks were built in, with the inventory full (Tony, 2026-12-27: "the spider was waiting idle with no engine till I did speed build, sitting on rhe ground in a wreck.")
+    const St = S.St, P = St.pos, far = (i, a, b, c) => Math.hypot(P[i * 4] - a, P[i * 4 + 1] - b, P[i * 4 + 2] - c); let e = -1, m = Infinity; for (const j of S.eng) if (!offJ(S, j)) { const d = far(j, S.at[0], S.at[1], S.at[2]); if (d < m) { m = d; e = j; } } if (e >= 0) return e;
+    for (const j of S.eng) if ((St.fmJ[j] >> S.form) & 1) for (let i = 0; i < St.n; i++) if (!offJ(S, i)) { const d = far(i, P[j * 4], P[j * 4 + 1], P[j * 4 + 2]); if (d < m) { m = d; e = i; } } return e;
+  }
   function plan(S, Sx, I, k, flying) { // once for each drawn frame's answer. k: the newest step that the CPU recorded. She sends the parts whose work ends within the next AHEAD steps, each at its own step
     sync(S, Sx);
     if (!flying || !I.live || k + 1 < S.hold) { if (S.free < k) S.free = k; S.now = 0; S.nx = 0; S.unfit = 0; S.bent = 0; if (S.pk && S.form0 === 0) S.form = Math.min(ownForm(S.pk.form), S.St.forms - 1); return; } // only in a cruise (no part is built in a throw's crash), and never in a replay: the log holds her parts
@@ -5867,8 +5872,7 @@ FBF.spider = (function () {
       if (S.back && p < 0) { S.back = false; continue; } // the plane has its last size again: the next part comes at her own pace, from her load
       if (p < 0) {
         if (!S.lack || (inv(S) && !(S.lackS && S.av[0] > 0) && !(S.lackP && S.av[1] > 0))) { const w = dress(S, I, k); S.now = 0; S.gild = w > 0; if (w === 1) continue; return; } // nothing to do (build 262: but to dress the plane in feathers), or (build 204) nothing in the inventory for it
-        let e = -1, ed = Infinity; for (const j of S.eng) if (S.on[j] === 1 && S.gone[j] === 0) { const d = Math.hypot(P[j * 4] - S.at[0], P[j * 4 + 1] - S.at[1], P[j * 4 + 2] - S.at[2]); if (d < ed) { ed = d; e = j; } }
-        if (e < 0) { S.now = 0; return; } // no engine on the plane: no new load
+        const e = store(S); if (e < 0) { S.now = 0; return; } const ed = Math.hypot(P[e * 4] - S.at[0], P[e * 4 + 1] - S.at[1], P[e * 4 + 2] - S.at[2]);
         const s = S.free + stepsOf(S, ed / SP.speed); if (s > k + AHEAD) { S.now = 1; return; } // on her way to the nearest engine
         S.free = s; S.at[0] = P[e * 4]; S.at[1] = P[e * 4 + 1]; S.at[2] = P[e * 4 + 2]; load(S); S.loads++;
         continue;

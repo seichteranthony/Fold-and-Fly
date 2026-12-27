@@ -1387,6 +1387,7 @@ require('./unit_talk.js')(F, test); // the crew's talk (test/unit_talk.js runs a
 require('./unit_shots.js')(F, test); // the first gun
 require('./unit_crew.js')(F, test); // the crew aboard
 require('./unit_sister.js')(F, test); require('./unit_jump.js')(F, test); // Sister at work
+require('./unit_wreck.js')(F, test); // the spider on a wreck with no engine
 require('./unit_sound.js')(F, test).catch((e) => test('the sound\'s tests run to their end', false, e.stack)).then(() => { // build 226: the sound (test/unit_sound.js runs alone too, in some seconds)
   console.log(out.join('\n')); console.log((out.length - fails) + ' of ' + out.length + ' passed in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
   process.exit(fails ? 1 : 0); });

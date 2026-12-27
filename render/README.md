@@ -104,6 +104,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 
 ## What was checked
 
+Build 290, a load without an engine: nothing drawn changed, and all 435 unit tests pass. No phone has run it at its commit.
+
 Build 286, the lemmings' jump: the lemmings' new poses and the rays round Gerald join the crew's strokes. No kernel changed, and all 428 unit tests pass. No phone has run it at its commit.
 
 Build 283, the night: by day the picture is that of build 282 but for differences of 3 of 255 at the most, the same 119 steps end in the same state, and all 418 unit tests pass. No phone has run it at its commit.

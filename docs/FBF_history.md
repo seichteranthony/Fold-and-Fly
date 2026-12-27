@@ -3739,3 +3739,11 @@ The distance, the olive and the speed of it are Claude's numbers.
 **What changed.** The aim takes the newest slot as the joints do: from the slot's start, with the time of both steps. The page tells the GPU whether that slot is a pair. And where the pieces change in a pair, the balance point's jump lies whole in the second step (`halfway` in `particle/frame.wgsl`), so the views count all of it and not half.
 
 **Checks here**, on the software GPU, from the GPU's own buffers: in a cruise at 78% of real time the plane jerked by up to 31 px of his phone from one picture to the next on build 288, and by 0.9 px now. On build 286, before the pairs, it was 0.8 px. At full speed it is 1.1 px, on the road at the start 2.0 px (as on build 286), and at rest 0.1 px. The accept test's row "the camera's aim" has pairs of steps now: it is right on this build, and wrong by 33 mm with the old aim. The steps are the same as on the build before but for the first step's summary in a pair where the pieces change. 434 of 434 unit tests. No phone has run it at its commit.
+
+### Build 290: a load without an engine (2026-12-27)
+
+**Why.** Tony, 2026-12-27: "the spider was waiting idle with no engine till I did speed build, sitting on rhe ground in a wreck. Couldn't turn my engine on as it was missing." To "Should I put Charlotte's fix and Remy in the live game?", 08:36: "Put both in".
+
+**What changed** (spec 11.2). The spider took new sticks at an engine only, so on a wreck with no engine she stopped once her 20 sticks were built in. Now she takes them where an engine belongs, and she builds the engine back.
+
+**Checks here.** 435 of 435 unit tests, one of them new. Four dives of the start plane on the CPU step: in each one it lost its engine, and in one the crane had to turn it. The old code rested with some 285 sticks on board, and the new code went on. No phone has run it at its commit.
