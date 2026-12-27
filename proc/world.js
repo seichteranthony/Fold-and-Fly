@@ -172,6 +172,12 @@ FBF.world = (function () {
       for (let i = 0; i < St.n; i++) if (on(i)) for (let a = 0; a < 3; a++) { const d = P[i * 4 + a] - c[a] / M; if (d < b[a]) b[a] = d; if (d > b[3 + a]) b[3 + a] = d; } }
     return b;
   }
+  const CELL = [0.24, 0.16], AT = new Map(); // build 288: how long a part's box is along the span and along the plane (m)
+  function partsOf(St, on, c, out) { // build 288: the plane that stands (on: its joints) as a row of boxes, one for each stretch of CELL that holds a joint, each from the lowest x, y and z of its joints to the highest, from the balance point c on. For the wood on its way (forestlab/limbs.js): beside the fuselage behind the wing, and under the wing beside the legs, the plane is not there. out: b holds the numbers of the boxes, n their count
+    const P = St.pos, b = out.b; let n = 0; AT.clear(); for (let i = 0; i < St.n; i++) { if (!on[i]) continue; const x = P[i * 4] - c[0], y = P[i * 4 + 1] - c[1], z = P[i * 4 + 2] - c[2], k = Math.floor(x / CELL[0]) * 4096 + Math.floor(y / CELL[1]); let o = AT.get(k); if (o === undefined) { if (6 * n + 6 > b.length) { out.n = 0; return out; } o = 6 * n++; AT.set(k, o); b[o] = b[o + 3] = x; b[o + 1] = b[o + 4] = y; b[o + 2] = b[o + 5] = z; continue; }
+      if (x < b[o]) b[o] = x; else if (x > b[o + 3]) b[o + 3] = x; if (y < b[o + 1]) b[o + 1] = y; else if (y > b[o + 4]) b[o + 4] = y; if (z < b[o + 2]) b[o + 2] = z; else if (z > b[o + 5]) b[o + 5] = z; }
+    out.n = n; return out;
+  }
   function slotOf(h, dmax) { // an impact's slot (build 122): h / 2^j for the least j (at most FBF.SOLVE.touch.fine) with h / 2^j <= dmax, the longest slot that each approaching contact allows; returns j
     let j = 0, d = h; const fine = FBF.SOLVE.touch.fine; while (d > dmax && j < fine) { d *= 0.5; j++; } return j;
   }
@@ -188,5 +194,5 @@ FBF.world = (function () {
       const dx = x - a[0] - t * ux, dy = y - a[1] - t * uy, dz = z - a[2] - t * uz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - c.r; if (d < g) g = d; }
     return g;
   }
-  return { make: make, numbers: numbers, throwVelocity: throwVelocity, slotOf: slotOf, gap: gap, W: W, MESH: MESH, mesh: mesh, bumps: bumps, heightAt: heightAt, meshPlane: meshPlane, closest: closest, tri: tri, sit: sit, patch: patch, patchFor: patchFor, valleyOf: valleyOf, valleyStart: valleyStart, roadStart: roadStart, treeCaps: treeCaps, TREE: TREE, VAL: VAL, PATCH: PATCH, stepZ: stepZ };
+  return { make: make, numbers: numbers, throwVelocity: throwVelocity, slotOf: slotOf, partsOf: partsOf, gap: gap, W: W, MESH: MESH, mesh: mesh, bumps: bumps, heightAt: heightAt, meshPlane: meshPlane, closest: closest, tri: tri, sit: sit, patch: patch, patchFor: patchFor, valleyOf: valleyOf, valleyStart: valleyStart, roadStart: roadStart, treeCaps: treeCaps, TREE: TREE, VAL: VAL, PATCH: PATCH, stepZ: stepZ };
 })();

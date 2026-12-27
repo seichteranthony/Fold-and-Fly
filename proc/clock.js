@@ -26,6 +26,7 @@ FBF.clock = (function () {
   function est(C, s) { const e = C.exp[s % X], r = C.dKnown * Math.pow(2, s - C.kKnown); return e < r ? e : r; } // slot s's time as the clock counts it, s past kKnown: its own kind's, and at most twice the slot before's
   function recount(C) { let t = C.tKnown; for (let s = C.kKnown + 1; s <= C.k; s++) t += est(C, s); C.tSub = t; }
   function next(C, s) { C.exp[s % X] = C.flat ? h : h / Math.pow(2, C.js); C.tSub += est(C, s); return C.js; } // slot s goes to the GPU (main.js's fill, before C.k counts it): its kind, for the step's word 41
+  function pair(C, s) { C.two = s + 1; if (C.exp[s % X] === h && C.exp[(s + 1) % X] === h) return; C.tSub -= est(C, s) + est(C, s + 1); C.exp[s % X] = h; C.exp[(s + 1) % X] = h; C.tSub += est(C, s) + est(C, s + 1); } // builds 287 and 288: the steps s and s + 1 go as one slot of twice h, also in the slow motion, while the plane rests (proc/keeper.js's far). After next counted both, and before C.k does
   function learn(C, s, fn) { if (s === C.kKnown + 1) { const dt = fn[FN.told]; C.tKnown += dt; C.kKnown = s; C.dKnown = dt; recount(C); } } // step s's time, from its summary, in order
   function tOf(C, k) { let t = C.tKnown; for (let s = C.kKnown + 1; s <= k; s++) t += est(C, s); return t; } // the game time at slot k (k at kKnown or past it)
   function advance(C, fn) { // a frame's real time (fn[FN.dt] s, at fn[FN.now] ms) eases the slow motion's depth and moves the target by the scale; a hit-stop holds it, and a pause stops it.
@@ -43,5 +44,5 @@ FBF.clock = (function () {
   function alpha(C, fn) { const e = (C.k > C.kKnown ? est(C, C.k) : C.dKnown) * (C.two === C.k ? 2 : 1), a = 1 - (C.tSub - C.target) / e; fn[FN.alpha] = a < 0 ? 0 : a > 1 ? 1 : a; } // where the time to show sits between the two newest slots. two (build 287): the newest pair's second step. When the newest slot is that pair, it is two steps long
   function shown(C, fn, s) { fn[FN.show] = C.target; fn[FN.age] = s >= C.kKnown ? C.target - tOf(C, s) : C.target - C.tKnown; fn[FN.seen] = s; } // for the view (build 139): the game time that the frame shows, and how old step s's summary is then (s of game time). And s itself (build 141), so a touch sees the plane where the frame showed it.
   // The draw blends the two newest slots to the time to show, and the newest summary on the CPU is some slots older, so the plane shows ahead of that summary's place
-  return { make: make, reset: reset, learn: learn, tOf: tOf, advance: advance, due: due, settle: settle, alpha: alpha, shown: shown, next: next, scale: scale, scaleAt: scaleAt, top: top, kind: kind, h: h };
+  return { make: make, reset: reset, learn: learn, tOf: tOf, advance: advance, due: due, settle: settle, alpha: alpha, shown: shown, next: next, pair: pair, scale: scale, scaleAt: scaleAt, top: top, kind: kind, h: h };
 })();

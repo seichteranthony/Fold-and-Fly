@@ -119,10 +119,11 @@ FBF.main = (function () {
     const S = G.snapPending; if (S && G.snapBusy && S.wait === rs.step) { F.stands.put(S.st, rec); S.wait = -1; snapWhole(); } // and a snapshot that waits for this read takes its record
   }
   function gateOk(s) { const q = s - T.lag; return F.ring.has(G.ring, q <= 0 ? 0 : q); } // step s may run once the summary of step s - lag is on the CPU
+  const PARTS = { b: new Float64Array(6 * 160), n: 0, ver: -1 }; // build 288: the boxes of the plane's parts as it stands, for the wood on its way (proc/world.js's partsOf)
   function fill(s) { // the inputs of step s: the step, the logic's acceleration and the inputs' kick
     const P = G.E.slotF[s % L.slots], U = G.E.slotU[s % L.slots];
     P[0] = 1 / T.rate; P[1] = 0; P[2] = 0; P[3] = 0;
-    const touches = F.inputs.forStep(G.I, s, P, G.fn);
+    const touches = F.inputs.forStep(G.I, s, P, G.fn); if (G.Wn && G.Wn.wood && PARTS.ver !== G.Sx.ver) { PARTS.ver = G.Sx.ver; G.Wn.parts = F.world.partsOf(G.St, G.Sx.on, G.Sx.c, PARTS); }
     F.keeper.step(G.K, s, P, G.ring, touches, G.Wn, G.I.c); if (P[43] !== G.St.nose.m) noseIs(P[43], P[11] > 1.5); // the logic: the pull, a throw or the way home on a touch, and the flaps from the controls
     if (G.onStep) G.onStep(s); // build 200: a test's look at the logic of each step it records (the accept test's super wind)
     if (P[11] > 1.5) { HL.set = P[11] === 4 ? s : -1e9; HL.at[0] = P[24]; HL.at[1] = P[25]; HL.at[2] = P[26]; F.nav.aim.set = s; F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.stands.design(G.Sx); G.Sx.step = s; G.readOut = -1; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15]) F.inputs.dropAhead(G.I, s, kd); { const gw = P[11] === 4 ? G.Wn.grow : null; F.trim.reset(G.Tr, gw ? gw.act : null, gw && gw.act ? gw.act[8] : NaN, gw ? gw.pull0 : NaN); } if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more, nor a snapshot's part: build 240) // Build 156: home makes the plane of its image (the start plane when the growth is on), and the spider starts again at her seat with a full load
@@ -138,7 +139,7 @@ FBF.main = (function () {
     const r = G.ring; if (r.newest < 0 || !G.Wn) return false; const o = F.ring.at(r, r.newest), f = r.f;
     if (r.newest < G.touchAt) G.touchAt = -1e9; if (r.u[o + 14] & L.flag.touch) { G.touchAt = r.newest; return false; } if (r.newest - G.touchAt < 30) return false; // build 247: a plane that hopped off the ground a moment ago comes back with no hit. Before, each hop of a rolling plane held the page to one slot a refresh, half of the game's speed
     const ahead = G.C.tSub - G.C.tKnown + T.kmax * F.clock.h;
-    return F.keeper.closing(G.Wn, f, o, ahead, F.SOLVE.touch.margin) > F.keeper.HARD || (!!G.Wn.wood && G.Wn.wood.meets(G.Wn.box, r, r.newest, ahead)); // build 253: one that comes fast. Before, a low flight along the ground counted too, and it held the page to one slot a refresh, half of the game's speed. And a forest's wood on the plane's way (forestlab/limbs.js)
+    return F.keeper.closing(G.Wn, f, o, ahead, F.SOLVE.touch.margin) > F.keeper.HARD || (!!G.Wn.wood && G.Wn.wood.meets(G.Wn.box, r, r.newest, ahead, G.Wn.parts, ahead) > 1); // build 253: one that comes fast. Before, a low flight along the ground counted too, and it held the page to one slot a refresh, half of the game's speed. And a forest's wood on the plane's way (forestlab/limbs.js)
   }
   const unread = (r) => !r.busy;
   function submit(useClock, maxSteps, draw) { // the one path that records steps, a snapshot and a draw, and submits them: the frame loop, the warm-up and the replay all use it (its time at G.fn[FN.now], set by the caller)
@@ -147,11 +148,11 @@ FBF.main = (function () {
     while (k < cap && G.C.k < G.stopAt && (!useClock || F.clock.due(G.C)) && gateOk(G.C.k + 1)) {
       const pm = F.inputs.find(G.I, G.C.k + 1, 11); if (pm >= 0) { if (k > 0) break; patchApply(G.I.v[pm * 4 + 1], G.I.v[pm * 4 + 2], G.I.v[pm * 4 + 3]); } // build 199: the ground mesh moves before this step, between two submits
       // (before the watch: a watch that asks for a read after this step, and then a move's break, would leave the read's ask with no read)
-      const s = G.C.k + 1, two = s < G.stopAt && s !== G.snapAt && !F.keeper.lone(G.K, s) && F.inputs.find(G.I, s + 1, 11) < 0; // build 287: may this step go with the next one, as one slot of twice the time (proc/keeper.js's far)? Then both wait until both can go
+      const s = G.C.k + 1, two = s < G.stopAt && s !== G.snapAt && !F.keeper.lone(G.K, s, G.ring) && F.inputs.find(G.I, s + 1, 11) < 0; // build 287: may this step go with the next one, as one slot of twice the time (proc/keeper.js's far)? Then both wait until both can go
       if (two && ((k > 0 && k + 2 > cap) || !gateOk(s + 1) || !G.reads.some(unread))) break;
       const w = watch(s); if (w === 2) break; // build 142: a read of the structure that no stage can take yet: the steps wait
       fill(s); if (two && w === 0 && F.keeper.far(G.K, s, G.E.slotF[s % L.slots], G.Wn, G.ring)) {
-        const w1 = watch(s + 1), P = G.E.slotF[s % L.slots], Q = G.E.slotF[(s + 1) % L.slots]; fill(s + 1); if (F.keeper.far(G.K, s + 1, Q, G.Wn, G.ring) && F.keeper.join(P, Q)) { G.C.two = s + 1; pairs++; }
+        const w1 = watch(s + 1), P = G.E.slotF[s % L.slots], Q = G.E.slotF[(s + 1) % L.slots]; fill(s + 1); if (F.keeper.far(G.K, s + 1, Q, G.Wn, G.ring) && F.keeper.join(P, Q)) { F.clock.pair(G.C, s); pairs++; }
         G.C.k += 2; k += 2; if (G.C.k === G.snapAt || w1 === 1) break; continue; }
       G.C.k++; k++;
       if (G.C.k === G.snapAt || w === 1) break; // a snapshot asked for at this step holds exactly this step, and so does a read of the structure (build 142)
@@ -498,7 +499,7 @@ FBF.main = (function () {
     patchApply(-2, -2, 0); G.patchSent = null; // build 199: home's flat ground mesh
     G.St.nose.m = 0; G.easyAt = 0; F.engine.load(G.E, G.St); F.clock.reset(G.C, 0); F.hear.reset(0); if (G.Sm) F.slowmo.reset(G.Sm); G.K.fill(0); G.rng[0] = KP.seed; F.ring.clear(G.ring); F.inputs.seek(G.I, 1); F.nav.reset();
     G.Sx.vane.fill(0); F.stands.design(G.Sx); G.Sx.want = 0; G.Sx.pwant = 0; G.Sx.step = -1; G.Sx.last = -Infinity; G.readAt = -1; G.readOut = -1; G.readLook = false; G.lookAt = -Infinity; // the plane whole
-    if (G.Wn.pk) F.pickups.reset(G.Wn.pk); pickForget(); G.rankWant = 0; // build 203: and no pickup taken, and no pool yet. Build 219: and the first rank
+    if (G.Wn.pk) { F.pickups.reset(G.Wn.pk); if (!G.grow) { G.Wn.pk.form = G.St.forms - 1; G.Wn.pk.rank = (G.St.forms + 1) >> 1; } } pickForget(); G.rankWant = 0; // build 288: a whole plane at home is of the largest form and rank. Before, the spider took it for a start plane, and in the accept test she took it apart as it flew. build 203: and no pickup taken, and no pool yet. Build 219: and the first rank
     F.birds.reset(); F.leave.reset(G.V); F.render.forget(G.R); // and no leave sent (build 150), and the view's history starts again (build 153)
     if (G.Sp) { F.spider.reset(G.Sp, 0); F.float.reset(G.Fl); F.crane.reset(G.Cr); } if (G.grow) G.K[1] = 3; // build 156: the spider at her seat; and the start plane's first flight is the cruise (the three throws at the tree stay the accept test's)
     F.trim.reset(G.Tr, null); // build 161: no trim's solve runs, and the strips' trim is flat until a cruise starts

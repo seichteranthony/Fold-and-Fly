@@ -3712,3 +3712,20 @@ The distance, the olive and the speed of it are Claude's numbers.
 - **The logic did not change.** The strips, the engines, the spider and the birds still take each step of 1/120 s on its own.
 
 **Checks here.** The GPU's step against the CPU's: 12 of 12 checks right, with pairs and with single steps after them. A replay of the whole plane's cruise is the same bit for bit. All unit tests, four of them new. A cruise and a take-off in the page. No phone has run it at its commit.
+
+### Build 288: a faster wreck and repair (2026-12-27)
+
+**Why.** Tony's phone's log of build 287 (2026-12-26, 22:32) showed the whole plane's cruise at 94 of 120 steps a second, after 76 in build 284, and its wreck at 36. "Fix whatever is late first." (2026-12-25, 21:55) still holds. With the log he answered "A." to the question "should the whole plane's wreck wobble too?": no, a flat heap lies still.
+
+**What was wrong.** The cruise in the test was late because of the test. Since build 269 its whole plane had the rank of one engine, so the spider took it apart as it flew, a part in every step. Build 287's pairs of steps held one part at the most, so few pairs formed.
+
+**What changed** (spec 6.7).
+
+- **The test's plane keeps its size.**
+- **A pair of steps holds a part in each of its steps.** So a super build and a plane that comes down in size fly in pairs too.
+- **A plane at rest goes in pairs**: on its wheels, on the float and as a wreck, also in the slow motion after a crash and while the spider repairs it. That is about half of the GPU's work for the physics there.
+- **A slow wreck asks for less**: once it is slower than 3 m/s on the ground, a break or a hit brings the whole solve back for a tenth of a second or less.
+- **The hit itself did not change.** Half of its work made crashes weaker in the lab, by 17% of the broken ends, so it stays as it was.
+- **The report says why** a step took the whole solve.
+
+**Checks here.** The GPU's step against the CPU's, with the new slots on the wheels, on the float and with the webs. A replay of a cruise, bit for bit. All unit tests, two of them new. Nine crashes with their repairs in the lab, with one to five engines, each with single steps and with pairs. The whole plane's cruise and wreck in the page. No phone has run it at its commit.
