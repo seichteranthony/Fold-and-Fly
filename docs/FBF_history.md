@@ -3747,3 +3747,17 @@ The distance, the olive and the speed of it are Claude's numbers.
 **What changed** (spec 11.2). The spider took new sticks at an engine only, so on a wreck with no engine she stopped once her 20 sticks were built in. Now she takes them where an engine belongs, and she builds the engine back.
 
 **Checks here.** 435 of 435 unit tests, one of them new. Four dives of the start plane on the CPU step: in each one it lost its engine, and in one the crane had to turn it. The old code rested with some 285 sticks on board, and the new code went on. No phone has run it at its commit.
+
+### Build 291: Remy's kitchen (2026-12-26)
+
+**Why.** Tony, 2026-12-24: "He's back there with a cooking show on half the time.  It's the camera view his portrait look sees inside his spot back of the cabin area under the wing." To "Should I put Charlotte's fix and Remy in the live game?", 2026-12-27, 08:36: "Put both in".
+
+**What changed** (spec 11.4).
+
+- **Remy comes aboard** with the first Lenny, into a kitchen at the back of the cabin under the wing. If the cabin breaks, he leaps onto the wing and the show goes on.
+- **His show** is on half the time. On the air he stirs, waves and smiles. Off the air he sits on a bottle cap and looks at the pot.
+- **The small viewport** sees him through the show's camera: when he speaks, and after a double tap on it once Chris was shown.
+
+**Not in it** [Claude]: his two extra slots, the odd thing in every recipe, the inspection and the strike.
+
+**Checks here.** 439 of 439 unit tests, four of them new. In the page on the software GPU he said hello with his bubble, and thanked a Lenny after his jump. No kernel changed. No phone has run it at its commit.

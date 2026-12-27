@@ -66,10 +66,10 @@ FBF.nav = (function () {
     const gR = fit[4] - r + b, gL = fit[5] + r + b, sd = fr.sd; if (set) { sd[0] = gR; sd[1] = 0; sd[2] = gL; sd[3] = 0; } else { FBF.rig.fade(sd, 0, gR, dt); FBF.rig.fade(sd, 2, gL, dt); }
     fr.L = 0.5 * (sd[0] + sd[2]); fr.s = 0.5 * h * (sd[0] - sd[2]); fr.off = Math.sqrt((W[0] - J[0]) * (W[0] - J[0]) + (W[1] - J[1]) * (W[1] - J[1]) + (W[2] - J[2]) * (W[2] - J[2]));
   }
-  function lookAt(M, e) { // up is +z
+  function lookAt(M, e, up) { // up: the picture's up in the world, or none for +z (build 287: Remy's camera is pinned to the plane and turns with it)
     const ex = e[0], ey = e[1], ez = e[2], tx = e[3], ty = e[4], tz = e[5];
     let zx = ex - tx, zy = ey - ty, zz = ez - tz; const zl = Math.sqrt(zx * zx + zy * zy + zz * zz) || 1; zx /= zl; zy /= zl; zz /= zl; // Math.sqrt, because Math.hypot builds its arguments on the heap
-    let xx = -zy, xy = zx, xz = 0; const xl = Math.sqrt(xx * xx + xy * xy) || 1; xx /= xl; xy /= xl; // x = up cross z
+    const ux = up ? up[0] : 0, uy = up ? up[1] : 0, uz = up ? up[2] : 1; let xx = uy * zz - uz * zy, xy = uz * zx - ux * zz, xz = ux * zy - uy * zx; const xl = Math.sqrt(xx * xx + xy * xy + xz * xz) || 1; xx /= xl; xy /= xl; xz /= xl; // x = up cross z
     const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
     M[0] = xx; M[1] = yx; M[2] = zx; M[3] = 0; M[4] = xy; M[5] = yy; M[6] = zy; M[7] = 0; M[8] = xz; M[9] = yz; M[10] = zz; M[11] = 0;
     M[12] = -(xx * ex + xy * ey + xz * ez); M[13] = -(yx * ex + yy * ey + yz * ez); M[14] = -(zx * ex + zy * ey + zz * ez); M[15] = 1;

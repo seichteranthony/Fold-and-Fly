@@ -104,6 +104,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 
 ## What was checked
 
+Build 291, Remy's kitchen: Remy's poses and the set of his show join the crew's strokes, and the small viewport's view may have an up of its own. No kernel changed, and all 439 unit tests pass. No phone has run it at its commit.
+
 Build 290, a load without an engine: nothing drawn changed, and all 435 unit tests pass. No phone has run it at its commit.
 
 Build 286, the lemmings' jump: the lemmings' new poses and the rays round Gerald join the crew's strokes. No kernel changed, and all 428 unit tests pass. No phone has run it at its commit.

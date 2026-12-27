@@ -1,7 +1,7 @@
 // The unit tests of the crew's talk (proc/talk.js, proc/says.js, render/bubble.js). test/unit.js runs them, and the file runs alone too: node test/unit_talk.js
 module.exports = function (F, say) {
   const test = (name, f) => { let r; try { r = f(); } catch (e) { say(name, false, e.message); return; } say(name, true, r); };
-  const path = require('path'), fs = require('fs'), root = path.join(__dirname, '..'), ok = (a, m) => { if (!a) throw new Error(m); }; for (const [k, f] of [['quill', 'render/quill.js'], ['bubble', 'render/bubble.js'], ['talk', 'proc/talk.js'], ['says', 'proc/says.js']]) if (!F[k]) require(path.join(root, f));
+  const path = require('path'), fs = require('fs'), root = path.join(__dirname, '..'), ok = (a, m) => { if (!a) throw new Error(m); }; for (const [k, f] of [['quill', 'render/quill.js'], ['bubble', 'render/bubble.js'], ['kitchen', 'proc/kitchen.js'], ['talk', 'proc/talk.js'], ['says', 'proc/says.js']]) if (!F[k]) require(path.join(root, f));
   const T = F.talk, Q = F.quill, B = F.bubble, LINES = F.says.LINES, all = Object.values(LINES).flatMap((q) => Object.values(q)), was = { show: B.show, hide: B.hide, name: B.name };
 
   test('the crew\'s lines: each one stands in the character file or on a card, word for word', () => { const plain = (s) => s.replace(/\\"/g, '"').replace(/[\u201c\u201d]/g, '"').replace(/\u2019/g, "'"), src = [fs.readFileSync(path.join(root, 'docs/FBF_characters.md'), 'utf8')].concat(fs.readdirSync(path.join(root, 'docs/crew_cards')).map((f) => fs.readFileSync(path.join(root, 'docs/crew_cards', f), 'utf8'))).map(plain).join('\n'); for (const t of all) ok(src.includes(t), 'not in the files: ' + t); });

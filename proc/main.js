@@ -477,7 +477,7 @@ FBF.main = (function () {
     if (what === 1) { if (Math.hypot(e.clientX - PT.x, e.clientY - PT.y) > PT.travel) { stop(); PT.last = -1e9; } return; }
     stop(); if (what !== 2) return; const b = G.canvas.getBoundingClientRect(), c = G.I.live && !G.testing && flying() ? pickTap(e.clientX - b.left, e.clientY - b.top) : -1; if (c >= 0) { PT.last = -1e9; pickSend(c); return; }
     if (e.timeStamp - PT.last > PT.twice) { PT.last = e.timeStamp; return; }
-    PT.last = -1e9; const el = G.el.pipSay, t = F.pip.focus(); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(PT.say); PT.say = setTimeout(function () { el.classList.remove('on'); }, 1200); }
+    PT.last = -1e9; const el = G.el.pipSay, t = F.pip.focus(!!G.Crew && G.Crew.on && !!F.kitchen.cook(G.Crew.board)); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(PT.say); PT.say = setTimeout(function () { el.classList.remove('on'); }, 1200); }
   }
   function pipSpider() { // build 215: her marker in the small viewport, where she is, as on the big one
     const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && !F.talk.other('charlotte') && spiderAt(SB) && bodyPx(SB, F.pip.eye, G.el.pip.clientHeight) < DOT) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
