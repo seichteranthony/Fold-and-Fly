@@ -63,7 +63,7 @@ struct Aim { // build 208: the numbers of the camera's aim (aimC)
   k: vec4<u32>, // the newest step that the frame draws, the steps since the draw before, 1 where the anchor starts anew, the summaries that the particle engine keeps (FBF.LAYOUT.sumSlots)
   at: vec4<f32>, // the plane's place that the page made this frame's view for (proc/nav.js's at), and the anchor's spring (rad/s of game time)
   j: vec4<f32>,  // build 241: the balance point's jumps that the page took out of that place (proc/nav.js's J, m), and the newest step that it counted them for (u32 bits)
-  s: vec4<u32>,  // build 241: x the newest step that sets the plane somewhere (a home, a cruise's start; 0xFFFFFFFF: none), where the view cuts
+  s: vec4<u32>,  // build 241: x the newest step that sets the plane somewhere (a home, a cruise's start; 0xFFFFFFFF: none), where the view cuts. Build 289: y 1 where the newest slot is a pair, two steps in one (proc/clock.js's two)
 }
 @group(0) @binding(18) var<uniform> aim: Aim;
 @group(0) @binding(19) var<storage, read> sums: array<vec4<f32>>; // the particle engine's summaries: 9 vec4s a step, with the plane's balance point in words 1 to 3, its velocity in 4 to 6 and the step's time in 12
@@ -87,12 +87,13 @@ fn aimJump(s: u32) -> vec4<f32> { // build 241 (Tony, 2026-12-25, 17:29: "View n
   if (s == aim.s.x || dot(d, d) > AIM_CUT * AIM_CUT) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
   return vec4<f32>(select(d - 0.5 * sums[a + 3u].x * (sums[a + 1u].xyz + sums[b + 1u].xyz), vec3<f32>(0.0), ga == gb), 0.0);
 }
-@compute @workgroup_size(1) fn aimC() { // build 208: the view follows the plane where this frame draws it. The plane's balance point blends between the two newest steps as its joints do, an anchor follows it on a critically damped spring in game time
+@compute @workgroup_size(1) fn aimC() { // build 208: the view follows the plane where this frame draws it. The plane's balance point blends over the newest slot as its joints do, an anchor follows it on a critically damped spring in game time
   // (the exact step of proc/nav.js's ease), and the view moves by the way from the page's own guess to that anchor. The GPU alone knows how long the newest steps were: in a hit they are up to 32 times shorter than the page counts
-  let N = aim.k.w; let o1 = SUMV * (aim.k.x % N); let o0 = SUMV * ((aim.k.x + N - 1u) % N); let al = camw.a.x; let w = aim.at.w;
-  var b1 = sums[o1].yzw; let v1 = sums[o1 + 1u].xyz; let d1 = sums[o1 + 3u].x; var b0 = sums[o0].yzw;
+  // Build 289 (Tony, 2026-12-27: "The plane is juddering in flight rn. Just the plane."): the joints blend over the newest slot, and a slot can be two steps long (build 287's pairs). So the balance point blends from the slot's start too, and the slot's time is that of both steps
+  let N = aim.k.w; let two = aim.s.y == 1u; let o1 = SUMV * (aim.k.x % N); let om = SUMV * ((aim.k.x + N - 1u) % N); let o0 = select(om, SUMV * ((aim.k.x + N - 2u) % N), two); let al = camw.a.x; let w = aim.at.w;
+  var b1 = sums[o1].yzw; let v1 = sums[o1 + 1u].xyz; let d1 = sums[o1 + 3u].x + select(0.0, sums[om + 3u].x, two); var b0 = sums[o0].yzw;
   // build 241: the place less all jumps of the balance point, the page's count (aim.j) and those of the steps that the page does not know yet
-  var J = aim.j.xyz; var anew = aim.k.z == 1u; let kc = bitcast<u32>(aim.j.w); var last = vec4<f32>(0.0, 0.0, 0.0, 1.0); if (aim.k.x > 0u) { last = aimJump(aim.k.x); }
+  var J = aim.j.xyz; var anew = aim.k.z == 1u; let kc = bitcast<u32>(aim.j.w); var last = vec4<f32>(0.0, 0.0, 0.0, 1.0); if (aim.k.x > 0u) { last = aimJump(aim.k.x); } if (two) { let q = aimJump(aim.k.x - 1u); last = vec4<f32>(last.xyz + q.xyz, max(last.w, q.w)); }
   for (var i = 0u; i < min(aim.k.x - min(kc, aim.k.x), N - 2u); i++) { let q = aimJump(aim.k.x - i); J += q.xyz; if (q.w > 0.5 && i < aim.k.y) { anew = true; } }
   if (last.w > 0.5) { b0 = b1 - d1 * v1; } else { b0 += last.xyz; } // a set: the plane had no step before it
   b0 -= J; b1 -= J; let g = mix(b0, b1, al); var dt = anc[0].w - (1.0 - al) * d1; // the game time since the draw before: from its moment to its newest step's end, the steps since, less the way back from the newest step's end to this moment

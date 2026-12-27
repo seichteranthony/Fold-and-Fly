@@ -3729,3 +3729,13 @@ The distance, the olive and the speed of it are Claude's numbers.
 - **The report says why** a step took the whole solve.
 
 **Checks here.** The GPU's step against the CPU's, with the new slots on the wheels, on the float and with the webs. A replay of a cruise, bit for bit. All unit tests, two of them new. Nine crashes with their repairs in the lab, with one to five engines, each with single steps and with pairs. The whole plane's cruise and wreck in the page. No phone has run it at its commit.
+
+### Build 289: a steady plane (2026-12-27)
+
+**Why.** Tony, 2026-12-27, 13:42 UTC: "The plane is juddering in flight rn. Just the plane.  I think its draw location is a frame behind or ahead. Live build.".
+
+**The cause.** Since build 287 two steps can go to the GPU as one slot. The plane's joints then blend over both steps, but the view's aim (`aimC` in `render/draw.wgsl`, build 208) still blended the balance point over the second step alone. So the view stood up to one step's way ahead of the plane that it drew, and how far changed from picture to picture.
+
+**What changed.** The aim takes the newest slot as the joints do: from the slot's start, with the time of both steps. The page tells the GPU whether that slot is a pair. And where the pieces change in a pair, the balance point's jump lies whole in the second step (`halfway` in `particle/frame.wgsl`), so the views count all of it and not half.
+
+**Checks here**, on the software GPU, from the GPU's own buffers: in a cruise at 78% of real time the plane jerked by up to 31 px of his phone from one picture to the next on build 288, and by 0.9 px now. On build 286, before the pairs, it was 0.8 px. At full speed it is 1.1 px, on the road at the start 2.0 px (as on build 286), and at rest 0.1 px. The accept test's row "the camera's aim" has pairs of steps now: it is right on this build, and wrong by 33 mm with the old aim. The steps are the same as on the build before but for the first step's summary in a pair where the pieces change. 434 of 434 unit tests. No phone has run it at its commit.

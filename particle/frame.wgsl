@@ -1964,7 +1964,8 @@ fn sumAt(back: u32) -> u32 { return ((S.n.w + LSLOTS - back) % LSLOTS) * SUMV; }
 fn halfway() { // the summary of a pair's first step: the slot's own, with the plane's place, speed and turn halfway between the slot's two ends, and half of the slot's time for each of the two steps
   let o = sumAt(0u); let p = sumAt(1u); let q = sumAt(2u); let h = 0.5 * sum[o + 3u].x; sum[o + 3u].x = h;
   for (var i = 0u; i < SUMV; i++) { sum[p + i] = sum[o + i]; }
-  let v0 = sum[q + 1u].xyz; let v1 = sum[o + 1u].xyz; sum[p] = vec4<f32>(sum[o].x, 0.5 * (sum[q].yzw + sum[o].yzw) - 0.25 * h * (v1 - v0)); sum[p + 1u] = vec4<f32>(0.5 * (v0 + v1), sum[o + 1u].w); // (the middle of the path whose speed goes from v0 to v1)
+  let v0 = sum[q + 1u].xyz; let v1 = sum[o + 1u].xyz; let c0 = sum[q].yzw; var c1 = sum[o].yzw; if (bitcast<u32>(sum[q + 6u].x) != bitcast<u32>(sum[o + 6u].x)) { c1 = c0 + h * (v0 + v1); sum[p + 6u].x = sum[q + 6u].x; } // build 289: where the pieces changed in this slot, the balance point's jump and the new generation (word 24) are the second step's whole, so the views that count such jumps (proc/nav.js, render/draw.wgsl's aimJump) find all of it in one step
+  sum[p] = vec4<f32>(sum[o].x, 0.5 * (c0 + c1) - 0.25 * h * (v1 - v0)); sum[p + 1u] = vec4<f32>(0.5 * (v0 + v1), sum[o + 1u].w); // (the middle of the path whose speed goes from v0 to v1)
   sum[p + 2u] = vec4<f32>(bitcast<f32>(S.n.z - 1u), 0.5 * (sum[q + 2u].yzw + sum[o + 2u].yzw));
   let q0 = sum[q + 5u]; let q1 = sum[o + 5u]; let qm = q0 * select(1.0, -1.0, dot(q0, q1) < 0.0) + q1; let l = length(qm); if (l > 1.0) { sum[p + 5u] = qm / l; }
   for (var i = 0u; i < RKN; i++) { let a = 9u + 2u * i; if (sum[q + a].w == sum[o + a].w && sum[o + a].w > 0.5) { sum[p + a] = vec4<f32>(0.5 * (sum[q + a].xyz + sum[o + a].xyz), sum[o + a].w); sum[p + a + 1u] = vec4<f32>(0.5 * (sum[q + a + 1u].xyz + sum[o + a + 1u].xyz), sum[o + a + 1u].w); } } // the birds' stones that fall

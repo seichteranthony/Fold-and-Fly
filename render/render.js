@@ -183,7 +183,7 @@ FBF.render = (function () {
     R.depthAtt.view = R.depth.createView(); R.w = w; R.h = h;
   }
   function aimAt(R, enc, aim, k) { // build 208: before the draw, the GPU moves the view onto the plane as this frame draws it (draw.wgsl's aimC). aim: proc/nav.js's; k: the newest step
-    const u = R.aimU, f = R.aimF; u[0] = k; u[1] = Math.max(0, k - R.aimK); u[2] = aim.cut || k < R.aimK || k - R.aimK > FBF.LAYOUT.sumSlots - 2 ? 1 : 0; u[3] = FBF.LAYOUT.sumSlots; f[4] = aim.at[0]; f[5] = aim.at[1]; f[6] = aim.at[2]; f[7] = aim.w; f[8] = aim.J[0]; f[9] = aim.J[1]; f[10] = aim.J[2]; u[11] = aim.k; u[12] = aim.set < 0 ? 0xFFFFFFFF : aim.set; R.aimK = k; // (build 241: the balance point's jumps, up to the step aim.k, and the newest set)
+    const u = R.aimU, f = R.aimF; u[0] = k; u[1] = Math.max(0, k - R.aimK); u[2] = aim.cut || k < R.aimK || k - R.aimK > FBF.LAYOUT.sumSlots - 2 ? 1 : 0; u[3] = FBF.LAYOUT.sumSlots; f[4] = aim.at[0]; f[5] = aim.at[1]; f[6] = aim.at[2]; f[7] = aim.w; f[8] = aim.J[0]; f[9] = aim.J[1]; f[10] = aim.J[2]; u[11] = aim.k; u[12] = aim.set < 0 ? 0xFFFFFFFF : aim.set; u[13] = aim.two === k ? 1 : 0; R.aimK = k; // (build 241: the balance point's jumps, up to the step aim.k, and the newest set)
     R.dev.queue.writeBuffer(R.aimu, 0, f); const cp = enc.beginComputePass(); cp.setPipeline(R.aimPipe); cp.setBindGroup(0, R.abg); cp.dispatchWorkgroups(1); cp.end();
   }
   function draw(R, enc, vp, fn, ts, aim) { stage(R, enc, vp, fn, aim); R.color.clearValue = R.dark ? NIGHT : DAY; R.desc.timestampWrites = ts; paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg, 0); } // one picture: what it needs, then its own pass
