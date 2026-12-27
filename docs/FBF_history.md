@@ -3584,3 +3584,21 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **Not in it** [Claude]: Gerald's jump, and with it Lenny and Remy, who come after it. Their guns, their weight and their talk.
 
 **Checks here.** 406 of 406 unit tests, one of them new. Looked at in the page on the software GPU, with two engines and the cabin. No kernel, no input and nothing in the engine step changed. No phone has run it at its commit.
+
+### Build 279: the golden eagle's claw (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 17:09, with the first report of the combat test from his phone (build 267, 332 s): "Solid. The golden eagle also gets a crush attack where it Flys up and just crushes rhe shit out of your wing in a random spot with its claw. Like it grabs the chord." In that report 10 of 12 rounds were right. Both merlins missed a plane that nobody steered.
+
+**What changed** (spec 12.13, 12.9, 15.6). No kernel, no input kind and no word of a snapshot changed.
+
+- **The claw on the wing.** One of the golden eagle's two passes is new. It waits low and far ahead, flies up over the wing, and one foot closes round the chord at a random place. The toes and the hind claw are two balls in the step with the eagle's mass, and they meet in the middle of the chord. That one leg alone turns into strokes. Tony saw the first picture and wrote, 18:39: "That's a big claw dang. Maybe 75% size." So the eagle's feet are 75% of that size (`leg.size` in `render/bird.js`), in the picture and in the step. The bird stays 13 m wide.
+- **A bird aims better.** Its locked aim knows how the plane gains speed and height, not only its turn. The lock counts from the time that the frame shows: in a frame longer than 33 ms it began up to 25 ms early, 9 cm of flight. The first starling's aim was one frame off, 6 cm, so it missed. A merlin's neck grows with the merlin.
+- **The combat test** has 14 rounds: the claw on the small plane and on the one with five engines. The small plane's rounds start once it flies calm.
+
+**What did not work.** The first claw came from ahead with the eagle's body upright before the plane: its cut paper lies over all of our drawing, so it hid the wing. And all of the bird turned into ink at once, a black wall for half a second. Now the body stands high over the plane, and one leg alone is ink. A claw that closed in 0.12 s pushed the wing more than it broke it.
+
+**A cut edge, mended.** The picture of a bird that reaches past the eye was too small and stood a little off, so its paper ended in a straight line (`birdPics` in `render/render.js`, `birdMid` in `render/draw.wgsl`). It is as large as the screen now for such a bird. The eagle's charge had it for a moment, too.
+
+**An old fault, mended.** The log starts one ball in a step, and an eagle threw two in one step. The second took the place of the first, so from build 251 on only the foot to the side struck, and the foot through the tail never did. The page now starts the second ball a step later. So the eagles hit harder. On the start plane the golden eagle of level 10 at the tail broke 86 sticks and 33 papers on Tony's phone, and 128 and 48 here now. A bald eagle of level 4 broke 30 and 9, and now 38 and 11.
+
+**Checks here**, on the software GPU: 409 of 409 unit tests, three of them new. The 14 rounds of the combat test are right, and the rounds that fly again from their own logs end in the same state. No phone has run it at its commit.

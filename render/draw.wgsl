@@ -259,6 +259,7 @@ fn birdAt(g: vec4<f32>) -> vec3<f32> { // where a bird that holds on counts its 
   if (g.x < 0.5) { return vec3<f32>(0.0); } let a = u32(g.x + 0.5) - 1u; let b = u32(g.y + 0.5) - 1u;
   return mix(mix(old[3u * a].xyz, pos[2u * a].xyz, cam.a.x), mix(old[3u * b].xyz, pos[2u * b].xyz, cam.a.x), g.z);
 }
+fn birdMid(m: vec4<f32>, all: f32) -> vec2<f32> { return select(m.xy / max(m.w, 1e-6), vec2<f32>(0.0), all > 0.5); } // where a picture's place counts from: the bird's middle on the screen, or the screen's own middle for a picture as large as the screen (mid.w 1, build 279: a bird that reaches past the eye)
 struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's turn and size, and its place, in rows: a mesh stays in the bird's own frame, and its vertices name their row of the table in their fourth byte of color
 @group(0) @binding(29) var<uniform> birdTurn: array<BTurn, 64>;
 @vertex fn vsB(@location(0) q0: vec3<f32>, @location(1) out0: vec4<f32>, @location(2) n0: vec4<f32>, @location(3) c: vec4<f32>, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>) -> BOut { // each bird two times: its colors, and its ink, the same mesh g.w px wider and a little deeper,
@@ -266,7 +267,7 @@ struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's
   let T = birdTurn[u32(c.a * 255.0 + 0.5)]; let turn = transpose(mat3x3<f32>(T.x.xyz, T.y.xyz, T.z.xyz)); let size = length(T.x.xyz); let q = turn * q0 + vec3<f32>(T.x.w, T.y.w, T.z.w); let out = turn * out0.xyz / size; let n = turn * n0.xyz / size;
   let base0 = birdAt(g); var x = q + base0; let e = cam.eye.xyz;
   if (g.w > 0.0) { let d = distance(x, e); let px = d / cam.eye.w; let l = length(out); x += (g.w * px / max(l, 1e-6)) * out * step(0.5, l); x += (select(2.0, 10.0, dot(out, n) > 0.5) * g.w * px / d) * (x - e); }
-  let m = cam.vp * vec4<f32>(mid.xyz + base0, 1.0); var o: BOut; o.p = cam.vp * vec4<f32>(x, 1.0); if (crop.z > 0.0) { o.p = vec4<f32>((o.p.xy - (m.xy / m.w + crop.xy) * o.p.w) / crop.zw, o.p.zw); } o.c = vec4<f32>(c.rgb, g.w); o.n = n; o.w = e - x; return o;
+  let m = cam.vp * vec4<f32>(mid.xyz + base0, 1.0); var o: BOut; o.p = cam.vp * vec4<f32>(x, 1.0); if (crop.z > 0.0) { o.p = vec4<f32>((o.p.xy - (birdMid(m, mid.w) + crop.xy) * o.p.w) / crop.zw, o.p.zw); } o.c = vec4<f32>(c.rgb, g.w); o.n = n; o.w = e - x; return o;
 }
 @fragment fn fsB(i: BOut) -> @location(0) vec4<f32> { // flat color with one step of shade, as a cartoon has it
   if (i.c.a > 0.0) { return vec4<f32>(0.10, 0.095, 0.09, 1.0); }
@@ -278,8 +279,8 @@ struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's
 @group(0) @binding(26) var birdNoise: texture_2d<f32>; // smooth noise of 256 by 256 for the paper's grain and the brush's hairs: the brush lab's own (render/brush.js's noise)
 struct QOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) t: vec4<f32>, @location(2) @interpolate(flat) w: vec4<f32>, @location(3) @interpolate(flat) z: vec4<f32> }
 @vertex fn vsQ(@builtin(vertex_index) vi: u32, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>, @location(7) tile: vec4<f32>, @location(8) w: vec4<f32>, @location(9) z: vec4<f32>) -> QOut { // tile: the picture's place in birdPic (its corner and its size, 0 to 1). w: the widths of the ink edge, of the paper's rim and of the shadow's soft edge, and how far the shadow falls (px). z: the picture's size on the screen (px), the bird's span (px), its seed
-  let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)); let m = cam.vp * vec4<f32>(mid.xyz + birdAt(g), 1.0); var o: QOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (m.w <= 0.0) { return o; }
-  o.p = vec4<f32>(m.xy / m.w + crop.xy + crop.zw * (2.0 * c - 1.0), 0.0, 1.0); o.q = vec2<f32>(c.x, 1.0 - c.y) * z.xy; o.t = tile; o.w = w; o.z = z; return o;
+  let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)); let m = cam.vp * vec4<f32>(mid.xyz + birdAt(g), 1.0); var o: QOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (m.w <= 0.0 && mid.w < 0.5) { return o; }
+  o.p = vec4<f32>(birdMid(m, mid.w) + crop.xy + crop.zw * (2.0 * c - 1.0), 0.0, 1.0); o.q = vec2<f32>(c.x, 1.0 - c.y) * z.xy; o.t = tile; o.w = w; o.z = z; return o;
 }
 fn birdN(u: f32, v: f32) -> f32 { return textureSampleLevel(birdNoise, birdSam2, vec2<f32>(u, v) * 0.00390625, 0.0).r; }
 @group(0) @binding(27) var birdSam2: sampler; // it repeats; birdSam does not
