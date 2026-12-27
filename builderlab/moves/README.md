@@ -4,6 +4,8 @@ Tony, 2026-12-26: "The spider needs an elegant way to set and unset the diahedra
 
 Live: https://seichteranthony.github.io/Fold-and-Fly/builderlab/moves/. What the move is and what it needs stands in `../PLAN.md`, "One move for the wing ends and the body".
 
+The game with both moves, live physics and all, is in `game/`.
+
 Study code. No game file loads it, and it changes none. It reads the game's own step (`test/cpu_step.js`), air (`test/cpu_air.js`), holds and trim.
 
 | File | What it does |

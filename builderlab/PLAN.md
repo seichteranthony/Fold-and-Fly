@@ -127,7 +127,7 @@ The GPU pays for each part in the frame, also for a part that is not built. With
 
 ## One move for the wing ends and the body
 
-Tony, 2026-12-26: "The spider needs an elegant way to set and unset the diahedral ends of tfe wings in one go. The same shorten/extend would let her split the fuselage in half and extend it out working with the wing and tail centers." It is on a [test page](moves/), as recorded flights on the slow copy of the game's own physics.
+Tony, 2026-12-26: "The spider needs an elegant way to set and unset the diahedral ends of tfe wings in one go. The same shorten/extend would let her split the fuselage in half and extend it out working with the wing and tail centers." It is on a [test page](moves/), as recorded flights on the slow copy of the game's own physics. Both moves are also in a [flying copy of the game](moves/game/), with its live physics.
 
 **Fold in, then pull.** She lays the new ribs folded into one bay that stands, 8 mm apart. Then one pull opens every folded bay to a matchstick. What stands keeps its place while she lays, and nothing comes off. A wing end turns flat or up with the same kind of pull.
 
@@ -154,6 +154,13 @@ What the move needs:
    - The first guess of each step carries the pull along. Without this one line, 27 glued ends cracked when the wing ends turned.
    - New parts that join the plane in flight without a new start.
    - The air sees folded bays as one sheet. As narrow strips they gave up to 40% too much lift.
+
+What the flying copy adds to this:
+
+- **One pull is enough for the body.** The new ribs fold to 6 mm, and all of them open together in 1.5 seconds.
+- **The page can move the plane's rest shape for each step.** The engine needs no new kernel, only one more number for each joint: the way that the joint goes in that step.
+- **The parts that cross the gap come off before the pull**, 110 of them, and they go on again before a join. A design page needs that list for each layout.
+- **Full throttle carries both bodies.** At half throttle a split costs about 2 m of height, and at full throttle none.
 
 Not checked: the phone's GPU, a hit or a gust during a pull, a landing, the cabin, more than two engines, and the friction of sticks that slide.
 
