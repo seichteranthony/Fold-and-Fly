@@ -3676,3 +3676,14 @@ The distance, the olive and the speed of it are Claude's numbers.
 **How long it wobbles.** The start plane on the CPU step: 1.7 to 3.2 s after the hit it stands in its last place to the millimeter, with 13 to 16 turns up and down on the way (build 280: 5 to 10 turns). In the page's own test it came down 1.2 s after the hit and lay still at 2.6 to 3.0 s. The damage of twelve crashes is the same as before. A hard landing springs back by 9.5 cm in place of 5.
 
 **Checks here.** The GPU's step against the CPU's step: 12 of 12 checks right. All unit tests, two of them new: a plane that falls on its side wobbles and then lies still, and the float waits for it. The phone's test in short form to its report. No phone has run it at its commit.
+
+### Build 285: health bars on the altimeter (2026-12-27)
+
+**Why.** Since build 281 the birds have health, and nothing on the screen showed it. Claude asked if a bird should show it as a row of feathers over it. Tony, 2026-12-26, 19:43: "Just show little health bars for each one with an icon on. Put them on the altimeter."
+
+**What changed** (spec 9.3, 12.9). Only the picture: no kernel, no input, nothing in the engine step.
+
+- **A new module**, `render/lives.js`: a small bar with the bird's head for each bird that is here, right of the altitude's line and at the bird's own height. Red is the health that is left, and the loss of the last 5 s stays pale. A notch stands at each quarter.
+- **`lives` in `proc/birds.js`** gives the list: each bird once, a flock of starlings as one, no crow and none that leaves.
+
+**Checks here.** All unit tests, three of them new. Looked at in the page on the software GPU: a wave of four and one with the golden eagle, by day, in dark mode and on a phone that lies on its side. No phone has run it at its commit.

@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 284 against the game
+### 2.1 Build 285 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 284):
+**Built** (the new code, builds 95 to 285):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -893,6 +893,10 @@ Still to build (the engine step, 2.2, item 2):
 - **The rubber band** goes round all of it in a figure eight, and its small loop holds the count. It is a full band when the pool holds what the next engine takes, and a thin line where bands are missing. It wobbles, and it stretches when bands join.
 - **The engines**: a wing in one stroke under it, with a prop for each engine. The band's small loop hangs on the hub of the middle one [b266, Tony, 2026-12-26, 16:22: "the center prop joins the band loop, moving up a bit"]. In ink with a turning S: it stands and pulls. Pale and dashed: it is asked for, or it comes down. A chevron down and one up beside the band's loop ask for one engine less or more, and the one up bobs once the next engine is ready. Spare prop blades lie at the wing's end. A line of words says what the spider does.
 - **The altitude** [one line since b261, Tony, 2026-12-26, 15:11: "The coil scale should appear to be the one line", and 15:35: "It's meant to be almost hard against the side."]: 5 px from the left side of the screen the wing's stroke runs on down the left margin, winds itself into coils, goes once round the number at the plane's height, winds again, and runs out along the ground under a tree that is as tall as the woods are on this scale. The scale is even near the ground and goes by doublings above 4 m, up to 3000 m. The coils travel with the climb and the sink. In level flight a few small ones stand still. In a climb they grow under the number, in a fall over it up to a scribble, and the line ahead of the number is pulled straight.
+- **The birds' health** [b285; Tony, 2026-12-26, 19:43, to the question if a bird should show its health as a row of feathers over it: "Just show little health bars for each one with an icon on. Put them on the altimeter."]: each bird that is here has a small bar right of the altitude's line, with its head in cut paper on it (`render/lives.js`). The rest is Claude's:
+  - **The place**: the bar stands at the height at which its bird flies, on the same scale as the number, so it also says if the bird is over the plane or under it. No bar lies on the number or on another bar: birds that fly close together have theirs in their order, 14 px apart.
+  - **The bar**: red is the health that is left. What the bird lost in the last 5 s stays pale behind it. A notch stands at each quarter, so a pale part as long as a quarter is a sure break (12.9). The bar shakes at a hit, and it fades when the bird falls or leaves.
+  - **Who has one**: merlin, falcon, raven, bald eagle and golden eagle, and a flock of starlings has one for all of them. The crow has none, because it trades. The heads keep their colors in dark mode, so each kind stays easy to know.
 - **The size** [b264, Tony, 2026-12-26, 15:35: "the whole top left is 20% too big"]: the round piece and the wing stand at 80% of what they were at b260.
 - **The right margin** [b264, Tony, 2026-12-26, 15:35: "Similarly the parts indicators don't use therein space", 15:37: "The matchsticks should tuck behind the paper stacks almost."; b266, 16:22: "so the paper goes off the edge of the screen. The matches should be laid flat alternating head visible every 5th stick so you can count em easy. Head colors for 10 20 etc. Minimal intrusion to illustrate."]: a stack of paper that runs off the right side, of which 8 px show, and a pile of flat matches half behind it, from under the small viewport down to the pie, with no numbers. Every fifth match shows its head: 5 red, 10 blue, 20 green, 30 yellow, 40 white, 50 red, and the same again, larger, for the hundreds and the thousands. Where the pile gets too fine, the smaller heads go first. A loop with a prop crosses both where the pool holds just what the next thing takes: the parts that the plane misses, the engine asked for, its cabin, or the next engine. When no engine can follow, the mark stands for a spare set of the whole plane. Under the mark the height is the share of the need. Over it the last part is the surplus's share of the pool, in gold. [Claude's reading, told to Tony: this in place of the log scale to 10000 of his plan below, on which half of a need looks nearly full.]
 - **The pie** [Tony, 13:39: "I want a sim speed indicator bottom right little bitty colored perf pie."]: its rim and its number are the game's time over the real time (green from 95%, yellow from 75%, orange from 50%, red under it), and its slices are the GPU's time: the physics blue, the picture green, the small viewport gold, the rest empty.
@@ -1328,6 +1332,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
   - **The strokes** still come off where the shots hit, and they cost the bird its speed, its turn and its lift. A bird with too little wing still flees or falls. The head and the body stay on as long as it has health.
   - **A sure break**: a quarter of its whole health within 5 s of game time, from all guns together. It lets go, drops what it carries, and flies on for its next pass. Then the count starts again. Two shots of the slingshot fit into 5 s.
   - **A lost stroke can do it, too**: the chance is the share of that quarter that the bird lost in the last 5 s. So a break needs a lost stroke or a quarter of its health. A light hit changes nothing.
+  - **On the screen** [b285]: a small bar with the bird's head on the altimeter (9.3).
   - **A push aside** needs no rule of its own: a quarter of its health moves a bird by only 1 to 4 mm/s, so a shot that pushes it aside takes far more than that.
 
   | Hits of the slingshot (1.3 mN s) | Level 1: to fall | in 5 s for a sure break | Level 5 | | Level 10 | |

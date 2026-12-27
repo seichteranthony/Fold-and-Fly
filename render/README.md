@@ -9,6 +9,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `hook.js` | Stands between the game's modules: where the game draws its picture, the brush draws it. It also gives the painter its time, and it keeps the setting and the numbers to copy |
 | `grove.js` | The trees, as a part that plugs in. It is the only file here that knows the forest's files. Without it the hook flies with no trees |
 | `chest.js` | The birds' chests (build 262): the drawn chest with its count, what was in it, and the flight of a new one. It draws with the pen of `dials.js` |
+| `lives.js` | The birds' health (build 283): a small bar with the bird's head for each one, on the altimeter. It draws with the pen of `dials.js`, which calls it |
 | `dials.js` | The instruments: the round piece with the map, the compass, the bands and the engines, the altitude's line, the two lines of the right margin and the pie. HTML and SVG alone, from the newest step's numbers |
 | `gilt.js` | The shine on the instruments: the gold ring, the glass, the leaf, the paints of the page and the stars |
 | `hand.js` | The page's font, made at the start from the letters of `quill.js` |

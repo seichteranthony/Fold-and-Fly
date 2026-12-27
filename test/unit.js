@@ -1366,6 +1366,7 @@ require('./unit_birds.js')(F, test); // build 237: the birds (test/unit_birds.js
 require('./unit_loot.js')(F, test); // build 262: the birds' chests and their feathers (test/unit_loot.js runs alone too)
 require('./unit_combat.js')(F, test); // build 267: the combat test's own rules (test/unit_combat.js runs alone too)
 require('./unit_place.js')(F, test); // where a flight is, kept beside its snapshot (test/unit_place.js runs alone too)
+require('./unit_lives.js')(F, test); // the birds' health on the altimeter (test/unit_lives.js runs alone too)
 require('./unit_dials.js')(F, test); // the instruments, and the view that a finger on the map turns (test/unit_dials.js runs alone too)
 require('./unit_cover.js')(F, test); // the cover from the birds under the trees (test/unit_cover.js runs alone too)
 require('./unit_talk.js')(F, test); // the crew's talk (test/unit_talk.js runs alone too)
