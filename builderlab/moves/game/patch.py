@@ -32,6 +32,7 @@ PATCH = [
     ('particle/engine.js', "(home || leave || build || load ? 1 : 0);\n    }\n    ps.end();\n", "(home || leave || build || load ? 1 : 0);\n    }\n    ps.end(); if (E.jobbed) E.jobbed();\n"),
     ('particle/frame.wgsl', "  if (r == pcs[3u * n]) { yb[o] = vec4<f32>(0.0); yb[o + 1u] = vec4<f32>(0.0, 0.0, 0.0, 1.0); return; }", "  if (r == pcs[3u * n]) { yb[o] = vec4<f32>(select(vec3<f32>(0.0), frR(0u) * rst[n + j].xyz, airOn()), 0.0); yb[o + 1u] = vec4<f32>(0.0, 0.0, 0.0, 1.0); return; }"),
     ('particle/frame.wgsl', "let r = select(carried(x), cr.xyz, cr.w > 0.5);\n  return r + b", "let r = select(carried(x) + cr.xyz, cr.xyz, cr.w > 0.5); // (while the plane changes its shape its joints take their way of this step along: fitC)\n  return r + b"),
+    ('particle/frame.wgsl', "let u = select(1.0, Wd.s.w, fr); // build 205", "let u = select(1.0, Wd.s.w * clamp(0.024 / bitcast<f32>(lk.z), 1.0, 10.0), fr); // (a stick of the folded pack is 2 to 4 mm long. She holds its ends as near to their places as a long stick's, in mm, so its way may stand further off.) build 205"),
     # ---- the page
     ('proc/motor.js', "o.at.push(FBF.air.cruise(Air, St, f));", "o.at.push(FBF.moves.cruise(Air, St, f));"),
     ('proc/keeper.js', "? K[EF + ent[i]] - K[32] : 0; }", "? K[EF + ent[i]] - K[32] : FBF.moves.live() ? -K[32] : 0; }"),
@@ -44,6 +45,8 @@ PATCH = [
     ('proc/main.js', "G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air);", "G.E = await F.engine.create(G.gpu, G.St, G.Wn, F.moves.gpu(G)); F.moves.wire(G);"),
     ('proc/main.js', "    const touches = F.inputs.forStep(G.I, s, P, G.fn);\n", "    F.moves.before(G, s);\n    const touches = F.inputs.forStep(G.I, s, P, G.fn);\n"),
     ('proc/main.js', "    if (P[11] > 1.5) { HL.set = P[11] === 4", "    if (P[11] > 1.5) F.moves.home(G, s); else F.moves.step(G, s);\n    if (P[11] > 1.5) { HL.set = P[11] === 4"),
+    ('proc/main.js', "&& !F.keeper.lone(G.K, s) &&", "&& !F.keeper.lone(G.K, s) && !F.moves.alone(s) &&"),
+    ('proc/main.js', "F.keeper.join(P, Q)) { G.C.two = s + 1; pairs++; }", "F.keeper.join(P, Q)) { G.C.two = s + 1; pairs++; F.moves.both(s + 1); }"),
     ('proc/main.js', "(G.snapEvery && now - G.snapTime >= F.SNAP.every * 1000));", "(G.snapEvery && !F.moves.busy() && now - G.snapTime >= F.SNAP.every * 1000));"),
     ('proc/main.js', "G.Wn.mesh, G.Wn.pk, F.birds.S.wave);", "G.Wn.mesh, G.Wn.pk, F.birds.S.wave + 65536 * F.moves.code());"),
     ('proc/main.js', "F.birds.S.wave = F.snapshot.waves(buf);", "F.birds.S.wave = F.snapshot.waves(buf) & 65535;"),
@@ -59,6 +62,14 @@ PATCH = [
     ('proc/main.js', "if (d > 0 && !F.spider.may(G.Sp, r)) return; G.rankWant = r;", "if (d > 0 && !F.spider.may(G.Sp, r)) return; if (F.moves.rank(d)) return; G.rankWant = r;"),
     ('proc/main.js', "    spiderShow(); pipSpider();", "    F.moves.show(G); spiderShow(); pipSpider();"),
     ('proc/main.js', "    $('accept').onclick = function () { F.accept.run({}); }; $('combat').onclick = function () { F.combat.run({}); };", "    $('accept').hidden = true; $('combat').hidden = true; G.el.mvEnds = $('mvEnds'); G.el.mvBody = $('mvBody'); G.el.mvEnds.onclick = function () { F.moves.press('lean'); }; G.el.mvBody.onclick = function () { F.moves.press('body'); }; //"),
+    # ---- the crank in the wing, and the second body's wheel and prop, which open as soon as there is room for them
+    ('proc/crew.js', "const quick = S.k < S.until || S.back,", "const quick = S.k < S.until || S.back || FBF.moves.quick(),"),
+    ('proc/crew.js', "const was = C.wp !== null; C.wp = null; // at her crane: a place in the world", "const was = C.wp !== null; C.wp = null; // at her crane: a place in the world\n    if (FBF.moves.turns(W, C, S, dt)) return; // she turns the crank in the wing (moves.js)"),
+    ('proc/crew.js', "Q.r = 1000 * WL.r; Q.w = 1000 * WL.w; kept(W, t, 1, w.a + 7 * w.x +", "Q.r = 1000 * FBF.moves.fold1(t, WL.r, 0.016); Q.w = 1000 * WL.w; kept(W, t, 1, w.a + 7 * w.x + 31 * Q.r +"),
+    ('proc/crew.js', "    if (!W.on) return W.n;\n", "    if (!W.on) return W.n; FBF.moves.tool(W, put, look || 0);\n"),
+    ('proc/crewlook.js', "  const WHO = { ", "  function crank(q) { // the spider's crank (moves.js): a matchstick shaft in the wing with a drum of her thread, an arm and a match for a handle. q.a: its turn (rad), q.up: how far it is out of its hole (0 to 1), q.wound: how full the drum is, q.arm: the arm's length (mm)\nconst z = 40 * (q.up || 0), x = q.arm * cos(q.a), y = q.arm * sin(q.a), w = q.wound; S(0, 0, z - (q.up > 0 ? 14 : 0), 1.9, 0, 0, z + 19, 1.9, C.wood, 0.9); ball(0, 0, z + 1.4, 6.6, C.wood, 0.9, -1); S(0, 0, z + 5, 4.5 + 4.5 * w, 0, 0, z + 9, 4.5 + 4.5 * w, C.paper, 1);\n    S(0, 0, z + 16, 2, x, y, z + 16, 1.9, C.wood, 0.9); S(x, y, z + 7, 1.8, x, y, z + 27, 1.8, C.wood, 0.9); ball(x, y, z + 29, 3.4, C.red, 0.9);\n  }\n\n  const WHO = { crank: crank, "),
+    ('render/brush.js', "X.turns[t] += T.dt * 1.5 * s; X.prop[o + 4] = s;", "X.turns[t] += T.dt * 1.5 * s; X.prop[o + 1] = FBF.moves.fold1(t, W.prop, 0.0005); X.prop[o + 4] = s;"),
+    ('proc/main.js', "    if (n > 0 || G.R.cn > 0) F.render.crane(G.R, G.Cr.v, n);", "    if (G.Cr && G.Sx && flying()) n = F.moves.lines(G.Cr.v, n, G.Sx.on, G.C.target);\n    if (n > 0 || G.R.cn > 0) F.render.crane(G.R, G.Cr.v, n);"),
     ('shell.html', '<div id="levers" hidden>', '<div class="row" id="moves" hidden><button id="mvEnds">Ends flat</button><button id="mvBody">Split body</button></div>\n    <div id="levers" hidden>'),
     ('shell.html', '#super { display: flex;', '#moves[hidden] { display: none; }\n#super { display: flex;'),
 ]

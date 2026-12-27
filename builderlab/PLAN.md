@@ -132,7 +132,7 @@ Tony, 2026-12-26: "The spider needs an elegant way to set and unset the diahedra
 **Fold in, then pull.** She lays the new ribs folded into one bay that stands, 8 mm apart. Then one pull opens every folded bay to a matchstick. What stands keeps its place while she lays, and nothing comes off. A wing end turns flat or up with the same kind of pull.
 
 - **Wing ends:** both ends go flat, and up again, in 1 second each. The wing can also grow while its ends stay up, since the ends ride out with it.
-- **Body:** it splits along its middle into a left and a right half. A first pull of 1 second opens the halves into two bodies. A second pull of 1.5 seconds moves them apart, and four more bays of wing and tail open between them. This is Claude's reading of "in half".
+- **Body (on the test page):** it splits along its middle into a left and a right half. A first pull of 1 second opens the halves into two bodies. A second pull of 1.5 seconds moves them apart, and four more bays of wing and tail open between them. This is Claude's reading of "in half".
 - **The parts:** from one body to two, 349 sticks go on and none comes off. Today 55 come off and 406 go on.
 - **The glue:** nothing cracked in any of nine flights. The worst bend in a pull was 44% of the bend that cracks the glue. Faster pulls of 0.3 seconds held too.
 - **The weak point:** the second engine can start only when the bodies are apart. Until then one engine carries both, and it is 10 to 20% too weak. The plane sinks slowly and banks up to 9 degrees.
@@ -157,10 +157,18 @@ What the move needs:
 
 What the flying copy adds to this:
 
-- **One pull is enough for the body.** The new ribs fold to 6 mm, and all of them open together in 1.5 seconds.
+Tony, 2026-12-27: "The spider should stick a crank in the wing and spin it to shift the wingtip. The spider has to build around the fuselage so that is all believable kinda. It should have like a roll out effect from one end and snap like it's spring loaded to the extents, and winch shut real slow."
+
+- **The body does not split along its middle.** The fuselage stays whole, and the second body goes on around the outside of it. It lies flat against the side like a second skin. So only 32 parts come off before a split. In the first copy 110 came off.
+- **One pull is enough for the body.** The new ribs fold to 4 mm. The pack springs out in half a second, and its bays roll out one after another from the fuselage.
+- **The way back is a winch.** It takes 8 seconds, and she takes the second body apart against the fuselage.
+- **She turns the wing ends with a crank in the wing.** Its thread runs to both ends, so one crank moves both.
 - **The page can move the plane's rest shape for each step.** The engine needs no new kernel, only one more number for each joint: the way that the joint goes in that step.
-- **The parts that cross the gap come off before the pull**, 110 of them, and they go on again before a join. A design page needs that list for each layout.
-- **Full throttle carries both bodies.** At half throttle a split costs about 2 m of height, and at full throttle none.
+- **A part that is not built must hold nothing in the solve.** With the first numbers of its rows it counted as whole, and it pushed on the second nose with up to 3 N.
+- **The strips' trim changes on the way.** In the winch one engine flies the plane, so the trim needs three places between the two shapes.
+- **Full throttle carries both bodies.** At half throttle a split costs about 1.4 m of height, and at full throttle none.
+
+A design page needs the list of parts that cross the gap for each layout, and the side of the fuselage that the second body leans on.
 
 Not checked: the phone's GPU, a hit or a gust during a pull, a landing, the cabin, more than two engines, and the friction of sticks that slide.
 
