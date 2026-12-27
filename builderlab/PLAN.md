@@ -1,6 +1,6 @@
 # The plane builder: the plan
 
-Written on 2026-12-26. Tony took all four picks on the same day: "Go with all four picks". Step 1 is on a test page now: [fly shape A](fly/). No file of the game changed.
+Written on 2026-12-26. Tony took all four picks on the same day: "Go with all four picks". Step 1 is on a test page now: [fly shape A](fly/). The shape is not in the game yet.
 
 ## What the builder is
 
@@ -58,8 +58,8 @@ A bay is one matchstick, 48 mm. The table shows the plane with 5 engines.
 - **The clay of shape A:** with 3 g of clay in each wing engine's hub, a plane with 5 engines and no cabin went under that limit. With 5 g its margin is 0.08, and today's plane has 0.06.
 - **Engine out:** the fins need less travel than today, 10 degrees at most. Today they need up to 11.
 - **Roll:** with still strips, a plane with two engines or more still rolls slowly into a turn. The wing's own hold stops that, as it does today. Both shapes roll more slowly than today's plane.
-- **Strength:** the first shape A lost its tail in each nosedive, because the swept wing stayed whole and the thin tail pole behind it broke. Now the body runs on behind the wing and closes on the tail pole. That is the cone. In five straight nosedives at 9.4 to 10.6 m/s with 1 engine, 87% of its joints still stand together on average (85 to 91%). Today's plane keeps 69% (47 to 86%).
-- **The cost of shape A:** the frame has 2,478 sticks, and today's has 2,246. So the phone has about 10% more to calculate.
+- **Strength:** the first shape A lost its tail in each nosedive, because the swept wing stayed whole and the thin tail pole behind it broke. Now the body runs on behind the wing and closes on the tail pole. That is the cone. In five straight nosedives at 9.4 to 10.6 m/s with 1 engine, 86% of its joints still stand together on average (84 to 87%). Today's plane keeps 72% (48 to 90%). Both numbers are from build 288.
+- **The cost of shape A:** the frame with 5 engines has 2,441 sticks, and today's has 2,246. So the phone has about 9% more to calculate. The spider needs about 42 s to finish the plane with one engine, and today about 26 s. After a landing, the plane rocks a little longer on its legs.
 - **A change of the engine count:** one engine at a time, the strips hold shape A level nearly all the way, as they do today. From 4 engines straight to 1, or back, shape A loses its balance for a part of the way. Today's plane comes to the edge there too, but not so far past it. Step 5 needs a better order for that.
 - **The limit of the study:** the balance and the dives used a stiff plane on the CPU. Shape A also flew with bending on the CPU, with 1 to 3 engines. Shape B has no crash test yet, and its study left out the planes with no cabin. No shape flew on Tony's phone yet.
 
@@ -172,7 +172,13 @@ A design page needs the list of parts that cross the gap for each layout, and th
 
 Not checked: the phone's GPU, a hit or a gust during a pull, a landing, the cabin, more than two engines, and the friction of sticks that slide.
 
-If this move goes into the game, one frame needs one pair of wing ends. Today it holds a pair for each size.
+**In the game since build 292.** Tony, 2026-12-27: "Put the spider stuff live on the main game then you can update the page." And: "Touch the physics as little as possible. The slide out should just be a ton of sticks and paper flipped on after the effect."
+
+- **The body's move is a picture there.** She lays the new body against the fuselage, the crank lets it go, and it snaps out. Then one step turns all its sticks and paper on. On the way back that step comes first, and then the slow winch.
+- **The physics did not change.** That step is the kind that starts each flight. In tests from 1 to 5 engines nothing cracked.
+- **So the plane needs no pull in the physics for this.** The three needs from the physics step above fall away for the body. A new layout from the builder can come the same way: a picture first, then one step.
+- **The wing ends are not in the game.** Flat ends are another shape of the plane, so they need the pull, or a plane with both kinds of ends in its frame.
+- **Shape A has the move too.** Its [test page](fly/) holds build 292.
 
 ## What must survive
 

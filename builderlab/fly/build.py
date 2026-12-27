@@ -25,7 +25,7 @@ if len(sys.argv) == 3 and sys.argv[1] == '--tree':
     if os.path.exists(to):
         raise SystemExit(to + ' is there already')
     os.makedirs(to)
-    for d in ('shared', 'proc', 'particle', 'render', 'test', 'tools', 'music', 'forestlab'):
+    for d in ('shared', 'proc', 'particle', 'render', 'test', 'tools', 'music', 'forestlab', 'docs'):
         shutil.copytree(os.path.join(ROOT, d), os.path.join(to, d))
     for name in sorted({p[0] for p in PATCH}):
         with open(os.path.join(to, name), 'w', encoding='utf-8', newline='') as f:
@@ -33,7 +33,7 @@ if len(sys.argv) == 3 and sys.argv[1] == '--tree':
     print('wrote the changed game into ' + to)
 else:
     game['read'] = changed
-    unused = {p[0] for p in PATCH} - {e[0] for e in game['ORDER']} - {'shell.html', 'test/unit.js'}
+    unused = {p[0] for p in PATCH} - {e[0] for e in game['ORDER']} - {'shell.html', 'test/unit.js', 'test/unit_place.js', 'test/unit_cover.js', 'test/unit_loot.js'}
     if unused:
         raise SystemExit('the page does not take ' + ', '.join(sorted(unused)))
     data = game['page'](ROOT, game['ORDER']).encode('utf-8')

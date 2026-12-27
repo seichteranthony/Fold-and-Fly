@@ -1,7 +1,7 @@
 # Shape A as changes to the game's own files: (file, the text there now, the new text). builderlab/fly/build.py makes them in a copy. Today's plane stays the same with the changes of the
 # formulas (its tips of 3 bays give the same numbers), so only the design's own entry makes the new shape.
 PATCH = [
-    ('shared/build.js', "', title: '", "A', title: 'Shape A: "),  # the logs name this page's build b247A, and so on
+    ('shared/build.js', "', title: '", "A', title: 'Shape A: "),  # the logs name this page's build b292A, and so on
     ('proc/store.js', "const PRE = 'fbf2.',", "const PRE = 'fbf2.shape.',"),  # this page keeps its saved flights apart from the game's: a flight fits its own plane alone
     ('shell.html', '<title>', '<title>Shape A: '),
     ('proc/grow.js', "tips: { bays: 3, rise: 15, sweep: 20 }, inc: 3, tailArm: 3, tailHalf: 3, tailChord: 2, finUp: 2, bands: 4, keel: 8, keelMin: 8, keelAhead: 8,",
@@ -18,6 +18,7 @@ PATCH = [
     # an engine comes down when the parts on board do not mend the plane, as long as enough of the smaller plane stands: two fifths of its joints in place of a half, since the longer tails hold
     # more of them. With a half, the plane with two engines and both tails cut off at the wing waited without an end (test/unit.js, "with no cabin to take them from")
     ('proc/spider.js', "if (2 * on >= all && ((a[0]", "if (5 * on >= 2 * all && ((a[0]"),
+    ('proc/kitchen.js', "Y = [-0.04, 0.03];", "Y = [-0.0115, 0.0585];"),  # Remy's kitchen stands on the same bay of the cabin's floor: the plane's middle lies 28.5 mm farther back
     # the sweep's colors: where the last color's joint finds no lower one, a few changes of two colors near it open the way. So this plane takes 6 colors too (7 without it: one more round for the GPU in each sweep)
     ('proc/blocks.js', "    let nc = 0; for (let i = 0; i < n; i++) nc = Math.max(nc, col[i] + 1);",
                        "    const stir = (v, m) => { let r = 7 * v + 1; const next = (k) => (r = (r * 1103515245 + 12345) % 2147483648) % k, ns = [...nb[v]]; for (let t = 0; t < 200; t++) { const u = ns[next(ns.length)], a = col[u], b = next(m); if (a >= m || a === b) continue; for (const x of chain(u, a, b, new Set())) col[x] = col[x] === a ? b : a; if (lower(v, m)) return true; } return false; };\n"
@@ -45,4 +46,9 @@ PATCH = [
     ('test/unit.js', "low = F.world.sit(S3, on, th).low, v = 6 * Math.SQRT1_2", "low = F.world.sit(S3, on, th).low, v = 6.5 * Math.SQRT1_2"), ('test/unit.js', "'at 6 m/s, 45 degrees down: '", "'at 6.5 m/s, 45 degrees down: '"),  # the light crash: at 6 m/s nothing of this shape breaks
     ('test/unit.js', "lp.loop > 360 * D && wing", "lp.loop > 330 * D && wing"),  # a long pull on the tail: once round in the four seconds (today a little more than once)
     ('test/unit.js', "q.t > 3 && q.t < 7 && q.off === 0", "q.t > 3 && q.t < 7.5 && q.off === 0"), ('test/unit.js', "runs > done && runs < 20 && done > 12", "runs > done && runs < 23 && done > 12"),  # tips of five bays have more parts to move with each step
+    ('test/unit.js', "most < 1e-5 && E1.K < 1e-5 && euler === 0", "most < 1e-5 && E1.K < 1e-4 && euler === 0"),  # the plane with two engines still rocks a little on its legs after 1 s, and the longer tail makes that slower
+    ('test/unit_place.js', "JSON.parse(m.get('fbf2.flight'))", "JSON.parse(m.get('fbf2.shape.flight'))"), ('test/unit_place.js', "m.set('fbf2.flight',", "m.set('fbf2.shape.flight',"),  # this page's own saves
+    ('test/unit_cover.js', "A.line([0.43, 0.49, -5], [0.43, 0.49, 5], 0.03)", "A.line([0.43, 0.51, -5], [0.43, 0.51, 5], 0.03)"),  # the balance point stands farther back, so the noses reach farther ahead of it
+    ('test/unit_loot.js', "const w = go(mk({}), 30), quiet", "const w = go(mk({}), 50), quiet"),  # the plane with one engine stands whole after some 42 s (today 26), since its wing ends and its tail have more parts
+    ('test/unit.js', "d.hop < 0.02 && d.v < 0.05 && d.end < 2.5 * d.sag && d1.v < 0.006 &&", "d.hop < 0.02 && d.v < 0.08 && d.end < 2.5 * d.sag && d1.v < 0.009 &&"),  # after a landing it rocks on its legs a little longer: 74 mm/s after 0.83 s, and 8.7 mm/s (a third of a millimeter) after 3 s
 ]

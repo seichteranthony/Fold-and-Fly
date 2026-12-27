@@ -73,7 +73,7 @@ function weigh(S, u) { // the weight of the new parts while she lays them, or ta
 function start(S, r) { S.O.slide.fill(0); F.cpuStep.home(S.O, F.trim.start(r, F.world.numbers(S.St).Wd)); const K = F.keeper.make(), kp = F.keeper; S.K = K; S.Q = { bank: [], nose: [], v: [] }; K[27] = 1; K[34] = r.V; K[kp.AIR] = 1; K[24] = 0; kp.takes(K, F.trim.numbers(r)); K[41] = K[40]; for (let i = 0; i < 4; i++) K[11 + i] = K[20 + i]; K[kp.WG] = S.St.mass * PHYS.g; S.slot = 0; S.learn = 0; S.eb = null; return S; }
 function middle(S) { const O = S.O, c = [0, 0, 0], v = [0, 0, 0]; let M = 0; for (let i = 0; i < O.n; i++) { const w = O.m[i]; M += w; for (let d = 0; d < 3; d++) { c[d] += w * O.x[i * 3 + d]; v[d] += w * O.v[i * 3 + d]; } } return { M: M, c: c.map((a) => a / M), v: v.map((a) => a / M) }; }
 
-// one step of the flight. o: { level (N, what level flight takes by the trim), numbers (the trim's twelve), props (which of the frame's props pull), top (N: the most that one engine gives) }
+// one step of the flight. o: { level (N, what level flight takes by the trim), numbers (the trim's twelve), props (which of the frame's props pull), top (N: the most that one engine gives) }, all of them given
 function step(S, o) {
   const K = S.K, kp = F.keeper, A = S.A, O = S.O, R = A.R, lag = F.TIME.lag, m = middle(S), first = S.slot === 0; if (o.numbers) { kp.takes(K, o.numbers); K[41] = K[40]; }
   if (!first) { S.Q.bank.push([R[6], R[8]]); if (S.Q.bank.length > lag) K[26] = kp.bank(K, ...S.Q.bank.shift()); const vc = m.v; S.Q.nose.push([R[1] * vc[0] + R[4] * vc[1] + R[7] * vc[2], R[2] * vc[0] + R[5] * vc[1] + R[8] * vc[2], vc[2], Math.hypot(vc[0], vc[1]), R[8]]); if (S.Q.nose.length > lag) { const w = S.Q.nose.shift(); K[34] = w[0]; kp.nose(K, ...w); } }
