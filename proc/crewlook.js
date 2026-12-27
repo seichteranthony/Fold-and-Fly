@@ -144,7 +144,18 @@ FBF.crewlook = (function () {
     if (stir) { S(6, 17.5, 5.6, 5.6, 6, 17.5, 9, 7, C.steel); S(0.4, 17.5, 14, 1.9, 11.6, 17.5, 14, 1.9, C.steel, 1); S(6, 12, 14, 1.9, 6, 23, 14, 1.9, C.steel, 1); core(6, 17.5, 8, 2); for (let k = 0; k < 2; k++) for (let i = 0; i < 12; i++) { const a = Math.PI * (i + 0.5 * k) / 6; dot(6 + (6.6 + 0.5 * k) * cos(a), 17.5 + (6.6 + 0.5 * k) * sin(a), 6.4 + 3.4 * k, 0.5, INK, 0.001); } core(); S(2.4, 17.5, 15.2, 1.4, 9.6, 17.5, 15.2, 1.4, C.ochre, 0, 8); S(6, 14, 15.2, 1.4, 6, 21, 15.2, 1.4, C.ochre, 0, 8); for (const i of [0, 1]) { const u = (0.35 * t + 0.5 * i) % 1; line([[4 + 4 * i, 18, 19 + 12 * u], [5.6 + 4 * i, 18, 23 + 12 * u], [3.6 + 4 * i, 18, 27 + 12 * u]], 0.8 * (1 - u) + 0.1, 0.1, C.ash, 0); } } // a thimble for a pot, and its steam
   }
 
-  const WHO = { chris: chris, charlotte: charlotte, gerald: (q) => { q.who = 'gerald'; lemming(q); }, lenny: (q) => { q.who = 'lenny'; lemming(q); }, harold: harold, ants: ants, sister: sister, remy: remy };
+  function wheel(q) { // Chris's wheel, about its axle (x to the right, y ahead, z up): q.r its inner radius, q.w its width (mm), q.a how far it is turned (rad). Its front is closed by spokes, and its back is open: there he climbs in. The hull's nose stands in it. q.gray: of gray wire, as in his cage. If not, of matchsticks and paper
+    const r = q.r, y0 = 0, y1 = -q.w, a0 = q.a || 0, ring = (y, m, w, c, l) => { for (let i = 0; i < m; i++) { const a = a0 + 2 * Math.PI * i / m, b = a0 + 2 * Math.PI * (i + 1) / m; S((r + w) * cos(a), y, (r + w) * sin(a), w, (r + w) * cos(b), y, (r + w) * sin(b), w, c, l); } };
+    if (!q.gray) {
+      for (let i = 0; i < 18; i++) { const a = a0 + Math.PI * i / 9, x = (r + 1) * cos(a), z = (r + 1) * sin(a); S(x, y0 + 3, z, 1.1, x, y1 - 3, z, 1.1, C.wood, 0.7); ball(x, y0 + 4, z, 2, C.red, 0.7); }
+      ring(y0, 27, 2.4, C.paper, 0.9); ring(y1, 27, 2.4, C.paper, 0.9);
+      for (let i = 0; i < 6; i++) { const a = a0 + Math.PI * (i + 0.5) / 3; S(3 * cos(a), y0, 3 * sin(a), 1.1, r * cos(a), y0, r * sin(a), 1.1, C.wood, 0.7); } ball(0, y0, 0, 4.4, C.paper, 0.9); return; }
+    for (let i = 0; i < 30; i++) { const a = a0 + Math.PI * i / 15, x = (r + 0.8) * cos(a), z = (r + 0.8) * sin(a); S(x, y0, z, 0.75, x, y1, z, 0.75, C.steel, 0.5); } // the bars that he runs on
+    ring(y0, 30, 1.5, C.steel, 0.8); ring(y1, 30, 1.5, C.steel, 0.8);
+    for (let i = 0; i < 6; i++) { const a = a0 + Math.PI * (i + 0.5) / 3; S(3 * cos(a), y0, 3 * sin(a), 1.1, r * cos(a), y0, r * sin(a), 1.1, C.steel, 0.7); } ball(0, y0, 0, 4.4, C.steel, 0.8);
+  }
+
+  const WHO = { wheel: wheel, chris: chris, charlotte: charlotte, gerald: (q) => { q.who = 'gerald'; lemming(q); }, lenny: (q) => { q.who = 'lenny'; lemming(q); }, harold: harold, ants: ants, sister: sister, remy: remy };
   function draw(name, look, N, put, j, o, fwd, up, scale, eye, q) { // a figure whose feet stand at o (m), which looks along fwd with its head toward up: places and ways about the joint j in the design's frame, or in the world with j -1. eye: the eye's place there. scale: 1 as drawn
     li = look || 0; L = W3[li]; n = 0; tn = 0; B = null; KL = -1e9; O = o; Q = 1; EY = eye; const s = 0.001 * (scale || 1), rx = fwd[1] * up[2] - fwd[2] * up[1], ry = fwd[2] * up[0] - fwd[0] * up[2], rz = fwd[0] * up[1] - fwd[1] * up[0]; R = [s * rx, s * ry, s * rz]; Y = [s * fwd[0], s * fwd[1], s * fwd[2]]; Z = [s * up[0], s * up[1], s * up[2]];
     WHO[name](q); for (let i = 0; i < n; i++) { A[8 * i + 3] *= s; A[8 * i + 7] *= s; wid[i] *= 1; } for (let i = 0; i < tn; i++) { top[9 * i + 3] *= s; top[9 * i + 7] *= s; } Q = s; send(put, N, j); Q = 1; return n + tn;

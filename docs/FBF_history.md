@@ -3552,3 +3552,18 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **What changed** (spec 9.3). There is one layout for both ways to hold the phone (`seat` in `render/dials.js`), and only its scale differs: 0.8 upright, 0.6 on its side. The wing's corner stands at the left edge, and its stroke runs on as the altitude's line down to the ground at the lower edge. The line begins as thin as the smaller wing's stroke is and swells to its own width. The lower row begins right of the line: first the throttles' pill, then the throttles beside it, under the round piece (`shell.html`). The left side keeps clear of a camera's hole in the screen (`safe-area-inset-left`). When the phone turns, the line is drawn anew at once.
 
 **Checks here**, on the software GPU: 119 steps with a cut end in the same state as on the page of the build before it, and a live flight with two engines and their throttles open without an error. 404 of 404 unit tests: the one for the altitude's line goes through short lines too. The pictures of the screen on its side are drawn from the page's own parts, not by a browser. No phone has run it at its commit.
+
+### Build 277: a real hamster wheel (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 17:27, on Chris in the live game: "Oh his wheel is weirdly small and dumb." The wheel was from build 201, 63 mm across and 6 mm wide, and Chris was drawn smaller in it to fit. Claude drew two new ones, A of gray wire and B of matchsticks and paper, and asked which one goes in the live game. Tony, 17:56: "Grey wheel till lost, just on the middle one."
+
+**What changed** (spec 11.1).
+
+- **The wheel** is twice as wide and five times as deep as before, with bars, spokes at the front and an open back. The hull's nose stands in it.
+- **The gray one** is on the middle engine until it is lost. The other engines have one of matchsticks and paper, and so does the middle one after the loss. A new flight from home has the gray one again [Claude].
+- **Chris** runs in it at his full size, up its left side, so he shows beside the hull from behind.
+- **It turns** as fast as his feet and runs out after he left. It still shakes while he winds near the ground.
+
+**Not in it** [Claude]: the wheel has no part in the physics but its weight, as before.
+
+**Checks here.** 405 of 405 unit tests, one of them new, with this change on build 275, and the tests of the crew, the talk and the dials again on this build. Looked at in the page on the software GPU, with one engine and with five, and at home. A nose that was cut off and webbed back kept the gray wheel. No kernel, no input and nothing in the engine step changed. No phone has run it at its commit.
