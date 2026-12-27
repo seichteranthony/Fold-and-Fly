@@ -256,7 +256,7 @@ FBF.main = (function () {
     const S = G.Sp; if (!S || !flying() || !G.grow) { G.spKey = -1; return ''; }
     const cr = G.Cr ? (G.Cr.st === 2 && G.Cr.ph === 3 ? 6 : G.Cr.st) : 0, side = cr === 0 || cr === 5 ? craneWaits() || offWaits() : 0, key = S.built * 4096 + S.left + (S.sticks * 32 + S.paper) * 1e9 + (S.now + (G.C.k < S.until ? 4 : 0) + (S.back ? 8 : 0)) * 1e13 + side * 1e15 + cr * 1e16;
     if (key !== G.spKey || S.unfit !== G.spUnfit) { G.spKey = key; G.spUnfit = S.unfit; G.spSaid = ' ' + (HELP[side] || CRSAY[cr] || F.spider.say(S, G.C.k)); }
-    return G.spSaid;
+    return G.spSaid + F.board.line(G.Crew.board); // and who just came aboard
   }
   const WHEEL = { most: 32 }; // the most wheels at one time
   const WH = new Float32Array(16 * WHEEL.most), HAD = new Uint8Array(WHEEL.most); let whn = 0; // WH: the wheels as the renderer takes them (render/draw.wgsl's vsH). HAD: the props whose wheel was on the plane
@@ -275,10 +275,15 @@ FBF.main = (function () {
   function gunDraw() { // the first gun (proc/gunner.js): the critter aims and fires and his shots fly in this frame's game time, then the strokes of all that go to the renderer. In a cruise of the game alone, and not in the accept test
     const N = G.Gun; if (!N) return; if (!flying() || G.testing || !G.grow || G.ring.newest < 0 || !G.T) { if (N.n > 0 || N.S.list.length) { F.gunner.clear(N); N.seat = null; N.n = 0; } const W = G.Crew; F.crew.stand(W, HAD, G.K[0] === 0); F.render.strokes(G.R, W.v, F.crew.strokes(W, N.v, 0, F.nav.eye, F.opts.O.pip)); return; } // at home and in the accept test: the wheels alone
     F.touch.seen(G.T, G.ring, G.fn); if (G.T.o < 0) return; const s = G.fn[F.FN.seen], now = (s >= 0 && F.ring.has(G.ring, s) ? s : G.ring.newest) / F.TIME.rate + G.T.age; F.gunner.flock(N, BW.flying && G.arena !== 1 ? BW : null, /* (build 267: he holds his fire in the combat test's single fights) */ Math.max(0, Math.min(0.1, now - BW.t))); F.gunner.tick(N, G.C.target, G.Wn, G.Sx, G.ring.f, G.T.o, G.T.age, gunKick);
-    const W = G.Crew; F.crew.tick(W, G.C.target, G.K, G.Sx, G.ring.f, G.T.o, G.T.age, HAD, (G.St.places || (G.St.places = F.grown.places(G.St))).of, F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), G.Wn.grow ? G.Wn.grow.motor : null, G.Sp, G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0 ? G.Cr.at : null); critters(0, F.nav.eye); // and the crew, with his strokes
+    const W = G.Crew; F.crew.tick(W, G.C.target, G.K, G.Sx, G.ring.f, G.T.o, G.T.age, HAD, (G.St.places || (G.St.places = F.grown.places(G.St))).of, F.keeper.windsLow(G.K, G.Wn, G.ring, G.C.k), G.Wn.grow ? G.Wn.grow.motor : null, G.Sp, G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0 ? G.Cr.at : null, comings()); critters(0, F.nav.eye); // and the crew, with his strokes
+  }
+  const CX = { rest: false, props: 0, bird: false, near: false, wind: 0 };
+  function comings() { // what the crew's boarding goes by in this frame (proc/board.js): the plane at rest, its props, a bird that is no crow and does not leave, the ground or a tree near, and the plane's speed
+    const o = G.T.o, f = G.ring.f, x = f[o + 1], y = f[o + 2], z = f[o + 3], A = F.board.BD; CX.rest = F.keeper.resting(G.K, G.Wn); CX.props = F.keeper.bits(G.K[F.keeper.EM]); CX.bird = false; if (BW.flying) for (const b of F.birds.S.list) if (b.kind !== 'crow' && b.st !== 'leave' && b.st !== 'fall') { CX.bird = true; break; }
+    CX.near = z - F.world.heightAt(G.Wn, x, y) <= F.PHYS.hamster.groundH || (!!G.Wn.wood && G.Wn.wood.top(x, y, A.near) > z - A.high); CX.wind = Math.hypot(f[o + 4], f[o + 5], f[o + 6]); return CX;
   }
   function critters(v, eye) { // the strokes of Pip and the crew as the eye of the view v sees them (0 the big picture, 1 the small viewport while it looks at a face), or none
-    const N = G.Gun, W = G.Crew, look = F.opts.O.pip; if (!eye || !N || (v && !(G.R.un > 0))) { F.render.strokes(G.R, null, 0, v); return; } const n = F.gunner.strokes(N, eye, look); F.render.strokes(G.R, W.v, F.crew.strokes(W, N.v, n, eye, look), v); }
+    const N = G.Gun, W = G.Crew, look = F.opts.O.pip; if (!eye || !N || (v && !(G.R.un > 0))) { F.render.strokes(G.R, null, 0, v); return; } const n = F.gunner.strokes(N, eye, look); F.render.strokes(G.R, W.v, F.crew.strokes(W, N.v, n, eye, look, v), v); }
   function gunnerAt(out) { const N = G.Gun; if (!N || !N.seat || !flying()) return false; for (let i = 0; i < 3; i++) out[i] = N.at[i]; return true; } // his hands' place in the world (m), for the small viewport
   const TW = [0, 0, 0];
   function gunTap(x, y) { // a tap at (x, y) on the screen (CSS px) that took no pickup and lies off the plane: his target

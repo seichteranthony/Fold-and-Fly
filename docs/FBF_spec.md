@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 277 against the game
+### 2.1 Build 278 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 277):
+**Built** (the new code, builds 95 to 278):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -89,6 +89,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238), and so do the raven (b243), the falcon and the starlings (b248), and the eagle (b251). The other birds' calls wait for those birds, the fire's sound waits for a fire, and the nine guns' sounds (b242) wait for the first gun.
 - The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243), with levels 1 to 10 (b245). The falcon that strikes the wing's root with its fists (12.11, b248), with levels 1 to 10. The flock of starlings that takes one part each off the wing tips (12.12, b248), 6 birds at level 1 and 24 at level 10. The golden eagle, the boss at level 10, that tears off half of the tail or more (12.13, b251). The bald eagle that charges at the tail in the waves before the boss (12.17, b258). The waves that they come in, with levels that go up (12.14, b251). From b262 on each bird leaves a chest of loot, and the spider dresses the plane in its feathers (12.18).
 - The first gun (13.3, 13.6, b249): Professor Pip fires a light slingshot out of the cabin's left window, or from the open hull while the plane has no cabin. He aims by himself at the nearest bird, and a tap gives him a target. He spares the crow. His shots fly by their weight and drag, a hit turns a part of a bird into strokes and then takes it off, and each shot kicks the plane. His look is a setting (Tony, 2026-12-26: "Make it a setting."): ink on paper, brush strokes or cut paper. The gun has its small size alone. The other sizes, the other gunners and the merges are not built.
+- Gerald, Harold, Sister and the Hundred Ants come aboard one by one, at landings and after birds, and sit at their seats (11.4, b278). They have no work yet.
 - Charlotte the spider has a body (11.2, b272): she walks along the sticks to each part, glues it, leaps on a thread now and then, and rides behind the tail when nothing waits.
 - Captain Chris P. Hamster (11.1, b268): he runs along the plane's sticks to the band that needs him, winds it inside his wheel (a real one from b277), and rests at the back of the cabin. The small viewport looks at him after a double tap.
 - The crew's talk (11.5, b275): the small viewport looks at the one who speaks, and a speech bubble comes off them over the main picture. Pip, Chris, Charlotte and the crow talk.
@@ -1197,6 +1198,12 @@ Tony makes every call on the characters, and the crew file holds them (`docs/FBF
 - **Remy's portrait** (Tony, 2026-12-24, 18:49): "He's back there with a cooking show on half the time.  It's the camera view his portrait look sees inside his spot back of the cabin area under the wing." So his portrait is the view of the show's camera, not a drawn face like the others [Claude's reading of the difference]. His spot is the kitchen at the back of the cabin where the hamster rests (11.1) [Claude's reading].
 - **The Hundred Ants' slow answer** (Tony, 2026-12-24, 18:40): "we just put a big wait on a reply from the comitte." A question to the ants gets no reply at first. The right answer comes days later, with no lead-in. The length of the wait is open (2.4).
 - **When Remy boards** [Claude's reading, told to Tony on 2026-12-24, from his "Remy joins when he appears."]: with the first Lenny, so Gerald and Remy never meet. The campfire's games depend on it (13.12).
+- **How they come aboard** [b278; Tony, 2026-12-26, 17:26: "They come aboard when you land with 2 prior and a cab on, or one when you fly near trees/ground or land after encountering a bird."; Claude read "2 prior" as two props]:
+  - A landing with two props or more and the cabin on brings one of them.
+  - Once a bird has been there and left, the next flight near a tree or the ground, or the next landing, brings one, on any plane.
+  - Their order: Gerald, Harold, Sister, the Hundred Ants. Lenny and Remy wait for Gerald's jump. Pip, Chris and Charlotte are aboard from the start. A new flight from home starts without the four [Claude].
+- **Their seats** [b278, Claude]: Gerald ahead of Pip in the left windows, Harold and the Hundred Ants in the right windows, Sister on the wing over the middle hull. With no cabin they stand on the wing. When a seat breaks, its critter leaps to the next one that stands.
+- **Sister's veil** [b278; Tony, 2026-12-26, 16:30: "Paper veil blows off, it doesn't last. Repeatedly."]: a veil of white paper that the wind takes after some seconds of flight. She folds a new one each time.
 - Their posts: the crew box's windows and platforms, with turret posts that project from the windows.
 - The crew appear when a post has room. They pack together and complain when cramped. At a split, they jump to the piece with the most engines. (b71, b84)
 

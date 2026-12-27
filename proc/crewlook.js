@@ -155,7 +155,11 @@ FBF.crewlook = (function () {
     for (let i = 0; i < 6; i++) { const a = a0 + Math.PI * (i + 0.5) / 3; S(3 * cos(a), y0, 3 * sin(a), 1.1, r * cos(a), y0, r * sin(a), 1.1, C.steel, 0.7); } ball(0, y0, 0, 4.4, C.steel, 0.8);
   }
 
-  const WHO = { wheel: wheel, chris: chris, charlotte: charlotte, gerald: (q) => { q.who = 'gerald'; lemming(q); }, lenny: (q) => { q.who = 'lenny'; lemming(q); }, harold: harold, ants: ants, sister: sister, remy: remy };
+  function veil(q) { // Sister's paper veil in the wind, a folded sheet that turns over and over (q.a, rad)
+    const a = q.a || 0, c = cos(a), s = sin(a), e = 4 * sin(1.7 * a), at2 = (y, z) => [y * c - z * s, y * s + z * c]; for (const [y, z] of [[-3.2, -3.2], [0, 0.5], [3.2, 3.2]]) { const p = at2(y, z), r = at2(y + 2.4, z + 1.2 + 0.3 * e); S(-8 + 0.2 * e, p[0], p[1], 2.7, 8, r[0], r[1], 2.7, C.paper, 1); }
+  }
+
+  const WHO = { wheel: wheel, veil: veil, chris: chris, charlotte: charlotte, gerald: (q) => { q.who = 'gerald'; lemming(q); }, lenny: (q) => { q.who = 'lenny'; lemming(q); }, harold: harold, ants: ants, sister: sister, remy: remy };
   function draw(name, look, N, put, j, o, fwd, up, scale, eye, q) { // a figure whose feet stand at o (m), which looks along fwd with its head toward up: places and ways about the joint j in the design's frame, or in the world with j -1. eye: the eye's place there. scale: 1 as drawn
     li = look || 0; L = W3[li]; n = 0; tn = 0; B = null; KL = -1e9; O = o; Q = 1; EY = eye; const s = 0.001 * (scale || 1), rx = fwd[1] * up[2] - fwd[2] * up[1], ry = fwd[2] * up[0] - fwd[0] * up[2], rz = fwd[0] * up[1] - fwd[1] * up[0]; R = [s * rx, s * ry, s * rz]; Y = [s * fwd[0], s * fwd[1], s * fwd[2]]; Z = [s * up[0], s * up[1], s * up[2]];
     WHO[name](q); for (let i = 0; i < n; i++) { A[8 * i + 3] *= s; A[8 * i + 7] *= s; wid[i] *= 1; } for (let i = 0; i < tn; i++) { top[9 * i + 3] *= s; top[9 * i + 7] *= s; } Q = s; send(put, N, j); Q = 1; return n + tn;

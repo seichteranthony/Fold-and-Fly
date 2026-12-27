@@ -3567,3 +3567,20 @@ Tony, 16:13: "Accept is broken. Give me a contained combat test set and new butt
 **Not in it** [Claude]: the wheel has no part in the physics but its weight, as before.
 
 **Checks here.** 405 of 405 unit tests, one of them new, with this change on build 275, and the tests of the crew, the talk and the dials again on this build. Looked at in the page on the software GPU, with one engine and with five, and at home. A nose that was cut off and webbed back kept the gray wheel. No kernel, no input and nothing in the engine step changed. No phone has run it at its commit.
+
+### Build 278: the crew comes aboard (2026-12-26)
+
+**Why.** Tony, 2026-12-26, 15:58: "Let's have all the characters and the hamster properly implemented." To the question how they come aboard, one by one or all from the start, 17:26: "They come aboard when you land with 2 prior and a cab on, or one when you fly near trees/ground or land after encountering a bird." On the pictures of this build, 18:37: "Put the four in".
+
+**What changed** (spec 11.4).
+
+- **Gerald, Harold, Sister and the Hundred Ants** leap aboard one at a time, in this order [Claude].
+- **At a landing** on a plane with two props or more and its cabin on, one of them comes.
+- **After a bird** has been there and left, one comes at the next flight near a tree or the ground, or at the next landing, on any plane.
+- **Their seats**: Gerald ahead of Pip in the left windows, Harold and the Ants in the right ones, Sister on top of the wing. With no cabin they stand on the wing. When a seat breaks, its critter leaps to another one.
+- **Sister's paper veil** blows off in the wind, again and again (Tony, 16:30: "Paper veil blows off, it doesn't last. Repeatedly.").
+- **A new flight from home** starts without them, and a saved flight keeps them [Claude].
+
+**Not in it** [Claude]: Gerald's jump, and with it Lenny and Remy, who come after it. Their guns, their weight and their talk.
+
+**Checks here.** 406 of 406 unit tests, one of them new. Looked at in the page on the software GPU, with two engines and the cabin. No kernel, no input and nothing in the engine step changed. No phone has run it at its commit.

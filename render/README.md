@@ -105,6 +105,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 
 ## What was checked
 
+Build 278, the crew comes aboard: four more figures join the crew's strokes. No kernel and no input changed, and all 406 unit tests pass. No phone has run it at its commit.
+
 Build 277, the hamster's new wheels: the crew's strokes draw them (`proc/crewlook.js`), so `wheels` gets the legs' wheels alone and the hamster's kind in `vsH`, `fsH` and `hook.js` gets none. No kernel and no input changed, and all 405 unit tests pass on build 275 with this change. No phone has run it at its commit.
 
 Build 276, the altitude on its side: the same 119 steps end in the same state as in build 275, and all 404 unit tests pass. No phone has run it at its commit.
