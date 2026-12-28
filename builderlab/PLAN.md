@@ -83,7 +83,7 @@ Later: the crew's posts, the gun places, and the slider that holds a size.
 Each step is small and has its own test. The tests here use the small planes. Tony's phone runs the accept test.
 
 1. **The new default shape** (on the [test page](fly/) now, and not in the game yet)
-   - Work: new numbers for the plane, a stronger body, and small changes to the long wing and to the spider's order.
+   - Work: new numbers for the plane, a stronger body, and a small change to the spider's order.
    - Test: the balance and dive study at each size, five nosedives, and the unit tests. All of them pass.
    - Phone: the accept test, then a flight with 1, 3 and 5 engines. Then Tony says if the shape goes into the game.
 2. **The plane maker** (in this folder)
@@ -177,8 +177,11 @@ Not checked: the phone's GPU, a hit or a gust during a pull, a landing, the cabi
 - **The body's move is a picture there.** She lays the new body against the fuselage, the crank lets it go, and it snaps out. Then one step turns all its sticks and paper on. On the way back that step comes first, and then the slow winch.
 - **The physics did not change.** That step is the kind that starts each flight. In tests from 1 to 5 engines nothing cracked.
 - **So the plane needs no pull in the physics for this.** The three needs from the physics step above fall away for the body. A new layout from the builder can come the same way: a picture first, then one step.
-- **The crank for the wing ends is not in the game yet.** Flat ends can come the same way, as a picture and one step. With 1 to 3 engines the plane's frame has the sticks already, from the long wing. With 4 and 5 engines it needs more.
-- **Shape A has the move too.** Its [test page](fly/) holds build 292.
+- **The plane opens in the middle since build 293.** The outer half rides out whole, and the new engine and the tail between the bodies come after the slide.
+- **The crank turns the wing ends since build 294.** When the wing grows past its raised ends, the spider turns them flat in one move. Tony, 2026-12-27: "It's not a player thing. This is spider plane build stuff."
+- **The super build uses the slides since build 295.** It stops at the player's count of engines. The longer wing is gone.
+- **The cabin slides across the wing since build 296,** from 2 to 3 and from 4 to 5 engines. The old nose hangs below the short one with its prop at rest, and the spider takes it in last.
+- **Shape A has all of these moves too.** Its [test page](fly/) holds build 296.
 
 ## What must survive
 
@@ -202,7 +205,6 @@ Not checked: the phone's GPU, a hit or a gust during a pull, a landing, the cabi
 
 **Needs a new rule:**
 
-- **The super build's long wing:** it becomes the same layout with a longer outer wing.
 - **Home, the saved flight and the replay:** each keeps the layout with the plane.
 - **The guns and the crew:** their places come from the layout.
 - **The phone's budget:** a layout has a largest size. The page shows it before the spider starts.

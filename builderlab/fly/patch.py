@@ -1,18 +1,12 @@
 # Shape A as changes to the game's own files: (file, the text there now, the new text). builderlab/fly/build.py makes them in a copy. Today's plane stays the same with the changes of the
 # formulas (its tips of 3 bays give the same numbers), so only the design's own entry makes the new shape.
 PATCH = [
-    ('shared/build.js', "', title: '", "A', title: 'Shape A: "),  # the logs name this page's build b292A, and so on
+    ('shared/build.js', "', title: '", "A', title: 'Shape A: "),  # the logs name this page's build b296A, and so on
     ('proc/store.js', "const PRE = 'fbf2.',", "const PRE = 'fbf2.shape.',"),  # this page keeps its saved flights apart from the game's: a flight fits its own plane alone
     ('shell.html', '<title>', '<title>Shape A: '),
     ('proc/grow.js', "tips: { bays: 3, rise: 15, sweep: 20 }, inc: 3, tailArm: 3, tailHalf: 3, tailChord: 2, finUp: 2, bands: 4, keel: 8, keelMin: 8, keelAhead: 8,",
                      "tips: { bays: 5, rise: 15, sweep: 25 }, inc: 3, tailArm: 5, tailCone: 3, tailHalf: 3, tailChord: 2, finUp: 2, bands: 4, keel: 8, keelMin: 8, keelAhead: 8,"),
     ('proc/grow.js', "zp: -39, boomNose: 2, propMass: 0.005, hubMass: 0.003,", "zp: -39, boomNose: 2, propMass: 0.005, hubMass: 0.005,"),  # the ball of clay in a wing engine's hub: 5 g in place of 3, since its tail stands farther back
-    # the long wing: a rank's own straight wing ends q3 bays past its outer hulls, and step k reaches a bay past the rank's own tip and k more. With tips of 3 bays these are the old numbers
-    ('proc/grow.js', "Math.abs(i + 0.5 - midOf(E)) < q3 * E + Math.min(4 + k, o.hulls[1]))", "Math.abs(i + 0.5 - midOf(E)) < endOf(E) + Math.min(n8 + 1 + k, o.hulls[1]))"),
-    ('proc/grow.js', "e === midOf(E) + sg * (q3 * E + o.hulls[1]) && 4 + k > o.hulls[1] + u)", "e === midOf(E) + sg * (endOf(E) + o.hulls[1]) && n8 + 1 + k > o.hulls[1] + u)"),
-    ('proc/grow.js', "n8 = TI.bays, q3 = o.hulls[1] - n8; // q3: the first tip's rib", "n8 = TI.bays, q3 = o.hulls[1] - n8, endOf = (E) => 0.5 * o.hulls[1] * (E - 1) + q3; // q3: the first tip's rib. endOf: how far the straight wing of a plane with E engines reaches past its middle"),
-    # easy mode's grams of the longer wings with one engine: 4, 4, 5, 5, 6 and 6, since the swept tips draw the balance point back from the first step on (today 1 to 6)
-    ('proc/grow.js', "(isLong(f) && engines(f) % 2 === 1 ? (f - FORMS) % STEPS + 1 : 0)", "(isLong(f) && engines(f) % 2 === 1 ? (engines(f) === 1 ? 4 + ((f - FORMS) % STEPS >> 1) : (f - FORMS) % STEPS + 1) : 0)"),
     # her order in a new hull: the tail with its paper is whole before its long boom is. With the old shares (aft 0.7) the plane got tail-heavy past the reach of its strips on the way from one engine to three
     ('proc/grown.js', "const PACE = { from: 3, keel: 0.6, aft: 0.7, rest: 1, tail: 0.8 };", "const PACE = { from: 3, keel: 0.6, aft: 0.8, rest: 1, tail: 0.8 };"),
     # an engine comes down when the parts on board do not mend the plane, as long as enough of the smaller plane stands: two fifths of its joints in place of a half, since the longer tails hold
@@ -36,8 +30,6 @@ PATCH = [
     ('test/unit.js', "up.every((q) => q.most <= 5 * F.spider.POP)", "up.every((q) => q.most <= 8 * F.spider.POP)"),  # from one engine straight to five: 39 parts (today 24)
     ('test/unit.js', "q.lo > -35 && q.hi < 62) && down.concat(up).every((q) => q.gap > F.spider.POP &&", "q.lo > (Math.abs(q.a - q.b) === 4 ? -46 : -36) && q.hi < 62) && down.concat(up).every((q) => q.gap > 0 &&"),  # four engines at once: 45 mm behind it (today 34)
     ('test/unit.js', "Math.abs(r.tail + 0.17 * WAYS9[f]) < 1.6", "Math.abs(r.tail + 0.13 * WAYS9[f]) < 1.6"),  # a tail that stands farther back turns less
-    ('test/unit.js', "GR.nose(f) === i % 6 + 1 && Math.abs(easy[i][1] - bare[i][1] - 0.001 * (i % 6 + 1)) < 1e-9", "GR.nose(f) === (i < 6 ? 4 + (i >> 1) : i % 6 + 1) && Math.abs(easy[i][1] - bare[i][1] - 0.001 * GR.nose(f)) < 1e-9"),
-    ('test/unit.js', "back === '1,12,3,4'", "back === '1,12,3,5'"),
     ('test/unit.js', "(y0 || -0.28)", "(y0 || -0.3475)"), ('test/unit.js', "tail(x, -0.19)", "tail(x, -0.2575)"),  # the tests' cuts through the tails, 67.5 mm farther back as the tails are
     ('test/unit.js', "out = (j) => P[j * 4] > 0.12 && P[j * 4 + 1] > -0.15 &&", "out = (j) => P[j * 4] > 0.12 && P[j * 4 + 1] > -0.28 &&"),  # the wing's outer half reaches farther back,
     ('test/unit.js', "long = cross.filter((k) => Math.abs(P[L[k * 4] * 4 + 1] - P[L[k * 4 + 1] * 4 + 1]) < 1e-6 && Sg", "long = cross.filter((k) => Sg"),  # and its long sticks run back with the sweep
@@ -45,7 +37,6 @@ PATCH = [
     ('test/unit.js', "r[4] <= CR.cap + 1e-9 && r[5] < 1)", "r[4] <= CR.cap + 1e-9 && r[5] < (r[0] === 's' ? 1.35 : 1))"),  # the crane sets the start plane down from its back at 1.3 m/s (today 0.7): under the 1.4 m/s at which a landing cracks nothing
     ('test/unit.js', "low = F.world.sit(S3, on, th).low, v = 6 * Math.SQRT1_2", "low = F.world.sit(S3, on, th).low, v = 6.5 * Math.SQRT1_2"), ('test/unit.js', "'at 6 m/s, 45 degrees down: '", "'at 6.5 m/s, 45 degrees down: '"),  # the light crash: at 6 m/s nothing of this shape breaks
     ('test/unit.js', "lp.loop > 360 * D && wing", "lp.loop > 330 * D && wing"),  # a long pull on the tail: once round in the four seconds (today a little more than once)
-    ('test/unit.js', "q.t > 3 && q.t < 7 && q.off === 0", "q.t > 3 && q.t < 7.5 && q.off === 0"), ('test/unit.js', "runs > done && runs < 20 && done > 12", "runs > done && runs < 23 && done > 12"),  # tips of five bays have more parts to move with each step
     ('test/unit.js', "most < 1e-5 && E1.K < 1e-5 && euler === 0", "most < 1e-5 && E1.K < 1e-4 && euler === 0"),  # the plane with two engines still rocks a little on its legs after 1 s, and the longer tail makes that slower
     ('test/unit_place.js', "JSON.parse(m.get('fbf2.flight'))", "JSON.parse(m.get('fbf2.shape.flight'))"), ('test/unit_place.js', "m.set('fbf2.flight',", "m.set('fbf2.shape.flight',"),  # this page's own saves
     ('test/unit_cover.js', "A.line([0.43, 0.49, -5], [0.43, 0.49, 5], 0.03)", "A.line([0.43, 0.51, -5], [0.43, 0.51, 5], 0.03)"),  # the balance point stands farther back, so the noses reach farther ahead of it
