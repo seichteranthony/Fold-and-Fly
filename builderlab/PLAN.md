@@ -180,8 +180,9 @@ Not checked: the phone's GPU, a hit or a gust during a pull, a landing, the cabi
 - **The plane opens in the middle since build 293.** The outer half rides out whole, and the new engine and the tail between the bodies come after the slide.
 - **The crank turns the wing ends since build 294.** When the wing grows past its raised ends, the spider turns them flat in one move. Tony, 2026-12-27: "It's not a player thing. This is spider plane build stuff."
 - **The super build uses the slides since build 295.** It stops at the player's count of engines. The longer wing is gone.
-- **The cabin slides across the wing since build 296,** from 2 to 3 and from 4 to 5 engines. The old nose hangs below the short one with its prop at rest, and the spider takes it in last.
-- **Shape A has all of these moves too.** Its [test page](fly/) holds build 296.
+- **The cabin slides across the wing since build 296,** from 2 to 3 and from 4 to 5 engines. Since build 298 the spider first takes the long nose down to the short size, with its prop stopped and level. The prop starts after the cabin's move.
+- **Both outside wings come in at once since build 297** when the player takes two engines off: from 5 to 3, from 4 to 2 and from 3 to 1.
+- **Shape A has all of these moves too.** Its [test page](fly/) holds build 298.
 
 ## What must survive
 

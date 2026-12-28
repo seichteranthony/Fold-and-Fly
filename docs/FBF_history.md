@@ -3856,3 +3856,14 @@ Tony, 2026-12-28, 17:05Z: "Did i say about going 4 props to-2? Should reel in ea
 - **A fault of build 293, found here**: at a slide out from two or four engines, the half of the cabin on the center body lost the 103 of its parts that reach past the body's side. She built them again by hand. They stay now. A full charge of the super build holds 2201 parts (2407 before).
 
 **Checks**: 473 of 473 unit tests, 2 of them new. On the software GPU, from four engines to two, from five to three and from three to one: roll and yaw stay at zero, no glue breaks, and the plane is whole from the flip on (from one engine on she builds the ten parts of the start plane's gear). Pictures of all three ways.
+
+### Build 298: the long nose comes down to size (2026-12-28)
+
+Tony flew build 296 on his phone. 2026-12-28, 17:11Z: "That hangingnenginenfeelsnfunny. Shenshouldnjust take it down to size, prop horizontal, before the cabin move, then the prop starts after. / Is looking great." 17:12Z: "Hanging engine feels funny she should just take it down to size*"
+
+- From two engines to three and from four to five: the wing goes out and the new outer engine runs. Then the old nose's prop stops with its blades level, and she takes the long nose off from its front. The engine goes back with her to the short nose (1.2 s). Then the crank winds the cabin's half across (2.5 s). Then the engine's own three sticks go in, and the prop starts.
+- The threads, the swing and the last take of the old nose are gone, with their numbers.
+- She no longer puts that engine on while the half is on its way. She goes on with the tail meanwhile.
+- **The super build's charge** counts from the start plane, whose wing's ends lack 84 parts (2285 parts). In a flight from one engine to five here build 297 used it up with a few parts left, and build 298 ends with 4% of it (the accept test's row with 12%).
+
+**Checks**: 473 of 473 unit tests, 5 of them changed. On the software GPU: from two to three and from four to five, and a super build from one engine to five, with no broken glue. That hull has no engine for some 4.4 s: up to 46 degrees a second of yaw for a quarter of a second, then a bank of 9 degrees with three engines and 5 with five, level again once the prop pulls. Pictures of both ways.

@@ -20,7 +20,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `coil.js` | The altitude's scale as one line, with its coils and the loop round the number |
 | `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |
 | `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
-| `slide.js`, `slide.wgsl` | The picture of a plane that opens at its center body, or closes (build 292, anew in 293), and of the wing's ends that the crank turns (294), and of the cabin's half and the old nose (296: two copies and two drawings at one time). It fills copies of the plane's places, turns, marks and flags, and the brush draws those while the slide lasts. The steps never read them. `proc/slide.js` says where each part stands |
+| `slide.js`, `slide.wgsl` | The picture of a plane that opens at its center body, or closes (build 292, anew in 293), and of the wing's ends that the crank turns (294), and of the cabin's half and the long nose that comes down to size (296 and 298: two copies and two drawings at one time). It fills copies of the plane's places, turns, marks and flags, and the brush draws those while the slide lasts. The steps never read them. `proc/slide.js` says where each part stands |
 | `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
 | `steps.js` | The painter's steps, by Tony's order (`brushlab/README.md`, `forestlab/README.md`) |
 | `render.js`, `draw.wgsl`, `bird.js` | The game's drawing before build 256. It still paints what the brush does not have yet, and the accept test |
@@ -187,3 +187,5 @@ Build 293, the plane opens in the middle: `slide.wgsl` has three kernels now, so
 Build 294, the crank for the wing's ends: `slide.js` draws them as parts that ride, each with its own way, and it keeps the old tables of the next body until the new ones are ready, so nothing goes out while paper comes loose. No kernel of the step changed. No phone has run it at its commit.
 
 Build 296, the cabin across the wing: `slide.js` can keep a second copy, and `brush.js` a second drawing beside the first (`pair`, `X.two`), for parts whose joints are taken in the first copy. The small viewport draws both. While the old nose hangs under the plane the brush's table follows the plane that she builds. No kernel of the step changed. No phone has run it at its commit.
+
+Build 298, the long nose: its engine goes back to the short nose in the picture, and `brush.js`'s `level` turns the blades of a prop that stands still level while it waits. No kernel changed. No phone has run it at its commit.

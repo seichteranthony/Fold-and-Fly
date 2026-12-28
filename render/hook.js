@@ -40,6 +40,7 @@ FBF.hook = (function () {
   }
   function spin(G, dt) { // how much each prop turns: all of it while its engine gives a pull, and none on an engine that is off, empty or no longer on the plane. It takes a moment to come and to go
     const K = G.K, KP = F.keeper, St = G.St, P = St.places || (St.places = F.grown.places(St)), fly = F.main.internals.flying(); for (let i = 0; i < B.spun.length; i++) { const a = F.slide ? F.slide.prop(i) : i, e = P.of[a], on = fly && G.Sx.on[St.props[a][0]] && (K[KP.EM] >> e) & 1 && K[29] !== 1 && K[KP.EX + e] !== 1 && K[KP.EP + e] > 1e-4 ? 1 : 0; B.spun[i] += (on - B.spun[i]) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(on - B.spun[i]) < 0.01) B.spun[i] = on; }
+    const l = F.slide ? F.slide.still() : null; if (l) for (const i of l) F.brush.level(B.X, i, (1 - B.spun[i]) * (1 - Math.exp(-dt / 0.12))); // build 298
   }
   F.render.draw = function (R, enc, vp, fn, ts, aim) {
     const G = game(), FN = F.FN; if (aim && R === G.R) F.dials.show(G, Math.min(0.1, Math.max(0, fn[FN.dt])), performance.now()); if (!B || B.X.R !== R || !aim || G.testing) { if (!B && !making && aim && !G.testing && R === G.R && !N.err) making = make(R).then((b) => { making = null; if (G.R === R) B = b; }, (e) => { making = null; N.err = String(e && e.message || e); }); return was.draw(R, enc, vp, fn, ts, aim); }

@@ -91,6 +91,8 @@ FBF.brush = (function () {
   }
   function free(o) { for (const k in o) if (o[k] && typeof o[k].destroy === 'function' && !o[k].createBuffer) o[k].destroy(); } // o's buffers and textures go back to the GPU. The device itself, which has a destroy too, stays
   function drop(X) { if (X.two) { X.two.tex = X.two.sam = null; free(X.two); X.two = null; } free(X); if (X.L) { free(X.L); FBF.rocks.drop(X.L); for (const T of X.L.sets) free(T); for (const s of X.L.strips) { s.u.destroy(); s.c.destroy(); } for (const s of X.L.sheets) FBF.land.gone(s); } } // the brush of a plane that is no more
+  function level(X, i, g) { // build 298: the prop i, which stands still, comes with its blades level by the share g (draw says what its angle is, and prop in brush.wgsl that a blade lies across at a quarter of a turn)
+    const w = i & 1 ? -1 : 1, d = w * X.turns[i] + 0.7 + 1.9 * i - 0.5 * Math.PI; X.turns[i] -= w * g * (d - Math.PI * Math.round(d / Math.PI)); }
   function blades(X) { X.R.dev.queue.writeBuffer(X.pr, 0, X.prop, 0, X.nP * 16); } // the props and the loose blades as X.prop holds them, X.nP of them
   function draw(X, enc, vp, fn, T) { // the frame in brush. T: t the game time (s), dt its step, sub the game time that the steps have come to (s; none: dt says it all), rt the real time since the frame before (s), tc and tr the two timestamps' writes: the kernels' and the picture's (tw: a query set of its own for the washes and the far crowns' picture between them). In the game also aim (proc/nav.js's: the view follows the plane), spin(i), how much of the prop i turns (0 to 1), first(p) and over(p), what draws first and last in the same pass
     const R = X.R, E = R.E, St = E.St, u = X.f, P = X.p, G = X.g; let shade = null;
@@ -110,5 +112,5 @@ FBF.brush = (function () {
   function solid(X, p) { // the depth of the plane's own strokes, its props and its wires, once more and with no color: ink leaves none, so what is painted later and stands behind the plane (leaves, blossom) would show over its outlines and its open sticks
     const R = X.R, P = X.p, G = X.g, put = (k, buf, n) => { if (!(n > 0)) return; p.setPipeline(P[k]); p.setBindGroup(0, G[k]); if (buf) p.setVertexBuffer(0, buf); p.draw(4, n); }; if (X.on.strokes) for (const Y of all(X)) if (Y.nK > 0) { p.setPipeline(P.core); p.setBindGroup(0, Y.g.core); p.draw(4, Y.nK); } if (X.on.gear) put('cord', R.cbuf, R.cn >> 1); if (X.on.props) put('disc', X.pr, X.nP);
   }
-  return { W: W, solid: solid, plan: plan, planned: planned, pair: pair, all: all, swap: swap, create: create, shape: shape, follow: follow, trunks: trunks, drop: drop, free: free, blades: blades, draw: draw };
+  return { W: W, solid: solid, plan: plan, planned: planned, pair: pair, all: all, swap: swap, create: create, shape: shape, follow: follow, trunks: trunks, drop: drop, free: free, blades: blades, level: level, draw: draw };
 })();
