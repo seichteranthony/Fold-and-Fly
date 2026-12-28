@@ -3796,3 +3796,19 @@ The distance, the olive and the speed of it are Claude's numbers.
 **The physics is the same.** No kernel of the step changed.
 
 **Checks here.** 457 of 457 unit tests, 18 of them on the slide. In the page on the software GPU: from one to five engines and back, with real prices, after Home, after a snapshot's way back, and with a cut in the center body and in the wing's end during the slide. No glue broke at a flip. Until the new engine pulls, about a second, the plane rolls by up to 13 degrees and comes back. Pictures of the main view at 60 Hz, one after the other: steady. No phone has run it at its commit.
+
+### Build 294: the crank turns the wing's ends (2026-12-28)
+
+**Why.** Tony, 2026-12-27, 15:44Z: "Add the crank / Whenever the spider would build wing under the lifted wing and then take down the tilted portion, the spider should instead stick the crank in and crank the wing down, or vice versa.  It's not a player thing. This is spider plane build stuff." 2026-12-28, 15:40Z: "The prepped keel should only be built once when ready. if it's dropped, it is rebuilt when the engine size up is requested. Don't keep building it and dropping it." "Super repair is doing something wierd to the build state and the diahedral wings are showing at all segments during some of the accept tests." 15:40Z: "Oh there was a little flicker when turning a lot with the pre-built frame."
+
+**What changed** (spec 9.1, "The slide").
+
+- **The wing's ends**: when the wing grows past its raised ends, she goes to the crank and turns them flat in 1.5 s. On the way back the wing past them comes off first, and then the crank lifts them. The same sticks and the same paper stand the other way, so it costs nothing. Before, she built the flat bays part by part and took the raised ones off, 126 parts for two ends.
+- **It has its turn in her order.** A repair nearer to the middle goes first. A hit while she turns the crank lets the ends go back, and she lets go at once, so her webs catch what flies off. The same holds for the slide now: up to build 293 she stood 0.4 s at the crank after a hit.
+- **The next body beside the plane is built once** for each size. When it was dropped she builds it again at the tap on bigger.
+- **The flicker in turns**: hard turns pull paper edges loose, and with each of them the picture of the next body was made anew and went out for one picture. Now the old one stays until the new one is ready.
+- **The accept test's whole plane** flew with each part of the frame, the parts of all sizes at once: 278 g, with raised wing ends at each place where any size has them. Now it is the plane with five engines and its cabin, 227 g. Its numbers do not compare with older logs.
+
+**The physics is the same.** No kernel of the step changed.
+
+**Checks here.** 465 of 465 unit tests, 8 of them new. In the page on the software GPU: the long wing out from one, two and three engines and back, in flight and on the ground, with cuts in the wing and in the middle while the crank turned. No glue broke when the parts changed. Pictures of the main view at 60 Hz, one after the other, through a turn of the crank and through hard turns with the next body beside the plane: steady. No phone has run it at its commit.

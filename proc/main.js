@@ -58,7 +58,7 @@ FBF.main = (function () {
   }
   async function build() { // the engine and the renderer on the current device
     G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air);
-    if (G.grow) F.engine.setHome(G.E, G.Gr.img); // build 156: a new device's engine takes home's image again
+    F.engine.setHome(G.E, G.grow ? G.Gr.img : (G.Gr && G.Gr.big) || null); // build 156: a new device's engine takes home's image again
     G.R = await F.render.ready(F.render.create(G.gpu, G.E));
     makeParts();
     resize();
@@ -509,8 +509,8 @@ FBF.main = (function () {
     F.trim.reset(G.Tr, null); // build 161: no trim's solve runs, and the strips' trim is flat until a cruise starts
   }
   function setGrow(on) { // build 156: home makes the growth's start plane from now on (proc/grown.js's image), or the whole plane (the accept test's flights). The next fresh, home, throw or set makes it
-    const Gr = G.Gr; G.grow = !!on;
-    F.engine.setHome(G.E, on ? Gr.img : null); F.stands.setHome(G.Sx, on ? Gr.img : null);
+    const Gr = G.Gr, St = G.St; G.grow = !!on; if (!on && !Gr.big && St.forms > 1) { Gr.big = F.grown.image(St, F.grown.whole(St)); Gr.big.La = F.air.solved(G.Air, St, Gr.big); } // big (build 294): the whole plane is the one of the largest form, five engines with their cabin. Up to build 293 it held each part of the frame, so it flew with raised wing ends at each place that any size has them (Tony, 2026-12-28, 15:40Z: "the diahedral wings are showing at all segments during some of the accept tests")
+    F.engine.setHome(G.E, on ? Gr.img : Gr.big || null); F.stands.setHome(G.Sx, on ? Gr.img : Gr.big || null);
     G.Wn.grow = on ? Gr.fly : null; G.Sp = F.spider.make(G.St, on ? Gr.rk : Gr.rkWhole, on ? Gr.built : null); G.Fl = F.float.make(G.St); G.Cr = F.crane.make(G.St); G.Sp.pk = G.Wn.pk; F.slide.on(G); G.Sp.carry = on ? Gr.fly.endless : null; // build 204: she takes her parts from the player's inventory. carry: the bands of endless flight at each count of engines, which the counter names (build 219: no engine waits for them any more)
   }
   async function summary0() { // the summary of state 0, which the first steps' logic reads

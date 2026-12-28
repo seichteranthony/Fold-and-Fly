@@ -20,7 +20,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `coil.js` | The altitude's scale as one line, with its coils and the loop round the number |
 | `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |
 | `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
-| `slide.js`, `slide.wgsl` | The picture of a plane that opens at its center body, or closes (build 292, anew in 293). It fills copies of the plane's places, turns, marks and flags, and the brush draws those while the slide lasts. The steps never read them. `proc/slide.js` says where each part stands |
+| `slide.js`, `slide.wgsl` | The picture of a plane that opens at its center body, or closes (build 292, anew in 293), and of the wing's ends that the crank turns (294). It fills copies of the plane's places, turns, marks and flags, and the brush draws those while the slide lasts. The steps never read them. `proc/slide.js` says where each part stands |
 | `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
 | `steps.js` | The painter's steps, by Tony's order (`brushlab/README.md`, `forestlab/README.md`) |
 | `render.js`, `draw.wgsl`, `bird.js` | The game's drawing before build 256. It still paints what the brush does not have yet, and the accept test |
@@ -183,3 +183,5 @@ On a software GPU, build 246: the same touches on this page and on the main page
 Test 3 repairs the trees that showed over the plane in test 2 (`forestlab/README.md`, "What stands before what"). Test 2, the same way: 376 steps with a cut and a crash in the open end in the same state as on the main page. A branch that broke counts as one in "Limbs broken", and the step's own marks say the same. Low in the woods, with the time and the rate of Tony's flight, a picture took 23 ms on a software GPU where test 1's painter took 50 for the same woods. Beside one single tree there was no difference (33 and 31 ms). The phone has not timed test 2 yet, so whether it is smooth near trees is open.
 
 Build 293, the plane opens in the middle: `slide.wgsl` has three kernels now, so a part of the picture can stand where another part of the steps' plane stands, plus a way. The crew that sits on the half that rides goes with it (`X.own`). Pictures of the main view on the software GPU, one after the other at 60 Hz, at 300 by 533 and 720 by 1280: no part lies in the surface of another, and nothing flickers. No kernel of the step changed, and all 457 unit tests pass. No phone has run it at its commit.
+
+Build 294, the crank for the wing's ends: `slide.js` draws them as parts that ride, each with its own way, and it keeps the old tables of the next body until the new ones are ready, so nothing goes out while paper comes loose. No kernel of the step changed. No phone has run it at its commit.
