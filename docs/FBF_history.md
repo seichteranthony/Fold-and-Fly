@@ -3845,3 +3845,14 @@ The distance, the olive and the speed of it are Claude's numbers.
 **The physics is the same.** No kernel of the step changed. The half and the old nose change places in one step of the slide's own kind, and the rest is a picture.
 
 **Checks here.** 471 of 471 unit tests, 6 of them new. In the page on the software GPU: from two engines to three, from four to five, on to five in one go, back to two while the nose hangs, and super builds from one and from two engines. No glue broke. Pictures of the main view one after the other at the start and at the end of the way across, and from below: steady. No phone has run it at its commit.
+
+### Build 297: both outside wings come in at once (2026-12-28)
+
+Tony, 2026-12-28, 17:05Z: "Did i say about going 4 props to-2? Should reel in each outside wing." Up to build 296 the way from four engines to two went over three: the right side came in, the cabin joined on the center body, then the left side came in, and she split the cabin again by hand.
+
+- With two engines fewer, both sides come in at once. Each opens at the outer body of the smaller plane on its side, so from four to two the two bodies in the middle stay as they are, with the cabin's halves and the long noses. From five to three and from three to one it is the same move (Claude's addition, told to Tony).
+- The split knows two sides (`proc/split.js`), each with its own body, its way and its likes. The flip has a bit for it (128), and the picture gives each joint its side. One crank stands in the middle.
+- A second tap on smaller counts while she is on her way to the crank.
+- **A fault of build 293, found here**: at a slide out from two or four engines, the half of the cabin on the center body lost the 103 of its parts that reach past the body's side. She built them again by hand. They stay now. A full charge of the super build holds 2201 parts (2407 before).
+
+**Checks**: 473 of 473 unit tests, 2 of them new. On the software GPU, from four engines to two, from five to three and from three to one: roll and yaw stay at zero, no glue breaks, and the plane is whole from the flip on (from one engine on she builds the ten parts of the start plane's gear). Pictures of all three ways.
