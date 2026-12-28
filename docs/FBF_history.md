@@ -3776,3 +3776,23 @@ The distance, the olive and the speed of it are Claude's numbers.
 **Not in it**: the crank for the wing's ends. Flat ends are another form of the plane, with a button of their own. With one to three engines the frame has their parts already, and with four and five it does not. Tony was asked.
 
 **Checks here.** 452 of 452 unit tests, 13 of them new. In the page on the software GPU: from one to five engines and back to three, with real prices, after Home, after a snapshot's way back, and with a cut in the wing during the lay, the snap and the winch. No stick and no glue broke at a flip, and the joints that stay moved 0.3 to 0.9 mm at the most. No phone has run it at its commit.
+
+### Build 293: the plane opens in the middle (2026-12-28)
+
+**Why.** Tony, 2026-12-27, 15:53Z: "Oh the extender animation has a really bad flicker to it. It's only drawing every other frame or something." 16:35Z: "When an engine is ready, the structure should be pre-built next to us as now, and fall away smoothly if the plane is damaged or extensions is prevented. / The pre built slide is ready to extend as soon as you tap bigger. The spider builds the engine on. It's too clean snapping straight out. The body and wing are great but the engine needs post install. / The winch in should be a little shorter time. 6s.  2 into one hull(and 4 into 3 hull, right now it extends the right end and builds the nose. This is incorrect. Split the middle again like 1 to 2.), spider should take down the inside of each so it just fuses together rather than collects against the side..  Chris P can turn Cranks if any other work takes the spider. / Is there a happy medium physics where the slider is only prevented by damage in the zone it will cover, and can slide damage to the outside out? Basically if the hull/pylon is damaged.. / There should also be a similar feature for tail extensions. / I'm having kind of a bad bug about multiple props staying at the same pylon. The spider should be taking that engine down as the slide winch in starts." 2026-12-28, 14:06Z and 14:07Z: "The tails should go separately, just built by the spider." "But the pylon and rudder should bome out, and the end tail slides." "So the between tail is the built after bit"
+
+**What changed** (spec 9.1, "The slide").
+
+- **The flicker**: the folded wing of build 292 lay in the wing's own surface, and the two fought for each dot of the picture. Now nothing in the picture lies in the surface of another part. (Claude's test pictures of build 292 showed the small window and not the main picture, so they missed it.)
+- **The middle opens at each count of engines**: the plane splits at its center body. The outer half rides out whole, with its wing, its engines, its pylon, its rudder and the end of its tail, and the new body fills the gap. With two engines and with four the left half goes out, and with one and with three the right half.
+- **The next body waits beside the center body** as a plate, from the moment when the next engine is ready. A tap on bigger lets it go. The plate falls away when something hits the center body, and when the engine is not ready any more.
+- **The spider builds the engine and the tail between the two bodies** after the slide, the engine first.
+- **On the way back** the engine goes first, then the tail between the bodies, then the inside of the two bodies, from the tail to the nose. The winch takes 6 s. The half that comes meets the center body, and the two are one.
+- **Chris turns the crank** when the spider has other work.
+- **Damage**: only the center body, its pylon and the first bay beside it have to be whole. Other damage rides out with its side.
+- **One engine on a hull**: the right hull has its engine at the nose with two and with four engines, and on the wing with three and with five. She takes the old one off just before the new one goes up.
+- **The engine's mount**: its three sticks go on in one move. With one stick alone the engine sagged by over a millimeter until her next look, and then the others did not fit. So a fourth engine could stay without its prop.
+
+**The physics is the same.** No kernel of the step changed.
+
+**Checks here.** 457 of 457 unit tests, 18 of them on the slide. In the page on the software GPU: from one to five engines and back, with real prices, after Home, after a snapshot's way back, and with a cut in the center body and in the wing's end during the slide. No glue broke at a flip. Until the new engine pulls, about a second, the plane rolls by up to 13 degrees and comes back. Pictures of the main view at 60 Hz, one after the other: steady. No phone has run it at its commit.

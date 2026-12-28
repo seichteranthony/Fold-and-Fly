@@ -77,23 +77,23 @@ FBF.grown = (function () {
     for (let i = 0; i < n; i++) if (b[i] && find(i) !== best) b[i] = 0; // a joint that the cut left with no way to the rest comes with the growth
     return b;
   }
-  function image(St, built, form, has) { // the plane in a form (build 205; none given: the last one) with the joints of built, as home makes it. has (build 292, proc/slide.js): in place of the two, 1 for each part that stands. mrk, lab, gone, main, count: a read's record of it (proc/stands.js's record). cnt: the summary's counts of
+  function image(St, built, form, has, sq) { // the plane in a form (build 205; none given: the last one) with the joints of built, as home makes it. has (build 292, proc/slide.js): in place of the two, 1 for each part that stands, and sq (build 293): each square's own mark then (none: whole). mrk, lab, gone, main, count: a read's record of it (proc/stands.js's record). cnt: the summary's counts of
     // its marks (the broken glued ends, the peeled edges, the severed sticks), so no search for the pieces starts at home. M, c: its mass and its balance point at rest. m (build 170): each
     // joint's mass from the parts that the image holds (proc/frame.js's masses; a joint that it does not hold keeps the design's)
     const n = St.n, nS = St.nS, nQ = St.nQ, lnk = St.lnk, mrk = new Uint32Array(nS + nQ), lab = new Uint32Array(n), gone = new Uint32Array(n), par = new Int32Array(n), ms = new Float64Array(n);
     const find = (i) => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; }, join = (a, b) => { const ra = find(a), rb = find(b); if (ra < rb) par[rb] = ra; else if (rb < ra) par[ra] = rb; }; // the lower joint stays the root
-    let sev = 0, M = 0, cx = 0, cy = 0, cz = 0, nb = 0;
+    let sev = 0, ends = 0, edges = 0, M = 0, cx = 0, cy = 0, cz = 0, nb = 0;
     const fb = bitOf(St, form), bt = has ? new Uint8Array(n) : Uint8Array.from(built, (v, i) => (v && (St.fmJ[i] & fb) ? 1 : 0)), out = has ? (q) => has[q] === 0 : (q) => (St.fmP[q] & fb) === 0; if (has) for (let k = 0; k < nS; k++) if (has[k]) { bt[lnk[k * 4]] = 1; bt[lnk[k * 4 + 1]] = 1; } // build 205: bt the joints there, and out: a part of the other forms
     for (let i = 0; i < n; i++) { par[i] = i; gone[i] = bt[i] ? 0 : 1; }
     for (let k = 0; k < nS; k++) { const a = bt[lnk[k * 4]], b = bt[lnk[k * 4 + 1]]; mrk[k] = a && b ? (out(k) ? SEV | GONE : 0) : !a && !b ? GONE : SEV | GONE; if (mrk[k] & SEV) sev++; else if (mrk[k] === 0 || (!a && !b)) join(lnk[k * 4], lnk[k * 4 + 1]); } // (a stick of the other forms between two joints that stay: not built, and no link. Build 219: with the mark SEV too, as a take leaves it. Without it the step held two sticks of the half cabins in a plane with the whole cabin, unseen, and one of them cracked the nose when its other joint left)
-    for (let s = 0; s < nQ; s++) { let on = !out(nS + s); for (let e = 0; e < 4; e++) if (!bt[St.sq[s * 8 + e]]) on = false; mrk[nS + s] = on ? 0 : Q_NONE; }
+    for (let s = 0; s < nQ; s++) { let on = !out(nS + s); for (let e = 0; e < 4; e++) if (!bt[St.sq[s * 8 + e]]) on = false; mrk[nS + s] = on ? (sq ? sq[s] : 0) : Q_NONE; if (on && sq && sq[s] !== Q_NONE) { const w = sq[s]; if (w & FBF.energy.SPLIT) ends += 4096; for (let e = 0; e < 4; e++) if ((w >> e) & 1 && !((w >> (4 + e)) & 1)) edges++; } }
     for (let t = 0; t < St.nT; t++) if (FBF.energy.joins(St, mrk, nS + t)) join(lnk[(nS + t) * 4], lnk[(nS + t) * 4 + 1]); // a paper tie that holds a share of its square's field is a live link too
     const jm = FBF.frame.masses(St, mrk, St.jointMass.slice());
     for (let i = 0; i < n; i++) { lab[i] = find(i); ms[lab[i]] += jm[i]; }
     let main = -1, count = 0;
     for (let i = 0; i < n; i++) if (lab[i] === i) { count++; if (bt[i] && (main < 0 || ms[i] > ms[main])) main = i; }
     for (let i = 0; i < n; i++) if (bt[i] && lab[i] === main) { const w = jm[i]; M += w; cx += w * St.pos[i * 4]; cy += w * St.pos[i * 4 + 1]; cz += w * St.pos[i * 4 + 2]; nb++; }
-    return { built: bt, mrk: mrk, lab: lab, gone: gone, main: main, count: count, cnt: [0, 0, sev], M: M, c: [cx / M, cy / M, cz / M], m: jm, joints: nb, step: -1, gen: 0 };
+    return { built: bt, mrk: mrk, lab: lab, gone: gone, main: main, count: count, cnt: [ends, edges, sev], M: M, c: [cx / M, cy / M, cz / M], m: jm, joints: nb, step: -1, gen: 0 };
   }
   function ranks(St, built) { // each part's place in the growth's order (a stick k at k, a paper square s at sticks + s). ring: 0 for a part of the start, then 1 to rings(St) outward: a joint's ring comes
     // from its way along the span, and a part comes with its last joint. side: -1 for a part left of the middle line, 1 right of it, 0 on it
