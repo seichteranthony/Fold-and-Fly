@@ -74,7 +74,7 @@ FBF.main = (function () {
       if (dv.getFloat32(o + 28, true) > 0) G.nonFinite++;
       if (G.onAnswer) G.onAnswer(s);
     }
-    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K, G.Wn); G.Sp.reel = F.float.reels(G.K); F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
+    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K, G.Wn); G.Sp.reel = F.float.reels(G.K); G.Sp.combat = F.birds.S.battle; /* build 295: while the birds' battle music plays */ F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
     if (st.shows) F.hear.sheets(dv.getUint32(L.shows + 4, true), G.ring, G.Wn); // build 226: the squares that came loose
     if (st.shows) F.leave.answer(G.V, dv, L.shows, G.I, G.E.n, G.fn, G.C.k, F.float.reels(G.K) || F.keeper.resting(G.K, G.Wn)); // build 150: what the drawn frame showed. A loose square that did not show for the grace leaves, as an input. Build 153: and a cut part
     let gpuMs = -1, stepMs = -1; // the steps' passes, the draw's pass and the pass that says what shows, and for the pacer the frame's GPU time over its steps
@@ -124,16 +124,13 @@ FBF.main = (function () {
     const P = G.E.slotF[s % L.slots], U = G.E.slotU[s % L.slots];
     P[0] = 1 / T.rate; P[1] = 0; P[2] = 0; P[3] = 0;
     const touches = F.inputs.forStep(G.I, s, P, G.fn); if (G.Wn && G.Wn.wood && PARTS.ver !== G.Sx.ver) { PARTS.ver = G.Sx.ver; G.Wn.parts = F.world.partsOf(G.St, G.Sx.on, G.Sx.c, PARTS); }
-    F.keeper.step(G.K, s, P, G.ring, touches, G.Wn, G.I.c); if (P[43] !== G.St.nose.m) noseIs(P[43], P[11] > 1.5); // the logic: the pull, a throw or the way home on a touch, and the flaps from the controls
+    F.keeper.step(G.K, s, P, G.ring, touches, G.Wn, G.I.c); // the logic: the pull, a throw or the way home on a touch, and the flaps from the controls
     if (G.onStep) G.onStep(s); // build 200: a test's look at the logic of each step it records (the accept test's super wind)
     if (G.I.c[153] > 0) { const H = G.E.home, im = F.slide.flip(G, s, P); if (im) { F.engine.setHome(G.E, im); for (const q of im.plain) F.engine.setMade(G.E, G.St.nS + q, G.Sx.vane[q]); G.turned = { H: H }; } } // build 292: the plane turns into its next form in this step (proc/slide.js): a set, whose image takes home's place on the GPU for this one submit (submit)
     if (P[11] > 1.5 && P[11] < 4.5) { HL.set = P[11] === 4 ? s : -1e9; HL.at[0] = P[24]; HL.at[1] = P[25]; HL.at[2] = P[26]; F.nav.aim.set = s; F.hear.reset(s); if (G.Sm) F.slowmo.reset(G.Sm, G.C, s); F.stands.design(G.Sx); G.Sx.step = s; G.readOut = -1; if (G.Sp) { F.spider.reset(G.Sp, s, P[11]); F.float.reset(G.Fl); F.crane.reset(G.Cr); } F.slide.reset(); if (P[11] === 3 && G.I.live) for (const kd of [7, 8, 15, 27]) F.inputs.dropAhead(G.I, s, kd); { const gw = P[11] === 4 ? G.Wn.grow : null; F.trim.reset(G.Tr, gw ? gw.act : null, gw && gw.act ? gw.act[8] : NaN, gw ? gw.pull0 : NaN); } if (G.I.live) F.inputs.dropAhead(G.I, s, 9); } // (build 158: and the plane as it stands on the CPU is home's from this step, not from the step where the summary says so some steps later: the spider plans from it at once, and a read from before this step changes it no more, nor a snapshot's part: build 240) // Build 156: home makes the plane of its image (the start plane when the growth is on), and the spider starts again at her seat with a full load
     U[12] = G.E.n; U[13] = G.E.m; U[14] = s; U[15] = s % L.sumSlots;
     P[127] = F.stands.word(G.Sx, s, P); // build 253: the size of the plane as it stands, for the GPU's work in this step (particle/engine.js's recordSteps)
     P[41] = F.clock.next(G.C, s); // build 181: the slow motion's least kind for this slot (proc/clock.js), which the GPU's tdecide reads
-  }
-  function noseIs(m, home) { // build 241: easy mode's weight in the nose is m kg from this step on: the plane's masses on the CPU take it (proc/frame.js's masses), and the auto trim solves for the new balance point. home: the step brings the plane home, which reads it anew
-    G.St.nose.m = m; if (!home) { F.stands.middle(G.Sx); G.Sx.ver++; F.trim.ask(G.Tr); }
   }
   function touchSoon() { // build 181: a contact may come in the slots that go now: the plane's reach may meet the scene's wood or ground within the game time that the GPU's queue and these
     // slots hold (the newest summary's place, its speed, the plane's reach: word 27), and the newest summary's slot had none. So a hit's first slots wait in no long queue (build 182: one a refresh)
@@ -352,7 +349,7 @@ FBF.main = (function () {
     // middle, as the frame shows it, chases it (proc/pickups.js's chase, in the frame's game time), and its arrival is a take, sent once. And the engines on the plane that pull, as the newest read
     // of the structure has them: a change goes to the steps as an input (kind 14), once, for the pool's split (proc/keeper.js's pool)
     if (!pickOn() || !G.I.live) { if (!pickOn()) pickForget(); return; }
-    const pk = G.Wn.pk; { const e = F.opts.O.easy && !G.testing ? 1 : 0; if (e !== pk.easy && G.C.k >= G.easyAt) { G.easyAt = G.C.k + 60; F.inputs.push(G.I, 23, e, 0, 0, performance.now()); } } // build 241: easy mode goes to the steps as an input. easyAt: once in half a second at the most, until they have it
+    const pk = G.Wn.pk;
     for (let i = PKR.pend.length - 1; i >= 0; i--) if (F.pickups.taken(pk, PKR.pend[i])) PKR.pend.splice(i, 1); // the takes that the steps took
     const free = !F.opts.O.limits && !G.testing;
     if (PKR.eng < 0 || PKR.ver !== G.Sx.ver || PKR.free !== free) { PKR.ver = G.Sx.ver; PKR.free = free; const m = F.grown.mask(G.St, G.Sx.on, G.Sx.mrk), n = F.keeper.bits(m), en = G.Gr.fly.endless, least = free && n > 0 && en.length ? en[Math.min(n, en.length) - 1] : 0; if (m !== PKR.eng || least > pk.bands) { if (PKR.eng >= 0 || m !== G.K[F.keeper.EM] || least > pk.bands) F.inputs.push(G.I, 14, m, least, 0, performance.now()); PKR.eng = m; } } // (build 215: the engines by their places) // build 206: with the part limits off, the pool holds the bands of endless flight at the least
@@ -489,7 +486,7 @@ FBF.main = (function () {
   }
   function spiderShow() { // build 156: her marker on the screen, at her place on the frame as the newest frame shows the plane, and the Super build button with its charge
     const S = G.Sp, el = G.el, on = !!S && flying() && G.grow && !G.testing;
-    if (el.sup) { if (el.sup.hidden === on) el.sup.hidden = !on; if (on) { const run = G.C.k < S.until, pc = run ? -1 : Math.floor(S.charge * 100); if (pc !== G.supShown) { G.supShown = pc; const ready = !run && pc >= 100; el.supPc.textContent = run || ready ? '' : pc + '%'; el.sup.classList.toggle('ready', ready); el.sup.classList.toggle('runs', run); el.sup.title = run ? 'The super build runs' : ready ? 'Super build: ready' : 'Super build: ' + pc + '%'; el.sup.setAttribute('aria-label', el.sup.title); el.sup.disabled = !ready; } } } // build 163 (Tony, 2026-12-15: "Make speed build a gear that spins when it's ready"): the button is a gear (shell.html). It stands with the charge's percent beside it, spins when the charge is full, and spins fast while the run lasts
+    if (el.sup) { if (el.sup.hidden === on) el.sup.hidden = !on; if (on) { const run = G.C.k < S.until, pc = Math.floor(S.charge * 100), now = run ? -1 - pc : pc; if (now !== G.supShown) { G.supShown = now; const ready = !run && pc >= 100; el.supPc.textContent = ready ? '' : pc + '%'; el.sup.classList.toggle('ready', ready); el.sup.classList.toggle('runs', run); el.sup.title = run ? 'The super build runs' : ready ? 'Super build: ready' : 'Super build: ' + pc + '%'; el.sup.setAttribute('aria-label', el.sup.title); el.sup.disabled = !ready; } } } // build 163 (Tony, 2026-12-15: "Make speed build a gear that spins when it's ready"): the button is a gear (shell.html). It stands with the charge's percent beside it, spins when the charge is full, and spins fast while the run lasts
     if (!el.spi) return;
     let shown = false;
     if (on) {
@@ -501,7 +498,7 @@ FBF.main = (function () {
   function idle() { return new Promise(function (res) { (function wait() { if (G.inFlight === 0 && !G.snapBusy && !G.reads.some((r) => r.busy)) res(); else setTimeout(wait, 2); })(); }); } // every answer in, and every read (not used in a frame)
   function fresh() { // the flight's first state, on the CPU and the GPU
     patchApply(-2, -2, 0); G.patchSent = null; // build 199: home's flat ground mesh
-    G.St.nose.m = 0; G.easyAt = 0; F.engine.load(G.E, G.St); F.clock.reset(G.C, 0); F.hear.reset(0); if (G.Sm) F.slowmo.reset(G.Sm); G.K.fill(0); G.rng[0] = KP.seed; F.ring.clear(G.ring); F.inputs.seek(G.I, 1); F.nav.reset();
+    F.engine.load(G.E, G.St); F.clock.reset(G.C, 0); F.hear.reset(0); if (G.Sm) F.slowmo.reset(G.Sm); G.K.fill(0); G.rng[0] = KP.seed; F.ring.clear(G.ring); F.inputs.seek(G.I, 1); F.nav.reset();
     G.Sx.vane.fill(0); F.stands.design(G.Sx); G.Sx.want = 0; G.Sx.pwant = 0; G.Sx.step = -1; G.Sx.last = -Infinity; G.readAt = -1; G.readOut = -1; G.readLook = false; G.lookAt = -Infinity; // the plane whole
     if (G.Wn.pk) { F.pickups.reset(G.Wn.pk); if (!G.grow) { G.Wn.pk.form = G.St.forms - 1; G.Wn.pk.rank = (G.St.forms + 1) >> 1; } } pickForget(); G.rankWant = 0; // build 288: a whole plane at home is of the largest form and rank. Before, the spider took it for a start plane, and in the accept test she took it apart as it flew. build 203: and no pickup taken, and no pool yet. Build 219: and the first rank
     F.birds.reset(); F.leave.reset(G.V); F.render.forget(G.R); // and no leave sent (build 150), and the view's history starts again (build 153)
@@ -543,7 +540,7 @@ FBF.main = (function () {
   }
   function restoreFrom(buf) { // a snapshot back into the flight, paused until a touch
     const k = F.snapshot.apply(buf, G.E, G.ring, G.K, G.rng);
-    if (G.Wn.pk) { F.snapshot.picks(buf, G.Wn.pk); if (G.Gr && G.Gr.fly.margs && G.Wn.pk.bands > 0) G.Gr.fly.motor = F.keeper.motorOf({ pk: G.Wn.pk, grow: G.Gr.fly }); } G.St.nose.m = G.Wn.pk ? F.pickups.weight(G.Wn.pk) : 0; G.E.nose = G.St.nose.m; G.easyAt = 0; pickForget(); G.rankWant = 0; // build 203: the flight's band pickups, and the motor on its pool's share; the page's chases and its engines' count start again
+    if (G.Wn.pk) { F.snapshot.picks(buf, G.Wn.pk); if (G.Gr && G.Gr.fly.margs && G.Wn.pk.bands > 0) G.Gr.fly.motor = F.keeper.motorOf({ pk: G.Wn.pk, grow: G.Gr.fly }); } pickForget(); G.rankWant = 0; // build 203: the flight's band pickups, and the motor on its pool's share; the page's chases and its engines' count start again
     { const pt = F.snapshot.patch(buf), V = F.world.VAL; if (pt.scale !== V.scale || pt.at[0] !== V.at[0] || pt.at[1] !== V.at[1]) { V.scale = pt.scale; V.want = pt.scale; V.at = pt.at; G.Wn.Wd.valley = null; valleyStarts(); } patchApply(pt.ix, pt.iy, pt.mode); G.patchSent = null; } // build 199: the ground mesh and the world's scale at that step
     F.clock.reset(G.C, k); F.hear.reset(k); if (G.Sm) F.slowmo.reset(G.Sm); F.inputs.seek(G.I, k + 1); F.nav.reset(); G.C.paused = true;
     G.readAt = -1; G.readOut = -1; G.readLook = false; G.lookAt = -Infinity; F.stands.load(G.Sx, F.snapshot.stands(buf)); // build 144: the reads' schedule, and the plane as the newest read held it

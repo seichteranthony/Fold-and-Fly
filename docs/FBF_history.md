@@ -3812,3 +3812,20 @@ The distance, the olive and the speed of it are Claude's numbers.
 **The physics is the same.** No kernel of the step changed.
 
 **Checks here.** 465 of 465 unit tests, 8 of them new. In the page on the software GPU: the long wing out from one, two and three engines and back, in flight and on the ground, with cuts in the wing and in the middle while the crank turned. No glue broke when the parts changed. Pictures of the main view at 60 Hz, one after the other, through a turn of the crank and through hard turns with the next body beside the plane: steady. No phone has run it at its commit.
+
+### Build 295: the super repair slides and gives back (2026-12-28)
+
+**Why.** Tony, 2026-12-28, 15:40Z: "Super repair should use the slide out staging if appropriate moments appear. It should no longer overbuild and should end and refund percent charge so that one full charge builds us from 1 prop to 5." "Repairs in combat should be 25% speed but not the catch webbing."
+
+**What changed** (spec 9.1, "What a super build costs").
+
+- **It slides.** The plane opens for each engine that the player asked for, one after the other, and she builds the rest at a part a step. Where it cannot slide (near the ground, a hit center body) she builds part by part, as before.
+- **It ends.** Once the plane stands whole at the player's count of engines the run is over. Up to build 294 it ran for 8 s at least, and went on to a longer wing and tail.
+- **It gives back.** Each part takes its share of the charge, and the rest stays on the button. A full charge is the work from one engine to five.
+- **The long wing is gone**, and with it easy mode in the options, which only served that wing.
+- **In combat** the spider works at a quarter of her pace. Her webs and the super build keep theirs.
+- After any slide the next one waits for the new engine.
+
+**The physics is the same.** No kernel of the step changed. The frame has the same joints, sticks and squares.
+
+**Checks here.** 465 of 465 unit tests. In the page on the software GPU: a super build from one engine to five in flight took 14 s and four slides, and no glue broke. From five engines back to three: as before. No phone has run it at its commit.
