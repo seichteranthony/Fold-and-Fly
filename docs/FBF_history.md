@@ -3829,3 +3829,19 @@ The distance, the olive and the speed of it are Claude's numbers.
 **The physics is the same.** No kernel of the step changed. The frame has the same joints, sticks and squares.
 
 **Checks here.** 465 of 465 unit tests. In the page on the software GPU: a super build from one engine to five in flight took 14 s and four slides, and no glue broke. From five engines back to three: as before. No phone has run it at its commit.
+
+### Build 296: the cabin slides across the wing (2026-12-28)
+
+**Why.** Tony, 2026-12-28, 15:40Z: "The spider should take the nose off at the first prop and let it hang below the shorter prop, stopped. then recovered last." "4-5. 2-3 props.  The wing goes out the side. Then the prop is removed to move the cabin nose halves together sliding across the wing. The wing stays extended.  Then the prop is put on the pylon and the tail is built.  The 4-3 close is perfect. We are just doing that with the fuselage cabin to clean up the build across phase of the extensions."
+
+**What changed** (spec 9.1, "The cabin goes across").
+
+- **From two engines to three and from four to five** the half of the cabin on the hull beside the center slides across the wing to the center body, after the wing went out and the new outer engine runs. Before, she built that half anew there, part by part, and took the old one off.
+- **The old long nose** comes off in one piece with its engine and hangs on two threads under the new short nose, its prop at rest. She takes it in last. It falls away on a hit and near the ground, and its parts are on board all the same.
+- **Less to build by hand**: from two engines to three she builds 135 parts, and before 282. The plane stands whole 25 s after the tap here, and before after 27 s.
+- **The super build** does the same, faster. Its full charge is smaller now, since these parts cost nothing: from one engine to five it uses nine tenths.
+- **Chris shows at the crank again.** In builds 294 and 295 he turned it and could not be seen.
+
+**The physics is the same.** No kernel of the step changed. The half and the old nose change places in one step of the slide's own kind, and the rest is a picture.
+
+**Checks here.** 471 of 471 unit tests, 6 of them new. In the page on the software GPU: from two engines to three, from four to five, on to five in one go, back to two while the nose hangs, and super builds from one and from two engines. No glue broke. Pictures of the main view one after the other at the start and at the end of the way across, and from below: steady. No phone has run it at its commit.
