@@ -3971,3 +3971,17 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **What did not change.** The step, its forces and its numbers: the bend is in the picture alone, and in the engine a loose square is flat as before.
 
 **Checks here**, on the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A picture takes the same time as on the build before, in a calm flight and with torn paper in the air. Looked at from close up: sheets that fly, turn over and lie on the ground, flaps on one edge, squares that hang by a corner fold, all of them in dark mode and in the small window too, and two engines. 516 of 516 unit tests, 3 of them new (`test/unit_loose.js`). No phone has run it at its commit.
+
+### Build 309: Sister tires, and the crew has status icons (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 08:05, to whether Sister's tiredness is next: "Build it / That's more about her chatter attitude than combat prowess. Let's put it in and make her slow down to 2/3rds speed when tired and put a warning icon somewhere.  We will need icon status for all crew effects." So Claude's reading of 2026-12-24, that a tired Sister hits harder, was wrong.
+
+**What changed** (spec 11.4).
+
+- **Sister**: 24 blows tire her. Then she leaps, strikes and folds at 2/3 of her speed, her eyelids hang, and she sways and nods at her seat. She rests at her seat (40 s) or at the campfire (10 s). Her blow stays the same.
+- **Her talk**: she talks now, with lines of her own card. The more tired she is, the more her voice changes and the sooner the next line comes. When she tires out: "Everyone go inside, please."
+- **The icons**: a column at the right, between the paper and the throttles. Each has the critter's head, a mark, and a ring that shows how much is left. Red: the bands are empty, Sister is tired. Gold: Chris winds, Charlotte's webs hold a part, the lemming's shield is ready, the Ants hold a part. Blue: the Ants come back, with their number. An icon is there only while its effect is.
+
+**Checks**: 521 of 521 unit tests, 5 of them new. On the software GPU: Sister at her seat, fresh and tired, and a phone's picture with five effects set by hand. The icons were drawn from the page's own SVG and not in a browser. No phone has run it.
+
+**His yes for the push:** "Put both in" (2026-12-29, 08:25), to "Should I put tired Sister and the icons in the live game?" with the picture sheet.

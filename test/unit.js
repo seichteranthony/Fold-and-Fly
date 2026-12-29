@@ -1364,6 +1364,7 @@ require('./unit_loose.js')(F, test); // the loose paper's bend (test/unit_loose.
 require('./unit_talk.js')(F, test); // the crew's talk (test/unit_talk.js runs alone too)
 require('./unit_shots.js')(F, test); // the first gun
 require('./unit_camp.js')(F, test); // the campfire and its light
+require('./unit_signs.js')(F, test); // the crew's status icons
 require('./unit_crew.js')(F, test); // the crew aboard
 require('./unit_sister.js')(F, test); require('./unit_jump.js')(F, test); // Sister at work
 require('./unit_wreck.js')(F, test); // the spider on a wreck with no engine
