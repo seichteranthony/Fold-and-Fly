@@ -4271,3 +4271,19 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The combat test** has 24 rounds: a jay of level 1, and one of level 10 with the nose turned at it.
 
 **Checks here.** 590 of 590 unit tests, five of them new. On the software GPU both new rounds and the merlin's first round ran right, with no error, and the jay's first flew the same again from its log. Flights at levels 1, 5 and 10, with and without the turn at it. The step did not change. Not seen on a phone.
+
+### Build 334: the peacock and its fan (2026-12-29)
+
+**Why.** Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds: "Build all six" (20:10 UTC). This is the fifth one.
+
+**What changed.**
+- **The peacock** (`proc/birds.js`, `render/bird.js`; spec 12.24): it opens its train to a fan right ahead of the plane and beats a gust at it. The gust is a real wind of the step: it throws the nose up until the plane stalls and falls. A plane with its props off just before the gust stays level.
+- **A new input** (kind 30): the wind at the plane. The step had a wind from the start, and it was 0 in the game.
+- **Its feather**: grip 1.95 at 1.05 of paper's weight, green with an eye.
+- **The combat test** has 26 rounds: a peacock of level 1, and one of level 10 with the props off.
+
+**A fault in the replay.** The same flight from its log ended in another state in one of five runs. A look of the spider, which only the live flight has, took a pair of steps apart (since build 287). It now waits for the pair's end, and all runs after that ended the same.
+
+**What the flights showed.** A gust with a sudden end made the plane fall with any answer, and three gusts in a row made the props off worse than no answer. So it is one gust that fades slowly.
+
+**Checks here.** 593 of 593 unit tests, three of them new. On the software GPU both new rounds ran right, with no error, and the peacock's first flew the same again from its log. Flights at levels 1 and 10, with one and with five engines, with and without the answer. The step did not change. Not seen on a phone.

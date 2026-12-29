@@ -150,8 +150,9 @@ FBF.main = (function () {
       // build 287: may this step go with the next one, as one slot of twice the time (proc/keeper.js's far)? Then both wait until both can go
       if (two && ((k > 0 && k + 2 > maxSteps) || !gateOk(s + 1) || !G.reads.some(unread))) break;
       const w = watch(s); if (w === 2) break; // build 142: a read of the structure that no stage can take yet: the steps wait
-      fill(s); if (two && w === 0 && F.keeper.far(G.K, s, G.E.slotF[s % L.slots], G.Wn, G.ring)) {
-        const w1 = watch(s + 1), P = G.E.slotF[s % L.slots], Q = G.E.slotF[(s + 1) % L.slots]; fill(s + 1); if (F.keeper.far(G.K, s + 1, Q, G.Wn, G.ring) && F.keeper.join(P, Q)) { F.clock.pair(G.C, s); pairs++; sent(s + 1, true, useClock); } else { sent(s, false, useClock); sent(s + 1, false, useClock); }
+      fill(s); const look = w === 1 && G.readLook; if (two && (w === 0 || look) && F.keeper.far(G.K, s, G.E.slotF[s % L.slots], G.Wn, G.ring)) {
+        if (look) { G.readAt = -1; G.readLook = false; } let w1 = watch(s + 1); if (look) { G.lookAt = s + 1; if (w1 === 0) { w1 = 1; G.readAt = s + 1; G.readLook = true; } } // build 334: a look waits for the end of the pair. A replay has no looks, so up to build 333 a look after the first step of a pair took the pair apart in the flight alone, and the flight again from its log ended in another state (one of five flights with a peacock)
+        const P = G.E.slotF[s % L.slots], Q = G.E.slotF[(s + 1) % L.slots]; fill(s + 1); if (F.keeper.far(G.K, s + 1, Q, G.Wn, G.ring) && F.keeper.join(P, Q)) { F.clock.pair(G.C, s); pairs++; sent(s + 1, true, useClock); } else { sent(s, false, useClock); sent(s + 1, false, useClock); }
         G.C.k += 2; k += 2; if (G.C.k === G.snapAt || w1 === 1) break; continue; }
       G.C.k++; k++; sent(s, false, useClock);
       if (G.C.k === G.snapAt || w === 1 || turns) break; // a snapshot asked for at this step holds exactly this step, and so does a read of the structure (build 142)
