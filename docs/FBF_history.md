@@ -4170,3 +4170,11 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The start's tree** draws before the plane's strokes now, so it no longer covers their outer half.
 
 **Checks here.** 568 of 568 unit tests, four of them new (`test/unit_burst.js`). Flights into a tree with the nose and with the body's side, and into the ground, on the software GPU, in light and dark mode, with no error. No kernel of the step changed. Not seen on a phone.
+
+### Build 325: a smaller ink burst (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 20:13 UTC, to the question how the ink burst looks in a crash: "Make it smaller".
+
+**What changed.** The burst of a hard hit is two thirds as wide as in build 324: 0.28 m of radius for each root of a joule (`NUM` in `render/burst.js`). The start plane's nose at 3.9 m/s makes one of 16 cm, so its longest pulls end a little outside the prop's circle. The smallest and the largest burst shrank with it, to 5 cm and 1.1 m.
+
+**Checks here.** 568 of 568 unit tests, and a flight into a tree in light and dark mode with no error. Not seen on a phone.

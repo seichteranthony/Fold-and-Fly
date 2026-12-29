@@ -251,7 +251,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b324', title: 'The ink burst', date: '2026-12-29' };
+FBF.BUILD = { id: 'b325', title: 'A smaller ink burst', date: '2026-12-29' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -16116,7 +16116,7 @@ FBF.glow = (function () {
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.burst = (function () {
   'use strict';
-  const NUM = { size: 0.42, least: 0.07, most: 1.6, gap: 0.03, land: 0.045, stand: 0.16, dry: 0.55, off: 0.02 }; // Claude's numbers. size: its radius (m) for each root of the hit's energy (J), so its area goes with the energy; least and most: no burst under the one, and none past the other (m); gap: contacts nearer in time than this are one hit (s of the game); land, stand, dry: when it is at its full size, when it begins to dry, and when it is gone (s of the game); off: how far it stands off what the plane hit (m)
+  const NUM = { size: 0.28, least: 0.05, most: 1.1, gap: 0.03, land: 0.045, stand: 0.16, dry: 0.55, off: 0.02 }; // Claude's numbers. size: its radius (m) for each root of the hit's energy (J), so its area goes with the energy (0.42 in build 324; Tony, 2026-12-29, 20:13 UTC: "Make it smaller"); least and most: no burst under the one, and none past the other (m); gap: contacts nearer in time than this are one hit (s of the game); land, stand, dry: when it is at its full size, when it begins to dry, and when it is gone (s of the game); off: how far it stands off what the plane hit (m)
   const MOST = 4, PULLS = 15, WORDS = 12, NONE = 0xFFFFFFFF; // the bursts at one time, the pulls of each (render/burst.wgsl's PULL), its numbers
   function make() { return { s: -2, br: -1, t: 0, hit: null, list: [], made: 0, f: new Float32Array(MOST * WORDS), n: 0, on: false }; }
   function clear(U) { U.s = -2; U.br = -1; U.hit = null; U.list.length = 0; U.n = 0; }
