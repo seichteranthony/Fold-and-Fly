@@ -4147,3 +4147,14 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The cards' test page** (`cardlab/index.html`) has it too, put into its built page. Its next build takes it from here.
 
 **Checks here.** 564 of 564 unit tests. Both pages fly at night with no error, in light and dark mode, and so does the small viewport. On the software GPU a picture takes some 5 to 10 ms of 65 more. Not seen on a phone.
+
+### Build 323: a fainter skeleton (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 19:09 UTC, to the question how strong the skeleton shows: "Make it fainter".
+
+**What changed.**
+- **The skeleton's shadow** on the paper takes about 35% of the flame's light, where it took 70% (`lit` in `render/draw.wgsl`).
+- **The tail** glows with no shadow under a lantern that hangs at the wing. That light only grazes it, and in build 322 its shadows were rows of streaks with a seam at the elevator (`castOn` in `render/glow.wgsl`).
+- **The cards' test page** has both too, put into its built page.
+
+**Checks here.** 564 of 564 unit tests, and both pages fly at night with no error, in light and dark mode. Not seen on a phone.
