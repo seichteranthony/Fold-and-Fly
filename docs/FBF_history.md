@@ -4247,3 +4247,15 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The combat test** has 20 rounds: a woodpecker of level 1 and of level 10, which a dive and a hard pull up shake off.
 
 **Checks here.** 581 of 581 unit tests, two of them new. On the software GPU both new rounds and the first one ran right, with no error, and one visit each of level 1, 5 and 10 on a plane with no hand on it. The step did not change. Not seen on a phone. The number 330 stays unused: a build of Claude's with it never went out, and its work is in this one.
+
+### Build 332: the owl hears your props (2026-12-29)
+
+**Why.** Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds: "Build all six" (20:10 UTC). This is the third one.
+
+**What changed.**
+- **The owl** (`proc/birds.js`, `render/bird.js`; spec 12.22): it comes at night, hears the props and goes for the loudest engine. It follows the sound, so no turn dodges it, and it pulls rubber bands out of that engine, which loses its charge. With the props off it hears nothing and misses. It breaks no part of the plane. It leads the waves of the night from number 5 on.
+- **A new input** (kind 28): an engine's charge and the plane's bands after an owl's pull.
+- **Its feather**: grip 1.45 at 0.65 of paper's weight, sand with brown bars and a cream end.
+- **The combat test** has 22 rounds: an owl of level 1, and one of level 10 with the props off, both at night.
+
+**Checks here.** 585 of 585 unit tests, four of them new. On the software GPU both new rounds ran right, with no error, and the first flew the same again from its log. Flights with no hand on the plane: level 1 and level 10 against the start plane, level 10 against five engines, and with the props off at both levels. The step did not change. Not seen on a phone.
