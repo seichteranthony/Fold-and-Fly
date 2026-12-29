@@ -23,10 +23,13 @@ FBF.layout = (function () {
   const KEY = 'fbf2.shape.layout', FLOWN = 'fbf2.shape.flown', NUMS = Object.keys(REACH);
   const stage = () => FBF.grow.GROW.stages.find((s) => s.name === 'matchstick plane');
   const TWO = ['set', 'over', 'stack'], num = (L, k) => (L[k] === undefined || (!L.up && TWO.includes(k)) ? BASE[k] : L[k]); // TWO: what only a plane with a second wing has
-  const key = (L) => NUMS.map((k) => num(L, k)).join(','), room = (L) => Math.min(num(L, 'cabin'), L.nose - 1), snap = (k, v, f, L) => (k === 'up' && v === 1 ? (f > 1 ? 2 : 0) : k === 'cabin' && L ? Math.min(v, L.nose - 1) : v); // room: the cabin's own length on this nose. (a second wing one bay up would touch the first one)
+  const key = (L) => NUMS.map((k) => num(L, k)).join(','), snap = (k, v, f) => (k === 'up' && v === 1 ? (f > 1 ? 2 : 0) : v); // (a second wing one bay up would touch the first one)
+  const most = (L, k) => (k === 'cabin' ? Math.min(REACH.cabin[1], L.nose - 1) : k === 'tip' ? Math.min(REACH.tip[1], L.gap - 1) : REACH[k][1]), at = (L, k) => Math.min(num(L, k), most(L, k)), room = (L) => at(L, 'cabin'); // most: how far a number goes on this plane. at: the number as the plane has it. room: the cabin's own length
+  function next(L, k, w) { // the plane one step farther along the number k (w: 1 more, -1 less), or null where the number ends
+    const r = REACH[k], v = at(L, k) + w * r[2], u = snap(k, v, w > 0 ? 2 : 0); return v < r[0] || v > most(L, k) ? null : Object.assign({}, L, { [k]: u }); }
   const NEED = (L) => (L.up && L.stack ? [1, 4, 5] : [1, 3, 5]); // the sizes that are the heaviest at their tails: the builder's clay follows from them
   function entry(L) { // the numbers of the game's design (proc/grow.js) that the layout sets. The wing's first bay without a bend stands beside an engine, so the ends bend from one bay past it at most. A long body has a cone up to its tail
-    const s = L.gap, b = L.ballast || BASE.ballast; return { hulls: [0, s, -s, 2 * s, -2 * s], reach: s, tips: { bays: Math.min(L.tip, s - 1), rise: L.lean, sweep: L.sweep }, tailArm: L.back, tailCone: L.back > 3 ? Math.min(3, L.back - 2) : 0, tailChord: L.deep, keel: L.nose, keelMin: L.nose, keelAhead: L.nose, noseMass: b[0] / 1000, hubMass: b[1] / 1000, boomNose: b[2] || BASE.ballast[2], root: num(L, 'root'), up: num(L, 'up'), ahead2: num(L, 'set'), over: num(L, 'over'), stack: num(L, 'stack'), crew: { ahead: room(L), windows: [1, room(L) - 1] }, size: L.size || 1 }; }
+    const s = L.gap, b = L.ballast || BASE.ballast; return { hulls: [0, s, -s, 2 * s, -2 * s], reach: s, tips: { bays: at(L, 'tip'), rise: L.lean, sweep: L.sweep }, tailArm: L.back, tailCone: L.back > 3 ? Math.min(3, L.back - 2) : 0, tailChord: L.deep, keel: L.nose, keelMin: L.nose, keelAhead: L.nose, noseMass: b[0] / 1000, hubMass: b[1] / 1000, boomNose: b[2] || BASE.ballast[2], root: num(L, 'root'), up: num(L, 'up'), ahead2: num(L, 'set'), over: num(L, 'over'), stack: num(L, 'stack'), crew: { ahead: room(L), windows: [1, room(L) - 1] }, size: L.size || 1 }; }
   const design = (L) => Object.assign({}, stage(), entry(L));
   function good(L) { // a layout from the storage: the numbers in their reach, or null
     if (!L || typeof L !== 'object') return null; const o = {}; for (const k of NUMS) { const r = REACH[k], v = Number(num(L, k)); if (!(v >= r[0] && v <= r[1])) return null; o[k] = snap(k, r[0] + r[2] * Math.round((v - r[0]) / r[2])); }
@@ -37,5 +40,5 @@ FBF.layout = (function () {
     const L = read(); if (!L) return null; Object.assign(stage(), entry(L)); FBF.BUILD.id = FBF.BUILD.id.replace(/A$/, 'P') + ' ' + key(L); FBF.BUILD.title = 'My plane'; if (globalThis.document) globalThis.document.title = 'My plane';
     try { const s = globalThis.localStorage, now = key(L) + '|' + L.ballast.join(',') + (L.grows ? '' : '|' + L.size); if (s.getItem(FLOWN) !== now) { for (const k of Object.keys(s)) if (k.startsWith('fbf2.shape.flight')) s.removeItem(k); s.setItem(FLOWN, now); } } catch (e) { /* no storage: no saved flight either */ }
     return L; }
-  return { NEED: NEED, snap: snap, room: room, BASE: BASE, REACH: REACH, NUMS: NUMS, key: key, entry: entry, design: design, read: read, write: write, fly: fly };
+  return { NEED: NEED, snap: snap, most: most, at: at, next: next, room: room, BASE: BASE, REACH: REACH, NUMS: NUMS, key: key, entry: entry, design: design, read: read, write: write, fly: fly };
 })();
