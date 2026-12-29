@@ -3915,3 +3915,9 @@ The other half of Tony's message of 2026-12-28, 18:15Z: "Growing 3-5 has a simil
 Build 302 counted the super build's charge along the way that the slides take now: one engine to two, to four, to five, 2099 parts. Where the plane cannot slide she builds part by part, and that way needs more. On the game's plane it ended with 0% of the charge, and on shape A's plane (`builderlab/fly/`) with 154 parts still to build. Tony asked that "one full charge builds us from 1 prop to 5" (2026-12-28, 15:40Z), and that holds for each way. So the count goes size by size again, as at build 300: 2285 parts. Part by part 8% stays on the game's plane and 2% on shape A's.
 
 **Checks**: 489 of 489 unit tests, on the game's plane and on shape A's. On the software GPU: a super build from one engine to five, with 10% of the charge left.
+
+### Build 304: two engines more is asked once (2026-12-29)
+
+A plane that does not fly level with both new bodies on it goes one engine at a time (build 302). She asked for both again after each part that she built meanwhile, some 15 times in half a second, and the picture changed between the two moves each time. Now she waits 5 s before she asks again from the same size (Claude's number). The game's own whole plane passes that check, so only a damaged one could show it. Shape A's plane showed it in a super build from two engines, before its cabin was there.
+
+**Checks**: 490 of 490 unit tests, 1 of them new, on the game's plane and on shape A's.
