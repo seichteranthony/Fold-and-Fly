@@ -3898,3 +3898,14 @@ Tony flew build 298 on his phone, with the accept test. 2026-12-28, 18:15Z: "Gro
 **The plan** follows what the extension services print about farmsteads (spec 5.3 has the rules and the pages).
 
 **Checks here**, on the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A plane that flies into the barn's end at 4 m/s breaks on its wall and falls, and one that flies into the field's fence stops on its rails. The takeoff on the road jerks by 0.9 px at the most in the view. The ground mesh takes 0.3 to 0.4 ms by a building and 0.2 ms elsewhere. In software the yard adds 3 ms to a picture of 37 ms at the start and 6 ms to one of 34 ms with the whole yard in view. Live flights with one and with two engines went without an error. 482 of 482 unit tests, 7 of them new (`test/unit_farm.js`). No phone has run it at its commit.
+
+### Build 302: two engines more in one move, and the crew pod goes back (2026-12-29)
+
+The other half of Tony's message of 2026-12-28, 18:15Z: "Growing 3-5 has a similar extra step. To 4 that should be skipped.  It's clean on the way down. Kick out one side at a time. / 3-2 should crank the crew pod across. / 2-4 with pod is unnecessarily going through 3 and moving the crew pod".
+
+- **From two engines to four and from three to five** the plane grows in one move. The right side goes out, a new plate stands where the left side opens, and the left side goes out, 1.1 s later. Then all new parts turn on in one step, and she builds both engines. The cabin stays where it is. Two taps on bigger within about half a second make it one move: she waits so long before she lets the first side go. The super build goes this way too: from one engine to two, then to four, then to five.
+- **From one engine to three** it stays two moves. That plane carries both new engines' bodies behind its balance, and the trim finds no level flight before the engines are on.
+- **From three engines to two and from five to four** the half of the cabin stays on the center body while the wing comes in. Then the crank moves it back under the wing to the hull beside, in 2.5 s, with that hull's prop at rest. The long nose grows forward behind its engine, in 1.2 s. Then the engine's sticks go in, and the prop starts. Up to now she took the half apart and built it anew.
+- A hit, the ground near by, or a half that lacks more than a quarter of its sticks: she does the rest by hand, as before.
+
+**Checks**: 489 of 489 unit tests, 6 of them new. On the software GPU: two engines to four, three to five, three to two, five to four, and a super build from one to five. No joint broke. Pictures of each move from start to end.
