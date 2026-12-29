@@ -1,0 +1,27 @@
+// The plane's skeleton in the light of a flame behind its paper (render/glow.js; spec 5.1). Tony, 2026-12-29, 18:29: "A basic skeleton of the wing should cast through with the glow from the flickering light below."
+// The sticks draw a picture of how far each stands from the flame, as the flame sees them (vsGl, fsGl), and where two lie on one line of sight the one next to the paper stays. Where the paper has the flame behind it, each place looks there (castOn): a stick that stands nearer to the flame takes the light from it.
+// A stick on the paper casts a sharp line, and one that stands off it a wide and soft one. One that stands far off casts none, because the light that comes past it went through other paper first. So the wing shows its own frame, and not the body's.
+struct Flame { at: vec4<f32>, x: vec4<f32>, y: vec4<f32>, z: vec4<f32>, } // at: the flame's place in the world (m), and 1 while it burns. x, y, z: the picture's axes, z square to the plane's wings. x.w: one over how far the picture reaches (1 is a half of the whole round), y.w: the flame's half width (m), z.w: a texel, as a share of the picture
+@group(0) @binding(75) var<uniform> flm: Flame;
+@group(0) @binding(76) var gmap: texture_2d<f32>; // how far the stick there stands from the flame (m), and GLOWR and more where there is none
+@group(0) @binding(77) var gsam: sampler;
+const NONE = 0xffffffffu;
+struct GlOut { @builtin(position) p: vec4<f32>, @location(0) d: f32, }
+fn glowAt(d: vec3<f32>) -> vec3<f32> { let v = d / max(length(d), 1e-6); let c = dot(v, flm.z.xyz); return vec3<f32>(vec2<f32>(dot(v, flm.x.xyz), dot(v, flm.y.xyz)) * flm.x.w / max(1.0 + c, 1e-3), c); } // the way d from the flame, on the picture (-1 to 1), and how squarely it goes to the wings
+@vertex fn vsGl(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> GlOut { // an instance a stick: its two halves (they part where it is snapped), two flat pieces each, because a straight stick is a bow on this picture
+  var u: GlOut; u.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let k = itOf(ii); let o = 6u * k; if (ldr[o + 4u].w < 0.0) { return u; }
+  let half = vi / 12u; let a = select(ldr[o].xyz, ldr[o + 3u].xyz, half == 1u) - flm.at.xyz; let b = select(ldr[o + 2u].xyz, ldr[o + 1u].xyz, half == 1u) - flm.at.xyz; let n = (vi % 12u) / 6u; let q = vi % 6u; let e = q == 1u || q == 2u || q == 4u; let s = select(-1.0, 1.0, q == 2u || q == 4u || q == 5u);
+  let w0 = pln[4u * k]; var sheet = NONE; for (var i = 0u; i < 4u; i++) { let c = half16(select(w0.z, w0.w, i > 1u), (i & 1u) == 1u); if (sheet == NONE && onSq(c)) { sheet = c; } } // the paper that it carries, if any
+  let d = mix(a, b, 0.5 * f32(n + select(0u, 1u, e))); var w = cross(d, b - a); if (sheet != NONE) { w = cross(cross(qcr[4u * sheet + 2u].xyz - qcr[4u * sheet].xyz, qcr[4u * sheet + 3u].xyz - qcr[4u * sheet + 1u].xyz), b - a); } // a stick on the paper lies flat on it, so its line is as wide at each slant of the light, and any other one faces the flame
+  w *= 0.5 * STICKW / max(length(w), 1e-9); let thin = distance(glowAt(d).xy, glowAt(d + w).xy); let m = glowAt(d + s * w * clamp(1.6 * flm.z.w / max(thin, 1e-6), 1.0, 5.0)); let p = d + s * w; /* (never thinner than the picture can hold) */ if (min(glowAt(a).z, glowAt(b).z) < -0.7) { return u; } // (what stands behind the flame would lie across the whole picture)
+  u.d = length(d); u.p = vec4<f32>(m.xy, u.d / GLOWR, 1.0); return u;
+}
+@fragment fn fsGl(i: GlOut) -> @location(0) vec4<f32> { return vec4<f32>(i.d); }
+fn stops(h: vec4<f32>, l: f32, b: f32) -> vec4<f32> { return clamp((l + b - h) / b, vec4<f32>(0.0), vec4<f32>(1.0)) * (1.0 - smoothstep(vec4<f32>(0.055), vec4<f32>(0.11), l - h)); } // how much of the light the sticks h from the flame take from a place l from it. b: so much nearer to the eye one may lie and still count (m)
+fn castOn(e: vec3<f32>, n: vec3<f32>) -> f32 { // how much of the flame's light comes through the paper at the way e from the eye: 1 all of it, 0 none. n: square to the paper
+  if (flm.at.w < 0.5) { return 1.0; } let d = e + (cam.eye.xyz - flm.at.xyz); let l = length(d); let k = dot(n, d) * -sign(dot(n, e)) / max(l, 1e-6); let behind = smoothstep(0.03, 0.14, k); if (behind <= 0.0 || l > GLOWR) { return 1.0; } // k: how squarely the light comes through, from the far side
+  let g = glowAt(d).xy; if (max(abs(g.x), abs(g.y)) > 0.98) { return 1.0; } let c = g * vec2<f32>(0.5, -0.5) + 0.5; let r = 0.25 * flm.x.w * (1.0 + dot(g, g) / (flm.x.w * flm.x.w)); let b = 0.004 + 0.0016 * l / max(k, 0.06); // r: a turn of 1 rad on the picture
+  var s = 0.0; var f = 0.0; for (var i = 0u; i < 5u; i++) { let a = 0.4 + 1.5708 * f32(i); let q = c + select(0.0, 4.0 * flm.z.w, i > 0u) * vec2<f32>(cos(a), sin(a)); let h = textureLoad(gmap, vec2<i32>(q / flm.z.w), 0).r; let w = stops(vec4<f32>(h), l, b).x; s += w * h; f += w; }
+  let far = select(l, s / max(f, 1e-3), f > 1e-3); let w = clamp(flm.y.w * r * max(0.0, 1.0 / max(far, 0.01) - 1.0 / l), 1.6 * flm.z.w, 7.0 * flm.z.w); // how soft its shadow is there: the flame is not a point
+  var on = 0.0; for (var i = 0u; i < 8u; i++) { let a = 2.39996 * f32(i); let q = c + w * sqrt((f32(i) + 0.5) / 8.0) * vec2<f32>(cos(a), sin(a)); let u = fract(q / flm.z.w - 0.5); let h = stops(textureGather(0, gmap, gsam, q), l, b); on += mix(mix(h.w, h.z, u.x), mix(h.x, h.y, u.x), u.y); } return 1.0 - 0.125 * on * behind;
+}

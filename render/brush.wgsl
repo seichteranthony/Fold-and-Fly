@@ -270,7 +270,7 @@ fn stroked(i: SOut) -> vec4<f32> { // the ink of a stroke at one px of it (yard.
 }
 
 // ---- The paper: clean white, and a shade darker from its inside. It hides what lies behind it
-@fragment fn fsPB(i: POut) -> @location(0) vec4<f32> { PX = i.p; let inside = step(i.c.x, 0.87); let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(tone(plume(i.v, i.q, small) * (1.0 - 0.10 * inside)), 1.0); } /* build 262: a square of feathers */ return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * (1.0 - 0.07 * inside)), 1.0); }
+@fragment fn fsPB(i: POut) -> @location(0) vec4<f32> { PX = i.p; let e = fromEye(PX); CAST = castOn(e, normalize(cross(dpdx(e), dpdy(e)))); /* build 322: the skeleton's shadow, from a flame on the other side (glow.wgsl) */ let inside = step(i.c.x, 0.87); let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(tone(plume(i.v, i.q, small) * (1.0 - 0.10 * inside)), 1.0); } /* build 262: a square of feathers */ return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * (1.0 - 0.07 * inside)), 1.0); }
 @vertex fn vsPw(@builtin(vertex_index) vi: u32) -> POut { return paperV(vi, false); } // the paper that lies whole on its sticks
 struct CuOut {
   @builtin(position) p: vec4<f32>,

@@ -4134,3 +4134,16 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The paper's corner** goes with the tip, and the hinge of the strip stays where it is. The plane's own ink on that piece of the edge would show the straight way to the corner, so it stays out while a finger bends it (`fingered` in `render/brush.wgsl`), and the finger's line is the edge there. A sliver of paper on the page (`draw` in `proc/grip.js`) closes the way from the painted paper to a raised tip's line.
 
 **Checks here.** 561 of 561 unit tests, and the page flies with no error. Pictures of light and dark mode: not seen in a phone's browser.
+
+### Build 322: the skeleton in the lantern's light (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 18:29 UTC, after the candle lantern came to the cards' test page: "A basic skeleton of the wing should cast through with the glow from the flickering light below."
+
+**What changed.**
+- **The sticks cast their shadows through the paper** (`render/glow.js` and `render/glow.wgsl` are new). At night, where a flame burns on the far side of the paper from the eye, the paper glows and the sticks between show on it as soft dark lines: the wing's grid, and the truss under it.
+- **How.** One small pass draws the sticks as the flame sees them, each with its way from the flame. The paper looks there. A stick on the paper casts a sharp line, and one that stands off it a wide and soft one. One that stands far off casts none, because its light went through other paper first. So the wing shows its own frame and not the body's.
+- **The flicker** leans the flame by up to 3 mm, so the shadows sway, and those of the truss sway the most.
+- **It works with the one light of a fire that the page has** (`R.fire`): the campfire's in the game, and the lantern's on the cards' test page. By day and with no flame there is no pass.
+- **The cards' test page** (`cardlab/index.html`) has it too, put into its built page. Its next build takes it from here.
+
+**Checks here.** 564 of 564 unit tests. Both pages fly at night with no error, in light and dark mode, and so does the small viewport. On the software GPU a picture takes some 5 to 10 ms of 65 more. Not seen on a phone.
