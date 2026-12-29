@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 313 against the game
+### 2.1 Build 314 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 313):
+**Built** (the new code, builds 95 to 314):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1231,6 +1231,7 @@ Tony makes every call on the characters, and the crew file holds them (`docs/FBF
 ### 11.3 The crow [b94: its visits; built at b237, 12.9]
 
 - A trader. It lands on the plane, or beside it on the ground, and waits with a trade.
+- **Its shop is an animal's shop**, so its rows and numbers do not line up neatly. Its menu is bare for now and gets its look later, once the cards are in the game. Tony, 2026-12-29, 15:48 UTC: "It wasn't desirable for the numbers to neatly align. This is an animals shop. We can't do crow till cards are in." And 15:43: "Crow menu will be updated later. It's bare bones now."
 - It trades one material for another: matchsticks for rubber bands or paper, and the reverse. [new: Tony, 2026-12-02]
 - The rates of trade are play-feel numbers, and the report lists them.
 - It is smaller than the attackers, and its kind may change.

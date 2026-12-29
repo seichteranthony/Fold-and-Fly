@@ -4032,3 +4032,11 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **What changed.** The minus and plus buttons of the crow's trade sheet stand in one line from row to row. A count had a least width of 30 px and grew with its number, so with a stock of a thousand parts or more the buttons of that row stood up to 11 px to the left. Each column has a width of its own now, which holds a count of four digits.
 
 **Checks here.** 542 of 542 unit tests, one of them new (`test/unit_page.js`), and the picture of the sheet with counts of one to four digits. No phone has run it at its commit.
+
+### Build 314: the crow's rows as they were (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 15:48 UTC: "It wasn't desirable for the numbers to neatly align. This is an animals shop. We can't do crow till cards are in." The fix of build 313 was Claude's idea, and nobody had asked for it.
+
+**What changed.** The columns of the crow's trade sheet are as in build 312: the fix of build 313 is out again. Nothing else. The crow's own look waits for the cards (spec 11.3). On the buttons and the options of build 312 he said: "The rendering looks fine."
+
+**Checks here.** 541 of 541 unit tests, and `shell.html` is the same as in build 312, to the last byte.

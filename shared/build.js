@@ -1,4 +1,4 @@
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b313', title: 'The crow\'s columns line up', date: '2026-12-29' };
+FBF.BUILD = { id: 'b314', title: 'The crow\'s rows as they were', date: '2026-12-29' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
