@@ -182,7 +182,8 @@ Not checked: the phone's GPU, a hit or a gust during a pull, a landing, the cabi
 - **The super build uses the slides since build 295.** It stops at the player's count of engines. The longer wing is gone.
 - **The cabin slides across the wing since build 296,** from 2 to 3 and from 4 to 5 engines. Since build 298 the spider first takes the long nose down to the short size, with its prop stopped and level. The prop starts after the cabin's move.
 - **Both outside wings come in at once since build 297** when the player takes two engines off: from 5 to 3, from 4 to 2 and from 3 to 1.
-- **Shape A has all of these moves too.** Its [test page](fly/) holds build 298.
+- **Two engines more is one move since build 302,** from 2 to 4 and from 3 to 5: one side goes out, then the other, and the cabin stays. From 3 to 2 and from 5 to 4 the crank moves the cabin's half back across the wing.
+- **Shape A has all of these moves too.** Its [test page](fly/) holds build 304.
 
 ## What must survive
 
