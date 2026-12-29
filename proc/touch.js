@@ -4,6 +4,9 @@
 // other way. The travel's direction on the screen is set when the finger takes the surface, so a control never reverses under a held finger. A released surface goes back to its trim.
 // The module finds the strips on the screen from the newest summary (the balance point and the body frame's turn, while the air acts) and the newest frame's view. Each pull goes to the
 // input log as a control (kind 3), at most one for each surface in a frame, so a replay bends the strips the same way.
+// Build 318, the tail's stick (spec 9.3; Tony, 2026-12-29, 16:57 UTC: "The tail should always get a dragging stick type control so that center is understood, and always grab tail elevator and rudder. [...] It drags by the border at 100% input."): a finger that takes a strip of the tail or
+// of a fin holds both surfaces. Its center is where the finger landed, up and down on the screen is the elevator and side to side the rudder, and the farthest pull is a round border. A finger that goes past it drags the center along, so the way back acts at once. A wing's pull drags the same way.
+// The wings that join a far pull to the side are the keeper's (its leans), so a replay needs the two pulls alone.
 // Build 141, the double tap (spec 9.3; Tony at build 132: "a double tap on the plane should cut that cell rank through the chord"): two taps on the plane's picture give a cut, an input of kind 5
 // with the place of the cut's plane along the design's span. The plane lies between the two span stations around the tapped place, so it passes through no joint, and the step snaps
 // every stick of the plane that crosses it (particle/frame.wgsl's cutS).
@@ -22,10 +25,8 @@ FBF.touch = (function () {
       for (let c = 0; c < 3; c++) m.push(0.5 * (St.pos[r * 4 + c] + St.pos[t * 4 + c]));
       sf.push(g); rb.push(fl.rib[f]); hr.push(r); ht.push(t);
     }
-    const spar = new Map(), qa = [], qb = []; for (let f = 0; f < fl.n; f++) spar.set(fl.root[f] + ',' + fl.tip[f], f); // build 244: each strip's two spars (a free square's corners: a tip, its root, the other root, its tip), for the sign of a held surface (proc/grip.js)
-    for (let q = 0; q < St.nQ; q++) { const c = [0, 1, 2, 3].map((e) => St.sq[q * 8 + e]), a = spar.get(c[1] + ',' + c[0]), b = spar.get(c[2] + ',' + c[3]); if (a !== undefined && b !== undefined) { qa.push(a); qb.push(b); } }
     const al = Math.hypot(aft[0], aft[1], aft[2]) || 1, xs = Float64Array.from(Array.from(new Set(Array.from({ length: St.n }, (_, i) => Math.round(St.pos[i * 4] * 1e6)))).sort((a, b) => a - b), (v) => v * 1e-6); // xs: the joints' stations along the span, for the cut's plane
-    return { n: sf.length, m: Float64Array.from(m), sf: Int8Array.from(sf), rb: Int8Array.from(rb), St: St, aft: Float64Array.of(aft[0] / al, aft[1] / al, aft[2] / al), id: new Int32Array(NP).fill(-1), surf: new Int8Array(NP).fill(-1), x: new Float64Array(NP), y: new Float64Array(NP), t0: new Float64Array(NP), qa: Int32Array.from(qa), qb: Int32Array.from(qb), rs: 0, ux: new Float64Array(NP), uy: new Float64Array(NP), also: new Uint8Array(NP), x0: new Float64Array(NP), y0: new Float64Array(NP), dx: new Float64Array(NP), dy: new Float64Array(NP),
+    return { n: sf.length, m: Float64Array.from(m), sf: Int8Array.from(sf), rb: Int8Array.from(rb), St: St, aft: Float64Array.of(aft[0] / al, aft[1] / al, aft[2] / al), id: new Int32Array(NP).fill(-1), surf: new Int8Array(NP).fill(-1), x: new Float64Array(NP), y: new Float64Array(NP), t0: new Float64Array(NP), rs: 0, x0: new Float64Array(NP), y0: new Float64Array(NP), dx: new Float64Array(NP), dy: new Float64Array(NP),
       pull: new Float64Array(4), held: new Uint8Array(4), dirty: new Uint8Array(4), best: new Float64Array(4), at: new Int32Array(4), w: new Float64Array(3), s: new Float64Array(3), o: -1, age: 0,
       P: St.pos, nj: St.n, xs: xs, tap: new Float64Array(8).fill(-1), hr: Int32Array.from(hr), ht: Int32Array.from(ht), Sx: Sx || null }; // hr, ht: each handle's spar's root and tip // P, nj: the joints' rest places about the balance point; tap: 0 the finger of the touch that may be a tap (-1: none), 1 its time (ms), 2-3 its place, 4 the time of the tap before (-1: none), 5-6 that tap's place
   }
@@ -55,7 +56,7 @@ FBF.touch = (function () {
     if (f[q] === 0 && f[q + 1] === 0 && f[q + 2] === 0 && f[q + 3] === 0) return false; // no body frame: the air does not act
     T.best.fill(Infinity); T.rs = Sx ? Math.round(FBF.grown.split(T.St, Sx.on)) : 0;
     for (let i = 0; i < T.n; i++) { // each surface's nearest handle on the screen
-      const s = surfOf(T, i); if (s < 0 || T.held[s]) continue; // (the spar at the split belongs to neither half. A held surface keeps the handle that its finger took)
+      const s0 = surfOf(T, i), s = s0 === 3 ? 2 : s0; if (s < 0 || T.held[s]) continue; // (a fin's strip gives the tail's stick. The spar at the split belongs to neither half)
       if (Sx && !(Sx.on[T.hr[i]] && Sx.on[T.ht[i]])) continue; // a handle on a part that left is not where the plane's picture puts it
       turn(T, f, q, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz); screen(T, vp, f[o + 1] + ax + T.w[0], f[o + 2] + ay + T.w[1], f[o + 3] + az + T.w[2], W, H);
       if (T.s[2] <= 1e-6) continue;
@@ -63,34 +64,31 @@ FBF.touch = (function () {
       if (d < T.best[s]) { T.best[s] = d; T.at[s] = i; }
     }
     const R = FL.reach * Math.min(W, H); let s = -1;
-    for (let i = 0; i < 4; i++) if (!T.held[i] && T.best[i] <= R * R && (s < 0 || T.best[i] < T.best[s])) s = i; // the nearest free surface in reach
+    for (let i = 0; i < 3; i++) if (!T.held[i] && T.best[i] <= R * R && (s < 0 || T.best[i] < T.best[s])) s = i; // the nearest free surface in reach
     if (s < 0) return false;
     const i = T.at[s]; turn(T, f, q, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz);
     const px = f[o + 1] + ax + T.w[0], py = f[o + 2] + ay + T.w[1], pz = f[o + 3] + az + T.w[2];
     screen(T, vp, px, py, pz, W, H); const sx = T.s[0], sy = T.s[1];
-    if (s < 3) turn(T, f, q, 0, 0, -1); else turn(T, f, q, -1, 0, 0); // where a positive angle takes the trailing edge: down, or toward -x on a fin
-    screen(T, vp, px + 0.1 * T.w[0], py + 0.1 * T.w[1], pz + 0.1 * T.w[2], W, H);
-    let dx = T.s[0] - sx, dy = T.s[1] - sy; const dl = Math.hypot(dx, dy);
-    if (T.s[2] <= 1e-6 || dl < 1e-3 * Math.min(W, H)) { dx = s < 3 ? 0 : -1; dy = s < 3 ? 1 : 0; } else { dx /= dl; dy /= dl; } // seen along that direction: down the screen, or to its left
-    let ux = 0, uy = 1; if (s === 3) { turn(T, f, q, 0, 0, -1); screen(T, vp, px + 0.1 * T.w[0], py + 0.1 * T.w[1], pz + 0.1 * T.w[2], W, H); const ex = T.s[0] - sx, ey = T.s[1] - sy, l = Math.hypot(ex, ey); if (T.s[2] > 1e-6 && l >= 1e-3 * Math.min(W, H)) { ux = ex / l; uy = ey / l; } } // build 244: a finger on a fin has the tail's way too (move)
-    turn(T, f, q, T.aft[0], T.aft[1], T.aft[2]);
-    if (T.w[0] * (px - eye[0]) + T.w[1] * (py - eye[1]) + T.w[2] * (pz - eye[2]) > 0) { dx = -dx; dy = -dy; ux = -ux; uy = -uy; } // seen from the front, the finger has the leading edge
-    T.ux[p] = ux; T.uy[p] = uy; T.also[p] = 0;
-    T.surf[p] = s; T.x0[p] = x; T.y0[p] = y; T.dx[p] = dx; T.dy[p] = dy; T.held[s] = 1; T.pull[s] = 0; T.dirty[s] = 1;
+    const way = (x, y, z) => { turn(T, f, q, x, y, z); screen(T, vp, px + 0.1 * T.w[0], py + 0.1 * T.w[1], pz + 0.1 * T.w[2], W, H); const ex = T.s[0] - sx, ey = T.s[1] - sy, l = Math.hypot(ex, ey); return T.s[2] <= 1e-6 || l < 1e-3 * Math.min(W, H) ? null : [ex / l, ey / l]; }; // a direction of the plane on the screen (none: seen along it)
+    turn(T, f, q, T.aft[0], T.aft[1], T.aft[2]); const front = T.w[0] * (px - eye[0]) + T.w[1] * (py - eye[1]) + T.w[2] * (pz - eye[2]) > 0 ? -1 : 1, d = way(0, 0, -1); // front: seen from the front, the finger has the leading edge
+    if (s < 2) { T.dx[p] = d ? front * d[0] : 0; T.dy[p] = front * (d ? d[1] : 1); } // where a positive angle takes a wing's trailing edge: down
+    else { const l = way(-1, 0, 0); T.dy[p] = d && d[1] < 0 ? -front : front; T.dx[p] = l && l[0] > 0 ? front : -front; T.held[3] = 1; T.pull[3] = 0; T.dirty[3] = 1; } // the stick has the screen's own two ways, so its center and its border mean the same however the plane leans: here only which way each of them goes (a positive angle takes the tail's trailing edge down, and a fin's toward -x)
+    T.surf[p] = s; T.x0[p] = x; T.y0[p] = y; T.held[s] = 1; T.pull[s] = 0; T.dirty[s] = 1;
     return true;
   }
   function slot(T, pid) { for (let i = 0; i < NP; i++) if (T.id[i] === pid) return i; return -1; }
-  function move(T, pid, x, y, W, H, vp, eye, ring, fn) { // a finger moves: its surface's pull from its travel along the pull's direction, the full angle at FLAP.drag of the screen's short side. The angle grows with the
+  function move(T, pid, x, y, W, H, vp, eye, ring, fn) { // a finger moves: its pull from its travel off the center, the full angle at FLAP.drag of the screen's short side. The angle grows with the
     // square of the travel, so a short pull bends the strip a little (the tail's strips stall the big daddy at 3 degrees)
     // Build 244: a finger that holds nothing yet takes the first strip that it comes near (vp to fn as in down; build 94: "A touch takes the first surface it crosses")
     const p = slot(T, pid); if (p < 0) return; T.x[p] = x; T.y[p] = y;
     if (T.surf[p] < 0) { if (vp) take(T, p, x, y, W, H, vp, eye, ring, fn); return; }
-    const s = T.surf[p], full = FL.drag * Math.min(W, H), mx = x - T.x0[p], my = y - T.y0[p]; set(T, s, (mx * T.dx[p] + my * T.dy[p]) / full);
-    if (s === 3) { // build 244 (build 94: "a finger on the rudder also takes the elevators when it moves far enough up or down"): the fin's edge stands in front of the tail's middle, and until build 243 a pull up or down on it did nothing
-      const u = (mx * T.ux[p] + my * T.uy[p]) / full, far = Math.max(0, Math.abs(u) - FL.far) * Math.sign(u); if (far !== 0 && !T.also[p] && !T.held[2]) { T.also[p] = 1; T.held[2] = 1; T.dirty[2] = 1; } if (T.also[p]) set(T, 2, far); }
-  }
-  function set(T, s, t) { const c = Math.max(-1, Math.min(1, t)), a = FL.limit * D2R * c * Math.abs(c); if (a !== T.pull[s]) { T.pull[s] = a; T.dirty[s] = 1; } } // surface s's pull for a travel of t times the full one
-  function up(T, pid) { const p = slot(T, pid); if (p < 0) return; const s = T.surf[p]; if (s >= 0) free(T, s); if (T.also[p]) free(T, 2); T.also[p] = 0; T.id[p] = -1; T.surf[p] = -1; }
+    const s = T.surf[p], full = FL.drag * Math.min(W, H), mx = x - T.x0[p], my = y - T.y0[p], dx = T.dx[p], dy = T.dy[p];
+    if (s < 2) { const t = (mx * dx + my * dy) / full, c = Math.max(-1, Math.min(1, t)); T.x0[p] += (t - c) * full * dx; T.y0[p] += (t - c) * full * dy; set(T, s, c * Math.abs(c)); return; }
+    const l = Math.hypot(mx, my), c = Math.min(1, l / full); if (l > full) { T.x0[p] = x - mx * full / l; T.y0[p] = y - my * full / l; } // past the border the center comes along
+    set(T, 2, l > 0 ? c * c * near(my / l) * dy : 0); set(T, 3, l > 0 ? c * c * near(mx / l) * dx : 0); }
+  const near = (v) => Math.sign(v) * Math.max(0, (Math.abs(v) - FL.snap) / (1 - FL.snap)); // a direction's share along one way of the stick: none while it lies near the other way, so a pull straight up is the elevator alone
+  function set(T, s, c) { const a = FL.limit * D2R * c + 0; if (a !== T.pull[s]) { T.pull[s] = a; T.dirty[s] = 1; } } // surface s's pull: the share c of the full angle
+  function up(T, pid) { const p = slot(T, pid); if (p < 0) return; const s = T.surf[p]; if (s >= 0) free(T, s); if (s === 2) free(T, 3); T.id[p] = -1; T.surf[p] = -1; }
   function free(T, s) { T.held[s] = 0; T.pull[s] = 0; T.dirty[s] = 1; } // a finger lifts: its surface goes back to its trim
   function tapDown(T, pid, x, y, t) { T.tap[0] = pid; T.tap[1] = t; T.tap[2] = x; T.tap[3] = y; } // a touch lands: it may be a tap
   function tapMove(T, pid, x, y, W, H) { if (pid === T.tap[0] && Math.hypot(x - T.tap[2], y - T.tap[3]) > TAP.travel * Math.min(W, H)) { T.tap[0] = -1; T.tap[4] = -1; } } // it moved too far: no tap, and it forgets the tap before it
@@ -115,7 +113,7 @@ FBF.touch = (function () {
     return up ? 0.5 * (xs[k] + xs[k + 1]) : 0.5 * (xs[k - 1] + xs[k]);
   }
   function flush(T, I, fn, live) { // once a frame, before its steps (the frame's time at fn[FN.now]): each changed pull into the input log. live: the air acts; with no air every finger lets go, and the keeper's pulls are none already
-    if (!live) { T.id.fill(-1); T.surf.fill(-1); T.also.fill(0); T.held.fill(0); T.pull.fill(0); T.dirty.fill(0); return; }
+    if (!live) { T.id.fill(-1); T.surf.fill(-1); T.held.fill(0); T.pull.fill(0); T.dirty.fill(0); return; }
     for (let s = 0; s < 4; s++) if (T.dirty[s]) { FBF.inputs.pushFrom(I, 3, s, T.pull, s, T.held[s], fn); T.dirty[s] = 0; }
   }
   return { NP: NP, make: make, down: down, surfOf: surfOf, move: move, up: up, flush: flush, screen: screen, turn: turn, seen: seen, tapDown: tapDown, tapMove: tapMove, tapUp: tapUp, cutPlace: cutPlace };

@@ -36,7 +36,7 @@ FBF.FLAP = { // the flaps' control (build 132; spec 9.3). Play-feel numbers, Cla
   limit: 20,     // degrees: a surface's largest angle either way (the rudder's lean of spec 9.4)
   rate: 60,      // degrees a second of game time: how fast a surface's angle moves toward its pull, and back to the trim. At this rate the glue at a spar's root bends 5 mrad, of 29 at its break
   drag: 0.25,    // of the screen's short side: the finger's travel for the full angle. The angle grows with the square of the travel (proc/touch.js's move)
-  far: 0.12,     // of that travel: how far a finger on a fin moves up or down until it has the tail's strips too (build 244; build 94's rule, spec 9.3)
+  snap: 0.12,    // of the stick's two ways (build 318): a pull within 7 degrees of straight up, down or to a side goes that way alone
   reach: 0.2,    // of the screen's short side: how near a strip a touch must come to take its control (0.12 up to build 243: 49 px on Tony's phone, and a touch that landed 60 px away did nothing and showed nothing)
   words: function (a, ao, P, o, sp) { // a step's flap inputs (LAYOUT.step's words 28-37) from the four surfaces' angles at a[ao..] (rad) and the split sp (bays; none: 0): for each of the five groups cos a - 1 and sin a,
     // into P at o. Returns the rib at the split (word 42), whose spar takes the fifth
@@ -59,6 +59,10 @@ FBF.LEVEL = { // the plane's own hold on its flight: the wing's strips hold the 
   bank: 55,      // degrees: the farthest that a finger banks the plane,
   share: 0.9,    // or this share of the bank that its strips can still bring back, when that is less
   soft: 12,      // degrees: a finger's pull fades over this much bank before that end
+  // the tail's stick (build 318)
+  turn: 15,      // degrees: the bank into the turn that the wings hold at the full rudder. With the rudder's own roll the plane banks about 20 to 25 degrees, and it turns two to three times as fast as by the rudder alone (tools/fly_rigid.js)
+  from: 0.36,    // of the rudder's full pull (0.6 of the finger's travel): where the wings begin to join it
+  own: 0.05,     // of the elevator's full pull: under this the plane holds its path itself, more and more, down to all of it at no pull
   // the tail
   nose: 0.5,     // degrees of strip for a degree of attack off its place, at the least. With the plane's own stiffness it makes 1 at the least, so a tail-heavy plane stands as firm as another
   lead: 0.15,    // s: the strips read ahead by how fast the attack moves

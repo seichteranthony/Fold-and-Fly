@@ -56,13 +56,12 @@ button:disabled { opacity: 0.55; }
 @keyframes gearspin { to { transform: rotate(360deg); } }
 #grip, #gripHand { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: none; pointer-events: none; } /* build 244 (Tony, 2026-12-25, 19:51: "You can't tell if it feels the touch or what surface you have."): the sign of a finger on the plane (proc/grip.js) */
 #gripHand { z-index: 1; }
-#grip .halo, #gripHand .halo { fill: none; stroke: rgba(var(--paper), 0.72); stroke-width: 9; stroke-linejoin: round; } /* build 316: the brush draws it all (proc/grip.js): a rim of paper round it, so it stands off the game */
-#grip .fill { fill: rgba(var(--sheet), 0.93); }
-#gripHand .ring { fill: rgb(var(--ink)); fill-opacity: 0.42; }
+#tea { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; will-change: transform, opacity; transition: opacity 0.16s; } /* build 318 (Tony, 2026-12-29: "a watercolor tea ring stain as the stick borders"): the tail's stick stands in it (proc/grip.js) */
+#gripHand .halo { fill: none; stroke: rgba(var(--paper), 0.72); stroke-width: 9; stroke-linejoin: round; } /* build 316: the brush draws it all (proc/grip.js): a rim of paper round it, so it stands off the game */
+#gripHand .ring { fill: rgb(var(--ink)); fill-opacity: 0.5; }
+#gripHand .ink { fill: rgb(var(--ink)); fill-opacity: 0.6; }
 #gripHand .none { opacity: 0.75; }
 #gripHand text { font: 400 22px 'Fold Brush', Georgia, 'Times New Roman', serif; fill: rgb(var(--ink)); text-anchor: middle; paint-order: stroke; stroke: rgba(var(--paper), 0.9); stroke-width: 5; stroke-linejoin: round; }
-#grip .full, #gripHand .full { animation: gripfull 0.3s ease-in-out infinite alternate; }
-@keyframes gripfull { to { opacity: 0.45; } }
 .pick { position: absolute; left: 0; top: 0; width: 0; height: 0; will-change: transform; pointer-events: none; } /* build 203: a band pickup's marker, at its place on the screen, larger as it nears (as build 94's) */
 .pick[hidden] { display: none; }
 .pick b { position: absolute; left: -16px; top: -16px; width: 32px; height: 32px; transform-origin: 50% 50%; }
@@ -192,6 +191,7 @@ button:disabled { opacity: 0.55; }
 <body>
 <canvas id="cv"></canvas>
 <div id="ui">
+  <canvas id="tea" aria-hidden="true"></canvas>
   <svg id="grip" aria-hidden="true"></svg>
   <svg id="gripHand" aria-hidden="true"></svg>
   <div id="picks"></div>

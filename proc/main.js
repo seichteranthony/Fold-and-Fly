@@ -702,7 +702,7 @@ FBF.main = (function () {
     });
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
     document.addEventListener('fullscreenchange', function () { const on = !!document.fullscreenElement, b = $('full'); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.querySelector('path').setAttribute('d', on ? 'M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20' : 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15'); }); // build 232: a picture on the options' top bar, its corners outward to fill the screen and inward to leave
-    F.grip.attach($('grip'), $('gripHand')); // build 244: the sign of a finger on the plane
+    F.grip.attach($('tea'), $('grip'), $('gripHand')); // build 244: the sign of a finger on the plane
     F.birdview.attach($('ui'), G.el.pip); G.birdSeed = Math.floor(Math.random() * 1e6); // build 237: the birds' marks and the crow's trade. The seed: which birds this page's flights meet
     F.jump.attach($('ui'), () => (G.Crew ? G.Crew.board : null)); // Gerald's shield (proc/jump.js)
     F.says.attach(G); // the crew's talk
