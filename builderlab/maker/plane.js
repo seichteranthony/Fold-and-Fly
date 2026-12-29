@@ -120,8 +120,8 @@ FBF.plane = (function () {
     skins.forEach((s, i) => { s.id = 'k' + i; }); const lumps = [...L.values()], props = [...Pr.values()]; for (const l of lumps) { delete l.rank; delete l.f0; } for (const l of props) delete l.f0;
     return Object.assign({}, name, { sticks: sticks, skins: skins, lumps: lumps, props: props, pods: pods, gear: { wheels: wheels, pin: pins[0], pins: pins, radius: name.gear.radius }, hulls: name.deck ? name.deck.at.slice() : hulls, forms: N, E: undefined, floors: undefined });
   }
-  // The plane for the game: the frame of every size, so the plane grows in flight. A frame past MOST parts is too big for the game's step (particle/engine.js). Such a plane flies with the count of engines that it has on the
+  // The plane for the game: the frame of every size, so the plane grows in flight. A frame past MOST parts is too big for the game's step (particle/engine.js), and with a wing that sweeps from the middle (root) the bodies stand at other places in each size. Such a plane flies with the count of engines that it has on the
   // builder's page (o.size), and it keeps that count
-  const MOST = 4096, fits = (B) => B.sticks.length + B.skins.length <= MOST, grows = (o) => fits(all(o)); function game(o) { const E = o.size || 1, B = all(o); return fits(B) ? B : Object.assign(make(o, E, E > 1), { only: true }); }
+  const MOST = 4096, fits = (B) => B.sticks.length + B.skins.length <= MOST, grows = (o) => !o.root && fits(all(o)); function game(o) { const E = o.size || 1, B = o.root ? null : all(o); return B && fits(B) ? B : Object.assign(make(o, E, E > 1), { only: true }); }
   return { make: make, all: all, game: game, grows: grows, floors: floors, MOST: MOST };
 })();
