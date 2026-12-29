@@ -15,6 +15,8 @@ PLANE = 'builderlab/maker/plane.js'  # the plane maker: it goes in at the end of
 LAYOUT = 'builderlab/maker/layout.js'  # the player's plane from the builder's page (builderlab/maker/): it goes in right after the generator, before the game makes its plane
 at = [e[0] for e in game['ORDER']].index('proc/grow.js') + 1
 game['ORDER'].insert(at, (LAYOUT, ''))
+RESHAPE = 'builderlab/maker/reshape.js'  # the change of shape in flight: after the game's own modules that it reads, before the page's
+game['ORDER'].insert([e[0] for e in game['ORDER']].index('proc/slide.js') + 1, (RESHAPE, ''))
 
 def changed(root, name):
     text = plain(root, name)

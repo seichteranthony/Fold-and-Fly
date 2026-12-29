@@ -77,6 +77,19 @@ Tony, 2026-12-29: "We are headed toward growth to the device performance cap." T
 - **On two floors too:** Tony, 2026-12-29, on that question: "Go past 5". The plane is a pyramid: 4 + 2, 4 + 3, 5 + 3 and 5 + 4 engines. Each high engine stands over the space between two bodies, so it goes with its half of the plane when the plane opens. With 4 and with 8 engines one of them stands over the middle body, and Chris winds it there. Such a plane has 4,157 parts for all nine sizes, and it needs no more clay, since the high engines hold its nose down.
 - **Two at a time, where the air allows it:** right after a slide of two such a plane must fly level with at most three quarters of its strips' travel. From 2 engines to 4 on two floors it takes more, and four sticks cracked there. So the spider adds one engine at a time on that step.
 
+## A new bend in flight
+
+Tony, 2026-12-29, on the question whether a plane may change its shape in flight: "Yep. I think we start at the wingtips and adjust a rank at a time with a funny lever the spider carries our and sticks through the wing fancy like the slide, and when damaged it repairs it as though bent, from the wingtip in, tail as needed to maintain stability."
+
+- **How to see it:** fly the plane once on the [flying page](fly/). Then go back to the [builder](maker/), and change only how the wing bends: the dots Bend and Lean, and how far the ends go back. The button then says "Bend it in flight". The flight that was on goes on in the old shape, and the spider bends the plane to the new one.
+- **A rank** is one bay of the wing on each side. The spider starts at the two tips and goes in, one rank after the other. All that hangs on a rank goes along with it as it stands. When the wing inside an engine goes back, the engine and its body go back too.
+- **It is real:** the design of that one rank goes slowly from its old shape to its new one, and the game's own step carries the plane through each shape between the two. The sticks get their new lengths and ways, and the air gets the new wing after each rank. In the slow copy of the game no stick cracks on the way.
+- **The lever** is a long match. She carries it out on her back, throws it, and it turns once in the air. It goes through the paper beside a rib, and it swings for a moment. She leans on it, and the rank bends. A thread takes a second match on the other wing along. Then both of them flip to the next hole. One rank takes 1.4 s. On a wide wing it goes faster, so that the whole wing takes about 18 s.
+- **The tail goes along with the wing.** The maker sets it for each shape, as on the builder's page. 115 random changes, from 1 to 5 engines, with one and with two wings: each plane on the way flies level.
+- **A hit on the way:** she lets the lever go, and she pulls home what still hangs on the plane. When a part is lost on a rank that has its old shape, that rank and all ranks outside it bend at once, and she builds the part in the new shape. Then she takes the lever again.
+- **A tap on bigger or smaller on the way** bends the rest of the wing at once, and then the plane grows or shrinks.
+- **What starts a new flight, as before:** each change of a whole number of bays, like the gap, the tail's distance, the nose, the cabin or the second wing. For these the spider has to take parts off and put parts on. That comes later.
+
 ## The four calls
 
 Tony took Claude's pick in each one (2026-12-26).
@@ -162,9 +175,9 @@ Each step is small and has its own test. The tests here use the small planes. To
    - Work: a Fly button. The spider builds the layout from the start plane.
    - Test: eight layouts in the slow copy of the game, from 1 engine to 3 and with 5. No part cracks in level flight.
    - Phone: the same layouts with 5 engines.
-5. **Change the plane at rest, then in flight**
-   - Work: a frame that holds the plane that stands and the next piece of the new layout.
-   - Test: a new sweep and a new tail place with 1 engine. No part cracks.
+5. **Change the plane in flight** (the wing's bend is done, on the flying page: "A new bend in flight" above)
+   - Work: next a frame that holds the plane that stands and the next piece of the new layout, for the changes that need other parts.
+   - Test: a new sweep with 1, 2, 3 and 5 engines, and a hit on the way. No part cracks in level flight.
    - Phone: the same changes in flight with 3 engines, and the frame rate.
 6. **The builder in the game**
    - Work: the button, the page, and the layout in the save. The old plane maker goes out, so one way stays.
@@ -177,7 +190,7 @@ Each step is small and has its own test. The tests here use the small planes. To
 - **Ready:** the engine spacing, the wing ends, the tail's distance, the fins, the nose and the cabin's length are numbers today.
 - **Fixed:** one frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. The main game's step takes 4,096 sticks and squares at most, and today's frame has 3,016. With a second wing, 3 bays up, it has 4,020. With engines on two floors it has 2,867. With a wing that sweeps from the middle the sizes share fewer parts, and the largest layout has 7,583. So the step of the flying page takes 8,192.
 - **Fixed:** five engines is the most in the main game. The builder's flying page goes to nine.
-- **Missing:** the game can not go from one layout to another in the air. A new layout starts a new flight.
+- **Missing:** the game can go from one bend of the wing to another in the air, and to no other layout. Any other new layout starts a new flight.
 
 
 ## How the spider changes the plane
@@ -291,6 +304,7 @@ Where two calls differ, the later one holds.
 - **2026-12-29:** "It's not meant to be a binary choice." The builder tweaks the base plane, and it shows the tradeoffs of each change (the full words are at the top). This replaced the question whether shape A goes into the game.
 - **2026-12-29, on the builder's first page:** "This is good. Continue to develop it. We need a smooth switching views around to move that various properties of the plane." Then: "Also I want to support like biplane and stacked engines and stuff but that is hard to make intuitive."
 - **2026-12-29, on planes that do not grow in flight yet:** "Let them grow." Then: "We are headed toward growth to the device performance cap." Both kinds grow since then.
+- **2026-12-29, on a change of shape in flight:** "Yep." Rank by rank from the tips in, with a funny lever (the full words are under "A new bend in flight").
 
 ## How it comes into the game
 

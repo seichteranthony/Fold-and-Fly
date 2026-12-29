@@ -1067,7 +1067,7 @@ FBF.lattice = (function () {
     const m = P.model, ps = m.panels, N = m.N, dk = [];
     if (P.fillCov) for (let k = 0; k < N; k++) if (ps[k].fill === 0 && P.fillCov[k]) dk.push(k);
     m.lc = null; if (!dk.length) { m.dk = null; return; }
-    if (2 * dk.length > N) { // build 224: fewer panels stand than are gone, so their own block of the matrix is the smaller one. It is factored by itself and gives the same flow to rounding, and a call then solves that block alone
+    if (2 * dk.length > N || (m.bent && dk.length)) { // build 224: fewer panels stand than are gone, so their own block of the matrix is the smaller one. It is factored by itself and gives the same flow to rounding, and a call then solves that block alone
       const out = new Uint8Array(N); for (const j of dk) out[j] = 1; const on = []; for (let i = 0; i < N; i++) if (!out[i]) on.push(i);
       const n = on.length, Q = new Float64Array(n * n); for (let a = 0; a < n; a++) for (let c = 0; c < n; c++) Q[a * n + c] = m.A[on[a] * N + on[c]];
       m.lc = { lu: luDecompose(Q, n), on: Int32Array.from(on), b: new Float64Array(n), x: new Float64Array(n) }; m.dk = Int32Array.from(dk); return;
@@ -1189,16 +1189,16 @@ FBF.lattice = (function () {
     const sid = new Map();
     for (const p of panels) { const k = p.surf + ':' + p.strip; if (!sid.has(k)) sid.set(k, sid.size); p.gs = sid.get(k); }
     const N = panels.length, A = new Float64Array(N * N), Wx = new Float64Array(N * N), Wy = new Float64Array(N * N), Wz = new Float64Array(N * N), t = [0, 0, 0];
-    for (let i = 0; i < N; i++) {
+    const row = (i) => {
       const Ci = panels[i].C, ni = panels[i].n, Mi = panels[i].M;
       for (let j = 0; j < N; j++) {
         const lc = sticks && !DEBUG.noLegCore && panels[j].surf !== panels[i].surf ? panels[j].legCore2 : 0, si = panels[i].surf; // another surface's wake leg: its sheet's core
         horseshoe(Ci, panels[j], t, lc, si); A[i * N + j] = t[0] * ni[0] + t[1] * ni[1] + t[2] * ni[2];
         horseshoe(Mi, panels[j], t, lc, si); Wx[i * N + j] = t[0]; Wy[i * N + j] = t[1]; Wz[i * N + j] = t[2];
       }
-    }
-    const lu = luDecompose(A, N);
-    return { ws: new Float64Array(N), Rmap: new Map(), cover: null, dead: null, deadSkin: null, S: new Map(), dk: null, lc: null, gw: null, nz: null, dS: null, dLU: null, dz: null, dz2: null, pend: null, // filled in later, but here from the start, so every model has one shape (build 86); S, dk...: the solved form's columns, and the panels with no paper left (build 92); pend: on the live structure, the panels with no paper left that still wait to leave the solve (build 136)
+    }; if (!DEBUG.late) for (let i = 0; i < N; i++) row(i);
+    const lu = DEBUG.late ? null : luDecompose(A, N);
+    return { row: row, ws: new Float64Array(N), Rmap: new Map(), cover: null, dead: null, deadSkin: null, S: new Map(), dk: null, lc: null, gw: null, nz: null, dS: null, dLU: null, dz: null, dz2: null, pend: null, // filled in later, but here from the start, so every model has one shape (build 86); S, dk...: the solved form's columns, and the panels with no paper left (build 92); pend: on the live structure, the panels with no paper left that still wait to leave the solve (build 136)
       pn: new Float64Array(N), pf: sticks ? new Float64Array(3 * N) : null, sticks: sticks || null, surfaces: surfaces, panels: panels, N: N, lu: lu, A: A, Wx: Wx, Wy: Wy, Wz: Wz, controls: controls || {}, arWing: arWing,
       b: new Float64Array(N), G: new Float64Array(N), nrm: panels.map((p) => p.n), nStrips: sid.size,
       T: new Float64Array(sid.size), Ns: new Float64Array(sid.size), KJ: new Float64Array(3 * N) };
@@ -1381,7 +1381,7 @@ FBF.air = (function () {
   function make(B, St) { // B: the build (proc/grow.js); St: its live structure (proc/frame.js)
     const L = FBF.lattice.make(B, St), m = L.model, N = L.N, P = m.panels, n = St.n, rho = PHYS.air.rho;
     const inv = new Float64Array(N * N), self = new Float64Array(N);
-    { const X = new Float64Array(8 * N); for (let k0 = 0; k0 < N; k0 += 8) { FBF.lattice.luBlock(m.lu, k0, X); for (let k = k0; k < Math.min(N, k0 + 8); k++) { const c = new Float64Array(N), q = k - k0; for (let i = 0; i < N; i++) { const v = X[8 * i + q]; c[i] = v; inv[i * N + k] = v; } self[k] = c[k]; m.S.set(k, c); } } } // the solved form, a column a solve; self: its diagonal, a panel's circulation for a unit of its own normal wash
+    if (!FBF.lattice.DEBUG.late) { const X = new Float64Array(8 * N); for (let k0 = 0; k0 < N; k0 += 8) { FBF.lattice.luBlock(m.lu, k0, X); for (let k = k0; k < Math.min(N, k0 + 8); k++) { const c = new Float64Array(N), q = k - k0; for (let i = 0; i < N; i++) { const v = X[8 * i + q]; c[i] = v; inv[i * N + k] = v; } self[k] = c[k]; m.S.set(k, c); } } } // the solved form, a column a solve; self: its diagonal, a panel's circulation for a unit of its own normal wash
     const mx = new Float32Array(Math.max(4, N * N * 4)), inv32 = new Float32Array(Math.max(4, N * N)); // inv32: the design's solved form
     for (let i = 0; i < N * N; i++) { mx[i * 4] = m.Wx[i]; mx[i * 4 + 1] = m.Wy[i]; mx[i * 4 + 2] = m.Wz[i]; mx[i * 4 + 3] = m.A[i]; inv32[i] = inv[i]; }
     const onS = pack(St, m), lists = []; for (let j = 0; j < n; j++) lists.push({ p: [], s: [], c: [] });
@@ -2106,7 +2106,7 @@ FBF.trim = (function () {
     for (let i = 0; i < NUM; i++) Tr.sent[i] = v[i];
     return Tr.sent;
   }
-  return { make: make, ref: ref, job: job, solve: solve, level: level, start: start, glide: glide, ask: ask, heed: heed, alike: alike, reset: reset, work: work, numbers: numbers, bend: bend, COVER: COVER, EPS: EPS, FREE: FREE, LIFT: LIFT };
+  return { corners: corners, make: make, ref: ref, job: job, solve: solve, level: level, start: start, glide: glide, ask: ask, heed: heed, alike: alike, reset: reset, work: work, numbers: numbers, bend: bend, COVER: COVER, EPS: EPS, FREE: FREE, LIFT: LIFT };
 })();
 
 // The plane maker: one plane of one size from a layout. With the game's own numbers it gives the game's planes, stick by stick (maker/plane_check.js); proc/grow.js makes them as nine forms in one frame.
@@ -2117,6 +2117,8 @@ FBF.trim = (function () {
 //   over   how many bays each end of the second wing stands out past the first one's (under 0: it is shorter)
 //   ahead2 how far the second wing stands ahead of the first one (bays)
 //   stack  1: the engines stand on two floors, half of them on the second wing
+//   from   { root, rise, sweep, bays }: the wing's numbers of the plane that it changes from in flight (reshape.js), and done: how many ranks of the wing, from its tips in, have the new shape already. A rank: a bay on each side
+//   lines  how many sticks each line of sticks takes, as the plane with the new shape has them
 // The middle of the plane lies at x 0. Lengths in mm inside, in m in the build.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.plane = (function () {
@@ -2137,14 +2139,17 @@ FBF.plane = (function () {
     const R = (v) => Math.round(v * 100), key = (q) => R(q[0]) + ',' + R(q[1]) + ',' + R(q[2]), x0 = beside || 0, y1 = ahead || 0, m = (q) => [(q[0] + x0) / 1000, (q[1] + y1) / 1000, q[2] / 1000];
     // ---- a stick, a line of sticks, a paper square on four sticks, a strip of paper on three ----
     const stick = (a, b, mark) => { const ka = key(a), kb = key(b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka; let s = byKey.get(k); if (!s) { s = { id: 'g' + k, a: m(a), b: m(b), mirror: null, part: part, of: of, rank: rank, turn: turn++ }; if (spare) s.spare = spare; sticks.push(s); byKey.set(k, s); } else if (rank < s.rank) { s.rank = rank; s.turn = turn++; s.part = part; s.of = of; s.a = m(a); s.b = m(b); } if (mark) for (const f in mark) if (mark[f]) s[f] = true; if (runs) calls[0].push(s); return s.id; };
-    const line = (a, b, mark) => { const n = runs && runs.length > counts.length ? runs[counts.length] : Math.max(1, Math.ceil(far(a, b) / 47.9)); counts.push(n); for (let i = 0; i < n; i++) stick(mix(a, b, i / n), mix(a, b, (i + 1) / n), mark); };
+    const line = (a, b, mark) => { const n = runs && runs.length > counts.length ? runs[counts.length] : o.lines ? o.lines[counts.length] : Math.max(1, Math.ceil(far(a, b) / 47.9)); counts.push(n); for (let i = 0; i < n; i++) stick(mix(a, b, i / n), mix(a, b, (i + 1) / n), mark); };
     const cell = (a, b, c, d, mark, top) => { const ids = [stick(a, b, mark), stick(b, c, mark), stick(c, d, mark), stick(d, a, mark)], k = ids.slice().sort().join('&'); let s = skinKeys.get(k); if (!s) { s = { id: 'k' + skins.length, sticks: ids, part: part, rank: rank, turn: turn++ }; if (top) s.top = true; if (spare) s.spare = spare; skins.push(s); skinKeys.set(k, s); } if (runs) calls[1].push(s); };
     const strip = (ra, rb, ta, tb, top) => { const s = { id: 'k' + skins.length, sticks: [stick(ra, ta, FL), stick(ra, rb), stick(rb, tb, FL)], part: part, rank: rank, turn: turn++, free: true }; if (top) s.top = true; skins.push(s); if (runs) calls[1].push(s); };
     const lump = (q, mass, more) => lumps.push(Object.assign({ at: m(q), mass: mass, rank: rank }, more, spare ? { spare: spare } : null)), prop = (q, h, nose) => { const e = { at: m(q), of: h }; if (nose) e.nose = true; if (spare) e.spare = spare; props.push(e); };
     // ---- a wing: its ribs, one bay apart, from one end to the other. Each end bends up and back ----
     const [n1, n2] = floors(o, E), m0 = n1 % 2 ? 0 : g / 2; // m0: where the middle of this plane stands from its first body (bays)
+    const H1 = g * (n1 + 1) / 2, turned = (H, i) => Math.max(0, Math.min(1, o.done - Math.max(0, H1 - H + i))), tilts = (H, flat) => { // a wing on its way from one shape to another: the bays from the middle out, each with how far it goes back and up for each bay of its span. turned: how far the bay i from the end of a wing of H bays has its new shape
+      const F = o.from, ang = (N, lo) => (flat || lo < H - N.bays - 1e-6 ? [0, Math.tan(N.root * D)] : [N.rise * D, Math.tan(N.sweep * D)]), now = { root, rise: TI.rise, sweep: TI.sweep, bays: TI.bays }, l = []; for (let i = Math.ceil(H - 1e-6) - 1; i >= 0; i--) { const lo = Math.max(0, H - i - 1), w = turned(H, i), a = ang(F, lo), b = ang(now, lo), up = a[0] + (b[0] - a[0]) * w, t = a[1] + (b[1] - a[1]) * w; l.push([lo, H - i, Math.cos(up), Math.cos(up) * t, Math.sin(up)]); } return l; };
+    const along = (l, a) => { let x = 0, y = 0, z = 0; for (const [lo, hi, c, t, s] of l) { const d = Math.min(a, hi) - lo; if (d <= 0) break; x += d * p * c; y -= d * p * t; z += d * p * s; } return [x, y, z]; }, mids = o.from ? tilts(H1, true) : null; // mids: the tailplane's way, which sweeps as the wing's middle does
     const two = !!o.up, wing = (H, z0, y0, flat) => { const q3 = flat ? H : H - TI.bays, // flat: a wing with no bend. So the second wing of a small plane is a part of a bigger plane's, and the frame that holds every size stays small
-        gt = TI.rise * D, tr = Math.tan(root * D), ts = Math.tan(TI.sweep * D), at = (u) => { const a = Math.abs(u), s = Math.sign(u), i = Math.min(a, q3); let x = i * p, y = -i * p * tr, z = 0; if (a > q3) { const d = (a - q3) * p * Math.cos(gt); x += d; y -= d * ts; z = (a - q3) * p * Math.sin(gt); } return [s * x, y, z]; };
+        gt = TI.rise * D, tr = Math.tan(root * D), ts = Math.tan(TI.sweep * D), path = o.from ? tilts(H, flat) : null, at = (u) => { const a = Math.abs(u), s = Math.sign(u); if (path) { const q = along(path, a); return [s * q[0], q[1], q[2]]; } const i = Math.min(a, q3); let x = i * p, y = -i * p * tr, z = 0; if (a > q3) { const d = (a - q3) * p * Math.cos(gt); x += d; y -= d * ts; z = (a - q3) * p * Math.sin(gt); } return [s * x, y, z]; };
       const W = (u, j) => { const q = at(u); return [q[0], y0 + q[1] - j * p, z0 + q[2] - j * p * ti]; }, cols = []; for (let i = 0; i < 2 * H; i++) cols.push(-H + i);
       const low = (u, j) => { const a = W(u, j), b = W(u + 1, j), s = Math.sign(a[0] + b[0]) || 1, [i, e] = Math.abs(a[0]) < Math.abs(b[0]) ? [a, b] : [b, a], q = Math.atan2(e[2] - i[2], Math.abs(e[0] - i[0])); return [(a[0] + b[0]) / 2 + s * SD * Math.sin(q), (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - SD * Math.cos(q)]; }; // the lower joint of the spar under row j, in the middle of the column from rib u to rib u + 1
       const nth = (u) => (u >= q3 ? 0.5 + Math.round(2 * (q3 + m0) / g) * 0.04 + (u - q3) * 0.001 : u < -q3 ? 0.52 + Math.round(2 * (q3 - m0) / g) * 0.04 + (-q3 - 1 - u) * 0.001 : (u + m0 + 100) * 0.001); // a column's place in the order: the flat ones from left to right, then each end from its root out
@@ -2175,7 +2180,7 @@ FBF.plane = (function () {
       else pod(b, seat(o, h), rk(h));
       part = 'tail'; rank = rk(h) + 5; const K = (k, sd) => [x + sd * BW, y0 + k * p, zt - BH], K0 = (k) => [x, y0 + k * p, zt - BH], Z = (k, i) => [x + i * p, y0 + k * p, zt]; // the tail keel under the pylon, and its braces
       for (let k = kT; k >= kE; k--) for (const sd of [-1, 1]) { stick(Z(k, 0), K(k, sd), IN); stick(K(k, sd), K0(k), IN); if (k > kE) stick(K(k, sd), K(k - 1, sd), IN); stick(b.low(k, sd), Z(k, 0), IN); if (k === kT || k === kE) stick(b.low(k, sd), tailAt(x + sd * p, k), IN); } });
-    function tailAt(x, k) { return [x, k * p - Math.abs(x) * Math.tan(root * D), zt]; } // a place on the tailplane: it sweeps as the wing's middle does
+    function tailAt(x, k) { return [x, k * p + (mids ? along(mids, Math.abs(x) / p)[1] : -Math.abs(x) * Math.tan(root * D)), zt]; } // a place on the tailplane: it sweeps as the wing's middle does
     of = -1; rank = 100; spars(w1); rank = 110;
     hulls.forEach((u, h) => { if (!fuse(h)) return; of = h; for (const j of [1, 3]) for (const sd of [-1, 1]) line(w1.low(sd > 0 ? u : u - 1, j), lo([X(h), w1.y(u) - j * p, zp], sd), BR); }); of = -1; // each spar's lower chord is tied to the fuselage's
     // ---- the tail: one tailplane across all hulls, and a rudder on each ----
@@ -2295,11 +2300,18 @@ FBF.layout = (function () {
     const b = L.ballast; if (!Array.isArray(b) || b.length < 2 || b.length > 4 || !b.every((x) => x >= 0 && x <= 20)) return null; o.ballast = [Number(b[0]), Number(b[1]), Number(b[2]) || BASE.ballast[2], Number(b[3]) || 0]; const n = (v, d) => Math.max(1, Math.min(SIZES, Math.round(Number(v) || d))); o.size = n(L.size, 1); if (L.most) o.most = n(L.most, 5); o.grows = L.grows !== false; return o; }
   function read() { try { return good(JSON.parse(globalThis.localStorage.getItem(KEY) || 'null')); } catch (e) { return null; } }
   function write(L) { try { globalThis.localStorage.setItem(KEY, JSON.stringify(L)); return true; } catch (e) { return false; } }
-  function fly() { // on the flying page, before the game makes its plane: the layout in the storage becomes the game's plane, and the logs name it. A saved flight of another layout goes, since its parts fit that plane alone. Returns the layout, or null for the page's own plane
-    const L = read(); if (!L) return null; Object.assign(stage(), entry(L)); FBF.BUILD.id = FBF.BUILD.id.replace(/A$/, 'P') + ' ' + key(L); FBF.BUILD.title = 'My plane'; if (globalThis.document) globalThis.document.title = 'My plane';
-    try { const s = globalThis.localStorage, now = key(L) + '|' + L.ballast.join(',') + (L.grows ? '' : '|' + L.size); if (s.getItem(FLOWN) !== now) { for (const k of Object.keys(s)) if (k.startsWith('fbf2.shape.flight')) s.removeItem(k); s.setItem(FLOWN, now); } } catch (e) { /* no storage: no saved flight either */ }
+  const WAYS = ['tip', 'lean', 'sweep', 'root'], TURN = 'fbf2.shape.turn', mark = (L) => key(L) + '|' + L.ballast.join(',') + (L.grows ? '' : '|' + L.size); // WAYS: the numbers that a plane can change in flight (reshape.js): how its wing bends. mark: the name of a plane in the storage
+  function named(m) { try { const [a, b, c] = m.split('|'), v = a.split(','), o = {}; if (c || v.length !== NUMS.length) return null; NUMS.forEach((k, i) => { o[k] = Number(v[i]); }); o.ballast = b.split(',').map(Number); return good(o); } catch (e) { return null; } } // the plane of such a name, or null (one that does not grow)
+  function bends(A, L) { return !!A && !!L && A.grows && L.grows && key(A) !== key(L) && NUMS.every((k) => WAYS.includes(k) || num(A, k) === num(L, k)); } // does only the wing's bend differ
+  const flight = (s) => Object.keys(s).filter((k) => k.startsWith('fbf2.shape.flight'));
+  function before() { try { const s = globalThis.localStorage; return flight(s).length ? named(s.getItem(FLOWN) || '') : null; } catch (e) { return null; } } // the plane of the flight in the storage, or null
+  function fly() { // on the flying page, before the game makes its plane: the layout in the storage becomes the game's plane, and the logs name it. A saved flight of another layout goes, since its parts fit that plane alone. When only the wing's bend is another one, the flight stays, and the spider bends the plane as it flies (turn, for reshape.js). Returns the layout, or null for the page's own plane
+    const L = read(); if (!L) return null; api.now = L; Object.assign(stage(), entry(L)); FBF.BUILD.id = FBF.BUILD.id.replace(/A$/, 'P') + ' ' + key(L); FBF.BUILD.title = 'My plane'; if (globalThis.document) globalThis.document.title = 'My plane';
+    try { const s = globalThis.localStorage, now = mark(L), was = s.getItem(FLOWN), A = before(); let t = JSON.parse(s.getItem(TURN) || 'null'); if (was !== now) { t = bends(A, L) ? { a: was, b: now, old: true, form: -1, ranks: 0, log: [], end: -1 } : null; if (t) s.setItem(TURN, JSON.stringify(t)); else { s.removeItem(TURN); for (const k of flight(s)) s.removeItem(k); } s.setItem(FLOWN, now); }
+      if (t && t.b === now) { t.from = named(t.a); if (t.from && Array.isArray(t.log)) api.turn = t; } } catch (e) { /* no storage: no saved flight either */ }
     return L; }
-  return { NEED: NEED, snap: snap, most: most, at: at, next: next, room: room, BASE: BASE, REACH: REACH, NUMS: NUMS, key: key, entry: entry, design: design, read: read, write: write, fly: fly };
+  const api = { now: null, turn: null, WAYS: WAYS, bends: bends, before: before, NEED: NEED, snap: snap, most: most, at: at, next: next, room: room, BASE: BASE, REACH: REACH, NUMS: NUMS, key: key, entry: entry, design: design, read: read, write: write, fly: fly };
+  return api;
 })();
 
 // How hard can the plane pull before its first glue cracks? The plane in its level flight carries its own weight once (1 g). This solves how each stick's glued ends bend under that load, with the
@@ -2471,6 +2483,8 @@ FBF.maker = (function () {
 //   over   how many bays each end of the second wing stands out past the first one's (under 0: it is shorter)
 //   ahead2 how far the second wing stands ahead of the first one (bays)
 //   stack  1: the engines stand on two floors, half of them on the second wing
+//   from   { root, rise, sweep, bays }: the wing's numbers of the plane that it changes from in flight (reshape.js), and done: how many ranks of the wing, from its tips in, have the new shape already. A rank: a bay on each side
+//   lines  how many sticks each line of sticks takes, as the plane with the new shape has them
 // The middle of the plane lies at x 0. Lengths in mm inside, in m in the build.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.plane = (function () {
@@ -2491,14 +2505,17 @@ FBF.plane = (function () {
     const R = (v) => Math.round(v * 100), key = (q) => R(q[0]) + ',' + R(q[1]) + ',' + R(q[2]), x0 = beside || 0, y1 = ahead || 0, m = (q) => [(q[0] + x0) / 1000, (q[1] + y1) / 1000, q[2] / 1000];
     // ---- a stick, a line of sticks, a paper square on four sticks, a strip of paper on three ----
     const stick = (a, b, mark) => { const ka = key(a), kb = key(b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka; let s = byKey.get(k); if (!s) { s = { id: 'g' + k, a: m(a), b: m(b), mirror: null, part: part, of: of, rank: rank, turn: turn++ }; if (spare) s.spare = spare; sticks.push(s); byKey.set(k, s); } else if (rank < s.rank) { s.rank = rank; s.turn = turn++; s.part = part; s.of = of; s.a = m(a); s.b = m(b); } if (mark) for (const f in mark) if (mark[f]) s[f] = true; if (runs) calls[0].push(s); return s.id; };
-    const line = (a, b, mark) => { const n = runs && runs.length > counts.length ? runs[counts.length] : Math.max(1, Math.ceil(far(a, b) / 47.9)); counts.push(n); for (let i = 0; i < n; i++) stick(mix(a, b, i / n), mix(a, b, (i + 1) / n), mark); };
+    const line = (a, b, mark) => { const n = runs && runs.length > counts.length ? runs[counts.length] : o.lines ? o.lines[counts.length] : Math.max(1, Math.ceil(far(a, b) / 47.9)); counts.push(n); for (let i = 0; i < n; i++) stick(mix(a, b, i / n), mix(a, b, (i + 1) / n), mark); };
     const cell = (a, b, c, d, mark, top) => { const ids = [stick(a, b, mark), stick(b, c, mark), stick(c, d, mark), stick(d, a, mark)], k = ids.slice().sort().join('&'); let s = skinKeys.get(k); if (!s) { s = { id: 'k' + skins.length, sticks: ids, part: part, rank: rank, turn: turn++ }; if (top) s.top = true; if (spare) s.spare = spare; skins.push(s); skinKeys.set(k, s); } if (runs) calls[1].push(s); };
     const strip = (ra, rb, ta, tb, top) => { const s = { id: 'k' + skins.length, sticks: [stick(ra, ta, FL), stick(ra, rb), stick(rb, tb, FL)], part: part, rank: rank, turn: turn++, free: true }; if (top) s.top = true; skins.push(s); if (runs) calls[1].push(s); };
     const lump = (q, mass, more) => lumps.push(Object.assign({ at: m(q), mass: mass, rank: rank }, more, spare ? { spare: spare } : null)), prop = (q, h, nose) => { const e = { at: m(q), of: h }; if (nose) e.nose = true; if (spare) e.spare = spare; props.push(e); };
     // ---- a wing: its ribs, one bay apart, from one end to the other. Each end bends up and back ----
     const [n1, n2] = floors(o, E), m0 = n1 % 2 ? 0 : g / 2; // m0: where the middle of this plane stands from its first body (bays)
+    const H1 = g * (n1 + 1) / 2, turned = (H, i) => Math.max(0, Math.min(1, o.done - Math.max(0, H1 - H + i))), tilts = (H, flat) => { // a wing on its way from one shape to another: the bays from the middle out, each with how far it goes back and up for each bay of its span. turned: how far the bay i from the end of a wing of H bays has its new shape
+      const F = o.from, ang = (N, lo) => (flat || lo < H - N.bays - 1e-6 ? [0, Math.tan(N.root * D)] : [N.rise * D, Math.tan(N.sweep * D)]), now = { root, rise: TI.rise, sweep: TI.sweep, bays: TI.bays }, l = []; for (let i = Math.ceil(H - 1e-6) - 1; i >= 0; i--) { const lo = Math.max(0, H - i - 1), w = turned(H, i), a = ang(F, lo), b = ang(now, lo), up = a[0] + (b[0] - a[0]) * w, t = a[1] + (b[1] - a[1]) * w; l.push([lo, H - i, Math.cos(up), Math.cos(up) * t, Math.sin(up)]); } return l; };
+    const along = (l, a) => { let x = 0, y = 0, z = 0; for (const [lo, hi, c, t, s] of l) { const d = Math.min(a, hi) - lo; if (d <= 0) break; x += d * p * c; y -= d * p * t; z += d * p * s; } return [x, y, z]; }, mids = o.from ? tilts(H1, true) : null; // mids: the tailplane's way, which sweeps as the wing's middle does
     const two = !!o.up, wing = (H, z0, y0, flat) => { const q3 = flat ? H : H - TI.bays, // flat: a wing with no bend. So the second wing of a small plane is a part of a bigger plane's, and the frame that holds every size stays small
-        gt = TI.rise * D, tr = Math.tan(root * D), ts = Math.tan(TI.sweep * D), at = (u) => { const a = Math.abs(u), s = Math.sign(u), i = Math.min(a, q3); let x = i * p, y = -i * p * tr, z = 0; if (a > q3) { const d = (a - q3) * p * Math.cos(gt); x += d; y -= d * ts; z = (a - q3) * p * Math.sin(gt); } return [s * x, y, z]; };
+        gt = TI.rise * D, tr = Math.tan(root * D), ts = Math.tan(TI.sweep * D), path = o.from ? tilts(H, flat) : null, at = (u) => { const a = Math.abs(u), s = Math.sign(u); if (path) { const q = along(path, a); return [s * q[0], q[1], q[2]]; } const i = Math.min(a, q3); let x = i * p, y = -i * p * tr, z = 0; if (a > q3) { const d = (a - q3) * p * Math.cos(gt); x += d; y -= d * ts; z = (a - q3) * p * Math.sin(gt); } return [s * x, y, z]; };
       const W = (u, j) => { const q = at(u); return [q[0], y0 + q[1] - j * p, z0 + q[2] - j * p * ti]; }, cols = []; for (let i = 0; i < 2 * H; i++) cols.push(-H + i);
       const low = (u, j) => { const a = W(u, j), b = W(u + 1, j), s = Math.sign(a[0] + b[0]) || 1, [i, e] = Math.abs(a[0]) < Math.abs(b[0]) ? [a, b] : [b, a], q = Math.atan2(e[2] - i[2], Math.abs(e[0] - i[0])); return [(a[0] + b[0]) / 2 + s * SD * Math.sin(q), (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 - SD * Math.cos(q)]; }; // the lower joint of the spar under row j, in the middle of the column from rib u to rib u + 1
       const nth = (u) => (u >= q3 ? 0.5 + Math.round(2 * (q3 + m0) / g) * 0.04 + (u - q3) * 0.001 : u < -q3 ? 0.52 + Math.round(2 * (q3 - m0) / g) * 0.04 + (-q3 - 1 - u) * 0.001 : (u + m0 + 100) * 0.001); // a column's place in the order: the flat ones from left to right, then each end from its root out
@@ -2529,7 +2546,7 @@ FBF.plane = (function () {
       else pod(b, seat(o, h), rk(h));
       part = 'tail'; rank = rk(h) + 5; const K = (k, sd) => [x + sd * BW, y0 + k * p, zt - BH], K0 = (k) => [x, y0 + k * p, zt - BH], Z = (k, i) => [x + i * p, y0 + k * p, zt]; // the tail keel under the pylon, and its braces
       for (let k = kT; k >= kE; k--) for (const sd of [-1, 1]) { stick(Z(k, 0), K(k, sd), IN); stick(K(k, sd), K0(k), IN); if (k > kE) stick(K(k, sd), K(k - 1, sd), IN); stick(b.low(k, sd), Z(k, 0), IN); if (k === kT || k === kE) stick(b.low(k, sd), tailAt(x + sd * p, k), IN); } });
-    function tailAt(x, k) { return [x, k * p - Math.abs(x) * Math.tan(root * D), zt]; } // a place on the tailplane: it sweeps as the wing's middle does
+    function tailAt(x, k) { return [x, k * p + (mids ? along(mids, Math.abs(x) / p)[1] : -Math.abs(x) * Math.tan(root * D)), zt]; } // a place on the tailplane: it sweeps as the wing's middle does
     of = -1; rank = 100; spars(w1); rank = 110;
     hulls.forEach((u, h) => { if (!fuse(h)) return; of = h; for (const j of [1, 3]) for (const sd of [-1, 1]) line(w1.low(sd > 0 ? u : u - 1, j), lo([X(h), w1.y(u) - j * p, zp], sd), BR); }); of = -1; // each spar's lower chord is tied to the fuselage's
     // ---- the tail: one tailplane across all hulls, and a rudder on each ----
@@ -2649,11 +2666,18 @@ FBF.layout = (function () {
     const b = L.ballast; if (!Array.isArray(b) || b.length < 2 || b.length > 4 || !b.every((x) => x >= 0 && x <= 20)) return null; o.ballast = [Number(b[0]), Number(b[1]), Number(b[2]) || BASE.ballast[2], Number(b[3]) || 0]; const n = (v, d) => Math.max(1, Math.min(SIZES, Math.round(Number(v) || d))); o.size = n(L.size, 1); if (L.most) o.most = n(L.most, 5); o.grows = L.grows !== false; return o; }
   function read() { try { return good(JSON.parse(globalThis.localStorage.getItem(KEY) || 'null')); } catch (e) { return null; } }
   function write(L) { try { globalThis.localStorage.setItem(KEY, JSON.stringify(L)); return true; } catch (e) { return false; } }
-  function fly() { // on the flying page, before the game makes its plane: the layout in the storage becomes the game's plane, and the logs name it. A saved flight of another layout goes, since its parts fit that plane alone. Returns the layout, or null for the page's own plane
-    const L = read(); if (!L) return null; Object.assign(stage(), entry(L)); FBF.BUILD.id = FBF.BUILD.id.replace(/A$/, 'P') + ' ' + key(L); FBF.BUILD.title = 'My plane'; if (globalThis.document) globalThis.document.title = 'My plane';
-    try { const s = globalThis.localStorage, now = key(L) + '|' + L.ballast.join(',') + (L.grows ? '' : '|' + L.size); if (s.getItem(FLOWN) !== now) { for (const k of Object.keys(s)) if (k.startsWith('fbf2.shape.flight')) s.removeItem(k); s.setItem(FLOWN, now); } } catch (e) { /* no storage: no saved flight either */ }
+  const WAYS = ['tip', 'lean', 'sweep', 'root'], TURN = 'fbf2.shape.turn', mark = (L) => key(L) + '|' + L.ballast.join(',') + (L.grows ? '' : '|' + L.size); // WAYS: the numbers that a plane can change in flight (reshape.js): how its wing bends. mark: the name of a plane in the storage
+  function named(m) { try { const [a, b, c] = m.split('|'), v = a.split(','), o = {}; if (c || v.length !== NUMS.length) return null; NUMS.forEach((k, i) => { o[k] = Number(v[i]); }); o.ballast = b.split(',').map(Number); return good(o); } catch (e) { return null; } } // the plane of such a name, or null (one that does not grow)
+  function bends(A, L) { return !!A && !!L && A.grows && L.grows && key(A) !== key(L) && NUMS.every((k) => WAYS.includes(k) || num(A, k) === num(L, k)); } // does only the wing's bend differ
+  const flight = (s) => Object.keys(s).filter((k) => k.startsWith('fbf2.shape.flight'));
+  function before() { try { const s = globalThis.localStorage; return flight(s).length ? named(s.getItem(FLOWN) || '') : null; } catch (e) { return null; } } // the plane of the flight in the storage, or null
+  function fly() { // on the flying page, before the game makes its plane: the layout in the storage becomes the game's plane, and the logs name it. A saved flight of another layout goes, since its parts fit that plane alone. When only the wing's bend is another one, the flight stays, and the spider bends the plane as it flies (turn, for reshape.js). Returns the layout, or null for the page's own plane
+    const L = read(); if (!L) return null; api.now = L; Object.assign(stage(), entry(L)); FBF.BUILD.id = FBF.BUILD.id.replace(/A$/, 'P') + ' ' + key(L); FBF.BUILD.title = 'My plane'; if (globalThis.document) globalThis.document.title = 'My plane';
+    try { const s = globalThis.localStorage, now = mark(L), was = s.getItem(FLOWN), A = before(); let t = JSON.parse(s.getItem(TURN) || 'null'); if (was !== now) { t = bends(A, L) ? { a: was, b: now, old: true, form: -1, ranks: 0, log: [], end: -1 } : null; if (t) s.setItem(TURN, JSON.stringify(t)); else { s.removeItem(TURN); for (const k of flight(s)) s.removeItem(k); } s.setItem(FLOWN, now); }
+      if (t && t.b === now) { t.from = named(t.a); if (t.from && Array.isArray(t.log)) api.turn = t; } } catch (e) { /* no storage: no saved flight either */ }
     return L; }
-  return { NEED: NEED, snap: snap, most: most, at: at, next: next, room: room, BASE: BASE, REACH: REACH, NUMS: NUMS, key: key, entry: entry, design: design, read: read, write: write, fly: fly };
+  const api = { now: null, turn: null, WAYS: WAYS, bends: bends, before: before, NEED: NEED, snap: snap, most: most, at: at, next: next, room: room, BASE: BASE, REACH: REACH, NUMS: NUMS, key: key, entry: entry, design: design, read: read, write: write, fly: fly };
+  return api;
 })();
 
 // The builder's words: what each number means, and why a handle changes it. The page picks a line by what the measurement shows, never by what the line says:
@@ -2915,7 +2939,7 @@ FBF.draw = (function () {
   const rows = {}; for (const id in LS.ROWS) { const r = LS.ROWS[id], b = document.createElement('button'); b.className = 'r'; b.innerHTML = '<span></span><span class="v"></span><span class="bar"><b></b><i></i><s></s></span>'; b.children[0].textContent = r.name; b.setAttribute('aria-pressed', 'false'); b.onclick = () => { picked = picked === id ? null : id; part = null; moving = true; fill(); say(); }; $('rows').appendChild(b); rows[id] = b; }
   const num = (id, v) => { const r = LS.ROWS[id]; return (v < 1 && r.d ? v.toFixed(2) : v.toFixed(r.d)) + (r.unit === '\u00b0' || r.unit === '\u00d7' || r.unit[0] === '\u00b0' ? '' : ' ') + r.unit; }, gain = (id, a, b) => LS.ROWS[id].better * Math.log(b[id] / a[id]); // gain: how much better b is than a, as a share
   function fill() { const n = now.num[E], b = base[E]; $('rows').className = n && b ? '' : 'wait'; for (const id in rows) { const el = rows[id]; el.setAttribute('aria-pressed', String(picked === id)); if (!n || !b) continue; const g = gain(id, b, n), v = el.children[1], bar = el.children[2], x = Math.max(6, Math.min(100, 50 * Math.exp(g))); v.textContent = (g > 0.012 ? '\u25b2 ' : g < -0.012 ? '\u25bc ' : '') + num(id, n[id]); v.className = 'v' + (g > 0.012 ? ' up' : g < -0.012 ? ' down' : ''); bar.children[0].style.width = Math.min(50, x) + '%'; const i = bar.children[1]; i.className = g > 0 ? 'up' : 'down'; i.style.left = Math.min(50, x) + '%'; i.style.width = Math.abs(x - 50) + '%'; }
-    $('kg').textContent = n ? Math.round(1000 * n.kg) + ' g' : ''; $('fly').disabled = !whole(now); $('fly').textContent = now.grows === false ? 'Fly it with ' + E + (E === 1 ? ' engine' : ' engines') : 'Fly it'; $('base').disabled = LY.key(L) === LY.key(LY.BASE); for (const q of $('size').querySelectorAll('button')) { q.setAttribute('aria-pressed', String(+q.textContent === E)); q.hidden = +q.textContent > ends(now); } if (told !== tale()) say(); }
+    $('kg').textContent = n ? Math.round(1000 * n.kg) + ' g' : ''; $('fly').disabled = !whole(now); $('fly').textContent = now.grows === false ? 'Fly it with ' + E + (E === 1 ? ' engine' : ' engines') : LY.bends(LY.before(), Object.assign({}, now.L, { grows: true })) ? 'Bend it in flight' : 'Fly it'; $('base').disabled = LY.key(L) === LY.key(LY.BASE); for (const q of $('size').querySelectorAll('button')) { q.setAttribute('aria-pressed', String(+q.textContent === E)); q.hidden = +q.textContent > ends(now); } if (told !== tale()) say(); }
   const tale = () => now.key + E + (now.num[E] ? 1 : 0) + (base[E] ? 1 : 0) + (picked || '') + (part || '') + now.grows + (note && whole(now) ? 1 : 0); let told = ''; const put = (h, lines) => { const s = $('say'); s.textContent = ''; if (h) { const e = document.createElement('h2'); e.textContent = h; s.appendChild(e); } for (const l of lines) { const p = document.createElement('p'); for (const q of Array.isArray(l) ? l : [l]) { if (q && q.c) { const b = document.createElement('b'); b.className = q.c; b.textContent = q.t; p.appendChild(b); } else p.appendChild(document.createTextNode(q)); } s.appendChild(p); } };
   function why(a, b) { // the change from the plane a to the plane b in words: the most that it gains and the most that it pays, each with its reason
     const ways = LY.NUMS.filter((k) => a.L[k] !== b.L[k] && (a.L.up || b.L.up || !['set', 'over', 'stack'].includes(k))).map((k) => LS.way(k, a.L, b.L).split(' ')), na = a.num[E], nb = b.num[E], all = []; if (!ways.length) return null; for (const id in LS.ROWS) { const g = gain(id, na, nb); if (Math.abs(g) < LEAST || num(id, na[id]) === num(id, nb[id])) continue; let t = 0; const rank = (k) => { const i = LS.RANK[id].indexOf(k); return i < 0 ? 9 : i; }; for (const [k, w] of ways.slice().sort((p, q) => rank(p[0]) - rank(q[0]))) { const y = (LS.WHY[k][w] || {})[id]; t = t || (y && y[g > 0 ? 0 : 1]); } all.push({ id: id, g: g, t: t || '' }); } // with no reason that fits, the number stands alone
