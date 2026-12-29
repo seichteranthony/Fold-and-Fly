@@ -23,14 +23,17 @@ FBF.slowmo = (function () {
   const PARTS = 15, HOLD = 20, NONE = 0xFFFFFFFF; // Tony's: 15 lost parts take the slow motion to the bottom pip. And the real s that the depth holds after a hit's last impact or break: Tony's 20 (build 217. Builds 197 to 216:
   // Claude's 0.8)
   const S = { hold: HOLD }; // build 197: the options' impact time sets it
+  // Build 326 (Tony, 2026-12-29: "It's really jarring how the speed drops too near trees."): a wing's tip that brushed a tree at 4 m/s took the game to the bottom pip, 13% of its speed, and held it there for the 20 s of the impact time while the plane flew on. The hold is there to show a crash (his calls of builds 145 and 217). Now a plane that flies on lets the slow motion go:
+  // once it touched nothing and broke nothing for FREE s of game time, and still has ON of the speed and WHOLE of the mass that it had at the hit (Claude's numbers). The crash camera goes back behind the plane then (proc/rig.js)
+  const FREE = 0.1, ON = 0.5, WHOLE = 0.85;
   function make(St) { // the design's stations along the span (as proc/touch.js's cut), each stick's middle, and the glue's numbers
     const xs = Float64Array.from(Array.from(new Set(Array.from({ length: St.n }, (_, i) => Math.round(St.pos[i * 4] * 1e6)))).sort((a, b) => a - b), (v) => v * 1e-6);
     const mid = new Float64Array(St.nS * 3); for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4] * 4, j = St.lnk[k * 4 + 1] * 4; for (let c = 0; c < 3; c++) mid[k * 3 + c] = 0.5 * (St.pos[i + c] + St.pos[j + c]); }
     const B = FBF.PHYS.build, g = B.glue, w = B.stick.width, area = 4 * w * w; // the four sides that grip an end, one stick width deep (Tony's call 1B at build 112)
     const s = g.strength * g.whole, fEnd = s * (area + g.endGrain * w * w), eEnd = s * s * g.t / (2 * g.E) * area; // N: a glued end's strength in pull; J: the energy its glue holds at that strength. Build 230: at a whole joint, as the first end to let go has it
-    return { St: St, xs: xs, mid: mid, fEnd: fEnd, eStick: 2 * eEnd, on: 0, until: 0, t: 0, breaks: -1, guess: 0, depth: 0, from: 0, asked: 0, crashes: 0, order: new Int32Array(St.nS), dep: new Float64Array(St.nS), last: null }; // from: the first step that counts (a reset's). asked (build 284): the depth that the page asks for before a hit (ask)
+    return { St: St, xs: xs, mid: mid, fEnd: fEnd, eStick: 2 * eEnd, on: 0, until: 0, t: 0, breaks: -1, guess: 0, depth: 0, from: 0, asked: 0, crashes: 0, free: 0, v0: 0, m0: 0, flew: 0, freed: 0, order: new Int32Array(St.nS), dep: new Float64Array(St.nS), last: null }; // from: the first step that counts (a reset's). asked (build 284): the depth that the page asks for before a hit (ask)
   }
-  function reset(M, C, s) { M.on = 0; M.until = 0; M.t = 0; M.breaks = -1; M.guess = 0; M.depth = 0; M.last = null; M.asked = 0; M.from = s || 0; if (C) C.goal = 0; } // home, a throw or a set (from step s): no hit holds the slow motion, and the clock eases back to the top pip
+  function reset(M, C, s) { M.on = 0; M.until = 0; M.t = 0; M.breaks = -1; M.guess = 0; M.depth = 0; M.last = null; M.asked = 0; M.free = 0; M.flew = 0; M.from = s || 0; if (C) C.goal = 0; } // home, a throw or a set (from step s): no hit holds the slow motion, and the clock eases back to the top pip
   function guess(M, ring, o, Sx, Wn) { // the fast solve of the one rank for the hit in the summary at o: the slow motion's depth. Sx: the plane as it stands (its joints and their rest middle)
     const St = M.St, P = St.pos, f = ring.f, j = ring.u[o + 25], va = f[o + 26]; if (j === NONE || j >= St.n) return 0;
     let Mm = 0, I = 0; const c = Sx ? Sx.c : [0, 0, 0], jm = Sx ? Sx.m : St.jointMass, on = (i) => !Sx || Sx.on[i] === 1, built = (s) => !Sx || (Sx.mrk[s] & 100) === 0, paper = (s) => !Sx || !FBF.energy.bare(Sx.mrk[St.nS + s]); // (build 205: only the parts that stand. The frame holds the parts of every form of the plane)
@@ -61,11 +64,13 @@ FBF.slowmo = (function () {
     const o = FBF.ring.at(ring, s), f = ring.f, u = ring.u, fl = u[o + 14], hold = (fl & FBF.LAYOUT.flag.hold) !== 0, br = u[o + 13] >>> 8; // br: the breaks' count of the plane's own (the broken glued ends, plus 4096 for each snapped stick). Build 208: up to 207 it was the count of all, and a lost part that broke up on the ground held the slow motion while the plane flew on
     M.t += f[o + 12];
     const hit = u[o + 25] !== NONE && f[o + 26] > FBF.PHYS.course.stopSpeed && !hold, broke = M.breaks >= 0 && br !== M.breaks; M.breaks = br;
-    if (hit && !M.on) { const d = guess(M, ring, o, Sx, Wn); M.guess = d; if (d > 0) { M.on = 1; M.depth = d; M.until = M.t + S.hold * FBF.clock.scaleAt(C, d); M.crashes++; if (d > C.goal) C.goal = d; } } // M.crashes: one more crash, for the camera (proc/rig.js)
+    const V = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]); M.free = hit || broke || (fl & FBF.LAYOUT.flag.touch) !== 0 ? 0 : M.free + f[o + 12];
+    if (hit && !M.on) { const d = guess(M, ring, o, Sx, Wn); M.guess = d; if (d > 0) { M.v0 = V; M.m0 = f[o]; M.flew = 0; M.on = 1; M.depth = d; M.until = M.t + S.hold * FBF.clock.scaleAt(C, d); M.crashes++; if (d > C.goal) C.goal = d; } } // M.crashes: one more crash, for the camera (proc/rig.js)
     else if (M.on && (hit || broke)) M.until = M.t + S.hold * FBF.clock.scaleAt(C, M.depth); // the hold's real s as game time at the depth's scale
-    if (M.on && M.t > M.until) { M.on = 0; M.depth = 0; C.goal = M.asked; }
+    const flew = M.on && M.free > FREE && V > ON * M.v0 && f[o] > WHOLE * M.m0; if (flew) { M.flew = 1; M.freed++; } // freed: how often, for the numbers to copy; (for the camera: proc/main.js's fn[FN.crash])
+    if (M.on && (flew || M.t > M.until)) { M.on = 0; M.depth = 0; C.goal = M.asked; }
   }
   function ask(M, C, x) { // build 284: the page slows time to the scale x before a hit (proc/jump.js), between the two pips, and 0 lets go. A hit's own depth holds beside it
     const t = FBF.clock.top(C), b = Math.min(C.bottom, t), d = x > 0 && x < t && b < t ? Math.min(1, Math.log(x / t) / Math.log(b / t)) : 0; M.asked = d; C.goal = Math.max(M.on ? M.depth : 0, d); }
-  return { make: make, reset: reset, look: look, guess: guess, ask: ask, PARTS: PARTS, HOLD: HOLD, S: S };
+  return { make: make, reset: reset, look: look, guess: guess, ask: ask, PARTS: PARTS, HOLD: HOLD, FREE: FREE, S: S };
 })();

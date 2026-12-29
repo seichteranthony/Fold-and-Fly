@@ -651,19 +651,23 @@ fn past(k: u32) -> bool { return select(k >= D.k.y, k >= D.s.y + 2u * D.k.z, k >
 fn flies() -> bool { return S.wk.w > 0.5 && S.wk.w < 1.5; } // build 247: the step's input: the plane flies free (proc/keeper.js's calm at 1), so the step takes its own short list of kernels (particle/engine.js's calm): no search for contacts, the start at the carried shape, and the whole of one coarse correction
 fn rolls(fl: u32) -> bool { return S.wk.w > 1.5 && (fl & (F_SUB | F_HIT | F_HOLD)) == 0u; } // build 247: the input at 2 (the plane rolls or rests), in a slot with no impact (fl: its flags). It too starts at the carried shape and takes the whole of its correction, as the searches did in each such slot of the study's landings and rolls, so their kernels return at once
 fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupUniformLoad(&wflag); } // the slot's flags, the same for the whole workgroup (a storage read is not uniform)
+fn shareAt(d: vec3<f32>, vm: vec3<f32>, v2: f32, k2: f32) -> f32 { // build 326 (test/cpu_step.js's shareAt; Tony, 2026-12-29: "It's really jarring how the speed drops too near trees."): the share of the plane's mass that comes on behind a contact, which lies d from its middle: 1 / (1 + b2 / k2), b the way at which the plane's middle passes the contact. All of it for a nose, a fifth for a wing's tip: there the plane swings round the
+  // contact and flies on. Up to build 323 the whole of the middle's speed counted at every contact, so a wing's tip that brushed a trunk took 176 slots, and an outer wing 411
+  if (!(v2 > 1e-12) || !(k2 > 1e-12)) { return 1.0; } let a = dot(d, vm); let b2 = max(0.0, dot(d, d) - a * a / v2); return k2 / (k2 + b2);
+}
 @compute @workgroup_size(64) fn tdecide(@builtin(local_invocation_index) li: u32) { // the slot's header from the contacts touchJ and touchS found (D.a.x 0: the step's move: the slot's kind; 1: a substep's own contacts, only in a substep; 2 (build 180): a round's contacts; 3 (build 247): 0 in a step that flies free, where no search ran and nothing touches)
   let n = D.k.x; let nS = D.k.y; let free = D.a.x == 3u; let mode = select(D.a.x, 0u, free); let fl0 = uflags(li);
   if (mode == 1u && (fl0 & F_SUB) == 0u) { return; }
   if (Wd.n.z > 0u) { for (var s = li; s < WODN; s += 64u) { atomicStore(&wst[WSW * s + 7u], atomicExchange(&wst[WSW * s + 11u], 0u)); } } // the search's count of the points on each limb, for the next search's planes
-  var mv = vec4<f32>(0.0);
-  for (var j = li; j < n; j += 64u) { if (!onPlane(j)) { continue; } let m = 1.0 / pos[2u * j].w; mv += vec4<f32>(m * vel[j].xyz, m); } // build 208 (test/cpu_step.js's step): the plane's own middle
-  wa[li] = mv;
+  var mv = vec4<f32>(0.0); var mx = vec4<f32>(0.0); let x0 = xP(min(pcs[3u * D.s.x], D.s.x - 1u)); // x0: the plane's lowest joint, from which its places are taken, so that f32 holds them
+  for (var j = li; j < n; j += 64u) { if (!onPlane(j)) { continue; } let m = 1.0 / pos[2u * j].w; mv += vec4<f32>(m * vel[j].xyz, m); let d = dif(xP(j), x0); mx += m * vec4<f32>(d, dot(d, d)); } // build 208 (test/cpu_step.js's step): the plane's own middle
+  wa[li] = mv; wb[li] = mx;
   workgroupBarrier();
   for (var s = 32u; s > 0u; s = s >> 1u) {
-    if (li < s) { wa[li] += wa[li + s]; }
+    if (li < s) { wa[li] += wa[li + s]; wb[li] += wb[li + s]; }
     workgroupBarrier();
   }
-  let vm = wa[0].xyz / wa[0].w;
+  let vm = wa[0].xyz / wa[0].w; let xm = wb[0].xyz / wa[0].w; let k2 = wb[0].w / wa[0].w - dot(xm, xm); let v2 = dot(vm, vm); // xm: the plane's middle from x0; k2: the square of how far its mass lies from there (shareAt)
   workgroupBarrier();
   let C = (n + nS + 63u) / 64u; let e0 = li * C; let e1 = select(min(e0 + C, n + nS), e0, free); var cnt = 0u;
   var fast = -1e30; var gnd = 0.0; var hard = 0.0; var dm = 1e30; var fo = -1e30; var bj = NONE; var bx = vec3<f32>(0.0); var bn = vec3<f32>(0.0); // each lane a run of the list: the joints, then the sticks; gnd: a joint's plane is the ground's; fo, bj, bx, bn (build 181; build 208: of the plane's own): the lane's fastest contact, its approach, joint, place and normal
@@ -674,7 +678,7 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
       for (var p = 0u; p < np; p++) {
         if (onTurf(e, p)) { continue; } if (onLeg(e, p)) { gnd = 1.0; continue; } hard = 1.0; // build 212: a leg takes the ground softly, so its contact is no hit and its slot stays whole
         let q = -yb[yp(e) + 2u + 2u * p].x; if (fract(max(q, 0.0)) > 0.25) { continue; } // a light limb is no hit (softOf)
-        let a = yb[yp(e) + 1u + 2u * p]; var va = -dot(a.xyz, vel[e].xyz); if (mine) { va = max(va, -dot(a.xyz, vm)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); } // build 208: the plane's middle's speed counts for the plane's own contacts alone. Before, a square that only lay on the ground took the plane's speed, and it made every slot an impact's while the plane flew on
+        let a = yb[yp(e) + 1u + 2u * p]; var va = -dot(a.xyz, vel[e].xyz); if (mine) { va = max(va, -dot(a.xyz, vm) * shareAt(dif(xP(e), x0) - xm, vm, v2, k2)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); } // build 208: the plane's middle's speed counts for the plane's own contacts alone. Before, a square that only lay on the ground took the plane's speed, and it made every slot an impact's while the plane flew on
         if (mine && va > fo) { fo = va; bj = e; bx = ab(xP(e)); bn = a.xyz; }
         fast = max(fast, va); gnd = max(gnd, yb[yp(e) + 2u + 2u * p].x); if (va > 0.0) { dm = min(dm, max(a.w, Wd.t.x) / va); }
       }
@@ -682,7 +686,7 @@ fn uflags(li: u32) -> u32 { if (li == 0u) { wflag = flags(); } return workgroupU
       let k = e - n; if (!hasPoint(k)) { continue; }
       cnt += 1u; hard = 1.0; let lk = lnk[k]; let mine = onPlane(lk.x);
       let q = yb[ys(k) + 2u].z; if (fract(q) > 0.25) { continue; }
-      let t = yb[ys(k) + 2u].x; let a = yb[ys(k)]; var va = -dot(a.xyz, (1.0 - t) * vel[lk.x].xyz + t * vel[lk.y].xyz); if (mine) { va = max(va, -dot(a.xyz, vm)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); }
+      let t = yb[ys(k) + 2u].x; let a = yb[ys(k)]; var va = -dot(a.xyz, (1.0 - t) * vel[lk.x].xyz + t * vel[lk.y].xyz); if (mine) { va = max(va, -dot(a.xyz, vm) * shareAt((1.0 - t) * dif(xP(lk.x), x0) + t * dif(xP(lk.y), x0) - xm, vm, v2, k2)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); }
       if (mine && va > fo) { fo = va; bj = select(lk.y, lk.x, t < 0.5); bx = (1.0 - t) * ab(xP(lk.x)) + t * ab(xP(lk.y)); bn = a.xyz; }
       fast = max(fast, va); if (va > 0.0) { dm = min(dm, max(a.w, Wd.t.x) / va); }
     }

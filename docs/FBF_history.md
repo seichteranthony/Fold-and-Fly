@@ -4178,3 +4178,22 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **What changed.** The burst of a hard hit is two thirds as wide as in build 324: 0.28 m of radius for each root of a joule (`NUM` in `render/burst.js`). The start plane's nose at 3.9 m/s makes one of 16 cm, so its longest pulls end a little outside the prop's circle. The smallest and the largest burst shrank with it, to 5 cm and 1.1 m.
 
 **Checks here.** 568 of 568 unit tests, and a flight into a tree in light and dark mode with no error. Not seen on a phone.
+
+### Build 326: full speed near trees (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 18:09 UTC, with build 320's phone log: "Start with the trees next. It's really jarring how the speed drops too near trees. It should just be adding fairly simple collision geometry when it's close enough to need to be ready for a hit." His log: nearer than 12 m to a tree the game ran at 6% of real time.
+
+**What the log and the lab showed.** The collision lines of the wood cost next to nothing for a plane that touches none of them. Four other things slowed the game:
+- **The slow motion.** A wing tip that brushed a tree at 4 m/s took the game to 13% of its speed, and his 20 s of impact time held it there although the plane flew on.
+- **Tiny steps.** Each contact counted the speed of the whole plane, so that brush took 176 steps, and an outer wing's 411, at 16 ms each.
+- **Loose paper.** The curled sheets of build 308 cost 5 ms in the picture and 9 ms in the small viewport on his phone, because each corner of each piece worked out its whole bend anew.
+- **The pictures came first.** At the fixed 60 pictures a second the steps got what the pictures left, and near trees that was next to nothing. A second rule halved the game's speed whenever wood stood on the plane's way.
+
+**What changed.**
+- **The game goes first** (`proc/pacer.js`): the steps take what they need of each refresh, and the pictures go to 30 a second when both do not fit, also at the fixed 60. They come back to 60 by themselves.
+- **A touch costs what it moves**: a contact counts the share of the plane's mass that comes on behind it. The brushed wing tip takes 31 steps in place of 176, with the same breaks. A nose crash stays as it was.
+- **The slow motion lets go** of a plane that flies on, a tenth of a second of game time after its last contact, and the crash camera goes home with it. A crash keeps its 20 s.
+- **The loose paper** looks the same. Its bend is worked out once a picture for both views, and a sheet that is small on the screen has fewer cells. On the software GPU the loose paper of a wreck takes a sixth of the time that it took.
+- **After a hit or a break** the whole solve stays on for a tenth of a second (0.2 s and half a second before). Six crashes of the lab broke the same ends.
+
+**Checks here.** 574 of 574 unit tests. The GPU against the CPU step: right in the tree hit, the debris, the bumps, a kick and the growth. The page flies with no error, and the wreck's picture shows the same loose sheets as before. The brushed wing broke 72 ends in place of 69, and six crashes on the ground 4% fewer in all. In a model of his phone the flight past trees keeps 100% of its speed, and a brushed wing tip slows it for about 2 s of real time (over 30 s before). No phone has run it.

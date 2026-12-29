@@ -39,6 +39,7 @@ FBF.rig = (function () {
   // hit's look and the wood hit's dip, s of game time ahead, m past the plane's reach, m over the ground, the props' cut (the pull's share left)
   const SEE = 16, SOFT = 0.2, W_UP = 6, SOON = [0, 0.4, 0.8]; // build 224 (Claude's numbers): the points of the line to the eye that are looked at; how far over the ground the spring holds the eye, as a share of the pole; its rad/s of real time; s of game time ahead
   const ASIDE = 0.4, STAY = 0.2, FAR = 2.2, LEAP = 0.15, W_BY = 8, W_GO = 5; // the woods (Claude's numbers): m from the bark at which the line passes, at the eye; the side on which the eye goes round now counts as so much nearer; the most that it goes round (rad); a goal that moves by more in one picture (rad) is another side; the springs' rad/s of real time, for a trunk that pushes and for a change of sides
+  const HOMEWARD = 1.2, ROUND = 0.6; // build 326 (Claude's numbers): a plane that brushed something and flies on (proc/slowmo.js) takes the crash's move back: within so many s of real time, and so many more for each rad that the eye had gone round
   const FLY = 40, ZOUT = 0.96, PIV = 0.05; // the starts of the options' pips (build 217, Tony's own values; with ZOOM 0.35 the nearest. Builds 197 to 216: 14 s, 2 and 0.45): an orbit's real s and the farthest view. And Claude's pivot over the balance point (a share of the rest distance: "slightly higher")
   const S = { zin: ZOOM, zout: ZOUT, fly: FLY }; // build 197: the options set them (proc/opts.js)
   const OUT = 1, IN = 60, SETTLE = 5.834, W_OUT = SETTLE / OUT, W_IN = SETTLE / IN; // build 241, Tony's: s of real time in which a size of the view's frame grows, and in which it shrinks. SETTLE: a critically damped spring of the rate w stands within 2% of its goal after SETTLE / w
@@ -52,7 +53,7 @@ FBF.rig = (function () {
     up: 0, upv: 0, ap: new Float64Array(3), apOn: 0, // up (build 224): how much higher the eye looks from than its rest, for the ground (rad)
     by: 0, byv: 0, go: 0, lp: 0, lpv: 0, // by: how far the eye goes round for a trunk (rad), go: its goal, lp: what is left of a change of sides
     apGround: 0, seen: -1, crashes: 0, pull: 0, pullHi: 0, pullMax: 0,
-    mv: { on: 0, t: 0, T: 1, s: -1, r: 1, d: 0, orbit: 0, A: 0, W: 0, z: 0, e: 0, look: 0, d0: 0, e0: 0, l0: 0 } }; // g*: the rest (az, el, L, and their speeds); d*: the move's offsets from it; ap: the newest hit's place
+    mv: { on: 0, hit: 0, out: 0, back: 0, lw: 0, t: 0, T: 1, s: -1, r: 1, d: 0, orbit: 0, A: 0, W: 0, z: 0, e: 0, look: 0, d0: 0, e0: 0, l0: 0 } }; // g*: the rest (az, el, L, and their speeds); d*: the move's offsets from it; ap: the newest hit's place
   // mv: the move (t, T: real s; s: its first way, toward the hit's side; r: an orbit's way round; W: its wobble; d: its depth; orbit: 1 for a whole turn; A: a swoop's swing; z: its zoom's share; e: its dip; look: its look's share; d0, e0, l0: the offsets at its start)
   const H = { az: 0, el: 0, on: false, x: 0, y: 0, back: false }, TURN = 1.6, TIP = 1.0, STILL = 0.15, HOME = 0.6, OFF = 10 * Math.PI / 180, SPIN = 0.4, UP = [-14 * Math.PI / 180, 80 * Math.PI / 180]; // the hand (Tony, 2026-11: "a ball globe looking map thing that you can drag and rotate as an additional rotation control joystic for smooth pans"; render/dials.js's ball), with build 94's numbers: how far the finger turned the view round and up (rad), the finger on the ball (x, y: -1 to 1 from its middle), and whether the view glides back. TURN and TIP: rad/s with the finger at the edge, STILL: the share round the middle where nothing turns, HOME: s in which it glides back, OFF and SPIN: the bank (rad) and the view's own turn (rad/s) from which it does. UP: how low and how high the eye may look from (rad)
   function hand(on, x, y) { H.on = on; H.x = x; H.y = y; if (on) H.back = false; }
@@ -98,7 +99,7 @@ FBF.rig = (function () {
     const yaw = I > 0 ? f[o + 11] / I : 0; // the plane's yaw (rad/s of game time), as a ball of its spread
     const toHit = !cutProps && Math.abs(lat) > 0.02 ? (lat > 0 ? -1 : 1) : 0, turn = Math.abs(yaw) > 0.2 ? (yaw > 0 ? 1 : -1) : 0; // az's way toward the hit's side (the left: az falls), and the turn's (a left turn: az rises)
     M.s = toHit || -turn || -1; M.r = turn || -M.s; // first toward the hit's side or the inside of the turn, then round the way the plane turns (with no turn known, the way that a hit on that side turns it)
-    const g = cutProps ? 1 : Math.min(1, d / ORB); M.on = 1; M.t = 0; M.d = d; M.orbit = cutProps || d >= ORB ? 1 : 0;
+    const g = cutProps ? 1 : Math.min(1, d / ORB); M.on = 1; M.hit = cutProps ? 0 : 1; M.out = 0; M.t = 0; M.d = d; M.orbit = cutProps || d >= ORB ? 1 : 0;
     M.A = M.orbit ? 0 : SWOOP * g; M.W = M.orbit && !cutProps ? WOB : 0; M.T = M.orbit ? S.fly : S.fly * (SW0 + SW1 * g); M.z = cutProps ? 0 : Math.min(1, d); M.look = cutProps ? 0 : Math.min(1, 2 * d);
     M.e = cutProps ? 0 : ((R.apGround ? LOW : -DIP) - DOWN) * g; M.d0 = wrap(R.dAz); M.e0 = R.dEl; M.l0 = R.dL;
   }
@@ -118,11 +119,14 @@ FBF.rig = (function () {
       if (crashN !== R.crashes) { R.crashes = crashN; if (crashD > 0 && (!M.on || crashD > M.d + 0.2)) start(course, I, f, o, crashD, false, DOWN); } // a new crash (a bigger one starts a new move from the eye as it stands)
       R.pullMax = Math.max(pull, R.pullMax * Math.exp(-dt / 30)); R.pullHi = Math.max(pull, R.pullHi * Math.exp(-dt / 0.25)); // the props' cut from full: the pull falls from near the flight's most to under CUTOFF of it
       if (R.pullHi > 0.8 * R.pullMax && R.pullMax > 1e-3 && pull < CUTOFF * R.pullHi && R.pull >= CUTOFF * R.pullHi && !M.on) { start(course, I, f, o, 0, true, DOWN); R.pullHi = pull; } R.pull = pull;
-      if (M.on) {
+      if (M.on && M.hit && !M.out && crashD < 0) { M.out = HOMEWARD + ROUND * Math.abs(wrap(R.dAz)); M.back = 0; M.d0 = wrap(R.dAz); M.e0 = R.dEl; M.l0 = R.dL; } // build 326: the hit let the plane fly on
+      if (M.on && M.out) { M.back += dt; const q = 1 - S5(M.back / M.out); R.dAz = M.d0 * q; R.dEl = M.e0 * q; R.dL = M.l0 * q; lw = M.lw * q; if (M.back >= M.out) { M.on = 0; M.out = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; } }
+      else if (M.on) {
         M.t += dt; const u = Math.min(1, M.t / M.T), s5 = S5(u), b = BUMP(u);
         R.dAz = M.d0 * (1 - s5) + (M.orbit ? M.r * 2 * Math.PI * S5((u - U0) / (1 - U0)) + M.s * M.W * BUMP(0.5 * u / U0) : M.s * M.A * b); R.dEl = M.e0 * (1 - s5) + M.e * b; R.dL = M.l0 * (1 - s5) - (1 - S.zin) * M.z * L0 * b; // an orbit: the wobble out and back by 2 U0, the sweep from U0
         const hx = R.ap[0] - P[0], hy = R.ap[1] - P[1], hz = R.ap[2] - P[2], away = Math.sqrt(hx * hx + hy * hy + hz * hz) / Math.max(reach, 1e-3); // build 208: the hit's place from the plane's middle, in the plane's own reach
         lw = M.look * S5(u / 0.15) * (1 - S5((u - 0.7) / 0.3)) * (1 - S5(away - 1)); // build 208: the look holds the hit while the plane is at it, and it is back on the plane once the plane is twice its reach away. Before, the view stayed on the hit's place for up to 10 s, and a plane that flew on left it
+        M.lw = lw;
         if (u >= 1) { M.on = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; } // a whole turn is the rest's own place
       }
       for (let c = 0; c < 3; c++) { // the look toward where the damage will be, and the orbit's middle toward the hit, on their springs
