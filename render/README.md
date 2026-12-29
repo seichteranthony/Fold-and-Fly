@@ -58,7 +58,7 @@ Revert build 256's commit and push. The page is build 255's again a minute later
 
 - The birds, their stones and the sticks across bare squares: the game's own drawing, on top of the brush.
 - The accept test: the game's own drawing.
-- The traveling crease of a fold.
+- The curl of loose paper.
 
 Most pickups hang in the trees. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
 
@@ -104,6 +104,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+The creases in the paper, on build 305. Tony, 2026-12-29, 12:49 UTC: "Draw the creases". On the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. In a calm cruise at 3.9 m/s the wing's middle strips carry up to 1.7 times the plane's weight on their area, so the creases stay out of sight. In a pull out of a dive at 5.8 m/s they carry 2.8 times, and the crease is black there. Looked at: the start plane upright and on its side, with two engines, in dark mode, in a turn, in a pull. 494 of 494 unit tests, 5 of them new (`test/unit_fold.js`). No phone has run it at its commit.
 
 The farmyard, on build 301. Tony, 2026-12-29, 03:22 UTC: "Draw the house. Sure, give me a proper modern farm yard. Do some research about a typical family farm scale homestead layout appropriate for the geography." On the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A plane that flies into the barn's end at 4 m/s breaks on its wall and falls, and one that flies into the field's fence stops on its rails. The takeoff on the road jerks by 0.9 px at the most in the view. The ground mesh takes 0.3 to 0.4 ms by a building and 0.2 ms elsewhere. In software the yard adds 3 ms to a picture of 37 ms at the start and 6 ms to one of 34 ms with the whole yard in view. Live flights with one and with two engines went without an error. 482 of 482 unit tests, 7 of them new (`test/unit_farm.js`). No phone has run it at its commit.
 

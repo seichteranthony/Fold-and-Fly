@@ -16,7 +16,7 @@ struct Stroke { // one piece of a brush stroke: from a to b
   u: vec4<f32>,  // how far along the whole stroke it starts and ends (m), the stroke's length (m), its seed
   c: vec4<f32>,  // its kind (0 ink, 1 an open stick, 2 a rib under paper, 3 a leg's wire, 4 a stick of the crane, 5 a strand of a web, 6 a leg that is not there yet), its load at its start and at its end (ink: how far it stands toward the eye, in its own widths, and to its side, in half widths. 4 to 6: how strong it shows), its shake (0 to 1)
 }
-const OVER = 5.0; const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0; const K_WIRE = 3.0; const K_WOOD = 4.0; const K_WEB = 5.0; const K_PALE = 6.0;
+const OVER = 5.0; const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0; const K_WIRE = 3.0; const K_WOOD = 4.0; const K_WEB = 5.0; const K_PALE = 6.0; const K_FOLD = 7.0;
 @group(0) @binding(24) var<uniform> bru: Brush;
 @group(0) @binding(25) var<storage, read_write> ldw: array<vec4<f32>>; // 6 a stick: its drawn ends with its load at each, its two middles with its shake and its age since a break (s), then its bends at the last reading of its shake with its kind of break and its two slow loads
 @group(0) @binding(26) var<storage, read> ldr: array<vec4<f32>>;
@@ -29,12 +29,17 @@ const OVER = 5.0; const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0; con
 @group(0) @binding(33) var bsam: sampler;
 @group(0) @binding(34) var<uniform> its: array<vec4<u32>, 4096>; fn itOf(i: u32) -> u32 { return its[i >> 2u][i & 3u]; } // what is on the plane (brush.js's shape): its sticks, then its free paper edges, then its paper squares. The kernels and the strokes take these alone. Up to brush game 4 they went through all that the plane could ever hold: 7,610 strokes for a start plane of 393 sticks
 
+@group(0) @binding(35) var<storage, read> fdt: array<vec4<f32>>; // the creases' table (brush.js's folds). First how far the creases went (m) and one over the plane's weight on a square meter of its wings (m2/N), then 3 vec4s a paper square: (its corners' order, its neighbors to the left and to the right, its strip's panels, one over the strip's area), how far aft its corners lie in the design (front left, aft left, aft right, front right; m), and how far along the span its two ribs lie, with a second neighbor to each side
+@group(0) @binding(36) var<storage, read_write> fow: array<f32>; // a paper square: how hard the air pulls at its strip, in shares of the plane's weight, as the creases show it
+@group(0) @binding(37) var<storage, read> fob: array<f32>;
+@group(0) @binding(38) var<storage, read> air: array<vec4<f32>>; // the step's air (particle/frame.wgsl's adn)
+
 fn glueShare2(k: u32, e: u32, c: u32) -> f32 { // particle/frame.wgsl's glueShare: each glued end's own strength
   var x = (k * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
   return 1.0 + SCATTER * (2.0 * (f32(x >> 9u) / 8388608.0) - 1.0);
 }
 fn pgap(a: u32, b: u32) -> vec3<f32> { // from joint a to joint b, with the low parts of their places: far down the valley the high part alone misses by a tenth of a millimeter or more, which reads as a pull that no glue holds
-  let o = (old[3u * b].xyz - old[3u * a].xyz) + (old[3u * b + 1u].xyz - old[3u * a + 1u].xyz); let p = (pos[2u * b].xyz - pos[2u * a].xyz) + (pos[2u * b + 1u].xyz - pos[2u * a + 1u].xyz); return mix(o, p, cam.a.x);
+  return (pos[2u * b].xyz - pos[2u * a].xyz) + (pos[2u * b + 1u].xyz - pos[2u * a + 1u].xyz);
 }
 // The load that a line shows. Tony, 2026-12-25, 17:58: "The force lines on wings and stuff need a half second fade on, so that chatter doesn't appear." First a slow load: it takes FADE s of the player's time to come up to the load and a fifth of that to fall, so a load that flickers half of the time never gets far, and one that lasts shows in full. Then the line follows the slow load softly, up and down
 fn slowly(was: vec2<f32>, now: vec2<f32>) -> vec2<f32> { let dt = bru.p.z; return select(now + (was - now) * exp(-5.0 * dt / FADE), min(now, was + now * dt / FADE), now > was); }
@@ -61,6 +66,14 @@ fn follow(was: vec2<f32>, to: vec2<f32>) -> vec2<f32> { return mix(max(was, vec2
   let P = paperOf(s); let c = 0.25 * (P.c0 + P.c1 + P.c2 + P.c3); let nv = psd[s] * cross(P.c2 - P.c0, P.c3 - P.c1);
   qcw[4u * s] = vec4<f32>(P.c0, select(0.0, select(1.0, 2.0, P.K != 0u), P.on > 0.5)); qcw[4u * s + 1u] = vec4<f32>(P.c1, dot(nv, cam.eye.xyz - c) / max(length(nv) * distance(cam.eye.xyz, c), 1e-12)); qcw[4u * s + 2u] = vec4<f32>(P.c2, f32(P.K)); qcw[4u * s + 3u] = vec4<f32>(P.c3, 0.0);
 }
+// ---- The creases. Tony, 2025-11: "The desired graphics on the plane are not rippling shadows but rippling false folds, a crease with a high center and a small shadow inside the area of the crease propagates over the plane to give a feeling of airspeed and express the fragility of the paper." "The crease should be angular and feel like
+// the wings shaking. [...] The effect should be slightly chaotic and based in the forces on the wing components." And 2026-12-11: "In the final graphics the crease and deflection will be visually amplified."
+// A crease is one bent line that runs over the plane with the air, from the front to the tail. It breaks at the ribs, where the frame holds the paper. Its ink goes by the air's pull on each strip of a wing, so a calm wing stays clean
+@compute @workgroup_size(64) fn foldC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a paper square: its strip's pull now, softly
+  if (gi.x >= u32(bru.p.x)) { return; } let s = itOf(u32(bru.v.z + bru.v.w) + gi.x); let r = fdt[1u + 3u * s]; let l = bitcast<u32>(r.z); if (l == 0u) { fow[s] = 0.0; return; }
+  var F = 0.0; for (var i = l & 0xffffu; i < (l & 0xffffu) + (l >> 16u); i++) { F += length(air[AIRH + AIRD * i + 6u].xyz); } let n = F * r.w * fdt[0].y;
+  fow[s] = select(slowly(vec2<f32>(fow[s]), vec2<f32>(n)).x, n, bru.g.w > 0.5);
+}
 fn half16(v: u32, hi: bool) -> u32 { let r = select(v & 0xffffu, v >> 16u, hi); return select(r, 0xffffffffu, r == 0xffffu); }
 fn onSq(s: u32) -> bool { if (s == 0xffffffffu) { return false; } return qcr[4u * s].w == 1.0; } // its paper lies whole on its sticks
 fn faces(s: u32) -> bool { if (s == 0xffffffffu) { return false; } return qcr[4u * s].w == 1.0 && qcr[4u * s + 1u].w > 0.0; } // and its outside faces the eye
@@ -71,6 +84,23 @@ fn open(a: u32, b: u32, c: u32, d: u32) -> bool { // the surface of a or b ends 
 }
 fn ptOf(j: u32) -> vec4<f32> { if (j == 0xffffffffu) { return vec4<f32>(0.0); } return vec4<f32>(pjoint(j), 1.0); }
 fn loadAt(k: u32, j: u32) -> f32 { if (k == 0xffffffffu) { return -1.0; } let i = pln[4u * k].x & 0xffffu; return select(ldr[6u * k + 1u].w, ldr[6u * k].w, i == j); } // stick k's load at its end on joint j
+fn cornerOf(s: u32, c: u32) -> vec3<f32> { let o = bitcast<u32>(fdt[1u + 3u * s].x); return qcr[4u * s + ((o >> (2u * c)) & 3u)].xyz; } // c: 0 front left, 1 aft left, 2 aft right, 3 front right
+fn ribAt(s: u32, right: bool, way: f32) -> vec3<f32> { let a = fdt[2u + 3u * s]; let y = select(a.xy, a.wz, right); return mix(cornerOf(s, select(0u, 3u, right)), cornerOf(s, select(1u, 2u, right)), (way - y.x) / (y.y - y.x)); } // the place on square s's left or right rib that lies so far aft
+fn foldR(m: f32, x: f32, i: f32) -> f32 { return hash1(floor(x * 97.0 + 0.5) * 0.73 + m * 5.17 + i * 2.39); }
+fn foldAt(m: f32, x: f32) -> f32 { let c = fdt[0].x - m * FOLDS; let q = c / (3.5 * FOLDK); let f = q - floor(q); return c + FOLDK * (2.0 * mix(foldR(m, x, floor(q)), foldR(m, x, floor(q) + 1.0), f * f * (3.0 - 2.0 * f)) - 1.0); } // how far aft the crease m stands on the rib at x along the span. Each rib holds it at a place of its own, which wanders as the crease goes on, so the line shakes
+fn folds(s: u32, T: u32) { // the pieces of the creases that cross square s, two at the most
+  let r = fdt[1u + 3u * s]; if (bitcast<u32>(r.z) == 0u) { return; } let nb = bitcast<u32>(r.y); let nd = bitcast<u32>(fdt[3u + 3u * s].z); var nl = half16(nb, false); if (!onSq(nl)) { nl = half16(nd, false); } var nr = half16(nb, true); if (!onSq(nr)) { nr = half16(nd, true); } let hl = onSq(nl); let hr = onSq(nr); let me = fob[s];
+  let na = select(me, 0.5 * (me + fob[select(s, nl, hl)]), hl); let nc = select(me, 0.5 * (me + fob[select(s, nr, hr)]), hr); if (max(na, nc) <= FOLDA) { return; }
+  let y = fdt[2u + 3u * s]; let x = fdt[3u + 3u * s]; let lo = min(y.x, y.w); let hi = max(y.y, y.z); let way = fdt[0].x; let m0 = ceil((way - hi - FOLDK) / FOLDS); let m1 = floor((way - lo + FOLDK) / FOLDS);
+  for (var i = 0u; i < 2u; i++) { let m = m0 + f32(i); if (m > m1) { return; } let ya = foldAt(m, x.x); let yb = foldAt(m, x.y); let fa = (ya - y.x) / (y.y - y.x); let fb = (yb - y.w) / (y.z - y.w);
+    var t0 = 0.0; var t1 = 1.0; let d = fb - fa; if (abs(d) < 1e-5) { if (fa < 0.0 || fa >= 1.0) { continue; } } else { let p = -fa / d; let q = (1.0 - fa) / d; t0 = max(0.0, min(p, q)); t1 = min(1.0, max(p, q)); } if (t1 - t0 < 1e-3) { continue; } // the part of it that lies on this square
+    let A = ribAt(s, false, ya); let B = ribAt(s, true, yb); let a = mix(A, B, t0); let b = mix(A, B, t1); let aft = normalize(cornerOf(s, 1u) + cornerOf(s, 2u) - cornerOf(s, 0u) - cornerOf(s, 3u)); let e = cam.eye.xyz - a; let el = length(e);
+    let sa = smoothstep(FOLDA, FOLDB, na) * select(0.3, 1.0, hl); let sb = smoothstep(FOLDA, FOLDB, nc) * select(0.3, 1.0, hr); let ga = mix(sa, sb, t0); let gb = mix(sa, sb, t1);
+    let lean = dot(aft, e) / el; let flat = 0.25 + 0.75 * sqrt(max(0.0, 1.0 - lean * lean)); let side = sign(dot(cross(b - a, e), aft)); // the shade lies aft of the crease, and it is as narrow as the wing looks from here
+    var o = EMPTY; let wa = foldR(m, x.x, 91.0); let wb = foldR(m, x.y, 91.0); o.a = vec4<f32>(a, FOLDW * mix(0.25, 1.0, mix(wa, wb, t0)) * sqrt(ga) * flat + 1e-4); o.b = vec4<f32>(b, FOLDW * mix(0.25, 1.0, mix(wa, wb, t1)) * sqrt(gb) * flat + 1e-4); let v = B - A;
+    o.p = vec4<f32>(a - v, 0.0); o.n = vec4<f32>(b + v, 0.0); if (t0 > 0.0) { o.p.w = 1.0; } else if (hl) { o.p = vec4<f32>(ribAt(nl, false, foldAt(m, fdt[3u + 3u * nl].x)), 1.0); } if (t1 < 1.0) { o.n.w = 1.0; } else if (hr) { o.n = vec4<f32>(ribAt(nr, true, foldAt(m, fdt[3u + 3u * nr].y)), 1.0); }
+    o.u = vec4<f32>(mix(x.x, x.y, t0) + 4.0, mix(x.x, x.y, t1) + 4.0, 9.0, 40.0 + (m - 64.0 * floor(m / 64.0))); o.c = vec4<f32>(K_FOLD, side * ga, side * gb, max(0.0, lean) * max(o.a.w, o.b.w) + 0.002); o.u.z = cam.eye.w / el;  skw[T + i] = o; }
+}
 const EMPTY = Stroke(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0));
 @compute @workgroup_size(64) fn strokeC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a stick, then a free paper edge, then a paper square. Each has its own place in the buffer, so the order of the strokes never changes
   let nS = u32(bru.v.z); let nF = u32(bru.v.w); if (gi.x >= nS + nF + u32(bru.p.x)) { return; } let q = itOf(gi.x);
@@ -102,7 +132,7 @@ const EMPTY = Stroke(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0
   }
   let s = q; let T = 2u * nS + nF + 4u * (gi.x - nS - nF);
   let c0 = qcr[4u * s]; let c1 = qcr[4u * s + 1u]; let c2 = qcr[4u * s + 2u]; let c3 = qcr[4u * s + 3u];
-  if (c0.w != 2.0) { for (var t = 0u; t < 4u; t++) { skw[T + t] = EMPTY; } return; }
+  if (c0.w != 2.0) { for (var t = 0u; t < 4u; t++) { skw[T + t] = EMPTY; } if (c0.w == 1.0) { folds(s, T); } return; }
   var pt = array<vec3<f32>, 4>(c0.xyz, c1.xyz, c2.xyz, c3.xyz); let l0 = distance(c0.xyz, c1.xyz); let l1 = distance(c1.xyz, c2.xyz); let l2 = distance(c2.xyz, c3.xyz); let l3 = distance(c3.xyz, c0.xyz); var at = array<f32, 5>(0.0, l0, l0 + l1, l0 + l1 + l2, l0 + l1 + l2 + l3);
   for (var t = 0u; t < 4u; t++) { var o = EMPTY; o.a = vec4<f32>(pt[t], LOOSEW); o.b = vec4<f32>(pt[(t + 1u) & 3u], LOOSEW); o.p = vec4<f32>(pt[(t + 3u) & 3u], 1.0); o.n = vec4<f32>(pt[(t + 2u) & 3u], 1.0); o.u = vec4<f32>(at[t], at[t + 1u], at[4], f32(s & 63u)); skw[T + t] = o; }
 }
@@ -120,7 +150,7 @@ fn toPx(c: vec4<f32>) -> vec2<f32> { return vec2<f32>(0.5, -0.5) * bru.v.xy * c.
 @vertex fn vsK(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> SOut { return ribbon(skr[ii], vi); }
 fn ribbon(s: Stroke, vi: u32) -> SOut {
   var o: SOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (s.a.w <= 0.0) { return o; }
-  let S = bru.s.x; let rib = s.c.x == K_RIB; let ea = cam.eye.xyz - s.a.xyz; let eb = cam.eye.xyz - s.b.xyz; let da = length(ea); let db = length(eb); let up = select(select(1.1, s.c.y, s.c.x == K_INK) * max(s.a.w, s.b.w) + 0.0015, 0.0, s.c.x == K_STICK || s.c.x == K_WIRE || s.c.x == K_WOOD || s.c.x == K_PALE); // an ink line, a rib and a web move toward the eye, over its own paper
+  let S = bru.s.x; let rib = s.c.x == K_RIB; let fold = s.c.x == K_FOLD; let ea = cam.eye.xyz - s.a.xyz; let eb = cam.eye.xyz - s.b.xyz; let da = length(ea); let db = length(eb); let up = select(select(select(1.1, s.c.y, s.c.x == K_INK) * max(s.a.w, s.b.w) + 0.0015, 0.0, s.c.x == K_STICK || s.c.x == K_WIRE || s.c.x == K_WOOD || s.c.x == K_PALE), s.c.w, fold); // an ink line, a rib and a web move toward the eye, over its own paper
   var A = cam.vp * vec4<f32>(s.a.xyz + ea * (select(up, -0.002, s.a.w < 0.0004) / da), 1.0); var B = cam.vp * vec4<f32>(s.b.xyz + eb * (select(up, -0.002, s.b.w < 0.0004) / db), 1.0); let near = 0.05; if (A.w < near && B.w < near) { return o; }
   var u0 = s.u.x; var u1 = s.u.y; if (A.w < near) { let t = (near - A.w) / (B.w - A.w); A = mix(A, B, t); u0 = mix(u0, u1, t); } else if (B.w < near) { let t = (near - B.w) / (A.w - B.w); B = mix(B, A, t); u1 = mix(u1, u0, t); }
   var pa = toPx(A); var pb = toPx(B); let d = pb - pa; var L = max(length(d), 1e-3); var x = d / L; var y = vec2<f32>(-x.y, x.x); let far = clamp(cam.eye.w / (min(da, db) * 380.0 * S), 0.0, 1.0); let least = select(select(1.1, 0.8, rib) * max(far, 0.42), 1.25, s.c.x == K_INK) * S; var ha = 0.5 * max(s.a.w * cam.eye.w / da, 2.0 * least); var hb = 0.5 * max(s.b.w * cam.eye.w / db, 2.0 * least);
@@ -131,7 +161,7 @@ fn ribbon(s: Stroke, vi: u32) -> SOut {
     if (l > 1.0 && dot(e, d) > 0.0) { pa = qa; pb = qb; let x1 = e / l; let y1 = vec2<f32>(-x1.y, x1.x); let ra = ma.x * x + ma.y * y; let rb = mb.x * x + mb.y * y; ma = vec2<f32>(dot(ra, x1), dot(ra, y1)); mb = vec2<f32>(dot(rb, x1), dot(rb, y1)); x = x1; y = y1; L = l; } }
   let head = select(1.0, 1.75, s.c.x == K_STICK); let room = head * 1.2 * max(ha, hb) + (2.0 + 14.0 * s.c.w) * S; let t = f32(vi & 1u); let side = f32(vi >> 1u) * 2.0 - 1.0; let more = select(0.0, OVER * max(ha, hb), s.u.z < 0.0); let along = mix(-room - select(0.0, more, u0 >= -0.9999 * s.u.z), L + room + select(0.0, more, u1 >= -0.9999 * s.u.z), t); // a closed line runs on past the corner where it ends
   let q = pa + x * along + y * side * room; let f = clamp(along / L, 0.0, 1.0); let w = mix(A.w, B.w, f); let z = mix(A.z, B.z, f);
-  o.p = vec4<f32>(q * vec2<f32>(2.0, -2.0) / bru.v.xy * w, z, w); o.q = vec4<f32>(along, side * room, mix(u0, u1, along / L), 0.0); o.l = vec4<f32>(L, ha, hb, select(-1.0, 1.0, u1 >= u0) * L / max(abs(u1 - u0), 1e-5)); o.m = vec4<f32>(ma, mb); o.k = vec4<f32>(s.u.z, s.u.w, s.c.x, s.c.w); o.q.w = mix(s.c.y, s.c.z, f);
+  o.p = vec4<f32>(q * vec2<f32>(2.0, -2.0) / bru.v.xy * w, z, w); o.q = vec4<f32>(along, side * room, mix(u0, u1, along / L), 0.0); o.l = vec4<f32>(L, ha, hb, select(-1.0, 1.0, u1 >= u0) * L / max(abs(u1 - u0), 1e-5)); o.m = vec4<f32>(ma, mb); o.k = vec4<f32>(s.u.z, s.u.w, s.c.x, select(s.c.w, 0.0, fold)); o.q.w = mix(s.c.y, s.c.z, f);
   return o;
 }
 const INK = vec3<f32>(0.085, 0.075, 0.07); const BRN = vec3<f32>(0.30, 0.185, 0.105); const RED = vec3<f32>(0.74, 0.16, 0.10); const ORANGE = vec3<f32>(0.93, 0.50, 0.10); const PAPER = vec3<f32>(0.988, 0.976, 0.953);
@@ -157,7 +187,7 @@ fn shaken(u: f32, seed: f32, sh: f32, ppm: f32, h: f32) -> vec3<f32> { // the sh
   return vec3<f32>(y, a, max(w, 0.08));
 }
 @fragment fn fsKc(i: SOut) -> @location(0) vec4<f32> { // the core of a stroke, for its depth alone (brush.js's solid): what the brush leaves out at its ends and its edge, a rib under the paper, a loose web and a leg that is not there yet have none
-  let t = i.q.x / i.l.x; if (t < 0.0 || t > 1.0 || abs(i.q.y) > 0.8 * mix(i.l.y, i.l.z, t) || i.k.z == K_RIB || i.k.z == K_WEB || i.k.z == K_PALE) { discard; } return vec4<f32>(0.0);
+  let t = i.q.x / i.l.x; if (t < 0.0 || t > 1.0 || abs(i.q.y) > 0.8 * mix(i.l.y, i.l.z, t) || i.k.z == K_RIB || i.k.z == K_WEB || i.k.z == K_PALE || i.k.z == K_FOLD) { discard; } return vec4<f32>(0.0);
 }
 @fragment fn fsK(i: SOut) -> @location(0) vec4<f32> { return stroked(i); }
 fn stroked(i: SOut) -> vec4<f32> { // the ink of a stroke at one px of it (yard.wgsl's lines are the same strokes)
@@ -171,6 +201,10 @@ fn stroked(i: SOut) -> vec4<f32> { // the ink of a stroke at one px of it (yard.
     h *= 1.0 + 0.20 * (tex(u * 9.0 + 91.0, row + 3.0) - 0.5); let px = len * ppm; let tail = clamp(0.30 * px, 3.0 * h, 24.0 * h); let ex = max(max(-x, x - L), 0.0); let yy = select(-1.0, 1.0, y >= 0.0) * length(vec2<f32>(ex, y)); // round at a corner's outside
     if (i.k.x < 0.0) { let yo = select(yy, y, u < 0.0 || u > len); a *= brush(u * ppm, (len - u) * ppm + OVER * h, yo, h, tail, hairs(u * hair, yo, h, seed), seed, 0.02 + 0.10 * un); } else { a *= brush(u * ppm, (len - u) * ppm + 0.6 * h, yy, h, tail, hairs(u * hair, yy, h, seed), seed, 0.02 + 0.10 * un); }
     if (a <= 0.003) { discard; } return vec4<f32>(tone(INK), min(a, 0.97));
+  }
+  if (kind == K_FOLD) { if ((x < 0.0 && dot(i.m.xy, i.m.xy) < 0.5) || (x > L && dot(i.m.zw, i.m.zw) < 0.5)) { discard; } // a crease of the paper: a thin line of ink where it stands highest, and its small shadow behind it, which fades out
+    let ld = min(1.0, abs(i.q.w)); let z = (i.q.y + (tex(u * 60.0, row) - 0.5) * 1.6 * S) * sign(i.q.w); let w = max(i.k.x * (0.0005 + 0.0019 * ld) * (1.0 + 0.7 * (tex(u * 70.0 + 7.0, row) - 0.5)), 0.5 * S); let br = hairs(u * hair, z, w, seed); let ink = smoothstep(w + 0.7, w - 0.7, abs(z)) * smoothstep(0.0, 0.45, ld) * smoothstep(0.02, 0.26, br + 0.2 * ld) * min(1.0, 1.4 * w);
+    let r = z / max(h * (0.9 + 0.2 * tex(u * 90.0 + 31.0, row)), 1.0); let shade = ld * (0.30 - 0.12 * r) * (0.75 + 0.5 * tex(u * 40.0 + 3.0, r * 9.0 + row)) * smoothstep(0.0, 1.0, z) * smoothstep(1.0, 1.0 - 1.6 / max(h, 1.6), r); a = ink * 0.94 + shade * (1.0 - ink); if (a <= 0.004) { discard; } return vec4<f32>(tone(INK), min(a, 0.95));
   }
   if (kind >= K_WIRE) { // the lines that no paper covers: the wire of the legs in ink, the crane's sticks in brown, the webs, and the legs that are not there yet, pale and dry. Each is one stroke of a small brush
     h = max(h * (1.0 + 0.24 * (tex(u * 11.0 + 91.0, row + 3.0) - 0.5)), 0.55 * S); let px = len * ppm; let k = select(h, max(0.36 * h, 0.62 * S), web); let ex = max(max(-x, x - L), 0.0); let yy = select(-1.0, 1.0, y >= 0.0) * length(vec2<f32>(ex, y));

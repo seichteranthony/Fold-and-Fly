@@ -3921,3 +3921,13 @@ Build 302 counted the super build's charge along the way that the slides take no
 A plane that does not fly level with both new bodies on it goes one engine at a time (build 302). She asked for both again after each part that she built meanwhile, some 15 times in half a second, and the picture changed between the two moves each time. Now she waits 5 s before she asks again from the same size (Claude's number). The game's own whole plane passes that check, so only a damaged one could show it. Shape A's plane showed it in a super build from two engines, before its cabin was there.
 
 **Checks**: 490 of 490 unit tests, 1 of them new, on the game's plane and on shape A's.
+
+### Build 305: creases in the paper (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 12:49 UTC: "Draw the creases". His words on them: "rippling false folds, a crease with a high center and a small shadow inside the area of the crease propagates over the plane to give a feeling of airspeed and express the fragility of the paper", "the crease should be angular and feel like the wings shaking. [...] The effect should be slightly chaotic and based in the forces on the wing components" (2025-11), and "In the final graphics the crease and deflection will be visually amplified." (2026-12-11).
+
+**What changed.** Where the air pulls hard on a wing, one angular crease after the other runs over its paper, from the front to the tail. It breaks at the ribs, it wanders a little at each of them, and a small shadow lies behind its ink. Its ink goes by the air's pull on each strip of the wing in the step, softened over half a second, so a calm wing stays clean. It runs at a tenth of the air's speed, because the real one crosses a wing in a twentieth of a second.
+
+**A fault found on the way.** The load that the brush shows (the ribs under the paper, the colors of the open sticks) compared a joint's newest turn with the stick's way between two steps. So each turn of the whole plane read as a bend of its glue: in a pull half of all sticks read 0.22 of what breaks them, and it was 0.02. Now both come from the newest step. The ribs show the real load alone, so they show less often.
+
+**Checks here**, on the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. In a calm cruise at 3.9 m/s the wing's middle strips carry up to 1.7 times the plane's weight on their area, so the creases stay out of sight. In a pull out of a dive at 5.8 m/s they carry 2.8 times, and the crease is black there. Looked at: the start plane upright and on its side, with two engines, in dark mode, in a turn, in a pull. 494 of 494 unit tests, 5 of them new (`test/unit_fold.js`). No phone has run it at its commit.

@@ -1359,6 +1359,7 @@ require('./unit_lives.js')(F, test); // the birds' health on the altimeter (test
 require('./unit_dials.js')(F, test); // the instruments, and the view that a finger on the map turns (test/unit_dials.js runs alone too)
 require('./unit_cover.js')(F, test); // the cover from the birds under the trees (test/unit_cover.js runs alone too)
 require('./unit_farm.js')(F, test); // the farmyard (test/unit_farm.js runs alone too)
+require('./unit_fold.js')(F, test); // the creases in the paper (test/unit_fold.js runs alone too)
 require('./unit_talk.js')(F, test); // the crew's talk (test/unit_talk.js runs alone too)
 require('./unit_shots.js')(F, test); // the first gun
 require('./unit_crew.js')(F, test); // the crew aboard
