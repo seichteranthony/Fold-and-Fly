@@ -14,6 +14,8 @@ FBF.plane = (function () {
   const T = { truss: true }, HU = { hull: true }, TH = { truss: true, hull: true }, BR = { brace: true }, IN = { truss: true, brace: true }, FL = { flap: true }, WR = { wire: true };
   const cross = (u, v) => [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], far = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), toward = (a, b, d) => { const L = far(a, b); return [(b[0] - a[0]) * d / L, (b[1] - a[1]) * d / L, (b[2] - a[2]) * d / L]; };
   const floors = (o, E) => (o.up && o.stack ? [Math.ceil((E + 1) / 2), Math.floor((E - 1) / 2)] : [E, 0]); // the engines on each floor: a pyramid of 1, 2, 2 + 1, 3 + 1 and 3 + 2. The higher an engine stands, the more it pushes the nose down
+  const HALF = (g) => Math.ceil(g / 2); // how many bays beside the middle body an engine on the second wing stands, where it stands over the space between two bodies. With an odd count of bays between them that is half a bay past the middle, since an engine needs a rib
+  const who = (o, E) => (o.up && o.stack ? [[0], [0, 1], [0, 1, 2], [0, 1, 3, 2], [0, 1, 3, 4, 2]][E - 1] : null), DECK = (g) => ({ n: [1, 2, 2, 3, 3], x: [0, g, -g].map((v) => v * p / 1000), at: [0, g, HALF(g), -g, -HALF(g)].map((v) => v * p / 1000) }); // on two floors: which engine stands at each place of the plane with E engines, in the order in which they come: the third one stands on the second wing, and so does the fifth. DECK: n the bodies on the first floor with 1 to 5 engines, x where those bodies stand, at where each engine comes (m)
   function make(o, E, crew, beside) { // beside: how far beside the design's middle line the plane stands (mm), in a frame of all sizes
     const GROW = FBF.grow.GROW, PB = FBF.PHYS.build, BW = FBF.grow.HULL.BW, BH = FBF.grow.HULL.BH, ch = GROW.chord, fl = GROW.flap, gap = GROW.flapGap, g = o.reach, ti = Math.tan(o.inc * D), TI = o.tips, zp = o.zp, zt = zp - GROW.drop * p, tc = o.tailChord, root = o.root || 0;
     const sticks = [], skins = [], lumps = [], props = [], byKey = new Map(), skinKeys = new Set(); let part = '', of = -1, rank = 0, turn = 0; // turn: the order of the calls. rank: the parts in the order in which proc/grow.js makes them, for the frame that holds every size (all)
@@ -90,9 +92,9 @@ FBF.plane = (function () {
       if (whole) { half(0, -1, false); half(0, 1, false); } else { half(0, -1, true); half(1, 1, true); }
       const x = X(0), y0 = w1.y(hulls[0]), k = v0 + 1; pods.push({ a: m([x - p, y0 + k * p, zp]), b: m([x - p, y0 + (k + 1) * p, zp]), out: -1 }, { a: m([x, y0 + k * p, zp]), b: m([x, y0 + (k + 1) * p, zp]), out: 0 }); }
     // ---- the second wing: a wing as the first one, on slanted struts that make one deep beam of the two ----
-    of = -1; if (o.up) { const m2 = n2 % 2 ? 0 : n2 ? g / 2 : (n1 - 1) % 2 * g / 2; let H2 = w1.H + (o.over || 0); if ((2 * (H2 - m2)) % 2) H2 -= 0.5; // its ribs stand over its engines
+    of = -1; if (o.up) { const H2 = w1.H + (o.over || 0); // its ribs stand over the first wing's
       rank = 200; const w2 = wing(H2, o.up * p, (o.ahead2 || 0) * p, true); paper(w2); rank = 210; spars(w2); rank = 220;
-      for (let h = 0; h < n2; h++) { of = n1 + h; pod(boomOf(w2, (n2 % 2 ? [0, 1, -1][h] : [-0.5, 0.5, -1.5, 1.5][h]) * g), n1 + h, 220); } of = -1;
+      for (let h = 0; h < n2; h++) { of = n1 + h; pod(boomOf(w2, n2 === 2 ? [-1, 1][h] * HALF(g) : n1 % 2 ? 0 : HALF(g) - g / 2), n1 + h, 220); } of = -1;
       // The struts: from a foot on the first wing up to the lower joint of the second wing's spar midway to the next foot, and down again. The feet stand at the hulls, once or twice between two of them, and 3 bays past the last one
       part = 'strut'; rank = 230; const s = hulls.slice().sort((a, b) => a - b), end = s[s.length - 1], feet = [-end - 3, end + 3].concat(s); for (let i = 0; i + 1 < s.length; i++) for (const d of g === 5 ? [] : g === 6 ? [3] : [2, 5]) feet.push(s[i] + d); feet.sort((a, b) => a - b);
       const near = (x) => w2.cols.reduce((b, u) => { const d = Math.abs(u + 0.5 - x) - Math.abs(b + 0.5 - x); return d < -1e-6 || (d < 1e-6 && Math.abs(u + 0.5) > Math.abs(b + 0.5)) ? u : b; }, w2.cols[0]), legs = []; // (of two columns as near, the outer one, so both sides are alike)
@@ -100,8 +102,8 @@ FBF.plane = (function () {
       if (w2.H > end + 3) { const c = near(end + 4.5); legs.push([end + 3, c], [-end - 3, -c - 1]); }
       for (const [u, c] of legs) { for (const j of [1, 3]) line(w1.W(u, j), w2.low(c, j), BR); if (hulls.indexOf(u) >= 0) line(w1.W(u, 1), w2.low(c, 3), BR); } } // and at each hull one across, from the front spar to the rear one, so the second wing cannot slide forward or back
     for (const s of sticks) { const mir = (q) => key([2 * x0 - q[0] * 1000, q[1] * 1000, q[2] * 1000]), a = mir(s.a), b = mir(s.b), t = byKey.get(a < b ? a + '|' + b : b + '|' + a); if (t && t !== s) s.mirror = t.id; }
-    sticks.forEach((s, i) => { s.at = i; }); skins.forEach((s, i) => { s.at = i; });
-    return { sticks: sticks, skins: skins, bands: o.bands || 1, blades: 2, lumps: lumps, pods: pods, gear: { wheels: wheels, pin: pins[0], pins: pins, radius: PB.gear.radius }, hulls: hulls.map((u) => (u * p + x0) / 1000), reach: g * p / 1000, forms: 1, props: props, propMass: o.propMass, pairs: false, grown: o.name || null, E: E, floors: [n1, n2] };
+    const ids = who(o, E); if (ids) { for (const s of sticks) if (s.of >= 0) s.of = ids[s.of]; for (const q of props) q.of = ids[q.of]; } sticks.forEach((s, i) => { s.at = i; }); skins.forEach((s, i) => { s.at = i; });
+    return { sticks: sticks, skins: skins, bands: o.bands || 1, blades: 2, lumps: lumps, pods: pods, gear: { wheels: wheels, pin: pins[0], pins: pins, radius: PB.gear.radius }, hulls: hulls.map((u) => (u * p + x0) / 1000), reach: g * p / 1000, forms: 1, props: props, propMass: o.propMass, pairs: false, grown: o.name || null, E: E, floors: [n1, n2], deck: ids ? DECK(g) : null };
   }
   // The frame that holds the plane of every size, as proc/grow.js's plane does: each part has the forms that hold it as bits (fm). Form 0: one engine, then two forms for each engine more, without its cabin and with it.
   // The first body stands at x 0 in each form, so the planes with two bodies on the first floor stand beside the middle.
@@ -116,10 +118,10 @@ FBF.plane = (function () {
     const by = (a, b) => FBF.frame.sizeOf(a.fm, N) - FBF.frame.sizeOf(b.fm, N), order = (M) => { const v = [...M.values()].sort((a, b) => a.rank - b.rank || a.f0 - b.f0 || a.turn - b.turn); v.forEach((s, i) => { s.at = i; for (const c of ['rank', 'turn', 'f0']) delete s[c]; }); return v.sort(by); }, sticks = order(S), skins = order(Q);
     const K = (q) => R(-q[0]) + ',' + R(q[1]) + ',' + R(q[2]); for (const s of sticks) { const a = K(s.a), b = K(s.b), t = S.get('g' + (a < b ? a + '|' + b : b + '|' + a)); if (t && t !== s) s.mirror = t.id; }
     skins.forEach((s, i) => { s.id = 'k' + i; }); const lumps = [...L.values()], props = [...Pr.values()]; for (const l of lumps) { delete l.rank; delete l.f0; } for (const l of props) delete l.f0;
-    return Object.assign({}, name, { sticks: sticks, skins: skins, lumps: lumps, props: props, pods: pods, gear: { wheels: wheels, pin: pins[0], pins: pins, radius: name.gear.radius }, hulls: hulls, forms: N, E: undefined, floors: undefined });
+    return Object.assign({}, name, { sticks: sticks, skins: skins, lumps: lumps, props: props, pods: pods, gear: { wheels: wheels, pin: pins[0], pins: pins, radius: name.gear.radius }, hulls: name.deck ? name.deck.at.slice() : hulls, forms: N, E: undefined, floors: undefined });
   }
-  // The plane for the game: the frame of every size, so the plane grows in flight. A plane with engines on two floors cannot do that yet, since its high engines change places from one size to the next. And a frame past MOST parts is
-  // too big for the game's step (particle/engine.js). Such a plane flies with the count of engines that it has on the builder's page (o.size), and it keeps that count
-  const MOST = 4096, fits = (B) => B.sticks.length + B.skins.length <= MOST, grows = (o) => !(o.up && o.stack) && fits(all(o)); function game(o) { const E = o.size || 1, one = () => Object.assign(make(o, E, E > 1), { only: true }); if (o.up && o.stack) return one(); const B = all(o); return fits(B) ? B : one(); }
+  // The plane for the game: the frame of every size, so the plane grows in flight. A frame past MOST parts is too big for the game's step (particle/engine.js). Such a plane flies with the count of engines that it has on the
+  // builder's page (o.size), and it keeps that count
+  const MOST = 4096, fits = (B) => B.sticks.length + B.skins.length <= MOST, grows = (o) => fits(all(o)); function game(o) { const E = o.size || 1, B = all(o); return fits(B) ? B : Object.assign(make(o, E, E > 1), { only: true }); }
   return { make: make, all: all, game: game, grows: grows, floors: floors, MOST: MOST };
 })();

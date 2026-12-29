@@ -58,7 +58,9 @@ The rule for each new part: **it comes out of a part that is there, along the wa
 - **What two floors give:** with 5 engines the plane rolls with 37° per second, and the base plane with 21° (with one floor and two wings: 22°). It costs load, glide and steady wings.
 - **Its limit:** high engines push the nose down. Two floors with the same count above and below did not balance, so the upper floor always has fewer engines.
 - **How it grows in flight:** the spider builds a plane with a second wing bigger, as she does today. Each new body slides out. From 1 engine to 2 the plane is heavy at its tail for a while, since the second engine and the cabin come after the slide. So the clay in the nose stays until the second engine is on, and the builder adds as much of it as keeps the tail's strips under 22° there (they reach 30°). When no clay is enough, she lays no plate, and she builds the second body stick by stick.
-- **What does not grow yet:** a plane with engines on two floors, or with a wing that sweeps from the middle, keeps the count of engines that the page shows. Its parts change places from one size to the next. The page says so, and the Fly button names the count.
+- **How two floors grow in flight:** each new body slides out on the lower wing, as on the base plane, and the engine count goes up in the same order. The third engine stands on the upper wing. When the plane goes from 3 engines to 4, or from 4 to 3, Chris or the spider winds that engine along its wing to its next place, with the crank. The fifth engine comes on the other side of the upper wing. In the slow copy of the game such planes went from 1 engine to 5 and back to 3 with no crack.
+- **What does not grow yet:** a plane with a wing that sweeps from the middle keeps the count of engines that the page shows. Its five sizes together have 5,192 sticks and squares, and the game's step takes 4,096. The page says so, and the Fly button names the count.
+- **The next step:** Tony, 2026-12-29: "Let them grow", and "We are headed toward growth to the device performance cap." So the game's set of parts will hold only the plane that flies and its next size, and the set changes in flight. Then a swept plane can grow, the count of engines has no fixed end, and the speed of the device sets the cap.
 
 ## The four calls
 
@@ -158,7 +160,7 @@ Each step is small and has its own test. The tests here use the small planes. To
 ## What the code can do today
 
 - **Ready:** the engine spacing, the wing ends, the tail's distance, the fins, the nose and the cabin's length are numbers today.
-- **Fixed:** one frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. The game's step takes 4,096 sticks and squares at most, and today's frame has 3,016. With a second wing, 3 bays up, it has 4,020. With a wing that sweeps from the middle the sizes share too few parts, so such a plane flies in one size.
+- **Fixed:** one frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. The game's step takes 4,096 sticks and squares at most, and today's frame has 3,016. With a second wing, 3 bays up, it has 4,020. With engines on two floors it has 2,867. With a wing that sweeps from the middle the sizes share too few parts (5,192), so such a plane flies in one size.
 - **Fixed:** five engines is the most.
 - **Missing:** the game can not go from one layout to another in the air. A new layout starts a new flight.
 
@@ -273,6 +275,7 @@ Where two calls differ, the later one holds.
 - **2026-12-26, later:** one move that sets and unsets the wing ends, and splits the body. "Idk though make a subfolder and try it first though."
 - **2026-12-29:** "It's not meant to be a binary choice." The builder tweaks the base plane, and it shows the tradeoffs of each change (the full words are at the top). This replaced the question whether shape A goes into the game.
 - **2026-12-29, on the builder's first page:** "This is good. Continue to develop it. We need a smooth switching views around to move that various properties of the plane." Then: "Also I want to support like biplane and stacked engines and stuff but that is hard to make intuitive."
+- **2026-12-29, on planes that do not grow in flight yet:** "Let them grow." Then: "We are headed toward growth to the device performance cap."
 
 ## How it comes into the game
 
