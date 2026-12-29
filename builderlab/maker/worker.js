@@ -2,7 +2,7 @@
 // In:  { do: 'make', key, L, sizes, view, quick }: make this layout. view: the size on the screen, which goes first. quick: only its shape, while the finger moves
 //      { do: 'clay', key, sums, view }: the sums of the sizes that the clay follows from (layout.js's NEED), from all the helpers. With the clay come the numbers
 //      { do: 'base', L, view }: the numbers of the base plane in each size
-// Out: 'shape', 'sum' (what the clay needs to know), 'clay', 'numbers' (of the size on the screen), 'flies' (whether a size flies level, whether it is too heavy at its tail for the nose to come back by itself, and whether it is too big for the game's step), 'grows' (whether the spider can build this plane bigger in flight), 'base', 'error'
+// Out: 'shape', 'sum' (what the clay needs to know), 'clay', 'numbers' (of the size on the screen), 'flies' (whether a size flies level, and whether it is too heavy at its tail for the nose to come back by itself), 'grows' (whether this plane can change its count of engines in flight), 'base', 'error'
 (function () {
   'use strict';
   const M = FBF.maker; let P = null, jobs = [], due = false; // P: the layout in hand
@@ -19,10 +19,10 @@
     if (!P || P.key !== j.key) return;
     if (j.do === 'shape') shape(j.E);
     else if (j.do === 'sum') { if (!P.sums[j.E]) aired(j.E); post({ is: 'sum', key: P.key, sum: P.sums[j.E] }); } // (the sums of the plane before its clay, also when the page asks for this layout again)
-    else if (j.do === 'clay') { const c = M.clay(j.sums); if (P.sizes.includes(1)) post({ is: 'clay', key: P.key, clay: c.clay, tail: c.tail }); if (c.tail) return; P.clay = c.clay; if (c.clay[2] !== P.o.boomNose) { P.o = M.make(Object.assign({}, P.L, { ballast: c.clay })); P.q = new Map(); P.set = true; if (P.sizes.includes(j.view)) jobs.push({ do: 'shape', key: P.key, E: j.view }); } if (P.sizes.includes(j.view)) jobs.push({ do: 'numbers', key: P.key, E: j.view }); for (const E of P.sizes) jobs.push({ do: 'flies', key: P.key, E: E }); if (P.sizes.includes(1)) jobs.push({ do: 'grows', key: P.key }); }
+    else if (j.do === 'clay') { const c = M.clay(j.sums); if (P.sizes.includes(1)) post({ is: 'clay', key: P.key, clay: c.clay, tail: c.tail }); if (c.tail) return; P.clay = c.clay; P.opens = !P.o.root || j.sums.every((q) => q.E !== 1 || q.half.flies); if (c.clay[2] !== P.o.boomNose) { P.o = M.make(Object.assign({}, P.L, { ballast: c.clay })); P.q = new Map(); P.set = true; if (P.sizes.includes(j.view)) jobs.push({ do: 'shape', key: P.key, E: j.view }); } if (P.sizes.includes(j.view)) jobs.push({ do: 'numbers', key: P.key, E: j.view }); for (const E of P.sizes) jobs.push({ do: 'flies', key: P.key, E: E }); if (P.sizes.includes(1)) jobs.push({ do: 'grows', key: P.key }); }
     else if (j.do === 'numbers') { const q = aired(j.E); q.num = q.num || M.numbers(q); post(Object.assign({ is: 'numbers', key: P.key }, q.num)); }
-    else if (j.do === 'grows') { if (P.grows === undefined) P.grows = FBF.plane.grows(P.o); post({ is: 'grows', key: P.key, ok: P.grows }); }
-    else if (j.do === 'flies') { const q = aired(j.E), f = M.flies(q); post({ is: 'flies', key: P.key, E: j.E, ok: f.ok, use: f.use, tail: M.steady(q) < 0, big: q.St.nS + q.St.nQ > FBF.plane.MOST }); }
+    else if (j.do === 'grows') post({ is: 'grows', key: P.key, ok: P.opens });
+    else if (j.do === 'flies') { const q = aired(j.E), f = M.flies(q); post({ is: 'flies', key: P.key, E: j.E, ok: f.ok, use: f.use, tail: M.steady(q) < 0 }); }
   }
   function next() { due = false; const j = jobs.shift(); if (j) { try { run(j); } catch (e) { post({ is: 'error', key: j.key || '', say: String(e && e.message || e) }); } } if (jobs.length && !due) { due = true; setTimeout(next, 0); } }
   globalThis.onmessage = (e) => { const j = e.data; if (j.do === 'make') jobs = []; jobs.push(j); if (!due) { due = true; setTimeout(next, 0); } }; // a new layout: the work on the one before it stops
