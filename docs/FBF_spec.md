@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 323 against the game
+### 2.1 Build 324 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 323):
+**Built** (the new code, builds 95 to 324):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -107,7 +107,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 **In no build yet** [new]:
 
 - The road's tunnels and the rim wind (5).
-- The rest of the final look (5.1): nothing that has a name. The birds are complete as they are: cut paper outside our drawing, and strokes from the first contact on (12.9; Tony, 2026-12-29: "The birds have two modes, they are in like another storybook concept and transform when they attack."). The wings' larger bend is in build 310, loose paper curls in build 308, and the creases in the paper are in build 305 (5.1). The farmyard at the start is in build 301 (5.3). The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
+- The rest of the final look (5.1): the match-head pops, char, smoke and flames of the performance spec (16), with fire last. The ink burst of a hard hit is in build 324. The birds are complete as they are: cut paper outside our drawing, and strokes from the first contact on (12.9; Tony, 2026-12-29: "The birds have two modes, they are in like another storybook concept and transform when they attack."). The wings' larger bend is in build 310, loose paper curls in build 308, and the creases in the paper are in build 305 (5.1). The farmyard at the start is in build 301 (5.3). The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
 - The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
 - The spider's two scenes, the rule of the starts and the paper start button (4.2), the Remove ads button (4.6), and the games of the campfire nights (13.12; the camp itself is in build 306).
@@ -366,6 +366,8 @@ The game is free, and one button is all of its monetization. Tony, 2026-12-25, 1
 **The creases** [b305; the numbers are Claude's]. His words on them: "rippling false folds, a crease with a high center and a small shadow inside the area of the crease propagates over the plane to give a feeling of airspeed and express the fragility of the paper", "the crease should be angular and feel like the wings shaking. [...] The effect should be slightly chaotic and based in the forces on the wing components" (2025-11), and "In the final graphics the crease and deflection will be visually amplified." (2026-12-11). One bent line after the other runs over each papered surface that lifts, 22 cm apart, from the front to the tail, at a tenth of the air's speed. The ribs hold the paper, so the line breaks there, and at each rib it wanders by up to 17 mm as it goes. A small shadow lies behind it. Its ink goes by the air's pull on each strip of the wing, in shares of the plane's weight: nothing up to 1.45, black at 2.9, over half a second. So a calm wing is clean and flat, and a hard pull, a fast turn or a gust creases it.
 
 **The skeleton in a flame's light** [b322]. Tony, 2026-12-29, 18:29 UTC: "A basic skeleton of the wing should cast through with the glow from the flickering light below." At night, where a flame burns on the far side of the plane's paper from the eye (a lantern under the wing, the campfire), the paper glows in the fire's color and the sticks between show on it as soft dark lines. A stick on the paper casts a sharp line, and one that stands off it a wide and soft one. The shadows sway with the flicker, and they are faint: they take about a third of the glow [b323; Tony, 19:09 UTC: "Make it fainter"]. Light that only grazes the paper casts none, so the tail glows clean under a lantern at the wing. The wing shows its own grid and truss, and not the body's sticks [Claude's numbers, `GL` in `render/glow.js`].
+
+**The ink burst of a hard hit** [b324]. Tony, 2026-12-29, 19:41 UTC: "Draw the picture", and 19:48: "Build it". A hit that breaks something on the plane leaves a burst of brush strokes round its place, on the flat of what the plane hit and behind the whole plane, so the break stays in view. Its area goes with the hit's energy. It lands, stands and dries off from its inner ends in about half a second of the game's time, so a hit's slow motion holds it longer. A hit that breaks nothing leaves none. White in dark mode. [Claude's numbers]
 
 **The bend** [b310; the numbers are Claude's]. Tony, 2026-12-29, 14:26 UTC: "Draw the bend larger", and 14:28: "Careful, this is overrepresentation is flight feel stuff not destruction look stuff." It is his line of 2026-12-11: "In the final graphics the crease and deflection will be visually amplified." The real tips of the start plane move by less than half a millimeter. In the picture each half of a wing and of a tail bends like a beam, held at the outermost body: by the air's force on its panels, 7.5% of its length at the end where the wing carries the plane's weight, and never more than 25%. A spring lets it swing after a pull or a gust. It is for the feel of the flight alone. While the plane touches anything, for 0.6 s after a break, on a half with broken sticks and while the body changes its form, the plane draws as it is.
 

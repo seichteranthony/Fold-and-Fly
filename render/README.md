@@ -24,6 +24,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
 | `flex.js`, `flex.wgsl` | The wings' bend, larger than it is, for the feel of the flight (build 310), and the bend of a trailing edge's outer tenth under a finger's pull (builds 318 and 321; `proc/grip.js` says how far): a copy of the joints that the brush draws |
 | `glow.js`, `glow.wgsl` | The plane's skeleton as a shadow on its paper, in a flame's light at night (build 322) |
+| `burst.js`, `burst.wgsl` | The ink burst of a hit that breaks something, on what the plane hit (build 324) |
 | `slide.js`, `slide.wgsl` | The picture of a plane that opens at its center body, or closes (build 292, anew in 293), and of the wing's ends that the crank turns (294), and of the cabin's half and the long nose that comes down to size (296 and 298: two copies and two drawings at one time). It fills copies of the plane's places, turns, marks and flags, and the brush draws those while the slide lasts. The steps never read them. `proc/slide.js` says where each part stands |
 | `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
 | `yard.js`, `yard.wgsl` | The farmyard at the start: its washes and its lines, made once from the list in `proc/farm.js` |

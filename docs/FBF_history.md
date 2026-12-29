@@ -4158,3 +4158,15 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The cards' test page** has both too, put into its built page.
 
 **Checks here.** 564 of 564 unit tests, and both pages fly at night with no error, in light and dark mode. Not seen on a phone.
+
+### Build 324: the ink burst (2026-12-29)
+
+**Why.** Tony, 2026-12-29, to the offer of an ink burst for hard hits: "Draw the picture" (19:41 UTC), and on the picture: "Build it" (19:48 UTC). His performance spec names "the ink starburst" (`docs/Airship_Perf_Spec_v1_0.md`, 12).
+
+**What changed.**
+- **The burst** (`render/burst.js`, `render/burst.wgsl`, new): a hit that breaks something on the plane leaves 15 pulls of the brush round its place, on the flat that touches what the plane hit. They land in 0.045 s, stand up to 0.16 s, and dry off from their inner ends until 0.55 s, all in the game's time. So a hit's slow motion holds them longer. In dark mode they are white.
+- **Its size** goes by the hit's energy: 0.42 m of radius for each root of a joule, with the plane's mass at the contact as the slow motion's guess has it. The start plane's nose at 3.9 m/s makes one of 23 cm. One under 7 cm does not show.
+- **The plane stands before it.** The burst goes on the land and the woods before the plane's strokes, and the paper goes over it once more at its own depth (`sheets` and `mark` in `render/brush.js`). It costs that only while a burst shows.
+- **The start's tree** draws before the plane's strokes now, so it no longer covers their outer half.
+
+**Checks here.** 568 of 568 unit tests, four of them new (`test/unit_burst.js`). Flights into a tree with the nose and with the body's side, and into the ground, on the software GPU, in light and dark mode, with no error. No kernel of the step changed. Not seen on a phone.
