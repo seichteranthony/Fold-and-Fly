@@ -67,7 +67,8 @@
     const p = plans.get(shown.key), num = p.num[E], red = picked === 'strong' && num && num.load && num.load.length === shown.S.lnk.length / 2 ? num.load : null; DR.plane(shown.S, shown.at, { load: red, t: prop, fade: 1 });
     const d = dots(); if (p.clay && (p.clay[0] || p.clay[1])) { d.q.hubs.forEach((h, i) => { const nose = shown.S.noses[i], g = nose ? (E === 1 ? p.clay[0] : 0) : p.clay[1]; if (g) DR.clay(h, g); }); }
     if (num && num.lift !== undefined && (picked === 'nose' || (drag && /nose|body|tail/.test(drag.h.id)))) DR.balance([0, num.cg[1], d.q.z0], [0, num.lift, d.q.z0]);
-    for (const o of d.list) { const on = drag && drag.h === o.h, at = on ? drag.at : o.p; DR.dot(at, o.J.map((j, i) => [j[0], j[1], goes(o.k[i], 1), goes(o.k[i], -1)]).filter((_, i) => o.see[i]), on ? (now.bad ? 2 : 1) : 0, (drag || picked === 'nose') && !on ? '' : on ? drag.text : o.h.name, on ? [0, at[1] < 60 ? 44 : -30] : o.side, on ? 1 : o.seen); } }
+    for (const o of d.list) { o.arrows = o.J.map((j, i) => [j[0], j[1], goes(o.k[i], 1), goes(o.k[i], -1)]).filter((_, i) => o.see[i]); o.name = o.h.name; o.ways = []; for (const j of o.arrows) { if (j[2]) o.ways.push(j); if (j[3]) o.ways.push([-j[0], -j[1]]); } } if (!drag) DR.names(d.list);
+    for (const o of d.list) { const on = drag && drag.h === o.h, at = on ? drag.at : o.p; DR.dot(at, o.arrows, on ? (now.bad ? 2 : 1) : 0, (drag || picked === 'nose') && !on ? '' : on ? drag.text : o.h.name, on ? [0, at[1] < 60 ? 44 : -30] : o.at || o.side, on ? 1 : o.seen); } }
   let first = true, prop = 0, drawn = 0, touched = 0;
   // ---- the finger
   const cv = $('c'), where = (e) => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
