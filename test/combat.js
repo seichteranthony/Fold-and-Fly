@@ -27,9 +27,11 @@ FBF.combat = (function () {
   async function until(G, ok, secs) { // waits for ok(), for at most so many s of the flight's time. False when they are over, when the test ends by hand, or when no step comes any more while the page shows
     const s0 = G.ring.newest; let s = s0, idle = 0, t = performance.now(); for (;;) { if (ok()) return true; if (stop || (G.ring.newest - s0) / F.TIME.rate > secs) return false; await sleep(8); const n = performance.now(); idle = G.ring.newest !== s || document.hidden ? 0 : idle + n - t; s = G.ring.newest; t = n; if (idle > 1000 * N.stuck) throw new Error('no new step for ' + N.stuck + ' s'); } }
   async function hold(G, M) { G.run = false; await M.idle(); }
-  async function starts(G, M, five) { // the plane of the fights in its cruise in the air over the valley, a third of a second after its start: the snapshot that each fight starts from
+  // build 289: the small plane's fights start once the spider has put up what the start plane still lacks (her count of parts in work, G.Sp.now, is 0: some 5 s). Up to build 288 they started before that, and a paper that came loose for 0.2 s as she glued a stick beside it counted as the bird's first damage
+  const ready = (G, five) => G.K[0] === 1 && G.C.k > G.K[3] + N.start[five ? 1 : 0] && (five || G.Sp.now === 0);
+  async function starts(G, M, five) { // the plane of the fights in its cruise in the air over the valley: the snapshot that each fight starts from
     await hold(G, M); M.fresh(); await M.summary0(); F.inputs.clear(G.I); G.I.live = true; G.C.paused = false; G.K[1] = 3; const g = G.Wn.grow; g.glide = g.glideAir; F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); G.run = true;
-    if (!(await until(G, () => G.K[0] === 1 && G.C.k > G.K[3] + N.start[five ? 1 : 0] && M.world.flying, 20)) && !stop) throw new Error('the cruise did not start'); await hold(G, M); return (await M.snapNow()).buf.slice(0); }
+    if (!(await until(G, () => ready(G, five) && M.world.flying, 20)) && !stop) throw new Error('the cruise did not start'); await hold(G, M); return (await M.snapNow()).buf.slice(0); }
 
   async function fight(G, M, q, S0) {
     const B = F.birds, W = M.world, R = F.TIME.rate, pk = G.Wn.pk, r = { hit: 0, due: 0, missed: false, bad: 0, chests: 0, sticks: 0, paper: 0, ends: 0, edges: 0, flies: false }, f = G.ring.f, u = G.ring.u; await hold(G, M); M.restoreFrom(S0); G.arena = q.kind === 'wave' ? 2 : 1; const k0 = G.C.k, at = (s) => F.ring.at(G.ring, s), o0 = at(G.ring.newest), e0 = [f[o0 + 15], f[o0 + 16]], ends = (o) => (f[o + 15] % 4096) + Math.floor(f[o + 15] / 4096);
@@ -69,5 +71,5 @@ FBF.combat = (function () {
   function show(M, $, text, word) { // the report, with its buttons: the page's own places for a test's report (test/accept.js uses the same ones)
     const rep = $('report'), hr = $('hideReport'); rep.textContent = text; for (const e of [rep, $('copy'), $('dl'), hr]) e.hidden = false; hr.textContent = 'Hide report'; hr.setAttribute('aria-pressed', 'false'); $('copy').onclick = () => navigator.clipboard.writeText(text).then(() => M.status('Copied. Paste it into our chat.'), () => M.status('This browser does not copy from here. Tap Download.'));
     $('dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.download = 'fbf_combat_' + (/Android/.test(navigator.userAgent) ? 'phone' : 'desktop') + '.txt'; document.body.appendChild(a); a.click(); a.remove(); }; M.status('The combat test: ' + word + '. Tap Copy and paste the text into our chat.'); }
-  return { run: run, FIGHTS: FIGHTS, N: N, judge: judge, line: line, title: title };
+  return { run: run, FIGHTS: FIGHTS, N: N, judge: judge, line: line, title: title, ready: ready };
 })();

@@ -3867,3 +3867,13 @@ Tony flew build 296 on his phone. 2026-12-28, 17:11Z: "That hangingnenginenfeels
 - **The super build's charge** counts from the start plane, whose wing's ends lack 84 parts (2285 parts). In a flight from one engine to five here build 297 used it up with a few parts left, and build 298 ends with 4% of it (the accept test's row with 12%).
 
 **Checks**: 473 of 473 unit tests, 5 of them changed. On the software GPU: from two to three and from four to five, and a super build from one engine to five, with no broken glue. That hull has no engine for some 4.4 s: up to 46 degrees a second of yaw for a quarter of a second, then a bank of 9 degrees with three engines and 5 with five, level again once the prop pulls. Pictures of both ways.
+
+### Build 299: the combat test waits for the spider (2026-12-29)
+
+**Why.** On build 288 nine of the combat test's 14 rounds read WRONG in the lab: "the damage came -4.75 s after the mark's end". The birds were right. The test was at fault.
+
+**What was wrong.** The small plane's rounds started 3.25 s after its start, and the spider builds on the start plane until some 5.2 s. Where she glues a stick, a paper beside it can come loose, and she mends it 0.2 s later. That happened at 1.1 s in all of builds 285 to 288. Since build 287 it also happened just after the snapshot that each round starts from, in a slot of two steps, and the test took that paper for the bird's first damage.
+
+**What changed** (spec 15.6). `ready` in `test/combat.js`: the snapshot waits until the spider's count of parts in work (`G.Sp.now`) is 0. The five engines' rounds start as before. Only the test changed, nothing in the game.
+
+**Checks here.** All 14 rounds on the software GPU. On build 298 a merlin and a raven still read WRONG by the same fault. All unit tests, one of them new. No phone has run it at its commit.
