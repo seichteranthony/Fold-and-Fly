@@ -29,7 +29,7 @@
     if (p === now) check(); }
   help.forEach((w) => { w.onmessage = heard; w.onerror = (e) => { note = { h: 'The builder stopped', t: [String(e.message || 'Load the page again.')] }; fill(); }; });
   helpB.onmessage = (e) => { const m = e.data; if (m.is !== 'base') return; base[m.E] = m; if (m.E === E) fill(); if (Object.keys(base).length === N) helpB.terminate(); };
-  const ends = (p) => (p.past ? p.past.most : p.L.up && p.L.stack ? 5 : N); // the most engines of the plane p
+  const ends = (p) => (p.past ? p.past.most : N); // the most engines of the plane p
   const whole = (p) => !p.bad && [1, 2, 3, 4, 5].every((e) => p.flies[e]) && p.num[E] && p.grows !== null && p.past;
   function stop(p, why) { p.bad = p.bad || why; dead.add(p.key); }
   const goes = (k, w) => { const l = LY.next(L, k, w); return !!l && !dead.has(LY.key(l)); }; // can the number k still go that way from the plane in hand
@@ -54,7 +54,7 @@
     const tr = Math.tan(l.root * D), H = l.gap * (n1 + 1) / 2, y0 = nose[1] - l.nose * P + Math.abs(nose[0]) * tr, z0 = nose[2] + 0.039, q = { nose0: nose, z0: z0, hubs: hubs }; // y0, z0: the wing's front edge in the middle
     const end = (h) => { const bent = LY.at(l, 'tip'), d = bent * P * Math.cos(l.lean * D), x = (h - bent) * P; return { x: x + d, xb: x, d: d, y: -x * tr - d * Math.tan(l.sweep * D), yb: -x * tr, z: bent * P * Math.sin(l.lean * D), bent: bent }; }, e = end(H), back = (deg) => -D / Math.cos(deg * D) ** 2; // a wing's end and its bend, from the middle of its front edge
     q.tip = { at: [e.x + 0.03, y0 + e.y - (l.up ? 2.7 : 1.5) * P, z0 + e.z], J: [[(n1 + 1) / 2 * P, 0, 0], [0, e.d * back(l.sweep), 0]] }; q.lean = { at: [-e.x, y0 + e.y - (l.up ? 2.9 : 1.5) * P, z0 + e.z + 0.09], J: [[0, 0, e.bent * P * D]] }; q.bend = { at: [-e.xb, y0 + e.yb - 0.02, z0 + 0.012], J: [[P, 0, 0], [0, e.xb * back(l.root), 0]] }; // these two stand on the left wing, so the dots do not crowd: both sides change together
-    if (E > 1) { const top = n2 > 0, h = hubs.reduce((a, b) => (top ? b[2] > a[2] + 0.02 || (b[2] > a[2] - 0.02 && b[0] < a[0]) : b[2] < z0 + 0.05 && b[0] > a[0]) ? b : a), J = [[top ? (n2 - 1) / 2 * P : (n1 - 1) / 2 * P, 0, 0]]; if (l.up && E > 2) J.push([0, 0, (l.up - 1) * P]); q.engine = { at: [h[0], h[1] + 0.045, h[2]], J: J, side: top ? [18, 4, 'left'] : null }; } // side: beside the high engine, since the second wing's name stands over it. with a second wing it goes up to it
+    if (E > 1) { const top = n2 > 0, h = hubs.reduce((a, b) => (top ? b[2] > a[2] + 0.02 || (b[2] > a[2] - 0.02 && b[0] < a[0]) : b[2] < z0 + 0.05 && b[0] > a[0]) ? b : a), J = [[h[0] / l.gap, 0, 0]]; if (l.up && E > 2) J.push([0, 0, (l.up - 1) * P]); q.engine = { at: [h[0], h[1] + 0.045, h[2]], J: J, side: top ? [18, 4, 'left'] : null }; } // side: beside the high engine, since the second wing's name stands over it. with a second wing it goes up to it
     q.body = { at: [side, y0 - side * tr - (CHORD + l.back / 2) * P, z0 + 0.02], J: [[0, -P / 2, 0]] }; q.tail = { at: [rx, ry - 0.03, rz], J: [[0, -P, 0]] }; q.nose = { at: [-side, nose[1] + 0.055, nose[2]], J: [[0, P, 0]] };
     if (E > 1) q.cabin = { at: [side, y0 - side * tr + LY.room(l) / 2 * P, z0 + 0.012], J: [[0, P / 2, 0]] }; // the middle of the cabin's roof
     const y2 = y0 + l.set * P; q.two = l.up ? { at: [0, y2 - 1.5 * P, z0 + l.up * P + 0.035], J: [[0, 0, P], [0, P, 0]] } : { at: [0, y0 - 1.5 * P, z0 + 0.05], J: [[0, 0, P]] };

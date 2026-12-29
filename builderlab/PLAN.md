@@ -74,7 +74,8 @@ Tony, 2026-12-29: "We are headed toward growth to the device performance cap." T
 - **The balance:** each pair of outer engines moves the balance point back a little. The clay in their hubs holds it: 3 g more in each of them on the base plane. On a swept wing the outer engines stand too far back for that. Such a plane goes as far as its balance does.
 - **The levers:** each engine keeps its own lever and its own band, for up to 12 engines. On a phone the levers get smaller, so all of them fit beside the big one.
 - **The cap of the device is not in here.** The game's self test finds how many engines a device can run, and another conversation works on it. This part only gives that test larger planes.
-- **Not there yet:** more than 5 engines on two floors.
+- **On two floors too:** Tony, 2026-12-29, on that question: "Go past 5". The plane is a pyramid: 4 + 2, 4 + 3, 5 + 3 and 5 + 4 engines. Each high engine stands over the space between two bodies, so it goes with its half of the plane when the plane opens. With 4 and with 8 engines one of them stands over the middle body, and Chris winds it there. Such a plane has 4,157 parts for all nine sizes, and it needs no more clay, since the high engines hold its nose down.
+- **Two at a time, where the air allows it:** right after a slide of two such a plane must fly level with at most three quarters of its strips' travel. From 2 engines to 4 on two floors it takes more, and four sticks cracked there. So the spider adds one engine at a time on that step.
 
 ## The four calls
 

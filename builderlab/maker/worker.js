@@ -12,8 +12,8 @@
   function shape(E) { const St = body(E).St, n = St.n, pos = new Float32Array(n * 3), lnk = new Uint16Array(St.nS * 2), sq = new Uint16Array(St.nQ * 4); for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) pos[i * 3 + c] = St.pos[i * 4 + c];
     for (let k = 0; k < St.nS; k++) { lnk[k * 2] = St.lnk[k * 4]; lnk[k * 2 + 1] = St.lnk[k * 4 + 1]; } for (let s = 0; s < St.nQ; s++) for (let e = 0; e < 4; e++) sq[s * 4 + e] = St.sq[s * 8 + e];
     post({ is: 'shape', key: P.key, E: E, pos: pos, lnk: lnk, sq: sq, props: St.props.map((p) => p[0]), noses: body(E).props.map((p) => p.nose), wheels: Array.from(St.wheels || []) }, [pos.buffer, lnk.buffer, sq.buffer]); }
-  function past() { // how far the plane goes past five engines: the clay of its outer hubs, and the most engines that it flies with in the game. With engines on two floors that is five
-    const L = P.L; if (L.up && L.stack) return { outer: 0, most: 5 }; if (P.past) { P.clay = P.past.clay; return P.past.say; } const r = M.past(aired), c = P.clay.slice(0, 3).concat(r.outer), o = M.make(Object.assign({}, L, { ballast: c, most: r.most }));
+  function past() { // how far the plane goes past five engines: the clay of its outer hubs, and the most engines that it flies with in the game.
+    const L = P.L; if (P.past) { P.clay = P.past.clay; return P.past.say; } const r = M.past(aired), c = P.clay.slice(0, 3).concat(r.outer), o = M.make(Object.assign({}, L, { ballast: c, most: r.most }));
     if (P.opens) { FBF.plane.game(o); r.most = FBF.grow.engines(FBF.grow.FORMS - 1); } if (P.set) P.o = o; P.clay = c; P.past = { clay: c, say: r }; return r; } // (the frame of all sizes has room for so many parts: plane.js's game)
   function run(j) {
     if (j.do === 'base') { const o = M.make(j.L); for (const E of [j.view].concat([1, 3, 5, 2, 4, 7, 9, 6, 8].filter((e) => e !== j.view))) { const n = M.numbers(M.air(M.body(o, E))); delete n.load; post(Object.assign({ is: 'base' }, n)); } return; }
