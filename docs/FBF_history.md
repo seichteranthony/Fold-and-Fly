@@ -3877,3 +3877,14 @@ Tony flew build 296 on his phone. 2026-12-28, 17:11Z: "That hangingnenginenfeels
 **What changed** (spec 15.6). `ready` in `test/combat.js`: the snapshot waits until the spider's count of parts in work (`G.Sp.now`) is 0. The five engines' rounds start as before. Only the test changed, nothing in the game.
 
 **Checks here.** All 14 rounds on the software GPU. On build 298 a merlin and a raven still read WRONG by the same fault. All unit tests, one of them new. No phone has run it at its commit.
+
+### Build 300: the super build ends on time and speeds up the crank (2026-12-29)
+
+Tony flew build 298 on his phone, with the accept test. 2026-12-28, 18:15Z: "Growing 3-5 has a similar extra step. To 4 that should be skipped.  It's clean on the way down. Kick out one side at a time. / 3-2 should crank the crew pod across. / 2-4 with pod is unnecessarily going through 3 and moving the crew pod / Super repair is still burning it's timer after it deactivates. Super repair should effect cranknand slide times." This build has the last two of these.
+
+- **The run's end.** After a cut in flight here the run never ended: she glued the same four squares of paper every 25 steps, they came off at once, and each of them took its share of the charge. Each part that she sent counted as work, and so did her webs. Now a run ends when for 2 s no read of the plane shows at least four parts fewer that lack than before, 6 s on the ground. New damage counts anew. What is left of the charge stays.
+- **Paper in vain.** Paper that comes off within a second of her glue waits: a second, then two, then four. A bare square that lost some of its shape gets a stick across then. This holds at her own pace too, where such paper used up the inventory.
+- **The crank and the slides** go five times as fast in a run (Claude's number): the snap in 0.1 s, the winch in 1.2 s, the wing's ends in 0.3 s, the nose in 0.24 s, the cabin's half in 0.5 s, the plate in 0.5 s, and no walk to the crank. A press while the winch turns speeds it up from there, with no jump in the picture.
+- **The accept test's row "across"** said FAIL on his phone at build 298. The fault was the test's: it still gave the GPU 4 g in the nose, which build 295 took out of the CPU side. The game itself sends no such weight.
+
+**Checks**: 476 of 476 unit tests, 2 of them new and 2 changed. On the software GPU: the row "across" is right; after two cuts in flight the run ends 2 s after her last gain, with 90% and 99% of the charge; a super build from one engine to five; a press while the winch turns.
