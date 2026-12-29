@@ -4221,3 +4221,15 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The combat test** has 18 rounds: a magpie of level 1 and of level 10, which the plane chases.
 
 **Checks here.** 578 of 578 unit tests, three of them new. On the software GPU both new rounds ran right, and a magpie took the chest of a merlin that was shot down, with no error. The step did not change. Not seen on a phone.
+
+### Build 329: take-offs at full speed (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 20:37 UTC, sent build 326's phone log, whose check of the tree hit had failed. To build 326's question, what a light touch of a tree should do, he said "A": it keeps its short slow motion of about 2 seconds. The take-off with five engines was next.
+
+**What the log showed.** The game goes first now, and it works: the cruise makes 120 of 120 steps a second, the wreck 80 (4 in build 320), and the start plane 114 (104). Near trees 1% of the pictures come late (23%), and the small viewport takes 1.6 ms (10.3).
+
+**What changed.**
+- **The failed check** was wrong, not the game. It held the GPU's stop at a branch to the CPU's stop at a branch that stood 0.00001 degrees otherwise. Now both stop at the same plane, and the plane is checked by itself.
+- **The roll** (`rolls` in `proc/keeper.js`): a plane that rolls without a jolt takes two steps as one, as it does in free flight and at rest. So does a plane that flies low while no ground comes nearer. A bounce, a landing's first touch and a hit still take one step at a time.
+
+**Checks here.** 579 of 579 unit tests, and the short form of the accept test. The GPU against the CPU step: right in the tree hit, the debris, the bumps, the wheels and the nosedive. In the lab a take-off with five engines, landings at 0.9 m/s with one and with five, and six wrecks that slide came out the same, on a floor, on the game's road and on bumps of 1 cm. In the page the start plane rolled from rest to 3.3 m/s in pairs with nothing broken. No phone has run it.
