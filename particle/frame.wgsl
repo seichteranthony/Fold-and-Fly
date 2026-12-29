@@ -267,7 +267,7 @@ const LSLOTS = 64u; // build 181: FBF.LAYOUT.sumSlots, the GPU's ring of summari
 const NONE = 0xFFFFFFFFu; // a square's edge with no stick: a flap's strip has one, its edge 3, and it holds no paper (build 130; FBF.frame.NONE)
 fn nQ() -> u32 { return (D.s.z - D.s.y) / 2u; } // the paper squares: two ties each, links nS + 2 s and nS + 2 s + 1 (tie A from corner 0 to 2, tie B from corner 1 to 3)
 fn glued(m: u32, e: u32, b: u32) -> f32 { return select(0.0, 1.0, ((m >> e) & 1u) == 0u && (b & (B_SNAP | B_SEV)) == 0u); } // edge e of a square with the peeled edges m and its stick's breaks b: 1 while it holds the paper (a snapped or severed stick lets it go)
-fn cntAt(p: u32) -> u32 { return D.s.y + nQ() + p; } // (build 262: a paper square's word holds its material too, above the count's 12 bits: proc/loot.js. 0 there is plain paper) build 190: where mrk holds part p's count of builds (a stick k as k, a paper square s as sticks + s), after the marks. Home keeps them
+fn cntAt(p: u32) -> u32 { return D.s.y + nQ() + p; } // (a stick's word holds 4096 while it is five of the Hundred Ants. build 262: a paper square's word holds its material too, above the count's 12 bits: proc/loot.js. 0 there is plain paper) build 190: where mrk holds part p's count of builds (a stick k as k, a paper square s as sticks + s), after the marks. Home keeps them
 fn poffAt(s: u32) -> u32 { return 2u * (D.s.y + nQ()) + s; } // build 192: where mrk holds paper square s's flag (1: overspeed would peel it again if it were patched now; over), after the counts
 fn glueShare(k: u32, e: u32, c: u32) -> f32 { // glued end e of stick k: its strength's seeded scatter, 1 + s (2 u - 1) with u from a hash of the end (proc/frame.js's share, the same hash). Build 190: c, the stick's count of builds, joins the hash (0: the dice of before)
   var x = (dieOf(k) * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
@@ -2226,7 +2226,8 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
     let j = select(select(NONE, l.y, b == 2u), l.x, a == 2u); // the joint that came with it, or none
     if (i == k) {
       if (mrk[k] != 0u && (j != NONE || (mrk[k] & B_OFF) == 0u)) { // a stick that is not built: whole, with new glue (no mark, and no flow in the glue's history). Build 156: and so is a stick of the plane with a cracked end, a snap or a severed tack: the spider mends it where its ends stand. Build 189: not one that stands too far off its design to glue (B_OFF, offs): the step does nothing then
-        mrk[k] = 0u; mrk[cntAt(k)] = mrk[cntAt(k)] + 1u; let g = 3u * D.s.x + 1u + 16u * k; // build 190: a build rolls new dice for its glue
+        let c0 = mrk[cntAt(k)]; let ants = S.hd[0].w > 0.5 || ((mrk[k] & (B_SNAP | B_GONE)) == 0u && (c0 & 0x1000u) != 0u); // the Hundred Ants (proc/ants.js): five of them are this stick, as the input's material says, and they stay it when its glue is mended. The bit stands above the count, as a square's material does
+        mrk[k] = 0u; mrk[cntAt(k)] = ((c0 + 1u) & 0xFFFu) | select(0u, 0x1000u, ants); let g = 3u * D.s.x + 1u + 16u * k; // build 190: a build rolls new dice for its glue
         for (var t = 0u; t < 16u; t++) { old[g + t] = vec4<f32>(0.0); }
       }
     } else if (i < nS && j != NONE) {

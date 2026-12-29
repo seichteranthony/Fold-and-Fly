@@ -728,7 +728,7 @@ FBF.cpuStep = (function () {
           for (let s = 0; s < St.nQ; s++) if ((St.sq[s * 8] === j || St.sq[s * 8 + 1] === j || St.sq[s * 8 + 2] === j || St.sq[s * 8 + 3] === j) && O.pap[s * PP + 3] === 11 && O.brk[nS + s] < EN.ACROSS) O.brk[nS + s] = 255; // paper that left with its part is not there (build 156: the mark of a square that is not built)
           gone[j] = 0; lab[j] = main; O.und[j] = 1; // build 208: it may stand under the ground (touch)
         }
-        O.brk[p] = 0; O.gs.fill(0, p * per, (p + 1) * per); O.gsm.fill(0, p * per, (p + 1) * per); O.cnt[p]++; // build 190: a build rolls new dice for its glue (grwS)
+        const whole = (O.brk[p] & 68) === 0; O.brk[p] = 0; O.gs.fill(0, p * per, (p + 1) * per); O.gsm.fill(0, p * per, (p + 1) * per); O.cnt[p] = ((O.cnt[p] + 1) & 0xfff) | (mat || (whole && (O.cnt[p] & 0x1000)) ? 0x1000 : 0); /* (mat: the Hundred Ants are this stick) */ // build 190: a build rolls new dice for its glue (grwS)
         out = j >= 0 ? 1 : 0;
       }
     } else if (p - nS >= St.nQ) { // build 221: a stick across the bare square s, as the part sticks + squares + 2 s + w: along its tie w (proc/energy.js's ACROSS). What is on the square goes in the same step: paper, or another stick

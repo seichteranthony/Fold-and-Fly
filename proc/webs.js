@@ -102,5 +102,5 @@ FBF.webs = (function () {
   function end(W, S, I, k, failed) { // she is done with it. failed: it did not come home, so its joints are left alone for a while. After a segment the sticks farther out stay free for the next one (rig)
     if (W.kind !== 1 && !FBF.inputs.insert(I, k, 19, 3, 0, 0)) return false; if (W.kind === 1) SEEN.secs += (k - W.at) / T.rate; else if (failed && !W.fit) SEEN.left++; if (failed) for (let j = 0; j < W.St.n; j++) if (S.gone[j] === 0 && (W.kind === 1 ? W.side[j] === 2 : inside(W, j))) W.no[j] = k + LEAVE; W.on = false; W.kind = 0; W.free = false; W.ln = 0; W.left = 0; W.off = 0; W.inW.fill(0); W.seen = -1; W.again = failed ? k + LEAVE : Infinity; return true;
   }
-  return { make: make, reset: reset, any: any, find: find, next: next, parts: parts, begin: begin, came: came, end: end, fix: fix, loose: loose, SEEN: SEEN, inside: inside, mine: mine, slow: slow, hurt: hurt, better: better, CATCH: CATCH, FIRST: FIRST, OUT: OUT, PULL: PULL, FAR: FAR, SEG: SEG, LEAVE: LEAVE, WEB: WEB };
+  return { make: make, reset: reset, any: any, find: find, box: box, next: next, parts: parts, begin: begin, came: came, end: end, fix: fix, loose: loose, SEEN: SEEN, inside: inside, mine: mine, slow: slow, hurt: hurt, better: better, CATCH: CATCH, FIRST: FIRST, OUT: OUT, PULL: PULL, FAR: FAR, SEG: SEG, LEAVE: LEAVE, WEB: WEB };
 })();

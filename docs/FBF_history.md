@@ -3942,3 +3942,22 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - The new guns, the cards and the burning plane are not in this build. They stay on the test pages.
 
 **Checks**: 503 of 503 unit tests, 8 of them new. On the software GPU, in light and in dark mode: seven at the fire with the plane behind them, all aboard 1.5 s after the throttle, and the plane grew from one engine to two while the crew sat there. No phone has run it at its commit.
+
+### Build 307: five ants are a stick (2026-12-29)
+
+**Why.** Tony, 2026-12-28, 21:21: "I actually like the idea that the ants can just become sticks... they just get papered over and have antennae poking out the seam. And the ants are a second large part save. They grab while the spider is busy. They regen 1 a second. 5 ants make a stick. 20 ants grab a part. 40 ants fire a gun. It should prefer large part saves to guns. The ants should nust be little caligraphy 8s with checks across and the sticks are just wto likes with 5 little 8s in the span.", and 2026-12-29, 07:03: "Let's make the ants look better. Mind the perf." (Read as: just be little calligraphy 8s, and just two lines.) It takes the place of ropes of ants across a break, which never went out.
+
+**What changed** (spec 11.4).
+
+- **Five ants become a stick**: in flight they run to a snapped or missing stick and are it from then on, with nothing out of the inventory. In the open it is two lines with five little 8s between them. Under paper only their antennae show, out of the seam. When the stick breaks, they are gone.
+- **Twenty ants hold a big part**: when a second part breaks loose while Charlotte's webs are on the first one, they take it, five on each of up to four of the broken sticks. They hold it as her webs do, take the place of its broken sticks, and come back once it is glued.
+- **The count**: a hundred at the most, and one comes back each second. They keep twenty back for a big part, and those at a gun leave it for one.
+- **The look**: each ant is a little calligraphy 8 with three checks across. Its legs are bent and walk, and it has two feelers. At their seat they climb over each other in a heap, which gets smaller when fewer are free.
+- **The cost**: an ant is one stroke. The heap takes 47 strokes of the crew's (241 in the first drawing of the day) and 0.011 ms of the page's thread for each drawing (0.152), and a row of five takes 5 (80).
+- **Their line**, word for word from their card, as they take hold: "We." "Have." "The." "Wing."
+
+**A fault of build 306 that this build ends**: the small window's washes had no camera in their bind group (`render/small.js`, `lay`), and since the campfire's light each color of the brush reads the camera (`tone`, `lit`). The GPU refused each picture with the small window in it. Found on the software GPU, on build 306's own page too.
+
+**Checks**: 513 of 513 unit tests, 10 of them new. On the software GPU: a stick of ants and its count of builds are the same as the CPU step's in six cases. In flights of the two-engine plane with two and three breaks at once, twenty ants held a tail fin of 8 joints and a wing of 19 while Charlotte's webs held another part, and these parts came home. The ants built three to eight sticks in some 3 s. A picture with 147 ant sticks in view took as long as one with none, within the noise. No phone has run it.
+
+**His yes for the push:** "Put the Ants in" (2026-12-29, 07:48), to "Should I put the new Ants in the live game?" with the pictures of their new look.
