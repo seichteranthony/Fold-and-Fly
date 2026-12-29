@@ -22,6 +22,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
 | `slide.js`, `slide.wgsl` | The picture of a plane that opens at its center body, or closes (build 292, anew in 293), and of the wing's ends that the crank turns (294), and of the cabin's half and the long nose that comes down to size (296 and 298: two copies and two drawings at one time). It fills copies of the plane's places, turns, marks and flags, and the brush draws those while the slide lasts. The steps never read them. `proc/slide.js` says where each part stands |
 | `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
+| `yard.js`, `yard.wgsl` | The farmyard at the start: its washes and its lines, made once from the list in `proc/farm.js` |
 | `steps.js` | The painter's steps, by Tony's order (`brushlab/README.md`, `forestlab/README.md`) |
 | `render.js`, `draw.wgsl`, `bird.js` | The game's drawing before build 256. It still paints what the brush does not have yet, and the accept test |
 
@@ -57,7 +58,6 @@ Revert build 256's commit and push. The page is build 255's again a minute later
 
 - The birds, their stones and the sticks across bare squares: the game's own drawing, on top of the brush.
 - The accept test: the game's own drawing.
-- The house at the start: only the ground's shape.
 - The traveling crease of a fold.
 
 Most pickups hang in the trees. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
@@ -82,7 +82,7 @@ Tony, 2026-12-26: "all into one beautiful drawn look" (all of his words: `docs/F
 Tony, 2026-12-26, 00:51: "The second viewport is on the old style. Bring it up to date. It can draw a little simpler. How expensive is it?" In test 4 it took 0.72 ms a picture near trees and 0.52 farther off on his phone, and 90 of the 102 plain draws of a picture were its ground tiles.
 
 - The plane is the big picture's, stroke for stroke: the same kernels write its strokes once more for this eye. So are the birds and the gunner.
-- The land and the sky are washes at half of the viewport's size, anew in each picture. Its major lines are ink. No stipple, rocks, outlines of hills or clouds' lines.
+- The land and the sky are washes at half of the viewport's size, anew in each picture. Its major lines are ink. No stipple, rocks, outlines of hills or clouds' lines. The farmyard stands there whole.
 - A tree is a trunk in one pull and a crown in one wash, for the nearest 96 within 130 m. The colors go with the season. The nearest 64 hide the strokes of the river and the road, as in the big picture (`forestlab/README.md`, "What a crown hides"). Up to test 9 those strokes ran over the crowns.
 - The land gets coarser with the height: each row up to 8 m over the ground, each second one up to 40 m, each fourth one from there. It ends in haze after 130 to 260 m, or five times the height.
 - The big picture paints nothing where the viewport lies on it.
@@ -104,6 +104,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+The farmyard, on build 301. Tony, 2026-12-29, 03:22 UTC: "Draw the house. Sure, give me a proper modern farm yard. Do some research about a typical family farm scale homestead layout appropriate for the geography." On the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A plane that flies into the barn's end at 4 m/s breaks on its wall and falls, and one that flies into the field's fence stops on its rails. The takeoff on the road jerks by 0.9 px at the most in the view. The ground mesh takes 0.3 to 0.4 ms by a building and 0.2 ms elsewhere. In software the yard adds 3 ms to a picture of 37 ms at the start and 6 ms to one of 34 ms with the whole yard in view. Live flights with one and with two engines went without an error. 482 of 482 unit tests, 7 of them new (`test/unit_farm.js`). No phone has run it at its commit.
 
 Build 292, a body that snaps out: `slide.wgsl` is new, and the brush and the small viewport draw its copies while the spider's slide lasts (`X.look`). Pictures of the lay, the snap and the winch on the software GPU at 360 by 640 and 900 by 520. No kernel of the step changed, and all 452 unit tests pass. No phone has run it at its commit.
 

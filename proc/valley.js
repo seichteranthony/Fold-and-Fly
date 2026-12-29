@@ -37,7 +37,7 @@ FBF.valley = (function () {
   // a side for 600 m or more (so the start's run is clear), and it changes side only where the floor's width changes by less than 0.2 m a m. A change of side is a crossing: an S of two 15 m turns and a straight at up to 56 degrees off the valley's way, from one line to
   // the other, over a bridge where it meets the channel
   const ROAD = { w: 3.5, sh: 1.2, gap: 1.5, margin: 2, belt: 40, soft: 12, knee: 2, wig: 4, side: 2500, run: 600, steady: 0.2, R: 15, cross: 56 * D2R, bed: 0.15, rise: 20 };
-  const SITE = { s: 120, gap: 5, L: 8, D: 6, wall: 3, ridge: 5.2 }; // build 202 (Claude's numbers): the flight's start at station 120 (proc/world.js's VAL.s0): a house beside the road there, 5 m from its edge on the side away from the stream, 8 m along it and 6 m deep, its walls 3 m and its ridge 5.2 m over its floor
+  const SITE = { s: 120 }; // build 202 (Claude's number): the flight's start at station 120 (proc/world.js's VAL.s0). The farmyard stands along the road from there on, on the side away from the stream (proc/farm.js; up to build 300 one gable stood beside the start)
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
   const smax = (a, b, k) => Math.max(a, b) + k * Math.log1p(Math.exp(-Math.abs(a - b) / k)), smin = (a, b, k) => Math.min(a, b) - k * Math.log1p(Math.exp(-Math.abs(a - b) / k)); // a max and a min with a soft corner (never under the max, never over the min)
   function hash2(i, j, seed) { let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263) + Math.imul(seed, 1274126177)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
@@ -188,7 +188,7 @@ FBF.valley = (function () {
     const D = zd - zf - 1.5, dd = Math.abs(u - C.cc[j]) * Math.cos(C.ph[j]), w = C.w[j];
     if (a <= W) { // the floor: an apron rises 1.5 m in its last 12 m to the wall, the floodplain leans to the stream, and the channel is a parabola
       if (dd < w / 2) { out.z = zf - (w / 9) * (1 - (2 * dd / w) * (2 * dd / w)); out.kind = KIND.water; out.slope = 0; return out; }
-      out.z = zf + 1.5 * smooth(W - 12, W, a) + Math.min(1.2, 0.004 * dd) + 0.18 * fbm(u / 5, s / 5, V.seed + 9, 2); out.kind = KIND.floor; out.slope = 0; return out;
+      out.z = zf + 1.5 * smooth(W - 12, W, a) + Math.min(1.2, 0.004 * dd) + 0.18 * fbm(u / 5, s / 5, V.seed + 9, 2) * (s > SITE.s + 80 && s < SITE.s + 255 ? 1 - FBF.farm.graded(s - SITE.s, site(V).h * (u - C.ru[j])) : 1); out.kind = KIND.floor; out.slope = 0; return out;
     }
     const r = a - W;
     if (r >= X[o + NZ]) { out.z = zd; out.kind = KIND.rim; out.slope = 0; return out; } // the desert: no trees up there (Tony)
@@ -222,15 +222,12 @@ FBF.valley = (function () {
     const f = s / DS, i0 = Math.floor(f), g = f - i0, zd = deserts(V, i0, xu, yu);
     sliceZ(V, i0, u, zd, H0); sliceZ(V, i0 + 1, u, zd, H1);
     out.z = H0.z + (H1.z - H0.z) * g; out.kind = g < 0.5 ? H0.kind : H1.kind; out.slope = g < 0.5 ? H0.slope : H1.slope;
-    const T = site(V), hs = s - T.s, hu = u - T.u; // build 202: the house, a gable along the road: its walls stand to SITE.wall over its floor, its roof to the ridge
-    if (Math.abs(hs) < SITE.L / 2 && Math.abs(hu) < SITE.D / 2 && Math.abs(i - T.i) < 8) { out.z = T.z + SITE.wall + (SITE.ridge - SITE.wall) * (1 - Math.abs(hu) / (SITE.D / 2)); out.kind = KIND.house; out.slope = 0; }
     return out;
   }
-  function site(V) { // build 202: the flight's start (station SITE.s): the road's middle there and its heading, its side away from the stream (h), and the house's middle (u) and floor (z), all unscaled
+  function site(V) { // build 202: the flight's start (station SITE.s): the road's middle there and its heading, and the road's side away from the stream (h: 1 left of the axis, -1 right of it), all unscaled
     if (V.site) return V.site; const i = Math.round(SITE.s / DS), C = slice(V, i), j = i - C.i0, Cb = slice(V, i + 2), jb = i + 2 - Cb.i0, Ca = slice(V, i - 2), ja = i - 2 - Ca.i0;
-    const h = C.ru[j] >= C.cc[j] ? 1 : -1, u = C.ru[j] + h * (ROAD.w / 2 + SITE.gap + SITE.D / 2), b = { z: 0, kind: 0, slope: 0 }; baseZ(V, i, u, deserts(V, i, C.ax[j], C.ay[j]), b);
     const dth = Math.atan2(Cb.ru[jb] - Ca.ru[ja], 4 * DS); // the road's turn off the axis there (its middle's change across the slices)
-    V.site = { i: i, s: i * DS, u: u, h: h, z: b.z, ru: C.ru[j], rz: C.rz[j], th: C.th[j] - dth }; return V.site;
+    V.site = { i: i, s: i * DS, h: C.ru[j] >= C.cc[j] ? 1 : -1, ru: C.ru[j], rz: C.rz[j], th: C.th[j] - dth }; return V.site;
   }
   function point(V, s, u) { const i = Math.round(s / DS), C = slice(V, i), j = i - C.i0, th = C.th[j]; return { x: V.ox + V.S * (C.ax[j] - u * Math.cos(th)), y: V.oy + V.S * (C.ay[j] + u * Math.sin(th)), th: th }; } // build 202: the world's point at station s and u (unscaled, + to the left of the axis)
   function road(V, s) { // build 202: the road's middle at station s in the world (m, the world's scale): its point and height, its heading (rad, as the axis's), its width, and 2 over the stream
@@ -240,8 +237,11 @@ FBF.valley = (function () {
   }
   function station(V, x, y) { return nearest(V, (x - V.ox) / V.S, (y - V.oy) / V.S) * DS; } // build 203: the station (m of the valley's own) of the slice nearest the world's point (x, y)
   function floorZ(V, s) { const i = Math.floor(s / DS), C = slice(V, i), j = i - C.i0; return C.z0[j]; } // the floor's own height (unscaled) at station s
-  function height(V, x, y, out) { // the world's height (m) at the world's point (x, y), its kind and its slope (degrees): the valley's own at the world's scale. out: { z, kind, slope } (V.out when none)
+  function land(V, x, y, out) { // the land's own height (m) at the world's point (x, y), its kind and its slope (degrees), without the buildings: the valley's own at the world's scale. out: { z, kind, slope } (V.out when none)
     const o = out || V.out, S = V.S; heightU(V, (x - V.ox) / S, (y - V.oy) / S, o); o.z = V.base + S * o.z; return o;
+  }
+  function height(V, x, y, out) { // what a plane meets there: the land, or a roof of the farmyard over it (proc/farm.js)
+    const o = land(V, x, y, out), S = V.S, z = V.base + S * FBF.farm.roof(V, (x - V.ox) / S, (y - V.oy) / S); if (z > o.z) { o.z = z; o.kind = KIND.house; o.slope = 0; } return o;
   }
   function axis(V, s) { // the axis at station s (m of the valley's own): the world's point of the floor's middle there, and the heading (rad from +y, + to the right... the valley's x grows with sin)
     const i = Math.floor(s / DS), C = slice(V, i), j = i - C.i0, S = V.S;
@@ -250,5 +250,5 @@ FBF.valley = (function () {
   function water(V, x, y, z) { // build 226: how far the world's point (x, y, z) stands from the stream's water (m): across to its near bank, and up from the floor (proc/hear.js)
     const xu = (x - V.ox) / V.S, yu = (y - V.oy) / V.S, i = nearest(V, xu, yu), C = slice(V, i), j = i - C.i0, th = C.th[j], u = (yu - C.ay[j]) * Math.sin(th) - (xu - C.ax[j]) * Math.cos(th); return V.S * Math.hypot(Math.max(0, Math.abs(u - C.cc[j]) - 0.5 * C.w[j]), Math.max(0, (z - V.base) / V.S - C.z0[j])); }
   function placeAt(V, s) { let k = 0; while (place(V, k).b <= s) k++; return place(V, k); }
-  return { make: make, height: height, axis: axis, placeAt: placeAt, road: road, site: site, point: point, water: water, station: station, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
+  return { make: make, height: height, land: land, axis: axis, placeAt: placeAt, road: road, site: site, point: point, water: water, station: station, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
 })();

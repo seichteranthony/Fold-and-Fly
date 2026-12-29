@@ -3888,3 +3888,13 @@ Tony flew build 298 on his phone, with the accept test. 2026-12-28, 18:15Z: "Gro
 - **The accept test's row "across"** said FAIL on his phone at build 298. The fault was the test's: it still gave the GPU 4 g in the nose, which build 295 took out of the CPU side. The game itself sends no such weight.
 
 **Checks**: 476 of 476 unit tests, 2 of them new and 2 changed. On the software GPU: the row "across" is right; after two cuts in flight the run ends 2 s after her last gain, with 90% and 99% of the charge; a super build from one engine to five; a press while the winch turns.
+
+### Build 301: a farmyard by the road (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 03:22 UTC: "Draw the house. Sure, give me a proper modern farm yard. Do some research about a typical family farm scale homestead layout appropriate for the geography." Up to build 300 the house was one plain gable in the ground's shape, 5 m from the road beside the start.
+
+**What changed.** A family farm stands along the road, from 10 m to 250 m down the valley from the start, on the side away from the stream: a hay field with cut rows and round bales, a farmhouse with a porch and a garage, a gravel drive into a court with a loop, a steel shop with solar panels and an open bay, two grain bins, a red barn with a corral, a hay shed, a cherry orchard of 24 trees, a row of elms, an oak, a garden, a propane tank, a pump house, a yard light, a tractor and a pickup. `proc/farm.js` holds all of it as one list. The ground's heights, the wood in the step, the woods and the brush read that list, so the plane meets what the page shows. `render/yard.js` and `render/yard.wgsl` paint it: flat washes in the land's own soft picture, and lines with the plane's own brush. At night six of ten windows are lit and the yard light throws a pool of light. In winter the roofs are white.
+
+**The plan** follows what the extension services print about farmsteads (spec 5.3 has the rules and the pages).
+
+**Checks here**, on the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A plane that flies into the barn's end at 4 m/s breaks on its wall and falls, and one that flies into the field's fence stops on its rails. The takeoff on the road jerks by 0.9 px at the most in the view. The ground mesh takes 0.3 to 0.4 ms by a building and 0.2 ms elsewhere. In software the yard adds 3 ms to a picture of 37 ms at the start and 6 ms to one of 34 ms with the whole yard in view. Live flights with one and with two engines went without an error. 482 of 482 unit tests, 7 of them new (`test/unit_farm.js`). No phone has run it at its commit.

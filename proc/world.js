@@ -23,7 +23,7 @@ FBF.world = (function () {
   // contacts (particle/frame.wgsl's meshPl, test/cpu_step.js's touch) and the renderer's ground (render/render.js) take these same triangles. Its heights are its rise over the ground's height
   // (the world's ground), so a world that moves its ground moves its mesh. Outside the mesh the ground is flat at its height
   const MESH = { N: 64, dg: 0.25 }; // 16 m a side (Claude's numbers): the throws, the dives and the rolls stay in it. particle/frame.wgsl's World holds (N + 1)^2 heights
-  function mesh() { const N = MESH.N; return { x0: -N * MESH.dg / 2, y0: -N * MESH.dg / 2, dg: MESH.dg, N: N, h: new Float32Array((N + 1) * (N + 1)), mode: 0, ix: -2, iy: -2 }; } // flat, its middle at home.
+  function mesh() { const N = MESH.N; return { x0: -N * MESH.dg / 2, y0: -N * MESH.dg / 2, dg: MESH.dg, N: N, h: new Float32Array((N + 1) * (N + 1)), lay: new Float32Array((N + 1) * (N + 1)), mode: 0, ix: -2, iy: -2 }; } // lay: the same corners without the farmyard's buildings (proc/farm.js), for the painted ground: render/yard.js paints them // flat, its middle at home.
   // mode (build 199): 0 home's flat ground, which also lies flat at the ground's height outside the mesh; 1 the valley's, with no ground outside the mesh (the step), and the valley's own there (the page).
   // ix, iy: its corner in cells of PATCH m (home: -2, -2)
   // Build 199 (Tony's world, spec 4.2 and 4.7): the valley is the cruise's ground. The world is one valley (proc/valley.js), and home's lab (the tree's fork, the flat ground, the throws) stands
@@ -55,15 +55,16 @@ FBF.world = (function () {
   function patch(Wn, ix, iy, mode) { // build 199: the ground mesh with its corner at cell (ix, iy) and of this mode (0 home's flat ground, 1 the valley's): its heights over the ground's height. The valley's
     // heights come every metre and the mesh's corners take them by straight lines between (Claude's: the valley's detail is coarser than a metre, and 17 by 17 reads cost about 0.4 ms)
     const M = Wn.mesh, N = M.N, d = M.dg, x0 = ix * PATCH, y0 = iy * PATCH, Wd = Wn.Wd || Wn, g = Wn.ground; M.x0 = x0; M.y0 = y0; M.ix = ix; M.iy = iy; M.mode = mode;
-    if (mode !== 1) { M.h.fill(0); return M; }
+    if (mode !== 1) { M.h.fill(0); M.lay.fill(0); return M; }
     const V = valleyOf(Wd), span = N * d, n = Math.round(span) + 1, Hs = new Float64Array(n * n);
     if (!M.kind || M.kind.length !== n * n) M.kind = new Uint8Array(n * n); M.kn = n; // the kind of each metre's read, for the picture's colors (proc/valley.js's KIND)
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = FBF.valley.height(V, x0 + i, y0 + j, VH); Hs[j * n + i] = r.z - g; M.kind[j * n + i] = r.kind; }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = FBF.valley.land(V, x0 + i, y0 + j, VH); Hs[j * n + i] = r.z - g; M.kind[j * n + i] = r.kind; }
     const per = Math.round(1 / d);
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
       const a = Math.min(n - 2, Math.floor(i / per)), b = Math.min(n - 2, Math.floor(j / per)), fu = i / per - a, fv = j / per - b;
       M.h[j * (N + 1) + i] = Math.fround((1 - fv) * ((1 - fu) * Hs[b * n + a] + fu * Hs[b * n + a + 1]) + fv * ((1 - fu) * Hs[(b + 1) * n + a] + fu * Hs[(b + 1) * n + a + 1]));
     }
+    M.lay.set(M.h); FBF.farm.raise(V, M, g); // the farmyard's buildings
     return M;
   }
   function patchFor(Wn, x, y, mode, out) { // build 199: the patch that the plane's middle (x, y) wants: home's at home, and in the valley the one whose middle lies within PATCH m of it (the patch as it stands when it does)

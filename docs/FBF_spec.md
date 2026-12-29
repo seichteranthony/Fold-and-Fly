@@ -106,7 +106,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 **In no build yet** [new]:
 
 - The road's tunnels and the rim wind (5).
-- The rest of the final look (5.1): the house in brush, the birds by the brush itself, and the crease of a fold. The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
+- The rest of the final look (5.1): the birds by the brush itself, and the crease of a fold. The farmyard at the start is in build 301 (5.3). The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
 - The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
 - The spider's two scenes, the rule of the starts and the paper start button (4.2), the Remove ads button (4.6), and the campfire nights (13.12).
@@ -394,12 +394,18 @@ Tony, 2026-12-18: "The valley was prototypical, it's meant to be like the grand 
 
 Tony, 2026-12-18: "a gravel road next to near but not locked to the river bottom. It will tunnel through where the canyon goes too narrow. Like the crevasse portion with have the crevasse and a road tunnel." And his call A at 11:49: "We will put a location near like a house or something and the plane is under a tree overhanging the road."
 
-How it works now [Claude's numbers: `ROAD`, `SITE` and `TREE`]:
+How it works now [Claude's numbers: `ROAD` and `TREE`, and `proc/farm.js`]:
 - **Its line.** `proc/valley.js` lays the road a chunk behind the stream, so its plan sees the stream's bends 256 m ahead. Each side of the stream has a line: the channel's bank, plus a gap of 1.5 m and the road's half width (1.75 m), softened over 12 m, with up to 4 m of its own wander. The road keeps 2 m inside the floor's edge where the floor has room, and never nearer the channel than the gap. So it runs past each bend's outside and does not follow each bend.
 - **Where the floor has no room** (the canyons and the crevasses, about a quarter of the valley's length) the road cuts a shelf into the wall's foot, about 2 m deep and at most 4 m, until the tunnels come.
 - **Its side** of the stream follows a slow wave (2.5 km). It keeps a side for 600 m or more, and it changes side only where the floor is steady. A change of side is an S of two 15 m turns and a straight, over a bridge where it meets the channel: 3 to 6 crossings in 20 km.
 - **Its height**: the floor's, plus 0.15 m of gravel. The gravel is 3.5 m wide (one lane), flat across, and its shoulders blend into the ground over 1.2 m. A bridge is a deck at the road's height over the channel. In the game's first 6 km the grade stays under 6% and the sharpest turn is 9.7 m. Where the valley narrows or opens fast, a turn can be as sharp as 5 m.
-- **The house** [Claude's stand-in]: a gable 8 m along the road and 6 m deep, 5 m from the road's edge on the side away from the stream. It is a block in the heights, with no inside.
+- **The farmyard** [b301; the plan and its numbers are Claude's]. Tony, 2026-12-29, 03:22 UTC: "Draw the house. Sure, give me a proper modern farm yard. Do some research about a typical family farm scale homestead layout appropriate for the geography." It lies along the road on the side away from the stream, and its house stands in an upright phone's picture from the start. The land is read as irrigated bottom land in canyon country, as in western Colorado and southern Utah: hay, an orchard, a few head of stock. The plan, with the pages behind it:
+  - The house is nearest to the road. The pages ask for 60 to 100 feet from the road, and here it is 16 m (52 feet) [Claude's], so that the yard fits the valley's floor. Livestock stands down-wind and down-slope of the house: the barn is down the valley from it, as a valley's air drains down the valley at night [Claude's]. (University of Idaho Extension, Bulletin 186: objects.lib.uidaho.edu/uiext/uiext15512.pdf; South Dakota State, "Arranging the Buildings in the Farmstead": core.ac.uk/download/215583071.pdf)
+  - Zones by the distance from the house: the family within 100 feet, the machines and the shop from 100 to 200 feet, grain and small stock from 200 to 300 feet, large stock farther. Here the shop stands at 38 m and the barn at 76 m. (missouribeginningfarming.blogspot.com/2012/02/farmstead-arrangement.html)
+  - A drive goes into a central court where a truck can turn, and one sees the court from the house. It asks for 75 feet between buildings for fire. Here the house and the shop are 61 feet apart, the shop and the barn 89 feet, and the hay stands 103 feet from the next wall. (University of Missouri Extension, eq0378: extension.missouri.edu)
+  - The machine shed stands behind and to one side of the house, with doors 12 to 24 feet wide. (Purdue Extension, ae-115)
+  - A windbreak stands on the windward side, and the orchards of Fruita in Utah show what grows on such land. (nps.gov/care, Cultural Landscape)
+  - Each building is a block in the heights, with no inside. Fences, bales, the tank and the pole are wood in the step (5.4). Nothing of it stands within 4 m of the gravel road, so the takeoff stays free.
 - **The start's tree**: three capsules in the step: a trunk beside the road (0.18 m in radius, 4.2 m tall), a limb to 3.4 m over the road's middle, and its tip. With the fork's 5 at home, the world holds 8 capsules, the most that its uniform holds. They follow the world's scale.
 - **The start.** A flight of the game starts at rest on the road under the limb, its nose down the road, on its gear, with its band full and its throttle at standby (`roadStart`). The player pushes the throttle up to roll along the road and take off (9.6). On the software GPU the start plane rolled 19.1 m and left the ground 3.9 s after the throttle, at 4.1 m/s.
 

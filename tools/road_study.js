@@ -2,7 +2,7 @@
 // sideways pace (m across a m along), its sharpest turn, its least gap to the channel's bank off a bridge, the length where its middle stands past the floor's edge (a shelf in the wall), and
 // its distance from the stream's middle. Usage: node tools/road_study.js 1,2,3 20000
 const path = require('path'), root = path.join(__dirname, '..');
-for (const f of ['shared/build.js', 'shared/consts.js', 'shared/layout.js', 'shared/phys.js', 'shared/vec.js', 'proc/valley.js']) require(path.join(root, f));
+for (const f of ['shared/build.js', 'shared/consts.js', 'shared/layout.js', 'shared/phys.js', 'shared/vec.js', 'proc/valley.js', 'proc/farm.js']) require(path.join(root, f));
 const Vy = FBF.valley, seeds = (process.argv[2] || '1').split(',').map(Number), L = +(process.argv[3] || 20000);
 for (const seed of seeds) {
   const V = Vy.make(seed, 1, [0, 0, 0]); let last = null, xs = [], br = 0, n = 0, rate = 0, turnR = Infinity, atR = 0, gap = Infinity, atG = 0, cut = 0, dist = [], hprev = null, h2 = null;
