@@ -30,7 +30,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
   'use strict';
   const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
-  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, pip: 0, sound: true, tab: '', el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
+  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, pip: 0, sound: true, tab: '', own: false, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
   const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
   const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
     { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },
@@ -38,10 +38,11 @@ FBF.opts = (function () {
     { lo: 'zin', hi: 'zout', min: 0.2, max: 4, txt: times, ids: ['optCamLo', 'optCamHi', 'optCamLoTxt', 'optCamHiTxt', 'optCamFill'] }]; // build 197: the camera's in and out
   const toPos = (P, v) => Math.round(STEPS * Math.log(v / P.min) / Math.log(P.max / P.min)), toVal = (P, p) => P.min * Math.pow(P.max / P.min, p / STEPS);
   function starts() { if (!O.slow) { O.slow = FBF.slowmo.S.hold; O.fly = FBF.rig.S.fly; O.zin = FBF.rig.S.zin; O.zout = FBF.rig.S.zout; } } // build 197: the modules' own starts, the first time
-  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; if (o.pip === 1 || o.pip === 2) O.pip = o.pip; if (typeof o.tab === 'string') O.tab = o.tab; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
+  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) { O.fps = o.fps; O.own = true; } const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; if (o.pip === 1 || o.pip === 2) O.pip = o.pip; if (typeof o.tab === 'string') O.tab = o.tab; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
   function moved() { const P = FBF.hear.H.P, S = FBF.hear.P0, o = {}; for (const k in S) if (k !== 'tLo' && k !== 'tHi' && P[k] !== S[k]) o[k] = P[k]; return o; } // build 226: the sound's sliders that stand elsewhere than at their starts
-  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, pip: O.pip, tab: O.tab, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
+  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.own ? O.fps : undefined, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, pip: O.pip, tab: O.tab, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
   function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
+  function first(fps) { if (O.own) return; O.fps = fps; apply(); show(); } // build 319: the pictures' rate that the self test found for this device (proc/device.js), while the player has not chosen one (own)
   function show() { // the panel's numbers from O
     const E = O.el; if (!E) return;
     for (const P of PAIRS) { const e = E.pairs[P.lo]; if (!e) continue; const a = toPos(P, O[P.lo]), b = toPos(P, O[P.hi]); e.lo.value = String(a); e.hi.value = String(b); e.loTxt.textContent = P.txt(O[P.lo]); e.hiTxt.textContent = P.txt(O[P.hi]); e.fill.style.left = (100 * a / STEPS) + '%'; e.fill.style.width = (100 * (b - a) / STEPS) + '%'; }
@@ -83,7 +84,7 @@ FBF.opts = (function () {
     E.btn.onclick = function () { E.box.hidden = !E.box.hidden; show(); };
     E.done.onclick = function () { E.box.hidden = true; };
     for (const id of ['home', 'hidePanels', 'full', 'skel', 'accept', 'sendBird', 'combat']) { const b = $(id); if (b) b.addEventListener('click', function () { E.box.hidden = true; }); } // build 214: the buttons of the first two rows act (proc/main.js) and close the panel. Build 216: Home and the panels' switch among them
-    for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; apply(); show(); save(); };
+    for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; O.own = true; apply(); show(); save(); };
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };
     E.pip = [0, 1, 2].map((i) => $('optPip' + i)); if (E.pip.every(Boolean)) E.pip.forEach((b, i) => { b.onclick = function () { O.pip = i; show(); save(); }; }); else E.pip = null;
@@ -93,5 +94,5 @@ FBF.opts = (function () {
     if (E.world) E.world.oninput = function () { const SC = FBF.world.VAL.SCALE; O.world = Math.round(100 * SC[0] * Math.pow(SC[1] / SC[0], +E.world.value / STEPS)) / 100; apply(); show(); save(); };
     show();
   }
-  return { attach: attach, apply: apply, starts: starts, O: O, MIN: MIN, MAX: MAX, PAIRS: PAIRS };
+  return { attach: attach, first: first, apply: apply, starts: starts, O: O, MIN: MIN, MAX: MAX, PAIRS: PAIRS };
 })();

@@ -146,7 +146,7 @@ FBF.engine = (function () {
       if (r === 1) E.moreAt = E.list.length; // build 244: where the rounds after the first begin, and where they end (moreTo): a step in free flight leaves them out (recordSteps)
       sweepAll(); if (r === 0) E.preTo = E.list.length; go('gradF', S.gen, gj, null, 'grad'); go('grad', S.gen, gj);
       go('blkKF', S.blk, z.lanes, null, 'blocks'); go('blkK', S.blk, z.lanes, null, 'blocks'); go('blkA', S.blk, gb, null, 'blocks'); go('blkDF', S.blk, gb, null, 'blocks'); go('blkD', S.blk, gb, null, 'blocks'); // the edges' stiffness, then the blocks' own matrices
-      solveList(E, SV.wide, go);
+      solveList(E, E.wide || SV.wide, go);
       go('blkZ', S.blk, gj, null, 'solve'); go('linePF', S.linePick, gl, null, 'line'); go('lineP', S.linePick, gl, null, 'line'); go('pickP', S.linePick, gj, null, 'line'); go('lineW', S.linePick, gj, null, 'line'); // build 188: each piece's own length of the coarse correction
       go('touchJ', S.touch[2], gj, null, 'touch'); go('touchS', S.touch[2], gs, null, 'touch'); go('tdecide', S.decide[2], 1, null, 'touch'); // build 180, the floor's reach: the contacts again after each round, on the slot's move and the solve's own move so far
     }
@@ -250,6 +250,9 @@ FBF.engine = (function () {
     E.by = SL.map((S, c) => { if (c === last) return E; const Z = Object.create(E); Z.disp = table(E, S); Z.bg = {}; bindAll(Z); listsOf(Z, S); return Z; }); // build 253: and those for each smaller size of the plane (a step's word 127: recordSteps), with its own table and the bind groups that hold it
     load(E, St);
     return E;
+  }
+  function tune(E, W) { // build 319: how many levels of the exact solve run a thread a task, for each size of the plane (proc/device.js's self test on this GPU; 0: FBF.SOLVE's number), and the lists anew where it is another
+    const old = E.by.map((Z) => Z.wide || SV.wide); E.by.forEach((Z, c) => { Z.wide = W[c] || SV.wide; }); E.by.forEach((Z, c) => { if (Z.wide !== old[c]) listsOf(Z, Z.S); });
   }
   async function study(E, k, consts) { // build 195: kernel k built with these pipeline constants (frame.wgsl's STUDY), for the accept test's profile alone
     const lay = E.layouts[k], entry = FREE[k] || k; return E.dev.createComputePipelineAsync({ layout: E.dev.createPipelineLayout({ bindGroupLayouts: [lay] }), compute: { module: E.mod, entryPoint: entry, constants: consts || (FREE[k] ? { TOUCH: 0 } : {}) } });
@@ -358,5 +361,5 @@ FBF.engine = (function () {
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; E.sized = -1; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); for (const Z of E.by) Z.disp.destroy(); }
-  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
+  return { CTL: CTL, airAt: airAt, tune: tune, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
 })();

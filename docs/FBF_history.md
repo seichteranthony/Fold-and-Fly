@@ -4094,3 +4094,19 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **Gone**: the white flaps, their shading, the round stroke round the finger, the thread, and the blinking at the full pull.
 
 **Checks here.** 552 of 552 unit tests. With no finger on the plane the step's state is the same as in build 317. Turns, reversals, and climbing turns at full throttle fly without a spin on all nine sizes of plane. A long pull up at half throttle stalls a wide plane as it did before. The lines cost 0.3 ms of a frame here while they move, and the stain 30 ms once at the page's start. Pictures of light and dark mode: not seen in a phone's browser.
+
+### Build 319: a self test for each device (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 16:22 UTC: "This sorta needs to solve these block sizes and stuff and optimize as it goes and on various devices. I was expecting a cool self test to find the device limits and change the max plane size and stuff per device, based on performance stuff." Claude asked three questions, and he said "A. A. A." (16:49 UTC): the flight must run at full speed, and a big crash may play slower. On a weaker device more engines come first, at 30 pictures a second. The player sees the plane grow on the road to the device's limit, and then go back to its first size.
+
+**What changed** (spec 15.8).
+
+- **The show**: on a device's first visit the plane grows on the road, engine by engine, with the farm behind it. It says how many engines the phone carries, goes back to its first size, and the flight begins there. A tap ends it.
+- **The limit**: meanwhile the GPU times each size with its own clock. The wing offers no engine that the device does not carry at full speed, and its button says why.
+- **The pictures**: a size that is too much at 60 pictures a second is drawn at 30, in Auto.
+- **The solver**: each size times up to five ways to split the exact solve and keeps the fastest. The flight stays the same, to the last bit.
+- **In flight** the game goes on to measure. With no room for the steps for 10 s, first the pictures go to 30, and then the limit falls by one engine. At the next stop a larger plane gives one up.
+
+**Checks here.** All unit tests, 8 of them new (`test/unit_device.js`). In headless Chrome on the software GPU: the show to five, three and two engines with pictures, the hand-over to the game (the same distance and height, 1.7 degrees of turn), a first and a second visit, a quiet measure, and a tap. The state after 40 steps is the same with three ways of the solve. The phone's test in its short form: PASS. No phone has run it.
+
+**A study beside it.** In a hit a contact comes at most 2 mm nearer in one step (Tony's call of build 122). With 4 mm five crashes of the lab took 57% of the steps, but they broke only 58% of the glued ends. So the 2 mm stay.

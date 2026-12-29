@@ -29,6 +29,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 #pipSpi[hidden] { display: none; }
 #pipSay { position: absolute; left: 8px; bottom: 6px; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 15px/17px 'Fold Brush', system-ui, sans-serif; opacity: 0; transition: opacity 0.4s; } /* whom it looks at, for a moment after a double tap */
 #pipSay.on { opacity: 1; transition: none; }
+#grow { position: absolute; left: 0; right: 0; bottom: calc(15% + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 21px/26px 'Fold Brush', Georgia, 'Times New Roman', serif; } /* build 319: the self test's words (proc/device.js) */
+#grow b { display: block; font: 400 46px/50px 'Fold Brush', Georgia, 'Times New Roman', serif; }
 #pip[hidden] { display: block; visibility: hidden; } /* build 214: it keeps its place, so no button moves when it comes and goes */
 #bottom { position: absolute; left: calc(6px + env(safe-area-inset-left, 0px)); right: 6px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 #status { background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); padding: 9px 14px 11px 13px; font: 400 16px/18.5px 'Fold Brush', system-ui, sans-serif; margin-bottom: 6px; }

@@ -92,6 +92,7 @@ FBF.air = (function () {
     return S;
   }
   function solved(Air, St, rec) { const g = solvedJob(Air, St, rec); let r; do r = g.next(); while (!r.done); return r.value; } // the lattice of a record's plane, as the GPU holds it: home's image takes it (proc/main.js), and the tests
+  const still = (Air, St, rec) => ({ agr: groupsOf(Air, St, rec), S: new Float32Array(Air.N * Air.N) }); // build 319: the same with no air force: the GPU works as long on it, and the page saves the solve (up to 0.4 s on a phone). For the self test's clock alone (proc/device.js)
   function* solvedJob(Air, St, rec) { const agr = groupsOf(Air, St, rec), S = new Float32Array(Air.N * Air.N); yield; yield* solveJob(Air.L, agr, S); return { agr: agr, S: S }; } // the same, a piece at a time
   function bodyToWorld(alpha, gamma) { // build 94's, with no slip, bank or heading: the body's y along the path's direction (gamma up from level), turned up by the attack
     const d = [0, Math.cos(gamma), Math.sin(gamma)], x0 = [1, 0, 0], z0 = V3.cross(x0, d), Wm = [x0[0], d[0], z0[0], x0[1], d[1], z0[1], x0[2], d[2], z0[2]], ca = Math.cos(alpha), sa = Math.sin(alpha);
@@ -176,5 +177,5 @@ FBF.air = (function () {
     const w = o || last(A, St), T = trim(A.L, (w ? w.M : St.mass) * PHYS.g, w || undefined), th = T.a + T.gam; // the pose: a turn about x by the attack and the path angle together
     return { v: [0, T.V * Math.cos(T.gam), T.V * Math.sin(T.gam)], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: T };
   }
-  return { make: make, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, solve: solve, solved: solved, solvedJob: solvedJob, onsets: onsets, groupsOf: groupsOf, spanOf: spanOf, held: held, UP: UP, PV: PV, PH: PH, NONE: NONE };
+  return { make: make, still: still, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, solve: solve, solved: solved, solvedJob: solvedJob, onsets: onsets, groupsOf: groupsOf, spanOf: spanOf, held: held, UP: UP, PV: PV, PH: PH, NONE: NONE };
 })();

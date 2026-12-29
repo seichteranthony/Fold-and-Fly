@@ -19,7 +19,7 @@ FBF.main = (function () {
   const G = {
     canvas: null, gpu: null, E: null, R: null, St: null, Wn: null, Air: null, T: null, gen: 0, said: '', fault: '', awayShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readOut: -1, readLook: false, lookAt: -Infinity, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; readOut (build 240): the newest read that is not back yet, or -1
     fn: new Float64Array(F.FN.n), soon: false, touchAt: -1e9, C: F.clock.make(), K: F.keeper.make(), rng: F.rng.make(KP.seed), I: F.inputs.make(4096), ring: F.ring.make(), Q: F.pacer.make(), P: F.perf.make(),
-    stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
+    show: null, fullAt: -1e9, stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
     Sp: null, Gr: null, grow: false, spSaid: '', spKey: -1, spUnfit: 0, plane: '', // Sp: the spider (build 156, proc/spider.js); Gr: the growth (proc/grown.js: the start's image, its ranks, its flight); grow: home makes the start plane
     stopAt: Infinity, run: false, expectLoss: false, lostCount: 0, badStamps: 0, nonFinite: 0, lostSolve: 0, onAnswer: null, onSnap: null, onStep: null, el: {},
@@ -57,7 +57,8 @@ FBF.main = (function () {
     if (G.snaps.length === 0) G.snaps.push(F.snapshot.make(G.E), F.snapshot.make(G.E)); // two, so the newest stays whole while the next one fills
   }
   async function build() { // the engine and the renderer on the current device
-    G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air);
+    G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air); F.device.tune(G.E); // (build 319: the solver's lists as this device likes them)
+   
     F.engine.setHome(G.E, G.grow ? G.Gr.img : (G.Gr && G.Gr.big) || null); // build 156: a new device's engine takes home's image again
     G.R = await F.render.ready(F.render.create(G.gpu, G.E));
     makeParts();
@@ -79,7 +80,7 @@ FBF.main = (function () {
   function answer(st) { // the frame's answer: what its picture showed, and its GPU time
     if (st.gen !== G.gen) return;
     const dv = new DataView(st.buf.getMappedRange());
-    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K, G.Wn); G.Sp.reel = F.float.reels(G.K); G.Sp.combat = F.birds.S.battle; /* build 295: while the birds' battle music plays */ F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); if (G.Crew) F.ants.work(G.Crew.board, G.Sp, G.I, G.C.k, on && !G.testing && !F.crane.busy(G.Cr)); /* the Hundred Ants after her */ } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
+    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.holds = G.testing || G.arena || !G.grow ? 0 : F.device.holds(); G.Sp.over = G.Sp.holds > 0 && F.keeper.resting(G.K, G.Wn) ? F.device.M.cap : 0; /* build 319 */ G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K, G.Wn); G.Sp.reel = F.float.reels(G.K); G.Sp.combat = F.birds.S.battle; /* build 295: while the birds' battle music plays */ F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); if (G.Crew) F.ants.work(G.Crew.board, G.Sp, G.I, G.C.k, on && !G.testing && !F.crane.busy(G.Cr)); /* the Hundred Ants after her */ } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
     if (st.shows) F.hear.sheets(dv.getUint32(L.shows + 4, true), G.ring, G.Wn); // build 226: the squares that came loose
     if (st.shows) F.leave.answer(G.V, dv, L.shows, G.I, G.E.n, G.fn, G.C.k, F.float.reels(G.K) || F.keeper.resting(G.K, G.Wn)); // build 150: what the drawn frame showed. A loose square that did not show for the grace leaves, as an input. Build 153: and a cut part
     let gpuMs = -1, stepMs = -1; // the steps' passes, the draw's pass and the pass that says what shows, and for the pacer the frame's GPU time over its steps
@@ -184,7 +185,7 @@ FBF.main = (function () {
     if (k > 0) { G.sub[0] = enc.finish(); st.sub = performance.now(); dev.queue.submit(G.sub); st.first = first; st.k = k; st.at = G.Q.refreshes; st.wait = 1; st.sum.mapAsync(GPUMapMode.READ).then(st.told, st.fail); enc = dev.createCommandEncoder(); } // build 315: the steps go ahead of the picture (told)
     const ts = draw && G.gpu.ts;
     if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; F.slide.at(G, fn[F.FN.alpha]); F.slide.sound(); F.nav.aim.two = G.C.two; craneView(); const vp = F.nav.frame(fn, G.ring); ghostLines(); craneLines(); wheelsDraw(); F.birdview.draw(G.R, F.nav.eye, BVW); gunDraw(); { const dt = Math.min(0.1, Math.max(0, G.Q.dt)); if (!(CX.rest && F.render.nightOf(G.R) >= 1)) SK.t += dt; /* the night holds while the plane stands (Tony, 2026-12-24: "Night will drag on if you're stopped."): the moon stays where it is */ fireLight(); F.render.shade(G.R, G.R.valley && fn[F.FN.follow] > 0.5 && !!G.Sx, F.nav.mid, reachNow(), SK.t, F.nav.nose(G.ring), dt); } F.render.draw(G.R, enc, vp, fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
-    const win = draw && pipShow(fn[F.FN.follow] > 0.5) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
+    const win = draw && pipShow(fn[F.FN.follow] > 0.5 && !G.show) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
     if (win) { const at = F.nav.piv, rc = G.pipRect, rel = (F.pip.S.who === 1 && spiderAt(SA)) || (F.pip.S.who === 2 && gunnerAt(SA)) || (F.pip.S.who === 3 && flying() && (F.camp.where(G.Camp, 'chris', SA) || F.crew.at(G.Crew, 'chris', SA))) ? SA : null; if (rel) for (let i = 0; i < 3; i++) rel[i] -= at[i]; const wp = F.pip.frame(at, fn[F.FN.dt], F.render.floorAt(G.R, fn, at[0] + (rel ? rel[0] : 0), at[1] + (rel ? rel[1] : 0)), rc.w / rc.h, rel); critters(1, F.pip.S.who > 1 || F.talk.S.id ? F.pip.eye : null); F.render.window(G.R, enc, wp, F.pip.eye, fn, rc, ts ? G.wpTs : undefined); }
     const shows = draw && F.render.shows(G.R, enc, G.C.k, ts ? G.vsTs : undefined, F.leave.turn(G.V, G.Sx)); if (shows) enc.copyBufferToBuffer(G.R.vout, 0, st.buf, L.shows, 32); // build 150: what shows in this frame, with the frame's own view, into the frame's answer. Build 153: the frame also looks at one piece, in turn
     const grab = draw && G.grabWant ? G.grabWant : null;
@@ -229,6 +230,7 @@ FBF.main = (function () {
     const draw = F.pacer.tick(G.Q, fn);
     fn[FN.now] = performance.now(); health(fn[FN.now]);
     if (G.inFlight >= T.inFlight) { F.perf.held(G.P, 3); if (draw) F.pacer.skip(G.Q, fn); return; } // the GPU is behind: no new steps and game time waits; a refresh due to draw counts as a late frame
+    F.device.watch(G, flying()); // build 319: does this device keep up with the plane that flies
     fn[FN.dt] = G.Q.sdt; G.soon = touchSoon(); F.pacer.load(G.Q, fn, G.soon); F.clock.advance(G.C, fn); // the steps take the time since the refresh before
     F.touch.flush(G.T, G.I, fn, flying()); // the fingers' pulls on the flaps, for the steps of this frame
     scaleApply(); capsSync(); patchFollow(); // build 199: the world's scale at home, and the ground mesh that follows the plane in the valley. Build 202: the start's tree in the step and the picture
@@ -397,7 +399,7 @@ FBF.main = (function () {
     // Builds 203 to 258 had the bands' circle, the counters with a line of words, and the rank's buttons, each on its own
     const D = F.dials.P, S = G.Sp, pk = G.Wn ? G.Wn.pk : null, on = !G.testing && !!S && !!pk && G.grow, fly = on && !!S.pk && pickOn(); D.on = fly; D.eng = 0; D.want = 0; if (!on) return; if (G.rankWant === pk.rank) G.rankWant = 0; // at home the wing shows the engines that the player asks for, and no pool
     const K = F.keeper, r = G.rankWant || pk.rank, most = F.spider.ranks(G.St), more = G.St.forms > 1, go = rankMay(), W = F.spider.wants(S, r), own = S.k < S.until, d = fly ? F.spider.doing(S) : ''; D.bands = fly ? pk.bands : 0; D.eng = flying() ? pk.eng : r; D.want = r; D.can = more && r < most && go; D.low = more && r > 1; D.ready = D.can && flying() && r === pk.rank && S.offer > 0 && S.ready; D.all = S.all;
-    D.have[0] = own ? pk.paper : S.full[1]; D.have[1] = own ? pk.sticks : S.full[0]; D.need[0] = W[1]; D.need[1] = W[0]; D.need[2] = fly ? W[2] : 0; D.words = d ? d[0].toUpperCase() + d.slice(1) : D.ready ? 'Engine ' + (r + 1) + ' is ready' : '';
+    D.have[0] = own ? pk.paper : S.full[1]; D.have[1] = own ? pk.sticks : S.full[0]; D.need[0] = W[1]; D.need[1] = W[0]; D.need[2] = fly ? W[2] : 0; D.words = d ? d[0].toUpperCase() + d.slice(1) : D.ready ? 'Engine ' + (r + 1) + ' is ready' : ''; D.full = more && r < most && S.holds > 0 && r >= S.holds; if (D.full && performance.now() - G.fullAt < 4000) D.words = r + (r === 1 ? ' engine is' : ' engines are') + ' the most for this ' + F.device.kind(); // (build 319: full, this device carries no further engine at full speed (proc/device.js). A tap on the button says so)
     let n = 0, runs = 0; for (let e = 0; e < K.NE; e++) if ((G.K[K.EM] >> e) & 1) { if (flying() && G.K[29] !== 1 && G.K[K.EX + e] !== 1 && G.K[K.EF + e] > 1e-4) runs |= 1 << n; n++; } D.runs = runs; let used = 0; for (let e = 0; e < K.NE; e++) if ((G.K[K.EM] >> e) & 1) used += G.K[K.EB + e] - F.motor.BASE; const left = pk.blades - used; D.blades = left > 1 && n > 0 ? left : 0; // (blades, build 216: the prop blades that find no engine) the engines from left to right, as the props stand: a bit for each one that pulls
   }
   const NEWS = []; // build 262: the chests that the birds left since the last frame, each as a place on the page (px)
@@ -405,13 +407,13 @@ FBF.main = (function () {
     NEWS.length = 0; const l = F.birds.S.chests; if (l.length) { const W = G.canvas.clientWidth, Hh = G.canvas.clientHeight, s = G.T.s; for (const q of l) { F.touch.screen(G.T, F.nav.vp, q.p[0], q.p[1], q.p[2], W, Hh); const back = s[2] <= 1e-6; NEWS.push([back ? 0.5 * W : Math.max(0, Math.min(W, s[0])), back ? Hh : Math.max(0, Math.min(Hh, s[1]))]); } l.length = 0; }
     F.chest.show(G.Wn ? G.Wn.pk : null, F.dials.P.on && G.I.live, NEWS, performance.now());
   }
-  const ASK = { k: new Float64Array(9), go: false }; // build 224: the numbers that the last answer holds for, and the answer
+  const ASK = { k: new Float64Array(10), go: false }; // build 224: the numbers that the last answer holds for, and the answer
   function rankMay() { // build 224: may the player's count go one higher (proc/spider.js's may)? Asked again when one of its numbers changed. What is missing stands in S.ask
     const S = G.Sp, pk = G.Wn.pk, r = G.rankWant || pk.rank, k = ASK.k; let same = true; const see = (i, v) => { if (k[i] !== v) { k[i] = v; same = false; } };
-    see(0, r); see(1, S.ver); see(2, S.form); see(3, S.built); see(4, S.k < S.until ? pk.sticks : S.full[0]); see(5, S.k < S.until ? pk.paper : S.full[1]); see(6, pk.bands); see(7, (S.all ? 1 : 0) + (S.k < S.until ? 2 : 0)); see(8, S.took); if (!same) ASK.go = F.spider.may(S, r + 1); return ASK.go;
+    see(0, r); see(1, S.ver); see(2, S.form); see(3, S.built); see(4, S.k < S.until ? pk.sticks : S.full[0]); see(5, S.k < S.until ? pk.paper : S.full[1]); see(6, pk.bands); see(7, (S.all ? 1 : 0) + (S.k < S.until ? 2 : 0)); see(8, S.took); see(9, S.holds); if (!same) ASK.go = F.spider.may(S, r + 1); return ASK.go;
   }
   function rankPush(d) { // build 219 (Tony, 2026-12-23, 21:30): a press of promote (1) or demote (-1): the player's rank, one engine more or less, into the log. It counts at home too, so a flight can go straight for 3 or 5 engines from its start
-    const pk = G.Wn ? G.Wn.pk : null; if (!pk || !G.grow || G.testing || !G.I.live) return; const r = Math.max(1, Math.min(F.spider.ranks(G.St), (G.rankWant || pk.rank) + d)); if (d > 0 && !F.spider.may(G.Sp, r)) return; G.rankWant = r; ASK.k[0] = -1; // (build 224: not past what the bands and the parts on board make)
+    const pk = G.Wn ? G.Wn.pk : null; if (!pk || !G.grow || G.testing || !G.I.live) return; const r = Math.max(1, Math.min(F.spider.ranks(G.St), (G.rankWant || pk.rank) + d)); if (d > 0 && F.dials.P.full) G.fullAt = performance.now(); if (d > 0 && !F.spider.may(G.Sp, r)) return; G.rankWant = r; ASK.k[0] = -1; // (build 224: not past what the bands and the parts on board make)
     F.inputs.push(G.I, 18, r, 0, 0, performance.now());
   }
   const BVW = [F.nav.vp, F.pip.vp]; // build 251: the frame's two views
@@ -681,6 +683,7 @@ FBF.main = (function () {
     G.canvas.addEventListener('pointerdown', function (e) { // a touch: it resumes a paused flight; in a glide it takes the flap it lands near (proc/touch.js); or it goes to the logic: a throw, or home.
       if (F.birds.S.deal) { F.birdview.shut(false); return; } // build 237: a tap beside the crow's trade closes it, and the crow stays
       if (G.testing) return; // the accept test owns the input while it runs (build 133): a finger on the screen then changed a test's flight
+      if (G.show) { G.show.skip = true; return; } // build 319: a tap ends the self test's show (proc/device.js)
       if (G.C.paused) { G.C.paused = false; G.said = ''; return; }
       if (G.I.live && flying()) F.touch.tapDown(G.T, e.pointerId, e.offsetX, e.offsetY, e.timeStamp); // it may be a tap (build 141: two taps on the plane cut it). The event's own time: a busy frame does not stretch a tap
       if (G.I.live && flying() && F.touch.down(G.T, e.pointerId, e.offsetX, e.offsetY, G.canvas.clientWidth, G.canvas.clientHeight, F.nav.vp, F.nav.eye, G.ring, G.fn, performance.now() / 1000)) { G.canvas.setPointerCapture(e.pointerId); return; }
@@ -695,7 +698,7 @@ FBF.main = (function () {
       else if (mine && t !== Infinity && G.T.tap[4] === t && !G.testing && G.I.live && flying()) { const c = pickTap(G.T.tap[5], G.T.tap[6]); if (c >= 0) { G.T.tap[4] = -1; pickSend(c); } else gunTap(G.T.tap[5], G.T.tap[6]); } // build 203: a tap on a band pickup's marker takes it (and it is no first tap of a cut)
     };
     G.canvas.addEventListener('pointerup', lift); G.canvas.addEventListener('pointercancel', lift);
-    window.addEventListener('keydown', function (e) { if (e.code === 'Space' && !G.testing) { if (G.C.paused) G.C.paused = false; else F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); } });
+    window.addEventListener('keydown', function (e) { if (e.code === 'Space' && G.show) G.show.skip = true; else if (e.code === 'Space' && !G.testing) { if (G.C.paused) G.C.paused = false; else F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); } });
     document.addEventListener('visibilitychange', function () { // a hidden page: save the flight. Build 147: count it and time it, so a report can tell a pause of the phone from a slow frame
       const t = performance.now();
       if (document.hidden) { G.hides++; G.hidAt = t; if (G.hidFirst < 0) G.hidFirst = t; G.hidLog.push([t, -1]); if (G.hidLog.length > 64) G.hidLog.shift(); save(t, true); } else if (G.hidAt >= 0) { G.hidMs += t - G.hidAt; G.hidAt = -1; if (G.hidLog.length) G.hidLog[G.hidLog.length - 1][1] = t; } // build 203: and each time hidden, for the accept test's limits (test/accept.js's vis)
@@ -729,6 +732,7 @@ FBF.main = (function () {
     try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     await plant(GAME); // build 157: the game's plane
     watchLoss(G.gpu.dev);
+    let grew = false; { const how = F.device.wants(G); if (how) { resize(); scaleApply(); capsSync(); /* the world at the options' scale, as the first frame at home makes it */ try { grew = (await F.device.test(G, how)) && how === 'show'; } catch (e) { console.warn('the self test: ' + (e && e.message || e)); } } } // build 319: what this device carries, before the first flight (proc/device.js)
     const saved = F.snapshot.older(await F.store.get('flight')), why = saved ? F.snapshot.check(saved, G.E) : 'none';
     const kept = F.place.read(await F.store.get('place')); if (kept) SK.t = kept.sky; // the sky goes on from where it was, and with it the season
     const qs = new URLSearchParams(location.search), Y = F.render.SKY; if (qs.get('night') !== null) SK.t = Math.floor(SK.t / (Y.day + Y.night)) * (Y.day + Y.night) + 0.9 * Y.day; // build 283: the page's address with ?night opens a minute before the moon comes, to look at the night without 8 minutes of waiting
@@ -736,6 +740,8 @@ FBF.main = (function () {
       if (G.Wn.wood && G.K[0] !== 0 && !F.store.by('flight')) { const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; G.Wn.wood.open = { x: f[o + 1], y: f[o + 2], r: f[o + 27] }; } } // build 256: this flight was saved before the trees came, so its plane may stand where a trunk would. No tree grows whose crown reaches over it (forestlab/woods.js's closed)
     if (kept && kept.at && G.K[0] === 0) { G.back = kept.at; valleyStarts(); }
     if (!saved || why) { G.C.paused = false; status(saved ? 'A saved flight did not fit (' + why + '), so a new flight starts.' : F.keeper.say(G.K, G.Wn, G.ring)); G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }
+    if (grew && G.K[0] === 0 && !G.C.paused) { // build 319: the plane that grew on the road stands there in its first size, and the flight has begun: the first touch, and its steps up to the first answer, with no picture from home between
+      const g = G.Wn.grow.glide; F.world.patchFor(G.Wn, g.c[0], g.c[1], 1, PF); F.inputs.insert(G.I, G.C.k + 1, 11, PF[0], PF[1], PF[2]); F.inputs.insert(G.I, G.C.k + 2, 2, 0, 0, 0); for (let i = 0; i < T.lag + 4; i++) { G.fn[F.FN.now] = performance.now(); submit(false, 1, false); await idle(); } }
     G.snapEvery = true; G.run = true;
     requestAnimationFrame(frame);
     const at = qs.get('accept'); if (at !== null) F.accept.run(at === '' ? {} : { rows: at === 'all' ? at : at.split(',') }); // build 269: the accept test by the page's address, or some of its rows

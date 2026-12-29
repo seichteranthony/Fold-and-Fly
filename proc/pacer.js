@@ -5,7 +5,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.pacer = (function () {
   'use strict';
   const P = FBF.PACE, FN = FBF.FN;
-  function make() { return { allow: 2, credit: 0, timed: false, drawMs: 1, slotMs: 0, heavy: 0, last: new Float64Array(3), cut: CUT, wait: 0, off: NaN, load: 1, hold: P.calm, tried: -1e9, fixed: 0, period: 1000 / 60, est: new Float32Array(64), tmp: new Float32Array(64), estN: 0, estI: 0, lastTs: 0, lastDraw: 0, sdt: 0, N: 1, Nmax: 2, late: new Uint8Array(P.window), lateI: 0, lateN: 0, calm: 0, dt: 0, drawn: 0, lateDrawn: 0, skipped: 0, refreshes: 0, lastLate: 0 }; } // lateDrawn: drawn frames that came late; skipped: refreshes with no frame because the GPU was behind
+  function make() { return { least: 1, allow: 2, credit: 0, timed: false, drawMs: 1, slotMs: 0, heavy: 0, last: new Float64Array(3), cut: CUT, wait: 0, off: NaN, load: 1, hold: P.calm, tried: -1e9, fixed: 0, period: 1000 / 60, est: new Float32Array(64), tmp: new Float32Array(64), estN: 0, estI: 0, lastTs: 0, lastDraw: 0, sdt: 0, N: 1, Nmax: 2, late: new Uint8Array(P.window), lateI: 0, lateN: 0, calm: 0, dt: 0, drawn: 0, lateDrawn: 0, skipped: 0, refreshes: 0, lastLate: 0 }; } // lateDrawn: drawn frames that came late; skipped: refreshes with no frame because the GPU was behind
   function median(Q) { const n = Q.estN, a = Q.tmp; for (let i = 0; i < n; i++) { const v = Q.est[i]; let j = i; while (j > 0 && a[j - 1] > v) { a[j] = a[j - 1]; j--; } a[j] = v; } Q.period = a[n >> 1]; } // the refresh period: an insertion sort into a scratch array, and the result stored in place, so nothing is boxed
   function flag(Q, late, fn) { // fn: the frame's numbers (FBF.FN), the refresh's time at fn[FN.ts]
     Q.lastLate = late;
@@ -19,6 +19,7 @@ FBF.pacer = (function () {
     Q.lastTs = ts;
     if (Q.estN >= 16 && Q.refreshes % 32 === 0) { median(Q); const hz = 1000 / Q.period; Q.Nmax = Math.max(1, Math.floor(hz / (hz > 90 ? P.floor[1] : P.floor[0]) + 0.01)); }
     if (Q.fixed) Q.N = Math.max(1, Math.round(1000 / Q.period / Q.fixed)); // build 181: a fixed 30 or 60 frames a second (the options): every N-th refresh
+    else if (Q.N < Q.least) { Q.N = Q.least; Q.calm = ts; } // build 319 (Tony's call 2A, 2026-12-29: "More engines, at 30 pictures a second."): least, the refreshes a picture that a plane of this size asks for on this device (proc/device.js). The steps go first, so no frame has to come late before
     if (!Q.lastDraw) { Q.lastDraw = ts; Q.dt = Q.period / 1000; Q.drawn++; return true; }
     const gap = Math.round((ts - Q.lastDraw) / Q.period);
     if (gap < Q.N) return false;
@@ -32,7 +33,7 @@ FBF.pacer = (function () {
     // the faster rate's room: at 30 fps a frame runs twice the steps of a frame at 60 fps, so no phone met it and N never came down.
     // Build 247: the room is the whole refresh (up to build 246 80% of it). A phone lowers its GPU's clock until the work fills most of the time, so a light load reads as a heavy one, and the rule waited for luck. A try that fails (late frames again within 10 s) makes the next one wait twice as long
     const ts = fn[FN.ts];
-    if (!Q.fixed && Q.N > 1 && ts - Q.calm > Q.hold * 1000 && need(Q, fn) * Q.slotMs + Q.drawMs / (Q.N - 1) < P.headroom * Q.period) { Q.N--; Q.calm = ts; Q.tried = ts; }
+    if (!Q.fixed && Q.N > Math.max(1, Q.least) && ts - Q.calm > Q.hold * 1000 && need(Q, fn) * Q.slotMs + Q.drawMs / (Q.N - 1) < P.headroom * Q.period) { Q.N--; Q.calm = ts; Q.tried = ts; }
   }
   // The slots a refresh (Q.allow; build 182): a refresh sends its due slots while its credit lasts, and each refresh adds allow to the credit (at most twice allow, so idle refreshes save no burst).
   // The GPU's own time says how many fit: each answer gives the ms of a slot (its steps' pass over its slots, from the GPU's timestamps) and of a draw, and allow aims at the slots whose ms, with

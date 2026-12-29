@@ -29,6 +29,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 #pipSpi[hidden] { display: none; }
 #pipSay { position: absolute; left: 8px; bottom: 6px; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 15px/17px 'Fold Brush', system-ui, sans-serif; opacity: 0; transition: opacity 0.4s; } /* whom it looks at, for a moment after a double tap */
 #pipSay.on { opacity: 1; transition: none; }
+#grow { position: absolute; left: 0; right: 0; bottom: calc(15% + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 21px/26px 'Fold Brush', Georgia, 'Times New Roman', serif; } /* build 319: the self test's words (proc/device.js) */
+#grow b { display: block; font: 400 46px/50px 'Fold Brush', Georgia, 'Times New Roman', serif; }
 #pip[hidden] { display: block; visibility: hidden; } /* build 214: it keeps its place, so no button moves when it comes and goes */
 #bottom { position: absolute; left: calc(6px + env(safe-area-inset-left, 0px)); right: 6px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
 #status { background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); padding: 9px 14px 11px 13px; font: 400 16px/18.5px 'Fold Brush', system-ui, sans-serif; margin-bottom: 6px; }
@@ -255,7 +257,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b318', title: 'The tail\'s stick', date: '2026-12-29' };
+FBF.BUILD = { id: 'b319', title: 'A self test for each device', date: '2026-12-29' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -1757,6 +1759,7 @@ FBF.air = (function () {
     return S;
   }
   function solved(Air, St, rec) { const g = solvedJob(Air, St, rec); let r; do r = g.next(); while (!r.done); return r.value; } // the lattice of a record's plane, as the GPU holds it: home's image takes it (proc/main.js), and the tests
+  const still = (Air, St, rec) => ({ agr: groupsOf(Air, St, rec), S: new Float32Array(Air.N * Air.N) }); // build 319: the same with no air force: the GPU works as long on it, and the page saves the solve (up to 0.4 s on a phone). For the self test's clock alone (proc/device.js)
   function* solvedJob(Air, St, rec) { const agr = groupsOf(Air, St, rec), S = new Float32Array(Air.N * Air.N); yield; yield* solveJob(Air.L, agr, S); return { agr: agr, S: S }; } // the same, a piece at a time
   function bodyToWorld(alpha, gamma) { // build 94's, with no slip, bank or heading: the body's y along the path's direction (gamma up from level), turned up by the attack
     const d = [0, Math.cos(gamma), Math.sin(gamma)], x0 = [1, 0, 0], z0 = V3.cross(x0, d), Wm = [x0[0], d[0], z0[0], x0[1], d[1], z0[1], x0[2], d[2], z0[2]], ca = Math.cos(alpha), sa = Math.sin(alpha);
@@ -1841,7 +1844,7 @@ FBF.air = (function () {
     const w = o || last(A, St), T = trim(A.L, (w ? w.M : St.mass) * PHYS.g, w || undefined), th = T.a + T.gam; // the pose: a turn about x by the attack and the path angle together
     return { v: [0, T.V * Math.cos(T.gam), T.V * Math.sin(T.gam)], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: T };
   }
-  return { make: make, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, solve: solve, solved: solved, solvedJob: solvedJob, onsets: onsets, groupsOf: groupsOf, spanOf: spanOf, held: held, UP: UP, PV: PV, PH: PH, NONE: NONE };
+  return { make: make, still: still, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, solve: solve, solved: solved, solvedJob: solvedJob, onsets: onsets, groupsOf: groupsOf, spanOf: spanOf, held: held, UP: UP, PV: PV, PH: PH, NONE: NONE };
 })();
 
 </script>
@@ -2930,7 +2933,7 @@ FBF.engine = (function () {
       if (r === 1) E.moreAt = E.list.length; // build 244: where the rounds after the first begin, and where they end (moreTo): a step in free flight leaves them out (recordSteps)
       sweepAll(); if (r === 0) E.preTo = E.list.length; go('gradF', S.gen, gj, null, 'grad'); go('grad', S.gen, gj);
       go('blkKF', S.blk, z.lanes, null, 'blocks'); go('blkK', S.blk, z.lanes, null, 'blocks'); go('blkA', S.blk, gb, null, 'blocks'); go('blkDF', S.blk, gb, null, 'blocks'); go('blkD', S.blk, gb, null, 'blocks'); // the edges' stiffness, then the blocks' own matrices
-      solveList(E, SV.wide, go);
+      solveList(E, E.wide || SV.wide, go);
       go('blkZ', S.blk, gj, null, 'solve'); go('linePF', S.linePick, gl, null, 'line'); go('lineP', S.linePick, gl, null, 'line'); go('pickP', S.linePick, gj, null, 'line'); go('lineW', S.linePick, gj, null, 'line'); // build 188: each piece's own length of the coarse correction
       go('touchJ', S.touch[2], gj, null, 'touch'); go('touchS', S.touch[2], gs, null, 'touch'); go('tdecide', S.decide[2], 1, null, 'touch'); // build 180, the floor's reach: the contacts again after each round, on the slot's move and the solve's own move so far
     }
@@ -3034,6 +3037,9 @@ FBF.engine = (function () {
     E.by = SL.map((S, c) => { if (c === last) return E; const Z = Object.create(E); Z.disp = table(E, S); Z.bg = {}; bindAll(Z); listsOf(Z, S); return Z; }); // build 253: and those for each smaller size of the plane (a step's word 127: recordSteps), with its own table and the bind groups that hold it
     load(E, St);
     return E;
+  }
+  function tune(E, W) { // build 319: how many levels of the exact solve run a thread a task, for each size of the plane (proc/device.js's self test on this GPU; 0: FBF.SOLVE's number), and the lists anew where it is another
+    const old = E.by.map((Z) => Z.wide || SV.wide); E.by.forEach((Z, c) => { Z.wide = W[c] || SV.wide; }); E.by.forEach((Z, c) => { if (Z.wide !== old[c]) listsOf(Z, Z.S); });
   }
   async function study(E, k, consts) { // build 195: kernel k built with these pipeline constants (frame.wgsl's STUDY), for the accept test's profile alone
     const lay = E.layouts[k], entry = FREE[k] || k; return E.dev.createComputePipelineAsync({ layout: E.dev.createPipelineLayout({ bindGroupLayouts: [lay] }), compute: { module: E.mod, entryPoint: entry, constants: consts || (FREE[k] ? { TOUCH: 0 } : {}) } });
@@ -3142,7 +3148,7 @@ FBF.engine = (function () {
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; E.sized = -1; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); for (const Z of E.by) Z.disp.destroy(); }
-  return { CTL: CTL, airAt: airAt, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
+  return { CTL: CTL, airAt: airAt, tune: tune, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
 })();
 
 </script>
@@ -4829,7 +4835,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
   'use strict';
   const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
-  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, pip: 0, sound: true, tab: '', el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
+  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, pip: 0, sound: true, tab: '', own: false, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
   const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
   const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
     { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },
@@ -4837,10 +4843,11 @@ FBF.opts = (function () {
     { lo: 'zin', hi: 'zout', min: 0.2, max: 4, txt: times, ids: ['optCamLo', 'optCamHi', 'optCamLoTxt', 'optCamHiTxt', 'optCamFill'] }]; // build 197: the camera's in and out
   const toPos = (P, v) => Math.round(STEPS * Math.log(v / P.min) / Math.log(P.max / P.min)), toVal = (P, p) => P.min * Math.pow(P.max / P.min, p / STEPS);
   function starts() { if (!O.slow) { O.slow = FBF.slowmo.S.hold; O.fly = FBF.rig.S.fly; O.zin = FBF.rig.S.zin; O.zout = FBF.rig.S.zout; } } // build 197: the modules' own starts, the first time
-  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) O.fps = o.fps; const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; if (o.pip === 1 || o.pip === 2) O.pip = o.pip; if (typeof o.tab === 'string') O.tab = o.tab; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
+  function load() { starts(); try { const s = globalThis.localStorage && globalThis.localStorage.getItem(KEY), o = s ? JSON.parse(s) : null; if (o) { for (const P of PAIRS) { if (P.lo === 'bottom' && !o.sound) continue; if (o[P.hi] >= P.min && o[P.hi] <= P.max) O[P.hi] = o[P.hi]; if (o[P.lo] >= P.min && o[P.lo] <= O[P.hi]) O[P.lo] = o[P.lo]; } if (o.fps === 0 || o.fps === 30 || o.fps === 60) { O.fps = o.fps; O.own = true; } const SC = FBF.world.VAL.SCALE; if (o.world >= SC[0] && o.world <= SC[1]) O.world = o.world; O.limits = o.limits !== false; if (o.pip === 1 || o.pip === 2) O.pip = o.pip; if (typeof o.tab === 'string') O.tab = o.tab; if (o.sound) { O.sound = o.sound.on !== false; FBF.hear.set(O.sound, o.sound.P || {}); } } } catch (e) { /* the defaults */ } }
   function moved() { const P = FBF.hear.H.P, S = FBF.hear.P0, o = {}; for (const k in S) if (k !== 'tLo' && k !== 'tHi' && P[k] !== S[k]) o[k] = P[k]; return o; } // build 226: the sound's sliders that stand elsewhere than at their starts
-  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.fps, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, pip: O.pip, tab: O.tab, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
+  function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.own ? O.fps : undefined, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, pip: O.pip, tab: O.tab, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
   function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
+  function first(fps) { if (O.own) return; O.fps = fps; apply(); show(); } // build 319: the pictures' rate that the self test found for this device (proc/device.js), while the player has not chosen one (own)
   function show() { // the panel's numbers from O
     const E = O.el; if (!E) return;
     for (const P of PAIRS) { const e = E.pairs[P.lo]; if (!e) continue; const a = toPos(P, O[P.lo]), b = toPos(P, O[P.hi]); e.lo.value = String(a); e.hi.value = String(b); e.loTxt.textContent = P.txt(O[P.lo]); e.hiTxt.textContent = P.txt(O[P.hi]); e.fill.style.left = (100 * a / STEPS) + '%'; e.fill.style.width = (100 * (b - a) / STEPS) + '%'; }
@@ -4882,7 +4889,7 @@ FBF.opts = (function () {
     E.btn.onclick = function () { E.box.hidden = !E.box.hidden; show(); };
     E.done.onclick = function () { E.box.hidden = true; };
     for (const id of ['home', 'hidePanels', 'full', 'skel', 'accept', 'sendBird', 'combat']) { const b = $(id); if (b) b.addEventListener('click', function () { E.box.hidden = true; }); } // build 214: the buttons of the first two rows act (proc/main.js) and close the panel. Build 216: Home and the panels' switch among them
-    for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; apply(); show(); save(); };
+    for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; O.own = true; apply(); show(); save(); };
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };
     E.pip = [0, 1, 2].map((i) => $('optPip' + i)); if (E.pip.every(Boolean)) E.pip.forEach((b, i) => { b.onclick = function () { O.pip = i; show(); save(); }; }); else E.pip = null;
@@ -4892,7 +4899,7 @@ FBF.opts = (function () {
     if (E.world) E.world.oninput = function () { const SC = FBF.world.VAL.SCALE; O.world = Math.round(100 * SC[0] * Math.pow(SC[1] / SC[0], +E.world.value / STEPS)) / 100; apply(); show(); save(); };
     show();
   }
-  return { attach: attach, apply: apply, starts: starts, O: O, MIN: MIN, MAX: MAX, PAIRS: PAIRS };
+  return { attach: attach, first: first, apply: apply, starts: starts, O: O, MIN: MIN, MAX: MAX, PAIRS: PAIRS };
 })();
 
 </script>
@@ -5787,7 +5794,7 @@ FBF.spider = (function () {
     const alts = []; for (let p = 0; p < m; p++) if (rk.alt && rk.alt[p]) alts.push(p); alts.sort((a, b) => rk.away[b] - rk.away[a] || a - b);
     return { slide: null /* build 292: proc/slide.js, in the game's own flight */, keep: null, cross: false, hold: false /* build 298: the short nose's engine waits until the cabin's half is there */, handX: -1 /* build 296: a half of the cabin still stands beside the center body and waits for the crank; and the form for which she carries it by hand after all */, stuck: false, turnAt: 0, hands: -1 /* build 294: the parts of the wing's ends that wait for the crank (1 for each) or none; the crank cannot do them as the plane is; their ring in her order; and the form for which she carries them by hand after all */, slid: false, trade: false, oldAt: -1, prs: null, prF: -1 /* build 293: the plane has just slid open, so the new engine comes first */, held: -1 /* build 237: the part in a bird's beak (proc/birds.js's grip), which she leaves alone, or -1 */, St: St, rk: rk, eng: eng, seat: Math.max(0, seat), fe: new Int32Array(FBF.loot.KINDS.length), vane: new Uint8Array(St.nQ), qv: new Uint8Array(QN), tips: null, tipsForm: -1, gild: false, lastV: 0, at: new Float64Array(3), mid: new Float64Array(3), free: 0, sticks: 0, paper: 0, mrk: new Uint32Array(m), poff: new Uint8Array(St.nQ), gone: new Uint8Array(n), on: new Uint8Array(n), own: new Uint8Array(n), ver: -1,
       qs: new Int32Array(QN), qp: new Int32Array(QN), qn: 0, tries: new Uint8Array(m), cc: new Uint8Array(m), hold: 0, charge: 1, until: -1, built: 0, loads: 0, lack: false, left: 0, owed: new Int32Array(OW), ow: 0, pay: false, now: 0, reach: new Uint8Array(m), back: false, pop: 0, took: 0, nx: 0, pk: null, carry: null, av: [0, 0], open: new Uint8Array(rk.sets || 1), set: 0, up: 0, need: [0, 0, 0], lackS: false, lackP: false,
-      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, ask: new Int32Array(3), cost: new Int32Array(3), slack: -1, drop: 0, next: -1, alts: alts, off: false, gap: false, all: false, k: 0, cls: new Uint8Array(m), clsForm: -1, old: new Uint32Array(m), had: 0, wait: new Uint8Array(2), core: new Int32Array(2), short: 0, ends: false, since: -1, down: false, ground: false, haul: false, swap: -1, swapAt: 0, unfit: 0, bent: 0, bad: 0, lies: false, stand: false, swift: 1, combat: false, reel: false, hung: false, hang: 0, goes: 0, rise: 0, riseForm: -1, lean: 0, tip: 0, unit: 0, still: 0, rush: false, roll: 0, jm: new Float64Array(n), bal: new Float64Array(5), acr: false, ned: FBF.grown.needs(St, built ? 0 : St.forms - 1), top: new Int32Array(2), mv: new Int32Array(2), swaps: 0, ah: new Int32Array(128), spine: Uint8Array.from({ length: St.nS }, (_, k) => ((St.keels || []).some((l) => l.includes(k)) ? 1 : 0)), thin: 0, weak: false, mc: 0, full: [0, 0], spent: 0, work: 0, most: 0, topVer: -1, sentAt: 0 /* build 300: how many parts lacked at the read from which this super build's run has to get on, and the last read that it looked at */, vain: new Uint8Array(St.nQ), vanAt: new Float64Array(St.nQ), glued: new Float64Array(St.nQ).fill(-1e9) /* the step at which she glued each square's paper last, how many times in a row it came off again at once, and the step until which it waits */, wb: FBF.webs.make(St), twin: -1, leanAt: -1, idle: 0, sized: 0, cause: 0, cap: 0, capAt: 0, heavy: false, tend: false, offer: 0, ready: false, grp: new Int32Array(n), size: new Int32Array(n), grpVer: -1,
+      form: built ? 0 : St.forms - 1, form0: built ? 0 : St.forms - 1, holds: 0, over: 0, ask: new Int32Array(3), cost: new Int32Array(3), slack: -1, drop: 0, next: -1, alts: alts, off: false, gap: false, all: false, k: 0, cls: new Uint8Array(m), clsForm: -1, old: new Uint32Array(m), had: 0, wait: new Uint8Array(2), core: new Int32Array(2), short: 0, ends: false, since: -1, down: false, ground: false, haul: false, swap: -1, swapAt: 0, unfit: 0, bent: 0, bad: 0, lies: false, stand: false, swift: 1, combat: false, reel: false, hung: false, hang: 0, goes: 0, rise: 0, riseForm: -1, lean: 0, tip: 0, unit: 0, still: 0, rush: false, roll: 0, jm: new Float64Array(n), bal: new Float64Array(5), acr: false, ned: FBF.grown.needs(St, built ? 0 : St.forms - 1), top: new Int32Array(2), mv: new Int32Array(2), swaps: 0, ah: new Int32Array(128), spine: Uint8Array.from({ length: St.nS }, (_, k) => ((St.keels || []).some((l) => l.includes(k)) ? 1 : 0)), thin: 0, weak: false, mc: 0, full: [0, 0], spent: 0, work: 0, most: 0, topVer: -1, sentAt: 0 /* build 300: how many parts lacked at the read from which this super build's run has to get on, and the last read that it looked at */, vain: new Uint8Array(St.nQ), vanAt: new Float64Array(St.nQ), glued: new Float64Array(St.nQ).fill(-1e9) /* the step at which she glued each square's paper last, how many times in a row it came off again at once, and the step until which it waits */, wb: FBF.webs.make(St), twin: -1, leanAt: -1, idle: 0, sized: 0, cause: 0, cap: 0, capAt: 0, heavy: false, tend: false, offer: 0, ready: false, grp: new Int32Array(n), size: new Int32Array(n), grpVer: -1,
       far: new Float32Array(m), farVer: -1, farForm: -1, dR: new Int16Array(n), dD: new Int16Array(n), dU: new Int16Array(n), dB: Array.from({ length: (rk.last || 0) + 3 }, () => []), lastL: false, lastB: false, src: 0, miss: new Int32Array(258) };
   } // free: the step at which her last part was done. qs, qp: the parts that she sent (step, part; build 169: a take as -1 - part), until a read shows them. pop: the parts left in her pop (build 169), and off (build 205) true while that pop takes parts off. took: her takes. hold: no part of hers joins the log before this step (a test's).
   // charge, until: the super build's charge (0 to 1; build 163, Tony: "start it full", so a new spider has 1) and the step at which its run ends. left: the parts that she could build at her newest look. now: 1 a walk for a load, 2 at work, 0 at rest.
@@ -5848,7 +5855,8 @@ FBF.spider = (function () {
   const BANDS = 0.75; // build 224: Tony's "-25%"
   const least = (S, r) => (S.all || !S.pk || S.form0 > 0 || !S.carry || r <= 1 ? 0 : Math.ceil(BANDS * S.carry[r - 1])); // build 224: the bands that the pool must hold for r engines
   function may(S, r) { // build 224: can the player's count be r with what is on board? S.ask: the sticks, the squares and the bands that are missing for it
-    const A = S.ask, E = engines(S.form), C = S.cost; A[0] = 0; A[1] = 0; A[2] = 0; C[0] = 0; C[1] = 0; C[2] = 0; if (r > ranks(S.St)) return false; if (S.all || !S.pk || S.form0 > 0 || r <= 1) return true;
+    const A = S.ask, E = engines(S.form), C = S.cost; A[0] = 0; A[1] = 0; A[2] = 0; C[0] = 0; C[1] = 0; C[2] = 0; if (r > ranks(S.St) || (S.holds > 0 && r > S.holds)) return false; // (build 319: holds, the most engines that this device carries at full speed, 0 for no limit: proc/device.js. It counts with the part limits off too)
+    if (S.all || !S.pk || S.form0 > 0 || r <= 1) return true;
     C[2] = least(S, r); A[2] = Math.max(0, C[2] - S.pk.bands); if (r > E) { const o = inv(S) ? S.full : null; price(S, r > E + 1 ? 2 * (r - 1) : nextOf(E, r), -1); A[0] = Math.max(0, PR[0] - (o ? o[0] : S.pk.sticks)); A[1] = Math.max(0, PR[1] - (o ? o[1] : S.pk.paper)); C[0] = PR[0]; C[1] = PR[1]; } // (in a super build's run too: it mends for free, but it gives no engine that the parts on board do not make)
     return A[0] + A[1] + A[2] === 0;
   }
@@ -6142,6 +6150,7 @@ FBF.spider = (function () {
       if (S.cross && S.next < 0 && (!hub || done)) { if (S.slide.cross(S, k)) return ready(S, k); S.handX = S.form; continue; } // build 296: the new outer engine runs and the short nose is ready for its prop, so she takes the old long nose down to that size and the cabin's half goes across
       if (S.keep && !S.stuck && S.next < 0 && (p < 0 || ord(S).ring[p] >= S.turnAt) && S.slide.lean(S, k)) return ready(S, k); // build 294: the wing's ends have their turn in her order, and the crank turns them
       if (S.next >= 0 && S.stand) return ready(S, k);
+      if (S.over > 0 && S.pk && S.pk.rank > S.over && !(S.drop > 0 && S.drop < S.over)) S.drop = S.over; // build 319: at a stop the player's count goes down to what this device kept up with in flight (over; 0 in the air)
       if (S.drop > 0 && S.pk && S.pk.rank > S.drop) { const s = Math.max(S.free, k + 1); if (s <= k + AHEAD && FBF.inputs.insert(I, s, 18, S.drop, 0, 0)) { S.cap = S.drop; S.capAt = s; S.drop = 0; continue; } } // build 224: the player's count goes down to the engines that stand
       if (S.next >= 0 && !(S.slid && engines(S.next) > engines(S.form))) { // build 205: another form from here on, into the log (build 295: once the engine of the last slide stands)
         if (S.slide && S.slide.due(S, Sx, I, k)) { S.slide.work(S, Sx, I, k); return; } // build 295: the plane slides open, one engine at a time, in a super build too
@@ -8441,10 +8450,10 @@ FBF.nav = (function () {
   function reset() { st.fill(0); st[9] = HOME; st[10] = -1; A.fill(0); aim.on = 0; fr.J.fill(0); fr.Jf.fill(0); fr.W.fill(0); fr.gen = 0; fr.on = false; aim.k = 0; aim.set = -1; aim.two = -1; FBF.rig.reset(); }
   st[9] = HOME; st[10] = -1;
   function plane(St, Sx, Wn) { pl.P = St.pos; pl.n = St.n; pl.Sx = Sx || null; pl.m = St.jointMass; pl.ground = FBF.world.make(St).ground; pl.Wn = Wn || null; fit[0] = 0; } // Wn (build 199): the world, whose ground under the plane the crash camera keeps over // the frame that flies, and the plane as it stands (main.js gives them at the start)
-  function stand(aspect) { // where the following cam stands for a screen of this aspect. Each joint lies x across the view and z along it, from the balance point. With the eye d back and s to the right, a joint shows at
+  function stand(aspect, turn, from) { // (build 319: turn, how far the view's course stands to the left of the nose, rad; from, the point of the design to count from. None of them in a flight) where the following cam stands for a screen of this aspect. Each joint lies x across the view and z along it, from the balance point. With the eye d back and s to the right, a joint shows at
     // (x - s) / ((d + z) h) of the half width, h the half width's tangent. Within 1 - 2 FREE on the right asks d >= x / h' - z - s / h', and on the left d >= -x / h' - z + s / h' (h' = (1 - 2 FREE) h).
     // The least d holds both with the same s: half the sum of the two largest terms, and s from their difference
-    const h = Math.tan(FOV / 2) * aspect * (1 - 2 * FREE), cs = Math.cos(SIDE), ss = Math.sin(SIDE), cd = Math.cos(DOWN), sd = Math.sin(DOWN), P = pl.P, Sx = pl.Sx, cx = Sx ? Sx.c[0] : 0, cy = Sx ? Sx.c[1] : 0, cz = Sx ? Sx.c[2] : 0;
+    const h = Math.tan(FOV / 2) * aspect * (1 - 2 * FREE), sa = SIDE - (turn || 0), cs = Math.cos(sa), ss = Math.sin(sa), cd = Math.cos(DOWN), sd = Math.sin(DOWN), P = pl.P, Sx = pl.Sx, c = from || (Sx ? Sx.c : NIL), cx = c[0], cy = c[1], cz = c[2];
     let aR = -Infinity, aL = -Infinity, I = 0, far = 0; const go = FBF.slide ? FBF.slide.reach() : null; fit[7] = go ? 1 : 0; // go (build 292): a body that slides out or in, which the view keeps room for
     for (let i = 0; i < pl.n; i++) { // the design's nose points along +y, and the eye stands behind it and to its left: the view's right is (cs, -ss, 0) and its way is (cd ss, cd cs, -sd)
       const there = !Sx || Sx.on[i]; if (!there && !(go && go.of[i] >= 0)) continue; // build 142: a part that left is not the plane
@@ -8455,11 +8464,14 @@ FBF.nav = (function () {
     }
     fit[0] = aspect; fit[1] = 0.5 * (aR + aL); fit[2] = 0.5 * h * (aR - aL); fit[3] = Sx ? Sx.ver : 0; fit[4] = aR; fit[5] = aL; fit[6] = Math.sqrt(far); pl.I = 2 / 3 * I;
   }
+  const NIL = [0, 0, 0]; function need(aspect, Sx, turn, from) { // build 319: the frame's two sides for a plane as it stands in Sx, as stand finds them: for the self test's show (proc/device.js), which opens the frame ahead of the plane that grows
+    const was = pl.Sx, f = fit.slice(), I = pl.I; pl.Sx = Sx; stand(aspect, turn, from); const o = [fit[4], fit[5]]; pl.Sx = was; fit.set(f); pl.I = I; return o; }
+  let guide = null; const lead = (v) => { guide = v; }; // from the show: the frame's two sides and the course that the view stands behind (rad), or none
   function sides(aspect, course, dt, set) { // build 241: the frame's two sides for this frame, and from them the eye's distance (fr.L) and the view's shift to its right (fr.s). set: they stand at their goals at once (a cut, a view that starts, another shape of the screen)
     const h = Math.tan(FOV / 2) * aspect * (1 - 2 * FREE), az = course - Math.PI - SIDE, cd = Math.cos(DOWN), J = fr.J, W = fr.W, Jf = fr.Jf; if (set) for (let c = 0; c < 3; c++) { W[c] = J[c]; W[3 + c] = 0; }
     else if (dt > 0) { const w = FBF.rig.W_IN, ex = Math.exp(-w * dt); for (let c = 0; c < 3; c++) { const y = W[c] - J[c], t = (W[3 + c] + w * y) * dt; W[c] = J[c] + (y + t) * ex; W[3 + c] = (W[3 + c] - w * t) * ex; } }
-    const x = W[0] - Jf[0], y = W[1] - Jf[1], z = W[2] - Jf[2], r = (-Math.sin(az) * x + Math.cos(az) * y) / h, b = -cd * (Math.cos(az) * x + Math.sin(az) * y) - Math.sin(DOWN) * z; // the view's point from the balance point of the fit: to the view's right (over h), and along its way
-    const gR = fit[4] - r + b, gL = fit[5] + r + b, sd = fr.sd; if (set) { sd[0] = gR; sd[1] = 0; sd[2] = gL; sd[3] = 0; } else { FBF.rig.fade(sd, 0, gR, dt); FBF.rig.fade(sd, 2, gL, dt); }
+    const o = guide ? NIL : Jf, x = W[0] - o[0], y = W[1] - o[1], z = W[2] - o[2], /* (the show counts from the balance point before its first jump) */ r = (-Math.sin(az) * x + Math.cos(az) * y) / h, b = -cd * (Math.cos(az) * x + Math.sin(az) * y) - Math.sin(DOWN) * z; // the view's point from the balance point of the fit: to the view's right (over h), and along its way
+    const gR = (guide ? guide[0] : fit[4]) - r + b, gL = (guide ? guide[1] : fit[5]) + r + b, sd = fr.sd; if (set || guide) { sd[0] = gR; sd[1] = 0; sd[2] = gL; sd[3] = 0; } else { FBF.rig.fade(sd, 0, gR, dt); FBF.rig.fade(sd, 2, gL, dt); }
     fr.L = 0.5 * (sd[0] + sd[2]); fr.s = 0.5 * h * (sd[0] - sd[2]); fr.off = Math.sqrt((W[0] - J[0]) * (W[0] - J[0]) + (W[1] - J[1]) * (W[1] - J[1]) + (W[2] - J[2]) * (W[2] - J[2]));
   }
   function lookAt(M, e, up) { // up: the picture's up in the world, or none for +z (build 287: Remy's camera is pinned to the plane and turns with it)
@@ -8505,11 +8517,11 @@ FBF.nav = (function () {
       // there on its springs in a glide, and in a hit it swings, zooms and sweeps round the plane from the hit's own motion, and settles behind the course after it
       const odd = fit[0] !== aspect; if (odd || (pl.Sx && (fit[3] !== pl.Sx.ver || fit[7] !== (FBF.slide ? FBF.slide.shift() : 0)))) { stand(aspect); fr.Jf.set(fr.J); } // build 142: and again when the plane as it stands changes
       if (ring.newest >= 0) {
-        const vh = Math.sqrt(A[3] * A[3] + A[4] * A[4]), course = vh > 1e-6 ? Math.atan2(A[4], A[3]) : st[9], half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * aspect)); if (vh > 1e-6) st[9] = course;
+        const vh = Math.sqrt(A[3] * A[3] + A[4] * A[4]), course = guide ? guide[2] : vh > 1e-6 ? Math.atan2(A[4], A[3]) : st[9], half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * aspect)); if (vh > 1e-6) st[9] = course;
         sides(aspect, course, dtReal, st[12] > 0.5 || !fr.on || odd); fr.on = true; for (let c = 0; c < 3; c++) { pv[c] = st[c] + fr.W[c]; fr.piv[c] = pv[c]; fr.mid[c] = st[c] + fr.J[c]; } // build 241
         vv[0] = A[3]; vv[1] = A[4]; vv[2] = A[5];
         const gz = pl.Wn ? FBF.world.heightAt(pl.Wn, pv[0], pv[1]) : pl.ground; // build 199: the ground under the plane (the valley's, or home's flat ground)
-        const R = FBF.rig.frame(e, pv, course, vh, vv, fr.L, ring, pl.I, dtReal, half, st[12] > 0.5, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull], pl.Wn ? hz : null, fr.s, fr.off, fit[6], pl.Wn && pl.Wn.wood ? pl.Wn.wood : null); // build 182: the crash's count and depth from proc/slowmo.js
+        const R = FBF.rig.frame(e, pv, course, vh, vv, fr.L, ring, pl.I, dtReal, half, st[12] > 0.5 || !!guide, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull], pl.Wn ? hz : null, fr.s, fr.off, fit[6], pl.Wn && pl.Wn.wood ? pl.Wn.wood : null); // build 182: the crash's count and depth from proc/slowmo.js
         const sx = -Math.sin(R.az) * fr.s, sy = Math.cos(R.az) * fr.s; e[0] += sx; e[3] += sx; e[1] += sy; e[4] += sy; // the view's shift to its right that frames the plane between its free sides
       }
     } else { fr.on = false; // M1's world: behind the plane and to its left, looking ahead into the tree's fork, with a gentle sweep that swings 0.45 rad either way
@@ -8524,7 +8536,7 @@ FBF.nav = (function () {
     fn[FN.eye] = e[0]; fn[FN.eye + 1] = e[1]; fn[FN.eye + 2] = e[2]; fn[FN.eye + 3] = e[6]; // for the draw: the eye (the ground's lines fade by it), and at eye + 3 the field of view
     return vp;
   }
-  return { visit: visit, half: half, reset: reset, plane: plane, nose: nose, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, mid: fr.mid, piv: fr.piv, fr: fr, aim: aim, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it, less the jumps of its balance point (build 241). mid: with them, the plane's balance point (the shadow's picture lies about it). piv: the point that the view stands about (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
+  return { need: need, lead: lead, visit: visit, half: half, reset: reset, plane: plane, nose: nose, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, mid: fr.mid, piv: fr.piv, fr: fr, aim: aim, HOME: HOME, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it, less the jumps of its balance point (build 241). mid: with them, the plane's balance point (the shadow's picture lies about it). piv: the point that the view stands about (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
 })();
 
 </script>
@@ -8997,7 +9009,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.pacer = (function () {
   'use strict';
   const P = FBF.PACE, FN = FBF.FN;
-  function make() { return { allow: 2, credit: 0, timed: false, drawMs: 1, slotMs: 0, heavy: 0, last: new Float64Array(3), cut: CUT, wait: 0, off: NaN, load: 1, hold: P.calm, tried: -1e9, fixed: 0, period: 1000 / 60, est: new Float32Array(64), tmp: new Float32Array(64), estN: 0, estI: 0, lastTs: 0, lastDraw: 0, sdt: 0, N: 1, Nmax: 2, late: new Uint8Array(P.window), lateI: 0, lateN: 0, calm: 0, dt: 0, drawn: 0, lateDrawn: 0, skipped: 0, refreshes: 0, lastLate: 0 }; } // lateDrawn: drawn frames that came late; skipped: refreshes with no frame because the GPU was behind
+  function make() { return { least: 1, allow: 2, credit: 0, timed: false, drawMs: 1, slotMs: 0, heavy: 0, last: new Float64Array(3), cut: CUT, wait: 0, off: NaN, load: 1, hold: P.calm, tried: -1e9, fixed: 0, period: 1000 / 60, est: new Float32Array(64), tmp: new Float32Array(64), estN: 0, estI: 0, lastTs: 0, lastDraw: 0, sdt: 0, N: 1, Nmax: 2, late: new Uint8Array(P.window), lateI: 0, lateN: 0, calm: 0, dt: 0, drawn: 0, lateDrawn: 0, skipped: 0, refreshes: 0, lastLate: 0 }; } // lateDrawn: drawn frames that came late; skipped: refreshes with no frame because the GPU was behind
   function median(Q) { const n = Q.estN, a = Q.tmp; for (let i = 0; i < n; i++) { const v = Q.est[i]; let j = i; while (j > 0 && a[j - 1] > v) { a[j] = a[j - 1]; j--; } a[j] = v; } Q.period = a[n >> 1]; } // the refresh period: an insertion sort into a scratch array, and the result stored in place, so nothing is boxed
   function flag(Q, late, fn) { // fn: the frame's numbers (FBF.FN), the refresh's time at fn[FN.ts]
     Q.lastLate = late;
@@ -9011,6 +9023,7 @@ FBF.pacer = (function () {
     Q.lastTs = ts;
     if (Q.estN >= 16 && Q.refreshes % 32 === 0) { median(Q); const hz = 1000 / Q.period; Q.Nmax = Math.max(1, Math.floor(hz / (hz > 90 ? P.floor[1] : P.floor[0]) + 0.01)); }
     if (Q.fixed) Q.N = Math.max(1, Math.round(1000 / Q.period / Q.fixed)); // build 181: a fixed 30 or 60 frames a second (the options): every N-th refresh
+    else if (Q.N < Q.least) { Q.N = Q.least; Q.calm = ts; } // build 319 (Tony's call 2A, 2026-12-29: "More engines, at 30 pictures a second."): least, the refreshes a picture that a plane of this size asks for on this device (proc/device.js). The steps go first, so no frame has to come late before
     if (!Q.lastDraw) { Q.lastDraw = ts; Q.dt = Q.period / 1000; Q.drawn++; return true; }
     const gap = Math.round((ts - Q.lastDraw) / Q.period);
     if (gap < Q.N) return false;
@@ -9024,7 +9037,7 @@ FBF.pacer = (function () {
     // the faster rate's room: at 30 fps a frame runs twice the steps of a frame at 60 fps, so no phone met it and N never came down.
     // Build 247: the room is the whole refresh (up to build 246 80% of it). A phone lowers its GPU's clock until the work fills most of the time, so a light load reads as a heavy one, and the rule waited for luck. A try that fails (late frames again within 10 s) makes the next one wait twice as long
     const ts = fn[FN.ts];
-    if (!Q.fixed && Q.N > 1 && ts - Q.calm > Q.hold * 1000 && need(Q, fn) * Q.slotMs + Q.drawMs / (Q.N - 1) < P.headroom * Q.period) { Q.N--; Q.calm = ts; Q.tried = ts; }
+    if (!Q.fixed && Q.N > Math.max(1, Q.least) && ts - Q.calm > Q.hold * 1000 && need(Q, fn) * Q.slotMs + Q.drawMs / (Q.N - 1) < P.headroom * Q.period) { Q.N--; Q.calm = ts; Q.tried = ts; }
   }
   // The slots a refresh (Q.allow; build 182): a refresh sends its due slots while its credit lasts, and each refresh adds allow to the credit (at most twice allow, so idle refreshes save no burst).
   // The GPU's own time says how many fit: each answer gives the ms of a slot (its steps' pass over its slots, from the GPU's timestamps) and of a draw, and allow aims at the slots whose ms, with
@@ -9057,6 +9070,162 @@ FBF.pacer = (function () {
   }
   function lateFrame(Q, late) { if (Q.timed) return; if (late) Q.allow = Math.max(0.2, 0.7 * Q.allow); else Q.allow = Math.min(FBF.TIME.kmax, Q.allow + 0.05); } // a device with no timestamps: the frames' lateness alone
   return { make: make, tick: tick, skip: skip, relax: relax, load: load, credit: credit, spent: spent, begins: begins, answered: answered, lateFrame: lateFrame };
+})();
+
+</script>
+<script>
+// ---- file: proc/device.js
+// The self test (build 319; spec 15.8). Tony, 2026-12-29, 16:22Z: "This sorta needs to solve these block sizes and stuff and optimize as it goes and on various devices.
+// I was expecting a cool self test to find the device limits and change the max plane size and stuff per device, based on performance stuff." (And 2026-12-15: "the perf max calculated at boot".) His three calls, 16:49Z, each "A.": the flight must run at full speed, and a big crash may play slower.
+// A weaker device gets more engines, at 30 pictures a second; and the player sees the plane grow on the road from one engine to the limit in about 5 s, and then go back to its first size.
+// - The measure: an engine of its own beside the game's (particle/engine.js), with a plane of each rank that flies free, two steps a slot, as a calm flight does (proc/keeper.js's join). The GPU's own clock tells the ms of a slot. The page draws meanwhile, so the GPU has work enough to come up to
+//   its full clock (a phone lowers it under a light load, and a slot at a low clock reads too dear). The pictures' ms are the game's own, with the painter at what a flight of that size would leave it (render/hook.js's room)
+// - The solver: the exact solve's levels run a thread a task, in dispatches of their own, or all in one workgroup (FBF.SOLVE.wide, by hand from Tony's phone up to build 318). Which is faster hangs on the GPU, and the numbers that come out are the same. So each size times a few ways and keeps the fastest
+// - The rule: a second of calm flight takes 60 slots and the pictures. The largest rank that fits at SLOW pictures a second, also with a device WARM times slower than now, is the most that the wing offers (proc/spider.js's may). A rank that does not fit at all of the screen's pictures draws at each second refresh (Q.least, proc/pacer.js)
+// - As the flight goes (watch): when the GPU has no room for the steps of a calm flight for CALM s, first the pictures go to 30 a second, and if they are there already, the most is one engine less, and a larger plane gives an engine up at its next stop (proc/spider.js's plan). The test alone takes no engine off a plane that has it
+// Every device uses the same physics: nothing here changes what a step does.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.device = (function () {
+  'use strict';
+  const T = FBF.TIME, L = FBF.LAYOUT, F = FBF, KEY = 'fbf.device', SEEN = 'fbf.grown', form = (r) => 2 * (r - 1); // form: the plane of r engines with its cabin (proc/grow.js's forms)
+  // Claude's numbers. ROOM: the ms of a second that the GPU may work for the steps and the pictures (proc/pacer.js's cut). WARM: Tony's phone gets 1.35 to 1.4 times slower once it is warm (the logs of builds 246 and 247). A test may find it warm already, and more engines come first (his call 2A), so the rule asks for a part of that, and watch does the rest. PIP: the small viewport's share beside a picture
+  const ROOM = 920, WARM = 1.2, SLOW = 30, PIP = 1.12, MORE = 1.05, CALM = 10, LOST = 0.05;
+  const WIDES = [3, 6, 9, 14, 99], ROUNDS = 3, REPS = 4, BETTER = 0.95; // the ways of the solve that are timed: so many levels in dispatches of their own. The fastest of ROUNDS counts, since noise only adds. BETTER: another way than FBF.SOLVE.wide has to be faster by this
+  const M = { t: null, forced: 0, cap: 99, slow: 99, at: 0, lost: 0, eng: 0, last: '' }; // t: the device's table (S: the ms of a slot by rank, D: of a picture, W: the way of the solve by the size's number). forced: ?self=N. cap, slow: what this visit's flights found: the most engines, and the rank from which on the pictures go to 30. at, lost, eng: watch's
+
+  // ---- the rule
+  const dOf = (t, r) => { let k = Math.min(r, t.D.length); while (k > 1 && !(t.D[k - 1] > 0)) k--; const d = t.D[k - 1]; return (d > 0 ? d : 5) * Math.pow(MORE, r - k); }; // the ms of a picture with a plane of rank r: its own, or a little more than that of the largest one that was drawn
+  const load = (t, r, pics) => 0.5 * T.rate * t.S[r - 1] + pics * PIP * dOf(t, r); // the ms of the GPU in a second of calm flight
+  const fits = (t, r, pics, warm) => load(t, r, pics) * (warm || 1) <= ROOM; // (a rank that was not timed is no number, and does not fit)
+  function most(t) { let r = 1; while (r < t.S.length && fits(t, r + 1, SLOW, WARM)) r++; return r; }
+  function beat(t, r, hz) { let N = 1; while (N < 6 && hz / N > SLOW + 1 && !fits(t, r, hz / N)) N++; return N; } // a picture at each N-th refresh of a screen of hz
+  function holds() { return M.forced || (M.t ? Math.max(1, Math.min(most(M.t), M.cap)) : 0); } // the most engines that the wing offers here, or 0: no limit is known
+  function least(r, hz) { const N = M.t && r > 0 && r <= M.t.S.length && M.t.S[r - 1] > 0 ? beat(M.t, r, hz) : 1; return r >= M.slow ? Math.max(N, Math.round(hz / SLOW)) : N; }
+
+  // ---- what the device's store keeps
+  const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* this page's life alone */ } };
+  function key(G) { let h = 2166136261; const s = F.wgsl.frame; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16) + ' | ' + G.gpu.name; } // the step's code on this GPU
+  function wants(G) { // at the page's start: 'show' the first time on a device, or when the page's address asks with ?self, 'quiet' when the step's code is new to it, or '' for none
+    const ask = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('self'); if (!G.gpu.ts || !(G.St.forms > 1)) return ''; // (with no clock on the GPU nothing can be timed: every size is offered, and the pacer does what it can)
+    const o = read(KEY), k = key(G); if (o && o.key === k && o.S && o.S.length) { M.t = o; rate(); tune(G.E); } M.forced = ask > 0 ? Math.min(Math.round(ask), F.spider.ranks(G.St)) : 0;
+    if (ask !== null) return 'show'; if (G.test || (o && o.key === k && (M.t || o.tries > 1))) return ''; return read(SEEN) ? 'quiet' : 'show'; // tries: a device that lost its GPU twice in the test is not asked again
+  }
+
+  function rate() { const t = M.t, r = holds(); if (F.opts.first) F.opts.first(r > 0 && t.S[r - 1] > 0 && beat(t, r, 60) > 1 ? 0 : 60); } // the options' start: a fixed 60 pictures a second (Tony's own), or Auto on a device that draws its largest plane at 30
+
+  // ---- the measure
+  async function open(G) { // an engine of its own, so nothing of the player's plane changes
+    const dev = G.gpu.dev, U = GPUBufferUsage, E = await F.engine.create(G.gpu, G.St, F.world.numbers(G.St), G.Air), outs = [];
+    for (let i = 0; i < 3; i++) outs.push({ buf: dev.createBuffer({ size: 256, usage: U.MAP_READ | U.COPY_DST }), busy: false });
+    return { G: G, dev: dev, E: E, Sx: F.stands.make(G.St), qs: dev.createQuerySet({ type: 'timestamp', count: 2 + 2 * WIDES.length * ROUNDS }), res: dev.createBuffer({ size: 256, usage: U.QUERY_RESOLVE | U.COPY_SRC }), outs: outs, s: 0, r: 1, at: 0, t0: 0, got: [], ms: 0, lists: null, done: false, dead: false };
+  }
+  function shut(q) { q.dead = true; F.engine.destroy(q.E); q.qs.destroy(); q.res.destroy(); for (const o of q.outs) o.buf.destroy(); }
+  function slot(q, set) { // the inputs of one more slot: the start of a glide high over the ground, or two steps of a calm flight as one slot
+    const E = q.E, s = ++q.s, P = E.slotF[s % L.slots], W = E.slotU[s % L.slots], g = q.G.Wn.glide; P.fill(0); P[0] = (set ? 1 : 2) / T.rate; P[1] = 1; P[6] = -F.PHYS.g;
+    if (set) { for (let c = 0; c < 3; c++) { P[8 + c] = g.v[c]; P[24 + c] = g.c[c]; } for (let c = 0; c < 4; c++) P[20 + c] = g.q[c]; P[11] = 4; F.stands.design(q.Sx); } else { P[41] = -1; P[71] = 1; }
+    P[127] = F.stands.word(q.Sx, s, P); W[12] = E.n; W[13] = E.m; W[14] = s; W[15] = s % L.sumSlots;
+  }
+  const pass = (q, i) => ({ both: { timestampWrites: { querySet: q.qs, beginningOfPassWriteIndex: 2 * i, endOfPassWriteIndex: 2 * i + 1 } } });
+  function take(q, enc, first, n, then) { // the times of the passes first to first + n - 1 come back, ms each
+    const o = q.outs.find((b) => !b.busy); enc.resolveQuerySet(q.qs, 2 * first, 2 * n, q.res, 0); enc.copyBufferToBuffer(q.res, 0, o.buf, 0, 16 * n); q.dev.queue.submit([enc.finish()]); o.busy = true;
+    o.buf.mapAsync(GPUMapMode.READ).then(function () { if (q.dead) return; const v = new BigUint64Array(o.buf.getMappedRange(0, 16 * n)), ms = []; for (let i = 0; i < n; i++) ms.push(Number(v[2 * i + 1] - v[2 * i]) / 1e6); o.buf.unmap(); o.busy = false; then(ms); }, function () { o.busy = false; });
+  }
+  function start(q) { // the plane of rank q.r stands in the engine and flies: its start, and two slots before the clock counts (the first one of a size works on the whole frame: recordSteps)
+    F.engine.setHome(q.E, q.img); F.stands.setHome(q.Sx, q.img); const a = q.s + 1; slot(q, true); slot(q, false); slot(q, false); F.engine.writeInputs(q.E, a, 3); const enc = q.dev.createCommandEncoder(); F.engine.recordSteps(q.E, enc, a, 3, null); q.dev.queue.submit([enc.finish()]);
+  }
+  const middle = (a, q) => a.slice().sort((x, y) => x - y)[Math.floor(a.length * (q === undefined ? 0.5 : q))]; // the middle one, or the one at the share q
+  function plane(G, r) { const St = G.St; if (r === 1) return G.Gr.img; const im = F.grown.image(St, F.grown.whole(St, form(r)), form(r)); im.La = F.air.still(G.Air, St, im); return im; } // the plane of rank r. It falls, since its air gives no force, and the GPU works as long as for one that flies
+  function run(g, ms) { const t = performance.now(); do { const o = g.next(); if (o.done) return o; } while (performance.now() - t < ms); return null; } // a job goes on for so many ms of the page's thread
+  function measure(q, t, now, room, ramp) { // one refresh of the measure: the next work for the GPU, about room ms of it. ramp: how long the clock of the GPU gets to come up (ms)
+    const G = q.G, n = F.spider.ranks(G.St); if (q.done) return;
+    if (q.at === 0) { q.img = plane(G, q.r); start(q); q.t0 = now; q.got = []; q.at = 1; return; }
+    if (!q.outs.some((o) => !o.busy)) return;
+    if (q.at === 1) { const old = now - q.t0; if (q.got.length >= 6 || (old > 2500 && q.got.length > 1) || (old > 9000 && q.got.length)) { t.S[q.r - 1] = middle(q.got, 0.25); /* the lower quarter: a clock that still comes up reads too slow, never too fast */ q.ms = t.S[q.r - 1];
+        const Z = q.E.by[q.Sx.size], nl = Z.S.level.length; q.ways = WIDES.map((w) => Math.min(w, nl)).filter((w, i, a) => a.indexOf(w) === i); q.lists = q.ways.map((w) => F.engine.solveStudy(Z, w)); q.i = 0; q.at = 2; return; }
+      const k = Math.max(1, Math.min(8, q.ms > 0 ? Math.floor(room / q.ms) : 1)), a = q.s + 1, r = q.r, enc = q.dev.createCommandEncoder(); for (let i = 0; i < k; i++) slot(q, false); F.engine.writeInputs(q.E, a, k); F.engine.recordSteps(q.E, enc, a, k, pass(q, 0));
+      take(q, enc, 0, 1, (ms) => { if (r !== q.r || q.at !== 1) return; q.ms = ms[0] / k; if (performance.now() - q.t0 > ramp) q.got.push(ms[0] / k); }); return; }
+    if (q.at === 2) { const enc = q.dev.createCommandEncoder(), w = q.ways.length, all = w * ROUNDS, to = Math.min(all, q.i + Math.max(1, Math.floor(room / (0.35 * q.ms * REPS)))), r = q.r; for (; q.i < to; q.i++) F.engine.recordList(q.E, enc, q.s, q.lists[q.i % w], REPS, false, pass(q, 1 + q.i));
+      if (q.i < all) { q.dev.queue.submit([enc.finish()]); return; } q.at = 3;
+      take(q, enc, 1, all, (ms) => { if (r !== q.r) return; const c = q.Sx.size, m = q.ways.map((_, i) => Math.min.apply(null, ms.filter((__, j) => j % w === i)) / REPS), own = q.ways.indexOf(Math.min(F.SOLVE.wide, q.ways[w - 1])), b = m.indexOf(Math.min.apply(null, m)); t.W[c] = m[b] < BETTER * m[own] ? q.ways[b] : q.ways[own]; t.how[c] = q.ways.map((v, i) => v + ': ' + m[i].toFixed(2)).join(', ');
+        if (q.r >= n || (!M.forced && !fits(t, q.r, SLOW, WARM))) q.done = true; else { q.r++; q.at = 0; } }); } // (what does not fit ends it: a larger one does not fit either)
+  }
+  function tune(E) { // the ways that this device found the fastest, for each size of plane (particle/engine.js's lists)
+    const W = M.t && M.t.W; if (!W || !E || !E.by) return; let w = 0; const of = E.by.map(() => 0); for (let c = of.length - 1; c >= 0; c--) { if (W[c] > 0) w = W[c]; of[c] = w; } F.engine.tune(E, of); // (a size between two that were timed takes the larger one's)
+  }
+
+  // ---- the show: the plane grows on the road, a few pictures from one size to the next
+  const OPEN = 700, LEAD = 200, STEP = 130, PARTS = 4, HOLD = 1300, BACK = 50, SWING = 0.7; // ms: the first size stands, the view opens before the wing does, from one picture of the growth to the next (PARTS for each engine), the largest size stands, and from picture to picture on the way back. SWING: the share of the view's way behind the plane that it takes while the largest size stands. Claude's numbers, for Tony's "about 5 seconds"
+  const stands = (St, im) => Uint8Array.from(im.mrk, (m, p) => (p < St.nS ? ((m & 96) === 0 ? 1 : 0) : m !== 255 ? 1 : 0)); // the parts of an image
+  function* pictures(G, X) { // the planes between two sizes, each with the brush's table for it, in the order in which the spider builds: the wing outward, each engine with its hull, the cabin last. A part that the larger plane does not have leaves halfway
+    const St = G.St, rk = G.Gr.rk, n = F.spider.ranks(St), m = St.nS + St.nQ; let A = stands(St, G.Gr.img);
+    function* one(has, r, im) { const o = im || F.grown.image(St, null, 0, has, null); if (!o.La) o.La = G.Gr.img.La; yield; const g = F.brush.planned(St, o.mrk); let q; do { q = g.next(); yield; } while (!q.done); X.list.push({ r: r, im: o, table: q.value }); } // (no air acts in the show, so each takes the start's)
+    yield* one(null, 1, G.Gr.img);
+    for (let r = 2; r <= n; r++) { const f = form(r), B = Uint8Array.from({ length: m }, (_, p) => (St.fmP[p] >> f) & 1), turn = rk.even[F.grow.engines(f) % 2 ? 0 : 1].turn, come = []; for (let p = 0; p < m; p++) if (B[p] && !A[p]) come.push(p); come.sort((a, b) => turn[a] - turn[b] || a - b);
+      for (let g = 1; g <= PARTS; g++) { const has = new Uint8Array(m); for (let p = 0; p < m; p++) has[p] = A[p] && (B[p] || 2 * g <= PARTS) ? 1 : 0; for (let i = 0; i < Math.round(come.length * g / PARTS); i++) has[come[i]] = 1; yield* one(has, r, null); } A = B; }
+  }
+  function put(X, i) { // the picture i of the list: the plane of that image on the road, in one step (as proc/slide.js's flip), so the view goes on with no cut
+    const G = X.G, g = X.g, o = X.list[i], first = X.i < 0; o.im.gen = 1000 * ++X.n; // (another number of its pieces than before: the view and the reads see that the plane changed)
+    G.onStep = (s) => { const P = G.E.slotF[s % L.slots]; for (let c = 0; c < 3; c++) { P[4 + c] = 0; P[8 + c] = 0; P[24 + c] = g.c[c]; } for (let c = 0; c < 4; c++) P[20 + c] = g.q[c]; for (const c of [1, 2, 3, 7, 27, 70, 71]) P[c] = 0; P[11] = first ? 4 : 5; F.engine.setHome(G.E, o.im); F.stands.setHome(G.Sx, o.im); if (!first) F.stands.turn(G.Sx, o.im, s); const B = F.hook.brush(); if (B) F.brush.swap(B.X, o.im.mrk, o.table); };
+    const k = G.C.k; X.draw(1); G.onStep = null; if (G.C.k === k) return false; X.i = i; return true; // (no step went: an answer is on its way)
+  }
+  function zoom(X, a, b, now, ms) { X.v = { a: a, b: b, t: now, ms: ms }; } // the frame goes from rank a's to rank b's in ms
+  const soft = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u)), standsIn = (X, r) => { if (!X.sx[r]) { const Sx = X.sx[r] = F.stands.make(X.G.St); F.stands.setHome(Sx, X.list[(r - 1) * PARTS].im); F.stands.design(Sx); } return X.sx[r]; };
+  function see(X, now) { // the view: it opens ahead of the wing, looks past the plane at the farm, and swings behind the plane at the end, where the game's own view begins (proc/nav.js)
+    const G = X.G, asp = G.canvas.width / G.canvas.height, v = X.v || { a: 1, b: 1, t: 0, ms: 1 }, back = X.home && X.i0 > 0 ? Math.min((now - v.t) / v.ms, 1 - (X.i - 2) / X.i0) : -1, w = soft(X.home ? back : (now - v.t) / v.ms); // (on the way back it goes no farther than the pictures are)
+    const p = soft(!X.end ? 0 : X.home ? X.base + (1 - X.base) * Math.max(0, Math.min(1, back)) : X.base * Math.min(1, (now - X.t1) / X.hold)), turn = (1 - p) * X.turn, c = standsIn(X, 1).c, A = F.nav.need(asp, standsIn(X, v.a), turn, c), B = v.b === v.a ? A : F.nav.need(asp, standsIn(X, v.b), turn, c);
+    F.nav.lead([A[0] + w * (B[0] - A[0]), A[1] + w * (B[1] - A[1]), X.nose + turn]);
+  }
+  function words(X, r, end) { // how many engines, in the page's letters
+    if (!X.el) { const e = X.el = document.createElement('div'); e.id = 'grow'; e.innerHTML = '<b></b><span></span>'; document.getElementById('ui').appendChild(e); } const n = F.spider.ranks(X.G.St), w = kind(); X.el.firstChild.textContent = r + (r === 1 ? ' engine' : ' engines'); X.el.lastChild.textContent = !end ? 'How large can it grow on this ' + w + '?' : r < n ? 'That is the most for this ' + w + '.' : 'This ' + w + ' carries the largest plane.';
+  }
+  const kind = () => (typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 'phone' : 'computer');
+  function play(X, t, now) { // one refresh of the show. True once it is over
+    const G = X.G, d = G.Q.drawMs; if (G.inFlight >= T.inFlight) return false; if (X.list.length) see(X, now);
+    if (X.i < 0) { if (X.list.length && put(X, 0)) { X.t = now + OPEN; words(X, 1, false); } return false; }
+    if (X.end) { // the largest size stands, and then back through every second picture
+      if (now >= X.t && X.i > 0) { if (!X.home) { X.home = true; X.i0 = X.i; zoom(X, X.at, 1, now, BACK * X.i / 2); } if (put(X, Math.max(0, X.i - 2))) X.t = now + BACK; return false; } X.draw(0); return X.i === 0 && now >= X.t; }
+    const r = X.at, n = F.spider.ranks(G.St), whole = X.i === (r - 1) * PARTS, S = t.S[r]; if (whole && d > 0) t.D[r - 1] = d; // (the game's own pictures: proc/pacer.js's mean)
+    if (now < X.t && !X.skip) { X.draw(0); return false; }
+    if (whole && !X.go) { // the next size, if the device carries it
+      const may = !X.skip && r < n && (M.forced ? r < M.forced : S > 0 && fits(t, r + 1, SLOW, WARM)), told = X.skip || r >= n || (M.forced ? r >= M.forced : S > 0 || X.done());
+      if (may && X.list.length > r * PARTS) { X.go = true; zoom(X, r, r + 1, now, LEAD + PARTS * STEP); X.t = now + LEAD; } else if (told && !may) { X.end = true; X.hold = X.skip ? (X.i > 0 ? 1 : 300) : HOLD; X.base = X.i === 0 ? 1 : X.skip ? 0 : SWING; X.t1 = now; X.t = now + X.hold; if (X.skip) X.el.hidden = true; else words(X, r, true); }
+      X.draw(0); return false; }
+    if (put(X, X.i + 1)) { X.t = now + STEP; if (X.i === r * PARTS) { X.at = r + 1; X.go = false; words(X, X.at, false); } } return false;
+  }
+  function stage(G) { // the start on the road with the page's own pictures, while the game waits: a plane that stopped there (the keeper's phase 2), so the view follows it and no logic of a flight runs
+    const fn = G.fn, g = G.Gr.fly.glide, X = { G: G, g: g, list: [], i: -1, n: 0, at: 1, t: 0, go: false, end: false, home: false, skip: false, el: null, v: null, sx: [], i0: 0, t1: 0, hold: 1, base: 0, nose: 0, turn: 0, done: () => false }, at = [0, 0, 0], q = g.q;
+    X.nose = Math.atan2(1 - 2 * (q[0] * q[0] + q[2] * q[2]), 2 * (q[0] * q[1] - q[3] * q[2])); X.turn = Math.atan2(Math.sin(F.nav.HOME - X.nose), Math.cos(F.nav.HOME - X.nose)); X.job = pictures(G, X); X.draw = (k) => { fn[F.FN.now] = performance.now(); F.main.internals.submit(false, k, true); }; G.show = X; G.I.live = false; F.inputs.clear(G.I); G.C.paused = false; G.K[0] = 2; G.K[1] = 3;
+    F.world.patchFor(G.Wn, g.c[0], g.c[1], 1, at); F.inputs.insert(G.I, G.C.k + 1, 11, at[0], at[1], at[2]); return X; // the road's own ground, as home lays it under the start (proc/main.js's patchFollow)
+  }
+
+  async function test(G, how) { // 'show' or 'quiet', before the first flight (proc/main.js's boot). The table goes into the device's store
+    const I = F.main.internals, t = { key: key(G), S: [], D: M.t ? M.t.D : [], W: {}, how: {}, at: Date.now() }, old = read(KEY) || {}, fn = G.fn, FN = F.FN; keep(KEY, { key: t.key, tries: (old.key === t.key ? old.tries || 0 : 0) + 1 }); if (!t.D.length && old.D) t.D = old.D;
+    const q = await open(G), X = how === 'show' ? stage(G) : null, t0 = performance.now(); if (X) { t.D = []; X.done = () => q.done; I.status(''); }
+    try { G.Q.fixed = 0; for (let away = false; ;) { const ts = await new Promise((r) => requestAnimationFrame(r)), now = performance.now(); if (G.lostCount > 0 && G.gpu.dev !== q.dev) throw new Error('the GPU reset'); if (document.hidden) { away = true; continue; }
+        if (away) { away = false; if (q.at === 1) { q.t0 = now; q.got = []; } } if (now - t0 > 60000) throw new Error('it took too long'); // a page that was hidden: the clock of the GPU fell meanwhile
+        fn[FN.ts] = ts; if (X) F.pacer.tick(G.Q, fn); const S = t.S[(X ? X.at : 1) - 1] || q.ms; fn[FN.pace] = T.rate; G.Q.N = 1; G.Q.slotMs = 0.5 * (S || 0); // the painter gets what a flight at this size leaves it
+        measure(q, t, now, X ? Math.max(3, 14 - G.Q.drawMs) : 14, q.r === 1 ? 350 : 100);
+        if (X) { if (X.job && run(X.job, 5)) X.job = null; if (play(X, t, now) && (q.done || X.skip)) break; } else if (q.done) break; }
+      if (X) keep(SEEN, 1); if (!q.done) { keep(KEY, { key: t.key, tries: 0 }); return true; } // a tap ended the show: the next page start measures the rest, quietly
+      M.t = t; if (!M.forced) keep(KEY, t); tune(G.E); rate();
+    } finally { shut(q); G.onStep = null; if (X) { G.show = null; F.nav.lead(null); if (X.el) X.el.remove(); await I.idle(); G.I.live = true; F.inputs.clear(G.I); await I.regrow(true); const B = F.hook.brush(); if (B && X.list.length) F.brush.swap(B.X, X.list[0].im.mrk, X.list[0].table); } Object.assign(G.Q, F.pacer.make(), { fixed: F.opts.O.fps, timed: !!G.gpu.ts }); }
+    return true;
+  }
+
+  // ---- as the flight goes
+  function watch(G, flying) { // each refresh: does the GPU keep up with a calm flight? And the pictures' rate for the plane that flies
+    const Q = G.Q, pk = G.Wn && G.Wn.pk, r = pk ? pk.eng : 0; if (!G.grow || G.testing || G.arena) { Q.least = 1; M.at = 0; return; } const hz = 1000 / Q.period; Q.least = Math.min(Q.Nmax, least(r, hz));
+    if (!flying || G.C.paused || !Q.timed) { M.at = 0; return; } if (r !== M.eng) { M.eng = r; M.at = 0; M.lost = 0; }
+    const w = G.E.slotF[G.C.k % L.slots][71]; if (!(w === 1) || G.C.d > 0.02) return; // (1: the newest step flew free)
+    M.at += Q.sdt; M.lost += Q.sdt * (1 - Q.load); if (M.at < CALM) return; const lost = M.lost / M.at; M.at = 0; M.lost = 0; if (!(lost > LOST)) return;
+    const slow = Math.round(hz / SLOW); if (!Q.fixed && Q.N < Math.min(slow, Q.Nmax)) { M.slow = Math.min(M.slow, r); M.last = 'pictures at ' + SLOW + ' a second from ' + r + ' engines on'; return; }
+    if (T.rate * Q.slotMs + SLOW * PIP * Q.drawMs <= ROOM) return; // (at a fixed 60 pictures a second the player chose them)
+    M.cap = Math.max(1, r - 1); M.last = 'at the most ' + M.cap + ' engines, since the GPU kept up with ' + (100 * (1 - lost)).toFixed(0) + '% of ' + r;
+  }
+  function line(hz) { // for the accept test's report
+    const t = M.t; if (!t) return 'the self test: not run' + (M.last ? ' | ' + M.last : ''); const two = (a) => a.map((v) => (v > 0 ? v.toFixed(2) : '?')).join(' '); return 'the self test: at the most ' + holds() + ' engines | ms of the GPU by engines: two steps of a calm flight ' + two(t.S) + ', a picture ' + two(t.D) + ' | a second of flight at ' + SLOW + ' and at ' + Math.round(hz) + ' pictures: ' + t.S.map((_, i) => load(t, i + 1, SLOW).toFixed(0) + ' and ' + load(t, i + 1, hz).toFixed(0)).join(', ') + ' of ' + ROOM + ' ms | the solve by its levels a thread a task (ms): ' + Object.keys(t.how || {}).map((c) => 'size ' + c + ' ' + t.how[c] + ' -> ' + t.W[c]).join(' | ') + (M.last ? ' | in flight: ' + M.last : '');
+  }
+  return { M: M, load: load, fits: fits, most: most, beat: beat, least: least, holds: holds, wants: wants, test: test, tune: tune, watch: watch, line: line, kind: kind, pictures: pictures, stands: stands, form: form, WARM: WARM, ROOM: ROOM, SLOW: SLOW, PARTS: PARTS };
 })();
 
 </script>
@@ -14349,7 +14518,7 @@ FBF.accept = (function () {
     c.step = async () => { if (!c.ms) { const a = await profile(G, await c.engine(), det), b = await groundProfile(G, det); c.ms = Math.max(a.step, b.step); } return c.ms; }; // what a step costs here (ms), for the live rows' limits: a software GPU takes longer
     G.testing = true; G.C.real = 1; clearViews(G); // the page's own status line waits. Build 179: the rows' flights at real time (proc/clock.js's real)
     let model = ''; try { if (navigator.userAgentData) { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); model = [h.model, h.platform, h.platformVersion].filter(Boolean).join(' '); } } catch (e) { model = ''; }
-    det.push('ua: ' + navigator.userAgent); if (model) det.push('device: ' + model); det.push('gpu: ' + G.gpu.name + ' | timestamps ' + yn(G.gpu.ts) + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(1) + ' Hz');
+    det.push('ua: ' + navigator.userAgent); if (model) det.push('device: ' + model); det.push('gpu: ' + G.gpu.name + ' | timestamps ' + yn(G.gpu.ts) + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(1) + ' Hz'); det.push(F.device.line(1000 / G.Q.period));
     const done = () => { for (const r of R.rows) det.push((r.ok ? 'right' : 'WRONG') + ', ' + r.s.toFixed(1) + ' s, ' + r.name + ': ' + r.line); }, wrong = () => R.rows.filter((r) => !r.ok).map((r) => r.name);
     if (o.rows) { const list = o.rows === 'all' ? ROWS : Array.isArray(o.rows) ? ROWS.filter((r) => o.rows.includes(r[0])) : ROWS.filter((r) => r[1] === o.rows); for (const r of list) { c.at = ' ' + (R.rows.length + 1) + ' of ' + list.length; await row(c, r); } // the lab's run: the rows alone
       done(); if (c.T) freed(G, c.T); R.sum.push(R.rows.length + ' rows: ' + (wrong().length ? 'WRONG: ' + wrong().join(', ') : 'right')); if (wrong().length) fail('the rows that are wrong: ' + wrong().join(', ')); return; }
@@ -15437,14 +15606,14 @@ FBF.dials = (function () {
   const CSS = '#dials,#alt,#pool{position:absolute;pointer-events:none;color:' + INK + ';width:0}#dials{height:0;transform-origin:0 0}' + seat(SIZE, 232) + '#dials div,#alt div,#pool div{position:absolute;pointer-events:none}#dials[hidden],#alt[hidden],#pool[hidden],#pie[hidden]{display:none}#dials .mv,#alt .mv,#pool .mv{will-change:transform}' +
     '#dials canvas{display:block;border-radius:50%}#dials .hold{pointer-events:auto;touch-action:none;border-radius:50%;-webkit-user-select:none;user-select:none;cursor:grab}#dials .knob{opacity:0}#dials .knob.on{opacity:1}' +
     '#dials .beat{animation:acbeat 0.7s ease-in-out infinite alternate}@keyframes acbeat{to{transform:scale(1.5)}}#dials .wob{transform-origin:' + (BAND + 6) + 'px ' + (BAND + 6) + 'px;animation:dlwob 5.2s linear infinite;will-change:transform}@keyframes dlwob{from{transform:rotate(0deg) scale(1.016,0.986) rotate(0deg)}to{transform:rotate(360deg) scale(1.016,0.986) rotate(-360deg)}}#dials .wob.gain{animation:dlgain 0.5s ease-out,dlwob 5.2s linear 0.5s infinite}@keyframes dlgain{0%{transform:scale(1)}35%{transform:scale(1.06,1.04)}70%{transform:scale(0.985,0.99)}100%{transform:scale(1)}}' + // the band wobbles by a squash whose axis turns round it, and it stretches and springs back when bands join
-    '#dials button{position:absolute;width:64px;height:56px;min-height:0;padding:0;border:0;background:none;pointer-events:auto;display:flex;align-items:center;justify-content:center;touch-action:manipulation}#dials button:disabled{opacity:0.26}#dials button:active{transform:scale(0.88)}#dials button.ready svg{animation:dllift 1.1s ease-in-out infinite}#dials button .au,#dials button.ready .in,#pool .mk .au{opacity:0}#dials button.ready .au,#pool .mk.full .au{opacity:1}#dials .twk{animation:dltwk 9s linear infinite;transform-origin:14px 14px;opacity:0;will-change:transform}@keyframes dltwk{0%,90%,100%{transform:scale(0.05) rotate(-40deg);opacity:0}91%{opacity:1}94%{transform:scale(0.62) rotate(5deg);opacity:1}98%{opacity:1}99%{transform:scale(0.05) rotate(50deg);opacity:0}}@media (prefers-reduced-motion:reduce){#dials .twk{animation:none}}@keyframes dllift{0%,100%{transform:translateY(2px)}50%{transform:translateY(-4px) scale(1.12)}}' +
+    '#dials button{position:absolute;width:64px;height:56px;min-height:0;padding:0;border:0;background:none;pointer-events:auto;display:flex;align-items:center;justify-content:center;touch-action:manipulation}#dials button:disabled,#dials button.full{opacity:0.26}#dials button:active{transform:scale(0.88)}#dials button.ready svg{animation:dllift 1.1s ease-in-out infinite}#dials button .au,#dials button.ready .in,#pool .mk .au{opacity:0}#dials button.ready .au,#pool .mk.full .au{opacity:1}#dials .twk{animation:dltwk 9s linear infinite;transform-origin:14px 14px;opacity:0;will-change:transform}@keyframes dltwk{0%,90%,100%{transform:scale(0.05) rotate(-40deg);opacity:0}91%{opacity:1}94%{transform:scale(0.62) rotate(5deg);opacity:1}98%{opacity:1}99%{transform:scale(0.05) rotate(50deg);opacity:0}}@media (prefers-reduced-motion:reduce){#dials .twk{animation:none}}@keyframes dllift{0%,100%{transform:translateY(2px)}50%{transform:translateY(-4px) scale(1.12)}}' +
     '#dials .eng{transition:transform 0.5s cubic-bezier(0.3,1.4,0.5,1),opacity 0.4s;opacity:0}#dials .eng.on,#dials .eng.ask{opacity:1}#dials .eng .g,#dials .eng.ask .p{opacity:0}#dials .eng.ask .g{opacity:1}#dials .eng .sp{animation:dlspin 1.9s linear infinite;animation-play-state:paused;transform-origin:11px 11px;will-change:transform}#dials .eng.runs .sp{animation-play-state:running}@keyframes dlspin{to{transform:rotate(360deg)}}' +
     '#dials .say{left:-68px;top:' + (WY + 17) + 'px;width:300px;font:400 19.5px/21px ' + G9 + ';text-shadow:0 0 3px ' + PAPER + ',0 0 3px ' + PAPER + ',0 0 5px ' + PAPER + ',0 0 8px ' + PAPER + '}#dials .say.bad{color:' + RED + '}' +
     '#pool{right:0;top:calc(134px + env(safe-area-inset-top,0px));bottom:calc(64px + env(safe-area-inset-bottom,0px))}#pool .win{overflow:hidden}#pool .lit{height:70px;opacity:0;background:linear-gradient(rgba(255,244,206,0),rgba(255,250,232,0.95) 45%,rgba(255,226,140,0.55) 62%,rgba(255,226,140,0))}#pool .win,#pool .win>div{transition:transform 0.8s cubic-bezier(0.3,0,0.2,1);will-change:transform}' +
     '#pie{margin-left:auto;width:78px;height:40px;padding-top:6px;box-sizing:border-box;align-self:flex-end;pointer-events:none;opacity:0.9}@media (max-height:' + FLAT + 'px){' + seat(SMALL, 4) + '#pool{top:calc(134px + env(safe-area-inset-top,0px));bottom:52px}}';
 
   let el = null; const S = { rose: 0, sun: 0, v: 0, z: 0, bank: 0, pitch: 0, head: NaN, behind: 0, coil: 0, sink: 0, k: 0, text: 0, size: 0, tall: 0, h: 0, says: false, last: 0, high: 0, wide: 0, leaf: -1, dark: 0 }, on = { rank: null, hand: null }; // on: what a press of a chevron (1 or -1) and a finger on the ball do (proc/main.js)
-  const P = { on: false, bands: 0, eng: 0, want: 0, can: false, low: false, ready: false, all: false, blades: 0, have: [0, 0], need: [0, 0, 0], runs: 0, words: '' }, seen = { bands: -1, key: '', full: -1, lv: [-1, -1], mark: -1, words: null, runs: -1, blades: -1, pile: -1, eng: -1, ready: false, have: [0, 0], enough: null }; // P: what the page's logic says of the pools and the engines (proc/main.js's poolShow). seen: what of it stands on the page
+  const P = { on: false, bands: 0, eng: 0, want: 0, can: false, full: false, low: false, ready: false, all: false, blades: 0, have: [0, 0], need: [0, 0, 0], runs: 0, words: '' }, seen = { bands: -1, key: '', full: -1, lv: [-1, -1], mark: -1, words: null, runs: -1, blades: -1, pile: -1, eng: -1, ready: false, have: [0, 0], enough: null }; // P: what the page's logic says of the pools and the engines (proc/main.js's poolShow). seen: what of it stands on the page
   const put = (to, x, y, html, cls, origin) => { const e = document.createElement('div'); e.style.left = x + 'px'; e.style.top = y + 'px'; if (cls) e.className = cls; if (origin) e.style.transformOrigin = origin; if (html) e.innerHTML = html; to.appendChild(e); return e; };
   const box = (id, label) => { const b = document.createElement('div'); b.id = id; b.hidden = true; if (label) { b.setAttribute('role', 'img'); b.setAttribute('aria-label', label); } return b; };
   function build(ui) { // the parts in the page: each a div at its place (px from the middle of the ring, or from the top of a margin's line) with one still picture in it
@@ -15474,8 +15643,8 @@ FBF.dials = (function () {
   function pools() { // what the logic said of the pools and the engines, onto the page. Each write waits for a change
     if (P.bands !== seen.bands) { if (P.bands > seen.bands && seen.bands >= 0) { el.band.classList.remove('gain'); void el.band.offsetWidth; el.band.classList.add('gain'); const u = P.need[2] > 0 ? clamp(P.bands / P.need[2], 0, 1) : 1, q = at(BAND, 189 + 342 * u); Z.flash(el.stars, q[0], q[1], 1.05, 120); Z.play(el.bandN, [{ transform: 'scale(1)' }, { transform: 'scale(1.35)', offset: 0.3 }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); } seen.bands = P.bands; const t = P.bands > 0 ? String(P.bands) : ''; digits(el.bandN, t, 40, 14, t.length > 3 ? 1.0 : t.length > 2 ? 1.2 : 1.42, 0); }
     const full = P.need[2] > 0 ? Math.round(100 * clamp(P.bands / P.need[2], 0, 1)) : 100; if (full !== seen.full) { seen.full = full; el.full.setAttribute('stroke-dasharray', r1(ROUND * full / 100) + ' ' + r1(ROUND)); }
-    const key = P.eng + ' ' + P.want + ' ' + P.can + ' ' + P.low + ' ' + P.ready; if (key !== seen.key) { const up = seen.eng >= 0 && P.eng > seen.eng, on = P.ready && !seen.ready; seen.eng = P.eng; seen.ready = P.ready; seen.key = key; seen.runs = -1; const n = Math.max(P.eng, P.want); if (up) { const x = spot(Math.min(P.eng, n) - 1, n); Z.flash(el.stars, x, WY, 1.5); Z.flash(el.stars, x - 11, WY - 9, 0.7, 180); Z.flash(el.stars, x + 11, WY + 7, 0.6, 300); } if (on) { Z.flash(el.stars, 80, WY - 34, 1.1, 60); Z.flash(el.stars, 62, WY - 24, 0.6, 260); } el.eng.forEach((e, i) => { e.className = 'eng' + (i >= n ? '' : i < Math.min(P.eng, P.want) ? ' on' : ' ask'); const x = spot(Math.min(i, n - 1), n); e.style.transform = 'translate(' + r1(x) + 'px,' + r1(-0.0012 * x * x) + 'px)'; });
-      el.demote.disabled = !P.low; el.promote.disabled = !P.can; el.promote.classList.toggle('ready', P.ready); const s = (k) => k + (k === 1 ? ' engine' : ' engines'); el.promote.setAttribute('aria-label', 'Promote: ' + s(P.want + 1)); el.demote.setAttribute('aria-label', 'Demote: ' + s(Math.max(1, P.want - 1))); }
+    const key = P.eng + ' ' + P.want + ' ' + P.can + ' ' + P.low + ' ' + P.ready + ' ' + P.full; if (key !== seen.key) { const up = seen.eng >= 0 && P.eng > seen.eng, on = P.ready && !seen.ready; seen.eng = P.eng; seen.ready = P.ready; seen.key = key; seen.runs = -1; const n = Math.max(P.eng, P.want); if (up) { const x = spot(Math.min(P.eng, n) - 1, n); Z.flash(el.stars, x, WY, 1.5); Z.flash(el.stars, x - 11, WY - 9, 0.7, 180); Z.flash(el.stars, x + 11, WY + 7, 0.6, 300); } if (on) { Z.flash(el.stars, 80, WY - 34, 1.1, 60); Z.flash(el.stars, 62, WY - 24, 0.6, 260); } el.eng.forEach((e, i) => { e.className = 'eng' + (i >= n ? '' : i < Math.min(P.eng, P.want) ? ' on' : ' ask'); const x = spot(Math.min(i, n - 1), n); e.style.transform = 'translate(' + r1(x) + 'px,' + r1(-0.0012 * x * x) + 'px)'; });
+      el.demote.disabled = !P.low; el.promote.disabled = !P.can && !P.full; el.promote.classList.toggle('ready', P.ready); el.promote.classList.toggle('full', P.full); /* build 319: full, the device's own limit: pale as a button that is off, but a tap tells why */ const s = (k) => k + (k === 1 ? ' engine' : ' engines'); el.promote.setAttribute('aria-label', 'Promote: ' + s(P.want + 1)); el.demote.setAttribute('aria-label', 'Demote: ' + s(Math.max(1, P.want - 1))); }
     if (P.blades !== seen.blades) { seen.blades = P.blades; let s = ''; for (let i = 0; i < Math.min(8, P.blades); i++) s += ink([[0, 0], at(8, 128 + 13 * i), at(15, 122 + 13 * i)], 4.2, { seed: 50 + i, even: true, dry: 0, land: 6, lift: 4 }, i % 2 ? '#b98a4e' : TAN, 0.95); el.spare.innerHTML = s ? pic(-16, -4, 32, 24, s) : ''; } // the blades that find no engine, one stroke each
     if (P.runs !== seen.runs) { seen.runs = P.runs; el.eng.forEach((e, i) => e.classList.toggle('runs', i < P.eng && ((P.runs >> i) & 1) === 1)); }
     { const n = P.need[1] > 0 ? P.need[1] : Math.max(P.have[1], 100); if (n !== seen.pile && S.wide > 0) { seen.pile = n; pile(el.pile, S.wide, n); } }
@@ -16235,7 +16404,7 @@ FBF.main = (function () {
   const G = {
     canvas: null, gpu: null, E: null, R: null, St: null, Wn: null, Air: null, T: null, gen: 0, said: '', fault: '', awayShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readOut: -1, readLook: false, lookAt: -Infinity, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; readOut (build 240): the newest read that is not back yet, or -1
     fn: new Float64Array(F.FN.n), soon: false, touchAt: -1e9, C: F.clock.make(), K: F.keeper.make(), rng: F.rng.make(KP.seed), I: F.inputs.make(4096), ring: F.ring.make(), Q: F.pacer.make(), P: F.perf.make(),
-    stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
+    show: null, fullAt: -1e9, stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
     Sp: null, Gr: null, grow: false, spSaid: '', spKey: -1, spUnfit: 0, plane: '', // Sp: the spider (build 156, proc/spider.js); Gr: the growth (proc/grown.js: the start's image, its ranks, its flight); grow: home makes the start plane
     stopAt: Infinity, run: false, expectLoss: false, lostCount: 0, badStamps: 0, nonFinite: 0, lostSolve: 0, onAnswer: null, onSnap: null, onStep: null, el: {},
@@ -16273,7 +16442,8 @@ FBF.main = (function () {
     if (G.snaps.length === 0) G.snaps.push(F.snapshot.make(G.E), F.snapshot.make(G.E)); // two, so the newest stays whole while the next one fills
   }
   async function build() { // the engine and the renderer on the current device
-    G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air);
+    G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air); F.device.tune(G.E); // (build 319: the solver's lists as this device likes them)
+   
     F.engine.setHome(G.E, G.grow ? G.Gr.img : (G.Gr && G.Gr.big) || null); // build 156: a new device's engine takes home's image again
     G.R = await F.render.ready(F.render.create(G.gpu, G.E));
     makeParts();
@@ -16295,7 +16465,7 @@ FBF.main = (function () {
   function answer(st) { // the frame's answer: what its picture showed, and its GPU time
     if (st.gen !== G.gen) return;
     const dv = new DataView(st.buf.getMappedRange());
-    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K, G.Wn); G.Sp.reel = F.float.reels(G.K); G.Sp.combat = F.birds.S.battle; /* build 295: while the birds' battle music plays */ F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); if (G.Crew) F.ants.work(G.Crew.board, G.Sp, G.I, G.C.k, on && !G.testing && !F.crane.busy(G.Cr)); /* the Hundred Ants after her */ } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
+    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.holds = G.testing || G.arena || !G.grow ? 0 : F.device.holds(); G.Sp.over = G.Sp.holds > 0 && F.keeper.resting(G.K, G.Wn) ? F.device.M.cap : 0; /* build 319 */ G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K, G.Wn); G.Sp.reel = F.float.reels(G.K); G.Sp.combat = F.birds.S.battle; /* build 295: while the birds' battle music plays */ F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); if (G.Crew) F.ants.work(G.Crew.board, G.Sp, G.I, G.C.k, on && !G.testing && !F.crane.busy(G.Cr)); /* the Hundred Ants after her */ } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
     if (st.shows) F.hear.sheets(dv.getUint32(L.shows + 4, true), G.ring, G.Wn); // build 226: the squares that came loose
     if (st.shows) F.leave.answer(G.V, dv, L.shows, G.I, G.E.n, G.fn, G.C.k, F.float.reels(G.K) || F.keeper.resting(G.K, G.Wn)); // build 150: what the drawn frame showed. A loose square that did not show for the grace leaves, as an input. Build 153: and a cut part
     let gpuMs = -1, stepMs = -1; // the steps' passes, the draw's pass and the pass that says what shows, and for the pacer the frame's GPU time over its steps
@@ -16400,7 +16570,7 @@ FBF.main = (function () {
     if (k > 0) { G.sub[0] = enc.finish(); st.sub = performance.now(); dev.queue.submit(G.sub); st.first = first; st.k = k; st.at = G.Q.refreshes; st.wait = 1; st.sum.mapAsync(GPUMapMode.READ).then(st.told, st.fail); enc = dev.createCommandEncoder(); } // build 315: the steps go ahead of the picture (told)
     const ts = draw && G.gpu.ts;
     if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; F.slide.at(G, fn[F.FN.alpha]); F.slide.sound(); F.nav.aim.two = G.C.two; craneView(); const vp = F.nav.frame(fn, G.ring); ghostLines(); craneLines(); wheelsDraw(); F.birdview.draw(G.R, F.nav.eye, BVW); gunDraw(); { const dt = Math.min(0.1, Math.max(0, G.Q.dt)); if (!(CX.rest && F.render.nightOf(G.R) >= 1)) SK.t += dt; /* the night holds while the plane stands (Tony, 2026-12-24: "Night will drag on if you're stopped."): the moon stays where it is */ fireLight(); F.render.shade(G.R, G.R.valley && fn[F.FN.follow] > 0.5 && !!G.Sx, F.nav.mid, reachNow(), SK.t, F.nav.nose(G.ring), dt); } F.render.draw(G.R, enc, vp, fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
-    const win = draw && pipShow(fn[F.FN.follow] > 0.5) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
+    const win = draw && pipShow(fn[F.FN.follow] > 0.5 && !G.show) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
     if (win) { const at = F.nav.piv, rc = G.pipRect, rel = (F.pip.S.who === 1 && spiderAt(SA)) || (F.pip.S.who === 2 && gunnerAt(SA)) || (F.pip.S.who === 3 && flying() && (F.camp.where(G.Camp, 'chris', SA) || F.crew.at(G.Crew, 'chris', SA))) ? SA : null; if (rel) for (let i = 0; i < 3; i++) rel[i] -= at[i]; const wp = F.pip.frame(at, fn[F.FN.dt], F.render.floorAt(G.R, fn, at[0] + (rel ? rel[0] : 0), at[1] + (rel ? rel[1] : 0)), rc.w / rc.h, rel); critters(1, F.pip.S.who > 1 || F.talk.S.id ? F.pip.eye : null); F.render.window(G.R, enc, wp, F.pip.eye, fn, rc, ts ? G.wpTs : undefined); }
     const shows = draw && F.render.shows(G.R, enc, G.C.k, ts ? G.vsTs : undefined, F.leave.turn(G.V, G.Sx)); if (shows) enc.copyBufferToBuffer(G.R.vout, 0, st.buf, L.shows, 32); // build 150: what shows in this frame, with the frame's own view, into the frame's answer. Build 153: the frame also looks at one piece, in turn
     const grab = draw && G.grabWant ? G.grabWant : null;
@@ -16445,6 +16615,7 @@ FBF.main = (function () {
     const draw = F.pacer.tick(G.Q, fn);
     fn[FN.now] = performance.now(); health(fn[FN.now]);
     if (G.inFlight >= T.inFlight) { F.perf.held(G.P, 3); if (draw) F.pacer.skip(G.Q, fn); return; } // the GPU is behind: no new steps and game time waits; a refresh due to draw counts as a late frame
+    F.device.watch(G, flying()); // build 319: does this device keep up with the plane that flies
     fn[FN.dt] = G.Q.sdt; G.soon = touchSoon(); F.pacer.load(G.Q, fn, G.soon); F.clock.advance(G.C, fn); // the steps take the time since the refresh before
     F.touch.flush(G.T, G.I, fn, flying()); // the fingers' pulls on the flaps, for the steps of this frame
     scaleApply(); capsSync(); patchFollow(); // build 199: the world's scale at home, and the ground mesh that follows the plane in the valley. Build 202: the start's tree in the step and the picture
@@ -16613,7 +16784,7 @@ FBF.main = (function () {
     // Builds 203 to 258 had the bands' circle, the counters with a line of words, and the rank's buttons, each on its own
     const D = F.dials.P, S = G.Sp, pk = G.Wn ? G.Wn.pk : null, on = !G.testing && !!S && !!pk && G.grow, fly = on && !!S.pk && pickOn(); D.on = fly; D.eng = 0; D.want = 0; if (!on) return; if (G.rankWant === pk.rank) G.rankWant = 0; // at home the wing shows the engines that the player asks for, and no pool
     const K = F.keeper, r = G.rankWant || pk.rank, most = F.spider.ranks(G.St), more = G.St.forms > 1, go = rankMay(), W = F.spider.wants(S, r), own = S.k < S.until, d = fly ? F.spider.doing(S) : ''; D.bands = fly ? pk.bands : 0; D.eng = flying() ? pk.eng : r; D.want = r; D.can = more && r < most && go; D.low = more && r > 1; D.ready = D.can && flying() && r === pk.rank && S.offer > 0 && S.ready; D.all = S.all;
-    D.have[0] = own ? pk.paper : S.full[1]; D.have[1] = own ? pk.sticks : S.full[0]; D.need[0] = W[1]; D.need[1] = W[0]; D.need[2] = fly ? W[2] : 0; D.words = d ? d[0].toUpperCase() + d.slice(1) : D.ready ? 'Engine ' + (r + 1) + ' is ready' : '';
+    D.have[0] = own ? pk.paper : S.full[1]; D.have[1] = own ? pk.sticks : S.full[0]; D.need[0] = W[1]; D.need[1] = W[0]; D.need[2] = fly ? W[2] : 0; D.words = d ? d[0].toUpperCase() + d.slice(1) : D.ready ? 'Engine ' + (r + 1) + ' is ready' : ''; D.full = more && r < most && S.holds > 0 && r >= S.holds; if (D.full && performance.now() - G.fullAt < 4000) D.words = r + (r === 1 ? ' engine is' : ' engines are') + ' the most for this ' + F.device.kind(); // (build 319: full, this device carries no further engine at full speed (proc/device.js). A tap on the button says so)
     let n = 0, runs = 0; for (let e = 0; e < K.NE; e++) if ((G.K[K.EM] >> e) & 1) { if (flying() && G.K[29] !== 1 && G.K[K.EX + e] !== 1 && G.K[K.EF + e] > 1e-4) runs |= 1 << n; n++; } D.runs = runs; let used = 0; for (let e = 0; e < K.NE; e++) if ((G.K[K.EM] >> e) & 1) used += G.K[K.EB + e] - F.motor.BASE; const left = pk.blades - used; D.blades = left > 1 && n > 0 ? left : 0; // (blades, build 216: the prop blades that find no engine) the engines from left to right, as the props stand: a bit for each one that pulls
   }
   const NEWS = []; // build 262: the chests that the birds left since the last frame, each as a place on the page (px)
@@ -16621,13 +16792,13 @@ FBF.main = (function () {
     NEWS.length = 0; const l = F.birds.S.chests; if (l.length) { const W = G.canvas.clientWidth, Hh = G.canvas.clientHeight, s = G.T.s; for (const q of l) { F.touch.screen(G.T, F.nav.vp, q.p[0], q.p[1], q.p[2], W, Hh); const back = s[2] <= 1e-6; NEWS.push([back ? 0.5 * W : Math.max(0, Math.min(W, s[0])), back ? Hh : Math.max(0, Math.min(Hh, s[1]))]); } l.length = 0; }
     F.chest.show(G.Wn ? G.Wn.pk : null, F.dials.P.on && G.I.live, NEWS, performance.now());
   }
-  const ASK = { k: new Float64Array(9), go: false }; // build 224: the numbers that the last answer holds for, and the answer
+  const ASK = { k: new Float64Array(10), go: false }; // build 224: the numbers that the last answer holds for, and the answer
   function rankMay() { // build 224: may the player's count go one higher (proc/spider.js's may)? Asked again when one of its numbers changed. What is missing stands in S.ask
     const S = G.Sp, pk = G.Wn.pk, r = G.rankWant || pk.rank, k = ASK.k; let same = true; const see = (i, v) => { if (k[i] !== v) { k[i] = v; same = false; } };
-    see(0, r); see(1, S.ver); see(2, S.form); see(3, S.built); see(4, S.k < S.until ? pk.sticks : S.full[0]); see(5, S.k < S.until ? pk.paper : S.full[1]); see(6, pk.bands); see(7, (S.all ? 1 : 0) + (S.k < S.until ? 2 : 0)); see(8, S.took); if (!same) ASK.go = F.spider.may(S, r + 1); return ASK.go;
+    see(0, r); see(1, S.ver); see(2, S.form); see(3, S.built); see(4, S.k < S.until ? pk.sticks : S.full[0]); see(5, S.k < S.until ? pk.paper : S.full[1]); see(6, pk.bands); see(7, (S.all ? 1 : 0) + (S.k < S.until ? 2 : 0)); see(8, S.took); see(9, S.holds); if (!same) ASK.go = F.spider.may(S, r + 1); return ASK.go;
   }
   function rankPush(d) { // build 219 (Tony, 2026-12-23, 21:30): a press of promote (1) or demote (-1): the player's rank, one engine more or less, into the log. It counts at home too, so a flight can go straight for 3 or 5 engines from its start
-    const pk = G.Wn ? G.Wn.pk : null; if (!pk || !G.grow || G.testing || !G.I.live) return; const r = Math.max(1, Math.min(F.spider.ranks(G.St), (G.rankWant || pk.rank) + d)); if (d > 0 && !F.spider.may(G.Sp, r)) return; G.rankWant = r; ASK.k[0] = -1; // (build 224: not past what the bands and the parts on board make)
+    const pk = G.Wn ? G.Wn.pk : null; if (!pk || !G.grow || G.testing || !G.I.live) return; const r = Math.max(1, Math.min(F.spider.ranks(G.St), (G.rankWant || pk.rank) + d)); if (d > 0 && F.dials.P.full) G.fullAt = performance.now(); if (d > 0 && !F.spider.may(G.Sp, r)) return; G.rankWant = r; ASK.k[0] = -1; // (build 224: not past what the bands and the parts on board make)
     F.inputs.push(G.I, 18, r, 0, 0, performance.now());
   }
   const BVW = [F.nav.vp, F.pip.vp]; // build 251: the frame's two views
@@ -16897,6 +17068,7 @@ FBF.main = (function () {
     G.canvas.addEventListener('pointerdown', function (e) { // a touch: it resumes a paused flight; in a glide it takes the flap it lands near (proc/touch.js); or it goes to the logic: a throw, or home.
       if (F.birds.S.deal) { F.birdview.shut(false); return; } // build 237: a tap beside the crow's trade closes it, and the crow stays
       if (G.testing) return; // the accept test owns the input while it runs (build 133): a finger on the screen then changed a test's flight
+      if (G.show) { G.show.skip = true; return; } // build 319: a tap ends the self test's show (proc/device.js)
       if (G.C.paused) { G.C.paused = false; G.said = ''; return; }
       if (G.I.live && flying()) F.touch.tapDown(G.T, e.pointerId, e.offsetX, e.offsetY, e.timeStamp); // it may be a tap (build 141: two taps on the plane cut it). The event's own time: a busy frame does not stretch a tap
       if (G.I.live && flying() && F.touch.down(G.T, e.pointerId, e.offsetX, e.offsetY, G.canvas.clientWidth, G.canvas.clientHeight, F.nav.vp, F.nav.eye, G.ring, G.fn, performance.now() / 1000)) { G.canvas.setPointerCapture(e.pointerId); return; }
@@ -16911,7 +17083,7 @@ FBF.main = (function () {
       else if (mine && t !== Infinity && G.T.tap[4] === t && !G.testing && G.I.live && flying()) { const c = pickTap(G.T.tap[5], G.T.tap[6]); if (c >= 0) { G.T.tap[4] = -1; pickSend(c); } else gunTap(G.T.tap[5], G.T.tap[6]); } // build 203: a tap on a band pickup's marker takes it (and it is no first tap of a cut)
     };
     G.canvas.addEventListener('pointerup', lift); G.canvas.addEventListener('pointercancel', lift);
-    window.addEventListener('keydown', function (e) { if (e.code === 'Space' && !G.testing) { if (G.C.paused) G.C.paused = false; else F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); } });
+    window.addEventListener('keydown', function (e) { if (e.code === 'Space' && G.show) G.show.skip = true; else if (e.code === 'Space' && !G.testing) { if (G.C.paused) G.C.paused = false; else F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); } });
     document.addEventListener('visibilitychange', function () { // a hidden page: save the flight. Build 147: count it and time it, so a report can tell a pause of the phone from a slow frame
       const t = performance.now();
       if (document.hidden) { G.hides++; G.hidAt = t; if (G.hidFirst < 0) G.hidFirst = t; G.hidLog.push([t, -1]); if (G.hidLog.length > 64) G.hidLog.shift(); save(t, true); } else if (G.hidAt >= 0) { G.hidMs += t - G.hidAt; G.hidAt = -1; if (G.hidLog.length) G.hidLog[G.hidLog.length - 1][1] = t; } // build 203: and each time hidden, for the accept test's limits (test/accept.js's vis)
@@ -16945,6 +17117,7 @@ FBF.main = (function () {
     try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     await plant(GAME); // build 157: the game's plane
     watchLoss(G.gpu.dev);
+    let grew = false; { const how = F.device.wants(G); if (how) { resize(); scaleApply(); capsSync(); /* the world at the options' scale, as the first frame at home makes it */ try { grew = (await F.device.test(G, how)) && how === 'show'; } catch (e) { console.warn('the self test: ' + (e && e.message || e)); } } } // build 319: what this device carries, before the first flight (proc/device.js)
     const saved = F.snapshot.older(await F.store.get('flight')), why = saved ? F.snapshot.check(saved, G.E) : 'none';
     const kept = F.place.read(await F.store.get('place')); if (kept) SK.t = kept.sky; // the sky goes on from where it was, and with it the season
     const qs = new URLSearchParams(location.search), Y = F.render.SKY; if (qs.get('night') !== null) SK.t = Math.floor(SK.t / (Y.day + Y.night)) * (Y.day + Y.night) + 0.9 * Y.day; // build 283: the page's address with ?night opens a minute before the moon comes, to look at the night without 8 minutes of waiting
@@ -16952,6 +17125,8 @@ FBF.main = (function () {
       if (G.Wn.wood && G.K[0] !== 0 && !F.store.by('flight')) { const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; G.Wn.wood.open = { x: f[o + 1], y: f[o + 2], r: f[o + 27] }; } } // build 256: this flight was saved before the trees came, so its plane may stand where a trunk would. No tree grows whose crown reaches over it (forestlab/woods.js's closed)
     if (kept && kept.at && G.K[0] === 0) { G.back = kept.at; valleyStarts(); }
     if (!saved || why) { G.C.paused = false; status(saved ? 'A saved flight did not fit (' + why + '), so a new flight starts.' : F.keeper.say(G.K, G.Wn, G.ring)); G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }
+    if (grew && G.K[0] === 0 && !G.C.paused) { // build 319: the plane that grew on the road stands there in its first size, and the flight has begun: the first touch, and its steps up to the first answer, with no picture from home between
+      const g = G.Wn.grow.glide; F.world.patchFor(G.Wn, g.c[0], g.c[1], 1, PF); F.inputs.insert(G.I, G.C.k + 1, 11, PF[0], PF[1], PF[2]); F.inputs.insert(G.I, G.C.k + 2, 2, 0, 0, 0); for (let i = 0; i < T.lag + 4; i++) { G.fn[F.FN.now] = performance.now(); submit(false, 1, false); await idle(); } }
     G.snapEvery = true; G.run = true;
     requestAnimationFrame(frame);
     const at = qs.get('accept'); if (at !== null) F.accept.run(at === '' ? {} : { rows: at === 'all' ? at : at.split(',') }); // build 269: the accept test by the page's address, or some of its rows

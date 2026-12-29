@@ -45,10 +45,10 @@ FBF.nav = (function () {
   function reset() { st.fill(0); st[9] = HOME; st[10] = -1; A.fill(0); aim.on = 0; fr.J.fill(0); fr.Jf.fill(0); fr.W.fill(0); fr.gen = 0; fr.on = false; aim.k = 0; aim.set = -1; aim.two = -1; FBF.rig.reset(); }
   st[9] = HOME; st[10] = -1;
   function plane(St, Sx, Wn) { pl.P = St.pos; pl.n = St.n; pl.Sx = Sx || null; pl.m = St.jointMass; pl.ground = FBF.world.make(St).ground; pl.Wn = Wn || null; fit[0] = 0; } // Wn (build 199): the world, whose ground under the plane the crash camera keeps over // the frame that flies, and the plane as it stands (main.js gives them at the start)
-  function stand(aspect) { // where the following cam stands for a screen of this aspect. Each joint lies x across the view and z along it, from the balance point. With the eye d back and s to the right, a joint shows at
+  function stand(aspect, turn, from) { // (build 319: turn, how far the view's course stands to the left of the nose, rad; from, the point of the design to count from. None of them in a flight) where the following cam stands for a screen of this aspect. Each joint lies x across the view and z along it, from the balance point. With the eye d back and s to the right, a joint shows at
     // (x - s) / ((d + z) h) of the half width, h the half width's tangent. Within 1 - 2 FREE on the right asks d >= x / h' - z - s / h', and on the left d >= -x / h' - z + s / h' (h' = (1 - 2 FREE) h).
     // The least d holds both with the same s: half the sum of the two largest terms, and s from their difference
-    const h = Math.tan(FOV / 2) * aspect * (1 - 2 * FREE), cs = Math.cos(SIDE), ss = Math.sin(SIDE), cd = Math.cos(DOWN), sd = Math.sin(DOWN), P = pl.P, Sx = pl.Sx, cx = Sx ? Sx.c[0] : 0, cy = Sx ? Sx.c[1] : 0, cz = Sx ? Sx.c[2] : 0;
+    const h = Math.tan(FOV / 2) * aspect * (1 - 2 * FREE), sa = SIDE - (turn || 0), cs = Math.cos(sa), ss = Math.sin(sa), cd = Math.cos(DOWN), sd = Math.sin(DOWN), P = pl.P, Sx = pl.Sx, c = from || (Sx ? Sx.c : NIL), cx = c[0], cy = c[1], cz = c[2];
     let aR = -Infinity, aL = -Infinity, I = 0, far = 0; const go = FBF.slide ? FBF.slide.reach() : null; fit[7] = go ? 1 : 0; // go (build 292): a body that slides out or in, which the view keeps room for
     for (let i = 0; i < pl.n; i++) { // the design's nose points along +y, and the eye stands behind it and to its left: the view's right is (cs, -ss, 0) and its way is (cd ss, cd cs, -sd)
       const there = !Sx || Sx.on[i]; if (!there && !(go && go.of[i] >= 0)) continue; // build 142: a part that left is not the plane
@@ -59,11 +59,14 @@ FBF.nav = (function () {
     }
     fit[0] = aspect; fit[1] = 0.5 * (aR + aL); fit[2] = 0.5 * h * (aR - aL); fit[3] = Sx ? Sx.ver : 0; fit[4] = aR; fit[5] = aL; fit[6] = Math.sqrt(far); pl.I = 2 / 3 * I;
   }
+  const NIL = [0, 0, 0]; function need(aspect, Sx, turn, from) { // build 319: the frame's two sides for a plane as it stands in Sx, as stand finds them: for the self test's show (proc/device.js), which opens the frame ahead of the plane that grows
+    const was = pl.Sx, f = fit.slice(), I = pl.I; pl.Sx = Sx; stand(aspect, turn, from); const o = [fit[4], fit[5]]; pl.Sx = was; fit.set(f); pl.I = I; return o; }
+  let guide = null; const lead = (v) => { guide = v; }; // from the show: the frame's two sides and the course that the view stands behind (rad), or none
   function sides(aspect, course, dt, set) { // build 241: the frame's two sides for this frame, and from them the eye's distance (fr.L) and the view's shift to its right (fr.s). set: they stand at their goals at once (a cut, a view that starts, another shape of the screen)
     const h = Math.tan(FOV / 2) * aspect * (1 - 2 * FREE), az = course - Math.PI - SIDE, cd = Math.cos(DOWN), J = fr.J, W = fr.W, Jf = fr.Jf; if (set) for (let c = 0; c < 3; c++) { W[c] = J[c]; W[3 + c] = 0; }
     else if (dt > 0) { const w = FBF.rig.W_IN, ex = Math.exp(-w * dt); for (let c = 0; c < 3; c++) { const y = W[c] - J[c], t = (W[3 + c] + w * y) * dt; W[c] = J[c] + (y + t) * ex; W[3 + c] = (W[3 + c] - w * t) * ex; } }
-    const x = W[0] - Jf[0], y = W[1] - Jf[1], z = W[2] - Jf[2], r = (-Math.sin(az) * x + Math.cos(az) * y) / h, b = -cd * (Math.cos(az) * x + Math.sin(az) * y) - Math.sin(DOWN) * z; // the view's point from the balance point of the fit: to the view's right (over h), and along its way
-    const gR = fit[4] - r + b, gL = fit[5] + r + b, sd = fr.sd; if (set) { sd[0] = gR; sd[1] = 0; sd[2] = gL; sd[3] = 0; } else { FBF.rig.fade(sd, 0, gR, dt); FBF.rig.fade(sd, 2, gL, dt); }
+    const o = guide ? NIL : Jf, x = W[0] - o[0], y = W[1] - o[1], z = W[2] - o[2], /* (the show counts from the balance point before its first jump) */ r = (-Math.sin(az) * x + Math.cos(az) * y) / h, b = -cd * (Math.cos(az) * x + Math.sin(az) * y) - Math.sin(DOWN) * z; // the view's point from the balance point of the fit: to the view's right (over h), and along its way
+    const gR = (guide ? guide[0] : fit[4]) - r + b, gL = (guide ? guide[1] : fit[5]) + r + b, sd = fr.sd; if (set || guide) { sd[0] = gR; sd[1] = 0; sd[2] = gL; sd[3] = 0; } else { FBF.rig.fade(sd, 0, gR, dt); FBF.rig.fade(sd, 2, gL, dt); }
     fr.L = 0.5 * (sd[0] + sd[2]); fr.s = 0.5 * h * (sd[0] - sd[2]); fr.off = Math.sqrt((W[0] - J[0]) * (W[0] - J[0]) + (W[1] - J[1]) * (W[1] - J[1]) + (W[2] - J[2]) * (W[2] - J[2]));
   }
   function lookAt(M, e, up) { // up: the picture's up in the world, or none for +z (build 287: Remy's camera is pinned to the plane and turns with it)
@@ -109,11 +112,11 @@ FBF.nav = (function () {
       // there on its springs in a glide, and in a hit it swings, zooms and sweeps round the plane from the hit's own motion, and settles behind the course after it
       const odd = fit[0] !== aspect; if (odd || (pl.Sx && (fit[3] !== pl.Sx.ver || fit[7] !== (FBF.slide ? FBF.slide.shift() : 0)))) { stand(aspect); fr.Jf.set(fr.J); } // build 142: and again when the plane as it stands changes
       if (ring.newest >= 0) {
-        const vh = Math.sqrt(A[3] * A[3] + A[4] * A[4]), course = vh > 1e-6 ? Math.atan2(A[4], A[3]) : st[9], half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * aspect)); if (vh > 1e-6) st[9] = course;
+        const vh = Math.sqrt(A[3] * A[3] + A[4] * A[4]), course = guide ? guide[2] : vh > 1e-6 ? Math.atan2(A[4], A[3]) : st[9], half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * aspect)); if (vh > 1e-6) st[9] = course;
         sides(aspect, course, dtReal, st[12] > 0.5 || !fr.on || odd); fr.on = true; for (let c = 0; c < 3; c++) { pv[c] = st[c] + fr.W[c]; fr.piv[c] = pv[c]; fr.mid[c] = st[c] + fr.J[c]; } // build 241
         vv[0] = A[3]; vv[1] = A[4]; vv[2] = A[5];
         const gz = pl.Wn ? FBF.world.heightAt(pl.Wn, pv[0], pv[1]) : pl.ground; // build 199: the ground under the plane (the valley's, or home's flat ground)
-        const R = FBF.rig.frame(e, pv, course, vh, vv, fr.L, ring, pl.I, dtReal, half, st[12] > 0.5, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull], pl.Wn ? hz : null, fr.s, fr.off, fit[6], pl.Wn && pl.Wn.wood ? pl.Wn.wood : null); // build 182: the crash's count and depth from proc/slowmo.js
+        const R = FBF.rig.frame(e, pv, course, vh, vv, fr.L, ring, pl.I, dtReal, half, st[12] > 0.5 || !!guide, gz, SIDE, DOWN, SLOW, fn[FN.crashN], fn[FN.crash], fn[FN.pull], pl.Wn ? hz : null, fr.s, fr.off, fit[6], pl.Wn && pl.Wn.wood ? pl.Wn.wood : null); // build 182: the crash's count and depth from proc/slowmo.js
         const sx = -Math.sin(R.az) * fr.s, sy = Math.cos(R.az) * fr.s; e[0] += sx; e[3] += sx; e[1] += sy; e[4] += sy; // the view's shift to its right that frames the plane between its free sides
       }
     } else { fr.on = false; // M1's world: behind the plane and to its left, looking ahead into the tree's fork, with a gentle sweep that swings 0.45 rad either way
@@ -128,5 +131,5 @@ FBF.nav = (function () {
     fn[FN.eye] = e[0]; fn[FN.eye + 1] = e[1]; fn[FN.eye + 2] = e[2]; fn[FN.eye + 3] = e[6]; // for the draw: the eye (the ground's lines fade by it), and at eye + 3 the field of view
     return vp;
   }
-  return { visit: visit, half: half, reset: reset, plane: plane, nose: nose, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, mid: fr.mid, piv: fr.piv, fr: fr, aim: aim, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it, less the jumps of its balance point (build 241). mid: with them, the plane's balance point (the shadow's picture lies about it). piv: the point that the view stands about (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
+  return { need: need, lead: lead, visit: visit, half: half, reset: reset, plane: plane, nose: nose, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, mid: fr.mid, piv: fr.piv, fr: fr, aim: aim, HOME: HOME, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it, less the jumps of its balance point (build 241). mid: with them, the plane's balance point (the shadow's picture lies about it). piv: the point that the view stands about (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
 })();
