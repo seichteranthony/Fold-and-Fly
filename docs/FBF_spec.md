@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 309 against the game
+### 2.1 Build 311 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 309):
+**Built** (the new code, builds 95 to 311):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1248,6 +1248,7 @@ Tony makes every call on the characters, and the crew file holds them (`docs/FBF
   - **A big part first**: while Charlotte's webs hold one part, twenty ants take the next one that breaks loose, of six joints or more [the six: Claude]. They hold it until it is glued, and come back. They are lost with a part that is lost. Those at a gun leave it when fewer than twenty are free [Claude].
   - **The sticks**: they run to a broken stick and are one, with nothing out of the inventory. First at the part that they hold, then the snapped and missing ones anywhere, with twenty kept back [Claude]. In flight only: on the ground Charlotte and her crane do the work [Claude].
   - **Their look**: a little calligraphy 8 with three checks across, which are its bent legs, and two feelers. A stick of ants is two lines with five 8s in the span, and under paper their antennae poke out of the seam.
+- **Harold's voice** [b311; Tony, 2026-12-29, 08:27, to "Should I give Harold a voice next?": "Build it"]: he talks with the lines of his card. In a fight he is short: an answer to Pip's odds, one plain picture for a falcon or a flock, a word for a falcon that missed, and the left wing as a ball game. On a quiet flight he talks from his porch by day and like a radio host at night, each line once in a flight. When the plane lies shattered on the ground his calm slips, once in a flight, and his face shows it. At the campfire he eats and keeps quiet [the moments and the numbers: Claude].
 - **The crew's status icons** [b309; Tony, 2026-12-29, 08:05, to whether Sister's tiredness is next: "Build it / That's more about her chatter attitude than combat prowess. Let's put it in and make her slow down to 2/3rds speed when tired and put a warning icon somewhere.  We will need icon status for all crew effects."]: each effect that one of the crew has on the flight now shows as an icon at the right of the screen: the critter's head, a mark, and a ring for how much is left. Red is a warning, gold helps the plane, blue is a number that comes back. An icon is there only while its effect is [Claude]. Now: empty bands, Chris at a band, Charlotte's webs, the lemming's shield, Sister tired, the Ants' hold and their count. New effects, the guns' too, get theirs as they come.
 - **Lenny's jumps** [b286]: each landing after a jump brings a Lenny to that seat, on any plane. He jumps by himself at the next critical hit, with no button.
 - **Sister's veil** [b278, b282; Tony, 2026-12-26, 16:30: "Paper veil blows off, it doesn't last. Repeatedly.", and 18:37: "Sister takes a paper off the plane to make a veil when the plane is stopped. Prefer one already on the ground. She jump/flies to fetch it."]: a veil of white paper that the wind takes after some seconds of flight. She is bare until the plane stands. Then she flies to the nearest loose sheet on the ground, or takes one off the top of the plane while the stock has one for the hole [the stock: Claude], and folds a new veil at her seat.

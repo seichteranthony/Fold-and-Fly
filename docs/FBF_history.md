@@ -3995,3 +3995,16 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **What did not change.** The step, its forces and its numbers. While the plane touches anything, for 0.6 s after a break, on a half with broken sticks and while the body changes its form, the extra bend goes away, and the plane draws as it is.
 
 **Checks here**, on the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A picture takes the same time (55 ms here, on both). The start plane's real wing tips move by less than half a millimeter in the air. Drawn, they stand some 7% of the half's length up in a calm flight, 2 to 3% in a dive, and 9 to 11% in a pull out of it. In a dive into the ground the bend is gone within a tenth of a second from the first contact. The loads on the ribs and the sticks read as before. Looked at: the start plane and the one with two engines, in a dive, a pull, a turn and a crash, and the small window. 527 of 527 unit tests, 6 of them new (`test/unit_flex.js`). No phone has run it at its commit.
+
+### Build 311: Harold talks (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 08:27, to "Should I give Harold a voice next?": "Build it". He was the only one of the eight with no word in the game.
+
+**What changed** (spec 11.4).
+
+- **His voice**: 21 lines, word for word from his card and the character file. He answers the others, explains a falcon and a flock, heckles a falcon that missed, and calls the left wing out like a ball game. On a quiet flight he talks from his porch by day and like a radio host at night.
+- **The mask**: once in a flight, when the plane lies shattered on the ground, his calm slips. His eyes open, his small fire is out, and he says that he felt all of it. Then he is easy again.
+
+**Checks**: 535 of 535 unit tests, 8 of them new. On the software GPU: Harold at his seat, with his easy face and as his calm slips, and a phone's picture with a line set by hand. No phone has run it.
+
+**His yes for the push:** "Put it in" (2026-12-29, 08:50), to "Should I put Harold's voice in the live game?" with the picture sheet.
