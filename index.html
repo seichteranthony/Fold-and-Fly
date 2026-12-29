@@ -24,9 +24,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 #sky:active { transform: scale(0.93); }
 @media (max-width: 399px) and (min-height: 601px) { #sky { left: calc(100vw - 216px); top: calc(124px + env(safe-area-inset-top, 0px)); } } /* a narrower phone has no room there: it goes under the buttons' left end */
 @media (max-height: 600px) { #sky { left: calc(50vw - 22px); } }
-#pipSpi { position: absolute; left: -7px; top: -7px; pointer-events: none; will-change: transform; } /* build 215: the spider's marker in the small viewport */
-#pipSpi svg { display: block; width: 14px; height: 14px; }
-#pipSpi[hidden] { display: none; }
 #pipSay { position: absolute; left: 8px; bottom: 6px; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 15px/17px 'Fold Brush', system-ui, sans-serif; opacity: 0; transition: opacity 0.4s; } /* whom it looks at, for a moment after a double tap */
 #pipSay.on { opacity: 1; transition: none; }
 #grow { position: absolute; left: 0; right: 0; bottom: calc(15% + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 21px/26px 'Fold Brush', Georgia, 'Times New Roman', serif; } /* build 319: the self test's words (proc/device.js) */
@@ -42,8 +39,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 @property --pc { syntax: '*'; inherits: false; } /* (a child does not take its parent's paper) */
 @property --sw { syntax: '*'; inherits: false; }
 button { font: 400 16.5px/1.15 'Fold Brush', system-ui, sans-serif; padding: 8px 12px; min-height: 40px; border: 0; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); }
-#spi { position: absolute; left: -10px; top: -10px; will-change: transform; }
-#spi svg { display: block; }
 button:disabled { opacity: 0.55; }
 #super { display: flex; align-items: center; gap: 6px; padding: 5px 9px; }
 #super[hidden] { display: none; }
@@ -197,8 +192,7 @@ button:disabled { opacity: 0.55; }
   <svg id="grip" aria-hidden="true"></svg>
   <svg id="gripHand" aria-hidden="true"></svg>
   <div id="picks"></div>
-  <div id="spi" data-mark="spider" hidden></div>
-  <div id="top"><div id="pip" hidden role="button" aria-label="The small viewport. A tap takes a pickup, a long press changes its zoom, and a double tap looks at the characters."><i id="pipSpi" data-mark="spider" hidden></i><span id="pipSay"></span></div><div id="tbs"><button id="optBtn">Options</button><button id="super" hidden disabled aria-label="Super build"><i class="mark" data-mark="gear"></i><span id="superPc"></span></button><button id="wind" hidden disabled aria-label="Super wind"><i class="mark" data-mark="coil"></i><span id="windPc"></span></button></div></div>
+  <div id="top"><div id="pip" hidden role="button" aria-label="The small viewport. A tap takes a pickup, a long press changes its zoom, and a double tap looks at the characters."><span id="pipSay"></span></div><div id="tbs"><button id="optBtn">Options</button><button id="super" hidden disabled aria-label="Super build"><i class="mark" data-mark="gear"></i><span id="superPc"></span></button><button id="wind" hidden disabled aria-label="Super wind"><i class="mark" data-mark="coil"></i><span id="windPc"></span></button></div></div>
   <div id="opts" hidden role="dialog" aria-label="Options">
     <div id="optTop"><button id="full" aria-label="Full screen"><i class="mark" data-mark="full"></i></button><div id="optTabs" role="tablist"></div></div>
     <div id="optBody">
@@ -257,7 +251,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b319', title: 'A self test for each device', date: '2026-12-29' };
+FBF.BUILD = { id: 'b320', title: 'The lights at the tips', date: '2026-12-29' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -301,6 +295,7 @@ FBF.FLAP = { // the flaps' control (build 132; spec 9.3). Play-feel numbers, Cla
   limit: 20,     // degrees: a surface's largest angle either way (the rudder's lean of spec 9.4)
   rate: 60,      // degrees a second of game time: how fast a surface's angle moves toward its pull, and back to the trim. At this rate the glue at a spar's root bends 5 mrad, of 29 at its break
   drag: 0.25,    // of the screen's short side: the finger's travel for the full angle. The angle grows with the square of the travel (proc/touch.js's move)
+  ring: 0.8,     // of that travel: the tail's stick, from its center to its border (build 320; Tony, 2026-12-29: "The circle should be a little smaller. Like 80% size.")
   snap: 0.12,    // of the stick's two ways (build 318): a pull within 7 degrees of straight up, down or to a side goes that way alone
   reach: 0.2,    // of the screen's short side: how near a strip a touch must come to take its control (0.12 up to build 243: 49 px on Tony's phone, and a touch that landed 60 px away did nothing and showed nothing)
   words: function (a, ao, P, o, sp) { // a step's flap inputs (LAYOUT.step's words 28-37) from the four surfaces' angles at a[ao..] (rad) and the split sp (bays; none: 0): for each of the five groups cos a - 1 and sin a,
@@ -8663,12 +8658,13 @@ FBF.touch = (function () {
     return true;
   }
   function slot(T, pid) { for (let i = 0; i < NP; i++) if (T.id[i] === pid) return i; return -1; }
-  function move(T, pid, x, y, W, H, vp, eye, ring, fn) { // a finger moves: its pull from its travel off the center, the full angle at FLAP.drag of the screen's short side. The angle grows with the
+  const travel = (s, W, H) => FL.drag * (s < 2 ? 1 : FL.ring) * Math.min(W, H); // the way to the full pull of surface s (px)
+  function move(T, pid, x, y, W, H, vp, eye, ring, fn) { // a finger moves: its pull from its travel off the center, the full angle at its end (travel). The angle grows with the
     // square of the travel, so a short pull bends the strip a little (the tail's strips stall the big daddy at 3 degrees)
     // Build 244: a finger that holds nothing yet takes the first strip that it comes near (vp to fn as in down; build 94: "A touch takes the first surface it crosses")
     const p = slot(T, pid); if (p < 0) return; T.x[p] = x; T.y[p] = y;
     if (T.surf[p] < 0) { if (vp) take(T, p, x, y, W, H, vp, eye, ring, fn); return; }
-    const s = T.surf[p], full = FL.drag * Math.min(W, H), mx = x - T.x0[p], my = y - T.y0[p], dx = T.dx[p], dy = T.dy[p];
+    const s = T.surf[p], full = travel(s, W, H), mx = x - T.x0[p], my = y - T.y0[p], dx = T.dx[p], dy = T.dy[p];
     if (s < 2) { const t = (mx * dx + my * dy) / full, c = Math.max(-1, Math.min(1, t)); T.x0[p] += (t - c) * full * dx; T.y0[p] += (t - c) * full * dy; set(T, s, c * Math.abs(c)); return; }
     const l = Math.hypot(mx, my), c = Math.min(1, l / full); if (l > full) { T.x0[p] = x - mx * full / l; T.y0[p] = y - my * full / l; } // past the border the center comes along
     set(T, 2, l > 0 ? c * c * near(my / l) * dy : 0); set(T, 3, l > 0 ? c * c * near(mx / l) * dx : 0); }
@@ -8702,7 +8698,7 @@ FBF.touch = (function () {
     if (!live) { T.id.fill(-1); T.surf.fill(-1); T.held.fill(0); T.pull.fill(0); T.dirty.fill(0); return; }
     for (let s = 0; s < 4; s++) if (T.dirty[s]) { FBF.inputs.pushFrom(I, 3, s, T.pull, s, T.held[s], fn); T.dirty[s] = 0; }
   }
-  return { NP: NP, make: make, down: down, surfOf: surfOf, move: move, up: up, flush: flush, screen: screen, turn: turn, seen: seen, tapDown: tapDown, tapMove: tapMove, tapUp: tapUp, cutPlace: cutPlace };
+  return { NP: NP, travel: travel, make: make, down: down, surfOf: surfOf, move: move, up: up, flush: flush, screen: screen, turn: turn, seen: seen, tapDown: tapDown, tapMove: tapMove, tapUp: tapUp, cutPlace: cutPlace };
 })();
 
 </script>
@@ -8711,7 +8707,7 @@ FBF.touch = (function () {
 // The sign of a finger on the plane (build 244, anew at build 318; spec 9.3). Tony, 2026-12-25, 19:51: "Controls have a display feedback problem.  You can't tell if it feels the touch or what surface you have."
 // 2026-12-29, 16:57 UTC, on the flaps of paper of build 316: "No, change it. We need a number of elements. The big red bar across should fade to red at the tip, and curve in direction the paper moves with the finger pull. The tail should always get a dragging stick type control so that center is understood [...]
 // The wings can still be grabbed separately. Similarly, their tip rises or falls, rather than the full panel representation now. We're tweaking the tail line work to illustrate the players touch and influence, and putting a watercolor tea ring stain as the stick borders. It drags by the border at 100% input."
-// - The line: along the trailing edge of what the finger holds runs one brush stroke. A pull bends it the way the paper moves, by nothing in the middle and by the most at its tip, and there its ink fades to red: a bar across the tail with two tips, a line on each half of the wing, and one up each fin
+// - The line: along the trailing edge of what the finger holds runs one brush stroke. A pull bends it the way the paper moves, by nothing in the middle and by the most at its tip, and there its ink fades to a color (tips): a bar across the tail with two tips, a line on each half of the wing, and one up each fin
 // - The plane's own paper bends with it: the brush moves the strips of its picture the same way (render/flex.js reads BEND). So the line lies on the edge that the player sees
 // - The tail's stick stands in the stain of a cup of tea: its edge is the full pull, a drop marks its center, and it comes along with a finger that goes past its edge. Over it stand the pull's words
 // - A pale ring stands round each finger on the flight, from the first frame after it lands. A finger that holds nothing has the ring alone, and all lines show for a moment: there it could take one
@@ -8719,17 +8715,23 @@ FBF.touch = (function () {
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.grip = (function () {
   'use strict';
-  const RING = 30, FAR = 0.45, HINT = 0.6, FADE = 0.25, D2R = Math.PI / 180, NAME = ['Left wing', 'Right wing', 'Tail', 'Rudder'], NS = 'http://www.w3.org/2000/svg', EDGE = 56; // Claude's numbers. RING: px; FAR: how strongly the wing's other half shows; HINT: s in which a finger that holds nothing shows the lines; FADE: s; EDGE: the points of a line's stroke, as many at each length, so that its hairs do not crawl
+  const RING = 30, FAR = 0.45, HINT = 0.6, FADE = 0.25, D2R = Math.PI / 180, NAME = ['Left wing', 'Right wing', 'Tail', 'Rudder'], NS = 'http://www.w3.org/2000/svg', EDGE = 56; // Claude's numbers. RING: px; FAR: how strongly the lines show where a finger could take them; HINT: s in which one that holds nothing shows them so; FADE: s; EDGE: the points of a line's stroke, as many at each length, so that its hairs do not crawl
   const TIP = 0.115, JOIN = 0.5, QUICK = 0.05, EASE = 0.12, GAP = 2.3; // TIP: how far a tip goes at the full pull, in roots of its half's length (m): 4 cm on the start plane's tail, 10 cm on the widest; JOIN: the share of that at the wing's tips when the wings join the stick; QUICK, EASE: how fast the line follows a pull, and goes back (s); GAP: sticks between two spars where a line ends
   const V = { tea: null, box: null, hand: null, l: [], f: [], light: new Float64Array(4), pull: new Float64Array(4), on: false, St: null, C: null, ver: null, key: '', n: 0, at: -1 }; // light: how strongly each surface shows (0 to 1), pull: the share of the full pull that it shows (-1 to 1), l: the lines, C: the edges' joints
   const BEND = new Float32Array(12); // how the pulls bend the edges of the wing, the tail and the fins, four numbers each: its middle (m, along the span, or up on a fin), 1 over its half's length (1/m), how far the tip on the plus side goes and how far the one on the minus side (m: down, or toward -x on a fin)
   const el = (n, c, up) => { const e = document.createElementNS(NS, n); if (c) e.setAttribute('class', c); if (up) up.appendChild(e); return e; }, r1 = (v) => Math.round(v * 10) / 10, set = (e, k, v) => { if (e['_' + k] !== v) { e['_' + k] = v; e.setAttribute(k, v); } }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   function attach(tea, box, hand) { if (!box) return; V.tea = tea; V.box = box; V.hand = hand; // tea: the stain, and box: the lines, both under the instruments, so they hide no number. hand: the rings and the words, over them
     for (let i = 0; i < FBF.touch.NP; i++) { const g = el('g', '', hand), line = el('path', 'ink', g), at = el('g', '', g); el('circle', 'halo', at).setAttribute('r', RING); el('path', 'ring', at).setAttribute('d', lap(2.1, 9)); V.f.push({ g: g, line: line, at: at, name: el('text', '', g) }); g.style.display = 'none'; }
-    if (globalThis.innerWidth) brew(FBF.FLAP.drag * Math.min(innerWidth, innerHeight)); } // the stain is ready before the first touch
+    if (globalThis.innerWidth) brew(FBF.touch.travel(2, innerWidth, innerHeight)); } // the stain is ready before the first touch
   function lap(w, seed) { // the ring by the brush. It runs a little past its start and lies outside it there, as a circle by hand does
     const P = []; for (let i = 0; i <= 64; i++) { const t = i / 64, a = 2 * Math.PI * 1.05 * t - 0.1, r = RING + 1.5 * t + 0.7 * Math.sin(2.1 * a + seed); P.push([r * Math.sin(a), -r * Math.cos(a)]); } return FBF.quill.stroke(P, w, { seed: seed, thin: 0.42, land: 5, lift: 20, dry: 0, rough: 0.12, streak: 0, step: 3 }); }
-  function color(k) { const q = Math.round(100 * clamp(k, 0, 1)); return q <= 0 ? 'rgb(var(--ink))' : q >= 100 ? 'rgb(var(--red))' : 'color-mix(in srgb, rgb(var(--red)) ' + q + '%, rgb(var(--ink)))'; } // from ink to red
+  // The colors at the tips (build 320). Tony, 2026-12-29, 17:49 UTC: "Blue for falling. The swap side of the wing should be. The tail should load the colors real plane orientation lights are meant to go. [...] For the wing we turn toward. Also the red is too bright. Make it like pumpkin color. A little brown in. Not bright."
+  // Real position lights are red on the left and green on the right (14 CFR 25.1385). All three are muted, and the same in dark mode, as a pigment is
+  const PUMPKIN = 'rgb(182, 94, 38)', BLUE = 'rgb(58, 104, 148)', GREEN = 'rgb(70, 124, 76)';
+  function color(c, k) { const q = Math.round(100 * clamp(k, 0, 1)); return q <= 0 ? 'rgb(var(--ink))' : q >= 100 ? c : 'color-mix(in srgb, ' + c + ' ' + q + '%, rgb(var(--ink)))'; } // the share k from the ink to c
+  function tips(s) { // the loads of surface s's line at its two ends, each a color and how strong it is (0 to 1): of a wing's line its middle and its tip, of a fin's its foot and its top, of the tail's its left and its right tip
+    const p = V.pull[s], turn = V.pull[3], none = [PUMPKIN, 0]; if (s < 2) return [none, [p > 0 ? BLUE : PUMPKIN, Math.abs(p)]]; // a tip that falls is blue, and one that rises pumpkin
+    if (s === 3) return [none, [p > 0 ? PUMPKIN : GREEN, Math.abs(p)]]; return [[PUMPKIN, Math.max(Math.abs(p), turn)], [GREEN, Math.max(Math.abs(p), -turn)]]; } // the tail has the plane's lights: a turn loads the one on the side it goes to, and a pull up or down both
 
   // ---- The stain (Tony: "a watercolor tea ring stain as the stick borders")
   const TURN = 1024; // the angles that the rim is made for
@@ -8758,7 +8760,7 @@ FBF.grip = (function () {
   function want(T, t) { // which surfaces show now, how strongly, and with which pull, into V.light and V.pull; dt: the time since the frame before (s)
     const dt = Math.min(0.1, Math.max(0, t - (V.t || t))), lim = FBF.FLAP.limit * D2R; V.t = t; let on = false, loose = false; for (let i = 0; i < T.id.length; i++) if (T.id[i] >= 0) { on = true; if (T.surf[i] < 0 && t - T.t0[i] < HINT) loose = true; }
     const wing = T.held[0] || T.held[1], far = T.held[3] && !wing && FBF.keeper ? FBF.keeper.wing(T.pull[3] / lim) : 0; // the wings join a stick that goes far to a side (proc/keeper.js's leans): the strips on that side go up and the others down
-    for (let s = 0; s < 4; s++) { const o = s < 2 ? 1 - s : -1, twin = o >= 0 && T.held[o] && !T.held[s], g = T.held[s] ? 1 : Math.max(twin || loose ? FAR : 0, s < 2 ? far : 0), p = T.held[s] ? T.pull[s] / lim : twin ? -T.pull[o] / lim : s < 2 ? (s ? 1 : -1) * JOIN * far * Math.sign(T.pull[3]) : 0, k = 1 - Math.exp(-dt / (Math.abs(p) > Math.abs(V.pull[s]) ? QUICK : EASE));
+    for (let s = 0; s < 4; s++) { const o = s < 2 ? 1 - s : -1, twin = o >= 0 && T.held[o] && !T.held[s], g = T.held[s] || twin ? 1 : Math.max(loose ? FAR : 0, s < 2 ? far : 0), p = T.held[s] ? T.pull[s] / lim : twin ? -T.pull[o] / lim : s < 2 ? (s ? 1 : -1) * JOIN * far * Math.sign(T.pull[3]) : 0, k = 1 - Math.exp(-dt / (Math.abs(p) > Math.abs(V.pull[s]) ? QUICK : EASE));
       V.light[s] = g >= V.light[s] ? g : Math.max(g, V.light[s] - dt / FADE); V.pull[s] = Math.abs(p - V.pull[s]) < 2e-3 ? p : V.pull[s] + (p - V.pull[s]) * k; if (V.light[s] > 0 || V.pull[s] !== 0) on = true; }
     BEND[2] = reach(0, V.pull[1]); BEND[3] = reach(0, V.pull[0]); BEND[6] = BEND[7] = reach(1, V.pull[2]); BEND[10] = BEND[11] = reach(2, V.pull[3]); return on; }
   function trace(T, ring, vp, c, a, b, W, H) { // the edge c on the screen (px) from its place a to b (m), bent, in pieces: a gap where a strip is gone parts it
@@ -8769,18 +8771,18 @@ FBF.grip = (function () {
   function lines(T, ring, vp, W, H) { // every line that shows now: its surface, its points from its middle to its tip (the tail's: from tip to tip), its tips
     const out = [], mid = BEND[0]; for (const c of V.C) { if (c.g === 0) { for (const s of [0, 1]) if (V.light[s] > 0) for (const L of trace(T, ring, vp, c, s ? mid : -Infinity, s ? Infinity : mid, W, H)) out.push([s, s ? L : L.reverse(), 1]); } else if (V.light[c.g] > 0) for (const L of trace(T, ring, vp, c, -Infinity, Infinity, W, H)) out.push([c.g, L, c.g === 2 ? 2 : 1]); }
     return out; }
-  function stroke(P, p, tips, seed) { // a line by the brush: full where it lies on the plane, thin at its tips
-    let l = 0; for (let i = 1; i < P.length; i++) l += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return FBF.quill.stroke(P, 5.5 + 2.5 * Math.abs(p), { seed: seed, thin: 0.8, land: tips === 2 ? 0.14 * l : 5, lift: (tips === 2 ? 0.14 : 0.28) * l, dry: 0, rough: 0.1, streak: 0, step: Math.max(0.5, l / (EDGE - 0.5)) }); }
+  function stroke(P, p, ends, seed) { // a line by the brush: full where it lies on the plane, thin at its tips
+    let l = 0; for (let i = 1; i < P.length; i++) l += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); return FBF.quill.stroke(P, 5.5 + 2.5 * Math.abs(p), { seed: seed, thin: 0.8, land: ends === 2 ? 0.14 * l : 5, lift: (ends === 2 ? 0.14 : 0.28) * l, dry: 0, rough: 0.1, streak: 0, step: Math.max(0.5, l / (EDGE - 0.5)) }); }
   function draw(n, z, sd) { // the line n on the page
     let G = V.l[n]; if (!G) { const g = el('g', '', V.box), gr = el('linearGradient', '', g), id = 'gripInk' + n; gr.id = id; gr.setAttribute('gradientUnits', 'userSpaceOnUse'); G = V.l[n] = { g: g, gr: gr, st: [0, 1, 2, 3].map(() => el('stop', '', gr)), ink: el('path', '', g), key: '' }; G.ink.setAttribute('fill', 'url(#' + id + ')'); }
-    const [s, P, tips] = z, p = V.pull[s]; if (G.off) { G.off = false; G.g.style.display = ''; } G.g.style.opacity = V.light[s].toFixed(2); const key = s + ':' + tips + ':' + Math.round(50 * p) + ':' + P.map((v) => Math.round(2 * v[0]) + ' ' + Math.round(2 * v[1])).join(); if (G.key === key) return; G.key = key; // (the same picture as in the frame before stays)
-    const d = stroke(P, p, tips, sd), a = 0.12 + 0.3 * Math.abs(p), e = P[P.length - 1], tip = color(2 * Math.abs(p)), ink = color(0); set(G.ink, 'd', d); set(G.gr, 'x1', r1(P[0][0])); set(G.gr, 'y1', r1(P[0][1])); set(G.gr, 'x2', r1(e[0])); set(G.gr, 'y2', r1(e[1]));
-    [[0, tips === 2 ? tip : ink], [tips === 2 ? a : 0.1, ink], [1 - (tips === 2 ? a : 1.9 * a), ink], [1, tip]].forEach(([o, c], i) => { set(G.st[i], 'offset', r1(100 * o) / 100); set(G.st[i], 'style', 'stop-color: ' + c); }); }
+    const [s, P, ends] = z, p = V.pull[s], [A, B] = tips(s); if (G.off) { G.off = false; G.g.style.display = ''; } G.g.style.opacity = V.light[s].toFixed(2); const key = s + ':' + ends + ':' + [p, A[1], B[1]].map((v) => Math.round(50 * v)).join() + ':' + P.map((v) => Math.round(2 * v[0]) + ' ' + Math.round(2 * v[1])).join(); if (G.key === key) return; G.key = key; // (the same picture as in the frame before stays)
+    const d = stroke(P, p, ends, sd), long = (k) => (0.12 + 0.3 * k) * (ends === 2 ? 1 : 1.9), e = P[P.length - 1], ink = color(PUMPKIN, 0); set(G.ink, 'd', d); set(G.gr, 'x1', r1(P[0][0])); set(G.gr, 'y1', r1(P[0][1])); set(G.gr, 'x2', r1(e[0])); set(G.gr, 'y2', r1(e[1]));
+    [[0, color(A[0], 2 * A[1])], [long(A[1]), ink], [1 - long(B[1]), ink], [1, color(B[0], 2 * B[1])]].forEach(([o, c], i) => { set(G.st[i], 'offset', r1(100 * o) / 100); set(G.st[i], 'style', 'stop-color: ' + c); }); }
   function words(s, p, q) { // what a finger holds: a wing's half with its pull in percent, or the stick with the tail's (up and down) and the rudder's (side to side)
     const one = (k, v) => { const n = Math.round(100 * Math.abs(v)); return NAME[k] + (n > 0 ? ' ' + n + '%' : '') + (k === 2 && v < -FBF.LEVEL.loop ? ' loop' : ''); }; if (s < 0) return ''; if (s < 2) return one(s, p); // (build 246: a pull that goes through a loop says so)
     const a = Math.round(100 * Math.abs(p)) > 0, b = Math.round(100 * Math.abs(q)) > 0; return !a && !b ? 'Tail + rudder' : [a ? one(2, p) : '', b ? one(3, q) : ''].filter((v) => v).join('  '); }
   function show(T, ring, fn, vp, W, H, t, live) { // once a frame, after the view: t the page's time (s), live: the plane flies and the player has the controls
-    if (!V.box) return; const full = FBF.FLAP.drag * Math.min(W, H); if (T && T.St !== V.St) { V.St = T.St; V.C = edges(T.St); V.ver = null; } if (live && T) brew(full);
+    if (!V.box) return; const full = FBF.touch.travel(2, W, H); if (T && T.St !== V.St) { V.St = T.St; V.C = edges(T.St); V.ver = null; } if (live && T) brew(full);
     if (!live || !T || !want(T, t)) { if (V.on) { V.on = false; V.light.fill(0); V.pull.fill(0); BEND.fill(0); V.ver = null; V.box.style.display = V.hand.style.display = 'none'; for (const f of V.f) f.g.style.display = 'none'; } tea(-1); return; }
     if (!V.on) { V.on = true; V.box.style.display = V.hand.style.display = 'block'; } FBF.touch.seen(T, ring, fn); const Sx = T.Sx, ver = Sx ? Sx.ver : 0; if (V.ver !== ver) { V.ver = ver; spans(V.C, Sx ? Sx.on : null, Sx && FBF.grown ? FBF.grown.split(T.St, Sx.on) * FBF.PHYS.build.stick.length : 0); }
     const q = T.o + 20, air = T.o >= 0 && (ring.f[q] !== 0 || ring.f[q + 1] !== 0 || ring.f[q + 2] !== 0 || ring.f[q + 3] !== 0), Z = air ? lines(T, ring, vp, W, H) : []; Z.forEach((z, i) => draw(i, z, 21 + 5 * i)); for (let i = Z.length; i < V.l.length; i++) if (!V.l[i].off) { V.l[i].off = true; V.l[i].g.style.display = 'none'; }
@@ -8790,7 +8792,7 @@ FBF.grip = (function () {
     tea(stick, T); }
   function tea(i, T) { // the stain under the stick of finger i (-1: none)
     const c = V.tea; if (!c || !V.key) return; const on = i >= 0; if (on) { if (V.at !== T.t0[i]) { V.at = T.t0[i]; V.n = (V.n + 137) % 360; } c.style.transform = 'translate(' + (T.x0[i] - V.S).toFixed(1) + 'px, ' + (T.y0[i] - V.S).toFixed(1) + 'px) rotate(' + V.n + 'deg)'; } if (V.wet !== on) { V.wet = on; c.style.opacity = on ? 1 : 0; } } // (each touch leaves the cup turned another way)
-  return { held: () => V.on, attach: attach, show: show, edges: edges, spans: spans, curl: curl, want: want, trace: trace, stroke: stroke, rim: rim, stain: stain, noise: noise, brew: brew, words: words, color: color, NAME: NAME, BEND: BEND, V: V };
+  return { held: () => V.on, attach: attach, show: show, edges: edges, spans: spans, curl: curl, want: want, trace: trace, stroke: stroke, rim: rim, stain: stain, noise: noise, brew: brew, words: words, tips: tips, color: color, PUMPKIN: PUMPKIN, BLUE: BLUE, GREEN: GREEN, NAME: NAME, BEND: BEND, V: V };
 })();
 
 </script>
@@ -15797,7 +15799,7 @@ FBF.chest = (function () {
 </script>
 <script>
 // ---- file: render/marks.js
-// The small signs on the page by the brush: the gear, the band's coil and the prop on the buttons, the corners of the full screen, the arrow to a bird off the screen, the spider's mark, the blades of a pickup, and the tick of what the engines give.
+// The small signs on the page by the brush: the gear, the band's coil and the prop on the buttons, the corners of the full screen, the arrow to a bird off the screen, the blades of a pickup, and the tick of what the engines give.
 // Tony, 2026-12-29, 16:16 UTC: "Did you do the power and engine hide buttons and options button? and look for more that needs refined or represented." Up to build 314 the buttons had the brush's paper, and the signs on them were thin lines of one width
 // - Each is a few strokes of render/quill.js, made once as the page loads. A button's sign that is ready turns to gold leaf with a rim of ink, as the chevron of the next engine does (render/dials.js)
 // - shell.html holds a place for each: an element with data-mark. attach() draws them there. An SVG for a style's picture (render/page.js's SHARED) takes its colors from ink(paint, share) as they are now
@@ -15818,14 +15820,11 @@ FBF.marks = (function () {
   function full() { let d = ''; for (const [x, y] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) d += Q.stroke([[3.4 * x, 8.6 * y], [8.7 * x, 8.5 * y], [8.5 * x, 3 * y]], 3, { seed: 40 + 2 * x + y, thin: 0.55, land: 2, lift: 4, dry: 0, rough: 0.12, streak: 0 }); return svg(-12, -12, 24, 24, fill(d, INK), 20, 20); } // the four corners of a sheet
   const ARROW = Q.stroke([[-10, -12.5], [2, -5.6], [17, 0.3]], 7.4, { seed: 3, thin: 0.7, land: 9, lift: 5, dry: 0, rough: 0.1, streak: 0 }) + Q.stroke([[-11, 12], [1, 6], [17.6, -0.6]], 6.6, { seed: 8, thin: 0.7, land: 10, lift: 4, dry: 0, rough: 0.1, streak: 0 }); // two strokes that meet at the way to go
   const arrow = () => '<path d="' + ARROW + '" fill="none" stroke="' + PAPER + '" stroke-width="5.4" stroke-linejoin="round"/><path d="' + ARROW + '" stroke="' + INK + '" stroke-width="2.2" stroke-linejoin="round" paint-order="stroke"/>'; // its color is its group's
-  function spider() { // she from far away: two drops of ink and eight legs, on a rim of paper
-    let d = ''; for (const s of [-1, 1]) [[-2.2, -5.4, -4.4, -9], [-0.7, -6.4, -1.8, -9.8], [0.9, -6.2, 2.4, -9.4], [2, -5, 5, -7.6]].forEach(([y0, x1, y1, x2], i) => { d += Q.stroke([[1.4 * s, y0 - 1], [-x1 * s, y1], [-x2 * s, [-1.4, 1.2, 4.4, 8.2][i]]], 1.5, { seed: 4 * i + s + 2, even: true, land: 0, lift: 3, dry: 0, rough: 0.05, streak: 0 }); });
-    const body = '<ellipse cy="2.2" rx="3.6" ry="4.4"/><circle cy="-3.2" r="2.5"/>'; return svg(-11, -11, 22, 22, '<g fill="' + PAPER + '" stroke="' + PAPER + '" stroke-width="3.2" stroke-linejoin="round">' + body + '<path d="' + d + '"/></g><g fill="' + INK + '">' + body + '<path d="' + d + '"/></g>', 20, 20); }
   function blades(ink) { // a pickup's blades: two of the prop's S, of tan wood in a black line, with red tips and a rim of paper. ink(name of a paint, share): a color as it is now
     const S = LOBE(1.95), one = (a, w, c, o) => '<path transform="rotate(' + a + ')" d="' + Q.stroke(S, w, Object.assign({ even: true, dry: 0, land: 4, lift: 4, streak: 0, rough: 0.07, seed: 6 + a }, o)) + '" fill="' + c + '"/>', tip = (a) => [0, 180].map((b) => '<path transform="rotate(' + (a + b) + ')" d="' + Q.stroke([[0.7, -18], [6.6, -13.4]], 5.2, { even: true, dry: 0, land: 3, lift: 1, streak: 0, seed: 9 }) + '" fill="#b5321c"/>').join('');
     return one(0, 13.5, ink('paper', 0.95)) + one(90, 13.5, ink('paper', 0.95)) + [90, 0].map((a) => one(a, 9.6, ink('ink', 1)) + one(a, 5.6, '#cfa063') + tip(a)).join('') + '<circle r="3.4" fill="' + ink('ink', 1) + '"/><circle r="1.3" fill="#eebb42"/>'; }
   const dash = (ink) => '<path d="' + Q.stroke([[1.5, 4.6], [18, 3.8], [36.5, 3.4]], 4.4, { even: true, seed: 12, land: 5, lift: 12, dry: 0.14, rough: 0.12, streak: 1 }) + '" fill="#2f7ba0" stroke="' + ink('paper', 0.9) + '" stroke-width="1.8" stroke-linejoin="round" paint-order="stroke"/>'; // what the engines give now, on the big throttle's way
-  const MARK = { gear: gear, coil: coil, prop: prop, full: full, spider: spider };
+  const MARK = { gear: gear, coil: coil, prop: prop, full: full };
   function attach() { for (const e of document.querySelectorAll('[data-mark]')) if (!e.firstChild && MARK[e.dataset.mark]) e.innerHTML = MARK[e.dataset.mark](); }
   return { MARK: MARK, arrow: arrow, blades: blades, dash: dash, attach: attach };
 })();
@@ -16629,7 +16628,7 @@ FBF.main = (function () {
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
     F.perf.show(G.P, G, fn);
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(G.fault + t); } } // the throws' line, and in a cruise the spider's (build 156)
-    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null); F.jump.show(G.Crew, flying() && !G.testing && !G.C.paused && G.Crew ? G.Crew.board : null, G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight); F.says.tick(BW, performance.now() / 1000); F.signs.tick(performance.now() / 1000, flying() && !G.testing && !G.arena && !G.C.paused, G); // the crew talks (proc/says.js)
+    superShow(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null); F.jump.show(G.Crew, flying() && !G.testing && !G.C.paused && G.Crew ? G.Crew.board : null, G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight); F.says.tick(BW, performance.now() / 1000); F.signs.tick(performance.now() / 1000, flying() && !G.testing && !G.arena && !G.C.paused, G); // the crew talks (proc/says.js)
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.awayShown) { G.awayShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
     if (G.snapEvery && G.snapNewest && fn[FN.now] - G.saveTime > F.SNAP.save * 1000) save(fn[FN.now]); // rare: a save every 10 s
   }
@@ -16864,14 +16863,13 @@ FBF.main = (function () {
     const ready = !run && pc >= 100; el.windPc.textContent = run || ready ? '' : pc + '%'; el.wind.classList.toggle('ready', ready && !full); el.wind.classList.toggle('runs', run);
     el.wind.title = run ? 'The super wind winds the band' : ready ? (full ? 'Super wind: ready (the band stands at 200%)' : 'Super wind: ready') : 'Super wind: ' + pc + '%'; el.wind.setAttribute('aria-label', el.wind.title); el.wind.disabled = !ready || full;
   }
-  const SA = new Float64Array(3), SB = new Float64Array(3);
+  const SA = new Float64Array(3);
   function spiderAt(out) { // build 215: her place in the world (m) as the newest frame shows the plane, into out: at her crane while she builds it, works it or packs it (build 214), else on the frame. False with no flight
     const S = G.Sp, Tt = G.T; if (!S || !Tt || !flying() || !G.grow || G.testing) return false; F.touch.seen(Tt, G.ring, G.fn); if (Tt.o < 0) return false; if (F.crew.at(G.Crew, 'charlotte', out)) return true; // where her body is drawn (proc/crew.js)
     if (G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0) { for (let i = 0; i < 3; i++) out[i] = G.Cr.at[i]; return true; }
     const o = Tt.o, f = G.ring.f; F.touch.turn(Tt, f, o + 20, S.at[0] - G.Sx.c[0], S.at[1] - G.Sx.c[1], S.at[2] - G.Sx.c[2]); for (let i = 0; i < 3; i++) out[i] = f[o + 1 + i] + Tt.age * f[o + 4 + i] + Tt.w[i]; return true;
   }
-  const bodyPx = (p, e, h) => 0.045 * h / (2 * Math.tan(e[6] / 2) * Math.max(0.05, Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]))), DOT = 14; // how tall her body stands on a screen h px high, seen from the eye e (px), and the size from which she needs no dot
-  const PT = { id: -1, x: 0, y: 0, timer: 0, last: -1e9, say: 0, hold: 450, twice: 350, travel: 12, sx: 0, sy: 0, on: false }; // build 215: a finger on the small viewport: its place, the long press's timer, the last tap that took nothing; ms of a long press, ms between a double tap's taps, px that a tap may move. sx, sy, on: her marker in it
+  const PT = { id: -1, x: 0, y: 0, timer: 0, last: -1e9, say: 0, hold: 450, twice: 350, travel: 12 }; // build 215: a finger on the small viewport: its place, the long press's timer, the last tap that took nothing; ms of a long press, ms between a double tap's taps, px that a tap may move.
   function pipTouch(e, what) { // build 215 (Tony, 2026-12-23, 22:49: "Also the pickups floating on the little viewport should be clickable. Long press on it to change zoom. Double tap to focus characters.")
     e.preventDefault(); e.stopPropagation(); const stop = () => { if (PT.timer) clearTimeout(PT.timer); PT.timer = 0; PT.id = -1; };
     if (what === 0) { if (PT.id >= 0) return; PT.id = e.pointerId; PT.x = e.clientX; PT.y = e.clientY; try { G.el.pip.setPointerCapture(e.pointerId); } catch (x) { /* an old pointer */ } PT.timer = setTimeout(function () { PT.timer = 0; PT.id = -1; PT.last = -1e9; F.pip.zoom(); }, PT.hold); return; }
@@ -16881,20 +16879,9 @@ FBF.main = (function () {
     if (e.timeStamp - PT.last > PT.twice) { PT.last = e.timeStamp; return; }
     PT.last = -1e9; const el = G.el.pipSay, t = F.pip.focus(!!G.Crew && G.Crew.on && !!F.kitchen.cook(G.Crew.board)); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(PT.say); PT.say = setTimeout(function () { el.classList.remove('on'); }, 1200); }
   }
-  function pipSpider() { // build 215: her marker in the small viewport, where she is, as on the big one
-    const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && !F.talk.other('charlotte') && spiderAt(SB) && bodyPx(SB, F.pip.eye, G.el.pip.clientHeight) < DOT) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
-    if (PT.on !== shown) { PT.on = shown; el.hidden = !shown; }
-  }
-  function spiderShow() { // build 156: her marker on the screen, at her place on the frame as the newest frame shows the plane, and the Super build button with its charge
+  function superShow() { // build 156: the Super build button with its charge (build 320: no marker stands for the spider any more. Tony, 2026-12-29: "I've just seen the spider is an icon now... not desirable." She is her own drawn body at every size)
     const S = G.Sp, el = G.el, on = !!S && flying() && G.grow && !G.testing;
     if (el.sup) { if (el.sup.hidden === on) el.sup.hidden = !on; if (on) { const run = G.C.k < S.until, pc = Math.floor(S.charge * 100), now = run ? -1 - pc : pc; if (now !== G.supShown) { G.supShown = now; const ready = !run && pc >= 100; el.supPc.textContent = ready ? '' : pc + '%'; el.sup.classList.toggle('ready', ready); el.sup.classList.toggle('runs', run); el.sup.title = run ? 'The super build runs' : ready ? 'Super build: ready' : 'Super build: ' + pc + '%'; el.sup.setAttribute('aria-label', el.sup.title); el.sup.disabled = !ready; } } } // build 163 (Tony, 2026-12-15: "Make speed build a gear that spins when it's ready"): the button is a gear (shell.html). It stands with the charge's percent beside it, spins when the charge is full, and spins fast while the run lasts
-    if (!el.spi) return;
-    let shown = false;
-    if (on) {
-      const Tt = G.T; if (spiderAt(SB) && bodyPx(SB, F.nav.eye, G.canvas.clientHeight) < DOT) { F.touch.screen(Tt, F.nav.vp, SB[0], SB[1], SB[2], G.canvas.clientWidth, G.canvas.clientHeight);
-        if (Tt.s[2] > 1e-6) { G.spX += (Tt.s[0] - G.spX) * (G.spOn ? 0.35 : 1); G.spY += (Tt.s[1] - G.spY) * (G.spOn ? 0.35 : 1); el.spi.style.transform = 'translate(' + G.spX.toFixed(1) + 'px,' + G.spY.toFixed(1) + 'px)'; shown = true; } } // she glides to her newest place: the marker shows where she works, not each step of her way
-    }
-    if (shown !== G.spOn) { G.spOn = shown; el.spi.hidden = !shown; }
   }
   function idle() { return new Promise(function (res) { (function wait() { if (G.inFlight === 0 && !G.snapBusy && !G.reads.some((r) => r.busy)) res(); else setTimeout(wait, 2); })(); }); } // every answer in, and every read (not used in a frame)
   function fresh() { // the flight's first state, on the CPU and the GPU
@@ -17061,7 +17048,7 @@ FBF.main = (function () {
   async function boot() {
     const $ = (id) => document.getElementById(id);
     G.canvas = $('cv'); G.el.status = $('status');
-    G.el.pip = $('pip'); G.el.pipSpi = $('pipSpi'); G.el.pipSay = $('pipSay'); // build 198: the bird camera's window
+    G.el.pip = $('pip'); G.el.pipSay = $('pipSay'); // build 198: the bird camera's window
     if (G.el.pip) { ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => G.el.pip.addEventListener(n, (e) => pipTouch(e, i))); G.el.pip.addEventListener('contextmenu', (e) => e.preventDefault()); if (window.ResizeObserver) new ResizeObserver(function () { pipPlace(); }).observe($('top')); }
     F.perf.attach(G.P, $);
     window.addEventListener('resize', resize);
@@ -17100,11 +17087,11 @@ FBF.main = (function () {
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
-    G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; // build 164: the throttle
+    G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; // build 164: the throttle
     if (G.el.lev) G.lev = throttle(G.el.lev, G.el.levNum, -1); G.el.minis = $('minis'); G.minis = []; minis(); // build 215: and the engines' own
     G.el.engs = $('engs'); try { G.engsOpen = localStorage.getItem('fbf.engines') !== '0'; } catch (e) { G.engsOpen = true; } if (G.el.engs) G.el.engs.onclick = function () { G.engsOpen = !G.engsOpen; try { localStorage.setItem('fbf.engines', G.engsOpen ? '1' : '0'); } catch (e) { /* kept for this page's life */ } }; // the pill (Tony: "They have a little hide throttled pill that hides and shows them.")
     G.rankWant = 0; F.chest.on.open = (which) => F.inputs.push(G.I, 26, 1, which, 0, performance.now()); F.dials.on.rank = rankPush; F.dials.on.hand = F.rig.hand; F.dials.on.picks = (c, pt) => { const V = G.Wn.Wd.valley, pk = G.Wn.pk; return pk && pickOn() && !F.pickups.taken(pk, c) && PKR.pend.indexOf(c) < 0 && F.pickups.at(V, c, pt) ? F.pickups.kindOf(V, c, PKR.gift.get(c) || 0) : -1; }; // build 219: the player's rank. Build 260: the instruments ask for it, for a turn of the view, and for what hangs near
-    G.spX = 0; G.spY = 0; G.spOn = false; G.supShown = -2; G.windShown = -9; // build 156: the spider's marker, and her Super build (build 157's name). Build 200: the super wind's button
+    G.supShown = -2; G.windShown = -9; // build 156: the spider's Super build (build 157's name). Build 200: the super wind's button
     G.el.sup.onclick = function () { if (!G.testing && !G.C.paused && flying() && G.Sp) F.spider.superBuild(G.Sp, G.C.k); };
     if (G.el.wind) G.el.wind.onclick = function () { if (!G.testing && !G.C.paused && flying()) F.inputs.push(G.I, 12, 0, 0, 0, performance.now()); }; // build 200: a press of the super wind, into the log at the next step to record; the logic takes it while it is ready
     { const st = $('status'), rep = $('report'), bS = $('hidePanels'), bR = $('hideReport'), mem = (v) => { try { if (v === undefined) return localStorage.getItem('fbf.hidePanels') === '1'; localStorage.setItem('fbf.hidePanels', v ? '1' : '0'); } catch (e) { return false; } return v; }; // build 167: the status panel hides and shows again (build 232: the metrics' panel is in the options now), and the accept report on its own (Tony: "two panels of metrics covering my page. Make them hideable"). The panels' choice stays across visits

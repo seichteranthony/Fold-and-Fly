@@ -77,12 +77,13 @@ FBF.touch = (function () {
     return true;
   }
   function slot(T, pid) { for (let i = 0; i < NP; i++) if (T.id[i] === pid) return i; return -1; }
-  function move(T, pid, x, y, W, H, vp, eye, ring, fn) { // a finger moves: its pull from its travel off the center, the full angle at FLAP.drag of the screen's short side. The angle grows with the
+  const travel = (s, W, H) => FL.drag * (s < 2 ? 1 : FL.ring) * Math.min(W, H); // the way to the full pull of surface s (px)
+  function move(T, pid, x, y, W, H, vp, eye, ring, fn) { // a finger moves: its pull from its travel off the center, the full angle at its end (travel). The angle grows with the
     // square of the travel, so a short pull bends the strip a little (the tail's strips stall the big daddy at 3 degrees)
     // Build 244: a finger that holds nothing yet takes the first strip that it comes near (vp to fn as in down; build 94: "A touch takes the first surface it crosses")
     const p = slot(T, pid); if (p < 0) return; T.x[p] = x; T.y[p] = y;
     if (T.surf[p] < 0) { if (vp) take(T, p, x, y, W, H, vp, eye, ring, fn); return; }
-    const s = T.surf[p], full = FL.drag * Math.min(W, H), mx = x - T.x0[p], my = y - T.y0[p], dx = T.dx[p], dy = T.dy[p];
+    const s = T.surf[p], full = travel(s, W, H), mx = x - T.x0[p], my = y - T.y0[p], dx = T.dx[p], dy = T.dy[p];
     if (s < 2) { const t = (mx * dx + my * dy) / full, c = Math.max(-1, Math.min(1, t)); T.x0[p] += (t - c) * full * dx; T.y0[p] += (t - c) * full * dy; set(T, s, c * Math.abs(c)); return; }
     const l = Math.hypot(mx, my), c = Math.min(1, l / full); if (l > full) { T.x0[p] = x - mx * full / l; T.y0[p] = y - my * full / l; } // past the border the center comes along
     set(T, 2, l > 0 ? c * c * near(my / l) * dy : 0); set(T, 3, l > 0 ? c * c * near(mx / l) * dx : 0); }
@@ -116,5 +117,5 @@ FBF.touch = (function () {
     if (!live) { T.id.fill(-1); T.surf.fill(-1); T.held.fill(0); T.pull.fill(0); T.dirty.fill(0); return; }
     for (let s = 0; s < 4; s++) if (T.dirty[s]) { FBF.inputs.pushFrom(I, 3, s, T.pull, s, T.held[s], fn); T.dirty[s] = 0; }
   }
-  return { NP: NP, make: make, down: down, surfOf: surfOf, move: move, up: up, flush: flush, screen: screen, turn: turn, seen: seen, tapDown: tapDown, tapMove: tapMove, tapUp: tapUp, cutPlace: cutPlace };
+  return { NP: NP, travel: travel, make: make, down: down, surfOf: surfOf, move: move, up: up, flush: flush, screen: screen, turn: turn, seen: seen, tapDown: tapDown, tapMove: tapMove, tapUp: tapUp, cutPlace: cutPlace };
 })();

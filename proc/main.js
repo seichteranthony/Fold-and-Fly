@@ -244,7 +244,7 @@ FBF.main = (function () {
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
     F.perf.show(G.P, G, fn);
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(G.fault + t); } } // the throws' line, and in a cruise the spider's (build 156)
-    spiderShow(); pipSpider(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null); F.jump.show(G.Crew, flying() && !G.testing && !G.C.paused && G.Crew ? G.Crew.board : null, G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight); F.says.tick(BW, performance.now() / 1000); F.signs.tick(performance.now() / 1000, flying() && !G.testing && !G.arena && !G.C.paused, G); // the crew talks (proc/says.js)
+    superShow(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null); F.jump.show(G.Crew, flying() && !G.testing && !G.C.paused && G.Crew ? G.Crew.board : null, G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight); F.says.tick(BW, performance.now() / 1000); F.signs.tick(performance.now() / 1000, flying() && !G.testing && !G.arena && !G.C.paused, G); // the crew talks (proc/says.js)
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.awayShown) { G.awayShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
     if (G.snapEvery && G.snapNewest && fn[FN.now] - G.saveTime > F.SNAP.save * 1000) save(fn[FN.now]); // rare: a save every 10 s
   }
@@ -479,14 +479,13 @@ FBF.main = (function () {
     const ready = !run && pc >= 100; el.windPc.textContent = run || ready ? '' : pc + '%'; el.wind.classList.toggle('ready', ready && !full); el.wind.classList.toggle('runs', run);
     el.wind.title = run ? 'The super wind winds the band' : ready ? (full ? 'Super wind: ready (the band stands at 200%)' : 'Super wind: ready') : 'Super wind: ' + pc + '%'; el.wind.setAttribute('aria-label', el.wind.title); el.wind.disabled = !ready || full;
   }
-  const SA = new Float64Array(3), SB = new Float64Array(3);
+  const SA = new Float64Array(3);
   function spiderAt(out) { // build 215: her place in the world (m) as the newest frame shows the plane, into out: at her crane while she builds it, works it or packs it (build 214), else on the frame. False with no flight
     const S = G.Sp, Tt = G.T; if (!S || !Tt || !flying() || !G.grow || G.testing) return false; F.touch.seen(Tt, G.ring, G.fn); if (Tt.o < 0) return false; if (F.crew.at(G.Crew, 'charlotte', out)) return true; // where her body is drawn (proc/crew.js)
     if (G.Cr && F.crane.busy(G.Cr) && G.Cr.grown > 0) { for (let i = 0; i < 3; i++) out[i] = G.Cr.at[i]; return true; }
     const o = Tt.o, f = G.ring.f; F.touch.turn(Tt, f, o + 20, S.at[0] - G.Sx.c[0], S.at[1] - G.Sx.c[1], S.at[2] - G.Sx.c[2]); for (let i = 0; i < 3; i++) out[i] = f[o + 1 + i] + Tt.age * f[o + 4 + i] + Tt.w[i]; return true;
   }
-  const bodyPx = (p, e, h) => 0.045 * h / (2 * Math.tan(e[6] / 2) * Math.max(0.05, Math.hypot(p[0] - e[0], p[1] - e[1], p[2] - e[2]))), DOT = 14; // how tall her body stands on a screen h px high, seen from the eye e (px), and the size from which she needs no dot
-  const PT = { id: -1, x: 0, y: 0, timer: 0, last: -1e9, say: 0, hold: 450, twice: 350, travel: 12, sx: 0, sy: 0, on: false }; // build 215: a finger on the small viewport: its place, the long press's timer, the last tap that took nothing; ms of a long press, ms between a double tap's taps, px that a tap may move. sx, sy, on: her marker in it
+  const PT = { id: -1, x: 0, y: 0, timer: 0, last: -1e9, say: 0, hold: 450, twice: 350, travel: 12 }; // build 215: a finger on the small viewport: its place, the long press's timer, the last tap that took nothing; ms of a long press, ms between a double tap's taps, px that a tap may move.
   function pipTouch(e, what) { // build 215 (Tony, 2026-12-23, 22:49: "Also the pickups floating on the little viewport should be clickable. Long press on it to change zoom. Double tap to focus characters.")
     e.preventDefault(); e.stopPropagation(); const stop = () => { if (PT.timer) clearTimeout(PT.timer); PT.timer = 0; PT.id = -1; };
     if (what === 0) { if (PT.id >= 0) return; PT.id = e.pointerId; PT.x = e.clientX; PT.y = e.clientY; try { G.el.pip.setPointerCapture(e.pointerId); } catch (x) { /* an old pointer */ } PT.timer = setTimeout(function () { PT.timer = 0; PT.id = -1; PT.last = -1e9; F.pip.zoom(); }, PT.hold); return; }
@@ -496,20 +495,9 @@ FBF.main = (function () {
     if (e.timeStamp - PT.last > PT.twice) { PT.last = e.timeStamp; return; }
     PT.last = -1e9; const el = G.el.pipSay, t = F.pip.focus(!!G.Crew && G.Crew.on && !!F.kitchen.cook(G.Crew.board)); if (el) { el.textContent = t; el.classList.add('on'); clearTimeout(PT.say); PT.say = setTimeout(function () { el.classList.remove('on'); }, 1200); }
   }
-  function pipSpider() { // build 215: her marker in the small viewport, where she is, as on the big one
-    const el = G.el.pipSpi; if (!el) return; let shown = false; if (G.pipOn && !F.talk.other('charlotte') && spiderAt(SB) && bodyPx(SB, F.pip.eye, G.el.pip.clientHeight) < DOT) { const W = G.el.pip.clientWidth, Hh = G.el.pip.clientHeight; F.touch.screen(G.T, F.pip.vp, SB[0], SB[1], SB[2], W, Hh); if (G.T.s[2] > 1e-6 && G.T.s[0] > 0 && G.T.s[0] < W && G.T.s[1] > 0 && G.T.s[1] < Hh) { const k = PT.on ? 0.35 : 1; PT.sx += (G.T.s[0] - PT.sx) * k; PT.sy += (G.T.s[1] - PT.sy) * k; el.style.transform = 'translate(' + PT.sx.toFixed(1) + 'px,' + PT.sy.toFixed(1) + 'px)'; shown = true; } }
-    if (PT.on !== shown) { PT.on = shown; el.hidden = !shown; }
-  }
-  function spiderShow() { // build 156: her marker on the screen, at her place on the frame as the newest frame shows the plane, and the Super build button with its charge
+  function superShow() { // build 156: the Super build button with its charge (build 320: no marker stands for the spider any more. Tony, 2026-12-29: "I've just seen the spider is an icon now... not desirable." She is her own drawn body at every size)
     const S = G.Sp, el = G.el, on = !!S && flying() && G.grow && !G.testing;
     if (el.sup) { if (el.sup.hidden === on) el.sup.hidden = !on; if (on) { const run = G.C.k < S.until, pc = Math.floor(S.charge * 100), now = run ? -1 - pc : pc; if (now !== G.supShown) { G.supShown = now; const ready = !run && pc >= 100; el.supPc.textContent = ready ? '' : pc + '%'; el.sup.classList.toggle('ready', ready); el.sup.classList.toggle('runs', run); el.sup.title = run ? 'The super build runs' : ready ? 'Super build: ready' : 'Super build: ' + pc + '%'; el.sup.setAttribute('aria-label', el.sup.title); el.sup.disabled = !ready; } } } // build 163 (Tony, 2026-12-15: "Make speed build a gear that spins when it's ready"): the button is a gear (shell.html). It stands with the charge's percent beside it, spins when the charge is full, and spins fast while the run lasts
-    if (!el.spi) return;
-    let shown = false;
-    if (on) {
-      const Tt = G.T; if (spiderAt(SB) && bodyPx(SB, F.nav.eye, G.canvas.clientHeight) < DOT) { F.touch.screen(Tt, F.nav.vp, SB[0], SB[1], SB[2], G.canvas.clientWidth, G.canvas.clientHeight);
-        if (Tt.s[2] > 1e-6) { G.spX += (Tt.s[0] - G.spX) * (G.spOn ? 0.35 : 1); G.spY += (Tt.s[1] - G.spY) * (G.spOn ? 0.35 : 1); el.spi.style.transform = 'translate(' + G.spX.toFixed(1) + 'px,' + G.spY.toFixed(1) + 'px)'; shown = true; } } // she glides to her newest place: the marker shows where she works, not each step of her way
-    }
-    if (shown !== G.spOn) { G.spOn = shown; el.spi.hidden = !shown; }
   }
   function idle() { return new Promise(function (res) { (function wait() { if (G.inFlight === 0 && !G.snapBusy && !G.reads.some((r) => r.busy)) res(); else setTimeout(wait, 2); })(); }); } // every answer in, and every read (not used in a frame)
   function fresh() { // the flight's first state, on the CPU and the GPU
@@ -676,7 +664,7 @@ FBF.main = (function () {
   async function boot() {
     const $ = (id) => document.getElementById(id);
     G.canvas = $('cv'); G.el.status = $('status');
-    G.el.pip = $('pip'); G.el.pipSpi = $('pipSpi'); G.el.pipSay = $('pipSay'); // build 198: the bird camera's window
+    G.el.pip = $('pip'); G.el.pipSay = $('pipSay'); // build 198: the bird camera's window
     if (G.el.pip) { ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => G.el.pip.addEventListener(n, (e) => pipTouch(e, i))); G.el.pip.addEventListener('contextmenu', (e) => e.preventDefault()); if (window.ResizeObserver) new ResizeObserver(function () { pipPlace(); }).observe($('top')); }
     F.perf.attach(G.P, $);
     window.addEventListener('resize', resize);
@@ -715,11 +703,11 @@ FBF.main = (function () {
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
-    G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; // build 164: the throttle
+    G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; // build 164: the throttle
     if (G.el.lev) G.lev = throttle(G.el.lev, G.el.levNum, -1); G.el.minis = $('minis'); G.minis = []; minis(); // build 215: and the engines' own
     G.el.engs = $('engs'); try { G.engsOpen = localStorage.getItem('fbf.engines') !== '0'; } catch (e) { G.engsOpen = true; } if (G.el.engs) G.el.engs.onclick = function () { G.engsOpen = !G.engsOpen; try { localStorage.setItem('fbf.engines', G.engsOpen ? '1' : '0'); } catch (e) { /* kept for this page's life */ } }; // the pill (Tony: "They have a little hide throttled pill that hides and shows them.")
     G.rankWant = 0; F.chest.on.open = (which) => F.inputs.push(G.I, 26, 1, which, 0, performance.now()); F.dials.on.rank = rankPush; F.dials.on.hand = F.rig.hand; F.dials.on.picks = (c, pt) => { const V = G.Wn.Wd.valley, pk = G.Wn.pk; return pk && pickOn() && !F.pickups.taken(pk, c) && PKR.pend.indexOf(c) < 0 && F.pickups.at(V, c, pt) ? F.pickups.kindOf(V, c, PKR.gift.get(c) || 0) : -1; }; // build 219: the player's rank. Build 260: the instruments ask for it, for a turn of the view, and for what hangs near
-    G.spX = 0; G.spY = 0; G.spOn = false; G.supShown = -2; G.windShown = -9; // build 156: the spider's marker, and her Super build (build 157's name). Build 200: the super wind's button
+    G.supShown = -2; G.windShown = -9; // build 156: the spider's Super build (build 157's name). Build 200: the super wind's button
     G.el.sup.onclick = function () { if (!G.testing && !G.C.paused && flying() && G.Sp) F.spider.superBuild(G.Sp, G.C.k); };
     if (G.el.wind) G.el.wind.onclick = function () { if (!G.testing && !G.C.paused && flying()) F.inputs.push(G.I, 12, 0, 0, 0, performance.now()); }; // build 200: a press of the super wind, into the log at the next step to record; the logic takes it while it is ready
     { const st = $('status'), rep = $('report'), bS = $('hidePanels'), bR = $('hideReport'), mem = (v) => { try { if (v === undefined) return localStorage.getItem('fbf.hidePanels') === '1'; localStorage.setItem('fbf.hidePanels', v ? '1' : '0'); } catch (e) { return false; } return v; }; // build 167: the status panel hides and shows again (build 232: the metrics' panel is in the options now), and the accept report on its own (Tony: "two panels of metrics covering my page. Make them hideable"). The panels' choice stays across visits

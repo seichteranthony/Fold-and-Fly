@@ -36,6 +36,7 @@ FBF.FLAP = { // the flaps' control (build 132; spec 9.3). Play-feel numbers, Cla
   limit: 20,     // degrees: a surface's largest angle either way (the rudder's lean of spec 9.4)
   rate: 60,      // degrees a second of game time: how fast a surface's angle moves toward its pull, and back to the trim. At this rate the glue at a spar's root bends 5 mrad, of 29 at its break
   drag: 0.25,    // of the screen's short side: the finger's travel for the full angle. The angle grows with the square of the travel (proc/touch.js's move)
+  ring: 0.8,     // of that travel: the tail's stick, from its center to its border (build 320; Tony, 2026-12-29: "The circle should be a little smaller. Like 80% size.")
   snap: 0.12,    // of the stick's two ways (build 318): a pull within 7 degrees of straight up, down or to a side goes that way alone
   reach: 0.2,    // of the screen's short side: how near a strip a touch must come to take its control (0.12 up to build 243: 49 px on Tony's phone, and a touch that landed 60 px away did nothing and showed nothing)
   words: function (a, ao, P, o, sp) { // a step's flap inputs (LAYOUT.step's words 28-37) from the four surfaces' angles at a[ao..] (rad) and the split sp (bays; none: 0): for each of the five groups cos a - 1 and sin a,

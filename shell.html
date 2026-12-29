@@ -24,9 +24,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 #sky:active { transform: scale(0.93); }
 @media (max-width: 399px) and (min-height: 601px) { #sky { left: calc(100vw - 216px); top: calc(124px + env(safe-area-inset-top, 0px)); } } /* a narrower phone has no room there: it goes under the buttons' left end */
 @media (max-height: 600px) { #sky { left: calc(50vw - 22px); } }
-#pipSpi { position: absolute; left: -7px; top: -7px; pointer-events: none; will-change: transform; } /* build 215: the spider's marker in the small viewport */
-#pipSpi svg { display: block; width: 14px; height: 14px; }
-#pipSpi[hidden] { display: none; }
 #pipSay { position: absolute; left: 8px; bottom: 6px; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 15px/17px 'Fold Brush', system-ui, sans-serif; opacity: 0; transition: opacity 0.4s; } /* whom it looks at, for a moment after a double tap */
 #pipSay.on { opacity: 1; transition: none; }
 #grow { position: absolute; left: 0; right: 0; bottom: calc(15% + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 21px/26px 'Fold Brush', Georgia, 'Times New Roman', serif; } /* build 319: the self test's words (proc/device.js) */
@@ -42,8 +39,6 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 @property --pc { syntax: '*'; inherits: false; } /* (a child does not take its parent's paper) */
 @property --sw { syntax: '*'; inherits: false; }
 button { font: 400 16.5px/1.15 'Fold Brush', system-ui, sans-serif; padding: 8px 12px; min-height: 40px; border: 0; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); }
-#spi { position: absolute; left: -10px; top: -10px; will-change: transform; }
-#spi svg { display: block; }
 button:disabled { opacity: 0.55; }
 #super { display: flex; align-items: center; gap: 6px; padding: 5px 9px; }
 #super[hidden] { display: none; }
@@ -197,8 +192,7 @@ button:disabled { opacity: 0.55; }
   <svg id="grip" aria-hidden="true"></svg>
   <svg id="gripHand" aria-hidden="true"></svg>
   <div id="picks"></div>
-  <div id="spi" data-mark="spider" hidden></div>
-  <div id="top"><div id="pip" hidden role="button" aria-label="The small viewport. A tap takes a pickup, a long press changes its zoom, and a double tap looks at the characters."><i id="pipSpi" data-mark="spider" hidden></i><span id="pipSay"></span></div><div id="tbs"><button id="optBtn">Options</button><button id="super" hidden disabled aria-label="Super build"><i class="mark" data-mark="gear"></i><span id="superPc"></span></button><button id="wind" hidden disabled aria-label="Super wind"><i class="mark" data-mark="coil"></i><span id="windPc"></span></button></div></div>
+  <div id="top"><div id="pip" hidden role="button" aria-label="The small viewport. A tap takes a pickup, a long press changes its zoom, and a double tap looks at the characters."><span id="pipSay"></span></div><div id="tbs"><button id="optBtn">Options</button><button id="super" hidden disabled aria-label="Super build"><i class="mark" data-mark="gear"></i><span id="superPc"></span></button><button id="wind" hidden disabled aria-label="Super wind"><i class="mark" data-mark="coil"></i><span id="windPc"></span></button></div></div>
   <div id="opts" hidden role="dialog" aria-label="Options">
     <div id="optTop"><button id="full" aria-label="Full screen"><i class="mark" data-mark="full"></i></button><div id="optTabs" role="tablist"></div></div>
     <div id="optBody">

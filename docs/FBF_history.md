@@ -4110,3 +4110,15 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **Checks here.** All unit tests, 8 of them new (`test/unit_device.js`). In headless Chrome on the software GPU: the show to five, three and two engines with pictures, the hand-over to the game (the same distance and height, 1.7 degrees of turn), a first and a second visit, a quiet measure, and a tap. The state after 40 steps is the same with three ways of the solve. The phone's test in its short form: PASS. No phone has run it.
 
 **A study beside it.** In a hit a contact comes at most 2 mm nearer in one step (Tony's call of build 122). With 4 mm five crashes of the lab took 57% of the steps, but they broke only 58% of the glued ends. So the 2 mm stay.
+
+### Build 320: the lights at the tips (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 17:49 UTC, on build 318: "Blue for falling. The swap side of the wing should be. The tail should load the colors real plane orientation lights are meant to go. I don't remember. For the wing we turn toward. Also the red is too bright. Make it like pumpkin color. A little brown in. Not bright. The circle should be a little smaller. Like 80% size. Also I've just seen the spider is an icon now... not desirable."
+
+**What changed.**
+- **The colors at the tips** (`tips` in `proc/grip.js`): a wing's tip that falls is blue, and one that rises is pumpkin. The tail has the position lights of a real plane, red on its left and green on its right (14 CFR 25.1385). A turn loads the one on the side it goes to, on the fins too, and a pull up or down loads both. The red is the pumpkin. All three are muted, and the same in dark mode.
+- **The wing's other half** shows as strongly as the one under the finger, so its color reads.
+- **The tea ring** is 80% as large, and the way to the stick's full pull with it (`FLAP.ring`). A wing's travel stays.
+- **No sign stands for the spider** any more, on the big picture or the small one. Up to build 314 a black dot marked her where she was small, and builds 316 to 319 drew an icon there. Now her own drawn body stands there at every size.
+
+**Checks here.** 561 of 561 unit tests, and the page flies with no error. Pictures of light and dark mode: not seen in a phone's browser.
