@@ -13,6 +13,7 @@ FBF.lessons = {
     light: { name: 'Light', unit: 'g', d: 0, better: -1, say: 'What the whole plane weighs. A small number is good.' }
   },
   TITLES: { gap: ['A longer wing', 'A shorter wing'], tip: ['More wing bends up', 'Less wing bends up'], lean: ['Wing ends higher', 'Wing ends lower'], sweep: ['Wing ends swept back', 'Wing ends less swept'], back: ['A longer body', 'A shorter body'], deep: ['A bigger tail', 'A smaller tail'], nose: ['A longer nose', 'A shorter nose'] },
+  RANK: { speed: ['gap', 'nose', 'back', 'deep'], glide: ['gap', 'nose'], turn: ['back', 'deep', 'gap', 'nose', 'tip'], roll: ['gap', 'deep', 'lean'], nose: ['back', 'deep', 'gap', 'nose'], wings: ['lean', 'tip', 'gap', 'sweep', 'deep', 'back'], strong: ['tip', 'gap', 'lean', 'sweep', 'deep'], light: ['deep', 'gap', 'back'] }, // when more than one number changed: the handles that move each row the most, the strongest first (lessons_check.js prints how much)
   WHY: {
     gap: { '+': {
       speed: [0, 'More wing holds the plane up at a lower speed.'], glide: ['Air curls around the ends of a wing and holds the plane back. A long wing has less of that for its size.', 0],
