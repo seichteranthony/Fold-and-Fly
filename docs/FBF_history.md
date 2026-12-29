@@ -4197,3 +4197,14 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **After a hit or a break** the whole solve stays on for a tenth of a second (0.2 s and half a second before). Six crashes of the lab broke the same ends.
 
 **Checks here.** 574 of 574 unit tests. The GPU against the CPU step: right in the tree hit, the debris, the bumps, a kick and the growth. The page flies with no error, and the wreck's picture shows the same loose sheets as before. The brushed wing broke 72 ends in place of 69, and six crashes on the ground 4% fewer in all. In a model of his phone the flight past trees keeps 100% of its speed, and a brushed wing tip slows it for about 2 s of real time (over 30 s before). No phone has run it.
+
+### Build 327: the burst round the nose (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 20:23 UTC, on build 325: "Looks like it's maybe crooked center." He was right, for two reasons. The burst of a hard hit stood round the one joint that touched first, and a nose touches with a corner, 5 cm from its prop's axle. Then the plane bounced off, and the burst stayed where it was.
+
+**What changed** (`render/burst.js`, `render/burst.wgsl`).
+- **A nose's burst** stands round its prop's axle: a hit within 55 mm of an axle in the design counts as the nose's (`middle`). Any other part keeps the joint that hit.
+- **It goes after that joint** while the plane bounces off, along the flat of what the plane hit, to where the eye sees the joint. It goes half of its radius at the most, softly, and then the plane leaves it behind (`after`).
+- **Its pulls** are straighter, and their inner ends lie closer to one circle.
+
+**Checks here.** 575 of 575 unit tests, one of them new. Flights into a tree with the nose and with the body's side, in light and dark mode, with no error. Not seen on a phone.

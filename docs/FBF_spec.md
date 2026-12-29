@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 326 against the game
+### 2.1 Build 327 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 326):
+**Built** (the new code, builds 95 to 327):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -367,7 +367,7 @@ The game is free, and one button is all of its monetization. Tony, 2026-12-25, 1
 
 **The skeleton in a flame's light** [b322]. Tony, 2026-12-29, 18:29 UTC: "A basic skeleton of the wing should cast through with the glow from the flickering light below." At night, where a flame burns on the far side of the plane's paper from the eye (a lantern under the wing, the campfire), the paper glows in the fire's color and the sticks between show on it as soft dark lines. A stick on the paper casts a sharp line, and one that stands off it a wide and soft one. The shadows sway with the flicker, and they are faint: they take about a third of the glow [b323; Tony, 19:09 UTC: "Make it fainter"]. Light that only grazes the paper casts none, so the tail glows clean under a lantern at the wing. The wing shows its own grid and truss, and not the body's sticks [Claude's numbers, `GL` in `render/glow.js`].
 
-**The ink burst of a hard hit** [b324]. Tony, 2026-12-29, 19:41 UTC: "Draw the picture", and 19:48: "Build it". A hit that breaks something on the plane leaves a burst of brush strokes round its place, on the flat of what the plane hit and behind the whole plane, so the break stays in view. Its area goes with the hit's energy, and it is two thirds as wide as in the first build [b325; Tony, 20:13: "Make it smaller"]. It lands, stands and dries off from its inner ends in about half a second of the game's time, so a hit's slow motion holds it longer. A hit that breaks nothing leaves none. White in dark mode. [Claude's numbers]
+**The ink burst of a hard hit** [b324]. Tony, 2026-12-29, 19:41 UTC: "Draw the picture", and 19:48: "Build it". A hit that breaks something on the plane leaves a burst of brush strokes round its place, on the flat of what the plane hit and behind the whole plane, so the break stays in view. Its area goes with the hit's energy, and it is two thirds as wide as in the first build [b325; Tony, 20:13: "Make it smaller"]. A nose's burst stands round its prop's axle, and any other part's round the joint that hit. While the plane bounces off, it goes after that part by half of its radius at the most [b327; Tony, 20:23: "Looks like it's maybe crooked center."]. It lands, stands and dries off from its inner ends in about half a second of the game's time, so a hit's slow motion holds it longer. A hit that breaks nothing leaves none. White in dark mode. [Claude's numbers]
 
 **The bend** [b310; the numbers are Claude's]. Tony, 2026-12-29, 14:26 UTC: "Draw the bend larger", and 14:28: "Careful, this is overrepresentation is flight feel stuff not destruction look stuff." It is his line of 2026-12-11: "In the final graphics the crease and deflection will be visually amplified." The real tips of the start plane move by less than half a millimeter. In the picture each half of a wing and of a tail bends like a beam, held at the outermost body: by the air's force on its panels, 7.5% of its length at the end where the wing carries the plane's weight, and never more than 25%. A spring lets it swing after a pull or a gust. It is for the feel of the flight alone. While the plane touches anything, for 0.6 s after a break, on a half with broken sticks and while the body changes its form, the plane draws as it is.
 
