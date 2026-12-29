@@ -4056,3 +4056,17 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **Studied and left as it is.** The slow motion's short steps in a hit: 66 of 357 steps in the first second of the whole plane's crash, so they are not the cause of its cost. A picture at every second refresh in a hit: it does nothing at the options' fixed 60 fps, and in Auto the ladder does that job.
 
 **Checks here.** All unit tests, one of them new (the credit in `test/unit.js`). A replay from a snapshot is the same as the flight, to the last bit, over 240 steps. The phone's test in its short form: PASS, with the start plane's dive and its whole repair. The page's start with the flight on: no GPU error, and no wrong bind group. The same flight makes as many steps a second as build 314 on the software GPU (0.36 and 0.32). The whole plane's cruise and the start of its hit ran in the page with no error. No phone has run it.
+
+### Build 316: the signs and the pull by the brush (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 16:16 UTC: "Look for more UI stuff. Did you do the power and engine hide buttons and options button? and look for more that needs refined or represented. The way the elevator pulls indicate breaks our visual style as well." The buttons had the brush's paper since build 312, but the signs on them were still thin lines of one width. The sign of a finger was an orange patch, a thin ring and a print font.
+
+**What changed.**
+- **The pull of a finger** (`proc/grip.js`; spec 9.3): the surface that it holds stands out as a flap of white paper with a free edge of one stroke, and short strokes shade its bend, longer and thicker with the pull. The pull is a round stroke of the brush round the finger. The ink goes the way of the plane's ribs: pale, black at 90%, red at 99%. The flap lies under the instruments, so it hides no number, and the ring and the words lie over them.
+- **The small signs** (`render/marks.js`, new): the gear, the band's coil, the prop, the corners of the full screen and the spider's mark. A gear or a coil that is ready is gold, as the chevron of the next engine.
+- **The rest that was not the brush's**: the blades and the count of a pickup, the tick on the big throttle, the arrow to a bird, a bird's name, countdown and words (`proc/birdview.js`), the words and the warning on the small viewport, the finger's mark on the ball, and the test's report. A tap no longer shows the phone's own blue box.
+- **A fix**: a surface that a finger holds kept no handle of its own while a second finger looked for one, so its thread jumped to another place (`proc/touch.js`).
+
+**Left alone.** The crow's sign and sheet wait for the cards. Tony's own icons of a band, a match and a sheet of paper stay.
+
+**Checks here.** 545 of 545 unit tests, and the step's state is the same as in build 315. The sign of two held surfaces costs 0.4 ms of a frame here while they move and 0.06 ms while they rest, and nothing with no finger on the plane. Pictures of light and dark mode with the tail, both wings, the fins and a bird: not seen in a phone's browser.

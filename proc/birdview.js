@@ -68,22 +68,25 @@ FBF.birdview = (function () {
 
   // ---- The marks on the page
   function make(tag, at, up) { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); up.appendChild(e); return e; }
-  const INK = 'rgb(var(--text))', words = (s, size) => make('text', { 'text-anchor': 'middle', 'font-family': 'system-ui, sans-serif', 'font-weight': 600, 'font-size': size, fill: INK, stroke: CREAM, 'stroke-width': 4, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, s);
+  const INK = 'rgb(var(--ink))', FONT = '\'Fold Brush\', Georgia, serif', words = (s, size) => make('text', { 'text-anchor': 'middle', 'font-family': FONT, 'font-size': size, fill: INK, stroke: CREAM, 'stroke-width': 4.5, 'stroke-linejoin': 'round', 'paint-order': 'stroke' }, s); // build 316: the marks are the brush's (Tony, 2026-12-29, 16:16 UTC: "look for more that needs refined or represented")
+  const SAY = 18, wide = (t) => t ? SAY * (0.076 * F.quill.width(t) + 0.018 * t.length) : 0; // px: the size of a bird's words, and how wide they stand (render/hand.js's units)
   function write(e, text, x, y) { if (e.textContent !== text) e.textContent = text; show(e, !!text); if (text) { e.setAttribute('x', x.toFixed(1)); e.setAttribute('y', y.toFixed(1)); } }
   function signs(W, w, h) { // build 251: who comes, and the countdown that flashes (proc/birds.js's sign), over the nose of the plane: under the small viewport of a phone, and under the birds as they fly in
-    const E = V.el, L = B.sign(W), y = 0.31 * h, on = Math.floor(performance.now() / 450) % 3 !== 2; write(E.sign[0], L[0], w / 2, y); write(E.sign[1], on ? L[1] : '', w / 2, L[0] ? y + 18 : y); }
-  function bubble(see, w, h) { // what a bird says, on a scrap of paper beside it
-    const E = V.el, q = B.S.said, p = q ? see(q.b.p) : null, ok = !!p && p[2] > 0.05 && p[0] > 0 && p[0] < w && p[1] > 0 && p[1] < h; show(E.say, ok); if (!ok) { for (const e of E.said) show(e, false); return; }
-    const T = q.text, cut = T.length > 24 ? T.indexOf(' ', T.length / 2 - 3) : T.length, L = [T.slice(0, cut), T.slice(cut + 1)], bw = 0.5 * (7.0 * Math.max(L[0].length, L[1].length) + 18), bh = L[1] ? 21 : 13, x = Math.max(bw + 6, Math.min(w - bw - 6, p[0])), up = p[1] > 0.45 * h, y = up ? p[1] - 32 - bh : p[1] + 34 + bh, t = Math.max(-bw + 14, Math.min(bw - 14, p[0] - x)), n = (v) => v.toFixed(1), tip = [[x + t - 7, y - bh], [x + t + 1, y - bh - 12], [x + t + 6, y - bh]], foot = [[x + t + 6, y + bh], [x + t, y + bh + 12], [x + t - 7, y + bh]]; // under the bird, where the picture is free down to the plane's nose, and over a bird that is lower than that
-    E.say.setAttribute('d', 'M' + [[x - bw, y - bh], ...(up ? [] : tip), [x + bw, y - bh + 1], [x + bw - 2, y + bh], ...(up ? foot : []), [x - bw + 1, y + bh - 1]].map((q9) => n(q9[0]) + ' ' + n(q9[1])).join('L') + 'Z'); write(E.said[0], L[0], x, L[1] ? y - 3 : y + 5); write(E.said[1], L[1], x, y + 14); }
+    const E = V.el, L = B.sign(W), y = 0.31 * h, on = Math.floor(performance.now() / 450) % 3 !== 2; write(E.sign[0], L[0], w / 2, y); write(E.sign[1], on ? L[1] : '', w / 2, L[0] ? y + 21 : y); }
+  function bubble(see, w, h) { // what a bird says, on a scrap of paper beside it: one line of the brush round it, with a tail to the bird
+    const E = V.el, q = B.S.said, p = q ? see(q.b.p) : null, ok = !!p && p[2] > 0.05 && p[0] > 0 && p[0] < w && p[1] > 0 && p[1] < h; show(E.say, ok); if (!ok) return;
+    const T = q.text, cut = T.length > 24 ? T.indexOf(' ', T.length / 2 - 3) : T.length, L = [T.slice(0, cut), T.slice(cut + 1)], bw = 0.5 * Math.max(wide(L[0]), wide(L[1])) + 13, bh = L[1] ? 25 : 15.5, x = Math.max(bw + 6, Math.min(w - bw - 6, p[0])), up = p[1] > 0.45 * h, y = up ? p[1] - 32 - bh : p[1] + 34 + bh, t = 4 * Math.round(Math.max(-bw + 18, Math.min(bw - 18, p[0] - x)) / 4), key = [T, up, t].join();
+    E.say.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')'); if (V.said === key) return; V.said = key; // (its outline is drawn again only when the tail leans another way)
+    const P = F.bubble.outline(-bw, -bh, 2 * bw, 2 * bh, [t + 3, -bh - 14], t, 7).map((v) => [v[0], up ? -v[1] : v[1]]); E.scrap[0].setAttribute('d', 'M' + P.map((v) => v[0].toFixed(1) + ' ' + v[1].toFixed(1)).join('L') + 'Z'); E.scrap[1].setAttribute('d', F.quill.stroke(P, 3.4, { seed: 9, thin: 0.35, land: 20, lift: 34, dry: 0.07, streak: 3 }));
+    write(E.said[0], L[0], 0, L[1] ? -4 : 6); write(E.said[1], L[1], 0, 16); }
   function attach(ui, pip) { // the marks' layer over the picture, and the crow's panel
     const s = document.createElementNS(NS, 'svg'), E = V.el = { ui: ui, pip: pip, svg: s, arrow: [] }; s.id = 'birdMarks'; s.setAttribute('aria-hidden', 'true'); ui.insertBefore(s, ui.firstChild);
-    for (let i = 0; i < 2; i++) E.arrow.push(make('path', { d: 'M20 0 L-10 -13 L-4 0 L-10 13 Z', stroke: CREAM, 'stroke-width': 3, 'stroke-linejoin': 'round' }, s));
-    E.sign = [0, 1].map((i) => words(s, i ? 13 : 15)); E.say = make('path', { fill: CREAM, stroke: INK, 'stroke-width': 1.6, 'stroke-linejoin': 'round' }, s); E.said = [0, 1].map(() => words(s, 13));
+    for (let i = 0; i < 2; i++) { const a = make('g', {}, s); a.innerHTML = F.marks.arrow(); E.arrow.push(a); }
+    E.sign = [0, 1].map((i) => words(s, i ? 18 : 21)); E.say = make('g', {}, s); E.scrap = [make('path', { fill: CREAM, 'fill-opacity': 0.94 }, E.say), make('path', { fill: INK, 'fill-opacity': 0.94 }, E.say)]; E.said = [0, 1].map(() => words(E.say, SAY));
     E.shop = document.createElement('div'); E.shop.id = 'crowMark'; E.shop.hidden = true; E.shop.innerHTML = '<i class="st"></i><i class="bd"></i>'; ui.appendChild(E.shop);
     E.panel = document.createElement('div'); E.panel.id = 'crow'; E.panel.hidden = true; E.panel.setAttribute('role', 'dialog'); E.panel.setAttribute('aria-label', 'Trade with the crow'); ui.appendChild(E.panel); hide(true); }
   const show = (e, on) => { const v = on ? 'inline' : 'none'; if (e.style.display !== v) e.style.display = v; };
-  function hide(all) { const E = V.el; if (!E) return; for (const e of [E.say, ...E.sign, ...E.said, ...E.arrow]) show(e, false); if (all && !E.shop.hidden) E.shop.hidden = true; warn(false); }
+  function hide(all) { const E = V.el; if (!E) return; for (const e of [E.say, ...E.sign, ...E.arrow]) show(e, false); if (all && !E.shop.hidden) E.shop.hidden = true; warn(false); }
   function warn(on) { const p = V.el && V.el.pip; if (V.warn !== on) { V.warn = on; if (p) p.classList.toggle('warn', on); } }
   function marks(T, vp, w, h, W) { // once a drawn frame. T: the touch's own screen maths (proc/touch.js), vp the view, w and h the page's size (px), W the birds' world (none: no flight)
     const E = V.el; if (!E) return; const L = W ? B.front() : []; if (!L.length) { if (V.on) { V.on = false; hide(true); F.pip.bird(0); } return; } V.on = true;

@@ -32,5 +32,5 @@ FBF.bubble = (function () {
   function show(t, m, o) { if (!box) return; box.innerHTML = draw(t, m, o); box.setAttribute('aria-label', t); box.classList.add('on'); }
   function hide() { if (box) box.classList.remove('on'); name(''); }
   function name(t) { if (!who) return; who.classList.toggle('on', !!t); if (!t || who.told === t) return; who.told = t; const k = 1.12, w = Q.width(t) * k; who.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="' + r1(w) + '" height="13" aria-hidden="true"><g stroke="' + PAPER + '" stroke-width="3.4" stroke-linejoin="round" paint-order="stroke">' + line(t, 0, 0, k, 1.9, INK, 1) + '</g></svg>'; } // who speaks, on the small viewport
-  return { TOP: TOP, tall: tall, attach: attach, pages: pages, draw: draw, show: show, hide: hide, name: name };
+  return { TOP: TOP, outline: outline, tall: tall, attach: attach, pages: pages, draw: draw, show: show, hide: hide, name: name };
 })();

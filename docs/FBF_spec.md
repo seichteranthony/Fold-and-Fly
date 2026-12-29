@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 315 against the game
+### 2.1 Build 316 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 315):
+**Built** (the new code, builds 95 to 316):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -888,11 +888,11 @@ Still to build (the engine step, 2.2, item 2):
 - **What a pull does** [b244]: on the wing it rolls the plane, and on the tail it asks for an attack (9.4).
 - **A finger that lands beside the plane** [b244; build 94: "A touch takes the first surface it crosses"] takes the first strip that it comes near while it moves.
 - **A finger on a fin** [b244; build 94, below: "a finger on the rudder also takes the elevators when it moves far enough up or down"]: from side to side it moves the rudder, and once it goes 12% of the full travel up or down it moves the tail's strips too. The fin's edge stands in front of the tail's middle, so from b209 to b243 a pull up or down there did nothing.
-- **The sign of a finger** [b244, Tony, 2026-12-25, 19:51: "Controls have a display feedback problem.  You can't tell if it feels the touch or what surface you have."] (`proc/grip.js`; the look is Claude's, after build 94's rules below):
-  - A ring stands round each finger from the first picture after it lands. Over it stand the name of the surface and the pull in percent, and the ring's arc shows the pull too.
-  - The strips that the finger holds light up along their whole length. They bend with the pull, five times as far as the real ones ("the crease and deflection will be visually amplified": 5.1). A thread runs from them to the ring. The wing's other half, which goes the other way, shows more lightly.
-  - The color goes from orange to red. At the full pull the sign is red and blinks. A pull on the tail that goes through a loop says "loop" [b246].
-  - A finger that holds nothing has a pale ring, and all strips light up for 0.6 s: there it can take one.
+- **The sign of a finger** [b244, Tony, 2026-12-25, 19:51: "Controls have a display feedback problem.  You can't tell if it feels the touch or what surface you have."] (`proc/grip.js`). Drawn by the brush since b316, as Tony said of its orange patch, thin ring and print font on 2026-12-29, 16:16 UTC: "The way the elevator pulls indicate breaks our visual style as well." The look is Claude's, after build 94's rules below:
+  - A pale ring stands round each finger from the first picture after it lands. Over it stand the name of the surface and the pull in percent, in the brush's letters. The pull is one round stroke over the ring, from its top on: clockwise for a pull down or to the left, the other way round for the other pull, and closed at the full one.
+  - The strips that the finger holds stand out along their whole length as a flap of white paper. It bends with the pull, five times as far as the real one ("the crease and deflection will be visually amplified": 5.1). Its free edge is one stroke, and short strokes from its hinge shade the bend, longer and thicker with the pull. A thread of ink runs from it to the ring. The wing's other half, which goes the other way, shows more lightly. The flap lies under the instruments, and the ring and the words over them.
+  - The ink goes the way of the ribs (5.1: "from white to black at 90% break strain and to red at 99%"): pale at a small pull, black at 90%, red at 99%. At the full pull the sign blinks. A pull on the tail that goes through a loop says "loop" [b246].
+  - A finger that holds nothing has the pale ring alone, and all strips light up for 0.6 s: there it can take one.
 - A released surface goes back to its trim (9.4).
 - **The double tap** [built, Tony, 2026-12-11: "So a double tap on the plane should cut that cell rank through the chord", and his "A" at builds 133 and 141]: two quick taps cut the plane where the finger lands. Every stick that crosses the chordwise plane through the tapped place snaps, through the wing, the body and the tail alike, so the part beyond separates as one piece. It is a tool of the tuning flights: "I want to tune the baked in trim and breakage reaction and repairs and spider repairs mechanics some while we cruise with no ground to hit."
 
@@ -936,6 +936,7 @@ Still to build (the engine step, 2.2, item 2):
 - **See-through**: the ink stands on the picture with 86% of its strength, and the throttles, the buttons and the status let the game show through too.
 - **The shine** [b270, Tony, 2026-12-26, 16:54: "The Hud is set. Give it some glitz and a polish."]: the layout stays. The map lies under glass in a gold ring, and the light on both stands where the game's sun or moon stands off the nose. Gold leaf runs along the compass's ink. Gold that means something: the acorn, the surplus, the chevron when the next engine can go up, and the ring round the need's mark when both pools hold enough. A star of light flashes where parts come on board, where an engine stands, where the next one is ready and where a need is met. The words and numbers are in brush letters.
 - The colors are few: ink, tan for the band and the sticks, gold for the acorn, the surplus and the leaf, red for the plane's mark, the N, the match heads, the horizon's ends and warnings. The buttons and the panels go the same way since b312.
+- **The small signs** [b316; Tony, 2026-12-29, 16:16 UTC: "Did you do the power and engine hide buttons and options button? and look for more that needs refined or represented." The details are Claude's]: every sign on the page is a few strokes of the same brush (`render/marks.js`): the gear, the band's coil and the prop on the buttons, the corners of the full screen, the spider's mark, the blades of a pickup, the blue tick at the big throttle and the arrow to a bird. A gear or a coil that is ready is gold. A word that stands on the game itself has the brush's letters with a rim of paper, and no box: the count of a pickup, a bird's name and countdown, the name on the small viewport. What a bird says stands on paper with one line round it. The small viewport's frame turns red as a bird comes.
 - **The buttons and the panels** [b312; Tony, 2026-12-29, 14:53 UTC, to the offer to draw the buttons and the options like the HUD, as a picture first: "Draw the picture", and 15:17 to the picture: "Build it". The details are Claude's]: paper, ink, gold, matchwood and red, as the instruments have. (`render/page.js`)
   - **A button** is a piece of paper with one stroke of ink round it that begins and ends at a corner, and a thread of gold inside. The small viewport's frame has the same line.
   - **What is chosen** lies under one broad pull of the brush, its words in the color of the paper: the open tab of the options, and one of several choices, which share one piece of paper.

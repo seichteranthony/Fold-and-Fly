@@ -55,7 +55,7 @@ FBF.touch = (function () {
     if (f[q] === 0 && f[q + 1] === 0 && f[q + 2] === 0 && f[q + 3] === 0) return false; // no body frame: the air does not act
     T.best.fill(Infinity); T.rs = Sx ? Math.round(FBF.grown.split(T.St, Sx.on)) : 0;
     for (let i = 0; i < T.n; i++) { // each surface's nearest handle on the screen
-      const s = surfOf(T, i); if (s < 0) continue; // (the spar at the split belongs to neither half)
+      const s = surfOf(T, i); if (s < 0 || T.held[s]) continue; // (the spar at the split belongs to neither half. A held surface keeps the handle that its finger took)
       if (Sx && !(Sx.on[T.hr[i]] && Sx.on[T.ht[i]])) continue; // a handle on a part that left is not where the plane's picture puts it
       turn(T, f, q, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz); screen(T, vp, f[o + 1] + ax + T.w[0], f[o + 2] + ay + T.w[1], f[o + 3] + az + T.w[2], W, H);
       if (T.s[2] <= 1e-6) continue;

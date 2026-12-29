@@ -10,6 +10,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `grove.js` | The trees, as a part that plugs in. It is the only file here that knows the forest's files. Without it the hook flies with no trees |
 | `chest.js` | The birds' chests (build 262): the drawn chest with its count, what was in it, and the flight of a new one. It draws with the pen of `dials.js` |
 | `page.js` | The page's buttons and panels (build 312): their paper, the ink round it, the pull of ink under what is chosen, and the matches that are the sliders. `shell.html` has their style |
+| `marks.js` | The small signs (build 316): the gear, the coil and the prop on the buttons, the corners of the full screen, the spider's mark, a pickup's blades, the tick on the big throttle and the arrow to a bird. An element with `data-mark` gets its sign as the page loads |
 | `lives.js` | The birds' health (build 283): a small bar with the bird's head for each one, on the altimeter. It draws with the pen of `dials.js`, which calls it |
 | `dials.js` | The instruments: the round piece with the map, the compass, the bands and the engines, the altitude's line, the two lines of the right margin and the pie. HTML and SVG alone, from the newest step's numbers |
 | `gilt.js` | The shine on the instruments: the gold ring, the glass, the leaf, the paints of the page and the stars |
