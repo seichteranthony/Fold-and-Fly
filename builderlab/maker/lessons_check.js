@@ -1,0 +1,10 @@
+// Does each line of lessons.js fit a change that the measurement shows, and does each change have its line? It moves each handle one step both ways from some planes, for one, three and five engines, and counts.
+// Usage, from the repository's folder: node builderlab/maker/lessons_check.js TREE '[{layout changes}, ...]' (TREE: the game with the changes of fly/patch.py, from fly/build.py --tree)
+'use strict';
+const path = require('path'), TREE = path.resolve(process.argv[2]), F = require(TREE + '/tools/lab_load.js')(undefined, ['proc/grown.js', 'proc/trim.js']); for (const f of ['layout', 'strength', 'measure', 'lessons']) require('./' + f + '.js');
+const M = F.maker, LY = F.layout, LS = F.lessons, LEAST = 0.03, seen = {}, sizes = (process.argv[4] || "1,5").split(",").map(Number);
+function all(L) { const B = M.make(Object.assign({}, L, { ballast: [0, 0] })), Q = sizes.map((E) => M.air(M.body(B, E))), c = M.clay(Q.map(M.sum)); if (c.tail) return null; const r = Q.map((q) => { const o = M.numbers(M.load(q, c.clay)); o.light = 1000 * o.kg; return o; }); return r.every((o) => o.ok) ? r : null; }
+for (const d of JSON.parse(process.argv[3])) { const L = Object.assign({}, LY.BASE, d), a = all(L); if (!a) { console.log('no flight:', JSON.stringify(d)); continue; }
+  for (const h of LY.NUMS) for (const w of [1, -1]) { const R = LY.REACH[h], v = L[h] + w * R[2] * (R[2] > 1 ? 2 : 1); if (v < R[0] || v > R[1]) continue; const b = all(Object.assign({}, L, { [h]: v })); if (!b) continue;
+    for (const row in LS.ROWS) a.forEach((o, i) => { const t = LS.ROWS[row].better, c = Math.log(b[i][row] / o[row]) * t; if (Math.abs(c) < LEAST) return; const k = h + ' ' + (w > 0 ? '+' : '-') + ' ' + row + ' ' + (c > 0 ? 'better' : 'worse'); (seen[k] = seen[k] || []).push(sizes[i] + ':' + (100 * c).toFixed(0)); }); } }
+for (const k in seen) { const [h, w, row, s] = k.split(' '), t = LS.WHY[h][w][row], has = t && t[s === 'better' ? 0 : 1]; console.log((has ? '     ' : 'MISS ') + k + '  ' + seen[k].join(' ')); }

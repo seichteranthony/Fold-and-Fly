@@ -11,8 +11,14 @@ with open(os.path.join(ROOT, 'build.py'), encoding='utf-8') as f:
     game = {}; exec(compile(f.read().split('\ndef main():')[0], 'build.py', 'exec'), game)  # the main build's own list and its way to make a page
 plain = game['read']
 
+LAYOUT = 'builderlab/maker/layout.js'  # the player's plane from the builder's page (builderlab/maker/): it goes in right after the generator, before the game makes its plane
+at = [e[0] for e in game['ORDER']].index('proc/grow.js') + 1
+game['ORDER'].insert(at, (LAYOUT, ''))
+
 def changed(root, name):
     text = plain(root, name)
+    if name == LAYOUT:
+        return text + 'FBF.layout.fly();\n'
     for file, old, new in PATCH:
         if file == name:
             if text.count(old) != 1:

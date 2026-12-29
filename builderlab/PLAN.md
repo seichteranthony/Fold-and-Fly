@@ -1,6 +1,6 @@
 # The plane builder: the plan
 
-Written on 2026-12-26. Tony took all four picks on the same day: "Go with all four picks". Step 1 is on a test page now: [fly shape A](fly/). The shape is not in the game yet.
+Written on 2026-12-26. Tony took all four picks on the same day: "Go with all four picks". The builder has its first test page since 2026-12-29: [build a plane and fly it](maker/). The game itself has no builder yet.
 
 ## What the builder is
 
@@ -10,7 +10,32 @@ The player sets the layout of the plane with a few handles. The spider then chan
 
 > "the default plane has to be good enough that people think they can do it cooler. And give them the tools to make it their very own." (Tony, build 71)
 
-So the plan has two parts: a better default shape, and then the handles.
+> "It's not meant to be a binary choice. We are meant to make a flexible builder that allows the player to tweak the base plane into plane a or similar and give them feedback on the performance tradeoffs. This is, in its roots, a game where kids learn about flight." (Tony, 2026-12-29)
+
+So today's plane stays the base. The player changes it with the handles, and shape A is one plane that the handles reach. Each change shows what the plane gains, what it pays, and why.
+
+## The builder page
+
+The [builder](maker/) has the plane with orange dots on it, for 1 to 5 engines. A drag changes the real plane, stick by stick.
+
+| Dot | What it changes | From | To |
+| --- | --- | --- | --- |
+| Wing | the bays of wing to each engine, so the wing's length | 5 | 7 |
+| Wing | how far the ends go back | 0° | 35° |
+| Bend | the bays of each end that bend up | 2 | 5 |
+| Lean | how far they bend up | 0° | 30° |
+| Engine | the same bays as the wing's length | 5 | 7 |
+| Body | the bays between wing and tail | 2 | 7 |
+| Tail | the bays from its front to its back | 1 | 3 |
+| Nose | the bays ahead of the wing | 6 | 11 |
+
+- **The eight numbers:** speed, glide, tight turns, quick roll, steady nose, steady wings, strong and light. Each has a bar, and a line on the bar shows the base plane.
+- **They are measured, not looked up.** The page makes the plane with the game's own generator, and it measures it with the game's own air, weights and trim. The strength comes from the bend of each stick in level flight. In the check it fits the game's own step to 98% or better.
+- **The reason:** after a drag the page says the largest gain and the largest cost, each with one short reason. The measurement picks the line. A script checks that each line fits a change that the planes show (`maker/lessons_check.js`).
+- **The balance:** the builder puts clay in the nose and in the hubs, so the plane balances with 1, 3 and 5 engines. With the base layout this rule gives the game's own 3 g.
+- **A handle stops** where a plane with 1 to 5 engines cannot fly level: the tail is too heavy for 9 g of clay, or the nose is too heavy for the tail. The page says which one, and what to change first.
+- **Fly it** takes the plane to the [flying page](fly/): the whole game with that plane. Its saved flights stay apart from the game's.
+- **Not there yet:** a wing that sweeps from the cabin out (shape B), a bend for each engine, and the cabin's length. They need the plane maker of step 2.
 
 ## The four calls
 
@@ -59,7 +84,7 @@ A bay is one matchstick, 48 mm. The table shows the plane with 5 engines.
 - **Engine out:** the fins need less travel than today, 10 degrees at most. Today they need up to 11.
 - **Roll:** with still strips, a plane with two engines or more still rolls slowly into a turn. The wing's own hold stops that, as it does today. Both shapes roll more slowly than today's plane.
 - **Strength:** the first shape A lost its tail in each nosedive, because the swept wing stayed whole and the thin tail pole behind it broke. Now the body runs on behind the wing and closes on the tail pole. That is the cone. In five straight nosedives at 9.4 to 10.6 m/s with 1 engine, 86% of its joints still stand together on average (84 to 87%). Today's plane keeps 72% (48 to 90%). Both numbers are from build 288.
-- **The cost of shape A:** the frame with 5 engines has 2,441 sticks, and today's has 2,246. So the phone has about 9% more to calculate. The spider needs about 42 s to finish the plane with one engine, and today about 26 s. After a landing, the plane rocks a little longer on its legs.
+- **The cost of shape A:** the frame that holds all sizes has 2,441 sticks, and today's has 2,246. So the phone has about 9% more to calculate. The spider needs about as long as today to finish the plane with one engine. After a landing, the plane rocks a little longer on its legs.
 - **A change of the engine count:** one engine at a time, the strips hold shape A level nearly all the way, as they do today. From 4 engines straight to 1, or back, shape A loses its balance for a part of the way. Today's plane comes to the edge there too, but not so far past it. Step 5 needs a better order for that.
 - **The limit of the study:** the balance and the dives used a stiff plane on the CPU. Shape A also flew with bending on the CPU, with 1 to 3 engines. Shape B has no crash test yet, and its study left out the planes with no cabin. No shape flew on Tony's phone yet.
 
@@ -82,21 +107,20 @@ Later: the crew's posts, the gun places, and the slider that holds a size.
 
 Each step is small and has its own test. The tests here use the small planes. Tony's phone runs the accept test.
 
-1. **The new default shape** (on the [test page](fly/) now, and not in the game yet)
+1. **A second shape to aim at** (done: shape A. It is one setting of the builder, and not a new default)
    - Work: new numbers for the plane, a stronger body, and a small change to the spider's order.
    - Test: the balance and dive study at each size, five nosedives, and the unit tests. All of them pass.
-   - Phone: the accept test, then a flight with 1, 3 and 5 engines. Then Tony says if the shape goes into the game.
 2. **The plane maker** (in this folder)
    - Work: one file that makes a plane of one size from a layout.
    - Test: with today's numbers it gives today's planes, stick by stick.
    - Phone: nothing.
-3. **The builder page** (in this folder)
-   - Work: the plane from above with its handles, its weight, its parts and its balance.
-   - Test: 200 random layouts. Each one flies level, or its handle stops.
+3. **The builder page** (on its [test page](maker/) now)
+   - Work: the plane with its handles, its numbers beside the base plane's, and the reasons.
+   - Test: random layouts. Each one flies level with 1 to 5 engines, or its handle stops (`maker/check.js`).
    - Phone: how the handles feel, and how long the answer takes.
-4. **Fly your layout** (in this folder)
+4. **Fly your layout** (on the test page now)
    - Work: a Fly button. The spider builds the layout from the start plane.
-   - Test: three layouts with 1 and 2 engines. No part cracks in level flight.
+   - Test: eight layouts in the slow copy of the game, from 1 engine to 3 and with 5. No part cracks in level flight.
    - Phone: the same layouts with 5 engines.
 5. **Change the plane at rest, then in flight**
    - Work: a frame that holds the plane that stands and the next piece of the new layout.
@@ -225,6 +249,7 @@ Where two calls differ, the later one holds.
 - **2026-12-25, later:** "we might upgrade to a plane builder. Ill have a different tobot redesign the plane."
 - **2026-12-26:** "Create a subfolder and a plan for the builder." Then: "Go with all four picks."
 - **2026-12-26, later:** one move that sets and unsets the wing ends, and splits the body. "Idk though make a subfolder and try it first though."
+- **2026-12-29:** "It's not meant to be a binary choice." The builder tweaks the base plane, and it shows the tradeoffs of each change (the full words are at the top). This replaced the question whether shape A goes into the game.
 
 ## How it comes into the game
 
