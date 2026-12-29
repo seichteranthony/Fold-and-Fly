@@ -20,6 +20,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `coil.js` | The altitude's scale as one line, with its coils and the loop round the number |
 | `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |
 | `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
+| `flex.js`, `flex.wgsl` | The wings' bend, larger than it is, for the feel of the flight (build 310): a copy of the joints that the brush draws |
 | `slide.js`, `slide.wgsl` | The picture of a plane that opens at its center body, or closes (build 292, anew in 293), and of the wing's ends that the crank turns (294), and of the cabin's half and the long nose that comes down to size (296 and 298: two copies and two drawings at one time). It fills copies of the plane's places, turns, marks and flags, and the brush draws those while the slide lasts. The steps never read them. `proc/slide.js` says where each part stands |
 | `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
 | `yard.js`, `yard.wgsl` | The farmyard at the start: its washes and its lines, made once from the list in `proc/farm.js` |
@@ -56,7 +57,7 @@ Revert build 256's commit and push. The page is build 255's again a minute later
 
 ## What the brush does not draw yet
 
-- The birds, their stones and the sticks across bare squares: the game's own drawing, on top of the brush.
+- The birds, their stones and the sticks across bare squares: the game's own drawing, on top of the brush. The birds' look is complete: cut paper, then strokes.
 - The accept test: the game's own drawing.
 
 Most pickups hang in the trees. The birds lose the plane under them (`forestlab/README.md`, "The cover from the birds"), but they fly through trunks.
@@ -103,6 +104,8 @@ From test 9 on Copy numbers splits the CPU's time of a picture: the steps' order
 - **The size of the picture** was asked of the browser right after a mark moved, 3.3 times in a picture, and each time the browser works out the page anew. Now it is kept until it changes (`sizes` in `hook.js`): none in the same flight. The main game has the same fault in `proc/main.js`.
 
 ## What was checked
+
+The wings' larger bend, on build 310. Tony, 2026-12-29, 14:26 UTC: "Draw the bend larger", and 14:28: "Careful, this is overrepresentation is flight feel stuff not destruction look stuff." On the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A picture takes the same time (55 ms here, on both). The start plane's real wing tips move by less than half a millimeter in the air. Drawn, they stand some 7% of the half's length up in a calm flight, 2 to 3% in a dive, and 9 to 11% in a pull out of it. In a dive into the ground the bend is gone within a tenth of a second from the first contact. The loads on the ribs and the sticks read as before. Looked at: the start plane and the one with two engines, in a dive, a pull, a turn and a crash, and the small window. 527 of 527 unit tests, 6 of them new (`test/unit_flex.js`). No phone has run it at its commit.
 
 The loose paper, on build 308. Tony, 2026-12-29, 13:52 UTC: "Curl the loose paper". On the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A picture takes the same time as on the build before, in a calm flight and with torn paper in the air. Looked at from close up: sheets that fly, turn over and lie on the ground, flaps on one edge, squares that hang by a corner fold, all of them in dark mode and in the small window too, and two engines. 516 of 516 unit tests, 3 of them new (`test/unit_loose.js`). No phone has run it at its commit.
 

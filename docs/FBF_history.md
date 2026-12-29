@@ -3985,3 +3985,13 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **Checks**: 521 of 521 unit tests, 5 of them new. On the software GPU: Sister at her seat, fresh and tired, and a phone's picture with five effects set by hand. The icons were drawn from the page's own SVG and not in a browser. No phone has run it.
 
 **His yes for the push:** "Put both in" (2026-12-29, 08:25), to "Should I put tired Sister and the icons in the live game?" with the picture sheet.
+
+### Build 310: the wings bend to the eye (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 14:26 UTC: "Draw the bend larger", and 14:28: "Careful, this is overrepresentation is flight feel stuff not destruction look stuff." It is his line of 2026-12-11: "In the final graphics the crease and deflection will be visually amplified."
+
+**What changed.** Each half of a wing and of a tail bends in the picture like a soft beam, by the air's real force on its panels. The tips rise in a pull, sink in a dive, go apart in a roll and swing after a gust, and a long wing swings slower than a short one. All that sits on a wing goes with it: its sticks, engines, props, webs and crew, and the strips under a finger.
+
+**What did not change.** The step, its forces and its numbers. While the plane touches anything, for 0.6 s after a break, on a half with broken sticks and while the body changes its form, the extra bend goes away, and the plane draws as it is.
+
+**Checks here**, on the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A picture takes the same time (55 ms here, on both). The start plane's real wing tips move by less than half a millimeter in the air. Drawn, they stand some 7% of the half's length up in a calm flight, 2 to 3% in a dive, and 9 to 11% in a pull out of it. In a dive into the ground the bend is gone within a tenth of a second from the first contact. The loads on the ribs and the sticks read as before. Looked at: the start plane and the one with two engines, in a dive, a pull, a turn and a crash, and the small window. 527 of 527 unit tests, 6 of them new (`test/unit_flex.js`). No phone has run it at its commit.
