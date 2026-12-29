@@ -4024,3 +4024,11 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **What did not change.** The order of the controls, what each does, and their sizes for a finger. The report of a test stays plain text.
 
 **Checks here**: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. The page's real controls, from its own code, laid out by a layout program (WeasyPrint, no browser) with the sizes that it gave: the four tabs, the status line, both faces of the crow's sheet that a trade begins with, and the strip of the combat test, in light and in dark mode, at 412 x 836 px and at 915 x 412 px. The pictures of one tab take some 10 ms to make here, once. 541 of 541 unit tests, 6 of them new (`test/unit_page.js`). No browser and no phone has run it at its commit.
+
+### Build 313: the crow's columns line up (2026-12-29)
+
+**Why.** A look at build 312's picture of the crow's sheet, whose rows did not line up. With small counts that was the layout program's fault (it does not keep a least width), and with large ones it was the page's.
+
+**What changed.** The minus and plus buttons of the crow's trade sheet stand in one line from row to row. A count had a least width of 30 px and grew with its number, so with a stock of a thousand parts or more the buttons of that row stood up to 11 px to the left. Each column has a width of its own now, which holds a count of four digits.
+
+**Checks here.** 542 of 542 unit tests, one of them new (`test/unit_page.js`), and the picture of the sheet with counts of one to four digits. No phone has run it at its commit.

@@ -176,10 +176,10 @@ button:disabled { opacity: 0.55; }
 #crow .t { margin-top: 8px; font-size: 16px; color: rgb(var(--dim)); }
 #crow .r { display: flex; align-items: center; gap: 6px; height: 46px; }
 #crow .r .n { flex: 1; }
-#crow .r .of { min-width: 30px; text-align: right; color: rgb(var(--dim)); font-size: 15.5px; }
-#crow .r .v { min-width: 30px; text-align: center; font-size: 20px; opacity: 0.45; }
+#crow .r .of { flex: 0 0 40px; min-width: 0; text-align: right; color: rgb(var(--dim)); font-size: 15.5px; }
+#crow .r .v { flex: 0 0 48px; min-width: 0; text-align: center; font-size: 20px; opacity: 0.45; }
 #crow .r .v.on { opacity: 1; }
-#crow .r button { width: 44px; min-height: 40px; padding: 0; font-size: 23px; }
+#crow .r button { flex: 0 0 44px; min-height: 40px; padding: 0; font-size: 23px; }
 #crow .bar { height: 12px; margin: 10px 0 5px; background: linear-gradient(rgba(var(--ink), 0.3), rgba(var(--ink), 0.3)) 0 3.8px / 100% 1.6px no-repeat; } /* how much of its price stands: a match that grows, and gold once it is enough */
 #crow .fill { height: 12px; background: var(--stick) 0 0 / 320px 12px no-repeat; transition: width 0.15s; }
 #crow .fill.ok { height: 7px; margin-top: 1px; border-radius: 2px; background: linear-gradient(#8a5a14, #ffe9a4 22%, #eebb42 45%, #d1912a 70%, #7a4d10); }
@@ -255,7 +255,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b312', title: 'The buttons and the options by the brush', date: '2026-12-29' };
+FBF.BUILD = { id: 'b313', title: 'The crow\'s columns line up', date: '2026-12-29' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
