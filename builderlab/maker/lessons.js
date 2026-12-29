@@ -12,6 +12,10 @@ FBF.lessons = {
     strong: { name: 'Strong', unit: '\u00d7', d: 1, better: 1, say: 'How many times its own weight the wing lifts before the first glue cracks. Red sticks work the hardest.' },
     light: { name: 'Light', unit: 'g', d: 0, better: -1, say: 'What the whole plane weighs. A small number is good.' }
   },
+  PARTS: { // a tap on a handle: its name, what it is, and what a drag does
+    tip: ['Wing', 'The wing holds the plane up. Drag the dot out for a longer wing.', 'Drag it back, and the wing ends point back.'], lean: ['Lean', 'The wing ends bend up. They help the plane to stand level again after a bump.', 'Drag the dot up or down.'],
+    bend: ['Bend', 'Here the wing starts to bend up.', 'Drag the dot along the wing.'], engine: ['Engine', 'Drag the engines apart, and the wing gets longer too.'], body: ['Body', 'The body holds the tail. A long body is a long lever for it.', 'Drag the dot back or ahead.'],
+    tail: ['Tail', 'The tail keeps the nose straight, like the feathers of an arrow.', 'Drag the dot back for a bigger tail.'], nose: ['Nose', 'The weight in the nose balances the tail, like a seesaw.', 'Drag the dot ahead for a longer nose.'] },
   TITLES: { gap: ['A longer wing', 'A shorter wing'], tip: ['More wing bends up', 'Less wing bends up'], lean: ['Wing ends higher', 'Wing ends lower'], sweep: ['Wing ends swept back', 'Wing ends less swept'], back: ['A longer body', 'A shorter body'], deep: ['A bigger tail', 'A smaller tail'], nose: ['A longer nose', 'A shorter nose'] },
   RANK: { speed: ['gap', 'nose', 'back', 'deep'], glide: ['gap', 'nose'], turn: ['back', 'deep', 'gap', 'nose', 'tip'], roll: ['gap', 'deep', 'lean'], nose: ['back', 'deep', 'gap', 'nose'], wings: ['lean', 'tip', 'gap', 'sweep', 'deep', 'back'], strong: ['tip', 'gap', 'lean', 'sweep', 'deep'], light: ['deep', 'gap', 'back'] }, // when more than one number changed: the handles that move each row the most, the strongest first (lessons_check.js prints how much)
   WHY: {
