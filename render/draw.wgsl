@@ -510,7 +510,7 @@ struct POut {
   @location(2) @interpolate(flat) v: u32, // what it is made of (proc/loot.js's KINDS; 0: paper)
 }
 // ---- The feathers that the plane wears (build 262; Tony, 2026-12-26: "I'll put you in charge of loot feather color"). Three feathers make a square, side by side, with their tips to the tail, in the colors of the bird that left them: a starling's is dark with a green and violet shine and pale tips, a merlin's blue gray with dark bars, a raven's black
-// with a blue shine, a falcon's slate with cream bars, a bald eagle's brown with a white end, a golden eagle's gold with brown bars, a pelican's white with a black end. Colors: Claude's. small: how much of a feather a pixel takes, so far away only its color stays
+// with a blue shine, a falcon's slate with cream bars, a bald eagle's brown with a white end, a golden eagle's gold with brown bars, a pelican's white with a black end, a magpie's black with a green shine and a white end. Colors: Claude's. small: how much of a feather a pixel takes, so far away only its color stays
 fn plume(v: u32, q: vec2<f32>, small: f32) -> vec3<f32> {
   let x = clamp(q.x, 0.0, 0.9999) * 3.0; let lane = floor(x); let f = (x - lane) * 2.0 - 1.0; let y = clamp(q.y, 0.0, 1.0) + 0.03 * (lane - 1.0) * (lane - 1.0); let vee = y - 0.16 * abs(f); // vee: along a barb, which runs from the shaft back to the edge
   let sheen = 0.5 + 0.5 * sin(5.0 * vee + 2.1 * lane + 1.4 * f); let bar = smoothstep(0.32, 0.62, sin(26.0 * vee + 0.6)); let tip = smoothstep(0.70, 0.76, vee);
@@ -520,10 +520,11 @@ fn plume(v: u32, q: vec2<f32>, small: f32) -> vec3<f32> {
   else if (v == 3u) { a = mix(vec3<f32>(0.09, 0.10, 0.14), vec3<f32>(0.24, 0.30, 0.52), 0.75 * sheen * smoothstep(1.0, 0.2, abs(f))); m = vec3<f32>(0.13, 0.15, 0.24); }
   else if (v == 4u) { a = mix(vec3<f32>(0.34, 0.41, 0.48), vec3<f32>(0.90, 0.82, 0.64), bar * smoothstep(0.10, 0.34, abs(f))); m = vec3<f32>(0.52, 0.54, 0.54); }
   else if (v == 5u) { a = mix(vec3<f32>(0.33, 0.22, 0.14) + 0.07 * sheen, vec3<f32>(0.98, 0.97, 0.93), smoothstep(0.42, 0.50, vee + 0.03 * sin(9.0 * f))); m = vec3<f32>(0.70, 0.64, 0.58); }
+  else if (v == 8u) { a = mix(mix(vec3<f32>(0.10, 0.11, 0.17), vec3<f32>(0.10, 0.38, 0.36), 0.8 * sheen * smoothstep(1.0, 0.3, abs(f))), vec3<f32>(0.97, 0.95, 0.89), smoothstep(0.62, 0.69, vee + 0.02 * sin(9.0 * f))); m = vec3<f32>(0.40, 0.45, 0.46); }
   else if (v == 7u) { a = mix(vec3<f32>(0.93, 0.92, 0.88) + 0.04 * sheen, vec3<f32>(0.13, 0.13, 0.16), smoothstep(0.60, 0.68, vee + 0.02 * sin(9.0 * f))); m = vec3<f32>(0.68, 0.67, 0.65); }
   else { a = mix(mix(vec3<f32>(0.90, 0.67, 0.22), vec3<f32>(0.98, 0.83, 0.42), sheen), vec3<f32>(0.45, 0.27, 0.10), 0.85 * max(bar * step(vee, 0.62), tip)); m = vec3<f32>(0.80, 0.58, 0.24); }
   a *= 0.96 + 0.08 * sin(90.0 * vee); let edge = max(smoothstep(0.90, 0.99, abs(f)), smoothstep(0.93, 0.985, y + 0.17 * f * f)); a = mix(a, 0.42 * m, 0.75 * edge); // its barbs, and the shade in which it lies on the next one
-  let bright = v == 1u || v == 3u; a = mix(a, select(vec3<f32>(0.20, 0.15, 0.11), vec3<f32>(0.52, 0.50, 0.50), bright), smoothstep(0.10, 0.05, abs(f)) * step(y, 0.93)); // its shaft
+  let bright = v == 1u || v == 3u || v == 8u; a = mix(a, select(vec3<f32>(0.20, 0.15, 0.11), vec3<f32>(0.52, 0.50, 0.50), bright), smoothstep(0.10, 0.05, abs(f)) * step(y, 0.93)); // its shaft
   return mix(a, m, smoothstep(0.22, 0.60, small));
 }
 fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: the triangles (0, 1, 2) and (0, 2, 3), or (0, 2, 1) and (0, 3, 2) where the outside lies on the other side

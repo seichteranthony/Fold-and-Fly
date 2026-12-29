@@ -4208,3 +4208,16 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **Its pulls** are straighter, and their inner ends lie closer to one circle.
 
 **Checks here.** 575 of 575 unit tests, one of them new. Flights into a tree with the nose and with the body's side, in light and dark mode, with no error. Not seen on a phone.
+
+### Build 328: the magpie takes the chest (2026-12-29)
+
+**Why.** Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC). Claude drew six new birds, each with an answer other than the turn at the red mark, and he said: "Build all six" (20:10 UTC). This is the first one, his Pickpocket.
+
+**What changed.**
+- **The magpie** (`proc/birds.js`, `render/bird.js`; spec 12.20): it takes the chest that another bird leaves out of the air and flies off with it. The plane that follows it gets the chest back by its magnet, and so does a hit that makes it break off. In the waves from number 5 on, as a bird of tier 2.
+- **A chest in the air** (`proc/birdview.js`): cut paper, as the birds are.
+- **Its feather**: grip 1.30 and weight 0.55 of paper's, black with a green shine and a white end.
+- **The save** is of version 53: its header has room for 15 kinds of feathers, for the birds that come next. Flights of versions 51 and 52 come over.
+- **The combat test** has 18 rounds: a magpie of level 1 and of level 10, which the plane chases.
+
+**Checks here.** 578 of 578 unit tests, three of them new. On the software GPU both new rounds ran right, and a magpie took the chest of a merlin that was shot down, with no error. The step did not change. Not seen on a phone.

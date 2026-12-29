@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 327 against the game
+### 2.1 Build 328 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 327):
+**Built** (the new code, builds 95 to 328):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -942,7 +942,7 @@ Still to build (the engine step, 2.2, item 2):
 - **The birds' health** [b285; Tony, 2026-12-26, 19:43, to the question if a bird should show its health as a row of feathers over it: "Just show little health bars for each one with an icon on. Put them on the altimeter."]: each bird that is here has a small bar right of the altitude's line, with its head in cut paper on it (`render/lives.js`). The rest is Claude's:
   - **The place**: the bar stands at the height at which its bird flies, on the same scale as the number, so it also says if the bird is over the plane or under it. No bar lies on the number or on another bar: birds that fly close together have theirs in their order, 14 px apart.
   - **The bar**: red is the health that is left. What the bird lost in the last 5 s stays pale behind it. A notch stands at each quarter, so a pale part as long as a quarter is a sure break (12.9). The bar shakes at a hit, and it fades when the bird falls or leaves.
-  - **Who has one**: merlin, falcon, raven, pelican [b317], bald eagle and golden eagle, and a flock of starlings has one for all of them. The crow has none, because it trades. The heads keep their colors in dark mode, so each kind stays easy to know.
+  - **Who has one**: merlin, falcon, raven, pelican [b317], magpie [b328], bald eagle and golden eagle, and a flock of starlings has one for all of them. The crow has none, because it trades. The heads keep their colors in dark mode, so each kind stays easy to know.
 - **The size** [b264, Tony, 2026-12-26, 15:35: "the whole top left is 20% too big"]: the round piece and the wing stand at 80% of what they were at b260.
 - **The right margin** [b264, Tony, 2026-12-26, 15:35: "Similarly the parts indicators don't use therein space", 15:37: "The matchsticks should tuck behind the paper stacks almost."; b266, 16:22: "so the paper goes off the edge of the screen. The matches should be laid flat alternating head visible every 5th stick so you can count em easy. Head colors for 10 20 etc. Minimal intrusion to illustrate."]: a stack of paper that runs off the right side, of which 8 px show, and a pile of flat matches half behind it, from under the small viewport down to the pie, with no numbers. Every fifth match shows its head: 5 red, 10 blue, 20 green, 30 yellow, 40 white, 50 red, and the same again, larger, for the hundreds and the thousands. Where the pile gets too fine, the smaller heads go first. A loop with a prop crosses both where the pool holds just what the next thing takes: the parts that the plane misses, the engine asked for, its cabin, or the next engine. When no engine can follow, the mark stands for a spare set of the whole plane. Under the mark the height is the share of the need. Over it the last part is the surplus's share of the pool, in gold. [Claude's reading, told to Tony: this in place of the log scale to 10000 of his plan below, on which half of a need looks nearly full.]
 - **The pie** [Tony, 13:39: "I want a sim speed indicator bottom right little bitty colored perf pie."]: its rim and its number are the game's time over the real time (green from 95%, yellow from 75%, orange from 50%, red under it), and its slices are the GPU's time: the physics blue, the picture green, the small viewport gold, the rest empty.
@@ -1311,6 +1311,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 | starlings | 2 | Swarm | one bite each, in turn (below) [new: b57] |
 | bald eagle | 3 | none | charges and strikes the tail, as a smaller golden eagle (12.17) [new: b258] |
 | pelican | 2 | none | takes the landing gear, high up alone (12.19) [new: b317] |
+| magpie | 2 | Pickpocket | takes the chest that another bird leaves, and flies off with it (12.20) [new: b328] |
 | golden eagle | 5 | Head-On Butcher | charges and strikes the tail |
 | crow | none | trader | 11.3 |
 
@@ -1319,7 +1320,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 - The eagle is the big bad boss of the waves, with the biggest hit of the game. It tears the tail free: at least half of it, even with several tail spars. The secondary tail poles are the spider's recovery moments. [Tony, 2026-12-02] "Golden eagles are only bosses and final bosses." [Tony, 2026-12-26, 10:44] So no golden eagle comes in a wave before the boss, and the final boss (13.1) is a golden eagle too [Claude's reading, open for Tony: on 2026-12-02 it was "a different bird"].
 - Tier 3 is the bald eagle [Tony, 2026-12-26, 10:44: "Add some bald eagles for the lower level stuff." The tier is Claude's]. Tier 4 waits for Tony's birds [Tony's spec].
 - A gear thief pulls the landing gear free unless the player repels it, and it is heavy while it pulls. [new: b57] It is the pelican since b317, and it attacks only high up [Tony, 2026-12-29]. As built: 12.19.
-- The Snatcher waits for the new critters (Tony, build 55: "hold off on the Snatcher because more critters are coming"). [Claude's reading: since 2026-12-21 a bird takes a crew member only in a scripted event (12.5), so the Snatcher's grab is scripted only.] The Screecher and the Pickpocket come after the core loop works (SKY RATS 10).
+- The Snatcher waits for the new critters (Tony, build 55: "hold off on the Snatcher because more critters are coming"). [Claude's reading: since 2026-12-21 a bird takes a crew member only in a scripted event (12.5), so the Snatcher's grab is scripted only.] The Screecher and the Pickpocket come after the core loop works (SKY RATS 10). The Pickpocket is the magpie since b328 (12.20).
 - Later: tail and flight feathers with their own health and shape, which shots can remove. A bird's flight depends on its feathers, so a shot-up bird struggles to escape. Late weapons no longer aim at feathers. [later]
 
 ### 12.2 Waves [b94 unless tagged]
@@ -1515,7 +1516,7 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
 
 - **When**: the first wave comes after a minute above the treetops, and the next one a minute after the last bird of a wave left (12.3). The crow comes alone about one time in six [b94], never first and never twice in a row.
 - **A wave waits for repairs** (12.2: "At lower levels"). [Claude's reading: in the waves before the boss.] The minute stands while the spider works and the plane has fewer parts than when the last wave came. With nothing to build with, the minute runs.
-- **Which birds**: wave n has 1.5 n - 0.5 points, 15% more or less. Tier 1 is the merlin and the raven, tier 2 the falcon, the starlings and, high up, the pelican (from wave 5), tier 5 the eagle (from wave 21, one in each wave or more).
+- **Which birds**: wave n has 1.5 n - 0.5 points, 15% more or less. Tier 1 is the merlin and the raven, tier 2 the falcon, the starlings, the magpie and, high up, the pelican (from wave 5), tier 5 the eagle (from wave 21, one in each wave or more).
 - **Which levels**: each bird starts at level 1 and goes up level by level, each step with the chance n / (n + 10). So wave 10 has an even chance for each step. The eagle is always level 10.
 - **What a level costs**: a bird of level 3 costs three times its tier's price. So a wave with high levels has fewer birds, and its strength still follows the pool. A wave has at most 8 birds (a flock is one), and the points left over raise their levels.
 - On average:
@@ -1609,6 +1610,7 @@ Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bi
 | Bald eagle | 2.10 | 0.90 | brown with a white end |
 | Golden eagle | 2.60 | 0.50 | gold with brown bars |
 | Pelican | 1.40 | 0.80 | white with a black end [b317] |
+| Magpie | 1.30 | 0.55 | black with a green shine and a white end [b328] |
 
 - **What that does**: more grip holds the square on in a fast dive, in a hit and on a bent frame. A square with 1.25 times the grip stands 12% more speed, and one with 2.60 times 61% more. Paper is an eighth of the plane's weight, so starling feathers on all of the wing and the tail make the start plane 3% lighter (48.2 g and 46.6 g). A bird's bite takes a feather square as it takes paper.
 - **Who puts them on**: the spider. She builds and mends with feathers before she takes paper, and a square gets the kind that its twin on the other side has. With nothing else to do she dresses the plane: a feather square takes the place of a paper one in one step, so the wing never has a hole, and the paper goes back on board. She goes from the wing's tips in, a pair at a time, and one kind makes a band of its own color. No bird and no float waits for this work. She takes no feather square off for a better one.
@@ -1628,6 +1630,20 @@ Tony, 2026-12-29, 15:46, to the drawings of the gear thief and the question if C
 - **After it**: the spider puts new wheels on for one stick a wire (6 on one fuselage), in about 2 s, or 8 s while birds attack. With no stick on board she takes some from the tail's braces, by her own rule for a core that is short (11.2).
 - **In the log**: the holds are inputs of kind 20, and each wire that comes off is one of kind 8. So a replay needs no bird, and the step itself did not change.
 - **Its voice** is the raven's croak (14), until it gets one of its own.
+
+### 12.20 The magpie, as built [b328]
+
+Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds with the question if Claude should build all six, one at a time, magpie first: "Build all six" (20:10 UTC). The magpie is his Pickpocket (SKY RATS 8): "Targets loose salvage, cargo, or valuable pickups instead of the aircraft itself.", and "If hit or intercepted, it drops the stolen item." Its look, the way in which the plane gets the chest back and all numbers here are Claude's. `proc/birds.js` (`magpie`, `N.box` to `N.slow`) holds them.
+
+- **What it is** (tier 2): 0.9 m wide at level 1 and 2.1 m at level 10, black with a white belly and a tail longer than its body. It wears a gold coin on its breast for each level over the first. It does nothing to the plane.
+- **What it takes**: it circles until another bird leaves its chest (12.18). Then the chest falls, and the magpie takes it out of the air before it comes to the pile. A magpie that comes with no other bird brings a chest that it took before. With no chest and no other bird here it leaves after 4 s.
+- **What the pilot sees**: the chest and the bird that goes for it with open claws. Then it flies 7 m ahead of the plane, looks back and says "Shiny! Mine now!", and the page says "Follow the magpie to get the chest".
+- **How it flies off**: down the river by its own speed, with the chest under it. It slips to one side, past the reach of the magnet. A plane that flies straight on passes it. After 18 s, or once the plane passed it, it is away with the chest.
+- **How the pilot gets the chest back**: the plane turns after it. The magnet (5.6) pulls the chest out of its claws from 3 m. At level 1 the chest slows it by almost a quarter, so a turn is enough. From level 4 on it is hardly slower than the plane, and it goes down faster, so the pilot lowers the nose, too. The start plane flies 3.6 m/s, and 4.9 with its nose down. On the software GPU the chase took about 5 s at level 1 and at level 10.
+- **A hit** that makes any bird break off (a quarter of its health in 5 s) does the same at once: the chest comes to the plane.
+- **Its own chest**: a magpie that is beaten leaves one as any bird does. One that only lost its catch leaves none.
+- **In the log**: a chest is an input once the plane has it, so a stolen one needs none.
+- **Its voice** is the crow's rattle (14), until it gets one of its own.
 
 ## 13. The crew phase: the hidden twist [new: Tony's calls of 2026-12-02 to 2026-12-25]
 
@@ -2035,7 +2051,7 @@ These rules came from faults that the builds found. Keep them.
 - **The lab's rows** [b269]: the test had 41 lines in a row at b265. Those that test the page's own logic come out the same on each device, so Claude runs them here, by their names (`ROWS` in `test/accept.js`, `node test/browser.js PAGE valley,start`): the camera's aim, the replay, the device loss, the storage, the three throws, the lattice and the leaves in the game's loop, a cut part's leave, the valley, the super wind, the super build, the start on the road, the crane, the webs, the roll, the trim, the sound and the splat. A row can run on the phone too, by the page's address: `?accept=valley,start`. A row's time limit counts only the time that the page shows [b203].
 - **The benches** (perf 14, as spec version 1 set them): S1 steady flight of the whole plane with no damage, S2 a micro break (3 to 7 edge sticks), S3 a tree strike at the left engine (about 120 sticks), S4 a tree fork (both wings and the outer engines cut), S5 a battle of 10 minutes, and S6 the live dart through the canopy with a hard hit on a tree. Each passes with no hitch, with the clocks of 15.3, and with the first response on the impact's frame. [new: the benches as a harness]
 - **The combat test** (`test/combat.js`, the page's Combat test button) [b267; Tony, 2026-12-26, 16:13: "Accept is broken. Give me a contained combat test set and new button."]: the birds' fights alone, on the screen at real time with no slow motion, in some four minutes. The rounds and their numbers are Claude's. Tony's phone flew it once, at b267 (332 s): 10 of 12 rounds were right, and both merlins missed (12.9). Since b299 the small plane's rounds start once the spider has nothing left to build on it, some 5 s after its start.
-  - **Its 16 rounds**: a merlin of level 1 and of level 10, starlings, a falcon, a falcon that the plane dodges, a raven of level 1 and of level 10, a bald eagle, the golden eagle at the tail and then with its claw on the wing [b279], wave 6 with Pip's gun, six chests with their feathers on the plane, a pelican of level 1 and of level 10 [b317, from 50 m up], and both attacks of the golden eagle against the plane with five engines.
+  - **Its 18 rounds**: a merlin of level 1 and of level 10, starlings, a falcon, a falcon that the plane dodges, a raven of level 1 and of level 10, a bald eagle, the golden eagle at the tail and then with its claw on the wing [b279], wave 6 with Pip's gun, six chests with their feathers on the plane, a pelican of level 1 and of level 10 [b317, from 50 m up], a magpie of level 1 and of level 10 with a chest, which the plane chases [b328], and both attacks of the golden eagle against the plane with five engines.
   - **Contained**: each round starts from the same snapshot of a cruise over the valley, once the plane flies calm (3.3 s after its start [b279]; the plane with five engines after 0.4 s, because with no hand on it it begins to turn after 13 s), and no bird circles before it attacks. The test saves nothing. At its end the player's flight stands where it was, paused. A strip at the bottom names the round and has a button that ends the test. In the single fights the critter holds his fire, because a bird that he hits breaks off.
   - **What a round must show**: the mark of the hit, damage at its end (within 1.4 s, because a merlin pulls first), and a chest. A bird of level 1 must not bring the plane down. The dodge must work. Four rounds run a second time from their own log, and each must end in the same state bit for bit.
   - **Its report** has a line for each round: when the mark ended and the damage came, what the plane lost, how it flies on, and the frames, the game's speed and the GPU's time a step in that fight.
