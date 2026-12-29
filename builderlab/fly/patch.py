@@ -24,6 +24,10 @@ PATCH = [
     # a plane of the builder that keeps its count of engines (only: plane.js's game): its motors are matched to its own level flight, and it starts with the bands that keep that count going without an end
     ('proc/motor.js', "if (!(St.forms > 1)) return o;", "if (!(St.forms > 1)) { if (B.only) { o.at = [FBF.air.cruise(Air, St, 0)]; o.needs = [needOf(o.at[0], o.props)]; } return o; }"),
     ('proc/main.js', "G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0;", "G.Gr.fly.bands0 = Math.max(B.bands * G.Gr.fly.eng0, B.only ? F.motor.carry(ma, lf[0], G.Gr.fly.eng0) : 0);"),
+    # a slide that cannot fly: with both bodies out and no second engine yet, a plane with a second wing is too heavy at its tail. The game lays the plate first and then lets it fall. Here she lays it once the trim says yes,
+    # and with a no she lays none: she builds the engine stick by stick, as the game does then
+    ('proc/slide.js', "S.now = 2; S.nx = 0; if (q.view.set) { q.laid = Math.min(", "S.now = 2; S.nx = 0; if (!q.jobs && !q.d) { V.pack = null; V.no = S.ver; V.noFor = 1; return false; } if (q.view.set && !q.jobs) { q.laid = Math.min("),
+    ('proc/split.js', "(x <= EPS && FBF.grown.cabin(St, p)))) stay[p] = 1;", "(x <= EPS && (FBF.grown.cabin(St, p) || St.part[p] === 'clay')))) stay[p] = 1;"),  # the clay in the nose of the plane with one engine stays through the slide, since it holds the balance until the second engine is on
     ('test/accept.js', "const EXPECT = { ringHz: 23.21, ringZeta: 0.386, spinKept: 0.9990,", "const EXPECT = { ringHz: 21.63, ringZeta: 0.274, spinKept: 0.9990,"),  # the wing's first bend of this shape on the CPU step (tools/expect_study.js)
     # ---- the game's own unit tests: the numbers in them that belong to today's shape. What each test asks for stays
     ('test/unit.js', "nb > 150 && nb < 200 && i3.M < 0.05 &&", "nb > 150 && nb < 210 && i3.M < 0.055 &&"),  # the start plane: 202 joints and 51 g (today 192 and 48)

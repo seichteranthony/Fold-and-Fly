@@ -29,6 +29,7 @@ The [builder](maker/) has the plane with orange dots on it, for 1 to 5 engines. 
 | Body | the bays between wing and tail | 2 | 7 |
 | Tail | the bays from its front to its back | 1 | 3 |
 | Nose | the bays ahead of the wing | 6 | 11 |
+| Cabin | the bays of cabin ahead of the wing, from 2 engines on | 3 | 7 |
 | Second wing | how high it stands over the first one, in bays | none, or 2 | 4 |
 | Second wing | how many bays it stands ahead or behind | 2 behind | 1 ahead |
 | Its end | how many bays it is shorter or longer than the first wing | 3 shorter | 1 longer |
@@ -41,7 +42,8 @@ The [builder](maker/) has the plane with orange dots on it, for 1 to 5 engines. 
 - **A handle stops** where a plane with 1 to 5 engines cannot fly level: the tail is too heavy for 9 g of clay, or the nose is too heavy for the tail. It also stops where the plane with 5 engines has more than 4,096 sticks and squares, which is the most that the game's step can take. The page says which one, and what to change first.
 - **Fly it** takes the plane to the [flying page](fly/): the whole game with that plane. Its saved flights stay apart from the game's.
 - **The views:** all, top, front and side. The camera turns smoothly from one to the next, a tap on a dot goes to the best view for it, and a finger on the background turns the plane.
-- **Not there yet:** a bend for each engine, and the cabin's length.
+- **The cabin:** it has 2 to 10 windows, and 6 on the base plane. The page tells the count, because a longer cabin changes the flight only a little: 2 bays more cost 2% of the glide.
+- **Not there yet:** a bend for each engine.
 
 ## The second wing and the engines on two floors
 
@@ -51,10 +53,10 @@ The rule for each new part: **it comes out of a part that is there, along the wa
 
 - **A second wing:** in the front view the player pulls the wing's middle up, and a second wing comes out of the first one. The player pushes it down again, and it goes back in. It has its own dot for its length.
 - **Engines on two floors:** with a second wing, the player pulls an engine up, and the engines share the two wings: 2 and 1, 3 and 1, 3 and 2. The bodies with the tails stay on the lower wing. The wings get shorter then, so the plane rolls quicker.
-- **What a second wing gives:** with 1 engine the wings carry 104 g on top of the plane at 4 m/s, and the base plane carries 43 g. It costs strength (4.1 times its weight and not 8.9) and tight turns (1.5 m and not 1.3 m).
+- **What a second wing gives:** with 1 engine a wing 3 bays up carries 102 g on top of the plane at 4 m/s, and the base plane carries 43 g. It costs strength (3.9 times its weight and not 8.9) and tight turns (1.7 m and not 1.3 m).
 - **What two floors give:** with 5 engines the plane rolls with 37° per second, and the base plane with 21° (with one floor and two wings: 22°). It costs load, glide and steady wings.
 - **Its limit:** high engines push the nose down. Two floors with the same count above and below did not balance, so the upper floor always has fewer engines.
-- **How it grows in flight:** the spider builds a plane with a second wing bigger, as she does today. From 2 engines to 3 the body slides out. From 1 engine to 2 the slide falls away, and she builds it stick by stick. With both bodies out and no second engine yet, the plane is too heavy at its tail: the tail's strips would need 30°, and that is their limit.
+- **How it grows in flight:** the spider builds a plane with a second wing bigger, as she does today. Each new body slides out. From 1 engine to 2 the plane is heavy at its tail for a while, since the second engine and the cabin come after the slide. So the clay in the nose stays until the second engine is on, and the builder adds as much of it as keeps the tail's strips under 22° there (they reach 30°). When no clay is enough, she lays no plate, and she builds the second body stick by stick.
 - **What does not grow yet:** a plane with engines on two floors, or with a wing that sweeps from the middle, keeps the count of engines that the page shows. Its parts change places from one size to the next. The page says so, and the Fly button names the count.
 
 ## The four calls

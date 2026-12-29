@@ -1117,7 +1117,7 @@ FBF.plane = (function () {
       for (const q of pts) { stick(q, lo(q, -1), T); stick(q, lo(q, 1), T); stick(lo(q, -1), lo(q, 1), T); }
       for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1]; stick(a, b, HU); cell(a, b, lo(b, -1), lo(a, -1), T); cell(b, a, lo(a, 1), lo(b, 1), T); cell(lo(a, -1), lo(b, -1), lo(b, 1), lo(a, 1), T); }
       const tops = []; for (let j = 0; j <= ch; j++) { const t = w1.W(hulls[h], j), f = [x, t[1], zp]; stick(t, f, T); tops.push([t, f]); } for (let j = 0; j < ch; j++) { stick(tops[j][0], tops[j + 1][0], T); if (!(whole && h === 0)) cell(tops[j][0], tops[j + 1][0], tops[j + 1][1], tops[j][1], T); } // the posts up to the wing's rib, with paper between them
-      prop(pts[0], h, true); if (o.noseMass && E === 1) { rank = 5; const c = [x, y0 + (o.keelAhead - 0.5) * p, zp - 27]; for (const q of [pts[0], lo(pts[0], -1), lo(pts[0], 1)]) stick(c, q, IN); lump(c, o.noseMass); } }; // the clay in the nose is for the plane with one engine, on three sticks of its own in the first bay, so it can go when the next engine comes. From then on the clay in the hubs balances the plane
+      prop(pts[0], h, true); if (o.noseMass && E === 1) { rank = 5; part = 'clay'; const c = [x, y0 + (o.keelAhead - 0.5) * p, zp - 27]; for (const q of [pts[0], lo(pts[0], -1), lo(pts[0], 1)]) stick(c, q, IN); lump(c, o.noseMass); part = 'keel'; } }; // the clay in the nose is for the plane with one engine, on three sticks of its own in the first bay, so it can go when the next engine comes. From then on the clay in the hubs balances the plane
     hulls.forEach((u, h) => { of = h; const b = boomOf(w1, u), x = b.x, y0 = b.y0, F = fuse(h); if (F) body(h);
       part = 'pylon'; rank = rk(h) + 1; for (let k = -ch; k >= kE; k--) frame(b, k); for (let k = 1 - ch; k > kE; k--) bay(b, k, T);
       if (F) { rank = rk(h) + 2; for (const sd of [-1, 1]) { const e = [x, y0 - ch * p, zp], f = [x + sd * BW, y0 - ch * p, zp - BH]; stick(b.low(-ch, sd), e, IN); stick(b.low(-ch, sd), f, IN); cell(b.low(1 - ch, sd), b.low(-ch, sd), f, [x + sd * BW, y0 + (1 - ch) * p, zp - BH], IN); } // the fuselage's end holds on to the pylon
@@ -1204,6 +1204,7 @@ FBF.plane = (function () {
 //   back   the bays of body between the wing and the tail
 //   deep   the bays from the tail's front edge to its back edge
 //   nose   the bays of body ahead of the wing
+//   cabin  the bays of cabin ahead of the wing, with a window in each but the first and the last one. It ends a bay behind the nose at the latest
 //   root   how far the whole wing goes back from the middle on (degrees)
 //   up     how high the second wing stands over the first one (bays): 0 none, or 2 to 4
 //   set    how far the second wing stands ahead of the first one (bays; under 0: behind it)
@@ -1214,15 +1215,15 @@ FBF.plane = (function () {
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.layout = (function () {
   'use strict';
-  const BASE = { gap: 6, tip: 3, lean: 15, sweep: 20, back: 3, deep: 2, nose: 8, root: 0, up: 0, set: 0, over: 0, stack: 0, ballast: [0, 3, 2] }; // the game's plane
-  const REACH = { gap: [5, 7, 1], tip: [2, 5, 1], lean: [0, 30, 5], sweep: [0, 35, 5], back: [2, 7, 1], deep: [1, 3, 1], nose: [6, 11, 1], root: [0, 25, 5], up: [0, 4, 1], set: [-2, 1, 1], over: [-3, 1, 1], stack: [0, 1, 1] }; // each number's least, most and step
+  const BASE = { gap: 6, tip: 3, lean: 15, sweep: 20, back: 3, deep: 2, nose: 8, cabin: 5, root: 0, up: 0, set: 0, over: 0, stack: 0, ballast: [0, 3, 2] }; // the game's plane
+  const REACH = { gap: [5, 7, 1], tip: [2, 5, 1], lean: [0, 30, 5], sweep: [0, 35, 5], back: [2, 7, 1], deep: [1, 3, 1], nose: [6, 11, 1], cabin: [3, 7, 1], root: [0, 25, 5], up: [0, 4, 1], set: [-2, 1, 1], over: [-3, 1, 1], stack: [0, 1, 1] }; // each number's least, most and step
   const KEY = 'fbf2.shape.layout', FLOWN = 'fbf2.shape.flown', NUMS = Object.keys(REACH);
   const stage = () => FBF.grow.GROW.stages.find((s) => s.name === 'matchstick plane');
   const TWO = ['set', 'over', 'stack'], num = (L, k) => (L[k] === undefined || (!L.up && TWO.includes(k)) ? BASE[k] : L[k]); // TWO: what only a plane with a second wing has
-  const key = (L) => NUMS.map((k) => num(L, k)).join(','), snap = (k, v, f) => (k === 'up' && v === 1 ? (f > 1 ? 2 : 0) : v); // (a second wing one bay up would touch the first one)
+  const key = (L) => NUMS.map((k) => num(L, k)).join(','), room = (L) => Math.min(num(L, 'cabin'), L.nose - 1), snap = (k, v, f, L) => (k === 'up' && v === 1 ? (f > 1 ? 2 : 0) : k === 'cabin' && L ? Math.min(v, L.nose - 1) : v); // room: the cabin's own length on this nose. (a second wing one bay up would touch the first one)
   const NEED = (L) => (L.up && L.stack ? [1, 4, 5] : [1, 3, 5]); // the sizes that are the heaviest at their tails: the builder's clay follows from them
   function entry(L) { // the numbers of the game's design (proc/grow.js) that the layout sets. The wing's first bay without a bend stands beside an engine, so the ends bend from one bay past it at most. A long body has a cone up to its tail
-    const s = L.gap, b = L.ballast || BASE.ballast; return { hulls: [0, s, -s, 2 * s, -2 * s], reach: s, tips: { bays: Math.min(L.tip, s - 1), rise: L.lean, sweep: L.sweep }, tailArm: L.back, tailCone: L.back > 3 ? Math.min(3, L.back - 2) : 0, tailChord: L.deep, keel: L.nose, keelMin: L.nose, keelAhead: L.nose, noseMass: b[0] / 1000, hubMass: b[1] / 1000, boomNose: b[2] || BASE.ballast[2], root: num(L, 'root'), up: num(L, 'up'), ahead2: num(L, 'set'), over: num(L, 'over'), stack: num(L, 'stack'), size: L.size || 1 }; }
+    const s = L.gap, b = L.ballast || BASE.ballast; return { hulls: [0, s, -s, 2 * s, -2 * s], reach: s, tips: { bays: Math.min(L.tip, s - 1), rise: L.lean, sweep: L.sweep }, tailArm: L.back, tailCone: L.back > 3 ? Math.min(3, L.back - 2) : 0, tailChord: L.deep, keel: L.nose, keelMin: L.nose, keelAhead: L.nose, noseMass: b[0] / 1000, hubMass: b[1] / 1000, boomNose: b[2] || BASE.ballast[2], root: num(L, 'root'), up: num(L, 'up'), ahead2: num(L, 'set'), over: num(L, 'over'), stack: num(L, 'stack'), crew: { ahead: room(L), windows: [1, room(L) - 1] }, size: L.size || 1 }; }
   const design = (L) => Object.assign({}, stage(), entry(L));
   function good(L) { // a layout from the storage: the numbers in their reach, or null
     if (!L || typeof L !== 'object') return null; const o = {}; for (const k of NUMS) { const r = REACH[k], v = Number(num(L, k)); if (!(v >= r[0] && v <= r[1])) return null; o[k] = snap(k, r[0] + r[2] * Math.round((v - r[0]) / r[2])); }
@@ -1233,7 +1234,7 @@ FBF.layout = (function () {
     const L = read(); if (!L) return null; Object.assign(stage(), entry(L)); FBF.BUILD.id = FBF.BUILD.id.replace(/A$/, 'P') + ' ' + key(L); FBF.BUILD.title = 'My plane'; if (globalThis.document) globalThis.document.title = 'My plane';
     try { const s = globalThis.localStorage, now = key(L) + '|' + L.ballast.join(',') + (L.grows ? '' : '|' + L.size); if (s.getItem(FLOWN) !== now) { for (const k of Object.keys(s)) if (k.startsWith('fbf2.shape.flight')) s.removeItem(k); s.setItem(FLOWN, now); } } catch (e) { /* no storage: no saved flight either */ }
     return L; }
-  return { NEED: NEED, snap: snap, BASE: BASE, REACH: REACH, NUMS: NUMS, key: key, entry: entry, design: design, read: read, write: write, fly: fly };
+  return { NEED: NEED, snap: snap, room: room, BASE: BASE, REACH: REACH, NUMS: NUMS, key: key, entry: entry, design: design, read: read, write: write, fly: fly };
 })();
 FBF.layout.fly();
 
@@ -7139,7 +7140,7 @@ FBF.split = (function () {
       const tail = (q < nS ? St.part[q] === 'tail' || St.part[q] === 'spar' : true) && l.every((j) => 1000 * (P[4 * j + 1] + St.cg[1]) < -300) && x.some((v) => v > HALF + 1 && v < D - HALF - 1); cls[q] = tail ? TAIL : INNER; }
     for (let q = 0; q < nS; q++) if (cls[q] === INNER && ofHub(q)) cls[q] = ENGINE;
     for (let q = nS; q < m; q++) if (cls[q] === INNER) { let e1 = ofHub(q), t1 = false; for (let e = 0; e < 4; e++) { const k = St.sq[8 * (q - nS) + 4 + e]; if (k < nS && cls[k] === ENGINE) e1 = true; if (k < nS && cls[k] === TAIL) t1 = true; } if (e1) cls[q] = ENGINE; else if (t1) cls[q] = TAIL; }
-    const stay = new Uint8Array(m); for (const [x, p] of L) if (like[p] < 0 && (x < -HALF || (x <= EPS && FBF.grown.cabin(St, p)))) stay[p] = 1; // stay: a part of the small plane alone that a slide leaves where it is
+    const stay = new Uint8Array(m); for (const [x, p] of L) if (like[p] < 0 && (x < -HALF || (x <= EPS && (FBF.grown.cabin(St, p) || St.part[p] === 'clay')))) stay[p] = 1; // stay: a part of the small plane alone that a slide leaves where it is
     const zone = new Uint8Array(m); for (const [x, p] of L) if (p < nS && St.part[p] !== 'crew' && St.part[p] !== 'gear') { const x0 = side(mean(p)).x0, l = ends(St, p).map((j) => Math.abs(1000 * P[4 * j] - x0)); if (Math.abs(x) <= HALF && l.every((v) => v <= HALF)) zone[p] = 1; else if (l.some((v) => v < 1) && l.every((v) => v < 49)) zone[p] = 1; } // zone: the sticks of the center body, its pylon and the first bay of wing and tail beside it: there the new body goes in
     return (all[a] = { a: a, E: E, two: !!two, sides: sides, side: side, mid: mid, sg: sides[0].sg, D: D, s: s, g: g, J: sides[0].J, like: like, back: back, rides: rides, stay: stay, cls: cls, zone: zone, next: next, hubs: hubs }); }
   function across(St, a) { // build 296: with 3 or 5 engines both halves of the cabin stand on the center body. The slide that gets there (from a engines, 2 or 4) leaves the one half on the hull beside it, with the old long nose. A, B: the parts of that half there, and each one's like on the center body. nose: the rest of that old fuselage. goes: 1 for each part of A, 2 for the others that leave. Null: such a slide leaves no half behind
@@ -7274,7 +7275,7 @@ FBF.slide = (function () {
     if (r.fast >= 0 || !(k < S.until) || r.torn) return; r.fast = k; r.walk = 0; if (r.ph === 'lay') { r.from = r.laid; r.t0 = k; r.quick = QUICK / RUN; } else if (r.ph === 'pull' && r.up && !r.ends && r.flip < 0) r.at = Math.max(k + 1, when(r, r.len)); }
   function idle(S, k) { // she has nothing else to do: she lays the next body beside the center one, once the next engine is ready. True while she works on it
     const G = V.G; if (V.run || V.nose || !G || G.Sp !== S || !(S.offer > 0 && S.ready) || !free(G, S)) return false; let q = V.pack; if (q && q.falls) return false; if (!q) { if (V.once === S.form || (V.no === S.ver && V.noFor === 2)) return false; /* build 294: once for each size (Tony, 2026-12-28, 15:40Z: "The prepped keel should only be built once when ready. if it's dropped, it is rebuilt when the engine size up is requested. Don't keep building it and dropping it.") */ q = make(G, S, true); if (!q || !pays(S, q) || !q.view.lay.length) { V.no = S.ver; V.noFor = 2; return false; } q.laid = 0; q.n = q.view.lay.length; q.t = k; q.jobs = work0(G, S, q); V.pack = q; V.once = S.form; }
-    if (q.laid >= q.n) return false; if (S.free < k) S.free = k; S.now = 2; S.nx = 0; if (q.view.set) { q.laid = Math.min(q.n, q.laid + q.n * Math.max(0, Math.min(0.25 * FPS, k - q.t)) / (LAY * FPS)); stand(S, q); } q.t = k; return true; }
+    if (q.laid >= q.n) return false; if (S.free < k) S.free = k; S.now = 2; S.nx = 0; if (!q.jobs && !q.d) { V.pack = null; V.no = S.ver; V.noFor = 1; return false; } if (q.view.set && !q.jobs) { q.laid = Math.min(q.n, q.laid + q.n * Math.max(0, Math.min(0.25 * FPS, k - q.t)) / (LAY * FPS)); stand(S, q); } q.t = k; return true; }
   function stand(S, r) { const W = r.view, j = Math.min(W.lay.length - 1, Math.floor(r.laid)); if (j >= 0) for (let c = 0; c < 3; c++) S.at[c] = W.mid[3 * j + c]; } // she is at the part of the plate that she lays now
   function watch(S, k) { // the plate that waits: it falls away once the center body is hit, or once the engine is not ready any more
     const q = V.pack, G = V.G; if (!q) return; if (q.falls) { if (k >= q.tf + FALL * FPS) V.pack = null; return; } const e = engines(S.form); if (q.f !== S.form || FBF.spider.rankOf(S) < e || !free(G, S) || !pays(S, q) || (S.offer === e && !S.ready)) { drop(k); return; }
