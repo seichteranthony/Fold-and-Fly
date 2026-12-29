@@ -4259,3 +4259,15 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The combat test** has 22 rounds: an owl of level 1, and one of level 10 with the props off, both at night.
 
 **Checks here.** 585 of 585 unit tests, four of them new. On the software GPU both new rounds ran right, with no error, and the first flew the same again from its log. Flights with no hand on the plane: level 1 and level 10 against the start plane, level 10 against five engines, and with the props off at both levels. The step did not change. Not seen on a phone.
+
+### Build 333: the jay screams, and your crew stops (2026-12-29)
+
+**Why.** Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds: "Build all six" (20:10 UTC). This is the fourth one.
+
+**What changed.**
+- **The jay** (`proc/birds.js`, `render/bird.js`; spec 12.23): it stands ahead and to a side of the nose, breathes in and screams through a cone of paper. As long as it does nobody on board works: no shot, no blow, no repair, no winding, and the birds that circle come sooner. A plane that turns its nose at it makes it flee for good. It takes no part of the plane, and it never comes alone.
+- **A new input** (kind 29): for how many steps the hamster covers his ears.
+- **Its feather**: grip 1.20 at 0.47 of paper's weight, bright blue with fine black bars.
+- **The combat test** has 24 rounds: a jay of level 1, and one of level 10 with the nose turned at it.
+
+**Checks here.** 590 of 590 unit tests, five of them new. On the software GPU both new rounds and the merlin's first round ran right, with no error, and the jay's first flew the same again from its log. Flights at levels 1, 5 and 10, with and without the turn at it. The step did not change. Not seen on a phone.

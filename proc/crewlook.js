@@ -37,7 +37,7 @@ FBF.crewlook = (function () {
   function eyes(x, y, z, r, lx, lz) { for (const s of [-1, 1]) { dot(s * x, y, z, r, INK); dot(s * x + (lx || 0.35), y + 0.35, z + (lz || 0.5), 0.32 * r, WHITE, 0.0045); } }
 
   function chris(q) { // round, loud, and singed at the tips of his fur (his card)
-    const act = q.act, ph = q.ph || 0, t = q.t || 0, run = act === 'run', up = act === 'shout', sit = act === 'rest', br = 1 + 0.02 * sin(2.6 * t);
+    const act = q.act, ph = q.ph || 0, t = q.t || 0, run = act === 'run', up = act === 'shout', shut = act === 'ears', sit = act === 'rest' || shut, br = 1 + 0.02 * sin(2.6 * t);
     let hy, hz, tilt;
     if (run) { const bob = 1.4 * Math.abs(sin(ph)); hy = 13; hz = 21 + bob; tilt = 0.06 + 0.05 * sin(2 * ph);
       S(0, -9, 14 + bob, 11.6, 0, 5, 15.5 + bob, 10.4, C.gold); S(0, -8, 8.5 + bob, 8.2, 0, 7, 10 + bob, 7.6, C.cream, 0);
@@ -48,6 +48,7 @@ FBF.crewlook = (function () {
       S(0, -4, 11.5, 12.6 * br, 0, -1, sit ? 19 : 24, 9.6, C.gold); S(0, 2.2, 10.5, 9.2 * br, 0, 3.2, sit ? 16 : 20.5, 6.6, C.cream, 0);
       for (const s of [-1, 1]) { S(8 * s, 1, 5.4, 4.8, 9 * s, 7.5, 3.8, 3.2, C.gold); S(9 * s, 7.5, 2.4, 2.1, 9.8 * s, 14, 3.4, 1.8, C.rose, 1); }
       const a1 = up ? [[8.5, 0, 25, 3.2], [13.5, 6.5, 32, 2.6], [15.5, 14 + 0.8 * sin(9 * t), 40, 2.2]] : [[8, 1, sit ? 18 : 23, 3.2], [11.5, 7, sit ? 13.5 : 17, 2.6], [6, 11.5, sit ? 12.5 : 16.5, 2.1]], a2 = up ? [[-8.5, 0, 24, 3.2], [-14.5, 2.5, 19, 2.6], [-9.5, 6.5, 14.5, 2.1]] : [[-8, 1, sit ? 18 : 23, 3.2], [-11.5, 7, sit ? 13.5 : 17, 2.6], [-6, 11.5, sit ? 12.5 : 16.5, 2.1]];
+      if (shut) for (const [a, s] of [[a1, 1], [a2, -1]]) { a[1] = [14.5 * s, 3, 24, 2.6]; a[2] = [9.6 * s, 0.5 + 0.4 * sin(31 * t), 37.5, 2.3]; } // build 333: his paws on his ears
       for (const a of [a1, a2]) { S(a[0][0], a[0][1], a[0][2], a[0][3], a[1][0], a[1][1], a[1][2], a[1][3], C.gold); S(a[1][0], a[1][1], a[1][2], a[1][3], a[2][0], a[2][1], a[2][2], a[2][3], C.gold); ball(a[2][0], a[2][1], a[2][2], a[2][3], C.rose, 1); }
       if (up) S(15.5, 14 + 0.8 * sin(9 * t), 40, 1.4, 16.6, 18.6 + 0.8 * sin(9 * t), 43, 1, C.rose, 1); void lie; } // he points ahead
     bend([0, hy, hz], tilt, q.yaw || 0); core(0, hy, hz, 0); const h = (x, y, z) => [x, hy + y, hz + z];
@@ -57,7 +58,7 @@ FBF.crewlook = (function () {
       core(); for (const [a, b] of [[-1.9, 0.6], [-0.5, 1.7], [0.9, 2], [2.2, 0.8]]) dab(...h(7 * s + 0.95 * a, -3.4, 11.6 - 0.35 * a * a), 0.62, ...h(7 * s + 1.5 * a, -4, 13.6 + b), 0.12, C.singe[2 * li], 0.001); core(0, hy, hz, 0);
       dab(...h(3.2 * s, 7.6, -1.2), 0.16, ...h(11.5 * s, 7.4, 0.6), 0.05, INK, 0.001); dab(...h(3.2 * s, 7.6, -2.2), 0.16, ...h(11.8 * s, 6.8, -2.6), 0.05, INK, 0.001);
       if (up || run) dab(...h(2.4 * s, 8.6, 5), 0.42, ...h(6.6 * s, 6.4, 6.2 - (up ? 1.4 : 0.4)), 0.55, INK); } // brows
-    eyes(4.4, hy + 7, hz + 2.4, sit && q.nap ? 0 : 1.55, 0.45, 0.6); if (sit && q.nap) for (const s of [-1, 1]) dab(3 * s, hy + 7.6, hz + 1.8, 0.4, 5.8 * s, hy + 6.6, hz + 2.1, 0.4, INK);
+    eyes(4.4, hy + 7, hz + 2.4, (sit && q.nap) || shut ? 0 : 1.55, 0.45, 0.6); if ((sit && q.nap) || shut) for (const s of [-1, 1]) dab(3 * s, hy + 7.6, hz + 1.8, 0.4, 5.8 * s, hy + 6.6, hz + 2.1, 0.4, INK);
     ball(...h(0, 11.2, -2), 1.35, C.rose, 0.8); const open = up ? 1.9 + 0.5 * sin(9 * t) : run ? 1.1 : 0; if (open) { dab(...h(0, 9.8, -5), open, ...h(0, 9.4, -5.6 - 0.5 * open), 0.8 * open, INK, 0.0035); if (open > 1.5) dot(...h(0, 10.4, -6.2), 0.9, C.red[0], 0.005); } else dab(...h(-1.3, 10, -4.8), 0.32, ...h(1.3, 10, -4.8), 0.32, INK, 0.0035);
     core(); if (!q.hat) for (const [x, y, z] of [[-2.6, -3, 9.4], [-0.6, -3.6, 9.9], [1.2, -3, 9.8], [2.9, -3.4, 9.2]]) dab(...h(x, y, z - 0.6), 0.6, ...h(1.5 * x, y - 1.4, z + 2.8), 0.12, C.singe[2 * li], 0.001); // singed tufts between his ears
     if (q.hat) { S(...h(0, 0.6, 9.4), 5.4, ...h(0, -0.2, 22.4), 0.7, C.paper, 1, 3); for (const s of [-1, 1]) { S(...h(11.2 * s, 0.4, 8.4), 1.1, ...h(3.4 * s, 1, 9), 3.1, C.paper, 1, 3.4); S(...h(0, 8.8 * s + 0.4, 8.2), 1.1, ...h(0, 3 * s, 9), 3.1, C.paper, 1, 3.4); } // a captain's hat, folded from the plane's paper: its point, and its brim turned up on four sides

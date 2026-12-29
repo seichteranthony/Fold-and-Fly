@@ -106,7 +106,7 @@ FBF.keeper = (function () {
     if (K[29] === 1 && K[28] === 0) return false; return (had > 0 && n === 0) || (K[EM] === 0 && top(K) > P_.float.lever && resting(K, Wn)); }
   const TOPS = new Float64Array(NE), CAN = new Float64Array(NE), CS = new Float64Array(NE), I0 = P_.motor.idlePull;
   function rise(f, o) { return f[o + 3] + (f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]) / (2 * P_.g); } // build 216: the height (m) that a plane has with its speed turned into height. A swing of the nose trades one for the other and leaves this alone. Only the thrust and the drag change it
-  function engine(K, M, c, ground) { // build 164: the engines in a step (proc/motor.js; spec 9.2). Each has a throttle, a switch, a charge, a blade count and a pull of its own (K[67] on: build 215), on the one motor M that they all have (the pool's bands are split evenly). K[34] is the plane's speed along its nose as the step reads it (m/s),
+  function engine(K, M, c, ground, s) { // build 164: the engines in a step (proc/motor.js; spec 9.2). Each has a throttle, a switch, a charge, a blade count and a pull of its own (K[67] on: build 215), on the one motor M that they all have (the pool's bands are split evenly). K[34] is the plane's speed along its nose as the step reads it (m/s),
     // K[35] 1 while an engine acts. c: the step's controls
     // Build 216 (Tony, 2026-12-24, 00:37: "The big throttle is meant to hit a target. The individual throttles are explicit 100-0% thrust, tap off."): the big throttle sets a target for the thrust of all engines together. Its center is the thrust that holds the plane level (K[TL], from the auto trim, with what the climb teaches it: K[TD]),
     // its top is all that they can give, and its bottom is none; the trim holds one attack, so over the center the plane climbs and under it it sinks. The engines that follow it share the target: they open together as a band weakens, as one stops, or as the hamster takes one (build 94's throttle trim). An engine's own throttle is its thrust, a
@@ -145,7 +145,8 @@ FBF.keeper = (function () {
       const d = K[EL + e] - K[EA + e]; K[EA + e] += d > 0 ? Math.min(d, LV.open * h) : Math.max(d, -(!by(e) && (soft || e === held) ? LV.open : LV.hold) * h);
       FBF.motor.run(M, K[EA + e], K[EX + e] === 1, K[ET + e], K[34], EO, K[EB + e]); K[ET + e] = Math.max(0, K[ET + e] - EO.nb * h); K[EF + e] = EO.T; K[EP + e] = EO.P; turn += EO.n; }
     // the hamster
-    const waits = (x) => ((m >> x) & 1) !== 0 && (K[EX + x] === 1 || K[EA + x] <= 1e-9); let need = held >= 0; for (e = 0; e < NE; e++) if (waits(e) && CS[e] < 0.9) need = true;
+    const deaf = c !== null && c[159] > s; // build 333: he stands still in his wheel while a jay screams. The super wind, the player's own press, goes on
+    const waits = (x) => !deaf && ((m >> x) & 1) !== 0 && (K[EX + x] === 1 || K[EA + x] <= 1e-9); let need = held >= 0; for (e = 0; e < NE; e++) if (waits(e) && CS[e] < 0.9) need = true;
     const cap = (x) => (K[EX + x] === 1 && (ground || !need) ? HP.over : 1); let go = K[GO] - 1; if (ground) { go = -1; for (e = 0; e < NE; e++) if (waits(e) && CS[e] < cap(e)) K[EW + e] = 1; }
     else { if (go >= 0 && !(waits(go) && CS[go] < 0.99 * cap(go))) go = -1; if (go < 0) for (e = 0; e < NE; e++) if (waits(e) && CS[e] < (K[EX + e] === 1 ? 0.98 * cap(e) : e === held ? 0.99 : 0.9) && (go < 0 || CS[e] < CS[go])) go = e; if (go >= 0) K[EW + go] = 1; }
     K[GO] = go + 1;
@@ -275,7 +276,7 @@ FBF.keeper = (function () {
       let ground = false; // build 201: the hamster's wind near the ground (low)
       if (q > K[3] && FBF.ring.has(ring, q)) { const o = FBF.ring.at(ring, q), qx = f[o + 20], qy = f[o + 21], qz = f[o + 22], qw = f[o + 23]; K[34] = f[o + 4] * 2 * (qx * qy - qw * qz) + f[o + 5] * (1 - 2 * (qx * qx + qz * qz)) + f[o + 6] * 2 * (qy * qz + qw * qx); ground = low(Wn, ring, q); K[VZ] = FBF.ring.has(ring, q - 1) ? T.rate * (rise(f, o) - rise(f, FBF.ring.at(ring, q - 1))) : f[o + 6]; K[WG] = f[o] * P_.g; K[AIR] = ground ? 0 : 1; } else K[AIR] = 0;
       if (ctl && Wn.pk) pool(K, Wn, ctl); // build 203: the pool's changes in this step (its engines, its pickups)
-      engine(K, Wn.grow.motor, ctl || null, ground); pulls(K, P, Wn.grow.ent);
+      engine(K, Wn.grow.motor, ctl || null, ground, s); pulls(K, P, Wn.grow.ent);
     }
     if (ctl && Wn && Wn.pk && ctl[78] > 0) Wn.pk.rank = ctl[78]; // build 219: the player promotes or demotes the plane, at home too
     if (ctl && Wn && Wn.pk && P[1] === 1) { FBF.pickups.spend(Wn.pk, ctl); if (ctl[38] > 0) Wn.pk.form = ctl[38] - 1; } // build 204: the part that the spider builds or takes off in this step, in the inventory. Build 205: and the form that she works toward
