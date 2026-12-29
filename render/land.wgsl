@@ -145,20 +145,20 @@ fn pieceAt(id: u32, vi: u32) -> vec2<u32> { // the ring's row and the column
 }
 struct LaOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) l: vec3<f32> } // where its paint lies in the washes' picture that comes in, and in the one that goes out
 @vertex fn vsLa(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> LaOut { let q = pieceAt(id, vi); let P = vec4<f32>(lva[q.x * u32(lnd.sg.z) + q.y].xyz, 1.0); return LaOut(cam.vp * P, into(lnd.kp, P), into(lnd.kq, P)); }
-@fragment fn fsLa(i: LaOut) -> @location(0) vec4<f32> { return vec4<f32>(tone(keyAt(i.k, i.l).rgb), 1.0); } // the land: its paint
+@fragment fn fsLa(i: LaOut) -> @location(0) vec4<f32> { PX = i.p; return vec4<f32>(tone(keyAt(i.k, i.l).rgb), 1.0); } // the land: its paint
 // The few pieces that the plane's shadow falls on, and the ground mesh, lay the shadow over it
-struct LsOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) s: vec4<f32>, @location(2) l: vec3<f32> } // s: its place on the plane's shadow's picture, 1 or more where it lies over the plane, how dark the shadow is there
-fn landAt(P: vec3<f32>) -> LsOut { let q = vec4<f32>(P, 1.0); var o: LsOut; o.p = cam.vp * q; o.k = into(lnd.kp, q); o.l = into(lnd.kq, q); o.s = vec4<f32>(dot(P, cam.shu.xyz) + cam.shu.w, dot(P, cam.shv.xyz) + cam.shv.w, 1.0 + dot(P, cam.sun.xyz) - cam.shc.x, 0.25 * cam.shc.z / 0.7 * mix(0.20, 0.55, smoothstep(12.0, 60.0, distance(P, cam.eye.xyz))) * step(0.5, cam.sun.w)); return o; }
+struct LsOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) s: vec4<f32>, @location(2) l: vec3<f32>, @location(4) g: vec3<f32> } // s: its place on the plane's shadow's picture, 1 or more where it lies over the plane, how dark the shadow is there
+fn landAt(P: vec3<f32>) -> LsOut { let q = vec4<f32>(P, 1.0); var o: LsOut; o.g = P; o.p = cam.vp * q; o.k = into(lnd.kp, q); o.l = into(lnd.kq, q); o.s = vec4<f32>(dot(P, cam.shu.xyz) + cam.shu.w, dot(P, cam.shv.xyz) + cam.shv.w, 1.0 + dot(P, cam.sun.xyz) - cam.shc.x, 0.25 * cam.shc.z / 0.7 * mix(0.20, 0.55, smoothstep(12.0, 60.0, distance(P, cam.eye.xyz))) * step(0.5, cam.sun.w)); return o; }
 @vertex fn vsLg(@location(0) p: vec3<f32>) -> LsOut { return landAt(p); } // the ground mesh under the plane, the triangles that the wheels touch
 fn shaded(k: vec3<f32>, l: vec3<f32>, s: vec4<f32>) -> vec4<f32> { // the paint with the plane's own shadow over it: a soft edge, and darker as it gets smaller, so it shows the height from far up too
   var c = keyAt(k, l).rgb; let q = s.xy; if (s.z < 1.0 && s.w > 0.0 && min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) { let e = 0.0035; c *= exp(-s.w * (textureSampleLevel(smap, ssam, q + vec2<f32>(e, e), 0.0).r + textureSampleLevel(smap, ssam, q + vec2<f32>(-e, e), 0.0).r + textureSampleLevel(smap, ssam, q + vec2<f32>(e, -e), 0.0).r + textureSampleLevel(smap, ssam, q - vec2<f32>(e, e), 0.0).r) * P_GREY); }
   return vec4<f32>(tone(c), 1.0);
 }
-@fragment fn fsLs(i: LsOut) -> @location(0) vec4<f32> { return shaded(i.k, i.l, i.s); }
-struct LhOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) s: vec4<f32>, @location(2) l: vec3<f32>, @location(3) w: vec2<f32> }
-@vertex fn vsLh(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> LhOut { let q = pieceAt(id, vi); let P = lva[q.x * u32(lnd.sg.z) + q.y].xyz; let o = landAt(P); return LhOut(o.p, o.k, o.s, o.l, P.xy); }
+@fragment fn fsLs(i: LsOut) -> @location(0) vec4<f32> { PX = i.p; PG = vec4<f32>(i.g, 1.0); return shaded(i.k, i.l, i.s); }
+struct LhOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) s: vec4<f32>, @location(2) l: vec3<f32>, @location(3) w: vec2<f32>, @location(4) g: vec3<f32> }
+@vertex fn vsLh(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> LhOut { let q = pieceAt(id, vi); let P = lva[q.x * u32(lnd.sg.z) + q.y].xyz; let o = landAt(P); return LhOut(o.p, o.k, o.s, o.l, P.xy, P); }
 fn inHole(w: vec2<f32>) -> bool { return lnd.gr.z > 0.5 && w.x > lnd.gr.x + 2.0 && w.x < lnd.gr.x + 14.0 && w.y > lnd.gr.y + 2.0 && w.y < lnd.gr.y + 14.0; } // the ground mesh under the plane draws itself (vsNr). Along its border both draw, so no gap shows where one lies lower, as at the stream
-@fragment fn fsLh(i: LhOut) -> @location(0) vec4<f32> { if (inHole(i.w)) { discard; } return shaded(i.k, i.l, i.s); } // the few pieces round the ground mesh. The others have no discard, so the GPU skips what they hide
+@fragment fn fsLh(i: LhOut) -> @location(0) vec4<f32> { PX = i.p; PG = vec4<f32>(i.g, 1.0); if (inHole(i.w)) { discard; } return shaded(i.k, i.l, i.s); } // the few pieces round the ground mesh. The others have no discard, so the GPU skips what they hide
 @vertex fn vsDp(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> @builtin(position) vec4<f32> { let q = pieceAt(id, vi); return cam.vp * vec4<f32>(lva[q.x * u32(lnd.sg.z) + q.y].xyz, 1.0); } // the land's depth alone
 @fragment fn fsDp() {}
 struct DhOut { @builtin(position) p: vec4<f32>, @location(0) w: vec2<f32> }
@@ -242,7 +242,7 @@ struct HuOut { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @loca
   let q = cam.vp * vec4<f32>(P.xyz, 1.0); let t = (cam.vp * vec4<f32>(P.xyz + n * 0.02 * d, 1.0)); let e = toPx(t) - toPx(q); let l = length(e); o.p = q; if (q.w > 0.5 && t.w > 0.5 && l > 1e-3) { o.p = q + vec4<f32>(e / l * h * vec2<f32>(2.0, -2.0) / bru.v.xy * q.w, 0.0, 0.0); }
   let m = mistAt(P.xyz, S.x, textureSampleLevel(ltex, lsam, vec2<f32>(R.x, P.w) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r, 1.0); o.c = veil(mix(vec3<f32>(0.075, 0.075, 0.085), vec3<f32>(0.24, 0.28, 0.33), m.y), m, skyLow(-v)); o.k = vec3<f32>(R.x, Q.w, h); return o;
 }
-@fragment fn fsHu(i: HuOut) -> @location(0) vec4<f32> { let S = bru.s.x; if (i.k.z < 0.6 * S) { discard; } let W = laidAt(i.p); return vec4<f32>(mix(W.rgb, tone(i.c), W.a), 1.0); }
+@fragment fn fsHu(i: HuOut) -> @location(0) vec4<f32> { PX = i.p; let S = bru.s.x; if (i.k.z < 0.6 * S) { discard; } let W = laidAt(i.p); return vec4<f32>(mix(W.rgb, tone(i.c), W.a), 1.0); }
 
 @group(0) @binding(47) var<storage, read> lgr: array<f32>; // the ground mesh's heights a meter apart, 17 by 17
 fn meshZ(p: vec2<f32>) -> f32 { // the ground mesh's height under p, or -1e9 outside it
@@ -269,7 +269,7 @@ const LNS = 4u; // the parts of a curve from one drawn row to the next
   let h = clamp(0.8 * W * cam.eye.w / d, 2.1 * S * W, 13.0 * S * W) * sqrt(clamp(k, 0.0, 1.0)) * mix(0.72, 1.0, 1.0 - x.x * x.x); let room = 1.9 * h + 3.0 * S; o.p = c + vec4<f32>(y * side * room * vec2<f32>(2.0, -2.0) / bru.v.xy * c.w, 0.0, 0.0); o.y = side * room; o.s = mix(sa, sb, t) - select(lnd.an.x, 0.0, e >= 10u); if (e >= 8u) { k *= crowned(q); } o.k = k; o.e = f32(e); // the road's strokes lie on the road (Tony, 2026-12-26: "Road detail strokes should be fixed"), also where the land's strokes hang on the camera
   let hz = textureSampleLevel(ltex, lsam, vec2<f32>(mix(sa, sb, t), mix(lra[7u * ka].y, lra[7u * kb].y, t)) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r; let mm = mistAt(q, mix(lra[7u * ka + 1u].x, lra[7u * kb + 1u].x, t), hz, 1.0); o.h = vec4<f32>(h, ppm, mm); return o;
 }
-@fragment fn fsLn(i: LnOut) -> @location(0) vec4<f32> {
+@fragment fn fsLn(i: LnOut) -> @location(0) vec4<f32> { PX = i.p;
   let S = bru.s.x; let e = i.e; let bank = e > 7.5; let h0 = i.h.x; let ppm = max(i.h.y, 1e-3); let rut = e > 11.5; let shore = bank && e < 9.5; let len = select(select(select(170.0, 58.0, bank), 21.0, shore), 13.0, rut) * (0.85 + 0.3 * hash1(e + 3.0)); let c = i.s / len + 0.61 * e; let id = floor(c); let t = c - id; let sd = hash1(id * 7.1 + e * 3.7); let sq = hash1((id - 1.0) * 7.1 + e * 3.7);
   let lg = log2(clamp(0.020 * ppm / S, 1e-4, 64.0)); let oc = floor(lg); let f = smoothstep(0.0, 1.0, lg - oc); let u0 = i.s * exp2(oc); // the bristles keep about one size on the screen: two sizes blend
   let y = i.y + (textureSampleLevel(ltex, lsam, vec2<f32>(i.s / 260.0, 0.11 * e + 0.07), 0.0).r - 0.5) * 1.1 * h0; let swell = 0.50 + 0.80 * smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.20, 1.0, t)) + 0.25 * (textureSampleLevel(ltex, lsam, vec2<f32>(i.s / 190.0, 0.13 * e + 0.31), 0.0).b - 0.5); let h = max(h0 * swell, 0.4 * S);
@@ -302,7 +302,7 @@ fn wvRow(k: f32, g: f32) -> Wv { let i = ring(u32(max(k, 0.0))); let nl = u32(ln
   let r = mix(R1.r, R2.r, f); let zf = mix(lra[7u * ring(u32(max(floor(k), 0.0))) + 1u].x, lra[7u * ring(u32(max(floor(k), 0.0) + 1.0)) + 1u].x, f); let hz = textureSampleLevel(ltex, lsam, vec2<f32>(s, r.y) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r; let mm = mistAt(q[0], zf, hz, 1.0);
   o.c = (1.0 - 0.95 * mm.x) * (1.0 - mix(0.80, 1.0, lnd.av.y) * mm.y) * smoothstep(1.9, 3.0, abs(r.y + r.z * (1.0 - 2.0 * g) - r.w)) * crowned(q[0]); return o; // under a bridge it ends, and behind a crown
 }
-@fragment fn fsWv(i: WvOut) -> @location(0) vec4<f32> {
+@fragment fn fsWv(i: WvOut) -> @location(0) vec4<f32> { PX = i.p;
   let px = i.h.x; let t = i.t.x; let h = i.t.y * (0.62 + 0.55 * smoothstep(0.0, 0.18, t) * (1.0 - smoothstep(0.35, 1.0, t))); let a = i.h.z * i.c * 0.80 * brush(t * px - h, (1.0 - t) * px, i.y, h, 0.42 * px, hairs(t * 3.0, i.y, h, abs(i.h.y)), abs(i.h.y), 0.03 + 0.10 * t); if (a < 0.004) { discard; }
   return vec4<f32>(tone(select(vec3<f32>(0.10, 0.20, 0.34), vec3<f32>(1.0, 0.995, 0.98), i.h.y < 0.0)), a * thin(laidAt(i.p).a)); // a deeper pull of the river's blue, or a pull of white where the light lies on a wave
 }
@@ -352,4 +352,4 @@ struct DtOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear
   let vi = vx & 3u; let D = dtr[vx >> 2u]; var o: DtOut; let v = cam.eye.xyz - D.p.xyz; let d = length(v); let near = v / d * (0.004 + 0.004 * d); let a = cam.vp * vec4<f32>(D.p.xyz + near, 1.0); let b = cam.vp * vec4<f32>(D.p.xyz + near + D.q.xyz, 1.0); let r = D.p.w * cam.eye.w / d; let A = toPx(a); let g = toPx(b) - A; let l = length(g); let x = select(vec2<f32>(0.0, -1.0), g / l, l > 0.01); let y = vec2<f32>(-x.y, x.x);
   let t = f32(vi & 1u); let side = f32(vi >> 1u) * 2.0 - 1.0; let room = r + 1.0; let q = vec2<f32>(mix(-room, l + room, t), side * room); let P = A + x * q.x + y * q.y; o.p = vec4<f32>(P * vec2<f32>(2.0, -2.0) / bru.v.xy * a.w, a.z, a.w); o.q = q; o.k = vec4<f32>(l, r, D.q.w, 0.0); return o;
 }
-@fragment fn fsDt(i: DtOut) -> @location(0) vec4<f32> { let t = clamp(i.q.x / max(i.k.x, 1e-3), 0.0, 1.0); let r = i.k.y * mix(1.0, 0.45, t * step(1.5 * i.k.y, i.k.x)); let e = length(vec2<f32>(i.q.x - clamp(i.q.x, 0.0, i.k.x), i.q.y)); let a = smoothstep(r + 0.6, r - 0.6, e) * abs(i.k.z); if (a < 0.01) { discard; } let W = seasons(); return vec4<f32>(tone(select(mix(INK, mix(vec3<f32>(0.15, 0.24, 0.13), vec3<f32>(0.25, 0.18, 0.11), max(W.z, W.w)), 0.7 * lnd.fl.w), mix(vec3<f32>(0.93, 0.56, 0.64), vec3<f32>(0.74, 0.40, 0.15), step(W.x, W.z)), i.k.z < 0.0)), a * laidAt(i.p).a); } // under 0: a petal or a leaf that fell from a tree
+@fragment fn fsDt(i: DtOut) -> @location(0) vec4<f32> { PX = i.p; let t = clamp(i.q.x / max(i.k.x, 1e-3), 0.0, 1.0); let r = i.k.y * mix(1.0, 0.45, t * step(1.5 * i.k.y, i.k.x)); let e = length(vec2<f32>(i.q.x - clamp(i.q.x, 0.0, i.k.x), i.q.y)); let a = smoothstep(r + 0.6, r - 0.6, e) * abs(i.k.z); if (a < 0.01) { discard; } let W = seasons(); return vec4<f32>(tone(select(mix(INK, mix(vec3<f32>(0.15, 0.24, 0.13), vec3<f32>(0.25, 0.18, 0.11), max(W.z, W.w)), 0.7 * lnd.fl.w), mix(vec3<f32>(0.93, 0.56, 0.64), vec3<f32>(0.74, 0.40, 0.15), step(W.x, W.z)), i.k.z < 0.0)), a * laidAt(i.p).a); } // under 0: a petal or a leaf that fell from a tree

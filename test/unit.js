@@ -6,7 +6,7 @@
 'use strict';
 const path = require('path'), root = path.join(__dirname, '..');
 for (const f of ['shared/build.js', 'shared/consts.js', 'shared/layout.js', 'shared/phys.js', 'shared/vec.js', 'proc/grow.js', 'proc/frame.js', 'proc/lattice.js', 'proc/air.js', 'proc/valley.js', 'proc/farm.js', 'proc/world.js', 'proc/pickups.js', 'proc/loot.js', 'proc/energy.js', 'proc/blocks.js',
-  'proc/rng.js', 'proc/clock.js', 'proc/inputs.js', 'proc/ring.js', 'proc/pacer.js', 'proc/slowmo.js', 'proc/nav.js', 'proc/pip.js', 'proc/opts.js', 'proc/rig.js', 'proc/motor.js', 'proc/keeper.js', 'proc/grown.js', 'proc/webs.js', 'proc/spider.js', 'proc/float.js', 'proc/crane.js', 'proc/trim.js', 'proc/leave.js', 'proc/stands.js', 'proc/ends.js', 'proc/split.js', 'proc/slide.js', 'proc/shots.js', 'proc/gunlook.js', 'proc/gunner.js', 'proc/crewlook.js', 'proc/sister.js', 'proc/jump.js', 'proc/kitchen.js', 'proc/board.js', 'proc/crew.js', 'proc/touch.js', 'proc/grip.js', 'proc/sound.js', 'proc/wild.js', 'proc/arms.js', 'proc/speaker.js', 'proc/hear.js', 'proc/music.js', 'render/render.js', 'render/land.js', 'test/cpu_step.js', 'test/cpu_air.js']) require(path.join(root, f));
+  'proc/rng.js', 'proc/clock.js', 'proc/inputs.js', 'proc/ring.js', 'proc/pacer.js', 'proc/slowmo.js', 'proc/nav.js', 'proc/pip.js', 'proc/opts.js', 'proc/rig.js', 'proc/motor.js', 'proc/keeper.js', 'proc/grown.js', 'proc/webs.js', 'proc/spider.js', 'proc/float.js', 'proc/crane.js', 'proc/trim.js', 'proc/leave.js', 'proc/stands.js', 'proc/ends.js', 'proc/split.js', 'proc/slide.js', 'proc/shots.js', 'proc/gunlook.js', 'proc/gunner.js', 'proc/camp.js', 'proc/crewlook.js', 'proc/sister.js', 'proc/jump.js', 'proc/kitchen.js', 'proc/board.js', 'proc/crew.js', 'proc/touch.js', 'proc/grip.js', 'proc/sound.js', 'proc/wild.js', 'proc/arms.js', 'proc/speaker.js', 'proc/hear.js', 'proc/music.js', 'render/render.js', 'render/land.js', 'test/cpu_step.js', 'test/cpu_air.js']) require(path.join(root, f));
 const F = globalThis.FBF, PHYS = F.PHYS, out = []; let fails = 0;
 const test = (name, ok, note) => { out.push((ok ? 'ok   ' : 'FAIL ') + name + (note ? ' | ' + note : '')); if (!ok) fails++; };
 const run = (g) => { let r; do r = g.next(); while (!r.done); return r.value; };
@@ -1362,6 +1362,7 @@ require('./unit_farm.js')(F, test); // the farmyard (test/unit_farm.js runs alon
 require('./unit_fold.js')(F, test); // the creases in the paper (test/unit_fold.js runs alone too)
 require('./unit_talk.js')(F, test); // the crew's talk (test/unit_talk.js runs alone too)
 require('./unit_shots.js')(F, test); // the first gun
+require('./unit_camp.js')(F, test); // the campfire and its light
 require('./unit_crew.js')(F, test); // the crew aboard
 require('./unit_sister.js')(F, test); require('./unit_jump.js')(F, test); // Sister at work
 require('./unit_wreck.js')(F, test); // the spider on a wreck with no engine

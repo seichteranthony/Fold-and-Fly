@@ -165,7 +165,7 @@ fn ribbon(s: Stroke, vi: u32) -> SOut {
   return o;
 }
 const INK = vec3<f32>(0.085, 0.075, 0.07); const BRN = vec3<f32>(0.30, 0.185, 0.105); const RED = vec3<f32>(0.74, 0.16, 0.10); const ORANGE = vec3<f32>(0.93, 0.50, 0.10); const PAPER = vec3<f32>(0.988, 0.976, 0.953);
-fn tone(c: vec3<f32>) -> vec3<f32> { return turnedBy(c, bru.s.w); } // dark mode (draw.wgsl's turnedBy), by the brush's own numbers: not every picture of the brush has the camera's
+fn tone(c: vec3<f32>) -> vec3<f32> { return lit(c, bru.s.w); } // dark mode and a fire's light (draw.wgsl's lit), dark mode by the brush's own numbers: not every picture of the brush has the camera's
 fn tex(u: f32, v: f32) -> f32 { return textureSampleLevel(btex, bsam, vec2<f32>(u, v) * 0.00390625, 0.0).r; }
 fn grainAt(p: vec2<f32>) -> f32 { return 0.5; } // no grain on the screen (Tony, 2026-12-25, 15:07: "The paper grain feels like a dirty screen kinda."): white paper is clean, a stroke's grain is its own bristles, and the land's washes carry theirs on the ground (land.wgsl's grainOn). It stays for the trees' paint alone (forestlab), which still asks for it
 fn hash1(x: f32) -> f32 { return fract(sin(x * 12.9898 + 4.1414) * 43758.5453); }
@@ -189,7 +189,7 @@ fn shaken(u: f32, seed: f32, sh: f32, ppm: f32, h: f32) -> vec3<f32> { // the sh
 @fragment fn fsKc(i: SOut) -> @location(0) vec4<f32> { // the core of a stroke, for its depth alone (brush.js's solid): what the brush leaves out at its ends and its edge, a rib under the paper, a loose web and a leg that is not there yet have none
   let t = i.q.x / i.l.x; if (t < 0.0 || t > 1.0 || abs(i.q.y) > 0.8 * mix(i.l.y, i.l.z, t) || i.k.z == K_RIB || i.k.z == K_WEB || i.k.z == K_PALE || i.k.z == K_FOLD) { discard; } return vec4<f32>(0.0);
 }
-@fragment fn fsK(i: SOut) -> @location(0) vec4<f32> { return stroked(i); }
+@fragment fn fsK(i: SOut) -> @location(0) vec4<f32> { PX = i.p; return stroked(i); }
 fn stroked(i: SOut) -> vec4<f32> { // the ink of a stroke at one px of it (yard.wgsl's lines are the same strokes)
   let S = bru.s.x; let x = i.q.x; let u = i.q.z; let L = i.l.x; let kind = i.k.z; let seed = i.k.y; let len = max(abs(i.k.x), 1e-4); let sh = i.k.w; let ppm = abs(i.l.w);
   if (dot(i.m.xy, i.m.xy) > 0.5 && dot(i.m.xy, i.q.xy) < 0.0) { discard; } if (dot(i.m.zw, i.m.zw) > 0.5 && dot(i.m.zw, i.q.xy - vec2<f32>(L, 0.0)) >= 0.0) { discard; } // past the line that halves the corner: the next piece's place
@@ -226,10 +226,10 @@ fn stroked(i: SOut) -> vec4<f32> { // the ink of a stroke at one px of it (yard.
 }
 
 // ---- The paper: clean white, and a shade darker from its inside. It hides what lies behind it
-@fragment fn fsPB(i: POut) -> @location(0) vec4<f32> { let inside = step(i.c.x, 0.87); let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(tone(plume(i.v, i.q, small) * (1.0 - 0.10 * inside)), 1.0); } /* build 262: a square of feathers */ return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * (1.0 - 0.07 * inside)), 1.0); }
+@fragment fn fsPB(i: POut) -> @location(0) vec4<f32> { PX = i.p; let inside = step(i.c.x, 0.87); let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(tone(plume(i.v, i.q, small) * (1.0 - 0.10 * inside)), 1.0); } /* build 262: a square of feathers */ return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * (1.0 - 0.07 * inside)), 1.0); }
 // ---- The land for now: bare white paper that hides what lies behind it, with the outline of the plane's shadow
-@fragment fn fsWB(i: WOut) -> @location(0) vec4<f32> { return land(i.w); }
-@fragment fn fsTB(i: TOut) -> @location(0) vec4<f32> { let w = i.w; let c = land(w); if (w.x > cam.pat.x && w.x < cam.pat.z && w.y > cam.pat.y && w.y < cam.pat.w) { discard; } return c; }
+@fragment fn fsWB(i: WOut) -> @location(0) vec4<f32> { PX = i.p; return land(i.w); }
+@fragment fn fsTB(i: TOut) -> @location(0) vec4<f32> { PX = i.p; let w = i.w; let c = land(w); if (w.x > cam.pat.x && w.x < cam.pat.z && w.y > cam.pat.y && w.y < cam.pat.w) { discard; } return c; }
 fn land(w: vec3<f32>) -> vec4<f32> { return vec4<f32>(tone(mix(PAPER, INK, 0.6 * shadowLine(w))), 1.0); }
 
 // ---- The spider's lines, from the game's own buffers (proc/main.js's craneLines and ghostLines; draw.wgsl's vsC and vsG draw them plain): the crane with its string, her webs, and the legs that the float's plane does not have yet. An instance a line: its two ends
@@ -248,7 +248,7 @@ fn ringOf(q: vec2<f32>, r0: f32, hw: f32, px: f32, sd: f32, sh: f32, dry: f32) -
   let S = bru.s.x; let C = 6.2831853 * r0 * px; let u = fract(atan2(q.y, q.x) / 6.2831853 + 0.159 * sd); let hf = max(hw * px, 0.62 * S); let mv = shaken(u, sd, sh, C, hf); let y = (length(q) - r0) * px + 0.5 * mv.x; let h = mv.z * hf; let br = hairs(u * 7.0, y, h, sd);
   return mv.y * max(brush(u * C, (1.0 - u) * C + 4.0 * h, y, h, 0.32 * C, br, sd, dry + 0.12 * u), brush(u * C + C, 4.0 * h - u * C, y, h, 0.32 * C, br, sd, dry + 0.12));
 }
-@fragment fn fsWh(i: WhOut) -> @location(0) vec4<f32> {
+@fragment fn fsWh(i: WhOut) -> @location(0) vec4<f32> { PX = i.p;
   let S = bru.s.x; let r = length(i.q); let px = 1.0 / max(length(vec2<f32>(length(dpdx(i.q)), length(dpdy(i.q)))) * 0.7071, 1e-5); let kind = i.k & 3u; let sd = i.m.x; let sh = i.m.y; let disc = smoothstep(1.0 + 0.9 / px, 1.0 - 0.6 / px, r);
   if (i.k >= 4u) { // its rim from the side: the way round (rad), and the way across (0 to 1)
     let v = i.q.y; let br = tex(i.q.x * 60.0 + sd * 9.0, v * 9.0 + sd * 3.0); if (kind == 1u) { let g = abs(fract(i.q.x * 2.5464791) - 0.5); let edge = step(0.36, abs(v - 0.5)); let bar = smoothstep(0.17, 0.11, g); if (max(edge, bar) < 0.03) { discard; } return vec4<f32>(tone(mix(vec3<f32>(0.40, 0.40, 0.385), vec3<f32>(0.30, 0.30, 0.29), edge) * (0.85 + 0.35 * br)), max(edge, bar)); }
@@ -269,7 +269,7 @@ struct TkOut { @builtin(position) p: vec4<f32>, @location(0) w: vec3<f32>, @loca
   let ax = normalize(b.xyz - a.xyz); let e1 = normalize(cross(ax, select(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 0.0, 1.0), abs(ax.z) < 0.9))); let e2 = cross(ax, e1); let up = array<f32, 6>(-1.0, -0.7071, 0.0, 0.0, 0.7071, 1.0)[k];
   var o: TkOut; o.n = sqrt(max(0.0, 1.0 - up * up)) * (cos(t) * e1 + sin(t) * e2) + up * ax; o.w = select(a.xyz, b.xyz, k > 2u) + a.w * o.n; o.p = cam.vp * vec4<f32>(o.w, 1.0); o.q = vec3<f32>(t * a.w, dot(o.w - a.xyz, ax), a.w); o.s = f32(ii) * 7.0; return o;
 }
-@fragment fn fsTk(i: TkOut) -> @location(0) vec4<f32> {
+@fragment fn fsTk(i: TkOut) -> @location(0) vec4<f32> { PX = i.p;
   let n = normalize(i.n); let v = normalize(cam.eye.xyz - i.w); let f = clamp(dot(n, v), 0.0, 1.0); let k = 24.0 / max(i.q.z, 0.05); let br = 0.6 * tex(i.q.x * k * 2.0 + i.s, i.q.y * k * 0.16) + 0.4 * tex(i.q.x * k * 5.0 + 9.0, i.q.y * k * 0.4 + i.s); let soft = tex(i.w.x * 9.0 + i.w.z * 5.0, i.w.y * 9.0 - i.w.z * 7.0);
   let px = max(fwidth(f), 1e-4); let side = 0.5 + 0.5 * dot(n, normalize(vec3<f32>(-0.55, -0.35, 0.45))); let wash = 0.34 + 0.34 * (1.0 - side) + 0.22 * (1.0 - f) + 0.16 * (soft - 0.5); let bark = smoothstep(0.56, 0.74, br) * (0.35 + 0.45 * (1.0 - side)); let edge = smoothstep(0.30 + 0.12 * (br - 0.5) + px, 0.30 + 0.12 * (br - 0.5) - px, f);
   let c = mix(PAPER, mix(INK, vec3<f32>(0.30, 0.22, 0.16), 0.55 * side), clamp(wash + bark, 0.0, 0.94)); return vec4<f32>(tone(mix(c, INK, max(edge, 0.7 * shadowLine(i.w)))), 1.0);
@@ -304,5 +304,5 @@ fn prop(i: ROut) -> vec4<f32> {
   }
   if (a < 0.004) { discard; } return vec4<f32>(tone(col), min(a, 0.98));
 }
-@fragment fn fsR(i: ROut) -> @location(0) vec4<f32> { return prop(i); }
-@fragment fn fsRc(i: ROut) -> @location(0) vec4<f32> { let c = prop(i); if (c.a < 0.45) { discard; } return c; } // a prop's depth: its circle, its S and its blades, not the air between them
+@fragment fn fsR(i: ROut) -> @location(0) vec4<f32> { PX = i.p; return prop(i); }
+@fragment fn fsRc(i: ROut) -> @location(0) vec4<f32> { PX = i.p; let c = prop(i); if (c.a < 0.45) { discard; } return c; } // a prop's depth: its circle, its S and its blades, not the air between them

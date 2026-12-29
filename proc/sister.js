@@ -10,7 +10,7 @@ FBF.sister = (function () {
   // wait: the plane has stood so long before she goes (s). look: how long she waits for the page's word on the sheets that lie about (s). far: how far she goes for one (m). clear: she takes no sheet of the plane that is nearer to her seat than this (m). speed, arc, least: a leap for paper: m/s, its height in shares of its length, and its least time (s). grab, pull: she picks a sheet up, or pulls one off the plane (s). fold: she folds the veil (s)
   // late: she cuts a claw that holds the wing so long after it closed (s). dash, quick: a leap at a bird: m/s, and its least time (s). hit: how long a blow is seen (s). cool: her rest between two fights (s). chain: a second bird that bites within this way of the first is next (m). reach: how far she goes for a bird (m).
   // push: a blow in the face (N s), under half of a slingshot's hit (1.3e-3). It comes off the bird's health (build 281), and she strikes on for as long as the bird bites. So a quarter of its health within 5 s makes it let go, by the rule for every hit. chop: the Chopper's cut (N s): it takes a foot off a bald eagle of any level at once, and off the golden eagle at the second cut. drop: how long a foot is seen as it falls (s)
-  const make = () => ({ veil: { on: true, t: 0, fly: null }, job: null, still: 0, asked: -1, cool: 0, feet: [], blows: 0, cuts: 0, sheets: 0, taken: 0, tool: 0, outs: 0 });
+  const make = () => ({ veil: { on: true, t: 0, fly: null }, job: null, still: 0, asked: -1, cool: 0, feet: [], blows: 0, cuts: 0, sheets: 0, taken: 0, tool: 0, outs: 0, out: false }); // out: she sits at the campfire (proc/camp.js)
   const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), ease = (u) => u * u * (3 - 2 * u), V = [0, 0, 0], H = [0, 0, 0];
   function design(W, p, o) { FBF.crew.rot(W.turn, -1, p[0] - W.mid[0], p[1] - W.mid[1], p[2] - W.mid[2], o); for (let c = 0; c < 3; c++) o[c] += W.c[c]; return o; } // a place in the world, in the plane's own frame as the page shows the plane
   // ---- what she goes for
@@ -28,7 +28,7 @@ FBF.sister = (function () {
   function prey(W, M, X, from, far) { let best = null, m = far; for (const b of X.birds) { if (!biter(b)) continue; const d = len(face(W, b, H), from); if (d < m) { m = d; best = b; } } return best; } // the nearest bird that bites
   const go = (N, M, J, T) => { J.st = 'out'; J.t = 0; J.a = M.p.slice(); J.T = T; N.job = J; };
   function pick(W, B, M, Sx, X) { // a new errand, or none
-    const N = B.nun; if (X.birds && N.cool <= 0) { // an eagle's feet come at the plane: she meets them there with her Chopper. She leaps just in time, so the cut falls before they close
+    const N = B.nun; if (N.out) return; if (X.birds && N.cool <= 0) { // an eagle's feet come at the plane: she meets them there with her Chopper. She leaps just in time, so the cut falls before they close
       for (const b of X.birds) { const left = comes(b); if (left <= 0.05) continue; const g = design(W, X.grip(b), [0, 0, 0]); if (left <= Math.max(SI.quick, len(g, M.p) / SI.dash)) { go(N, M, { kind: 'foot', b: b, at: g }, left); return; } }
       const b = prey(W, M, X, M.p, SI.reach); if (b) { go(N, M, { kind: 'bird', b: b }, Math.max(SI.quick, len(face(W, b, H), M.p) / SI.dash)); return; } }
     if (N.veil.on || N.veil.fly || !X.sheets || N.still < SI.wait) return; // a new veil: only at a stop

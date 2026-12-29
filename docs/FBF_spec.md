@@ -86,13 +86,14 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The cameras (9.5): the following cam, the crash camera, and the small viewport (the bird camera's window), which orbits the plane while no bird exists and looks at the spider after a double tap (b215). The GPU holds the view on the plane that the frame draws (b208). The eye keeps a free line over the ground to the plane (b224).
 - The ground (9.6): turf in which a wreck wobbles before it lies still (6.5, b284), the gear on its springy legs (b212), the float that carries a plane at rest on the ghosts of its missing legs (b213), the spider's crane that winches a plane over which lies on its back or its side (b214), wheels that roll, the floor's contacts, the rest as a part of the flight, the take-off, and Home.
 - The world, in part (5): the endless valley from its equation, the gravel road with its bridges, a house, the start's tree, the start at rest on the road, and the pickups along the road. It is drawn in brush, with washes, stipple and rocks, and the woods of cherry, elm, birch and oak stand along it, solid from 25 mm on, through four seasons (b256; `render/README.md`, `forestlab/README.md`). The sun and the moon cross the sky, and the paper casts the outline of its shadow (b216).
-- The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238), and so do the raven (b243), the falcon and the starlings (b248), and the eagle (b251). The other birds' calls wait for those birds, the fire's sound waits for a fire, and the nine guns' sounds (b242) wait for the first gun.
+- The sound (14): the wind, the paper's rustle, the frame's creak, each engine's prop, the stream, and a crash's breaks, live from the step (b226), and Tony's general theme behind them (b228). The crickets and the frogs sing at night (b236). His battle theme plays while a merlin fights (b237). The merlin and the crow call (b238), and so do the raven (b243), the falcon and the starlings (b248), and the eagle (b251). The other birds' calls wait for those birds, the campfire crackles (b306), and the nine guns' sounds (b242) wait for the first gun.
 - The first birds (12.9): the merlin that bites paper and sticks off the plane, and the crow that trades (11.3), as cut paper outside our drawing and brush strokes inside it (b237). The raven that drops stones on the wing (12.10, b243), with levels 1 to 10 (b245). The falcon that strikes the wing's root with its fists (12.11, b248), with levels 1 to 10. The flock of starlings that takes one part each off the wing tips (12.12, b248), 6 birds at level 1 and 24 at level 10. The golden eagle, the boss at level 10, that tears off half of the tail or more (12.13, b251). The bald eagle that charges at the tail in the waves before the boss (12.17, b258). The waves that they come in, with levels that go up (12.14, b251). From b262 on each bird leaves a chest of loot, and the spider dresses the plane in its feathers (12.18).
 - The first gun (13.3, 13.6, b249): Professor Pip fires a light slingshot out of the cabin's left window, or from the open hull while the plane has no cabin. He aims by himself at the nearest bird, and a tap gives him a target. He spares the crow. His shots fly by their weight and drag, a hit turns a part of a bird into strokes and then takes it off, and each shot kicks the plane. His look is a setting (Tony, 2026-12-26: "Make it a setting."): ink on paper, brush strokes or cut paper. The gun has its small size alone. The other sizes, the other gunners and the merges are not built.
 - Gerald, Harold, Sister and the Hundred Ants come aboard one by one, at landings and after birds, and sit at their seats (11.4, b278). Sister fetches paper for her veil at a stop and fights the birds that bite (11.4, b282). Gerald takes one hard hit for the plane when the player taps his shield, and after him Lenny comes aboard at landings and jumps by himself (11.4, b286). Remy hosts his cooking show in the cabin (11.4, b291). Harold and the Hundred Ants have no work yet.
 - Charlotte the spider has a body (11.2, b272): she walks along the sticks to each part, glues it, leaps on a thread now and then, and rides behind the tail when nothing waits.
 - Captain Chris P. Hamster (11.1, b268): he runs along the plane's sticks to the band that needs him, winds it inside his wheel (a real one from b277), and rests at the back of the cabin. The small viewport looks at him after a double tap.
 - The crew's talk (11.5, b275): the small viewport looks at the one who speaks, and a speech bubble comes off them over the main picture. Pip, Chris, Charlotte and the crow talk.
+- The campfire (13.12, b306): at night, when the plane stands, those aboard sit round a fire of matchsticks beside it, in its dim light. The throttle calls them back. Its games are not built.
 - The options (4.5), the save of a flight (16), smooth frames (15), and the accept test on the phone (15.6).
 
 **In build 94, not yet in the new code** [b94]:
@@ -109,7 +110,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The rest of the final look (5.1): the birds by the brush itself, and the curl of loose paper. The creases in the paper are in build 305 (5.1). The farmyard at the start is in build 301 (5.3). The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
 - The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
-- The spider's two scenes, the rule of the starts and the paper start button (4.2), the Remove ads button (4.6), and the campfire nights (13.12).
+- The spider's two scenes, the rule of the starts and the paper start button (4.2), the Remove ads button (4.6), and the games of the campfire nights (13.12; the camp itself is in build 306).
 
 **Waits for Tony's specs**: 2.5.
 
@@ -147,7 +148,7 @@ Build 226 is the sound (14), which Tony tuned on a test page of its own (`soundl
    - the growth's design page, shrinkage, storage and materials (9.1)
    - the run: the waiting plane, the stock, the crow's trades, the save of the stock, and the game over (4)
    - the look (5.1)
-   - then, in Tony's order: the grapple (12.6), the story scenes at the landing places, and the crew phase (13) with its campfire nights (13.12)
+   - then, in Tony's order: the grapple (12.6), the story scenes at the landing places, and the crew phase (13) with the campfire's games (13.12)
 
 ### 2.3 Tony's calls that wait for their build
 
@@ -1845,6 +1846,10 @@ Tony, 18:25: "C may come with a mini game while the spider repairs on the ground
   - The night drags on while the plane is stopped. [Claude's reading: the moon holds its place in the sky, and it moves on when the plane does. In flight a night is 2 minutes (5.1).]
   - The fire crackles, and the crew sit in its glow, while the spider mends the plane.
   - Throttle on ends the campfire: the crew run to their posts (13.3). [Claude's reading: the player may also leave before the repair is done.]
+- **The camp and its light** [b306, `proc/camp.js`; Tony, 2026-12-29, on its look: "Yes, like this", and on the live game: "Put it in"; Tony, 2026-12-26: "fire should cast light a night in a way that looks interesting in our art style.", "Cheaply.", "First fire light work is the campfire cookout scene.", and on 2026-12-27 to its drawing: "Build it"]:
+  - At night, once the plane has stood for 2.5 s, those aboard leap out one after the other and sit round a fire of matchsticks beside it. Charlotte works on, and Chris comes when he has no band to wind. The view goes to the camp, with the plane behind it [Claude]. The throttle or a fighting bird calls them back. A Lenny who came aboard (11.4) sits in Gerald's place, and Remy cooks in his thimble there [Claude].
+  - The light: where the fire reaches, each color comes back as it is by day, in a dim warm wash that thins with the square of the way. At the camp the night closes in round it, in light mode too, and the ground in front of the fire stays calm and dark for a game [Tony, 2026-12-29, to the first, bright form: "It's too weirdly bright and not an intimate backdrop for a simple card game or other parked activities."]. At night only. There is one light, so the fires of 13.11 can use the same one. How far it reaches goes with the square root of what burns.
+  - Not in it: the mini games and the bets.
 
 ## 14. Sound [new]
 

@@ -88,7 +88,7 @@ FBF.render = (function () {
     return R;
   }
   async function ready(R) { R.pipe = await R.pipePromise; R.wpipe = await R.wpipePromise; R.tpipe = await R.tpipePromise; R.lpipe = await R.lpipePromise; R.gpipe = await R.gpipePromise; R.cpipe = await R.cpipePromise; R.opipe = await R.opipePromise; R.hpipe = await R.hpipePromise; await R.bpipePromise; R.upipe = await R.upipePromise; if (!R.base) R.aimPipe = await R.aimPromise; if (R.nq) { if (!R.base) R.spipe = await R.spipePromise; R.ppipe = await R.ppipePromise; R.ppipeIn = await R.ppipeInPromise; if (!R.base) { R.vsPipe = await R.vsPromise; R.vrPipe = await R.vrPromise; R.vjPipe = await R.vjPromise; R.vpPipe = await R.vpPromise; } } return R; }
-  const CAMF = 72; // the camera's uniform in floats (render/draw.wgsl's Cam: 288 bytes; build 198 adds gnd, build 199 pat and fog, build 216 the sun, the shadow's picture and the disc in the sky)
+  const CAMF = 80; // the camera's uniform in floats (render/draw.wgsl's Cam: 320 bytes; build 198 adds gnd, build 199 pat and fog, build 216 the sun, the shadow's picture and the disc in the sky, and the campfire's build a fire's light)
   const SHADE = { size: 1024, line: 1 / 420, dark: 0.7, more: 1.12 }; // build 216, Claude's numbers: the shadow picture's side (px), the outline's half width as a share of the screen's short side, how strong it shows, and how far the picture reaches past the plane's own reach
   const LAMP = { up: 45, side: 5 }; // the light that casts the plane's shadow (Tony, 2026-12-25, 15:05: "Take away the sky travel moving light point for the plane shadow strokes, so it's a cleaner height indicator. Put it behind the camera."). It stands still: behind the plane's heading, side degrees to its left as the following cam does (proc/nav.js's SIDE), and up degrees over the ground (Claude's number: at 45 the shadow lies as far ahead of the plane as the plane is high, and a tail hides it only near the ground).
   // So the shadow lies straight under the plane on the screen. On the ground they meet, and with the height the shadow goes down the screen and gets smaller, and by nothing else. It hangs on the heading and not on the camera itself, so a crash's swing round the plane does not move it (build 223: "it's wierd on the camera"). Up to build 235 the sun and the moon cast it from their orbit
@@ -100,6 +100,7 @@ FBF.render = (function () {
     const T = SKY.day + SKY.night, A = SKY.pace, D = Math.PI / 180; let q = t % T; if (q < 0) q += T; const moon = q >= SKY.day, f = moon ? (q - SKY.day) / SKY.night : q / SKY.day; let i = 0; while (i < A.length - 2 && f > A[i + 1][0]) i++;
     const a = (A[i][1] + (A[i + 1][1] - A[i][1]) * (f - A[i][0]) / (A[i + 1][0] - A[i][0])) * D, go = -Math.cos(a), side = Math.sin(a) * Math.sin(SKY.tilt * D); o[0] = go * Math.cos(az) - side * Math.sin(az); o[1] = go * Math.sin(az) + side * Math.cos(az); o[2] = Math.sin(a) * Math.cos(SKY.tilt * D); o[3] = moon ? 2 : 1; return o;
   }
+  function nightOf(R) { const s = R.shade && R.shade.sky ? R.shade.sun : null; return s ? FBF.land.night(s[3] === 2, Math.asin(s[2]) * 180 / Math.PI) : 0; } // how much of the night is here (build 283's one number, render/land.js's night): 0 by day, 1 with the moon up
   function lamp(az, o, up = LAMP.up, side = LAMP.side) { const D = Math.PI / 180, a = az - Math.PI - side * D, u = up * D; o[0] = Math.cos(u) * Math.cos(a); o[1] = Math.cos(u) * Math.sin(a); o[2] = Math.sin(u); return o; } // the way to the shadow's light for a plane that heads for az (rad, from x to y); up, side: a view that stands elsewhere has its own (brushlab)
   function turned(az, head, i, dt) { let d = (head - az) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; return az + d * (1 - Math.exp(-dt / SKY.turn[i])); } // an orbit's way after dt s toward the heading, at the pace i of SKY.turn
   const SKY0 = SKY.day * SKY.start; // the sky's time when the page opens
@@ -206,6 +207,7 @@ FBF.render = (function () {
       const n = Math.hypot(L[0], L[1]) || 1; SU[0] = -L[1] / n; SU[1] = L[0] / n; SU[2] = 0; SV[0] = L[1] * SU[2] - L[2] * SU[1]; SV[1] = L[2] * SU[0] - L[0] * SU[2]; SV[2] = L[0] * SU[1] - L[1] * SU[0]; // (the light never comes from the zenith)
       const du = SU[0] * S.at[0] + SU[1] * S.at[1] + SU[2] * S.at[2], dv = SV[0] * S.at[0] + SV[1] * S.at[1] + SV[2] * S.at[2];
       for (let i = 0; i < 3; i++) { c[52 + i] = L[i]; c[56 + i] = k * SU[i]; c[60 + i] = k * SV[i]; } c[55] = on ? 1 : 0; c[59] = 0.5 - k * du; c[63] = 0.5 - k * dv; c[64] = L[0] * S.at[0] + L[1] * S.at[1] + L[2] * S.at[2]; c[65] = Math.max(1, SHADE.line * Math.min(R.w, R.h)); c[66] = SHADE.dark; c[67] = S.sun[2];
+      { const Fr = R.fire, n9 = Fr && Fr[3] > 0 ? nightOf(R) : 0; for (let i = 0; i < 4; i++) c[72 + i] = n9 > 0 ? Fr[i] : 0; c[42] = Fr ? (R.close || 0) * n9 : 0; c[76] = Fr ? Fr[4] : 0; c[77] = n9; c[78] = R.w; c[79] = R.h; } // a fire's light (proc/camp.js): its place, its reach and its clock. By day it has none
       c[68] = R.valley && S.sky ? S.sun[3] : 0; c[69] = Math.tan(SKY.size * Math.PI / 180); c[70] = S.sun[0]; c[71] = S.sun[1]; }
     R.dev.queue.writeBuffer(R.cam, 0, c);
     if (aim && aim.on) aimAt(R, enc, aim, fn[FBF.FN.step]);
@@ -326,7 +328,7 @@ FBF.render = (function () {
       P.color.view = P.tex.createView(); P.depthAtt.view = P.dtex.createView(); P.w = w; P.h = h; P.src.texture = P.tex; P.size[0] = w; P.size[1] = h;
     }
     const c = P.c; c.set(R.camData); for (let i = 0; i < 16; i++) c[i] = vp[i]; // the main view's numbers, with this view's own
-    c[32] = eye[0]; c[33] = eye[1]; c[34] = eye[2]; c[35] = 0.5 * h / Math.tan(0.5 * eye[6]); c[65] = Math.max(0.7, 0.5 * c[65]); // (build 216: a thinner outline)
+    c[32] = eye[0]; c[33] = eye[1]; c[34] = eye[2]; c[35] = 0.5 * h / Math.tan(0.5 * eye[6]); c[78] = w; c[79] = h; c[65] = Math.max(0.7, 0.5 * c[65]); // (build 216: a thinner outline)
     dev.queue.writeBuffer(P.cam, 0, c);
     P.color.clearValue = R.dark ? NIGHT : DAY; P.desc.timestampWrites = ts;
     if (R.bn > 0) birdPics(R, enc, 1, vp, P.cam, c, w, h);
@@ -386,5 +388,5 @@ FBF.render = (function () {
     const T = R.terr; let v = R.valley ? R.gp + R.wn - R.gn : R.wn; if (R.valley && T && T.ready) for (let i = 0; i < T.slots; i++) if (T.key[i] !== null) v += T.vt;
     return { sticks: R.E.nS, squares: R.paper ? R.nq : 0, tris: v / 3, depth: '24-bit depth', samples: 1, shade: R.stex || R.base ? SHADE.size : 0, shadeSamples: 4 };
   }
-  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, stage: stage, birdPaint: birdPaint, birdPics: birdPics, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, strokes: strokes, critters: critters, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
+  return { create: create, ready: ready, facts: facts, resize: resize, draw: draw, stage: stage, birdPaint: birdPaint, birdPics: birdPics, shade: shade, SHADE: SHADE, LAMP: LAMP, lamp: lamp, sky: sky, nightOf: nightOf, turned: turned, SKY: SKY, SKY0: SKY0, ghosts: ghosts, wheels: wheels, strokes: strokes, critters: critters, crane: crane, birds: birds, window: win, floorAt: floorAt, ground: ground, world: world, TT: TT, shows: shows, forget: forget, destroy: destroy, sides: sides, CAMF: CAMF };
 })();

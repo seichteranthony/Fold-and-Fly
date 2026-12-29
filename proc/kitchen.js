@@ -11,7 +11,7 @@ FBF.kitchen = (function () {
     const St = W.St, P = St.pos; let k = -1, m = Infinity; for (let i = 0; i < St.nS; i++) { if (St.part[i] !== 'crew' || (Sx.mrk[i] & 100) !== 0) continue; const a = St.lnk[i * 4], b = St.lnk[i * 4 + 1]; if (!Sx.on[a] || !Sx.on[b] || P[a * 4 + 2] > DOWN || P[b * 4 + 2] > DOWN || Math.abs(P[a * 4] - P[b * 4]) > 1e-4 || Math.min(P[a * 4 + 1], P[b * 4 + 1]) < Y[0] || Math.max(P[a * 4 + 1], P[b * 4 + 1]) > Y[1]) continue; if (P[a * 4] < m) { m = P[a * 4]; k = i; } }
     if (k < 0) return null; const a = St.lnk[k * 4], b = St.lnk[k * 4 + 1]; return { j: a, p: [m + KT.wall, 0.5 * (P[a * 4 + 1] + P[b * 4 + 1]) - 0.003, 0.5 * (P[a * 4 + 2] + P[b * 4 + 2]) + 0.0006] };
   }
-  const cook = (B) => { const M = B.list[FBF.board.ORDER.indexOf('remy')]; return M.on && M.j >= 0 ? M : null; };
+  const cook = (B) => { const M = B.list[FBF.board.ORDER.indexOf('remy')]; return M.on && M.j >= 0 && !M.out ? M : null; }; // (out: he cooks at the campfire, proc/camp.js)
   const airs = (M) => !M.hop && M.clock % (KT.on + KT.off) < KT.on; // is the show on
   function pose(M, Q) { Q.act = M.hop ? 'pose' : airs(M) ? 'cook' : 'sit'; Q.open = FBF.talk && FBF.talk.S.id === 'remy' ? FBF.talk.open() : 0; }
   const U = [0, 0, 1], q3 = [0, 0, 0];

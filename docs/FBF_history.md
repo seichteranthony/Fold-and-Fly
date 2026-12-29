@@ -3931,3 +3931,14 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **A fault found on the way.** The load that the brush shows (the ribs under the paper, the colors of the open sticks) compared a joint's newest turn with the stick's way between two steps. So each turn of the whole plane read as a bend of its glue: in a pull half of all sticks read 0.22 of what breaks them, and it was 0.02. Now both come from the newest step. The ribs show the real load alone, so they show less often.
 
 **Checks here**, on the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. In a calm cruise at 3.9 m/s the wing's middle strips carry up to 1.7 times the plane's weight on their area, so the creases stay out of sight. In a pull out of a dive at 5.8 m/s they carry 2.8 times, and the crease is black there. Looked at: the start plane upright and on its side, with two engines, in dark mode, in a turn, in a pull. 494 of 494 unit tests, 5 of them new (`test/unit_fold.js`). No phone has run it at its commit.
+
+### Build 306: the campfire at night (2026-12-29)
+
+**Why.** Tony, 2026-12-26: "fire should cast light a night in a way that looks interesting in our art style.", "Cheaply.", "First fire light work is the campfire cookout scene." On 2026-12-27, to its drawing: "Build it". The first form stood on the fire's test page (`firelab/`), and on 2026-12-29, 03:12 UTC, he said of it: "It's too weirdly bright and not an intimate backdrop for a simple card game or other parked activities." To the dim form, 12:32: "Yes, like this". On the live game, 12:47: "Put it in".
+
+- **The camp.** At night, once the plane has stood for 2.5 s, those aboard leap out one after the other and sit round a fire of matchsticks beside it. Charlotte works on, and Chris comes when he has no band to wind. The view goes to them. The throttle or a fighting bird calls them back, and all are aboard some 1.5 s later. The moon holds its place while the plane stands.
+- **Remy and Lenny.** Remy cooks in his thimble pot at the fire, and Lenny sits in Gerald's place. An odd number leaves one place of the ring free, so nobody sits behind the flames.
+- **The light.** Only the flames are bright. Where the fire reaches, the ground and the crew come back in a dim warm wash that thins with the square of the way, and the night closes in round it, in light mode too. The ground in front of the fire stays calm for a game. No game is built.
+- The new guns, the cards and the burning plane are not in this build. They stay on the test pages.
+
+**Checks**: 503 of 503 unit tests, 8 of them new. On the software GPU, in light and in dark mode: seven at the fire with the plane behind them, all aboard 1.5 s after the throttle, and the plane grew from one engine to two while the crew sat there. No phone has run it at its commit.

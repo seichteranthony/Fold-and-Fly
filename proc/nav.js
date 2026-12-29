@@ -82,6 +82,7 @@ FBF.nav = (function () {
   function nose(ring) { // build 223: where the plane's nose points over the ground (rad, from x to y), from the newest summary: the heading that the shadow's light turns with (render/render.js's shade). NaN while the plane has none: its nose is more than 60 degrees up or down, or it lies on its side or its back
     if (ring.newest < 0) return NaN; const o = FBF.ring.at(ring, ring.newest), f = ring.f, x = f[o + 20], y = f[o + 21], z = f[o + 22], w = f[o + 23], nx = 2 * (x * y - w * z), ny = 1 - 2 * (x * x + z * z); return nx * nx + ny * ny > 0.25 && 1 - 2 * (x * x + y * y) > 0.25 ? Math.atan2(ny, nx) : NaN;
   }
+  let guest = null; const visit = (v) => { guest = v; }, half = () => Math.atan(Math.tan(FOV / 2) * Math.min(1, e[7] || 1)); // visit: a place in the world that the view goes to, { u, eye, at }: u 0 the plane, 1 wholly there. half: half of the narrower side of what it sees (rad)
   function frame(fn, ring) { // the view and projection for this frame: its real time at fn[FN.dt] (s) and the canvas's aspect at fn[FN.aspect]
     const FN = FBF.FN, dtReal = fn[FN.dt], aspect = fn[FN.aspect];
     const fw = fn[FN.follow] > 0.5 ? 1 : 0; // 1: the view is on the plane (a glide)
@@ -119,6 +120,7 @@ FBF.nav = (function () {
       const az = st[9] - BACK + 0.45 * Math.sin(st[3] * 0.25), tx = 0.5 * st[0], ty = 0.5 * st[1] + 0.3, tz = 0.5 * st[2]; // halfway between the plane and the fork's middle
       e[0] = tx + 2.5 * Math.cos(az); e[1] = ty + 2.5 * Math.sin(az); e[2] = tz + 1.2; e[3] = tx; e[4] = ty; e[5] = tz;
     }
+    if (fw && guest && guest.u > 0) for (let c = 0; c < 3; c++) { e[c] += guest.u * (guest.eye[c] - e[c]); e[3 + c] += guest.u * (guest.at[c] - e[3 + c]); } // the view goes to the campfire while the crew sit there (proc/camp.js)
     e[6] = FOV; e[7] = aspect;
     lookAt(V, e);
     perspective(Pm, e, 0.05, fw ? 4000 : 200); // a cruise sees its floor to the horizon
@@ -126,5 +128,5 @@ FBF.nav = (function () {
     fn[FN.eye] = e[0]; fn[FN.eye + 1] = e[1]; fn[FN.eye + 2] = e[2]; fn[FN.eye + 3] = e[6]; // for the draw: the eye (the ground's lines fade by it), and at eye + 3 the field of view
     return vp;
   }
-  return { reset: reset, plane: plane, nose: nose, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, mid: fr.mid, piv: fr.piv, fr: fr, aim: aim, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it, less the jumps of its balance point (build 241). mid: with them, the plane's balance point (the shadow's picture lies about it). piv: the point that the view stands about (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
+  return { visit: visit, half: half, reset: reset, plane: plane, nose: nose, frame: frame, lookAt: lookAt, perspective: perspective, mul: mul, vp: vp, eye: e, at: aim.at, mid: fr.mid, piv: fr.piv, fr: fr, aim: aim, CAM: { side: SIDE, down: DOWN, free: FREE, fov: FOV }, fit: fit }; // at (build 198): the plane's middle as the frame draws it, less the jumps of its balance point (build 241). mid: with them, the plane's balance point (the shadow's picture lies about it). piv: the point that the view stands about (the bird camera's window looks at it) // vp and eye: the newest frame's, for a touch to find the plane on the screen (proc/touch.js)
 })();

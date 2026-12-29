@@ -17,7 +17,7 @@ struct Cam {
   fm: vec4<f32>,  // the wing's spar at the split between its halves, and (z, build 205) that split's rib. Build 147, for the paper: w the count of sticks (a square's marks follow the sticks' in mrk)
   eye: vec4<f32>, // the eye's place, and the pixels a meter takes at a meter from it
   floor: vec4<f32>, // the shift of the ground and its lines (build 135): none at home and in a throw. In a cruise the floor's picture follows the plane: whole meters along x and y, and a set depth under the plane's smoothed height. w: how far the lines reach each way from their middle (m)
-  gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), then 1 in dark mode (turned), 0, 0
+  gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), then 1 in dark mode (turned), and how far the night closes in round the campfire (close), 0
   pat: vec4<f32>,  // build 199: in the valley, the ground mesh's square (x0, y0, x1, y1), where the terrain draws nothing (fsT): the mesh is the step's own ground there
   fog: vec4<f32>,  // build 199: the terrain's fog to the sky, from x m to y m from the eye
   sun: vec4<f32>,  // build 216: the way to the still light behind the camera that casts the plane's shadow (a unit vector: render.js's LAMP; build 223: it turns with the plane's heading), and lights nothing else; w 1 while the paper casts its shadow's outline
@@ -25,13 +25,15 @@ struct Cam {
   shv: vec4<f32>,  // and down it
   shc: vec4<f32>,  // x: the plane's middle along the way to that light (m): only what lies under it takes the shadow; y: the outline's half width (px); z: how strong it shows; w: the way to the disc in the sky, its z
   orb: vec4<f32>,  // the disc in the sky: x 0 none, 1 the sun, 2 the moon; y its size (the tangent of its radius); z, w the way to it, its x and its y
+  fire: vec4<f32>, // a fire's place in the world, and how far its light reaches (m; 0: none, or it is day)
+  firt: vec4<f32>, // its clock (s), how strong it shows (0 to 1: it comes with the night), the picture's size (px)
 }
 @group(0) @binding(0) var<uniform> cam: Cam;
 // Dark mode (render/tone.js; Tony, 2026-12-15: "This game will require a dark mode with inverted white/black for all graphical features.", and 2026-12-24: it "doesn't mute pizazz"): black and white change places, and each color keeps its hue and its full strength. Every color that a picture gets goes through this one place, here and in the brush (its tone)
 fn turnedBy(c: vec3<f32>, dark: f32) -> vec3<f32> {
   if (dark < 0.5) { return c; } let d = (c + 1.0 - max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * 0.93 + 0.045; let l = (d.r + d.g + d.b) / 3.0; return clamp(vec3<f32>(l * 1.03) + (d - l) * 1.7, vec3<f32>(0.0), vec3<f32>(1.0));
 }
-fn turned(c: vec3<f32>) -> vec3<f32> { return turnedBy(c, cam.gnd.y); }
+fn turned(c: vec3<f32>) -> vec3<f32> { return lit(c, cam.gnd.y); }
 @group(0) @binding(1) var<storage, read> pos: array<vec4<f32>>; // 2 a joint: the place's high part, its low part (a line needs only the high part)
 @group(0) @binding(2) var<storage, read> old: array<vec4<f32>>; // 3 a joint: the place a step before (high, low), then its velocity
 @group(0) @binding(3) var<storage, read> lnk: array<vec4<u32>>;
@@ -256,7 +258,7 @@ struct COut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> }
   o.p = cam.vp * vec4<f32>(x, 1.0); o.p = vec4<f32>(o.p.xy + o.p.w * s * vec2<f32>(f32(t & 1u), f32(t >> 1u)), o.p.zw);
   return o;
 }
-@fragment fn fsC(i: COut) -> @location(0) vec4<f32> { return vec4<f32>(turned(i.c.rgb), i.c.a); }
+@fragment fn fsC(i: COut) -> @location(0) vec4<f32> { PX = i.p; return vec4<f32>(turned(i.c.rgb), i.c.a); }
 
 // ---- The birds (build 237). Outside our drawing a bird is a cartoon on cut paper that lies over the page; each part of it that touches something of ours turns into brush strokes in the drawing (Tony, 2026-12-25: "cartoon paper cutouts ... to the standard line art of our drawing", "just the individual feather, etc.")
 // The cutout: its mesh (render/bird.js) goes into a small picture of its own (vsB, fsB), and then that picture lies over the page with its ink edge, its rim of paper and its shadow (vsQ, fsQ)
@@ -367,7 +369,7 @@ fn wheelAt(vi: u32, a: vec4<f32>, b: vec4<f32>, x: vec4<f32>, y: vec4<f32>) -> H
   } else { let t = 0.2617994 * f32((vi - 12u) / 6u + select(0u, 1u, one)); c += select(-1.0, 1.0, two) * axle + cos(t) * u + sin(t) * v; o.q = vec2<f32>(t, select(0.0, 1.0, two)); o.k = kind + 4u; }
   o.p = cam.vp * vec4<f32>(c, 1.0); return o;
 }
-@fragment fn fsH(i: HOut) -> @location(0) vec4<f32> { let c = wheelInk(i); return vec4<f32>(turned(c.rgb), c.a); }
+@fragment fn fsH(i: HOut) -> @location(0) vec4<f32> { PX = i.p; let c = wheelInk(i); return vec4<f32>(turned(c.rgb), c.a); }
 fn wheelInk(i: HOut) -> vec4<f32> { // a leg's wheel is ink with a light hub. A hamster's is an open wheel in greys: a rim, eight spokes and a hub
   let r = length(i.q); let e = fwidth(r); let kind = i.k & 3u; let band = i.k >= 4u; let f = abs(fract(atan2(i.q.y, i.q.x) / 0.7853982) - 0.5) * 0.7853982 * r; // f: the way across to the next spoke, as a share of the radius
   if (!band && r > 1.0) { discard; }
@@ -381,6 +383,27 @@ fn wheelInk(i: HOut) -> vec4<f32> { // a leg's wheel is ink with a light hub. A 
   return vec4<f32>(select(vec3<f32>(0.957, 0.945, 0.918), vec3<f32>(0.114, 0.106, 0.094), band || r > 0.2), select(1.0, 0.4, kind == 2u));
 }
 
+// ---- A fire's light at night (Tony, 2026-12-26: "fire should cast light a night in a way that looks interesting in our art style.", "Cheaply.", and on 2026-12-27 to the drawing: "Build it"). One light.
+// Where the fire reaches, each color comes back as it is by day, in a dim warm wash that thins with the square of the way. Tony, 2026-12-29, to its first form: "It's too weirdly bright and not an intimate backdrop for a simple card game or other parked activities." Every painter's color goes through lit
+var<private> PX: vec4<f32>; // the fragment's own place on the screen: a painter that sets it takes the light
+var<private> PG: vec4<f32>; // on the ground: its own place in the world, and 1. The ground's triangles are so large that the depth alone puts it too far off
+fn fromEye(p: vec4<f32>) -> vec3<f32> { // the way from the eye to what the fragment shows (m)
+  if (PG.w > 0.5) { return PG.xyz - cam.eye.xyz; } let n = vec2<f32>(p.x / cam.firt.z * 2.0 - 1.0, 1.0 - p.y / cam.firt.w * 2.0); let rx = vec3<f32>(cam.vp[0].x, cam.vp[1].x, cam.vp[2].x); let ry = vec3<f32>(cam.vp[0].y, cam.vp[1].y, cam.vp[2].y); let rz = vec3<f32>(cam.vp[0].w, cam.vp[1].w, cam.vp[2].w); return (rz + rx * n.x / dot(rx, rx) + ry * n.y / dot(ry, ry)) / p.w; }
+fn fireOn(e: vec3<f32>) -> vec2<f32> { // how much of the day's own color comes back there (0 to 1), and how strong the light is (1 at the fire)
+  let d = e + (cam.eye.xyz - cam.fire.xyz); let l = length(d); let R = cam.fire.w; if (l > 1.8 * R) { return vec2<f32>(0.0); }
+  let beat = floor(cam.firt.x * 5.0); let w = d.xy / max(length(d.xy), 1e-4); let ray = 0.6 * penN(w * 22.0 + vec2<f32>(0.0, beat * 0.09)) + 0.4 * penN(w * 7.0 + 3.0); // the brush's rays, soft, in the glow's last part
+  let s = l / (0.30 * R * (1.0 + 0.06 * (penN(vec2<f32>(beat * 1.7, 3.0)) - 0.5))); let g = 1.0 / (1.0 + s * s); let b = max(0.0, g - 0.085 + 0.10 * (ray - 0.5) * smoothstep(0.55, 0.15, g)); // it thins with the square of the way
+  return vec2<f32>(cam.firt.y * smoothstep(0.0, 0.16, b), b); }
+fn warm(c: vec3<f32>, b: f32) -> vec3<f32> { // the fire's light on a color. At the camp (gnd.z): embers far off, amber near, and the ground is earth, darker than what lies or sits on it, so a sheet of paper on it shows. A fire on the plane in the open night is a plain orange wash
+  let t = mix(mix(vec3<f32>(0.10, 0.045, 0.03), vec3<f32>(0.46, 0.21, 0.09), smoothstep(0.0, 0.34, b)), vec3<f32>(1.0, 0.66, 0.34), smoothstep(0.24, 0.80, b)) * select(vec3<f32>(1.0), vec3<f32>(0.62, 0.58, 0.55), PG.w > 0.5);
+  return c * mix(mix(vec3<f32>(0.84, 0.42, 0.17), vec3<f32>(1.0, 0.76, 0.45), smoothstep(0.0, 0.7, b)), t, cam.gnd.z); }
+fn close(n: vec3<f32>, dark: f32) -> vec3<f32> { // at the camp the night closes in round the fire (gnd.z, 0 to 1): what the fire does not reach sinks into the dark, in light mode and in dark mode
+  return n * mix(vec3<f32>(1.0), select(vec3<f32>(0.085, 0.085, 0.11), vec3<f32>(0.32, 0.32, 0.36), dark > 0.5), cam.gnd.z); }
+fn ember(c: vec3<f32>, dark: f32) -> vec3<f32> { return c * vec3<f32>(0.085, 0.085, 0.11) * select(0.9, 0.35, dark > 0.5) * cam.gnd.z; } // what the night at the camp leaves of a color, and the fire's light comes on top
+fn lit(c: vec3<f32>, dark: f32) -> vec3<f32> { let n = close(turnedBy(c, dark), dark); if (cam.fire.w <= 0.0 || PX.w <= 0.0) { return n; } let f = fireOn(fromEye(PX)); return mix(n, ember(c, dark) + warm(c, f.y), f.x); }
+fn litFigure(c: vec3<f32>, n: vec2<f32>, glow: bool) -> vec3<f32> { // a figure or a shot: inside the light its side toward the fire is warm, and the other side is in the dark. A flame and a spark (glow) are the light's own colors. n: the way out from the stroke's middle on the screen, y up
+  if (glow) { return c; } let was = close(turnedBy(c, cam.gnd.y), cam.gnd.y); if (cam.fire.w <= 0.0) { return was; } let f = fireOn(fromEye(PX)); let a = cam.vp * vec4<f32>(cam.fire.xyz, 1.0); let s = (a.xy / a.w * 0.5 + 0.5) * cam.firt.zw; let to = s - vec2<f32>(PX.x, cam.firt.w - PX.y);
+  let side = dot(n, to / max(length(to), 1.0)); return mix(was, mix(c * vec3<f32>(0.13, 0.10, 0.11) + 0.008, 1.25 * warm(c, f.y + 0.12), smoothstep(-0.55, 0.45, side + 0.25 * f.y)), f.x); }
 struct UOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) s: vec4<f32>, @location(2) @interpolate(flat) c: vec4<f32>, @location(3) @interpolate(flat) m: vec4<f32>, @location(4) @interpolate(flat) u: vec4<f32> }
 @vertex fn vsU(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) c: vec4<f32>, @location(3) k: vec4<f32>) -> UOut { // the first gun: a stroke with round ends that faces the eye, for the critter, his gun, the shots and their hits (proc/gunner.js's strokes). a and b: its ends and their radii (m), c: its color,
   // k: the joint that carries it, whose turn its ends then follow (-1: they stand in the world), its least radius (px), how strong the end a shows, and how far behind its place it hides (m: an outline stands behind what it goes round). Six vertices
@@ -394,11 +417,10 @@ struct UOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear)
 }
 fn penH(p: vec2<f32>) -> f32 { let q = fract(p * vec2<f32>(0.1031, 0.1030) + 0.137); let d = q + dot(q, q.yx + 33.33); return fract((d.x + d.y) * d.x * 7.13); }
 fn penN(p: vec2<f32>) -> f32 { let i = floor(p); let f = fract(p); let w = f * f * (3.0 - 2.0 * f); return mix(mix(penH(i), penH(i + vec2<f32>(1.0, 0.0)), w.x), mix(penH(i + vec2<f32>(0.0, 1.0)), penH(i + vec2<f32>(1.0, 1.0)), w.x), w.y); }
-@fragment fn fsU(i: UOut) -> @location(0) vec4<f32> { let c = figure(i); return vec4<f32>(turned(c.rgb), c.a); }
-fn figure(i: UOut) -> vec4<f32> {
-  let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let d = length(e); let r = mix(i.s.y, i.s.z, t); let mode = floor(0.5 * i.s.w);
-  if (mode < 0.5) { let v = i.c.w * mix(i.s.w, 1.0, t) * clamp(r + 0.5 - d, 0.0, 1.0); if (v < 0.02) { discard; } return vec4<f32>(i.c.xyz, v); }
-  let k = i.s.w - 2.0 * mode; let mm = i.u.z; let X = i.u.xy; let Y = vec2<f32>(-X.y, X.x); let P = (i.m.xy + X * i.q.x + Y * i.q.y - i.m.zw) / mm; let n = (X * e.x + Y * e.y) / max(r, 0.5); // P: the place on the figure (mm on its picture, y up); n: the way out from the stroke's middle
+fn figure(i: UOut, sw: f32) -> vec4<f32> {
+  let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let d = length(e); let r = mix(i.s.y, i.s.z, t); let mode = floor(0.5 * sw);
+  if (mode < 0.5) { let v = i.c.w * mix(sw, 1.0, t) * clamp(r + 0.5 - d, 0.0, 1.0); if (v < 0.02) { discard; } return vec4<f32>(i.c.xyz, v); }
+  let k = sw - 2.0 * mode; let mm = i.u.z; let X = i.u.xy; let Y = vec2<f32>(-X.y, X.x); let P = (i.m.xy + X * i.q.x + Y * i.q.y - i.m.zw) / mm; let n = (X * e.x + Y * e.y) / max(r, 0.5); // P: the place on the figure (mm on its picture, y up); n: the way out from the stroke's middle
   let g = 0.6 * penN(P * 3.1) + 0.4 * penN(P * 7.7 + 19.0); let low = dot(n, vec2<f32>(0.55, -0.83));
   if (mode < 1.5) { // the brush's line round the figure: k mm wide where it is widest, thick below and to the right, thin above, and it wavers
     let w = k * (0.34 + 0.66 * smoothstep(-0.7, 0.9, low)) * (0.62 + 0.76 * penN(P * 0.33 + 5.0)); let R = r - (k - w) * mm; let dry = smoothstep(0.30, 0.52, g + 0.42 * smoothstep(0.25, 0.75, penN(P * 0.21 + 40.0)) ); let v = i.c.w * clamp(max(R, r - k * mm + 0.9) + 0.5 - d, 0.0, 1.0) * mix(0.72, 1.0, dry); if (v < 0.02) { discard; } return vec4<f32>(i.c.xyz, v); }
@@ -408,6 +430,9 @@ fn figure(i: UOut) -> vec4<f32> {
   if (mode < 3.5) { // one press of a full brush: dark at its edge, with dry streaks along it toward its end
     let y = e.y / max(r, 0.5); let row = penN(vec2<f32>(i.q.x / mm * 0.16 + i.u.w * 3.7, y * 5.0 + i.u.w * 9.1)); let gap = smoothstep(0.0, 0.16, row + 0.35 * g - k * (0.30 + 0.45 * t)); let deep = mix(0.80, 1.12, 0.6 * row + 0.4 * g); return vec4<f32>(mix(i.c.xyz, vec3<f32>(0.93, 0.91, 0.87), (1.0 - gap) * 0.75) / deep, v); }
   return vec4<f32>(i.c.xyz * mix(1.05, 0.80, smoothstep(0.30, 0.36, low * min(1.0, d / max(r, 1.0)) - 0.25 + k)), v); // flat color with one step of shade, as the birds' cartoon has it
+}
+@fragment fn fsU(i: UOut) -> @location(0) vec4<f32> { // 16 on top of the end's number: a stroke that glows (a flame, a spark)
+  PX = i.p; let glow = i.s.w >= 16.0; let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let X = i.u.xy; let c = figure(i, select(i.s.w, i.s.w - 16.0, glow)); return vec4<f32>(litFigure(c.rgb, (X * e.x + vec2<f32>(-X.y, X.x) * e.y) / max(mix(i.s.y, i.s.z, t), 0.5), glow), c.a);
 }
 
 @fragment fn fs(i: VOut) -> @location(0) vec4<f32> {

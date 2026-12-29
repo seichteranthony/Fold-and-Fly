@@ -19,7 +19,7 @@ FBF.jump = (function () {
   function tick(W, B, dt, first, Sx, X) { // a drawn frame, dt s of game time after the last one. The lemming that is this module's now, or null: then M.p and M.f are not the seat's
     const J = B.jump, M = lemming(B); J.e = null; if (J.after > 0) { J.after -= dt; if (J.after <= 0) slow(J, X, false); } if (!M || !X.blows) { if (J.job) J.job = null; if (J.cue) { J.cue = null; slow(J, X, false); } J.tap = false; return null; }
     const L = X.blows(), q = J.job; if (first) J.job = null; else if (q) { work(W, B, J, M, q, dt, L, X); return J.job || M.on === false ? M : null; }
-    let e = null; if (M.j >= 0 && M.seat && !M.hop) for (const b of L) if (b.hard && b.m.red && b.m.out < JP.out && b.left > JP.least && (!e || b.left < e.left)) e = b;
+    let e = null; if (M.j >= 0 && M.seat && !M.hop && !M.out) for (const b of L) if (b.hard && b.m.red && b.m.out < JP.out && b.left > JP.least && (!e || b.left < e.left)) e = b;
     if (!e) { if (J.cue) { J.cue = null; if (!(J.after > 0)) slow(J, X, false); } J.tap = false; return null; }
     if (J.cue !== e.m) { J.cue = e.m; J.all = e.left; J.tap = false; J.after = 0; slow(J, X, true, e.left / JP.real[M.id]); } J.e = e;
     if (J.tap || M.id === 'lenny') { J.tap = false; X.guard(e); J.job = { st: 'out', m: e.m, t: 0, a: M.p.slice(), left: e.left, to: spot(W, e, X, [0, 0, 0]), w: null, v: null, a0: 0 }; J.e = null; return M; } return null;

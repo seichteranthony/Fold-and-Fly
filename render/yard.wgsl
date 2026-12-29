@@ -54,7 +54,7 @@ struct YsOut {
   let near = vec3<f32>(0.035 + 0.0035 * d); a += (cam.eye.xyz - a) / max(distance(a, cam.eye.xyz), 0.1) * min(near, vec3<f32>(0.3 * d)); b += (cam.eye.xyz - b) / max(distance(b, cam.eye.xyz), 0.1) * min(near, vec3<f32>(0.3 * d)); // it stands a little before its own wall
   let fine = fract(I.k.x * 0.1) > 0.05; let s = Stroke(vec4<f32>(a, I.a.w), vec4<f32>(b, I.b.w), I.p, I.n, I.u, vec4<f32>(select(K_INK, K_WIRE, fine), 0.0, 0.0, 0.0)); let r = ribbon(s, vi); let thin2 = select(clamp(0.4 * I.a.w * cam.eye.w / (d * S), 0.5, 1.0), 1.0, fine); o.p = r.p; o.q = r.q; o.l = r.l * vec4<f32>(1.0, thin2, thin2, 1.0); /* from afar its outline gets thinner than the plane's may */ o.m = r.m; o.k = r.k; let P = select(a, b, (vi & 1u) == 1u); o.f = vec3<f32>(mistAt(P, lnd.fl.x, 0.5, 1.0), show * mix(0.4, 1.0, crowned(P))); /* a crown before it takes most of a line, and its leaves the rest */ o.t = floor(I.k.x * 0.1); return o;
 }
-@fragment fn fsYs(i: YsOut) -> @location(0) vec4<f32> {
+@fragment fn fsYs(i: YsOut) -> @location(0) vec4<f32> { PX = i.p;
   let c = stroked(SOut(i.p, i.q, i.l, i.m, i.k)); let lift = (1.0 - 0.95 * i.f.x) * (1.0 - i.f.y * mix(0.80, 1.0, lnd.av.y)); var ink = vec3<f32>(0.075, 0.075, 0.085); if (i.t == 1.0) { ink = vec3<f32>(0.27, 0.20, 0.15); } else if (i.t == 2.0) { ink = vec3<f32>(0.42, 0.37, 0.25); } else if (i.t == 3.0) { ink = vec3<f32>(0.36, 0.36, 0.37); } else if (i.t == 4.0) { ink = WHITE; } // ink, wood, straw, a thin grey, and bare paper on a dark wall
   let a = c.a * i.f.z * lift; if (a < 0.004) { discard; } return vec4<f32>(tone(mix(ink, vec3<f32>(0.24, 0.28, 0.33), select(1.0 - lift, 0.0, i.t == 4.0))), a * thin(laidAt(i.p).a));
 }
