@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 329 against the game
+### 2.1 Build 331 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 329):
+**Built** (the new code, builds 95 to 331):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -943,7 +943,7 @@ Still to build (the engine step, 2.2, item 2):
 - **The birds' health** [b285; Tony, 2026-12-26, 19:43, to the question if a bird should show its health as a row of feathers over it: "Just show little health bars for each one with an icon on. Put them on the altimeter."]: each bird that is here has a small bar right of the altitude's line, with its head in cut paper on it (`render/lives.js`). The rest is Claude's:
   - **The place**: the bar stands at the height at which its bird flies, on the same scale as the number, so it also says if the bird is over the plane or under it. No bar lies on the number or on another bar: birds that fly close together have theirs in their order, 14 px apart.
   - **The bar**: red is the health that is left. What the bird lost in the last 5 s stays pale behind it. A notch stands at each quarter, so a pale part as long as a quarter is a sure break (12.9). The bar shakes at a hit, and it fades when the bird falls or leaves.
-  - **Who has one**: merlin, falcon, raven, pelican [b317], magpie [b328], bald eagle and golden eagle, and a flock of starlings has one for all of them. The crow has none, because it trades. The heads keep their colors in dark mode, so each kind stays easy to know.
+  - **Who has one**: merlin, falcon, raven, pelican [b317], magpie [b328], woodpecker [b331], bald eagle and golden eagle, and a flock of starlings has one for all of them. The crow has none, because it trades. The heads keep their colors in dark mode, so each kind stays easy to know.
 - **The size** [b264, Tony, 2026-12-26, 15:35: "the whole top left is 20% too big"]: the round piece and the wing stand at 80% of what they were at b260.
 - **The right margin** [b264, Tony, 2026-12-26, 15:35: "Similarly the parts indicators don't use therein space", 15:37: "The matchsticks should tuck behind the paper stacks almost."; b266, 16:22: "so the paper goes off the edge of the screen. The matches should be laid flat alternating head visible every 5th stick so you can count em easy. Head colors for 10 20 etc. Minimal intrusion to illustrate."]: a stack of paper that runs off the right side, of which 8 px show, and a pile of flat matches half behind it, from under the small viewport down to the pie, with no numbers. Every fifth match shows its head: 5 red, 10 blue, 20 green, 30 yellow, 40 white, 50 red, and the same again, larger, for the hundreds and the thousands. Where the pile gets too fine, the smaller heads go first. A loop with a prop crosses both where the pool holds just what the next thing takes: the parts that the plane misses, the engine asked for, its cabin, or the next engine. When no engine can follow, the mark stands for a spare set of the whole plane. Under the mark the height is the share of the need. Over it the last part is the surplus's share of the pool, in gold. [Claude's reading, told to Tony: this in place of the log scale to 10000 of his plan below, on which half of a need looks nearly full.]
 - **The pie** [Tony, 13:39: "I want a sim speed indicator bottom right little bitty colored perf pie."]: its rim and its number are the game's time over the real time (green from 95%, yellow from 75%, orange from 50%, red under it), and its slices are the GPU's time: the physics blue, the picture green, the small viewport gold, the rest empty.
@@ -1313,6 +1313,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 | bald eagle | 3 | none | charges and strikes the tail, as a smaller golden eagle (12.17) [new: b258] |
 | pelican | 2 | none | takes the landing gear, high up alone (12.19) [new: b317] |
 | magpie | 2 | Pickpocket | takes the chest that another bird leaves, and flies off with it (12.20) [new: b328] |
+| woodpecker | 2 | none | lands on the plane and drills through its sticks (12.21) [new: b331] |
 | golden eagle | 5 | Head-On Butcher | charges and strikes the tail |
 | crow | none | trader | 11.3 |
 
@@ -1517,7 +1518,7 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
 
 - **When**: the first wave comes after a minute above the treetops, and the next one a minute after the last bird of a wave left (12.3). The crow comes alone about one time in six [b94], never first and never twice in a row.
 - **A wave waits for repairs** (12.2: "At lower levels"). [Claude's reading: in the waves before the boss.] The minute stands while the spider works and the plane has fewer parts than when the last wave came. With nothing to build with, the minute runs.
-- **Which birds**: wave n has 1.5 n - 0.5 points, 15% more or less. Tier 1 is the merlin and the raven, tier 2 the falcon, the starlings, the magpie and, high up, the pelican (from wave 5), tier 5 the eagle (from wave 21, one in each wave or more).
+- **Which birds**: wave n has 1.5 n - 0.5 points, 15% more or less. Tier 1 is the merlin and the raven, tier 2 the falcon, the starlings, the magpie, the woodpecker and, high up, the pelican (from wave 5), tier 5 the eagle (from wave 21, one in each wave or more).
 - **Which levels**: each bird starts at level 1 and goes up level by level, each step with the chance n / (n + 10). So wave 10 has an even chance for each step. The eagle is always level 10.
 - **What a level costs**: a bird of level 3 costs three times its tier's price. So a wave with high levels has fewer birds, and its strength still follows the pool. A wave has at most 8 birds (a flock is one), and the points left over raise their levels.
 - On average:
@@ -1612,6 +1613,7 @@ Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bi
 | Golden eagle | 2.60 | 0.50 | gold with brown bars |
 | Pelican | 1.40 | 0.80 | white with a black end [b317] |
 | Magpie | 1.30 | 0.55 | black with a green shine and a white end [b328] |
+| Woodpecker | 1.65 | 1.00 | black with white spots and a red end [b331] |
 
 - **What that does**: more grip holds the square on in a fast dive, in a hit and on a bent frame. A square with 1.25 times the grip stands 12% more speed, and one with 2.60 times 61% more. Paper is an eighth of the plane's weight, so starling feathers on all of the wing and the tail make the start plane 3% lighter (48.2 g and 46.6 g). A bird's bite takes a feather square as it takes paper.
 - **Who puts them on**: the spider. She builds and mends with feathers before she takes paper, and a square gets the kind that its twin on the other side has. With nothing else to do she dresses the plane: a feather square takes the place of a paper one in one step, so the wing never has a hole, and the paper goes back on board. She goes from the wing's tips in, a pair at a time, and one kind makes a band of its own color. No bird and no float waits for this work. She takes no feather square off for a better one.
@@ -1645,6 +1647,19 @@ Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and t
 - **Its own chest**: a magpie that is beaten leaves one as any bird does. One that only lost its catch leaves none.
 - **In the log**: a chest is an input once the plane has it, so a stolen one needs none.
 - **Its voice** is the crow's rattle (14), until it gets one of its own.
+
+### 12.21 The woodpecker, as built [b331]
+
+Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds with the question if Claude should build all six, one at a time: "Build all six" (20:10 UTC). The bird, its look, its attack and all numbers here are Claude's. `proc/birds.js` (`woodpecker`, `N.woodpecker` and the numbers from `lands` to `body`) holds them.
+
+- **What it is** (tier 2, the carpenter): 0.9 m wide at level 1 and 2.1 m at level 10, black with a white neck, a red crest and a bill like a chisel. It has a new match behind its ear for each level over the first.
+- **What it does**: it takes its station over the plane's nose, flies to the plane and lands on the wing. It follows the plane whatever it does, so no turn dodges it. Then it leans over the wing's back edge and knocks on a stick of the body behind it until that breaks, 2.2 s a stick at level 1 and 1 s at level 10. It goes on to the next one: 3 sticks a visit at level 1, and 8 at level 10. From its holes it flies off with one paper for each level [Tony, 2026-12-25, on the biters: "How about 1 paper per level."], and with the broken sticks that no other paper lies on. Two visits, then it leaves.
+- **What the pilot sees**: the mark of a coming hit (12.16) on the stick, which closes until it breaks, chips that fly, and the line "Dive, then pull up hard".
+- **What gets rid of it**: its claws carry its weight, and in a pull up all that is on the plane weighs more. Past 1.3 times its weight they slip at level 1, and past 1.5 times at level 10, more or less by the strokes in its legs. The start plane is slow, so a pull from level flight gives 1.1. A dive of a second first gives 1.4 to 1.8. A long, steep turn does it at a low level, too. A quarter of its health in 5 s, from Pip or from Sister, does it as well.
+- **What it costs**, on the software GPU, with the start plane, no hand on it and no repair: a level 1 made its two visits, 6 holes and 2 papers, and the plane flew on. After one visit of a level 5 (5 holes) or a level 10 (8 holes) the body gave way as the bird flew off with its haul, and the plane came down.
+- **How it breaks a stick**: its last blow is a ball in the step as wide as the point of its bill, which goes through the stick within one step, at 3.5 m/s at level 1 and 6 m/s at level 10, with a tenth of its weight behind it. The stick breaks by its own strength. A stick that paper still holds hangs on that.
+- **Its strokes**: its feet alone turn into strokes as they touch the wood, and its head with its first blow ("just the individual feather", 2026-12-25).
+- **Its voice** is the merlin's calls and the raven's knock (14), which it knocks at each stick, until it gets one of its own.
 
 ## 13. The crew phase: the hidden twist [new: Tony's calls of 2026-12-02 to 2026-12-25]
 
@@ -2052,7 +2067,7 @@ These rules came from faults that the builds found. Keep them.
 - **The lab's rows** [b269]: the test had 41 lines in a row at b265. Those that test the page's own logic come out the same on each device, so Claude runs them here, by their names (`ROWS` in `test/accept.js`, `node test/browser.js PAGE valley,start`): the camera's aim, the replay, the device loss, the storage, the three throws, the lattice and the leaves in the game's loop, a cut part's leave, the valley, the super wind, the super build, the start on the road, the crane, the webs, the roll, the trim, the sound and the splat. A row can run on the phone too, by the page's address: `?accept=valley,start`. A row's time limit counts only the time that the page shows [b203].
 - **The benches** (perf 14, as spec version 1 set them): S1 steady flight of the whole plane with no damage, S2 a micro break (3 to 7 edge sticks), S3 a tree strike at the left engine (about 120 sticks), S4 a tree fork (both wings and the outer engines cut), S5 a battle of 10 minutes, and S6 the live dart through the canopy with a hard hit on a tree. Each passes with no hitch, with the clocks of 15.3, and with the first response on the impact's frame. [new: the benches as a harness]
 - **The combat test** (`test/combat.js`, the page's Combat test button) [b267; Tony, 2026-12-26, 16:13: "Accept is broken. Give me a contained combat test set and new button."]: the birds' fights alone, on the screen at real time with no slow motion, in some four minutes. The rounds and their numbers are Claude's. Tony's phone flew it once, at b267 (332 s): 10 of 12 rounds were right, and both merlins missed (12.9). Since b299 the small plane's rounds start once the spider has nothing left to build on it, some 5 s after its start.
-  - **Its 18 rounds**: a merlin of level 1 and of level 10, starlings, a falcon, a falcon that the plane dodges, a raven of level 1 and of level 10, a bald eagle, the golden eagle at the tail and then with its claw on the wing [b279], wave 6 with Pip's gun, six chests with their feathers on the plane, a pelican of level 1 and of level 10 [b317, from 50 m up], a magpie of level 1 and of level 10 with a chest, which the plane chases [b328], and both attacks of the golden eagle against the plane with five engines.
+  - **Its 20 rounds**: a merlin of level 1 and of level 10, starlings, a falcon, a falcon that the plane dodges, a raven of level 1 and of level 10, a bald eagle, the golden eagle at the tail and then with its claw on the wing [b279], wave 6 with Pip's gun, six chests with their feathers on the plane, a pelican of level 1 and of level 10 [b317, from 50 m up], a magpie of level 1 and of level 10 with a chest, which the plane chases [b328], a woodpecker of level 1 and of level 10, which a dive and a hard pull up shake off [b331], and both attacks of the golden eagle against the plane with five engines.
   - **Contained**: each round starts from the same snapshot of a cruise over the valley, once the plane flies calm (3.3 s after its start [b279]; the plane with five engines after 0.4 s, because with no hand on it it begins to turn after 13 s), and no bird circles before it attacks. The test saves nothing. At its end the player's flight stands where it was, paused. A strip at the bottom names the round and has a button that ends the test. In the single fights the critter holds his fire, because a bird that he hits breaks off.
   - **What a round must show**: the mark of the hit, damage at its end (within 1.4 s, because a merlin pulls first), and a chest. A bird of level 1 must not bring the plane down. The dodge must work. Four rounds run a second time from their own log, and each must end in the same state bit for bit.
   - **Its report** has a line for each round: when the mark ended and the damage came, what the plane lost, how it flies on, and the frames, the game's speed and the GPU's time a step in that fight.

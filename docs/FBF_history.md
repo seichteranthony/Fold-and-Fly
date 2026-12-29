@@ -4233,3 +4233,17 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The roll** (`rolls` in `proc/keeper.js`): a plane that rolls without a jolt takes two steps as one, as it does in free flight and at rest. So does a plane that flies low while no ground comes nearer. A bounce, a landing's first touch and a hit still take one step at a time.
 
 **Checks here.** 579 of 579 unit tests, and the short form of the accept test. The GPU against the CPU step: right in the tree hit, the debris, the bumps, the wheels and the nosedive. In the lab a take-off with five engines, landings at 0.9 m/s with one and with five, and six wrecks that slide came out the same, on a floor, on the game's road and on bumps of 1 cm. In the page the start plane rolled from rest to 3.3 m/s in pairs with nothing broken. No phone has run it.
+
+### Build 331: the woodpecker drills (2026-12-29)
+
+**Why.** Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds: "Build all six" (20:10 UTC). This is the second one.
+
+**What changed.**
+- **The woodpecker** (`proc/birds.js`, `render/bird.js`; spec 12.21): it lands on the wing, which no turn dodges, and drills through one stick of the body after the other. A dive and a hard pull up make it heavier than its claws hold, and it falls off. Left alone it flies off with one paper for each level. In the waves from number 5 on, as a bird of tier 2.
+- **Its feather**: grip 1.65 at paper's weight, black with white spots and a red end.
+- **Sister** goes for a bird that drills as she goes for one that bites (`proc/sister.js`).
+- **Its knocks**: it knocks at each stick, with the raven's knock (`proc/hear.js`, `proc/wild.js`).
+- **No crew through a bird** (`render/render.js`): who sat behind a bird showed through its paper. It covers them now.
+- **The combat test** has 20 rounds: a woodpecker of level 1 and of level 10, which a dive and a hard pull up shake off.
+
+**Checks here.** 581 of 581 unit tests, two of them new. On the software GPU both new rounds and the first one ran right, with no error, and one visit each of level 1, 5 and 10 on a plane with no hand on it. The step did not change. Not seen on a phone. The number 330 stays unused: a build of Claude's with it never went out, and its work is in this one.

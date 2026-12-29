@@ -22,12 +22,12 @@ FBF.sister = (function () {
     const St = W.St, P = St.pos; let b = null, m = Infinity; for (let s = 0; s < St.nQ; s++) { if (Sx.mrk[St.nS + s] !== 0) continue; const q = [0, 1, 2, 3].map((e) => St.sq[s * 8 + e]); if (!q.every((j) => Sx.on[j] && !W.over[j].some((i) => Sx.on[i]))) continue; const p = [0, 1, 2].map((c) => 0.25 * q.reduce((a, j) => a + P[j * 4 + c], 0)), d = len(p, M.p); if (d >= SI.clear && d < m) { m = d; b = { s: s, p: p }; } } return b; }
   function face(W, b, o) { return design(W, head(b), o); } // a bird's face in the plane's frame
   function head(b) { const F = FBF, h = F.bird.spots(b.kind, F.birds.pose(b)).find((q) => q[0] === F.bird.PART.head); return h ? [h[1], h[2], h[3]] : b.p; } // and in the world
-  const biter = (b) => b.st === 'hold' && !!b.hold && !b.limp && !b.gone, claws = (b) => !!b.K.claws && !b.limp && !b.gone;
+  const biter = (b) => ((b.st === 'hold' && !!b.hold) || b.st === 'drill') && !b.limp && !b.gone, claws = (b) => !!b.K.claws && !b.limp && !b.gone;
   function foot(b) { // the foot that she goes for: the one that holds the wing in an eagle's crush (build 279), else the one that she cut more. -1: it has none
     const D = FBF.bird.PART, has = (i) => !((b.lost >> i) & 1); if (b.aim && b.aim.grip) { const i = b.foot > 0 ? D.legR : D.legL; return has(i) ? i : -1; } if (!has(D.legR)) return has(D.legL) ? D.legL : -1; return has(D.legL) && (b.worn[D.legL] || 0) > (b.worn[D.legR] || 0) ? D.legL : D.legR; }
   function comes(b) { // the time (s) until an eagle's feet are where she can cut them: as a rake strikes, or just after the claw of a crush closed. -1: not now
     if (!claws(b) || !b.aim || foot(b) < 0) return -1; if (b.aim.grip) return b.st === 'dash' ? b.tA + b.tB - b.t + SI.late : b.st === 'hold' && b.t < SI.late ? SI.late : -1; return b.st === 'dash' && !b.struck9 ? b.tA - b.t : -1; }
-  function prey(W, M, X, from, far) { let best = null, m = far; for (const b of X.birds) { if (!biter(b)) continue; const d = len(face(W, b, H), from); if (d < m) { m = d; best = b; } } return best; } // the nearest bird that bites
+  function prey(W, M, X, from, far) { let best = null, m = far; for (const b of X.birds) { if (!biter(b)) continue; const d = len(face(W, b, H), from); if (d < m) { m = d; best = b; } } return best; } // the nearest bird that bites, or that drills (build 331)
   const pace = (N) => (N.tired ? SI.slow : 1);
   function tire(N, n) { N.f = Math.min(1, N.f + n / SI.tire); if (N.f > 1 - 1e-9) { N.f = 1; N.tired = true; } } // n blows
   function ease1(N, dt) { if (!N.job) N.f = Math.max(0, N.f - dt * (N.out ? SI.fire : 1) / SI.rest); if (N.f === 0) N.tired = false; } // she rests while she has nothing to do

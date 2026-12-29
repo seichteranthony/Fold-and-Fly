@@ -277,6 +277,7 @@ struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's
   if (g.w > 0.0) { let d = distance(x, e); let px = d / cam.eye.w; let l = length(out); x += (g.w * px / max(l, 1e-6)) * out * step(0.5, l); x += (select(2.0, 10.0, dot(out, n) > 0.5) * g.w * px / d) * (x - e); }
   let m = cam.vp * vec4<f32>(mid.xyz + base0, 1.0); var o: BOut; o.p = cam.vp * vec4<f32>(x, 1.0); if (crop.z > 0.0) { o.p = vec4<f32>((o.p.xy - (birdMid(m, mid.w) + crop.xy) * o.p.w) / crop.zw, o.p.zw); } o.c = vec4<f32>(c.rgb, g.w); o.n = n; o.w = e - x; return o;
 }
+@fragment fn fsZ() {} // build 331: the bird itself, for the depth alone
 @fragment fn fsB(i: BOut) -> @location(0) vec4<f32> { // flat color with one step of shade, as a cartoon has it
   if (i.c.a > 0.0) { return vec4<f32>(turned(vec3<f32>(0.10, 0.095, 0.09)), 1.0); }
   var n = normalize(i.n); n = select(-n, n, dot(n, i.w) >= 0.0); let l = dot(n, normalize(vec3<f32>(-0.35, -0.5, 0.8)));
@@ -286,10 +287,11 @@ struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's
 @group(0) @binding(25) var birdSam: sampler;
 @group(0) @binding(26) var birdNoise: texture_2d<f32>; // smooth noise of 256 by 256 for the paper's grain and the brush's hairs: the brush lab's own (render/brush.js's noise)
 struct QOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) t: vec4<f32>, @location(2) @interpolate(flat) w: vec4<f32>, @location(3) @interpolate(flat) z: vec4<f32> }
-@vertex fn vsQ(@builtin(vertex_index) vi: u32, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>, @location(7) tile: vec4<f32>, @location(8) w: vec4<f32>, @location(9) z: vec4<f32>) -> QOut { // tile: the picture's place in birdPic (its corner and its size, 0 to 1). w: the widths of the ink edge, of the paper's rim and of the shadow's soft edge, and how far the shadow falls (px). z: the picture's size on the screen (px), the bird's span (px), its seed
+fn birdCard(vi: u32, g: vec4<f32>, mid: vec4<f32>, crop: vec4<f32>, tile: vec4<f32>, w: vec4<f32>, z: vec4<f32>) -> QOut { // tile: the picture's place in birdPic (its corner and its size, 0 to 1). w: the widths of the ink edge, of the paper's rim and of the shadow's soft edge, and how far the shadow falls (px). z: the picture's size on the screen (px), the bird's span (px), its seed
   let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)); let m = cam.vp * vec4<f32>(mid.xyz + birdAt(g), 1.0); var o: QOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (m.w <= 0.0 && mid.w < 0.5) { return o; }
-  o.p = vec4<f32>(birdMid(m, mid.w) + crop.xy + crop.zw * (2.0 * c - 1.0), 0.0, 1.0); o.q = vec2<f32>(c.x, 1.0 - c.y) * z.xy; o.t = tile; o.w = w; o.z = z; return o;
+  o.p = vec4<f32>(birdMid(m, mid.w) + crop.xy + crop.zw * (2.0 * c - 1.0), select(0.0, clamp(m.z / m.w, 0.0, 1.0), m.w > 0.0), 1.0); o.q = vec2<f32>(c.x, 1.0 - c.y) * z.xy; o.t = tile; o.w = w; o.z = z; return o; // (build 331: as deep as the bird's middle, for fsN. The paper itself lies over everything that is there before it)
 }
+@vertex fn vsQ(@builtin(vertex_index) vi: u32, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>, @location(7) tile: vec4<f32>, @location(8) w: vec4<f32>, @location(9) z: vec4<f32>) -> QOut { return birdCard(vi, g, mid, crop, tile, w, z); }
 fn birdN(u: f32, v: f32) -> f32 { return textureSampleLevel(birdNoise, birdSam2, vec2<f32>(u, v) * 0.00390625, 0.0).r; }
 @group(0) @binding(27) var birdSam2: sampler; // it repeats; birdSam does not
 const FAR = 32.0; // how far the pictures of the distance reach (their own px, 2 of the bird's picture each)
@@ -310,10 +312,14 @@ fn birdTop(i: QOut) -> f32 { return FAR * i.z.x / (0.5 * i.t.z * f32(textureDime
 fn birdOff(i: QOut, q: vec2<f32>) -> f32 { // how far a point lies from the bird on the screen (px)
   let h = 0.5 / vec2<f32>(textureDimensions(birdFar)); let v = textureSampleLevel(birdFar, birdSam, clamp(i.t.xy + i.t.zw * q / i.z.xy, i.t.xy + h, i.t.xy + i.t.zw - h), 0.0).r; return select(v * birdTop(i), 1e5, v > 0.99);
 }
+fn birdRim(i: QOut, own: vec2<f32>, top: f32) -> f32 { return min(0.8 * top, i.w.y * (0.80 + 0.40 * birdN(own.x * 0.045, own.y * 0.045))); } // how far the paper reaches past the bird (px): the scissors' cut is not quite even
+@fragment fn fsN(i: QOut) { // build 331: where the bird's paper lies, for the depth alone (no color). The crew draws after the birds, so one who sits behind a bird showed through it
+  if (textureSampleLevel(birdPic, birdSam, i.t.xy + i.t.zw * i.q / i.z.xy, 0.0).a < 0.5 && birdOff(i, i.q) > birdRim(i, i.q * 400.0 / i.z.z + i.z.w * 37.0, 0.94 * birdTop(i))) { discard; }
+}
 @fragment fn fsQ(i: QOut) -> @location(0) vec4<f32> {
   let q = i.q; let own = q * 400.0 / i.z.z + i.z.w * 37.0; // the bird's own paper: 400 parts to its span, so the cut and the grain keep to the bird at any distance
   let col = textureSampleLevel(birdPic, birdSam, i.t.xy + i.t.zw * q / i.z.xy, 0.0); let g = 0.6 * birdN(own.x * 2.1, own.y * 2.1) + 0.4 * birdN(own.x * 5.3 + 11.0, own.y * 5.3); if (col.a > 0.998) { return vec4<f32>(col.rgb / col.a * (0.93 + 0.13 * g), 1.0); } let d = birdOff(i, q); // (build 252: inside the bird that is all, half of the reads: a giant fills a large part of the screen)
-  let top = 0.94 * birdTop(i); let r = min(0.8 * top, i.w.y * (0.80 + 0.40 * birdN(own.x * 0.045, own.y * 0.045))); // the scissors' cut is not quite even
+  let top = 0.94 * birdTop(i); let r = birdRim(i, own, top);
   let ink = max(col.a, clamp(i.w.x - d + 0.5, 0.0, 1.0)); let a = max(ink, clamp(r - d + 0.5, 0.0, 1.0));
   let sh = 0.58 * (1.0 - smoothstep(0.0, min(top, r + i.w.z), birdOff(i, q - i.w.w * vec2<f32>(0.5, 0.87)))) + 0.22 * (1.0 - smoothstep(r - 1.0, max(r, min(top, r + 0.55 * i.w.z)), d)); // its shadow falls down and to the right, and a little lies all round where the paper is close over the page
   var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = turned(mix(c, vec3<f32>(0.085, 0.08, 0.075), ink)); /* its own colors have changed places in the picture already (fsB, fsV) */ c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
@@ -510,7 +516,7 @@ struct POut {
   @location(2) @interpolate(flat) v: u32, // what it is made of (proc/loot.js's KINDS; 0: paper)
 }
 // ---- The feathers that the plane wears (build 262; Tony, 2026-12-26: "I'll put you in charge of loot feather color"). Three feathers make a square, side by side, with their tips to the tail, in the colors of the bird that left them: a starling's is dark with a green and violet shine and pale tips, a merlin's blue gray with dark bars, a raven's black
-// with a blue shine, a falcon's slate with cream bars, a bald eagle's brown with a white end, a golden eagle's gold with brown bars, a pelican's white with a black end, a magpie's black with a green shine and a white end. Colors: Claude's. small: how much of a feather a pixel takes, so far away only its color stays
+// with a blue shine, a falcon's slate with cream bars, a bald eagle's brown with a white end, a golden eagle's gold with brown bars, a pelican's white with a black end, a magpie's black with a green shine and a white end, a woodpecker's black with white spots and a red end. Colors: Claude's. small: how much of a feather a pixel takes, so far away only its color stays
 fn plume(v: u32, q: vec2<f32>, small: f32) -> vec3<f32> {
   let x = clamp(q.x, 0.0, 0.9999) * 3.0; let lane = floor(x); let f = (x - lane) * 2.0 - 1.0; let y = clamp(q.y, 0.0, 1.0) + 0.03 * (lane - 1.0) * (lane - 1.0); let vee = y - 0.16 * abs(f); // vee: along a barb, which runs from the shaft back to the edge
   let sheen = 0.5 + 0.5 * sin(5.0 * vee + 2.1 * lane + 1.4 * f); let bar = smoothstep(0.32, 0.62, sin(26.0 * vee + 0.6)); let tip = smoothstep(0.70, 0.76, vee);
@@ -521,10 +527,11 @@ fn plume(v: u32, q: vec2<f32>, small: f32) -> vec3<f32> {
   else if (v == 4u) { a = mix(vec3<f32>(0.34, 0.41, 0.48), vec3<f32>(0.90, 0.82, 0.64), bar * smoothstep(0.10, 0.34, abs(f))); m = vec3<f32>(0.52, 0.54, 0.54); }
   else if (v == 5u) { a = mix(vec3<f32>(0.33, 0.22, 0.14) + 0.07 * sheen, vec3<f32>(0.98, 0.97, 0.93), smoothstep(0.42, 0.50, vee + 0.03 * sin(9.0 * f))); m = vec3<f32>(0.70, 0.64, 0.58); }
   else if (v == 8u) { a = mix(mix(vec3<f32>(0.10, 0.11, 0.17), vec3<f32>(0.10, 0.38, 0.36), 0.8 * sheen * smoothstep(1.0, 0.3, abs(f))), vec3<f32>(0.97, 0.95, 0.89), smoothstep(0.62, 0.69, vee + 0.02 * sin(9.0 * f))); m = vec3<f32>(0.40, 0.45, 0.46); }
+  else if (v == 9u) { let sp = smoothstep(0.30, 0.42, abs(f)) * smoothstep(0.80, 0.70, abs(f)) * smoothstep(0.24, 0.34, abs(fract(4.0 * vee) - 0.5) * 2.0) * step(vee, 0.60); a = mix(mix(vec3<f32>(0.13, 0.13, 0.16) + 0.05 * sheen, vec3<f32>(0.95, 0.93, 0.87), sp), vec3<f32>(0.80, 0.22, 0.16), smoothstep(0.66, 0.73, vee + 0.02 * sin(9.0 * f))); m = vec3<f32>(0.36, 0.26, 0.26); }
   else if (v == 7u) { a = mix(vec3<f32>(0.93, 0.92, 0.88) + 0.04 * sheen, vec3<f32>(0.13, 0.13, 0.16), smoothstep(0.60, 0.68, vee + 0.02 * sin(9.0 * f))); m = vec3<f32>(0.68, 0.67, 0.65); }
   else { a = mix(mix(vec3<f32>(0.90, 0.67, 0.22), vec3<f32>(0.98, 0.83, 0.42), sheen), vec3<f32>(0.45, 0.27, 0.10), 0.85 * max(bar * step(vee, 0.62), tip)); m = vec3<f32>(0.80, 0.58, 0.24); }
   a *= 0.96 + 0.08 * sin(90.0 * vee); let edge = max(smoothstep(0.90, 0.99, abs(f)), smoothstep(0.93, 0.985, y + 0.17 * f * f)); a = mix(a, 0.42 * m, 0.75 * edge); // its barbs, and the shade in which it lies on the next one
-  let bright = v == 1u || v == 3u || v == 8u; a = mix(a, select(vec3<f32>(0.20, 0.15, 0.11), vec3<f32>(0.52, 0.50, 0.50), bright), smoothstep(0.10, 0.05, abs(f)) * step(y, 0.93)); // its shaft
+  let bright = v == 1u || v == 3u || v == 8u || v == 9u; a = mix(a, select(vec3<f32>(0.20, 0.15, 0.11), vec3<f32>(0.52, 0.50, 0.50), bright), smoothstep(0.10, 0.05, abs(f)) * step(y, 0.93)); // its shaft
   return mix(a, m, smoothstep(0.22, 0.60, small));
 }
 fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: the triangles (0, 1, 2) and (0, 2, 3), or (0, 2, 1) and (0, 3, 2) where the outside lies on the other side
