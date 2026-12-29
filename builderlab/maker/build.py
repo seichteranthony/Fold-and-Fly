@@ -15,8 +15,8 @@ def game(name):
                 raise SystemExit(name + ' must hold this one time, and it holds it ' + str(text.count(old)) + ' times: ' + old[:120])
             text = text.replace(old, new)
     return text
-core = '\n'.join([game(n) for n in GAME] + [read(HERE, n) for n in ('layout.js', 'strength.js', 'measure.js', 'worker.js')])
-page = '\n'.join(read(HERE, n) for n in ('layout.js', 'lessons.js', 'draw.js', 'page.js'))
+core = '\n'.join([game(n) for n in GAME] + [read(HERE, n) for n in ('plane.js', 'layout.js', 'strength.js', 'measure.js', 'worker.js')])
+page = '\n'.join(read(HERE, n) for n in ('plane.js', 'layout.js', 'lessons.js', 'draw.js', 'page.js'))
 for part in (core, page):
     if '</script' in part.lower():
         raise SystemExit('a script ends too early')

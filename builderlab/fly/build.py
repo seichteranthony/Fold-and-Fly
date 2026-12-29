@@ -11,6 +11,7 @@ with open(os.path.join(ROOT, 'build.py'), encoding='utf-8') as f:
     game = {}; exec(compile(f.read().split('\ndef main():')[0], 'build.py', 'exec'), game)  # the main build's own list and its way to make a page
 plain = game['read']
 
+PLANE = 'builderlab/maker/plane.js'  # the plane maker: it goes in at the end of the game's generator
 LAYOUT = 'builderlab/maker/layout.js'  # the player's plane from the builder's page (builderlab/maker/): it goes in right after the generator, before the game makes its plane
 at = [e[0] for e in game['ORDER']].index('proc/grow.js') + 1
 game['ORDER'].insert(at, (LAYOUT, ''))
@@ -24,7 +25,7 @@ def changed(root, name):
             if text.count(old) != 1:
                 raise SystemExit(name + ' must hold this ' + str(1) + ' time, and it holds it ' + str(text.count(old)) + ' times: ' + old[:120])
             text = text.replace(old, new)
-    return text
+    return text + ('\n' + plain(root, PLANE) if name == 'proc/grow.js' else '')
 
 if len(sys.argv) == 3 and sys.argv[1] == '--tree':
     to = sys.argv[2]

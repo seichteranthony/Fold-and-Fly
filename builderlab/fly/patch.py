@@ -18,15 +18,12 @@ PATCH = [
                        "    const stir = (v, m) => { let r = 7 * v + 1; const next = (k) => (r = (r * 1103515245 + 12345) % 2147483648) % k, ns = [...nb[v]]; for (let t = 0; t < 200; t++) { const u = ns[next(ns.length)], a = col[u], b = next(m); if (a >= m || a === b) continue; for (const x of chain(u, a, b, new Set())) col[x] = col[x] === a ? b : a; if (lower(v, m)) return true; } return false; };\n"
                        "    let nc = 0; for (let i = 0; i < n; i++) nc = Math.max(nc, col[i] + 1);"),
     ('proc/blocks.js', "if (was[i] === nc - 1) ok = lower(i, nc - 1);", "if (was[i] === nc - 1) ok = lower(i, nc - 1) || stir(i, nc - 1);"),
-    # the tail cone: the fuselage's lower chords run on behind the wing and rise onto the tail's pylon, along the same line as the cabin's half cones, so a cabin finds them there.
-    # Its side paper is there in the forms with no whole cabin, whose own walls stand outside it
-    ('proc/grow.js', "      fm = F0 & ~fuse; if (fm) { part = 'keel'; for (let k = a; k > -ch; k--) frame(k);",
-                     "      if (o.tailCone && (F0 & fuse)) { fm = F0 & fuse; const nC = o.tailCone, q = (i, sd) => { const u = [x + sd * BW, -ch * p, zp - BH], v = bL(x, -ch - nC, sd), t = i / nC; return [u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t, u[2] + (v[2] - u[2]) * t]; };\n"
-                     "        for (let i = 0; i < nC; i++) { for (const sd of [-1, 1]) stick(q(i, sd), q(i + 1, sd), T); if (i + 1 < nC) { for (const sd of [-1, 1]) { stick(q(i + 1, sd), bL(x, -ch - i - 1, sd), IN); fm = F0 & fuse & ~FULL; if (fm) cell(bL(x, -ch - i, sd), bL(x, -ch - i - 1, sd), q(i + 1, sd), q(i, sd), T); fm = F0 & fuse; } cell(q(i, -1), q(i + 1, -1), q(i + 1, 1), q(i, 1), T); } } }\n"
-                     "      fm = F0 & ~fuse; if (fm) { part = 'keel'; for (let k = a; k > -ch; k--) frame(k);"),
-    # the player's plane (builderlab/maker/): clay in the noses of the fuselages too, for a layout that asks for it (noseMass, kg). Shape A has none
-    ('proc/grow.js', "if (h) { const q = [x, o.keelAhead * p, zp]; prop(q); propAt.push({ at: m(q), of: h, fm: fm, nose: true }); } }",
-                     "const q = [x, o.keelAhead * p, zp]; if (h) { prop(q); propAt.push({ at: m(q), of: h, fm: fm, nose: true }); } if (o.noseMass) { wt(o.noseMass, q); lumps.push({ at: m(q), mass: o.noseMass, fm: fm }); } }"),
+    # the plane comes from the builder's plane maker (builderlab/maker/plane.js), which build.py puts behind this file. With the game's own numbers it gives the game's frame, stick by stick. With shape A's it adds the tail cone:
+    # the fuselage's lower chords run on behind the wing and rise onto the tail's pylon
+    ('proc/grow.js', "    if (o.zp === undefined) { o.zp = -24;", "    if (o.forms) { const B = FBF.plane.game(o); B.place = { zp: o.zp, keelAhead: o.keelAhead }; B.start = B.forms > 1 ? (o.start || 0) * 0.048 : 9; return B; } // (a frame of one size flies whole from the start)\n    if (o.zp === undefined) { o.zp = -24;"),
+    # a plane of the builder that keeps its count of engines (only: plane.js's game): its motors are matched to its own level flight, and it starts with the bands that keep that count going without an end
+    ('proc/motor.js', "if (!(St.forms > 1)) return o;", "if (!(St.forms > 1)) { if (B.only) { o.at = [FBF.air.cruise(Air, St, 0)]; o.needs = [needOf(o.at[0], o.props)]; } return o; }"),
+    ('proc/main.js', "G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0;", "G.Gr.fly.bands0 = Math.max(B.bands * G.Gr.fly.eng0, B.only ? F.motor.carry(ma, lf[0], G.Gr.fly.eng0) : 0);"),
     ('test/accept.js', "const EXPECT = { ringHz: 23.21, ringZeta: 0.386, spinKept: 0.9990,", "const EXPECT = { ringHz: 21.63, ringZeta: 0.274, spinKept: 0.9990,"),  # the wing's first bend of this shape on the CPU step (tools/expect_study.js)
     # ---- the game's own unit tests: the numbers in them that belong to today's shape. What each test asks for stays
     ('test/unit.js', "nb > 150 && nb < 200 && i3.M < 0.05 &&", "nb > 150 && nb < 210 && i3.M < 0.055 &&"),  # the start plane: 202 joints and 51 g (today 192 and 48)

@@ -1,29 +1,34 @@
 // What a plane of the builder can do, measured with the game's own air (proc/lattice.js), its trim (proc/trim.js) and its weights. No table and no rule of thumb: each number comes from the plane as it stands.
-// make(layout): the design with every size in it. size(layout, E): the plane with E engines alone, and its numbers.
+// make(layout): the design. body(design, E): the plane with E engines alone (plane.js). numbers: what it can do.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.maker = (function () {
   'use strict';
   const D = Math.PI / 180, Z = [0, 0, 0], g = FBF.PHYS.g, CHORD = FBF.grow.GROW.chord * 0.048;
   const LEAST = 0.054; // the least balance the builder keeps with 1, 3 and 5 engines: how far the lift's middle stands behind the balance point, in parts of the wing's chord. The game's plane has this with five engines
+  const EASY = 6, OUT = 5, FAR = 2; // the clay in a hub (g) past which the builder first sets the engines on the wing farther ahead, a bay at a time, and how far at the most (bays of nose ahead of the wing). FAR: where they stand on the game's plane
   const MOST = 9, USE = 0.75; // the most clay in one nose or hub (g), and the most of a strip's travel that level flight may take. A plane that asks for more does not fly well enough, and the handle stops
+  const CARRY = 4; // m/s: the speed at which the page asks how much more a plane can carry: a fast flight for each of them
   const BUMP = 6e-4, KNOCK = 0.005, WAIT = 1.5; // the bump at a wing's end and the knock at the tail: each the same for every plane (N m s: a gram at 3 m/s that hits 20 cm from the middle, and 5 g at 3 m/s that hit the tail), and how long after the bump the wings are looked at (s)
-  const form = (E) => 2 * (E - 1);
-  function make(L) { const o = FBF.layout.design(L); return FBF.grow.growBuild(Object.assign({ flap: FBF.grow.GROW.flap, ahead: 0, noseBays: 0 }, o)); } // the design with every size in it (proc/grow.js's plane, with the nose's place given)
-  function body(B, E) { const b = FBF.grow.form(B, form(E)), St = FBF.frame.make(b); return { E: E, B: b, St: St, on: new Uint8Array(St.n).fill(1) }; } // the plane with E engines alone
+  const make = (L) => FBF.layout.design(L); // the design: the game's own numbers with the layout's
+  function body(o, E) { const b = FBF.plane.make(o, E, E > 1), St = FBF.frame.make(b), order = b.props.slice().sort((x, y) => x.at[0] - y.at[0] || x.at[1] - y.at[1]); // the plane with E engines alone (from two engines on it has its cabin). props: its engines in the frame's own order
+    return { E: E, out: o.boomNose, B: b, St: St, on: new Uint8Array(St.n).fill(1), props: order.map((p, i) => ({ nose: !!p.nose, j: St.props[i], y: St.props[i].reduce((t, k) => t + St.pos[k * 4 + 1], 0) / St.props[i].length })) }; }
   function air(q) { // its weights, its air, and where the lift's middle stands
     const St = q.St; q.img = FBF.grown.image(St, q.on); q.Air = FBF.air.make(q.B, St); q.vw = FBF.air.view(q.Air, St, q.on, q.img.mrk).model; q.kg = q.img.M; q.cg = Array.from(q.img.c);
     const a1 = at(q, -0.5 * D, 4), a2 = at(q, 0.5 * D, 4); q.lift = q.cg[1] + (nod(q, a2) - nod(q, a1)) / (a2.F[2] - a1.F[2]); return q; } // lift: the place along the body (m) where more lift adds itself as the nose comes up
   const spun = (v, w, c) => [v[0] - (w[1] * c[2] - w[2] * c[1]), v[1] - (w[2] * c[0] - w[0] * c[2]), v[2] - (w[0] * c[1] - w[1] * c[0])]; // the speed of the design's own origin, when the balance point c moves at v and the plane turns at w about it
   const at = (q, a, V, w, fio) => FBF.lattice.aero(q.vw, spun([0, V * Math.cos(a), -V * Math.sin(a)], w || Z, q.cg), w || Z, Z, null, null, fio), nod = (q, r) => r.M[0] - (q.cg[1] * r.F[2] - q.cg[2] * r.F[1]), up = (r, a) => r.F[2] * Math.cos(a) + r.F[1] * Math.sin(a);
   const steady = (q) => (q.cg[1] - q.lift) / CHORD;
-  function sum(q) { // what the clay needs to know of one size: its weight (kg), its balance point, its lift's middle, its nose and its hubs (m along the body)
-    const ys = q.St.props.map((p) => p.reduce((t, j) => t + q.St.pos[j * 4 + 1], 0) / p.length); return { E: q.E, kg: q.kg, cg: q.cg[1], lift: q.lift, nose: Math.max(...ys), hub: Math.min(...ys) }; }
-  function clay(S) { // S: the sums of the plane with 1, 3 and 5 engines, with no clay in it. The clay that balances all three: first the nose for one engine, then the hubs for three and five. Returns { clay: [g, g], tail: the size that stays too heavy at its tail, or 0 }
-    const c = [0, 0]; for (const q of S) { const wings = q.E - 1, want = q.lift + LEAST * CHORD, M = q.kg + c[0] / 1000 + wings * c[1] / 1000, y = q.cg * q.kg + c[0] / 1000 * q.nose + wings * c[1] / 1000 * q.hub, more = want * M - y; if (more <= 0) continue;
-      const k = wings ? 1 : 0, g1 = 1000 * (wings ? more / (q.hub - want) / wings : more / (q.nose - want)); if (!(g1 >= 0) || c[k] + g1 > MOST) return { clay: c, tail: q.E }; c[k] = Math.ceil((c[k] + g1) * 2 - 0.02) / 2; }
-    return { clay: c, tail: 0 }; }
+  function sum(q) { // what the clay needs to know of one size: its weight (kg), its balance point, its lift's middle (m along the body), and its engines: how many on a nose and how many on a wing, and where these stand
+    const at = (n) => { const v = q.props.filter((p) => p.nose === n); return { n: v.length, y: v.length ? v.reduce((t, p) => t + p.y, 0) / v.length : 0 }; }; return { E: q.E, out: q.out, kg: q.kg, cg: q.cg[1], lift: q.lift, nose: at(true), hub: at(false) }; } // (the clay in the nose is for the plane with one engine alone: plane.js)
+  const BAY = (() => { const PB = FBF.PHYS.build, H = FBF.grow.HULL, side = Math.hypot(H.BW, H.BH), p = 48, w = PB.stick.mass / p; return [w * (2 * side + 2 * H.BW), w * 3 * p + PB.paper * 1e-6 * p * (2 * side + 2 * H.BW)]; })(); // what a bay more of an engine's nose weighs (kg): its frame, and its long sticks with their paper
+  function clay(S) { // S: the sums of the sizes of FBF.layout.NEED with no clay in them, the smallest first. What balances all of them: clay in the nose for one engine, and for the others clay in the hubs of the engines on the wing, which first go farther ahead when it takes much. Returns { clay: [g in the nose, g in each hub, the bays of nose of those engines], tail: the size that stays too heavy at its tail, or 0 }
+    const c = [0, 0, FAR], P = 0.048; const need = (q, e, out) => { let M = q.kg, y = q.cg * q.kg; const n = out - q.out, at = e.y + n * P, y0 = e.y - P / 2, m = (FBF.PHYS.build.wheel + FBF.grow.GROW.stages.find((s) => s.name === 'matchstick plane').propMass) * e.n; // n: the bays that these engines go ahead of the plane that the sum is from
+      for (let i = 1; i <= Math.abs(n); i++) { const s = Math.sign(n), f = n > 0 ? i : 1 - i, b = n > 0 ? i - 0.5 : 0.5 - i; M += s * e.n * (BAY[0] + BAY[1]); y += s * e.n * (BAY[0] * (y0 + f * P) + BAY[1] * (y0 + b * P)); } y += m * n * P;
+      const want = q.lift + LEAST * CHORD, more = want * M - y; return more <= 0 ? 0 : at > want ? 1000 * more / (at - want) / e.n : Infinity; }, half = (g1) => Math.ceil(g1 * 2 - 0.02) / 2;
+    for (const q of S) if (q.E === 1) { const g1 = need(q, q.nose, q.out); if (!(g1 <= MOST)) return { clay: c, tail: 1 }; c[0] = half(g1); }
+    for (; ; c[2]++) { let g1 = 0, bad = 0; for (const q of S) { if (q.E === 1) continue; const v = need(q, q.hub, c[2]); if (v > g1) { g1 = v; bad = q.E; } } if (g1 <= EASY || (c[2] === OUT && g1 <= MOST)) { c[1] = half(g1); return { clay: c, tail: 0 }; } if (c[2] === OUT) return { clay: c, tail: bad }; } }
   function load(q, c) { // the clay goes into a plane that has none yet: its air stays, its weights change
-    const St = q.St, ys = St.props.map((p) => p.reduce((t, j) => t + St.pos[j * 4 + 1], 0) / p.length), top = Math.max(...ys); St.props.forEach((p, i) => { const m = c[ys[i] > top - 0.01 ? 0 : 1] / 1000; for (const j of p) { St.jointMass[j] += m / p.length; St.lump[j] += m / p.length; } });
+    const St = q.St; for (const p of q.props) { if (p.nose && q.E > 1) continue; const m = c[p.nose ? 0 : 1] / 1000; for (const j of p.j) { St.jointMass[j] += m / p.j.length; St.lump[j] += m / p.j.length; } }
     q.img = FBF.grown.image(St, q.on); q.kg = q.img.M; q.cg = Array.from(q.img.c); return q; }
   function side(St, vw, img, a, V, th, fio) { // the wings after a bump, with the strips held still. tip: how far they stand tipped after a while (degrees). damp: how hard the air holds a roll back
     const n = St.n, P = St.pos, cg = img.c, m = img.M; let Ixx = 0, Izz = 0, Ixz = 0; for (let i = 0; i < n; i++) { const w = img.m[i], X = P[i * 4 + 1] - cg[1], Y = P[i * 4] - cg[0], Q = -(P[i * 4 + 2] - cg[2]); Ixx += w * (Y * Y + Q * Q); Izz += w * (X * X + Y * Y); Ixz += w * X * Q; }
@@ -40,13 +45,13 @@ FBF.maker = (function () {
     const lim = FBF.FLAP.limit * D; let best = Infinity; for (const sg of [-1, 1]) { for (let i = 0; i < 4; i++) Tr.ang[i] = raw[i]; Tr.ang[2] = sg * lim; Tr.ang[4] = split; FBF.trim.bend(Tr, Tr.ang); let pa = 0, pm = null, R = 3;
       for (let k = 0; k <= 26; k += 2) { const a = k * D; let r = null; R = 3; for (let it = 0; it < 4; it++) { r = at(q, a, 4, [4 / R, 0, 0], Tr.fio); const l = up(r, a) / 16; R = l > 0 ? Math.min(50, q.kg / l) : 50; } const m = nod(q, r); if (pm !== null && pm.m > 0 && m <= 0) { const t = pm.m / (pm.m - m), c = (1 - t) / pm.R + t / R; best = Math.min(best, 1 / c); break; } if (k === 26 && m > 0) best = Math.min(best, pm.R); pm = { m: m, R: m > 0 && pm ? Math.min(pm.R, R) : R }; pa = a; } void pa; }
     return best; }
-  function flies(q) { // whether it flies level with its strips near rest, and how that flight is
-    if (q.lv) return q.lv; const Tr = FBF.trim.make(q.St, q.Air), lv = FBF.trim.level(Tr, { on: q.on, c: q.img.c, M: q.img.M, mrk: q.img.mrk }, FBF.air.design(q.Air, q.St).pull); q.lv = { ok: lv.r.ok && lv.r.use <= USE, use: lv.r.use, Tr: Tr, r: lv.r, pull: lv.pull }; return q.lv; }
+  function flies(q) { // whether it flies level with its strips near rest, and how that flight is. The trim's search starts at the front side's edge, as it does for each plane in the game (proc/air.js's design)
+    if (q.lv) return q.lv; const np = Math.max(1, q.St.props.length), t = FBF.air.front(q.vw, q.kg * g); q.Air._design = { a: t.a, V: t.V, gam: 0, pull: t.pull / np }; const Tr = FBF.trim.make(q.St, q.Air), lv = FBF.trim.level(Tr, { on: q.on, c: q.img.c, M: q.img.M, mrk: q.img.mrk }, FBF.air.design(q.Air, q.St).pull); q.lv = { ok: lv.r.ok && lv.r.use <= USE, use: lv.r.use, Tr: Tr, r: lv.r, pull: lv.pull }; return q.lv; }
   function numbers(q) { // what the plane can do
     const St = q.St, img = q.img, cg = img.c, lv = flies(q), Tr = lv.Tr, r = lv.r, W = q.kg * g;
     const o = { E: q.E, ok: lv.ok, use: r.use, kg: q.kg, sticks: St.nS, paper: St.nQ, cg: q.cg, lift: q.lift, steady: steady(q) }; if (!r.ok) return o;
     o.speed = r.V; o.a = r.a; o.pull = lv.pull * Math.max(1, St.props.length); o.glide = W / o.pull;
-    let most = 0; for (let k = 4; k <= 30; k += 2) most = Math.max(most, up(at(q, k * D, 4), k * D) / 16); o.slow = Math.sqrt(W / most); // the slowest speed that still carries the plane
+    let most = 0; for (let k = 4; k <= 30; k += 2) most = Math.max(most, up(at(q, k * D, 4), k * D) / 16); o.slow = Math.sqrt(W / most); o.carry = Math.max(1, 1000 * (CARRY * CARRY * most / g - q.kg)); // the slowest speed that still carries the plane, and what the wings can hold up at CARRY on top of the plane (g)
     const rest = () => { for (let i = 0; i < 4; i++) Tr.ang[i] = r.raw[i]; Tr.ang[4] = r.split; FBF.trim.bend(Tr, Tr.ang); };
     rest(); const s = side(St, q.vw, img, r.a, r.V, r.th, Tr.fio); o.wings = s.tip; o.nose = pitch(q, r.V, r.a, Tr.fio);
     { const q0 = at(q, r.a, r.V, Z, Tr.fio), fo = new Float64Array(St.n * 3), A = q.Air.L; void q0; for (let k = 0; k < A.N; k++) for (let e = 0; e < 4; e++) { const j = A.host[k * 4 + e], w = A.w[k * 12 + 4 + e]; for (let c = 0; c < 3; c++) fo[j * 3 + c] += w * Tr.fio.pf[k * 3 + c]; }
@@ -54,5 +59,5 @@ FBF.maker = (function () {
       FBF.strength.relief(St, img.m, cg, fo); const h = FBF.strength.bends(FBF.strength.make(St), fo, 4), X = FBF.strength.BREAK(); let w = 0; o.load = new Float32Array(St.nS); for (let k = 0; k < St.nS; k++) { const v = Math.max(h.b[k * 2], h.b[k * 2 + 1]) / X; o.load[k] = v; if (v > w) { w = v; o.weak = k; } } o.strong = 1 / w; }
     { const t = 10 * D, M = [t, -t].map((d) => { rest(); Tr.ang[0] = r.raw[0] + d; Tr.ang[1] = r.raw[1] - d; FBF.trim.bend(Tr, Tr.ang); const f = at(q, r.a, r.V, Z, Tr.fio); return f.M[1] - (cg[2] * f.F[0] - cg[0] * f.F[2]); }); o.roll = Math.abs((M[0] - M[1]) / 2 / s.damp) / D; } // how fast it rolls (degrees a second) with the wing's strips 10 degrees up on one side and down on the other
     o.turn = loop(q, Tr, r.raw, r.split); return o; }
-  return { make: make, body: body, air: air, sum: sum, clay: clay, load: load, flies: flies, numbers: numbers, form: form, steady: steady, LEAST: LEAST, MOST: MOST, USE: USE };
+  return { make: make, body: body, air: air, sum: sum, clay: clay, load: load, flies: flies, numbers: numbers, steady: steady, LEAST: LEAST, MOST: MOST, USE: USE };
 })();
