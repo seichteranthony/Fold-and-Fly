@@ -40,7 +40,7 @@ if len(sys.argv) == 3 and sys.argv[1] == '--tree':
     print('wrote the changed game into ' + to)
 else:
     game['read'] = changed
-    unused = {p[0] for p in PATCH} - {e[0] for e in game['ORDER']} - {'shell.html', 'test/unit.js', 'test/unit_place.js', 'test/unit_cover.js', 'test/unit_loot.js', 'test/unit_slide.js'}
+    unused = {p[0] for p in PATCH} - {e[0] for e in game['ORDER']} - {'shell.html', 'test/unit.js', 'test/unit_place.js', 'test/unit_cover.js', 'test/unit_loot.js', 'test/unit_slide.js', 'test/unit_crew.js'}
     if unused:
         raise SystemExit('the page does not take ' + ', '.join(sorted(unused)))
     data = game['page'](ROOT, game['ORDER']).encode('utf-8')

@@ -16,7 +16,7 @@ So today's plane stays the base. The player changes it with the handles, and sha
 
 ## The builder page
 
-The [builder](maker/) has the plane with orange dots on it, for 1 to 5 engines. A drag changes the real plane, stick by stick.
+The [builder](maker/) has the plane with orange dots on it, for 1 to 9 engines. A drag changes the real plane, stick by stick.
 
 | Dot | What it changes | From | To |
 | --- | --- | --- | --- |
@@ -61,7 +61,20 @@ The rule for each new part: **it comes out of a part that is there, along the wa
 - **How two floors grow in flight:** each new body slides out on the lower wing, as on the base plane, and the engine count goes up in the same order. The third engine stands on the upper wing. When the plane goes from 3 engines to 4, or from 4 to 3, Chris or the spider winds that engine along its wing to its next place, with the crank. The fifth engine comes on the other side of the upper wing. In the slow copy of the game such planes went from 1 engine to 5 and back to 3 with no crack.
 - **How a swept wing grows in flight:** each part of a swept plane is one part of the straight plane, moved ahead or back. So the straight plane's slide leads it, and so does the order in which the spider builds. The engines stand in a line across the sweep. With an odd count the wing's peak is at the middle engine, and with an even count it is between the two middle ones. So one half of the wing swings ahead or back while the plane opens or closes. In the slow copy of the game swept planes went from 1 engine to 5 and back to 1 with no crack, with one wing, with two, and with engines on two floors.
 - **What does not grow:** a few swept planes with a second wing. Right after the slide from 1 engine to 2 their tail is too heavy for any clay in the nose, and the spider cannot change a swept wing by hand. Such a plane keeps the count of engines that the page shows. The page says why, and the Fly button names the count.
-- **The next step:** Tony, 2026-12-29: "We are headed toward growth to the device performance cap." The game's step now takes a set of 8,192 sticks and squares, and all five sizes are in it. More than 5 engines needs a set that holds only the plane that flies and its next size, and that changes in flight. Then the count of engines has no fixed end, and the speed of the device sets the cap.
+- **More than five engines:** see the next part.
+
+## More than five engines
+
+Tony, 2026-12-29: "We are headed toward growth to the device performance cap." Then, on the question whether the plane may grow past 5 engines next: "Grow past 5".
+
+- **The plane can do it.** The base plane flies level with 13 engines. Each engine brings its own piece of the wing and of the tail, so the strength stays: with 5 engines the plane holds 4.5 times its weight, and with 13 it holds 4.8 times. It glides 5.9 m for each meter that it sinks, and 4.8 m with 5 engines. It rolls more slowly: 7° per second with 13 engines, 10° with 9 and 21° with 5.
+- **How many now:** up to 9 engines, on the builder's flying page alone. The main game stays at 5.
+- **One set of parts:** the game's step takes 8,192 sticks and squares there. All nine sizes of the base plane are 4,796 of them, and a small plane costs the phone no more than before. A swept plane with a second wing has more parts of its own for each size, so it can end at 6 engines. The builder counts the parts, and its page shows only the counts of engines that the plane can reach.
+- **The same slides:** the plane opens in the middle, the cabin moves over, and two engines go on or come off in one move, as with fewer engines. In the slow copy of the game the base plane went from 5 to 7 and from 7 to 9 one by one, and from 9 to 7 and to 5 two at a time, with no crack.
+- **The balance:** each pair of outer engines moves the balance point back a little. The clay in their hubs holds it: 3 g more in each of them on the base plane. On a swept wing the outer engines stand too far back for that. Such a plane goes as far as its balance does.
+- **The levers:** each engine keeps its own lever and its own band, for up to 12 engines. On a phone the levers get smaller, so all of them fit beside the big one.
+- **The cap of the device is not in here.** The game's self test finds how many engines a device can run, and another conversation works on it. This part only gives that test larger planes.
+- **Not there yet:** more than 5 engines on two floors.
 
 ## The four calls
 
@@ -162,7 +175,7 @@ Each step is small and has its own test. The tests here use the small planes. To
 
 - **Ready:** the engine spacing, the wing ends, the tail's distance, the fins, the nose and the cabin's length are numbers today.
 - **Fixed:** one frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. The main game's step takes 4,096 sticks and squares at most, and today's frame has 3,016. With a second wing, 3 bays up, it has 4,020. With engines on two floors it has 2,867. With a wing that sweeps from the middle the sizes share fewer parts, and the largest layout has 7,583. So the step of the flying page takes 8,192.
-- **Fixed:** five engines is the most.
+- **Fixed:** five engines is the most in the main game. The builder's flying page goes to nine.
 - **Missing:** the game can not go from one layout to another in the air. A new layout starts a new flight.
 
 
