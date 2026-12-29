@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 311 against the game
+### 2.1 Build 312 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 311):
+**Built** (the new code, builds 95 to 312):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -303,7 +303,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 - **Its tabs** [b229, Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."]: Game, Sound, Graphics and Terrain. Game holds Home, Hide status, Accept test, the graph of the monitor, the game speed, the impact time, the part limits, and the paper start button goes beside Home (4.2) and the Remove ads button stands in the tab too (4.6) [new]. Sound holds everything of the sound. Graphics holds Skeleton, the brush strokes (still strokes at the start, or strokes on the ground) with the button Copy numbers [b256], the frame rate, the camera and the monitor's list. Terrain holds the world's scale [where the older settings went: Claude]. The panel opens at the tab that was open last. A new setting goes in the tab that it belongs to.
 - **Full screen** [b232, Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."]: a picture button on the panel's top bar, left of the Game tab. It stays in place at every tab. A press acts and closes the panel.
 - **The monitor** [b232, Tony, 2026-12-25, 07:33: "Graphics settings should also show the rendering details, resolution, and most of the perf monitor stuff. Game shows the graph and frame rate.", and 07:34, when Claude had put the graph on the game's screen: "No game options gets the perf visual and a legend."]: it lies in the options, and nothing of it is on the game any more.
-  - **Game**: the frame rate, the build's name, the graph of the last 240 frames, and its legend with a number at each color: the frame time, the CPU time, the late frames, and the aim (the time that a frame has).
+  - **Game**: the frame rate, the build's name, the graph of the last 240 frames, and its legend with a number at each color: the frame time in ink, the CPU time in tan, the late frames in red, and the aim (the time that a frame has) in gold.
   - **Graphics**: a list in three groups. The picture: the resolution, the pixel scale, the small viewport, the screen's rate, the GPU's name, the color format, the samples, the shadow, and what the plane and the world draw. The time: the frame, the late frames, the CPU, the GPU (whole, the picture, the small viewport), the waits and the GPU's answers. The simulation: the game time, the steps, the joints, the GPU jobs, the snapshot, the save and the GPU's resets.
   - **Sound**: what the sound costs, and where the music stands [Claude, by "And all tge sound shit."].
   - It is worked out four times a second, for the open tab alone, and never while the options are shut.
@@ -935,7 +935,13 @@ Still to build (the engine step, 2.2, item 2):
 - **The pie** [Tony, 13:39: "I want a sim speed indicator bottom right little bitty colored perf pie."]: its rim and its number are the game's time over the real time (green from 95%, yellow from 75%, orange from 50%, red under it), and its slices are the GPU's time: the physics blue, the picture green, the small viewport gold, the rest empty.
 - **See-through**: the ink stands on the picture with 86% of its strength, and the throttles, the buttons and the status let the game show through too.
 - **The shine** [b270, Tony, 2026-12-26, 16:54: "The Hud is set. Give it some glitz and a polish."]: the layout stays. The map lies under glass in a gold ring, and the light on both stands where the game's sun or moon stands off the nose. Gold leaf runs along the compass's ink. Gold that means something: the acorn, the surplus, the chevron when the next engine can go up, and the ring round the need's mark when both pools hold enough. A star of light flashes where parts come on board, where an engine stands, where the next one is ready and where a need is met. The words and numbers are in brush letters.
-- The colors are few: ink, tan for the band and the sticks, gold for the acorn, the surplus and the leaf, red for the plane's mark, the N, the match heads, the horizon's ends and warnings. Whether the whole UI goes that way is Tony's call (he spoke of a talk about the UI's colors on 2026-12-25).
+- The colors are few: ink, tan for the band and the sticks, gold for the acorn, the surplus and the leaf, red for the plane's mark, the N, the match heads, the horizon's ends and warnings. The buttons and the panels go the same way since b312.
+- **The buttons and the panels** [b312; Tony, 2026-12-29, 14:53 UTC, to the offer to draw the buttons and the options like the HUD, as a picture first: "Draw the picture", and 15:17 to the picture: "Build it". The details are Claude's]: paper, ink, gold, matchwood and red, as the instruments have. (`render/page.js`)
+  - **A button** is a piece of paper with one stroke of ink round it that begins and ends at a corner, and a thread of gold inside. The small viewport's frame has the same line.
+  - **What is chosen** lies under one broad pull of the brush, its words in the color of the paper: the open tab of the options, and one of several choices, which share one piece of paper.
+  - **A slider** is a match that lies flat. Its red head is what the finger moves, and a slider of two numbers has a head at each end. The way under it has a mark at each tenth.
+  - **The options** (4.5) are a sheet with a folded corner. The status line, the crow's trade sheet (11.3) and the strip of the combat test are smaller pieces of the same paper. The price that the crow takes is a match that grows, and it is gold once it is enough.
+  - **The monitor's graph** (4.5): each frame a stroke of ink, the CPU's share in tan, a late frame in red, and the aim a line of gold.
 
 **The new UI** [new: the UI workover, 2.2 item 7]. Tony, 2026-12-15, 18:58, whole:
 

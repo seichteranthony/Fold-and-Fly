@@ -25,6 +25,7 @@ FBF.hand = (function () {
     const sum = (a, b) => { let s = 0; for (let i = a; i < b; i += 4) s = (s + B[i] * 16777216 + B[i + 1] * 65536 + B[i + 2] * 256 + B[i + 3]) % 4294967296; return s; }; let at = 0; for (const t of tags) { B.set(F[t], end); const l = F[t].length, e = end + ((l + 3) & ~3); for (let i = 0; i < 4; i++) u8(top, t.charCodeAt(i)); u32(top, sum(end, e)); u32(top, end); u32(top, l); if (t === 'head') at = end; end = e; } B.set(top, 0);
     const all = []; u32(all, (0xb1b0afba - sum(0, B.length) + 4294967296) % 4294967296); B.set(all, at + 8); return B;
   }
-  function load() { if (typeof FontFace !== 'function' || !document.fonts || !document.fonts.add) return; try { const f = new FontFace(NAME, bytes().buffer); f.load().then(() => document.fonts.add(f)).catch(() => {}); } catch (e) { /* the page keeps its other font */ } }
+  let asked = null; // once a page
+  function load() { if (asked) return asked; asked = Promise.resolve(); if (typeof FontFace !== 'function' || !document.fonts || !document.fonts.add) return asked; try { const f = new FontFace(NAME, bytes().buffer); asked = f.load().then(() => { document.fonts.add(f); }).catch(() => {}); } catch (e) { /* the page keeps its other font */ } return asked; }
   return { bytes: bytes, load: load, NAME: NAME };
 })();

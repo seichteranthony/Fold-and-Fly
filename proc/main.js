@@ -703,7 +703,7 @@ FBF.main = (function () {
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
     $('accept').onclick = function () { F.accept.run({}); }; $('combat').onclick = function () { F.combat.run({}); }; // build 267: the birds' fights on their own (test/combat.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
-    F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
+    F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
     G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; // build 164: the throttle
     if (G.el.lev) G.lev = throttle(G.el.lev, G.el.levNum, -1); G.el.minis = $('minis'); G.minis = []; minis(); // build 215: and the engines' own

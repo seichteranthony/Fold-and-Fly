@@ -13,7 +13,7 @@ FBF.tone = (function () {
     const m = 255 - Math.max(r, g, b) - Math.min(r, g, b), d = [r, g, b].map((c) => (c + m) / 255 * 0.93 + 0.045), l = (d[0] + d[1] + d[2]) / 3; return d.map((c) => Math.round(255 * Math.max(0, Math.min(1, 1.03 * l + 1.7 * (c - l))))); }
   function css(c, a) { return 'rgba(' + (T.dark ? turn(c[0], c[1], c[2]) : c).join(',') + ',' + (a === undefined ? 1 : a) + ')'; } // a paint for a canvas, as it is now
   function paint() { const r = document.documentElement, s = r.style; for (const k in PAINTS) s.setProperty('--' + k, (T.dark ? turn(...PAINTS[k]) : PAINTS[k]).join(', ')); s.colorScheme = T.dark ? 'dark' : 'light'; r.classList.toggle('dark', !!T.dark); }
-  function set(on) { T.dark = on ? 1 : 0; paint(); mark(); try { localStorage.setItem(KEY, T.dark ? '1' : '0'); } catch (e) { /* for this page's life */ } }
+  function set(on) { T.dark = on ? 1 : 0; paint(); mark(); if (FBF.page) FBF.page.turn(); try { localStorage.setItem(KEY, T.dark ? '1' : '0'); } catch (e) { /* for this page's life */ } }
 
   // ---- The sign: a round pane under a gold ring, half day and half night. A tap turns it over, and the half on top is the one that the game is in
   const SIZE = 44, R = 17.5; let el = null;

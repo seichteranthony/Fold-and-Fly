@@ -16,18 +16,18 @@ FBF.perf = (function () {
   function stat(P, a, n, q) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } return n ? s[Math.min(n - 1, Math.floor(q * (n - 1)))] : 0; } // a quantile, with no allocation
   function mid(P, a, n, out, o) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } out[o] = n ? s[n >> 1] : 0; } // the median into out[o], with no allocation: the usual value, which a burst of heavy frames does not move
   function mean(a, n, out, o) { let s = 0; for (let i = 0; i < n; i++) s += a[i]; out[o] = n ? s / n : 0; } // into out[o]: a return would box the number
-  const TOP = 35, COL = { frame: '#00a888', late: '#e76624', cpu: '#338ced', line: '#f7f4ec' }; // the graph's height in ms and its colors, which a color-blind eye tells apart too (build 232)
-  const KEYS = [['frame', 'Frame time'], ['cpu', 'CPU time'], ['late', 'Late frame'], ['line', 'Aim']]; // the legend, each with its number
+  const TOP = 35, TAN = '#c08a45', LEAF = '#d8981f'; // the graph's height in ms, and two of its colors. Build 312 (Tony, 2026-12-29, to its picture: "Build it"): strokes of ink on the panel's paper, the CPU's share in tan, a late one in red, and the aim a line of gold (shell.html has the same for the legend)
+  const KEYS = [['frame', 'Frame'], ['cpu', 'CPU'], ['late', 'Late'], ['line', 'Aim']]; // the legend, each with its number
   function attach(P, $) { // the monitor's places in the options (shell.html)
     P.box = $('opts'); P.cv = $('perfGraph'); P.fps = $('perfFps'); P.list = $('perfList'); P.snd = $('perfSound'); const k = $('perfKey'); if (!P.box || !P.cv || !P.fps || !P.list || !P.snd || !k) { P.box = null; return; }
-    P.key = {}; for (const [n, t] of KEYS) { const e = document.createElement('div'), i = document.createElement('i'), b = document.createElement('b'); i.className = n; i.style.background = COL[n]; e.appendChild(i); e.appendChild(document.createTextNode(t + ' ')); e.appendChild(b); k.appendChild(e); P.key[n] = b; }
+    P.key = {}; for (const [n, t] of KEYS) { const e = document.createElement('div'), i = document.createElement('i'), b = document.createElement('b'); i.className = n; e.appendChild(i); e.appendChild(document.createTextNode(t + ' ')); e.appendChild(b); k.appendChild(e); P.key[n] = b; }
     $('perfBuild').textContent = 'Build ' + FBF.BUILD.id;
   }
   const open = (el) => !el.closest('section').hidden, put = (el, t) => { if (el.textContent !== t) el.textContent = t; }, whole = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
   function graph(P, per) { // the last frames, a bar each: its time from the frame before, and its CPU time in front of it
-    const x = P.cv.getContext('2d'), W = P.cv.width, H = P.cv.height, u = H / TOP, w = W / N, y = H - per * u; x.clearRect(0, 0, W, H);
-    for (let j = 0; j < P.filled; j++) { const k = (P.i - P.filled + j + N) % N, f = Math.min(H, P.iv[k] * u), c = Math.min(H, P.cpu[k] * u), bx = j * w; x.fillStyle = P.late[k] ? COL.late : COL.frame; x.fillRect(bx, H - f, w + 0.5, f); x.fillStyle = COL.cpu; x.fillRect(bx, H - c, w + 0.5, c); }
-    x.strokeStyle = COL.line; x.lineWidth = 2; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke();
+    const x = P.cv.getContext('2d'), W = P.cv.width, H = P.cv.height, u = H / TOP, w = W / N, y = H - per * u; x.clearRect(0, 0, W, H); const T = FBF.tone, col = T.css(T.PAINTS.ink, 0.74), red = T.css(T.PAINTS.red), b = 0.68 * w; // (a hair of paper stays between two strokes)
+    for (let j = 0; j < P.filled; j++) { const k = (P.i - P.filled + j + N) % N, f = Math.min(H, P.iv[k] * u), c = Math.min(f, P.cpu[k] * u), bx = j * w; x.fillStyle = P.late[k] ? red : col; x.fillRect(bx, H - f, b, f - c); x.fillStyle = TAN; x.fillRect(bx, H - c, b, c); }
+    x.fillStyle = LEAF; x.fillRect(0, y - 2, W, 4); x.fillStyle = T.css(T.PAINTS.ink, 0.9); x.fillRect(0, H - 3, W, 3);
   }
   function lines(P, G, now, t) { // the Graphics tab: a word is a heading, a pair is a name and its value. t: the frame's means (show)
     const C = G.C, Q = G.Q, E = G.E, R = G.R, d = R ? FBF.render.facts(R) : null, dpr = window.devicePixelRatio || 1, rc = G.pipRect, ago = (at) => ((now - at) / 1000).toFixed(0) + ' s ago', n = P.filled;

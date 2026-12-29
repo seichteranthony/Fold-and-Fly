@@ -1362,6 +1362,7 @@ require('./unit_farm.js')(F, test); // the farmyard (test/unit_farm.js runs alon
 require('./unit_fold.js')(F, test); // the creases in the paper (test/unit_fold.js runs alone too)
 require('./unit_loose.js')(F, test); // the loose paper's bend (test/unit_loose.js runs alone too)
 require('./unit_flex.js')(F, test); // the wings' larger bend (test/unit_flex.js runs alone too)
+require('./unit_page.js')(F, test); // the page's paper and ink (test/unit_page.js runs alone too)
 require('./unit_talk.js')(F, test); // the crew's talk (test/unit_talk.js runs alone too)
 require('./unit_shots.js')(F, test); // the first gun
 require('./unit_camp.js')(F, test); // the campfire and its light

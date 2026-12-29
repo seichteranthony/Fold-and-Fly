@@ -4008,3 +4008,19 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **Checks**: 535 of 535 unit tests, 8 of them new. On the software GPU: Harold at his seat, with his easy face and as his calm slips, and a phone's picture with a line set by hand. No phone has run it.
 
 **His yes for the push:** "Put it in" (2026-12-29, 08:50), to "Should I put Harold's voice in the live game?" with the picture sheet.
+
+### Build 312: the buttons and the options by the brush (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 14:53 UTC, to the offer to draw the buttons and the options like the HUD, as a picture first: "Draw the picture", and 15:17 to the picture: "Build it". It was his line of 2026-12-15 too: "stylized caligraphy black brush on white paper forms the plane and all UI elements."
+
+**What changed** (spec 9.3).
+
+- **The options** are a sheet of paper with one stroke of ink round it, a thread of gold inside and a folded corner. The tabs are words, and the open one lies under a broad pull of the brush. All words are in the brush's letters.
+- **Choices** that exclude each other share one piece of paper, with the pull of ink under the chosen one. A button that acts has its own piece.
+- **The sliders** are matches that lie flat. The red head is what the finger moves, and a slider of two numbers has a head at each end.
+- **The graph** of the last frames: strokes of ink, the CPU's share in tan, a late frame in red, the aim a line of gold. Its legend says Frame, CPU, Late and Aim.
+- **The same paper** for the status line, the crow's trade sheet and the strip of the combat test, and a drawn edge for the buttons of the main screen and the small viewport's frame. The crow's price is a match that grows, and gold once it is enough.
+
+**What did not change.** The order of the controls, what each does, and their sizes for a finger. The report of a test stays plain text.
+
+**Checks here**: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. The page's real controls, from its own code, laid out by a layout program (WeasyPrint, no browser) with the sizes that it gave: the four tabs, the status line, both faces of the crow's sheet that a trade begins with, and the strip of the combat test, in light and in dark mode, at 412 x 836 px and at 915 x 412 px. The pictures of one tab take some 10 ms to make here, once. 541 of 541 unit tests, 6 of them new (`test/unit_page.js`). No browser and no phone has run it at its commit.

@@ -55,5 +55,5 @@ FBF.match = (function () {
   function lean(M, u) { const p = pose(M.m, u), L = M.m.L; M.stick.style.transform = 'scaleY(' + r2(u) + ')'; M.head.style.transform = 'translateY(' + r2(-p.t) + 'px) scale(' + p.k.toFixed(3) + ',' + (p.k * p.m).toFixed(3) + ')'; M.shade.style.transform = 'rotate(' + (Math.atan2(p.x, -p.y) * 180 / Math.PI).toFixed(1) + 'deg) scaleY(' + (Math.sqrt(p.x * p.x + p.y * p.y) / L).toFixed(3) + ')'; }
   const stress = (c) => c < 1 ? Math.round(FINE * Math.max(0, c)) / FINE : 1 + Math.round(LONG * Math.min(1, c - 1)) / LONG; // the stress that the paper shows at the charge c: up to 1 how dark its creases are, and from there up to 2 how far they run
   function charge(M, c) { const n = stress(c); if (n === M.n) return; const far = Math.max(1, n), dark = Math.min(1, n); if (dark !== M.dark) M.ink.setAttribute('fill-opacity', M.dark = dark); if (far !== M.far) { M.far = far; const d = creases(M.m, far); M.ink.setAttribute('d', d); M.rim.setAttribute('d', d); } M.n = n; }
-  return { dress: dress, lean: lean, charge: charge, stress: stress, FOLDS: FOLDS, pose: pose, SIZE: SIZE, DEFS: DEFS };
+  return { head: head, dress: dress, lean: lean, charge: charge, stress: stress, FOLDS: FOLDS, pose: pose, SIZE: SIZE, DEFS: DEFS };
 })();

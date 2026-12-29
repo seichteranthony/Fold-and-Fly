@@ -10,9 +10,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 #ui { position: fixed; inset: 0; pointer-events: none; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #f2eee4; }
 #top { position: absolute; right: 0; top: env(safe-area-inset-top, 0px); display: flex; flex-direction: row-reverse; gap: 3px; align-items: flex-start; } /* build 214 (Tony, 2026-12-23, 21:34: "put the super build and super wind power buttons left of the small viewport, and make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."). Builds 215 to 223 had the buttons in a row under it (22:46: "They're obscuring forward."). Build 224 (2026-12-24, 17:12: "Move options and the powers around the corner again but make them and the bands part a little transparent."): left of it again, a little transparent, as the bands and the parts are */
 #tbs { display: flex; flex-direction: column; gap: 3px; padding-top: 3px; }
-#tbs button { height: 37px; min-height: 0; min-width: 52px; padding: 0 4px; gap: 2px; font-size: 13px; justify-content: center; pointer-events: auto; background: rgba(var(--paper), 0.5); border-color: rgba(var(--text), 0.28); }
+#tbs button { height: 37px; min-height: 0; min-width: 52px; padding: 0 3px; gap: 2px; font-size: 15px; justify-content: center; pointer-events: auto; }
 #tbs svg { width: 24px; height: 24px; }
-#pip { width: 160px; height: 120px; border: solid rgba(var(--ink), 0.85); border-width: 0 0 2.5px 2.5px; box-shadow: inset 1.2px -1.2px 0 rgba(222, 160, 46, 0.95); pointer-events: auto; position: relative; overflow: hidden; box-sizing: content-box; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer; } /* build 198: the bird camera's window (build 94's, Tony's at build 67): its frame. The GPU draws the picture inside it (proc/pip.js) */
+#pip { width: 160px; height: 120px; border: solid transparent; border-width: 0 0 2.5px 2.5px; background: var(--pc) 0 0 / 100% 100% no-repeat border-box; pointer-events: auto; position: relative; overflow: hidden; box-sizing: content-box; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer; } /* build 198: the bird camera's window (build 94's, Tony's at build 67): its frame. The GPU draws the picture inside it (proc/pip.js) */
 #sky { position: absolute; left: calc(50vw - 60px); top: calc(2px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: auto; touch-action: manipulation; } /* the sun and moon sign (render/tone.js; Tony, 2026-12-15: "Put a sun moon icon up top center"): at the top, in the room between the round piece and the buttons, so no other part moves */
 #sky[hidden] { display: none; }
 #sky .pane, #sky > svg { position: absolute; left: 0; top: 0; width: 44px; height: 44px; }
@@ -27,11 +27,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 #pipSay.on { opacity: 1; transition: none; }
 #pip[hidden] { display: block; visibility: hidden; } /* build 214: it keeps its place, so no button moves when it comes and goes */
 #bottom { position: absolute; left: calc(6px + env(safe-area-inset-left, 0px)); right: 6px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-#status { background: rgba(var(--paper), 0.78); color: rgb(var(--text)); border-radius: 6px; padding: 6px 9px; font: 14px/1.4 system-ui, sans-serif; margin-bottom: 6px; }
+#status { background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); padding: 9px 14px 11px 13px; font: 400 16px/18.5px 'Fold Brush', system-ui, sans-serif; margin-bottom: 6px; }
 #status:empty { display: none; }
 .row > button { opacity: 0.86; } /* build 260 (Tony, 2026-12-26: "Give the ui a little blend transparency."): the throttles, the status and these buttons let the game show through a little, as the instruments do (render/dials.js) */
 .row { display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
-button { font: 14px system-ui, sans-serif; padding: 8px 13px; min-height: 40px; border-radius: 9px; border: 1px solid rgba(var(--ink), 0.2); background: rgb(var(--paper)); color: rgb(var(--text)); }
+/* build 312 (Tony, 2026-12-29, to the picture of it: "Build it"): the page's paper and ink. render/page.js draws each piece for its size into the variables that stand below: --pc an element's paper, --sw the pull of ink under what is chosen, and --way, --stick, --head, --mk, --hr, --go and --bar, which all share */
+@property --pc { syntax: '*'; inherits: false; } /* (a child does not take its parent's paper) */
+@property --sw { syntax: '*'; inherits: false; }
+button { font: 400 16.5px/1.15 'Fold Brush', system-ui, sans-serif; padding: 8px 12px; min-height: 40px; border: 0; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); }
 #spi { position: absolute; left: -6px; top: -6px; width: 10px; height: 10px; border-radius: 50%; background: rgb(var(--ink)); border: 1px solid rgb(var(--paper)); box-sizing: border-box; will-change: transform; }
 button:disabled { opacity: 0.55; }
 #super { display: flex; align-items: center; gap: 6px; padding: 5px 9px; }
@@ -101,78 +104,90 @@ button:disabled { opacity: 0.55; }
 .num { position: absolute; left: -6px; right: -6px; bottom: 0; text-align: center; font: 400 18px/16px 'Fold Brush', Georgia, 'Times New Roman', serif; color: rgb(var(--ink)); pointer-events: none; white-space: nowrap; text-shadow: 0 0 3px rgb(var(--paper)), 0 0 3px rgb(var(--paper)), 0 0 2px rgb(var(--paper)); } /* build 216 (Tony, 00:37: "Add thrust values so I can understand the throttling and rubber runout."): the thrust now, then the time that its band lasts at it, then its blades */
 .num small { display: block; font: 400 13.5px/13px 'Fold Brush', Georgia, 'Times New Roman', serif; }
 .num .weak { color: rgb(var(--red)); }
-#opts { position: absolute; z-index: 10; right: 6px; top: calc(130px + env(safe-area-inset-top, 0px)); width: min(320px, calc(100vw - 12px)); box-sizing: border-box; pointer-events: auto; background: rgba(var(--paper), 0.96); color: rgb(var(--text)); border-radius: 9px; padding: 10px 12px; font: 14px/1.4 system-ui, sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18); max-height: calc(100vh - 138px); display: flex; flex-direction: column; }
-#optTop { display: flex; gap: 4px; margin: 0 0 8px; padding: 0 0 8px; border-bottom: 1px solid rgba(var(--ink), 0.18); flex: none; } /* build 232 (Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."): Full screen, and then the tabs */
+#opts { position: absolute; z-index: 10; right: 2px; top: calc(130px + env(safe-area-inset-top, 0px)); width: min(326px, calc(100vw - 8px)); box-sizing: border-box; pointer-events: auto; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); padding: 14px 18px 17px 14px; font: 400 16px/1.25 'Fold Brush', system-ui, sans-serif; max-height: calc(100vh - 138px); display: flex; flex-direction: column; }
+#optTop { display: flex; gap: 4px; margin: 0 0 8px; padding: 0 0 8px; background: var(--hr) 0 100% / 100% 4px no-repeat; flex: none; } /* build 232 (Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."): Full screen, and then the tabs */
 #optTop #full { flex: none; width: 36px; min-height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
 #full svg { display: block; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#optTabs { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; min-width: 0; } /* build 229 (Tony, 2026-12-24, 22:20: "sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc"): a tab for each section of the panel. The tabs and Done stay in place while a tab's settings scroll */
-#optTabs button { flex: 1 1 auto; padding: 6px 5px; min-height: 36px; font-size: 13px; }
-#optTabs button[aria-selected=true] { background: rgb(var(--text)); color: rgb(var(--paper)); }
+#optTabs { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; min-width: 0; } /* build 229 (Tony, 2026-12-24, 22:20: "sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc"): a tab for each section of the panel. The tabs and Done stay in place while a tab's settings scroll */
+#optTabs button { flex: 1 1 auto; padding: 0 3px; min-height: 36px; font-size: 17.5px; background: none; }
+#optTabs button[aria-selected=true] { background: var(--sw) 0 0 / 100% 100% no-repeat; color: rgb(var(--sheet)); }
 #optBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #opts[hidden] { display: none; }
-#opts h3 { margin: 0 0 6px; font: 600 14px system-ui, sans-serif; }
-#opts .nums { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 2px; }
-#opts .pips { position: relative; height: 34px; }
-#opts .track { position: absolute; left: 12px; right: 12px; top: 15px; height: 4px; border-radius: 2px; background: rgba(var(--ink), 0.18); }
-#opts .fill { position: absolute; top: 0; height: 4px; border-radius: 2px; background: rgb(var(--brown)); }
+#opts h3 { display: flex; align-items: center; gap: 6px; margin: 13px 0 6px; font: 400 19px/20px 'Fold Brush', system-ui, sans-serif; }
+#opts h3::before { content: ''; flex: none; width: 9px; height: 12px; background: var(--mk) center / 9px 12px no-repeat; }
+#opts h3::after, #opts summary::after { content: ''; flex: 1; height: 4px; margin-left: 4px; background: var(--hr) 0 0 / 100% 100% no-repeat; }
+#opts b { font-weight: 400; } /* the brush has one weight: a number stands out by its ink and its size */
+#opts .nums { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; line-height: 20px; color: rgb(var(--dim)); }
+#opts .nums b { font-size: 18px; color: rgb(var(--ink)); }
+#opts .pips { position: relative; height: 34px; background: var(--way) 0 0 / 100% 34px no-repeat; }
+#opts .track { position: absolute; left: 12px; right: 12px; top: 12.4px; height: 12px; }
+#opts .fill { position: absolute; top: 0; height: 12px; background: var(--stick) 0 0 / 320px 12px no-repeat; } /* a match that lies flat */
 #opts input[type=range].one { pointer-events: auto; } /* build 199: a slider of one pip */
 #opts input[type=range] { position: absolute; left: 0; top: 0; width: 100%; height: 34px; margin: 0; background: none; pointer-events: none; -webkit-appearance: none; appearance: none; }
 #opts input[type=range]::-webkit-slider-runnable-track { background: none; height: 34px; }
-#opts input[type=range]::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; width: 24px; height: 24px; margin-top: 5px; border-radius: 50%; background: rgb(var(--paper)); border: 2px solid rgb(var(--brown)); box-sizing: border-box; }
-#opts input[type=range]::-moz-range-thumb { pointer-events: auto; width: 20px; height: 20px; border-radius: 50%; background: rgb(var(--paper)); border: 2px solid rgb(var(--brown)); }
-#opts .seg { display: flex; gap: 6px; margin: 4px 0 10px; } /* build 214 (Tony, 2026-12-23, 21:30: "Move accept test, full screen, skeleton and restart into options."): the first two rows hold these four */
+#opts input[type=range]::-webkit-slider-thumb { pointer-events: auto; -webkit-appearance: none; width: 24px; height: 24px; margin-top: 5px; border: 0; background: var(--head) 0 0 / 24px 24px no-repeat; }
+#opts input[type=range]::-moz-range-thumb { pointer-events: auto; width: 24px; height: 24px; border: 0; border-radius: 0; background: var(--head) 0 0 / 24px 24px no-repeat; }
+#opts .seg { display: flex; gap: 8px; margin: 4px 0 10px; } /* build 214 (Tony, 2026-12-23, 21:30: "Move accept test, full screen, skeleton and restart into options."): the first two rows hold these four */
 #opts .seg + .seg { margin-top: -4px; }
 #arena { position: fixed; z-index: 20; inset: 0; touch-action: none; } /* build 267: the combat test's sheet over the page (test/combat.js): it takes the touches, and its strip names the fight */
 #arena[hidden] { display: none; }
-#arena div { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border-radius: 10px; background: rgba(var(--paper), 0.92); color: rgb(var(--text)); font: 14px/1.35 system-ui, sans-serif; }
+#arena div { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 11px 15px 13px 16px; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); font: 400 16.5px/1.2 'Fold Brush', system-ui, sans-serif; }
 #arena span { flex: 1; }
-#opts .seg button { flex: 1; padding: 6px 4px; min-height: 36px; }
-#opts .seg button[aria-pressed=true] { background: rgb(var(--text)); color: rgb(var(--paper)); }
-#opts .ends { display: flex; justify-content: space-between; font-size: 11px; color: rgb(var(--grey)); margin: -6px 0 6px; } /* build 226: the two characters that a sound's slider runs between */
-#opts details { border-top: 1px solid rgba(var(--ink), 0.14); padding: 6px 0; }
-#opts summary { font-weight: 600; padding: 4px 0; cursor: pointer; }
+#opts .seg button { flex: 1 1 auto; padding: 0 5px; min-height: 36px; }
+#opts .choice { gap: 0; background: var(--pc) 0 0 / 100% 100% no-repeat; padding: 0 4px; } /* several that exclude each other: one piece of paper */
+#opts .choice button { background: none; }
+#opts .choice button[aria-pressed=false] + button[aria-pressed=false] { background: var(--bar) 0 50% / 3px 20px no-repeat; }
+#opts .seg button[aria-pressed=true] { background: var(--sw) 0 0 / 100% 100% no-repeat, var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--sheet)); }
+#opts .choice button[aria-pressed=true] { background: var(--sw) 0 0 / 100% 100% no-repeat; }
+#opts .ends { display: flex; justify-content: space-between; font-size: 14px; color: rgb(var(--grey)); margin: -6px 0 6px; } /* build 226: the two characters that a sound's slider runs between */
+#opts details { padding: 3px 0; }
+#opts summary { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 18.5px; line-height: 20px; cursor: pointer; list-style: none; }
+#opts summary::-webkit-details-marker { display: none; }
+#opts summary::before { content: ''; flex: none; width: 12px; height: 14px; background: var(--go) center / 12px 14px no-repeat; }
+#opts details[open] > summary::before { transform: rotate(90deg); }
 #opts #optSound { margin-bottom: 10px; }
-#opts .rate { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; color: rgb(var(--grey)); margin: 0 0 4px; } /* build 232: the monitor (proc/perf.js): the frame rate, the graph and its legend in the Game tab, and the list in the Graphics tab */
-#perfFps { font: 700 20px/1.2 system-ui, sans-serif; color: rgb(var(--text)); }
-#perfGraph { display: block; width: 100%; height: 72px; background: #1f2d27; border-radius: 6px; }
-#perfKey { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; font-size: 12px; margin: 6px 0 12px; }
-#perfKey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
-#perfKey i.line { height: 2px; vertical-align: 4px; outline: 4px solid #1f2d27; margin: 0 10px 0 4px; width: 8px; }
-#perfList h3 { margin: 10px 0 4px; }
-#perfList div { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; line-height: 1.6; }
+#opts .rate { display: flex; justify-content: space-between; align-items: baseline; font-size: 16px; color: rgb(var(--dim)); margin: 0 0 4px; } /* build 232: the monitor (proc/perf.js): the frame rate, the graph and its legend in the Game tab, and the list in the Graphics tab */
+#perfFps { font-size: 24px; line-height: 1.1; color: rgb(var(--ink)); }
+#perfGraph { display: block; width: 100%; height: 68px; } /* build 312: strokes of ink on the paper (proc/perf.js) */
+#perfKey { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 10px; font-size: 15.5px; color: rgb(var(--dim)); margin: 5px 0 10px; }
+#perfKey i { display: inline-block; width: 11px; height: 8px; border-radius: 1.5px; margin-right: 5px; background: rgba(var(--ink), 0.74); }
+#perfKey i.cpu { background: #c08a45; }
+#perfKey i.late { background: rgb(var(--red)); }
+#perfKey i.line { height: 2.5px; vertical-align: 3.5px; background: #d8981f; }
+#perfList div { display: flex; justify-content: space-between; gap: 10px; font-size: 15.5px; line-height: 20px; }
 #perfList span { flex: none; color: rgb(var(--dim)); }
-#perfList b, #perfKey b { font-weight: 600; font-variant-numeric: tabular-nums; }
+#perfList b, #perfKey b { color: rgb(var(--ink)); }
 #perfList b { text-align: right; overflow-wrap: anywhere; min-width: 0; }
-#perfSound { font-size: 12px; white-space: pre-line; color: rgb(var(--dim)); margin: 0 0 10px; }
-#opts .end { display: flex; justify-content: flex-end; padding-top: 8px; flex: none; }
+#perfSound { font-size: 15px; white-space: pre-line; color: rgb(var(--dim)); margin: 0 0 10px; }
+#optDone { min-width: 80px; min-height: 36px; font-size: 18px; }
+#opts .end { display: flex; justify-content: flex-end; padding-top: 9px; flex: none; }
 #report { pointer-events: auto; background: rgb(var(--sheet)); color: rgb(var(--text)); max-height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 8px; border-radius: 6px; margin: 6px 0 0; }
 #birdMarks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; } /* build 237: the birds' warnings: the ring on the part that a bird wants, its line, and the arrows to birds out of view */
-#tbs button, #bottom .row > button { background: linear-gradient(rgba(var(--sheet), 0.92), rgba(var(--cream), 0.86)); border: 1.5px solid rgba(var(--ink), 0.85); box-shadow: inset 0 0 0 1.5px rgba(var(--sheet), 0.9), inset 0 0 0 2.4px rgba(205, 146, 38, 0.85), 0 1px 3px rgba(29, 27, 24, 0.35); color: rgb(var(--ink)); font-family: 'Fold Brush', Georgia, 'Times New Roman', serif; font-size: 14px; } /* build 270: ink round the paper, and a thread of gold inside it */
-#tbs button:active, #bottom .row > button:active { transform: translateY(1px); box-shadow: inset 0 0 0 1.5px rgba(var(--sheet), 0.9), inset 0 0 0 2.4px rgba(205, 146, 38, 0.85); }
+#tbs button:active, #bottom .row > button:active, #opts button:active, #crow button:active, #arena button:active { transform: translateY(1px); }
 #pip.warn { border-color: rgb(var(--red)); animation: pipwarn 0.3s steps(2) infinite; } /* build 94: the small viewport's frame flashes while a bird warns */
 @keyframes pipwarn { 50% { border-color: rgb(var(--paper)); } }
 #crowMark { position: absolute; left: -32px; top: -20px; width: 64px; height: 34px; border-radius: 17px; background: rgba(var(--paper), 0.9); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); display: flex; align-items: center; justify-content: center; gap: 2px; pointer-events: none; will-change: transform; } /* what the crow has to trade, over its head */
 #crowMark[hidden] { display: none; }
 #crowMark i, #crow .r i { display: block; width: 28px; height: 28px; background: center / contain no-repeat; }
 #crowMark i { width: 24px; height: 24px; }
-#crow { position: absolute; z-index: 9; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(340px, calc(100vw - 12px)); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; pointer-events: auto; background: rgba(var(--paper), 0.97); color: rgb(var(--bark)); border-radius: 10px; padding: 10px 12px; font: 600 15px/1.35 Georgia, 'Times New Roman', serif; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28); }
+#crow { position: absolute; z-index: 9; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(340px, calc(100vw - 12px)); max-height: calc(100vh - 24px); overflow: auto; box-sizing: border-box; pointer-events: auto; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); padding: 14px 18px 18px 16px; font: 400 17px/1.25 'Fold Brush', system-ui, sans-serif; }
 #crow[hidden] { display: none; }
-#crow .h { font-size: 18px; }
-#crow .t { margin-top: 8px; font-size: 13px; opacity: 0.75; }
+#crow .h { font-size: 21px; }
+#crow .t { margin-top: 8px; font-size: 16px; color: rgb(var(--dim)); }
 #crow .r { display: flex; align-items: center; gap: 6px; height: 46px; }
 #crow .r .n { flex: 1; }
-#crow .r .of { min-width: 30px; text-align: right; opacity: 0.6; font-size: 13px; }
-#crow .r .v { min-width: 30px; text-align: center; font-size: 18px; opacity: 0.45; }
+#crow .r .of { min-width: 30px; text-align: right; color: rgb(var(--dim)); font-size: 15.5px; }
+#crow .r .v { min-width: 30px; text-align: center; font-size: 20px; opacity: 0.45; }
 #crow .r .v.on { opacity: 1; }
-#crow .r button { width: 44px; min-height: 40px; padding: 0; font-size: 20px; }
-#crow .bar { height: 10px; margin: 8px 0 4px; border-radius: 5px; background: rgba(var(--bark), 0.16); overflow: hidden; }
-#crow .fill { height: 100%; border-radius: 5px; background: #d98a1f; transition: width 0.15s; }
-#crow .fill.ok { background: #54963e; }
+#crow .r button { width: 44px; min-height: 40px; padding: 0; font-size: 23px; }
+#crow .bar { height: 12px; margin: 10px 0 5px; background: linear-gradient(rgba(var(--ink), 0.3), rgba(var(--ink), 0.3)) 0 3.8px / 100% 1.6px no-repeat; } /* how much of its price stands: a match that grows, and gold once it is enough */
+#crow .fill { height: 12px; background: var(--stick) 0 0 / 320px 12px no-repeat; transition: width 0.15s; }
+#crow .fill.ok { height: 7px; margin-top: 1px; border-radius: 2px; background: linear-gradient(#8a5a14, #ffe9a4 22%, #eebb42 45%, #d1912a 70%, #7a4d10); }
 #crow .say { margin: 4px 0; }
 #crow .much { color: rgb(var(--red)); }
 #crow .seg { display: flex; gap: 6px; margin-top: 8px; }
 #crow .seg button { flex: 1; }
-#crow .buy.on { background: #54963e; color: #fff; }
+#crow .buy.on { background: var(--sw) 0 0 / 100% 100% no-repeat, var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--sheet)); }
 </style>
 </head>
 <body>
@@ -198,10 +213,10 @@ button:disabled { opacity: 0.55; }
         <div class="nums"><span>Slow motion <b id="optImpLoTxt"></b></span><span>Fly-by <b id="optImpHiTxt"></b></span></div>
         <div class="pips"><div class="track"><div id="optImpFill" class="fill"></div></div><input id="optImpLo" type="range" min="0" max="1000" step="1" aria-label="Slow motion after the last hit"><input id="optImpHi" type="range" min="0" max="1000" step="1" aria-label="The camera's fly-by"></div>
         <h3>Part limits</h3>
-        <div class="seg"><button id="optLimOn" aria-pressed="true">On</button><button id="optLimOff" aria-pressed="false">Off: free parts</button></div>
+        <div class="seg choice"><button id="optLimOn" aria-pressed="true">On</button><button id="optLimOff" aria-pressed="false">Off: free parts</button></div>
       </section>
       <section data-tab="Sound" hidden>
-        <div class="seg"><button id="optSndOn" aria-pressed="true">On</button><button id="optSndOff" aria-pressed="false">Off</button></div>
+        <div class="seg choice"><button id="optSndOn" aria-pressed="true">On</button><button id="optSndOff" aria-pressed="false">Off</button></div>
         <div id="perfSound"></div>
         <div id="optSound"></div>
         <div class="seg"><button id="optSndCopy">Copy numbers</button><button id="optSndReset">Reset sound</button></div>
@@ -209,12 +224,12 @@ button:disabled { opacity: 0.55; }
       <section data-tab="Graphics" hidden>
         <div class="seg"><button id="skel">Skeleton</button></div>
         <h3>Brush strokes</h3>
-        <div class="seg"><button id="brushStill" aria-pressed="true">Still strokes</button><button id="brushLie" aria-pressed="false">On the ground</button></div>
+        <div class="seg choice"><button id="brushStill" aria-pressed="true">Still strokes</button><button id="brushLie" aria-pressed="false">On the ground</button></div>
         <div class="seg"><button id="brushCopy">Copy numbers</button></div>
         <h3>Frame rate</h3>
-        <div class="seg"><button id="optAuto" aria-pressed="true">Auto</button><button id="opt30" aria-pressed="false">30 fps</button><button id="opt60" aria-pressed="false">60 fps</button></div>
+        <div class="seg choice"><button id="optAuto" aria-pressed="true">Auto</button><button id="opt30" aria-pressed="false">30 fps</button><button id="opt60" aria-pressed="false">60 fps</button></div>
         <h3>Professor Pip's look</h3>
-        <div class="seg"><button id="optPip0" aria-pressed="true">Ink on paper</button><button id="optPip1" aria-pressed="false">Brush strokes</button><button id="optPip2" aria-pressed="false">Cut paper</button></div>
+        <div class="seg choice"><button id="optPip0" aria-pressed="true">Ink on paper</button><button id="optPip1" aria-pressed="false">Brush strokes</button><button id="optPip2" aria-pressed="false">Cut paper</button></div>
         <h3>Camera in and out</h3>
         <div class="nums"><span>Nearest <b id="optCamLoTxt"></b></span><span>Farthest <b id="optCamHiTxt"></b></span></div>
         <div class="pips"><div class="track"><div id="optCamFill" class="fill"></div></div><input id="optCamLo" type="range" min="0" max="1000" step="1" aria-label="The camera's nearest"><input id="optCamHi" type="range" min="0" max="1000" step="1" aria-label="The camera's farthest"></div>
@@ -240,7 +255,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b311', title: 'Harold talks', date: '2026-12-29' };
+FBF.BUILD = { id: 'b312', title: 'The buttons and the options by the brush', date: '2026-12-29' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -608,7 +623,7 @@ FBF.tone = (function () {
     const m = 255 - Math.max(r, g, b) - Math.min(r, g, b), d = [r, g, b].map((c) => (c + m) / 255 * 0.93 + 0.045), l = (d[0] + d[1] + d[2]) / 3; return d.map((c) => Math.round(255 * Math.max(0, Math.min(1, 1.03 * l + 1.7 * (c - l))))); }
   function css(c, a) { return 'rgba(' + (T.dark ? turn(c[0], c[1], c[2]) : c).join(',') + ',' + (a === undefined ? 1 : a) + ')'; } // a paint for a canvas, as it is now
   function paint() { const r = document.documentElement, s = r.style; for (const k in PAINTS) s.setProperty('--' + k, (T.dark ? turn(...PAINTS[k]) : PAINTS[k]).join(', ')); s.colorScheme = T.dark ? 'dark' : 'light'; r.classList.toggle('dark', !!T.dark); }
-  function set(on) { T.dark = on ? 1 : 0; paint(); mark(); try { localStorage.setItem(KEY, T.dark ? '1' : '0'); } catch (e) { /* for this page's life */ } }
+  function set(on) { T.dark = on ? 1 : 0; paint(); mark(); if (FBF.page) FBF.page.turn(); try { localStorage.setItem(KEY, T.dark ? '1' : '0'); } catch (e) { /* for this page's life */ } }
 
   // ---- The sign: a round pane under a gold ring, half day and half night. A tap turns it over, and the half on top is the one that the game is in
   const SIZE = 44, R = 17.5; let el = null;
@@ -8995,18 +9010,18 @@ FBF.perf = (function () {
   function stat(P, a, n, q) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } return n ? s[Math.min(n - 1, Math.floor(q * (n - 1)))] : 0; } // a quantile, with no allocation
   function mid(P, a, n, out, o) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } out[o] = n ? s[n >> 1] : 0; } // the median into out[o], with no allocation: the usual value, which a burst of heavy frames does not move
   function mean(a, n, out, o) { let s = 0; for (let i = 0; i < n; i++) s += a[i]; out[o] = n ? s / n : 0; } // into out[o]: a return would box the number
-  const TOP = 35, COL = { frame: '#00a888', late: '#e76624', cpu: '#338ced', line: '#f7f4ec' }; // the graph's height in ms and its colors, which a color-blind eye tells apart too (build 232)
-  const KEYS = [['frame', 'Frame time'], ['cpu', 'CPU time'], ['late', 'Late frame'], ['line', 'Aim']]; // the legend, each with its number
+  const TOP = 35, TAN = '#c08a45', LEAF = '#d8981f'; // the graph's height in ms, and two of its colors. Build 312 (Tony, 2026-12-29, to its picture: "Build it"): strokes of ink on the panel's paper, the CPU's share in tan, a late one in red, and the aim a line of gold (shell.html has the same for the legend)
+  const KEYS = [['frame', 'Frame'], ['cpu', 'CPU'], ['late', 'Late'], ['line', 'Aim']]; // the legend, each with its number
   function attach(P, $) { // the monitor's places in the options (shell.html)
     P.box = $('opts'); P.cv = $('perfGraph'); P.fps = $('perfFps'); P.list = $('perfList'); P.snd = $('perfSound'); const k = $('perfKey'); if (!P.box || !P.cv || !P.fps || !P.list || !P.snd || !k) { P.box = null; return; }
-    P.key = {}; for (const [n, t] of KEYS) { const e = document.createElement('div'), i = document.createElement('i'), b = document.createElement('b'); i.className = n; i.style.background = COL[n]; e.appendChild(i); e.appendChild(document.createTextNode(t + ' ')); e.appendChild(b); k.appendChild(e); P.key[n] = b; }
+    P.key = {}; for (const [n, t] of KEYS) { const e = document.createElement('div'), i = document.createElement('i'), b = document.createElement('b'); i.className = n; e.appendChild(i); e.appendChild(document.createTextNode(t + ' ')); e.appendChild(b); k.appendChild(e); P.key[n] = b; }
     $('perfBuild').textContent = 'Build ' + FBF.BUILD.id;
   }
   const open = (el) => !el.closest('section').hidden, put = (el, t) => { if (el.textContent !== t) el.textContent = t; }, whole = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
   function graph(P, per) { // the last frames, a bar each: its time from the frame before, and its CPU time in front of it
-    const x = P.cv.getContext('2d'), W = P.cv.width, H = P.cv.height, u = H / TOP, w = W / N, y = H - per * u; x.clearRect(0, 0, W, H);
-    for (let j = 0; j < P.filled; j++) { const k = (P.i - P.filled + j + N) % N, f = Math.min(H, P.iv[k] * u), c = Math.min(H, P.cpu[k] * u), bx = j * w; x.fillStyle = P.late[k] ? COL.late : COL.frame; x.fillRect(bx, H - f, w + 0.5, f); x.fillStyle = COL.cpu; x.fillRect(bx, H - c, w + 0.5, c); }
-    x.strokeStyle = COL.line; x.lineWidth = 2; x.beginPath(); x.moveTo(0, y); x.lineTo(W, y); x.stroke();
+    const x = P.cv.getContext('2d'), W = P.cv.width, H = P.cv.height, u = H / TOP, w = W / N, y = H - per * u; x.clearRect(0, 0, W, H); const T = FBF.tone, col = T.css(T.PAINTS.ink, 0.74), red = T.css(T.PAINTS.red), b = 0.68 * w; // (a hair of paper stays between two strokes)
+    for (let j = 0; j < P.filled; j++) { const k = (P.i - P.filled + j + N) % N, f = Math.min(H, P.iv[k] * u), c = Math.min(f, P.cpu[k] * u), bx = j * w; x.fillStyle = P.late[k] ? red : col; x.fillRect(bx, H - f, b, f - c); x.fillStyle = TAN; x.fillRect(bx, H - c, b, c); }
+    x.fillStyle = LEAF; x.fillRect(0, y - 2, W, 4); x.fillStyle = T.css(T.PAINTS.ink, 0.9); x.fillRect(0, H - 3, W, 3);
   }
   function lines(P, G, now, t) { // the Graphics tab: a word is a heading, a pair is a name and its value. t: the frame's means (show)
     const C = G.C, Q = G.Q, E = G.E, R = G.R, d = R ? FBF.render.facts(R) : null, dpr = window.devicePixelRatio || 1, rc = G.pipRect, ago = (at) => ((now - at) / 1000).toFixed(0) + ' s ago', n = P.filled;
@@ -10453,10 +10468,10 @@ FBF.birdview = (function () {
   function shut(buy) { const r = B.close(V.W, buy); V.el.panel.hidden = true; if (V.hold) V.hold(false); return r; }
   function button(up, text, press, cls) { const b = document.createElement('button'); b.textContent = text; if (cls) b.className = cls; b.onclick = press; up.appendChild(b); return b; }
   function paint() { const D = B.S.deal, p = V.el.panel; if (!D) return; p.textContent = ''; const f = B.fair(D), div = (up, cls, text) => { const e = document.createElement('div'); if (cls) e.className = cls; if (text) e.textContent = text; up.appendChild(e); return e; };
-    if (D.review) { div(p, 'h', 'Look it over'); div(p, 'say', 'You get ' + said(D.get) + '.'); div(p, 'say', 'You give ' + said(D.give) + '.'); if (f.much) div(p, 'say much', 'That is more than twice what the crow asks.'); const r = div(p, 'seg'); button(r, 'Back', function () { D.review = false; paint(); }); button(r, f.much ? 'Give it anyway' : 'Trade', function () { shut(true); }, 'buy on'); return; }
+    if (D.review) { div(p, 'h', 'Look it over'); div(p, 'say', 'You get ' + said(D.get) + '.'); div(p, 'say', 'You give ' + said(D.give) + '.'); if (f.much) div(p, 'say much', 'That is more than twice what the crow asks.'); const r = div(p, 'seg'); button(r, 'Back', function () { D.review = false; paint(); }); button(r, f.much ? 'Give it anyway' : 'Trade', function () { shut(true); }, 'buy on'); if (F.page) F.page.dress(p); return; }
     div(p, 'h', 'The crow trades'); const table = (mine, title) => { div(p, 't', title); for (const k of B.KINDS) { const q = mine ? D.give : D.get, most = mine ? D.have[k] : D.pile[k], row = div(p, 'r'), i = document.createElement('i'); i.className = NAME[k][2]; row.appendChild(i); div(row, 'n', NAME[k][1]); div(row, 'of', String(most - q[k])); const a = button(row, '\u2212', function () { if (B.put(D, mine, k, -1)) paint(); }), c = div(row, 'v', String(q[k])), z = button(row, '+', function () { if (B.put(D, mine, k, 1)) paint(); }); a.disabled = q[k] <= 0; z.disabled = q[k] + B.STEP[k] > most; a.setAttribute('aria-label', 'Less ' + NAME[k][1]); z.setAttribute('aria-label', 'More ' + NAME[k][1]); c.classList.toggle('on', q[k] > 0); } };
     table(false, 'Pull from its pile'); table(true, 'Play from yours'); const bar = div(p, 'bar'), fill = div(bar, 'fill'); fill.style.width = (100 * Math.min(1, f.share)).toFixed(0) + '%'; fill.classList.toggle('ok', f.ok); div(p, 'say', !(f.get > 0) ? 'Pull something that you want.' : f.ok ? 'The crow nods.' : 'It wants more for that.');
-    const r = div(p, 'seg'); button(r, 'No trade', function () { shut(false); }); const buy = button(r, 'Buy', function () { D.review = true; paint(); }, 'buy' + (f.ok ? ' on' : '')); buy.disabled = !f.ok; }
+    const r = div(p, 'seg'); button(r, 'No trade', function () { shut(false); }); const buy = button(r, 'Buy', function () { D.review = true; paint(); }, 'buy' + (f.ok ? ' on' : '')); buy.disabled = !f.ok; if (F.page) F.page.dress(p); }
   return { V: V, LOOK: LOOK, draw: draw, attach: attach, marks: marks, tap: tap, trade: trade, shut: shut, paint: paint, hide: hide };
 })();
 
@@ -14882,9 +14897,9 @@ FBF.quill = (function () {
     let L = 0; const A = [0]; for (let i = 1; i < P.length; i++) A.push(L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const n = Math.max(4, Math.ceil(L / step)), out = []; let j = 0;
     for (let i = 0; i <= n; i++) { const s = L * i / n; while (j < P.length - 2 && A[j + 1] < s) j++; const w = A[j + 1] > A[j] ? (s - A[j]) / (A[j + 1] - A[j]) : 0; out.push([P[j][0] + (P[j + 1][0] - P[j][0]) * w, P[j][1] + (P[j + 1][1] - P[j][1]) * w]); } out.L = L; return out;
   }
-  // One stroke along P (points, or a path), w px wide at the most. o: thin (the share of w that is left along the brush's edge), land and lift (px of the way over which it comes down and goes up), dry (the share of its way that is left at its end when it splits into hairs), rough (how uneven its edges are), streak (light streaks for each 100 px), press (t => a share), seed, even (true: no thick and thin)
+  // One stroke along P (points, or a path), w px wide at the most. o: thin (the share of w that is left along the brush's edge), land and lift (px of the way over which it comes down and goes up), dry (the share of its way that is left at its end when it splits into hairs), rough (how uneven its edges are), streak (light streaks for each 100 px), press (t => a share), seed, even (true: no thick and thin), step (px between two points of its edge; none: by its width)
   function stroke(P, w, o) {
-    o = o || {}; const Q = even(typeof P === 'string' ? curve(P) : P, Math.max(0.6, Math.min(2.2, w * 0.45))), n = Q.length, L = Q.L, R = rnd(o.seed || 1), thin = o.thin === undefined ? 0.28 : o.thin, land = Math.min(0.45 * L, o.land === undefined ? 1.3 * w : o.land), lift = Math.min(0.6 * L, o.lift === undefined ? 3 * w : o.lift), rough = o.rough === undefined ? 0.13 : o.rough, dry = o.dry === undefined ? 0.16 : o.dry;
+    o = o || {}; const Q = even(typeof P === 'string' ? curve(P) : P, o.step || Math.max(0.6, Math.min(2.2, w * 0.45))), n = Q.length, L = Q.L, R = rnd(o.seed || 1), thin = o.thin === undefined ? 0.28 : o.thin, land = Math.min(0.45 * L, o.land === undefined ? 1.3 * w : o.land), lift = Math.min(0.6 * L, o.lift === undefined ? 3 * w : o.lift), rough = o.rough === undefined ? 0.13 : o.rough, dry = o.dry === undefined ? 0.16 : o.dry;
     const N = [], H = [], U = []; let ra = 0, rb = 0; const A = [], B = [];
     for (let i = 0; i < n; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; N.push([-dy / l, dx / l]); const s = L * i / (n - 1), e = Math.max(0, L - s), k = o.even ? 1 : nib(dx, dy, thin); let p = (s < land ? 0.25 + 0.75 * Math.sin(0.5 * Math.PI * s / land) : 1) * (e < lift ? Math.pow(e / lift, 0.55) : 1); if (o.press) p *= o.press(i / (n - 1)); H.push(0.5 * w * k * p); U.push(i / (n - 1)); }
     { const S = H.slice(); for (let i = 0; i < n; i++) { let a = 0, b = 0; for (let k = -3; k <= 3; k++) if (i + k >= 0 && i + k < n) { a += S[i + k]; b++; } H[i] = a / b; } }
@@ -15022,7 +15037,8 @@ FBF.hand = (function () {
     const sum = (a, b) => { let s = 0; for (let i = a; i < b; i += 4) s = (s + B[i] * 16777216 + B[i + 1] * 65536 + B[i + 2] * 256 + B[i + 3]) % 4294967296; return s; }; let at = 0; for (const t of tags) { B.set(F[t], end); const l = F[t].length, e = end + ((l + 3) & ~3); for (let i = 0; i < 4; i++) u8(top, t.charCodeAt(i)); u32(top, sum(end, e)); u32(top, end); u32(top, l); if (t === 'head') at = end; end = e; } B.set(top, 0);
     const all = []; u32(all, (0xb1b0afba - sum(0, B.length) + 4294967296) % 4294967296); B.set(all, at + 8); return B;
   }
-  function load() { if (typeof FontFace !== 'function' || !document.fonts || !document.fonts.add) return; try { const f = new FontFace(NAME, bytes().buffer); f.load().then(() => document.fonts.add(f)).catch(() => {}); } catch (e) { /* the page keeps its other font */ } }
+  let asked = null; // once a page
+  function load() { if (asked) return asked; asked = Promise.resolve(); if (typeof FontFace !== 'function' || !document.fonts || !document.fonts.add) return asked; try { const f = new FontFace(NAME, bytes().buffer); asked = f.load().then(() => { document.fonts.add(f); }).catch(() => {}); } catch (e) { /* the page keeps its other font */ } return asked; }
   return { bytes: bytes, load: load, NAME: NAME };
 })();
 
@@ -15123,7 +15139,7 @@ FBF.match = (function () {
   function lean(M, u) { const p = pose(M.m, u), L = M.m.L; M.stick.style.transform = 'scaleY(' + r2(u) + ')'; M.head.style.transform = 'translateY(' + r2(-p.t) + 'px) scale(' + p.k.toFixed(3) + ',' + (p.k * p.m).toFixed(3) + ')'; M.shade.style.transform = 'rotate(' + (Math.atan2(p.x, -p.y) * 180 / Math.PI).toFixed(1) + 'deg) scaleY(' + (Math.sqrt(p.x * p.x + p.y * p.y) / L).toFixed(3) + ')'; }
   const stress = (c) => c < 1 ? Math.round(FINE * Math.max(0, c)) / FINE : 1 + Math.round(LONG * Math.min(1, c - 1)) / LONG; // the stress that the paper shows at the charge c: up to 1 how dark its creases are, and from there up to 2 how far they run
   function charge(M, c) { const n = stress(c); if (n === M.n) return; const far = Math.max(1, n), dark = Math.min(1, n); if (dark !== M.dark) M.ink.setAttribute('fill-opacity', M.dark = dark); if (far !== M.far) { M.far = far; const d = creases(M.m, far); M.ink.setAttribute('d', d); M.rim.setAttribute('d', d); } M.n = n; }
-  return { dress: dress, lean: lean, charge: charge, stress: stress, FOLDS: FOLDS, pose: pose, SIZE: SIZE, DEFS: DEFS };
+  return { head: head, dress: dress, lean: lean, charge: charge, stress: stress, FOLDS: FOLDS, pose: pose, SIZE: SIZE, DEFS: DEFS };
 })();
 
 </script>
@@ -15503,6 +15519,85 @@ FBF.chest = (function () {
     const k = n > 0 ? pk.box[Math.max(0, C.sent - pk.opened)] & 7 : 0; if (!C.lid && k !== C.kind) { C.kind = k; el.pic.innerHTML = shut(k); } if (n !== C.n) { C.n = n; const t = n > 0 ? String(n) : ''; el.n.innerHTML = t ? D.pic(0, 0, 24, 19, '<ellipse cx="12" cy="9.5" rx="' + (7 + 3 * t.length) + '" ry="10" fill="' + D.PAPER + '" fill-opacity="0.92"/>' + D.word(t, r1(12 - Q.width(t) * 0.75), 2.2, 1.5, D.INK, 0.98)) : ''; el.all.hidden = n < 2; el.one.setAttribute('aria-label', 'Open a chest. ' + n + (n === 1 ? ' is' : ' are') + ' here'); }
   }
   return { show: show, on: on, tap: tap, left: left, C: C, parts: () => el, shut: shut, wide: wide, feather: feather, rows: rows, NAME: NAME, LOOK: LOOK };
+})();
+
+</script>
+<script>
+// ---- file: render/page.js
+// The page's buttons and panels in the brush's hand: the options, the status line, the crow's trade sheet, the strip of the combat test, the small viewport's frame and every button. (The instruments are render/dials.js, and the throttles render/match.js.)
+// Tony, 2026-12-29, to a picture of it: "Build it". 2026-12-15: "stylized caligraphy black brush on white paper forms the plane and all UI elements."
+// - A button is a piece of paper with one stroke of ink round it that begins and ends at a corner, and a thread of gold inside, as the instruments have
+// - What is chosen lies under one broad pull of the brush, its words in the color of the paper. Several that exclude each other share one piece of paper
+// - A slider is a match that lies flat, and its red head is what the finger moves. A slider of two numbers has a head at each end
+// - The panel is a sheet with a folded corner
+// Each picture is an SVG in a CSS variable of its element (PICS), made once for its size and again when the size or dark mode changes: nothing here runs in a frame. So the page's own code sets a button's words and its aria-pressed as before, and shell.html's style shows the pull of ink by that state
+// A new control needs no call: it takes its look from RULES by its place in the page. A part that is made while the game runs (the crow's sheet) calls dress(part) once it stands
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.page = (function () {
+  'use strict';
+  const Q = FBF.quill, T = FBF.tone, P = T.PAINTS, r1 = (v) => Math.round(v * 10) / 10, WOOD = ['#e6c284', '#94652f', '#9a6a35', '#7a4d22'], DUSK = '#1d1b18'; // the match's two faces and its grain. A shadow is dark in both modes
+  const RULES = [['#opts', 'sheet'], ['#status', 'slip'], ['#crow, #arena div', 'card'], ['#pip', 'frame'], ['#opts .choice', 'piece'], ['#optTabs button', 'tab'], ['#opts .choice button', 'pull'], ['#tbs button, #bottom .row > button, #optTop #full, #opts .seg:not(.choice) button, #optDone, #crow button, #arenaStop', 'both']]; // where each kind of picture goes
+  const PICS = ['pc', 'sw', 'way', 'stick', 'head', 'mk', 'hr', 'go', 'bar']; // the pictures: an element's own paper and its pull of ink, and those that all share: a slider's way, a match, its head, the mark before a heading, the line after it, the sign of a group that opens, and the line between two choices
+  const path = (d, c, more) => '<path d="' + d + '" fill="' + c + '"' + (more || '') + '/>', ink = (a) => T.css(P.ink, a), shape = (L) => 'M' + L.map((p) => r1(p[0]) + ' ' + r1(p[1])).join('L') + 'Z';
+  const line = (L, w, o) => Q.stroke(L, w, Object.assign({ thin: 0.45, land: 5, lift: 14, rough: 0.09, streak: 0, dry: 0, step: 2.4 }, o || {}));
+  const leaf = (h) => '<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="' + r1(0.35 * h) + '" y2="' + h + '"><stop offset="0" stop-color="#f6d980"/><stop offset="0.32" stop-color="#eebb42"/><stop offset="0.5" stop-color="#ffe9a4"/><stop offset="0.66" stop-color="#d1912a"/><stop offset="1" stop-color="#9a6318"/></linearGradient>';
+  const paper = (id, a, b, x) => '<linearGradient id="' + id + '" x1="0" y1="0" x2="' + (x || 0) + '" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"/></linearGradient>';
+  const url = (w, h, s) => 'url("data:image/svg+xml,' + ('<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' + s + '</svg>').replace(/[%#<>"]/g, (c) => c === '"' ? "'" : '%' + c.charCodeAt(0).toString(16)) + '")';
+  function sway(L, a, seed) { // a hand's line: it wanders by up to a px or so
+    const R = Q.rnd(seed), f = Array.from({ length: 4 }, () => [0.012 + 0.03 * R(), 6.28 * R(), a * (0.3 + 0.5 * R())]); let s = 0; const o = (k) => f[k][2] * Math.sin(f[k][0] * s + f[k][1]) + f[k + 1][2] * Math.sin(2.3 * f[k + 1][0] * s + f[k + 1][1]);
+    return L.map((p, i) => { if (i) s += Math.hypot(p[0] - L[i - 1][0], p[1] - L[i - 1][1]); return [p[0] + o(0), p[1] + o(2)]; }); }
+  function round(x, y, w, h, r, over) { // the way round a piece of paper with round corners, from its top left one to the right and round, and over px past its start
+    const L = [], arc = (cx, cy, a0) => { const n = Math.max(3, Math.round(r / 1.6)); for (let i = 0; i <= n; i++) { const a = (a0 + 90 * i / n) * Math.PI / 180; L.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } };
+    L.push([x + 0.35 * r, y + 1.4], [x + r, y + 0.3]); arc(x + w - r, y + r, -90); arc(x + w - r, y + h - r, 0); arc(x + r, y + h - r, 90); arc(x + r, y + r, 180); L.push([x + r + over, y - 0.2]); return Q.even(L, 2.4); }
+
+  // ---- The pictures that belong to one element, for its size
+  function piece(w, h, seed) { // a button's paper
+    const a = w - 3.4, b = h - 4, r = Math.min(8, 0.3 * b), L = sway(round(1.6, 1.5, a, b, r, 0.16 * w), 0.4, seed), d = shape(L);
+    return paper('p', T.css(P.sheet, 0.95), T.css(P.cream, 0.9)) + leaf(h) + path(d, DUSK, ' fill-opacity="0.16" transform="translate(0.7 1.7)"') + path(d, 'url(#p)') + path(line(sway(round(5, 4.9, a - 6.8, b - 6.8, Math.max(2, r - 2.4), 2), 0.22, seed + 3), 1.05, { thin: 0.8, land: 2, lift: 2, rough: 0.12 }), 'url(#g)') + path(line(L, 2.4, { seed: seed, thin: 0.42, land: 7, lift: 0.12 * w + 8, dry: Math.min(0.2, 18 / (2 * (w + h))), rough: 0.12, streak: 1.2, step: 1.8 }), ink(0.96)); }
+  function pull(w, h, seed, edge, dry) { // one broad pull of a loaded brush. edge: how far it stays from the paper's edge, dry: how long its hairs are (px)
+    const y = h / 2, x = edge > 5 ? 6 : 1.5; return path(Q.stroke(Q.even([[x, y + 1.6], [0.3 * w, y + 0.3], [0.65 * w, y - 0.5], [w - x + 0.5, y - 1.4]], 2), h - 2 * edge, { even: true, land: 0.24 * h, lift: 6, dry: Math.min(0.12, dry / w), rough: 0.05, streak: 0, seed: seed, press: (t) => 0.9 + 0.1 * Math.sin(Math.PI * Math.min(1, 1.4 * t)) }), ink(0.96)); }
+  function slip(w, h, seed, thick) { // a strip or a small sheet. thick: how much of what is behind it the paper hides
+    const L = sway(round(1.8, 1.8, w - 4.4, h - 5.6, 5, 50), 0.6, seed), d = shape(L);
+    return paper('p', T.css(P.sheet, thick), T.css(T.dark ? P.paper : P.cream, thick), 0.25) + leaf(h) + path(d, DUSK, ' fill-opacity="0.14" transform="translate(0.8 2.6)"') + path(d, 'url(#p)') + path(line(round(6, 6, w - 12.8, h - 14, 3, 2), 1.1, { thin: 0.8, land: 2, lift: 2 }), 'url(#g)') + path(line(L, 2.7, { seed: seed + 6, lift: 34, dry: Math.min(0.1, 20 / (2 * (w + h))), streak: 1.2 }), ink(0.96)); }
+  function sheet(W, H, seed) { // the options' sheet: its lower left corner is folded over
+    const w = W - 7, h = H - 9, c = 24, X = 2.5, Y = 2.5, R = Q.rnd(3), ring = (d, over) => Q.even([[2 + d, 1.8 + d], [w - d, 0.9 * d], [w - d, h - d], [c + 0.4 * d, h - d], [d, h - c - 0.4 * d], [d, d], [over + d, d - 0.5]].map((p) => [p[0] + X, p[1] + Y]), 2.4), L = sway(ring(0, 46), 0.8, 5), d = shape(L), F = [[0.6, h - c], [c + 1.5, h - c - 2.5], [c, h - 0.6]].map((p) => [p[0] + X, p[1] + Y]);
+    let s = paper('p', T.css(P.sheet), T.css(T.dark ? P.paper : P.cream), 0.25) + leaf(h) + path(d, DUSK, ' fill-opacity="0.08" transform="translate(2.4 5.6)"') + path(d, DUSK, ' fill-opacity="0.14" transform="translate(1.2 2.8)"') + path(d, 'url(#p)', ' fill-opacity="0.975"'), f = '';
+    for (let i = 0; i < 70; i++) f += 'M' + r1(X + 8 + (w - 26) * R()) + ' ' + r1(Y + 8 + (h - 44) * R()) + 'l' + r1(3 + 7 * R()) + ' ' + r1(0.8 * (R() - 0.5)) + 'l-1 0.6Z'; s += path(f, T.css(P.pale, 0.4)); // the paper's fibers
+    s += path(line(ring(5, 2), 1.3, { thin: 0.85, land: 2, lift: 2, rough: 0.1 }), 'url(#g)') + path(shape(F), DUSK, ' fill-opacity="0.16" transform="translate(2.2 -1)"') + path(shape(F), T.css(P.side)) + path(line(Q.even(F, 2.4), 1.8, { thin: 0.6 }), ink(0.95));
+    return s + path(line(L, 3.6, { seed: seed + 8, thin: 0.4, land: 12, lift: 40, dry: 30 / (2 * (w + h)), rough: 0.12, streak: 1.6 }), ink(0.97)); }
+  function frame(w, h) { // the small viewport's: ink on its left and lower side, and the gold inside
+    return leaf(h) + path(line(sway(Q.even([[1.4, -6], [1.4, h - 1.5], [w + 6, h - 1.3]], 2.4), 0.4, 3), 3, { thin: 0.5, land: 4, lift: 3, rough: 0.12, streak: 1.5, seed: 6 }), ink(0.95)) + path(line(Q.even([[4, -6], [4, h - 4.1], [w + 6, h - 4]], 2.4), 1.25, { thin: 0.8, land: 2, lift: 2, rough: 0.1 }), 'url(#g)'); }
+
+  // ---- The pictures that all share
+  function match(w) { // a match that lies flat, w px long, its left end cut square: a slider's bar shows as much of it as the bar is long
+    const y = 4.6, k = 3.1, R = Q.rnd(4), bar = (a, b, c, o) => path('M0 ' + r1(a) + 'H' + w + 'V' + r1(b) + 'H0Z', c, o ? ' fill-opacity="' + o + '"' : ''); let s = bar(y + k + 1, y + k + 3.4, DUSK, 0.14) + bar(y - k, y + 0.9, WOOD[0]) + bar(y + 0.9, y + k, WOOD[1]) + bar(y - k + 0.5, y - k + 1.4, '#fff3d2', 0.8); const g = ['', ''];
+    for (let i = 0; i < w / 9; i++) { const a = w * R(), l = 8 + 26 * R(), u = y - 2.2 + 2.7 * R(); g[i % 3 ? 0 : 1] += 'M' + r1(a) + ' ' + r1(u) + 'l' + r1(l / 2) + ' -0.4l' + r1(l / 2) + ' 0.4l' + r1(-l / 2) + ' 0.3Z'; } s += path(g[0], WOOD[2], ' fill-opacity="0.75"') + path(g[1], WOOD[3], ' fill-opacity="0.75"');
+    const edge = (v, t, n) => path(Q.stroke(Q.even([[0, v], [w / 2, v + 0.1], [w, v]], 3), t, { even: true, land: 1, lift: 1, dry: 0, streak: 0, seed: n, step: 3 }), ink(0.95)); return s + edge(y - k, 1.3, 4) + edge(y + k, 1.9, 5) + path(Q.stroke([[0.8, y - k - 0.4], [0.8, y + k + 0.5]], 1.6, { even: true, dry: 0, land: 1, lift: 1, streak: 0 }), ink(0.95)); }
+  function head() { // render/match.js's, seen from the side of its match
+    const m = { rx: 9.7, ry: 9.7 }, q = 2 * Math.ceil(m.ry + 2), g = [['glH', ['#ff8a62', '#c02c18', '#6a1408']]].map(([i, c]) => '<radialGradient id="' + i + '" cx="0.34" cy="0.28" r="0.85"><stop offset="0" stop-color="' + c[0] + '"/><stop offset="0.45" stop-color="' + c[1] + '"/><stop offset="1" stop-color="' + c[2] + '"/></radialGradient>').join('') + '<radialGradient id="glG" cx="0.36" cy="0.26" r="0.9"><stop offset="0" stop-color="#fff" stop-opacity="0.75"/><stop offset="0.42" stop-color="#fff" stop-opacity="0.08"/><stop offset="0.7" stop-color="#1d1b18" stop-opacity="0"/><stop offset="1" stop-color="#1d1b18" stop-opacity="0.34"/></radialGradient>';
+    return g + '<ellipse cx="12.8" cy="13.6" rx="10" ry="9.4" fill="' + DUSK + '" fill-opacity="0.18"/>' + FBF.match.head(m).replace('class="body"', 'fill="url(#glH)"').replace('class="tip"', 'fill="none"').replace(/ style="[^"]*"/, ' overflow="visible" x="' + (11.6 - q / 2) + '" y="' + (11.4 - q / 2) + '"').replace(/rgb\(var\(--ink\)\)/g, ink(1)); }
+  function way(w) { // a slider's way: a line of ink with a mark at each tenth, longer at both ends and at the half
+    const y = 17; let a = '', b = ''; for (let i = 0; i <= 10; i++) { const x = 12 + (w - 24) * i / 10, l = i % 5 ? 3.2 : 5.6, d = Q.stroke([[x, y + 4.8], [x - 0.4, y + 4.8 + l]], 1.15, { even: true, dry: 0, land: 1, lift: 3, streak: 0, seed: i }); if (i % 5) a += d; else b += d; }
+    return path(a, ink(0.35)) + path(b, ink(0.6)) + path(Q.stroke(Q.even([[2, y + 0.5], [w / 2, y - 0.4], [w - 2, y + 0.3]], 3), 1.9, { thin: 0.7, land: 10, lift: 26, dry: 0.06, rough: 0.14, streak: 0, step: 2.4 }), ink(0.62)); }
+  const hair = (w, h, t, a, seed) => path(Q.stroke(Q.even([[0, h / 2 + 0.3], [w / 2, h / 2 - 0.3], [w, h / 2 + 0.2]], 3), t, { thin: 0.6, land: 8, lift: 40, dry: 0.2, rough: 0.16, streak: 0, seed: seed, step: 2.4 }), ink(a));
+  const SHARED = { way: () => [292, 34, way(292)], stick: () => [320, 12, match(320)], head: () => [24, 24, head()], hr: () => [200, 4, hair(200, 4, 1.5, 0.55, 5)], mk: () => [9, 12, leaf(12) + '<path d="M4.5 1L7.6 6L4.5 11L1.4 6Z" fill="url(#g)" stroke="' + ink(1) + '" stroke-width="1" stroke-linejoin="round"/>'],
+    go: () => [12, 14, path(Q.stroke([[2.6, 1.8], [8.6, 7], [2.2, 12.4]], 2.4, { thin: 0.5, land: 2, lift: 4, dry: 0, streak: 0 }), ink(1))], bar: () => [3, 20, path(Q.stroke([[1.7, 1], [1.2, 19]], 1.3, { dry: 0, land: 4, lift: 8, seed: 2, streak: 0 }), ink(0.42))] };
+  const KIND = { piece: (w, h, n) => ({ pc: piece(w, h, n) }), pull: (w, h, n) => ({ sw: pull(w, h, n, 5, 7) }), tab: (w, h, n) => ({ sw: pull(w, h, n, 2.5, 5) }), both: (w, h, n) => ({ pc: piece(w, h, n), sw: pull(w, h, n, 6, 7) }), slip: (w, h, n) => ({ pc: slip(w, h, n, 0.9) }), card: (w, h, n) => ({ pc: slip(w, h, n, 0.975) }), sheet: (w, h, n) => ({ pc: sheet(w, h, n) }), frame: (w, h) => ({ pc: frame(w, h) }) };
+
+  // ---- Putting them on. made: the pictures that were drawn before, by kind, size, hand and mode. has: what each dressed element is
+  const made = new Map(), has = new WeakMap(); let eye = null;
+  function pics(kind, w, h, seed) { const key = [kind, w, h, seed, T.dark].join(), old = made.get(key); if (old) return old; if (made.size > 160) made.clear(); const o = KIND[kind](w, h, seed); for (const k in o) o[k] = url(w, h, o[k]); made.set(key, o); return o; }
+  function put(e, w, h) { const q = has.get(e); if (!q || !(w > 8 && h > 8)) return; q.w = Math.round(w); q.h = Math.round(h); const o = pics(q.kind, q.w, q.h, q.seed); if (q.on === o) return; q.on = o; for (const k in o) e.style.setProperty('--' + k, o[k]); }
+  function each(root, f) { for (const [css, kind] of RULES) { let i = 0; for (const e of root.querySelectorAll(css)) f(e, kind, i++); } }
+  function dress(root) { if (!eye) return; each(root, (e, kind, i) => { if (has.has(e)) return; has.set(e, { kind: kind, seed: 11 + 7 * (i % 6), w: 0, h: 0 }); eye.observe(e, { box: 'border-box' }); }); }
+  function share() { const s = document.documentElement.style; for (const k in SHARED) { const [w, h, t] = SHARED[k](); s.setProperty('--' + k, url(w, h, t)); } }
+  function turn() { if (!eye) return; made.clear(); share(); each(document, (e) => { const q = has.get(e); if (q) put(e, q.w, q.h); }); } // dark mode came or went (render/tone.js)
+  function warm() { // the options' pictures are made while the page loads, and not at the first tap in flight: the panel takes its place unseen, with all of its tabs, and hides again before the page paints
+    const b = document.getElementById('opts'); if (!b || !b.hidden) return; const L = Array.from(b.querySelectorAll('section')), shut = L.map((s) => s.hidden); b.style.visibility = 'hidden'; b.hidden = false; for (const s of L) s.hidden = false;
+    for (const [css] of RULES) for (const e of b.querySelectorAll(css)) { const r = e.getBoundingClientRect(); put(e, r.width, r.height); } L.forEach((s, i) => { s.hidden = shut[i]; }); b.hidden = true; b.style.visibility = ''; }
+  function attach() { // once the page's controls stand. An element that is hidden has no size: it is drawn when it shows, before the page paints
+    if (eye || typeof ResizeObserver !== 'function') return; eye = new ResizeObserver((L) => { for (const q of L) { const b = q.borderBoxSize && (q.borderBoxSize[0] || q.borderBoxSize), r = b ? null : q.target.getBoundingClientRect(); put(q.target, b ? b.inlineSize : r.width, b ? b.blockSize : r.height); } }); share(); dress(document); if (FBF.hand && document.fonts) FBF.hand.load().then(warm); else warm(); } // (the words' widths make the sizes, so the letters come first)
+  return { attach: attach, dress: dress, turn: turn, pics: pics, SHARED: SHARED, KIND: KIND, RULES: RULES, PICS: PICS };
 })();
 
 </script>
@@ -16678,7 +16773,7 @@ FBF.main = (function () {
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
     $('accept').onclick = function () { F.accept.run({}); }; $('combat').onclick = function () { F.combat.run({}); }; // build 267: the birds' fights on their own (test/combat.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
-    F.opts.attach(G, $); // build 181: the options (proc/opts.js): the time's two pips and the frame rate
+    F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
     G.el.spi = $('spi'); G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; // build 164: the throttle
     if (G.el.lev) G.lev = throttle(G.el.lev, G.el.levNum, -1); G.el.minis = $('minis'); G.minis = []; minis(); // build 215: and the engines' own
