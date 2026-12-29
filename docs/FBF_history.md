@@ -4122,3 +4122,15 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **No sign stands for the spider** any more, on the big picture or the small one. Up to build 314 a black dot marked her where she was small, and builds 316 to 319 drew an icon there. Now her own drawn body stands there at every size.
 
 **Checks here.** 561 of 561 unit tests, and the page flies with no error. Pictures of light and dark mode: not seen in a phone's browser.
+
+### Build 321: only the tips bend (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 18:12 UTC, on build 320 and to the question what blue marks: "The tip that bends down. The bending tips are only meant to be the outer 10% of the wing edge, and the color half that. The curve to the root looks ridiculous.  It would be OK if it was very progressive."
+
+**What changed.**
+- **The bend** (`curl` in `proc/grip.js`, `flexJ` in `render/flex.wgsl`): an edge is straight from its root to nine tenths of its half. Only the last tenth bends, more and more toward the tip. At the full pull a tip goes by nine tenths of the length that bends: 1.7 cm on the start plane's wing and 8 cm on the widest plane's. Up to build 320 the whole edge bent from the root on. It is one rule for the wings, the tail and the fins.
+- **The color** lies on the outer 5% of an edge's half (`INK`). It no longer grows with the pull. Its strength does.
+- **Blue** stays on the tip that bends down.
+- **The paper's corner** goes with the tip, and the hinge of the strip stays where it is. The plane's own ink on that piece of the edge would show the straight way to the corner, so it stays out while a finger bends it (`fingered` in `render/brush.wgsl`), and the finger's line is the edge there. A sliver of paper on the page (`draw` in `proc/grip.js`) closes the way from the painted paper to a raised tip's line.
+
+**Checks here.** 561 of 561 unit tests, and the page flies with no error. Pictures of light and dark mode: not seen in a phone's browser.

@@ -116,6 +116,7 @@ fn open(a: u32, b: u32, c: u32, d: u32) -> bool { // the surface of a or b ends 
 }
 fn ptOf(j: u32) -> vec4<f32> { if (j == 0xffffffffu) { return vec4<f32>(0.0); } return vec4<f32>(pjoint(j), 1.0); }
 fn loadAt(k: u32, j: u32) -> f32 { if (k == 0xffffffffu) { return -1.0; } let i = pln[4u * k].x & 0xffffu; return select(ldr[6u * k + 1u].w, ldr[6u * k].w, i == j); } // stick k's load at its end on joint j
+fn fingered(a: f32, b: f32) -> f32 { return select(1.0, 1.0 - smoothstep(0.001, 0.004, abs(a - b)), a > 5.0 && abs(a - b) < 5.0); } // 0 where both joints of an edge lie on one trailing edge and a finger's pull bends it between them
 fn cornerOf(s: u32, c: u32) -> vec3<f32> { let o = bitcast<u32>(fdt[1u + 3u * s].x); return qcr[4u * s + ((o >> (2u * c)) & 3u)].xyz; } // c: 0 front left, 1 aft left, 2 aft right, 3 front right
 fn ribAt(s: u32, right: bool, way: f32) -> vec3<f32> { let a = fdt[2u + 3u * s]; let y = select(a.xy, a.wz, right); return mix(cornerOf(s, select(0u, 3u, right)), cornerOf(s, select(1u, 2u, right)), (way - y.x) / (y.y - y.x)); } // the place on square s's left or right rib that lies so far aft
 fn foldR(m: f32, x: f32, i: f32) -> f32 { return hash1(floor(x * 97.0 + 0.5) * 0.73 + m * 5.17 + i * 2.39); }
@@ -162,7 +163,7 @@ const EMPTY = Stroke(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0
       }
     }
     if (!stick) { let k = half16(w1.w, false); if (k != 0xffffffffu) { sh = ldr[6u * k + 2u].w; } } // a free edge shakes with the stick that carries its strip
-    if (ink) { let w = max(vec2<f32>(f32(w1.y & 0xffffu), f32(w1.y >> 16u)) * 1e-6, vec2<f32>(select(0.0, 0.66 * ru.w, turn))) * seen; let pn = pln[4u * q].y; e = EMPTY; e.a = vec4<f32>(pjoint(i), w.x); e.b = vec4<f32>(pjoint(j), w.y); e.p = ptOf(half16(pn, false)); e.n = ptOf(half16(pn, true)); e.u = vec4<f32>(ou.xyz, f32((w1.z >> 8u) & 0xffu) + 100.0); let Pa = e.a.xyz; let near = select(select(s2, s0, onSq(s0)), select(s3, s1, onSq(s1)), turn && !faces(select(s2, s0, onSq(s0)))); let q = select(near, select(s2, s0, c0 >= c1), corner); let away = -sign(dot(cross(e.b.xyz - Pa, cam.eye.xyz - Pa), midSq(q) - Pa)); // the line stands outside the edge of what the eye sees, so its own paper hides none of it
+    if (ink) { let w = max(vec2<f32>(f32(w1.y & 0xffffu), f32(w1.y >> 16u)) * 1e-6, vec2<f32>(select(0.0, 0.66 * ru.w, turn))) * seen * fingered(old[3u * i].w, old[3u * j].w); /* where a finger's pull bends an edge, the finger's own line is its ink (render/flex.wgsl, proc/grip.js) */ let pn = pln[4u * q].y; e = EMPTY; e.a = vec4<f32>(pjoint(i), w.x); e.b = vec4<f32>(pjoint(j), w.y); e.p = ptOf(half16(pn, false)); e.n = ptOf(half16(pn, true)); e.u = vec4<f32>(ou.xyz, f32((w1.z >> 8u) & 0xffu) + 100.0); let Pa = e.a.xyz; let near = select(select(s2, s0, onSq(s0)), select(s3, s1, onSq(s1)), turn && !faces(select(s2, s0, onSq(s0)))); let q = select(near, select(s2, s0, c0 >= c1), corner); let away = -sign(dot(cross(e.b.xyz - Pa, cam.eye.xyz - Pa), midSq(q) - Pa)); // the line stands outside the edge of what the eye sees, so its own paper hides none of it
       e.c = vec4<f32>(K_INK, select(0.5, 0.1, (w1.z & 0x10000u) != 0u), away * 1.05 * select(1.0, 1.0 - smoothstep(0.02, 0.28, min(c0, c1)), corner), sh); }
     if (stick) { skw[A] = o; } skw[B] = e; return;
   }
