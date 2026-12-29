@@ -30,8 +30,11 @@ const OVER = 5.0; const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0; con
 @group(0) @binding(34) var<uniform> its: array<vec4<u32>, 4096>; fn itOf(i: u32) -> u32 { return its[i >> 2u][i & 3u]; } // what is on the plane (brush.js's shape): its sticks, then its free paper edges, then its paper squares. The kernels and the strokes take these alone. Up to brush game 4 they went through all that the plane could ever hold: 7,610 strokes for a start plane of 393 sticks
 
 @group(0) @binding(35) var<storage, read> fdt: array<vec4<f32>>; // the creases' table (brush.js's folds). First how far the creases went (m) and one over the plane's weight on a square meter of its wings (m2/N), then 3 vec4s a paper square: (its corners' order, its neighbors to the left and to the right, its strip's panels, one over the strip's area), how far aft its corners lie in the design (front left, aft left, aft right, front right; m), and how far along the span its two ribs lie, with a second neighbor to each side
-@group(0) @binding(36) var<storage, read_write> fow: array<f32>; // a paper square: how hard the air pulls at its strip, in shares of the plane's weight, as the creases show it
-@group(0) @binding(37) var<storage, read> fob: array<f32>;
+@group(0) @binding(36) var<storage, read_write> fow: array<vec4<f32>>; // a paper square. One that lies whole on its sticks: how hard the air pulls at its strip, in shares of the plane's weight, as the creases show it, and WHOLE. One that hangs loose or flies: how far it ripples and how far it curls (rad), where its ripple is (rad), and which way it bends (rad)
+@group(0) @binding(37) var<storage, read> fob: array<vec4<f32>>;
+@group(0) @binding(39) var<storage, read_write> clw: array<u32>; // the loose squares of this picture, and by how much each stands higher than its flat sheet (m, as bits), so no bent end goes under the ground
+@group(0) @binding(56) var<storage, read_write> cli: array<atomic<u32>>; // the two draws of them: their sheets, and the strokes round them
+@group(0) @binding(57) var<storage, read> clr: array<u32>;
 @group(0) @binding(38) var<storage, read> air: array<vec4<f32>>; // the step's air (particle/frame.wgsl's adn)
 
 fn glueShare2(k: u32, e: u32, c: u32) -> f32 { // particle/frame.wgsl's glueShare: each glued end's own strength
@@ -70,10 +73,38 @@ fn follow(was: vec2<f32>, to: vec2<f32>) -> vec2<f32> { return mix(max(was, vec2
 // ---- The creases. Tony, 2025-11: "The desired graphics on the plane are not rippling shadows but rippling false folds, a crease with a high center and a small shadow inside the area of the crease propagates over the plane to give a feeling of airspeed and express the fragility of the paper." "The crease should be angular and feel like
 // the wings shaking. [...] The effect should be slightly chaotic and based in the forces on the wing components." And 2026-12-11: "In the final graphics the crease and deflection will be visually amplified."
 // A crease is one bent line that runs over the plane with the air, from the front to the tail. It breaks at the ribs, where the frame holds the paper. Its ink goes by the air's pull on each strip of a wing, so a calm wing stays clean
-@compute @workgroup_size(64) fn foldC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a paper square: its strip's pull now, softly
-  if (gi.x >= u32(bru.p.x)) { return; } let s = itOf(u32(bru.v.z + bru.v.w) + gi.x); let r = fdt[1u + 3u * s]; let l = bitcast<u32>(r.z); if (l == 0u) { fow[s] = 0.0; return; }
+// ---- The loose paper. Tony, 2026-12-12, on a loose square: "Till its offscreen then it disappears. The visual representation will curl and ripple smoothly." The step flies a flat sheet (particle/frame.wgsl's papS), and the brush bends it.
+// Paper bends one way at a time, like a rolled sheet. The air on its face curls it away from the wind, as far as the stiffness of such thin paper lets it, and a ripple runs over it with the air, at the creases' pace. A sheet that hangs on an edge or on two bends from there on. One that lies on the ground keeps a little curl, with its ends up
+const WHOLE = 99.0;
+struct Sheet { c0: vec3<f32>, c1: vec3<f32>, c2: vec3<f32>, c3: vec3<f32>, K: u32, O: vec3<f32>, l: f32, A: vec3<f32>, N: vec3<f32>, } // its flat corners and its kind (draw.wgsl's paperOf). It bends along A from the place O on, l long, and N is square to it there
+fn way(v: vec3<f32>, f: vec3<f32>) -> vec3<f32> { let l = length(v); return select(f, v / max(l, 1e-20), l > 1e-9); }
+fn corner4(S: Sheet, q: u32) -> vec3<f32> { return select(select(select(S.c0, S.c1, (q & 3u) == 1u), S.c2, (q & 3u) == 2u), S.c3, (q & 3u) == 3u); }
+fn sheetOf(s: u32, turn: f32) -> Sheet { // turn: which way a flying sheet bends
+  var S: Sheet; S.c0 = qcr[4u * s].xyz; S.c1 = qcr[4u * s + 1u].xyz; S.c2 = qcr[4u * s + 2u].xyz; S.c3 = qcr[4u * s + 3u].xyz; S.K = u32(qcr[4u * s + 2u].w + 0.5); let up = vec3<f32>(0.0, 0.0, 1.0); let side = vec3<f32>(1.0, 0.0, 0.0);
+  if (S.K >= 1u && S.K <= 4u) { let i = corner4(S, S.K - 1u); let j = corner4(S, S.K); let far = 0.5 * (corner4(S, S.K + 1u) + corner4(S, S.K + 2u)); let a = way(j - i, side); S.O = 0.5 * (i + j); let d = far - S.O; let e = d - dot(d, a) * a; S.l = length(e); S.A = way(e, up); S.N = cross(a, S.A); return S; }
+  if (S.K >= 5u && S.K <= 8u) { let q = S.K - 5u; let i = corner4(S, q + 1u); let j = corner4(S, q + 3u); let a = way(j - i, side); S.O = 0.5 * (i + j); let d = corner4(S, q) - S.O; let e = d - dot(d, a) * a; S.l = length(e); S.A = way(e, up); S.N = -cross(a, S.A); return S; }
+  let e1 = way(S.c1 - S.c0, side); let d = S.c3 - S.c0; let e2 = way(d - dot(d, e1) * e1, up); S.O = 0.25 * (S.c0 + S.c1 + S.c2 + S.c3); S.l = 0.5 * (distance(S.c0, S.c1) + length(d)); S.A = cos(turn) * e1 + sin(turn) * e2; S.N = cross(e1, e2); return S;
+}
+fn leanAt(b: vec4<f32>, fast: bool, t: f32) -> f32 { let w = sin(RIPN * t - b.z); return select(b.y * t + b.x * (w + 0.5 * sin(b.z)), b.y * (t - 0.5) + b.x * (0.3 + 0.7 * t) * w, fast); } // how far (rad) the sheet stands off its flat place t of its length from where it bends (fast: it hangs there)
+fn curlAt(S: Sheet, b: vec4<f32>, x: f32, y: f32) -> array<vec3<f32>, 2> { // the place on the bent sheet that lies x of the way from its first corner to its second and y to its fourth, and the way square to the sheet there
+  var F = mix(mix(S.c0, S.c1, x), mix(S.c3, S.c2, x), y); let fast = S.K <= 8u;
+  if (S.K >= 5u && fast) { if ((S.K & 1u) == 1u) { if (x + y < 1.0) { F = S.c0 + x * (S.c1 - S.c0) + y * (S.c3 - S.c0); } else { F = S.c2 + (1.0 - y) * (S.c1 - S.c2) + (1.0 - x) * (S.c3 - S.c2); } } else { if (x > y) { F = S.c1 + (1.0 - x) * (S.c0 - S.c1) + y * (S.c2 - S.c1); } else { F = S.c3 + (1.0 - y) * (S.c0 - S.c3) + x * (S.c2 - S.c3); } } }
+  let u = dot(F - S.O, S.A) / max(S.l, 1e-6); if (fast && u <= 1e-4) { return array<vec3<f32>, 2>(F, S.N); } var X = 0.0; var Z = 0.0; for (var i = 0u; i < 8u; i++) { let h = leanAt(b, fast, u * (f32(i) + 0.5) / 8.0); X += cos(h); Z += sin(h); } let k = u * S.l / 8.0; let e = leanAt(b, fast, u);
+  return array<vec3<f32>, 2>(F + (k * X - u * S.l) * S.A + k * Z * S.N, cos(e) * S.N - sin(e) * S.A);
+}
+fn bent(s: u32) { // a slot of time of a loose sheet's bend
+  let dt = bru.s.z; var b = fow[s]; if (b.y > 0.5 * WHOLE || bru.g.w > 0.5) { b = vec4<f32>(0.0, 0.0, 6.2832 * hash1(f32(s) * 0.37), 6.2832 * hash1(f32(s) * 0.71 + 3.0)); }
+  let S = sheetOf(s, b.w); let v = pap[6u * s + 1u].xyz; let sp = length(v); let vn = dot(v, S.N); let k = 0.72 * sp * S.l * S.l * S.l * FLEX; let x = -k * vn; let y = 0.4 * k * sp; let soft = 1.0 - exp(-dt / 0.12); // the air on its face (Pa: a flat plate's), and how far that bends a strip of the paper that is held in its middle (rad)
+  b.y = mix(b.y, select(CURL * x / (CURL + abs(x)), select(-1.0, 1.0, S.N.z > 0.0) * LIES * (0.5 + hash1(f32(s) * 0.53 + 1.0)), S.K == 10u), soft); b.x = mix(b.x, RIPR * y / (RIPR + y), soft); b.z += dt * RIPV * sp * RIPN / max(S.l, 0.01); b.z -= 6.2831853 * floor(b.z / 6.2831853);
+  if (S.K == 9u) { let e1 = way(S.c1 - S.c0, vec3<f32>(1.0, 0.0, 0.0)); let e2 = cross(S.N, e1); let to = atan2(dot(v, e2), dot(v, e1)); var d = to - b.w; d -= 6.2831853 * floor(d / 6.2831853 + 0.5); b.w += d * (1.0 - exp(-dt * length(v - vn * S.N) / 0.4)); } // it bends along the air that goes over it
+  var low = 0.0; if (S.K == 9u) { var z = 1e9; for (var i = 0u; i < 9u; i++) { z = min(z, curlAt(S, b, 0.5 * f32(i % 3u), 0.5 * f32(i / 3u))[0].z); } low = max(0.0, min(min(S.c0.z, S.c1.z), min(S.c2.z, S.c3.z)) - z); }
+  fow[s] = b; let i = atomicAdd(&cli[1], 1u); clw[2u * i] = s; clw[2u * i + 1u] = bitcast<u32>(low); atomicAdd(&cli[5], RIMS);
+}
+@compute @workgroup_size(64) fn foldC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a paper square: its strip's pull now, softly, or the bend of a loose one
+  if (gi.x >= u32(bru.p.x)) { return; } let s = itOf(u32(bru.v.z + bru.v.w) + gi.x); let on = qcr[4u * s].w; if (on == 2.0) { bent(s); return; } if (on == 0.0) { return; }
+  let r = fdt[1u + 3u * s]; let l = bitcast<u32>(r.z); if (l == 0u) { fow[s] = vec4<f32>(0.0, WHOLE, 0.0, 0.0); return; }
   var F = 0.0; for (var i = l & 0xffffu; i < (l & 0xffffu) + (l >> 16u); i++) { F += length(air[AIRH + AIRD * i + 6u].xyz); } let n = F * r.w * fdt[0].y;
-  fow[s] = select(slowly(vec2<f32>(fow[s]), vec2<f32>(n)).x, n, bru.g.w > 0.5);
+  let b = fow[s]; fow[s] = vec4<f32>(select(slowly(vec2<f32>(select(0.0, b.x, b.y == WHOLE)), vec2<f32>(n)).x, n, bru.g.w > 0.5), WHOLE, 0.0, 0.0);
 }
 fn half16(v: u32, hi: bool) -> u32 { let r = select(v & 0xffffu, v >> 16u, hi); return select(r, 0xffffffffu, r == 0xffffu); }
 fn onSq(s: u32) -> bool { if (s == 0xffffffffu) { return false; } return qcr[4u * s].w == 1.0; } // its paper lies whole on its sticks
@@ -90,8 +121,8 @@ fn ribAt(s: u32, right: bool, way: f32) -> vec3<f32> { let a = fdt[2u + 3u * s];
 fn foldR(m: f32, x: f32, i: f32) -> f32 { return hash1(floor(x * 97.0 + 0.5) * 0.73 + m * 5.17 + i * 2.39); }
 fn foldAt(m: f32, x: f32) -> f32 { let c = fdt[0].x - m * FOLDS; let q = c / (3.5 * FOLDK); let f = q - floor(q); return c + FOLDK * (2.0 * mix(foldR(m, x, floor(q)), foldR(m, x, floor(q) + 1.0), f * f * (3.0 - 2.0 * f)) - 1.0); } // how far aft the crease m stands on the rib at x along the span. Each rib holds it at a place of its own, which wanders as the crease goes on, so the line shakes
 fn folds(s: u32, T: u32) { // the pieces of the creases that cross square s, two at the most
-  let r = fdt[1u + 3u * s]; if (bitcast<u32>(r.z) == 0u) { return; } let nb = bitcast<u32>(r.y); let nd = bitcast<u32>(fdt[3u + 3u * s].z); var nl = half16(nb, false); if (!onSq(nl)) { nl = half16(nd, false); } var nr = half16(nb, true); if (!onSq(nr)) { nr = half16(nd, true); } let hl = onSq(nl); let hr = onSq(nr); let me = fob[s];
-  let na = select(me, 0.5 * (me + fob[select(s, nl, hl)]), hl); let nc = select(me, 0.5 * (me + fob[select(s, nr, hr)]), hr); if (max(na, nc) <= FOLDA) { return; }
+  let r = fdt[1u + 3u * s]; if (bitcast<u32>(r.z) == 0u) { return; } let nb = bitcast<u32>(r.y); let nd = bitcast<u32>(fdt[3u + 3u * s].z); var nl = half16(nb, false); if (!onSq(nl)) { nl = half16(nd, false); } var nr = half16(nb, true); if (!onSq(nr)) { nr = half16(nd, true); } let hl = onSq(nl); let hr = onSq(nr); let me = fob[s].x;
+  let na = select(me, 0.5 * (me + fob[select(s, nl, hl)].x), hl); let nc = select(me, 0.5 * (me + fob[select(s, nr, hr)].x), hr); if (max(na, nc) <= FOLDA) { return; }
   let y = fdt[2u + 3u * s]; let x = fdt[3u + 3u * s]; let lo = min(y.x, y.w); let hi = max(y.y, y.z); let way = fdt[0].x; let m0 = ceil((way - hi - FOLDK) / FOLDS); let m1 = floor((way - lo + FOLDK) / FOLDS);
   for (var i = 0u; i < 2u; i++) { let m = m0 + f32(i); if (m > m1) { return; } let ya = foldAt(m, x.x); let yb = foldAt(m, x.y); let fa = (ya - y.x) / (y.y - y.x); let fb = (yb - y.w) / (y.z - y.w);
     var t0 = 0.0; var t1 = 1.0; let d = fb - fa; if (abs(d) < 1e-5) { if (fa < 0.0 || fa >= 1.0) { continue; } } else { let p = -fa / d; let q = (1.0 - fa) / d; t0 = max(0.0, min(p, q)); t1 = min(1.0, max(p, q)); } if (t1 - t0 < 1e-3) { continue; } // the part of it that lies on this square
@@ -135,11 +166,7 @@ const EMPTY = Stroke(vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0
       e.c = vec4<f32>(K_INK, select(0.5, 0.1, (w1.z & 0x10000u) != 0u), away * 1.05 * select(1.0, 1.0 - smoothstep(0.02, 0.28, min(c0, c1)), corner), sh); }
     if (stick) { skw[A] = o; } skw[B] = e; return;
   }
-  let s = q; let T = 2u * nS + nF + 4u * (gi.x - nS - nF);
-  let c0 = qcr[4u * s]; let c1 = qcr[4u * s + 1u]; let c2 = qcr[4u * s + 2u]; let c3 = qcr[4u * s + 3u];
-  if (c0.w != 2.0) { for (var t = 0u; t < 4u; t++) { skw[T + t] = EMPTY; } if (c0.w == 1.0) { folds(s, T); } return; }
-  var pt = array<vec3<f32>, 4>(c0.xyz, c1.xyz, c2.xyz, c3.xyz); let l0 = distance(c0.xyz, c1.xyz); let l1 = distance(c1.xyz, c2.xyz); let l2 = distance(c2.xyz, c3.xyz); let l3 = distance(c3.xyz, c0.xyz); var at = array<f32, 5>(0.0, l0, l0 + l1, l0 + l1 + l2, l0 + l1 + l2 + l3);
-  for (var t = 0u; t < 4u; t++) { var o = EMPTY; o.a = vec4<f32>(pt[t], LOOSEW); o.b = vec4<f32>(pt[(t + 1u) & 3u], LOOSEW); o.p = vec4<f32>(pt[(t + 3u) & 3u], 1.0); o.n = vec4<f32>(pt[(t + 2u) & 3u], 1.0); o.u = vec4<f32>(at[t], at[t + 1u], at[4], f32(s & 63u)); skw[T + t] = o; }
+  let s = q; let T = 2u * nS + nF + 2u * (gi.x - nS - nF); skw[T] = EMPTY; skw[T + 1u] = EMPTY; if (qcr[4u * s].w == 1.0) { folds(s, T); } // a loose square has strokes of its own (vsCe)
 }
 
 // ---- The stroke: a ribbon that faces the eye. Each piece ends at the line that halves the corner with the next one, so a stroke of many pieces shows no bead at its joints.
@@ -243,6 +270,37 @@ fn stroked(i: SOut) -> vec4<f32> { // the ink of a stroke at one px of it (yard.
 
 // ---- The paper: clean white, and a shade darker from its inside. It hides what lies behind it
 @fragment fn fsPB(i: POut) -> @location(0) vec4<f32> { PX = i.p; let inside = step(i.c.x, 0.87); let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(tone(plume(i.v, i.q, small) * (1.0 - 0.10 * inside)), 1.0); } /* build 262: a square of feathers */ return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * (1.0 - 0.07 * inside)), 1.0); }
+@vertex fn vsPw(@builtin(vertex_index) vi: u32) -> POut { return paperV(vi, false); } // the paper that lies whole on its sticks
+struct CuOut {
+  @builtin(position) p: vec4<f32>,
+  @location(0) w: vec3<f32>, // its place in the world
+  @location(1) n: vec3<f32>, // the way out of the sheet
+  @location(2) q: vec4<f32>, // its place for its feathers, and on the sheet
+  @location(3) @interpolate(flat) v: vec2<u32>, // what it is made of, and its number
+}
+@vertex fn vsCu(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> CuOut { // a loose sheet: CURLN by CURLN cells of two triangles, wound as paperV's
+  let s = clr[2u * ii]; let b = fob[s]; let S = sheetOf(s, b.w); let cell = vi / 6u; let t = vi % 6u; var out = psd[s] >= 0.0; if (S.K == 10u) { out = S.N.z >= 0.0; } let r = prot(S.K); let ci = (pcorner(t, !out) + r) & 3u;
+  let x = (f32(cell % CURLN) + select(0.0, 1.0, ci == 1u || ci == 2u)) / f32(CURLN); let y = (f32(cell / CURLN) + select(0.0, 1.0, ci >= 2u)) / f32(CURLN); var P = curlAt(S, b, x, y); P[0].z += bitcast<f32>(clr[2u * ii + 1u]);
+  var o: CuOut; o.p = cam.vp * vec4<f32>(P[0], 1.0); o.w = P[0]; o.n = select(-1.0, 1.0, psd[s] >= 0.0) * P[1]; o.v = vec2<u32>(feathers(s), s); o.q = vec4<f32>(0.0, 0.0, x, y); if (o.v.x != 0u) { o.q = vec4<f32>(plumeAt(s, x, y), x, y); } return o;
+}
+@fragment fn fsCu(i: CuOut) -> @location(0) vec4<f32> { // white from its outside and a shade darker from its inside, as the paper on the plane, and where it turns off the light it takes one flat wash with a dry edge, so the bend shows
+  let n = normalize(i.n); let e = normalize(cam.eye.xyz - i.w); let face = dot(n, e); let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); let lit = dot(select(-n, n, face > 0.0), normalize(vec3<f32>(-0.3, -0.5, 0.8))); let g = tex(i.q.z * 38.0 + f32(i.v.y % 251u) * 7.0, i.q.w * 11.0) - 0.5; let shade = select(0.93, 1.0, face > 0.0) * mix(0.89, 1.0, smoothstep(0.30, 0.38, lit + 0.34 * g));
+  if (i.v.x != 0u) { return vec4<f32>(tone(plume(i.v.x, i.q.xy, small) * shade), 1.0); } return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * shade), 1.0);
+}
+fn rimAt(S: Sheet, b: vec4<f32>, e: i32) -> vec3<f32> { let n = i32(CURLN); let a = (e + 4 * n) % (4 * n); let f = f32(a % n) / f32(n); let g = a / n; if (g == 0) { return curlAt(S, b, f, 0.0)[0]; } if (g == 1) { return curlAt(S, b, 1.0, f)[0]; } if (g == 2) { return curlAt(S, b, 1.0 - f, 1.0)[0]; } return curlAt(S, b, 0.0, 1.0 - f)[0]; } // the points round a loose sheet, CURLN a side
+fn turnAt(S: Sheet, b: vec4<f32>, u: f32) -> f32 { // how far the bent sheet faces the eye at the place u of its length: 0 where it turns away. The same all along the line across it there
+  let fast = S.K <= 8u; var X = 0.0; var Z = 0.0; for (var i = 0u; i < 8u; i++) { let h = leanAt(b, fast, u * (f32(i) + 0.5) / 8.0); X += cos(h); Z += sin(h); } let k = u * S.l / 8.0; let e = leanAt(b, fast, u); return dot(cos(e) * S.N - sin(e) * S.A, cam.eye.xyz - S.O - k * X * S.A - k * Z * S.N);
+}
+fn unit4(q: u32) -> vec2<f32> { return vec2<f32>(select(0.0, 1.0, q == 1u || q == 2u), select(0.0, 1.0, q >= 2u)); }
+fn brow(S: Sheet, b: vec4<f32>, nth: u32) -> array<vec3<f32>, 2> { // the line where the bent sheet turns away from the eye, the first or the second of them: its two ends on the sheet's border (both at one place: there is none)
+  var at = array<f32, 4>(0.0, 0.0, 0.0, 0.0); var lo = 1e9; var hi = -1e9; for (var q = 0u; q < 4u; q++) { let u = dot(corner4(S, q) - S.O, S.A) / max(S.l, 1e-6); at[q] = u; lo = min(lo, u); hi = max(hi, u); } if (S.K <= 8u) { lo = max(lo, 0.01); }
+  var seen = 0u; var u = 1e9; var g0 = turnAt(S, b, lo); for (var i = 1u; i <= 10u; i++) { let u1 = mix(lo, hi, f32(i) / 10.0); let g1 = turnAt(S, b, u1); if (g0 * g1 < 0.0) { if (seen == nth) { u = mix(mix(lo, hi, f32(i - 1u) / 10.0), u1, g0 / (g0 - g1)); break; } seen++; } g0 = g1; }
+  var e = array<vec3<f32>, 2>(S.O, S.O); if (u > 1e8) { return e; } var n = 0u; for (var q = 0u; q < 4u; q++) { let r = (q + 1u) & 3u; let p = at[q] - u; let k = at[r] - u; if (p * k < 0.0 && n < 2u) { let c = mix(unit4(q), unit4(r), p / (p - k)); e[n] = curlAt(S, b, c.x, c.y)[0]; n++; } } if (n < 2u) { e[1] = e[0]; } return e;
+}
+@vertex fn vsCe(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> SOut { // its outline: one stroke round it, and one along each line where it turns away from the eye
+  let s = clr[2u * (ii / RIMS)]; let z = vec4<f32>(0.0, 0.0, bitcast<f32>(clr[2u * (ii / RIMS) + 1u]), 0.0); let e = i32(ii % RIMS); let b = fob[s]; let S = sheetOf(s, b.w); let d = S.l / f32(CURLN); let u = f32(e) * d; var o = EMPTY; o.c.y = 1.0; if (e >= 4 * i32(CURLN)) { let l = brow(S, b, u32(e) - 4u * CURLN); let r = distance(l[0], l[1]); if (r < 1e-4) { return ribbon(o, vi); } o.a = vec4<f32>(l[0], LOOSEW) + z; o.b = vec4<f32>(l[1], LOOSEW) + z; o.u = vec4<f32>(0.0, r, r, f32(s & 63u)); return ribbon(o, vi); }
+  o.a = vec4<f32>(rimAt(S, b, e), LOOSEW); o.b = vec4<f32>(rimAt(S, b, e + 1), LOOSEW); o.p = vec4<f32>(rimAt(S, b, e - 1), 1.0); o.n = vec4<f32>(rimAt(S, b, e + 2), 1.0); o.u = vec4<f32>(u, u + d, d * f32(4u * CURLN), f32(s & 63u)); o.a += z; o.b += z; o.p += z; o.n += z; return ribbon(o, vi);
+}
 // ---- The land for now: bare white paper that hides what lies behind it, with the outline of the plane's shadow
 @fragment fn fsWB(i: WOut) -> @location(0) vec4<f32> { PX = i.p; return land(i.w); }
 @fragment fn fsTB(i: TOut) -> @location(0) vec4<f32> { PX = i.p; let w = i.w; let c = land(w); if (w.x > cam.pat.x && w.x < cam.pat.z && w.y > cam.pat.y && w.y < cam.pat.w) { discard; } return c; }

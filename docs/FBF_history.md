@@ -3961,3 +3961,13 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **Checks**: 513 of 513 unit tests, 10 of them new. On the software GPU: a stick of ants and its count of builds are the same as the CPU step's in six cases. In flights of the two-engine plane with two and three breaks at once, twenty ants held a tail fin of 8 joints and a wing of 19 while Charlotte's webs held another part, and these parts came home. The ants built three to eight sticks in some 3 s. A picture with 147 ant sticks in view took as long as one with none, within the noise. No phone has run it.
 
 **His yes for the push:** "Put the Ants in" (2026-12-29, 07:48), to "Should I put the new Ants in the live game?" with the pictures of their new look.
+
+### Build 308: loose paper curls (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 13:52 UTC: "Curl the loose paper". His words on it: "Till its offscreen then it disappears. The visual representation will curl and ripple smoothly." (build 146, 2026-12-12).
+
+**What changed.** A torn square no longer flies as a flat card. It bends away from the air that hits its face, by its real speed and by how stiff the plane's paper is, and a ripple runs over it along the air. It turns that bend as the air goes over it another way. On the ground it lies still with a small curl. A flap that hangs on one edge, or on the fold between two corners, bends from there out, and its far end stays where the physics has it. One brush line goes round each bent sheet, and one more stands where the sheet turns away from the eye. The side away from the light takes one flat wash with a dry edge.
+
+**What did not change.** The step, its forces and its numbers: the bend is in the picture alone, and in the engine a loose square is flat as before.
+
+**Checks here**, on the software GPU: the game's state after 119 steps from the start on the road is the same as on the build before, to the last bit. A picture takes the same time as on the build before, in a calm flight and with torn paper in the air. Looked at from close up: sheets that fly, turn over and lie on the ground, flaps on one edge, squares that hang by a corner fold, all of them in dark mode and in the small window too, and two engines. 516 of 516 unit tests, 3 of them new (`test/unit_loose.js`). No phone has run it at its commit.

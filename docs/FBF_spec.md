@@ -107,7 +107,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 **In no build yet** [new]:
 
 - The road's tunnels and the rim wind (5).
-- The rest of the final look (5.1): the birds by the brush itself, and the curl of loose paper. The creases in the paper are in build 305 (5.1). The farmyard at the start is in build 301 (5.3). The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
+- The rest of the final look (5.1): the birds by the brush itself. Loose paper curls in build 308 and the creases in the paper are in build 305 (5.1). The farmyard at the start is in build 301 (5.3). The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
 - The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
 - The spider's two scenes, the rule of the starts and the paper start button (4.2), the Remove ads button (4.6), and the games of the campfire nights (13.12; the camp itself is in build 306).
@@ -366,7 +366,7 @@ The game is free, and one button is all of its monetization. Tony, 2026-12-25, 1
 
 **The creases** [b305; the numbers are Claude's]. His words on them: "rippling false folds, a crease with a high center and a small shadow inside the area of the crease propagates over the plane to give a feeling of airspeed and express the fragility of the paper", "the crease should be angular and feel like the wings shaking. [...] The effect should be slightly chaotic and based in the forces on the wing components" (2025-11), and "In the final graphics the crease and deflection will be visually amplified." (2026-12-11). One bent line after the other runs over each papered surface that lifts, 22 cm apart, from the front to the tail, at a tenth of the air's speed. The ribs hold the paper, so the line breaks there, and at each rib it wanders by up to 17 mm as it goes. A small shadow lies behind it. Its ink goes by the air's pull on each strip of the wing, in shares of the plane's weight: nothing up to 1.45, black at 2.9, over half a second. So a calm wing is clean and flat, and a hard pull, a fast turn or a gust creases it.
 
-**Not built**: the curl of a loose sheet.
+**The loose paper** [b308; the numbers are Claude's]. His words on it: "Till its offscreen then it disappears. The visual representation will curl and ripple smoothly." (build 146, 2026-12-12). A loose square bends in the picture, and in the engine it stays flat. The air on its face bends it by its real speed and by the stiffness of the plane's paper (2.5 GPa), up to 2.4 rad from end to end. A ripple of up to 0.7 rad runs over it along the air, at a tenth of the air's speed. On the ground it lies with a curl of about 0.6 rad. A flap bends from the edge or the fold that it hangs on. One brush line goes round the sheet, and one stands where it turns away from the eye.
 
 ### 5.2 One valley
 

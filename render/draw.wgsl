@@ -531,12 +531,18 @@ fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: t
   if (t == 4u) { return select(2u, 3u, flip); }
   return select(3u, 2u, flip);
 }
-@vertex fn vsP(@builtin(vertex_index) vi: u32) -> POut { // 6 vertices a square: two triangles on its corners, wound so that the paper's outside is their front face. A corner that is a joint is
+@vertex fn vsP(@builtin(vertex_index) vi: u32) -> POut { return paperV(vi, true); }
+fn feathers(s: u32) -> u32 { return (mrk[2u * u32(cam.fm.w) + arrayLength(&psd) + s] >> 12u) & 15u; } // what square s is made of: its count of builds and its material (particle/frame.wgsl's cntAt. psd has one word a square)
+fn plumeAt(s: u32, a: f32, b: f32) -> vec2<f32> { // the place (a, b) of square s, from its first corner to its second and to its fourth, for its feathers: the way of the square that runs along the plane at rest
+  let c = sqr[6u * s]; let y0 = rst[c.x].y; let y1 = rst[c.y].y; let y2 = rst[c.z].y; let y3 = rst[c.w].y; let du = y1 + y2 - y0 - y3; let dw = y2 + y3 - y0 - y1; if (abs(du) > abs(dw)) { return vec2<f32>(b, select(a, 1.0 - a, du > 0.0)); } return vec2<f32>(a, select(b, 1.0 - b, dw > 0.0));
+}
+fn paperV(vi: u32, all: bool) -> POut { // (all: with the paper that hangs loose, which the brush draws bent: brush.wgsl's vsCu)
+  // 6 vertices a square: two triangles on its corners, wound so that the paper's outside is their front face. A corner that is a joint is
   // the joint itself, so squares that share a joint meet there with no gap. The renderer draws the front faces with a depth bias toward the eye and the back faces with one away from it (render.js):
   // a stick in the paper's own plane then lies behind the paper from the outside and in front of it from the inside. Each triangle has its own shade, so a fold shows its crease
   let s = vi / 6u; let t = vi % 6u; let P = paperOf(s);
   var o: POut;
-  if (P.on < 0.5) { o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); o.c = vec3<f32>(0.0); o.q = vec2<f32>(0.0); o.v = 0u; return o; } // no paper: its six vertices at one point outside the view, so it draws nothing
+  if (P.on < 0.5 || (!all && P.K != 0u)) { o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); o.c = vec3<f32>(0.0); o.q = vec2<f32>(0.0); o.v = 0u; return o; } // no paper: its six vertices at one point outside the view, so it draws nothing
   var flip = psd[s] < 0.0;
   if (P.K == 10u) { flip = cross(P.c1 - P.c0, P.c3 - P.c0).z < 0.0; } // build 149: a square at rest on the ground has its upper face as its front face, so the front faces' bias holds it in front of the ground whichever side lies up (the eye never stands under the ground). Its shade still goes by its own outside
   let r = prot(P.K); let ci = (pcorner(t, flip) + r) & 3u; let first = t < 3u;
@@ -548,9 +554,8 @@ fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: t
   let sh = select(0.80 + 0.10 * max(0.0, -d), 0.90 + 0.10 * max(0.0, d), out); // its outside is clean white in the light, and its inside a shade darker
   o.p = cam.vp * vec4<f32>(pget(P, ci), 1.0);
   o.c = vec3<f32>(0.98, 0.97, 0.94) * sh;
-  let nS = u32(cam.fm.w); o.v = (mrk[2u * nS + arrayLength(&psd) + s] >> 12u) & 15u; o.q = vec2<f32>(0.0); // (the square's count of builds and its material: particle/frame.wgsl's cntAt. psd has one word a square)
-  if (o.v != 0u) { let c = sqr[6u * s]; let y0 = rst[c.x].y; let y1 = rst[c.y].y; let y2 = rst[c.z].y; let y3 = rst[c.w].y; let du = y1 + y2 - y0 - y3; let dw = y2 + y3 - y0 - y1; let a = select(0.0, 1.0, ci == 1u || ci == 2u); let b = select(0.0, 1.0, ci >= 2u); // the way of the square that runs along the plane at rest
-    if (abs(du) > abs(dw)) { o.q = vec2<f32>(b, select(a, 1.0 - a, du > 0.0)); } else { o.q = vec2<f32>(a, select(b, 1.0 - b, dw > 0.0)); } }
+  o.v = feathers(s); o.q = vec2<f32>(0.0);
+  if (o.v != 0u) { o.q = plumeAt(s, select(0.0, 1.0, ci == 1u || ci == 2u), select(0.0, 1.0, ci >= 2u)); }
   return o;
 }
 @fragment fn fsP(i: POut) -> @location(0) vec4<f32> {
