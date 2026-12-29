@@ -5,7 +5,7 @@ FBF.maker = (function () {
   'use strict';
   const D = Math.PI / 180, Z = [0, 0, 0], g = FBF.PHYS.g, CHORD = FBF.grow.GROW.chord * 0.048;
   const LEAST = 0.054; // the least balance the builder keeps with 1, 3 and 5 engines: how far the lift's middle stands behind the balance point, in parts of the wing's chord. The game's plane has this with five engines
-  const EASY = 6, OUT = 5, FAR = 2; // the clay in a hub (g) past which the builder first sets the engines on the wing farther ahead, a bay at a time, and how far at the most (bays of nose ahead of the wing). FAR: where they stand on the game's plane
+  const EASY = 7, OUT = 5, FAR = 2; // the clay in a hub (g) past which the builder first sets the engines on the wing farther ahead, a bay at a time, and how far at the most (bays of nose ahead of the wing). FAR: where they stand on the game's plane
   const MOST = 9, USE = 0.75; // the most clay in one nose or hub (g), and the most of a strip's travel that level flight may take. A plane that asks for more does not fly well enough, and the handle stops
   const CARRY = 4; // m/s: the speed at which the page asks how much more a plane can carry: a fast flight for each of them
   const BUMP = 6e-4, KNOCK = 0.005, WAIT = 1.5; // the bump at a wing's end and the knock at the tail: each the same for every plane (N m s: a gram at 3 m/s that hits 20 cm from the middle, and 5 g at 3 m/s that hit the tail), and how long after the bump the wings are looked at (s)

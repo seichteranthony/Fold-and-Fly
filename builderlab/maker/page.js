@@ -23,7 +23,7 @@
     else if (m.is === 'sum') { p.sums[m.sum.E] = m.sum; const need = LY.NEED(p.L); if (p === now && need.every((e) => p.sums[e]) && !p.sent) { p.sent = true; for (const w of help) w.postMessage({ do: 'clay', key: p.key, sums: need.map((e) => p.sums[e]), view: E }); } }
     else if (m.is === 'clay') { if (m.tail) stop(p, { tail: m.tail }); else { p.clay = m.clay; p.L.ballast = m.clay; if (p === now) L.ballast = m.clay; } }
     else if (m.is === 'numbers') { p.num[m.E] = m; if (!m.ok) stop(p, { nose: m.E }); }
-    else if (m.is === 'flies') { p.flies[m.E] = m.ok; if (!m.ok) stop(p, { nose: m.E }); }
+    else if (m.is === 'flies') { p.flies[m.E] = m.ok; if (!m.ok) stop(p, { nose: m.E }); else if (m.big) stop(p, { big: m.E }); }
     else if (m.is === 'grows') p.grows = m.ok;
     if (p === now) check(); }
   help.forEach((w) => { w.onmessage = heard; w.onerror = (e) => { note = { h: 'The builder stopped', t: [String(e.message || 'Load the page again.')] }; fill(); }; });
@@ -34,7 +34,7 @@
     if (now.bad) { if (!drag) back(); else { say(); fill(); } return; }
     if (whole(now) && !drag) { good = now; LY.write(now.L); } fill(); }
   function back() { // a layout that does not fly: the plane goes back to the last one that does
-    const w = now.bad, n = w.tail || w.nose, many = n + (n === 1 ? ' engine' : ' engines'), high = now.L.up && now.L.stack && n > 2; if (good && good !== now) { note = { h: 'The handle stops there', t: [w.tail ? 'With ' + many + ' the tail is too heavy, and no clay in the nose can balance it.' : high ? 'With ' + many + ' the high engine pushes the nose down, and the tail cannot hold it up.' : 'With ' + many + ' the nose is too heavy, and the tail cannot hold it up.', w.tail ? 'First make the nose longer, or the body or the tail smaller. Then this handle goes farther.' : high ? 'First make the body longer, or the nose shorter. Then this handle goes farther.' : 'First make the nose shorter, or the body longer or the tail bigger. Then this handle goes farther.'] }; take(good.L); }
+    const w = now.bad, n = w.tail || w.nose || w.big, many = n + (n === 1 ? ' engine' : ' engines'), high = now.L.up && now.L.stack && n > 2; if (good && good !== now) { note = { h: 'The handle stops there', t: w.big ? ['With ' + many + ' this plane has more sticks than the game can fly.', 'First make another part smaller. Then this handle goes farther.'] : [w.tail ? 'With ' + many + ' the tail is too heavy, and no clay in the nose can balance it.' : high ? 'With ' + many + ' the high engine pushes the nose down, and the tail cannot hold it up.' : 'With ' + many + ' the nose is too heavy, and the tail cannot hold it up.', w.tail ? 'First make the nose longer, or the body or the tail smaller. Then this handle goes farther.' : high ? 'First make the body longer, or the nose shorter. Then this handle goes farther.' : 'First make the nose shorter, or the body longer or the tail bigger. Then this handle goes farther.'] }; take(good.L); }
     else { good = null; note = { h: 'This plane does not fly', t: ['Here is the base plane.'] }; take(LY.BASE); } }
   function take(l) { L = Object.assign({}, l); now = plan(L); if (now.shape[E]) show(now.shape[E]); moving = true; ask(false); if (whole(now)) { good = now; LY.write(now.L); } fill(); }
   // ---- the picture
@@ -93,7 +93,7 @@
     if (note) { put(note.h, note.t); return; } if (from && from !== now && from.num[E] && n) { const w = why(from, now); if (w) { put(w.h, w.t); return; } }
     if (from && from !== now && !n) { put(drag ? 'Let go to see what changes' : 'The wind tunnel runs', ['The plane flies on its own now, to see what this shape can do.']); return; }
     if (!from && n && base[E] && LY.key(L) !== LY.key(LY.BASE)) { put('Your plane beside the base plane', why({ L: LY.BASE, num: base, clay: LY.BASE.ballast, grows: true }, now).t.slice(0, 2)); return; }
-    put('Drag an orange dot', ['Change the wing, the body, the tail or the nose. You see what your plane gains, and what it pays for that.', 'Tap a dot to see that part up close, or a word above to learn what it means.']); }
+    put('Drag an orange dot', ['Change the wing, the body, the tail or the nose. You see what your plane gains, and what it pays for that.', 'Pull the middle of the wing up, and a second wing comes out of it.', 'Tap a dot to see that part up close, or a word above to learn what it means.']); }
   // ---- the buttons
   for (let i = 1; i <= 5; i++) { const b = document.createElement('button'); b.textContent = i; b.setAttribute('aria-label', i + (i === 1 ? ' engine' : ' engines')); b.onclick = () => { if (E === i) return; E = i; note = null; from = null; part = null; V.near = null; if (now.shape[E]) show(now.shape[E]); ask(false); fill(); say(); }; $('size').appendChild(b); }
   $('base').onclick = () => { from = good || now; note = null; picked = null; part = null; take(LY.BASE); say(); };

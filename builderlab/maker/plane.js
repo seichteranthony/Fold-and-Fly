@@ -121,5 +121,5 @@ FBF.plane = (function () {
   // The plane for the game: the frame of every size, so the plane grows in flight. A plane with engines on two floors cannot do that yet, since its high engines change places from one size to the next. And a frame past MOST parts is
   // too big for the game's step (particle/engine.js). Such a plane flies with the count of engines that it has on the builder's page (o.size), and it keeps that count
   const MOST = 4096, fits = (B) => B.sticks.length + B.skins.length <= MOST, grows = (o) => !(o.up && o.stack) && fits(all(o)); function game(o) { const E = o.size || 1, one = () => Object.assign(make(o, E, E > 1), { only: true }); if (o.up && o.stack) return one(); const B = all(o); return fits(B) ? B : one(); }
-  return { make: make, all: all, game: game, grows: grows, floors: floors };
+  return { make: make, all: all, game: game, grows: grows, floors: floors, MOST: MOST };
 })();

@@ -23,19 +23,39 @@ The [builder](maker/) has the plane with orange dots on it, for 1 to 5 engines. 
 | Wing | the bays of wing to each engine, so the wing's length | 5 | 7 |
 | Wing | how far the ends go back | 0° | 35° |
 | Bend | the bays of each end that bend up | 2 | 5 |
-| Lean | how far they bend up | 0° | 30° |
+| Bend | how far the whole wing goes back from the middle on | 0° | 25° |
+| Lean | how far the ends bend up | 0° | 30° |
 | Engine | the same bays as the wing's length | 5 | 7 |
 | Body | the bays between wing and tail | 2 | 7 |
 | Tail | the bays from its front to its back | 1 | 3 |
 | Nose | the bays ahead of the wing | 6 | 11 |
+| Second wing | how high it stands over the first one, in bays | none, or 2 | 4 |
+| Second wing | how many bays it stands ahead or behind | 2 behind | 1 ahead |
+| Its end | how many bays it is shorter or longer than the first wing | 3 shorter | 1 longer |
+| Engine, with a second wing | the engines stand on one floor or on two | one | two |
 
-- **The eight numbers:** speed, glide, tight turns, quick roll, steady nose, steady wings, strong and light. Each has a bar, and a line on the bar shows the base plane.
+- **The eight numbers:** speed, glide, tight turns, quick roll, steady nose, steady wings, strong, and the load that the wings carry. Each has a bar, and a line on the bar shows the base plane.
 - **They are measured, not looked up.** The page makes the plane with the game's own generator, and it measures it with the game's own air, weights and trim. The strength comes from the bend of each stick in level flight. In the check it fits the game's own step to 98% or better.
 - **The reason:** after a drag the page says the largest gain and the largest cost, each with one short reason. The measurement picks the line. A script checks that each line fits a change that the planes show (`maker/lessons_check.js`).
-- **The balance:** the builder puts clay in the nose and in the hubs, so the plane balances with 1, 3 and 5 engines. With the base layout this rule gives the game's own 3 g.
-- **A handle stops** where a plane with 1 to 5 engines cannot fly level: the tail is too heavy for 9 g of clay, or the nose is too heavy for the tail. The page says which one, and what to change first.
+- **The balance:** the builder puts clay in the nose and in the hubs, so the plane balances with each count of engines. Clay in the nose helps the plane with one engine. When a hub needs more than 7 g, the engines on the wing stand farther ahead instead. With the base layout this rule gives the game's own numbers.
+- **A handle stops** where a plane with 1 to 5 engines cannot fly level: the tail is too heavy for 9 g of clay, or the nose is too heavy for the tail. It also stops where the plane with 5 engines has more than 4,096 sticks and squares, which is the most that the game's step can take. The page says which one, and what to change first.
 - **Fly it** takes the plane to the [flying page](fly/): the whole game with that plane. Its saved flights stay apart from the game's.
-- **Not there yet:** a wing that sweeps from the cabin out (shape B), a bend for each engine, and the cabin's length. They need the plane maker of step 2.
+- **The views:** all, top, front and side. The camera turns smoothly from one to the next, a tap on a dot goes to the best view for it, and a finger on the background turns the plane.
+- **Not there yet:** a bend for each engine, and the cabin's length.
+
+## The second wing and the engines on two floors
+
+Tony, 2026-12-29: "Also I want to support like biplane and stacked engines and stuff but that is hard to make intuitive. This is a very hard design problem."
+
+The rule for each new part: **it comes out of a part that is there, along the way that the finger pulls.** So there is no menu and no button for it.
+
+- **A second wing:** in the front view the player pulls the wing's middle up, and a second wing comes out of the first one. The player pushes it down again, and it goes back in. It has its own dot for its length.
+- **Engines on two floors:** with a second wing, the player pulls an engine up, and the engines share the two wings: 2 and 1, 3 and 1, 3 and 2. The bodies with the tails stay on the lower wing. The wings get shorter then, so the plane rolls quicker.
+- **What a second wing gives:** with 1 engine the wings carry 104 g on top of the plane at 4 m/s, and the base plane carries 43 g. It costs strength (4.1 times its weight and not 8.9) and tight turns (1.5 m and not 1.3 m).
+- **What two floors give:** with 5 engines the plane rolls with 37° per second, and the base plane with 21° (with one floor and two wings: 22°). It costs load, glide and steady wings.
+- **Its limit:** high engines push the nose down. Two floors with the same count above and below did not balance, so the upper floor always has fewer engines.
+- **How it grows in flight:** the spider builds a plane with a second wing bigger, as she does today. From 2 engines to 3 the body slides out. From 1 engine to 2 the slide falls away, and she builds it stick by stick. With both bodies out and no second engine yet, the plane is too heavy at its tail: the tail's strips would need 30°, and that is their limit.
+- **What does not grow yet:** a plane with engines on two floors, or with a wing that sweeps from the middle, keeps the count of engines that the page shows. Its parts change places from one size to the next. The page says so, and the Fly button names the count.
 
 ## The four calls
 
@@ -110,9 +130,9 @@ Each step is small and has its own test. The tests here use the small planes. To
 1. **A second shape to aim at** (done: shape A. It is one setting of the builder, and not a new default)
    - Work: new numbers for the plane, a stronger body, and a small change to the spider's order.
    - Test: the balance and dive study at each size, five nosedives, and the unit tests. All of them pass.
-2. **The plane maker** (in this folder)
-   - Work: one file that makes a plane of one size from a layout.
-   - Test: with today's numbers it gives today's planes, stick by stick.
+2. **The plane maker** (done: `maker/plane.js`)
+   - Work: one file that makes a plane of one size from a layout, and the frame of all sizes.
+   - Test: with today's numbers it gives today's planes and today's frame, stick by stick (`maker/plane_check.js`: 36 of 36).
    - Phone: nothing.
 3. **The builder page** (on its [test page](maker/) now)
    - Work: the plane with its handles, its numbers beside the base plane's, and the reasons.
@@ -135,11 +155,10 @@ Each step is small and has its own test. The tests here use the small planes. To
 ## What the code can do today
 
 - **Ready:** the engine spacing, the wing ends, the tail's distance, the fins, the nose and the cabin's length are numbers today.
-- **Fixed:** the wing between the engines is straight. One frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. A sweep from the cabin out makes the plane with two engines lopsided.
+- **Fixed:** one frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. The game's step takes 4,096 sticks and squares at most, and today's frame has 3,016. With a second wing, 3 bays up, it has 4,020. With a wing that sweeps from the middle the sizes share too few parts, so such a plane flies in one size.
 - **Fixed:** five engines is the most.
 - **Missing:** the game can not go from one layout to another in the air. A new layout starts a new flight.
 
-So the one large change is a plane maker that makes one size at a time. A trial of it gave the same count of joints, sticks and squares as the game's planes at 1 to 5 engines. It also made shape B.
 
 ## How the spider changes the plane
 
@@ -250,6 +269,7 @@ Where two calls differ, the later one holds.
 - **2026-12-26:** "Create a subfolder and a plan for the builder." Then: "Go with all four picks."
 - **2026-12-26, later:** one move that sets and unsets the wing ends, and splits the body. "Idk though make a subfolder and try it first though."
 - **2026-12-29:** "It's not meant to be a binary choice." The builder tweaks the base plane, and it shows the tradeoffs of each change (the full words are at the top). This replaced the question whether shape A goes into the game.
+- **2026-12-29, on the builder's first page:** "This is good. Continue to develop it. We need a smooth switching views around to move that various properties of the plane." Then: "Also I want to support like biplane and stacked engines and stuff but that is hard to make intuitive."
 
 ## How it comes into the game
 
