@@ -51,7 +51,7 @@ FBF.pacer = (function () {
   function load(Q, fn, soon) { // each refresh, before the clock goes on: the share of its speed that the GPU keeps up with, into fn[FN.load]
     const n = need(Q, fn), can = 0.98 * fits(Q, soon), aim = Q.timed && n > can ? can / n : 1; Q.load += (aim - Q.load) * (aim < Q.load ? 0.35 : 0.12); fn[FN.load] = Q.load;
   }
-  function credit(Q, soon) { Q.credit = Math.min(Q.credit + Q.allow, 2 * Math.max(Q.allow, 1)); return Math.floor(soon ? Math.min(Q.credit, Math.ceil(fits(Q, true))) : Q.credit); } // the slots this refresh may send
+  function credit(Q, soon) { const g = Q.sdt > 0 ? Math.max(1, Math.min(2, Math.round(1000 * Q.sdt / Q.period))) : 1; /* build 315: a refresh that the screen left out gives its share too. Up to build 314 that share was lost, so the steps got the less room the more pictures came late */ Q.credit = Math.min(Q.credit + g * Q.allow, 2 * Math.max(Q.allow, 1)); return Math.floor(soon ? Math.min(Q.credit, Math.ceil(fits(Q, true))) : Q.credit); } // the slots this refresh may send
   function spent(Q, k) { Q.credit -= k; if (Q.credit < -1) Q.credit = -1; }
   function begins(Q, gpuMs, subMs) { // the GPU's own time at which a frame's work began, and the page's time at which it was sent: how long it waited (ms). The two clocks' offset is the least that was seen, which creeps up by 2 us a frame, as the clocks may drift. A wait past JUMP is no wait: the GPU's counter started again (a phone may do that when its GPU slept), so the offset starts again too, and the frame tells nothing (-1)
     const d = gpuMs - subMs; if (!(Q.off <= d) || d - Q.off > JUMP) { const first = Q.off !== Q.off || d < Q.off; Q.off = d; return first ? 0 : -1; } const w = d - Q.off; Q.off += Math.min(0.002, w); return w;

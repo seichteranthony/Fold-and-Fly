@@ -35,9 +35,9 @@ FBF.main = (function () {
     const dev = G.gpu.dev, U = GPUBufferUsage, gen = ++G.gen;
     G.stages = [];
     for (let i = 0; i < T.inFlight; i++) {
-      const st = { buf: dev.createBuffer({ size: L.stage, usage: U.MAP_READ | U.COPY_DST }), busy: false, frame: 0, first: 0, k: 0, t: 0, ts: false, shows: false, win: false, gen: gen }; // win (build 198): the answer holds the window's pass // shows (build 150): the answer holds the draw's answer
-      st.done = function () { answer(st); };
-      st.fail = function () { if (st.gen === G.gen) { st.busy = false; G.inFlight--; } };
+      const st = { buf: dev.createBuffer({ size: L.stage, usage: U.MAP_READ | U.COPY_DST }), sum: dev.createBuffer({ size: T.kmax * L.sum * 4, usage: U.MAP_READ | U.COPY_DST }), wait: 0, at: 0, busy: false, frame: 0, first: 0, k: 0, t: 0, ts: false, shows: false, win: false, gen: gen }; // win (build 198): the answer holds the window's pass // shows (build 150): the answer holds the draw's answer
+      st.done = function () { if (st.wait) st.wait = 2; else answer(st); }; st.told = function () { const both = st.wait === 2; st.wait = 0; told(st); if (both) answer(st); }; // build 315: sum, the steps' own answer (told), which comes before the picture's (answer). wait: 1 while it is on its way, 2 once the picture's is in before it. at: the refresh that sent the steps
+      st.fail = function () { if (st.gen === G.gen && st.busy) { st.busy = false; st.wait = 0; G.inFlight--; } };
       G.stages.push(st);
     }
     G.inFlight = 0; G.Q.credit = 0; G.Q.off = NaN; G.Q.timed = !!G.gpu.ts; // build 182: the pacer's credit starts empty, and it reads the GPU's timestamps where the device has them
@@ -64,16 +64,21 @@ FBF.main = (function () {
     resize();
   }
 
-  function answer(st) { // the GPU's answer for one frame: its steps' summaries into the ring, and its GPU time
+  function told(st) { // the steps' own answer: their summaries into the ring. Build 315 (Tony's phone's log of build 307, 2026-12-29: 926 steps in pairs went at 99 a second, with the GPU at 11.9 of 16.6 ms): a pair waits for the summary of the pair three refreshes before it, and up to build 314 that summary lay in one submit with the picture, so it came back once the picture was done, too late in one refresh of six. The steps have a submit of their own now, and their answer waits for no picture
     if (st.gen !== G.gen) return;
-    const dv = new DataView(st.buf.getMappedRange());
+    const dv = new DataView(st.sum.getMappedRange()); F.perf.told(G.P, G.Q.refreshes - st.at);
     for (let i = 0; i < st.k; i++) {
       const s = st.first + i, o = i * L.sum * 4;
-      F.ring.put(G.ring, s, dv, o); if (!G.testing && !sane(s)) { st.buf.unmap(); health(performance.now()); G.run = false; return; } G.fn[F.FN.told] = dv.getFloat32(o + 48, true); const fl = dv.getUint32(o + 56, true); G.C.flat = (fl & L.flag.touch) && !(fl & (L.flag.hold | L.flag.hit)) ? 1 : 0; F.clock.learn(G.C, s, G.fn); if (G.Sm) F.slowmo.look(G.Sm, G.ring, s, G.C, G.Sx, G.Wn); F.hear.look(G.ring, s, G.Sx); // (build 226: hear, what breaks in this slot for the sound) build 181: a hit's slow motion, from its first slot's summary
+      F.ring.put(G.ring, s, dv, o); if (!G.testing && !sane(s)) { st.sum.unmap(); health(performance.now()); G.run = false; return; } G.fn[F.FN.told] = dv.getFloat32(o + 48, true); const fl = dv.getUint32(o + 56, true); G.C.flat = (fl & L.flag.touch) && !(fl & (L.flag.hold | L.flag.hit)) ? 1 : 0; F.clock.learn(G.C, s, G.fn); if (G.Sm) F.slowmo.look(G.Sm, G.ring, s, G.C, G.Sx, G.Wn); F.hear.look(G.ring, s, G.Sx); // (build 226: hear, what breaks in this slot for the sound) build 181: a hit's slow motion, from its first slot's summary
       if (fl & L.flag.lost) { G.lostSolve++; HL.lost++; } if (i === 0) st.hard = false; if (fl & L.flag.touch) st.hard = true; if (dv.getUint32(o + 32, true) !== s) G.badStamps++;
       if (dv.getFloat32(o + 28, true) > 0) G.nonFinite++;
       if (G.onAnswer) G.onAnswer(s);
     }
+    st.sum.unmap();
+  }
+  function answer(st) { // the frame's answer: what its picture showed, and its GPU time
+    if (st.gen !== G.gen) return;
+    const dv = new DataView(st.buf.getMappedRange());
     if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused; F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on); G.Sp.stand = on && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K, G.Wn); G.Sp.reel = F.float.reels(G.K); G.Sp.combat = F.birds.S.battle; /* build 295: while the birds' battle music plays */ F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && !F.crane.busy(G.Cr)); if (G.Crew) F.ants.work(G.Crew.board, G.Sp, G.I, G.C.k, on && !G.testing && !F.crane.busy(G.Cr)); /* the Hundred Ants after her */ } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
     if (st.shows) F.hear.sheets(dv.getUint32(L.shows + 4, true), G.ring, G.Wn); // build 226: the squares that came loose
     if (st.shows) F.leave.answer(G.V, dv, L.shows, G.I, G.E.n, G.fn, G.C.k, F.float.reels(G.K) || F.keeper.resting(G.K, G.Wn)); // build 150: what the drawn frame showed. A loose square that did not show for the grace leaves, as an input. Build 153: and a cut part
@@ -156,16 +161,17 @@ FBF.main = (function () {
       G.C.k++; k++;
       if (G.C.k === G.snapAt || w === 1 || turns) break; // a snapshot asked for at this step holds exactly this step, and so does a read of the structure (build 142)
     }
+    if (useClock && F.clock.due(G.C)) F.perf.held(G.P, k >= cap || (k > 0 && k + 2 > cap) ? 0 : !gateOk(G.C.k + 1) || !gateOk(G.C.k + 2) ? 1 : 2); // build 315: a step is due and does not go, so the game loses its time (settle): there is no room on the GPU, an answer is late, or a read of the plane is on its way
     if (useClock) F.clock.settle(G.C);
     if (G.Sp && k > 0) F.spider.charge(G.Sp, k / T.rate, flying()); // build 156: the super build charges by the cruise's own time
     const snap = !G.snapBusy && (G.C.k === G.snapAt || (G.snapEvery && now - G.snapTime >= F.SNAP.every * 1000));
     if (useClock && !draw && k === 0 && !snap) return 0; // a refresh with no draw, no step due and no snapshot submits nothing (build 127)
     F.engine.writeInputs(G.E, first, k);
-    const enc = dev.createCommandEncoder();
+    let enc = dev.createCommandEncoder();
     F.engine.recordSteps(G.E, enc, first, k, G.cpTs);
     let st = G.stages[0];
     for (let i = 0; i < G.stages.length; i++) if (!G.stages[i].busy) { st = G.stages[i]; break; }
-    if (k > 0) F.engine.copySummaries(G.E, enc, first, k, st.buf, 0);
+    if (k > 0) F.engine.copySummaries(G.E, enc, first, k, st.sum, 0);
     let rs = null; // build 142: the structure as it stands after this step, in a free read stage (watch kept one free)
     if (k > 0 && G.readAt === G.C.k) { for (let i = 0; i < G.reads.length; i++) if (!G.reads[i].busy) { rs = G.reads[i]; break; } enc.copyBufferToBuffer(G.E.buf.mrk, 0, rs.buf, 0, G.E.m * 4); enc.copyBufferToBuffer(G.E.buf.pcs, 0, rs.buf, G.E.m * 4, G.E.pcsBytes); enc.copyBufferToBuffer(G.E.buf.mrk, 4 * (G.E.m + G.E.nS), rs.buf, G.E.m * 4 + G.E.pcsBytes, (G.E.m - G.E.nS) * 8); /* build 262: each square's count with its material, then the paper's flags: they lie side by side */ rs.step = G.C.k; rs.busy = true; rs.look = G.readLook; G.readLook = false; G.readAt = -1; }
     if (snap) {
@@ -175,6 +181,7 @@ FBF.main = (function () {
       G.snapPending = S; G.snapPendingK = G.C.k;
       if (G.C.k === G.snapAt) G.snapAt = -1;
     }
+    if (k > 0) { G.sub[0] = enc.finish(); st.sub = performance.now(); dev.queue.submit(G.sub); st.first = first; st.k = k; st.at = G.Q.refreshes; st.wait = 1; st.sum.mapAsync(GPUMapMode.READ).then(st.told, st.fail); enc = dev.createCommandEncoder(); } // build 315: the steps go ahead of the picture (told)
     const ts = draw && G.gpu.ts;
     if (draw) { F.render.resize(G.R, G.canvas.width, G.canvas.height); fn[F.FN.dt] = G.Q.dt; fn[F.FN.aspect] = G.canvas.width / G.canvas.height; F.clock.alpha(G.C, fn); F.clock.shown(G.C, fn, G.ring.newest); fn[F.FN.follow] = G.K[0] !== 0 && (G.K[1] === 3 || G.testing) ? 1 : 0; fn[F.FN.pull] = G.K[35] === 1 ? G.K[32] : 0; fn[F.FN.crash] = G.Sm.guess; fn[F.FN.crashN] = G.Sm.crashes; for (let i = 0; i < 4; i++) fn[F.FN.flap + i] = G.K[11 + i]; fn[F.FN.split] = G.K[41]; G.R.paper = !G.skel; fn[F.FN.step] = G.C.k; F.slide.at(G, fn[F.FN.alpha]); F.slide.sound(); F.nav.aim.two = G.C.two; craneView(); const vp = F.nav.frame(fn, G.ring); ghostLines(); craneLines(); wheelsDraw(); F.birdview.draw(G.R, F.nav.eye, BVW); gunDraw(); { const dt = Math.min(0.1, Math.max(0, G.Q.dt)); if (!(CX.rest && F.render.nightOf(G.R) >= 1)) SK.t += dt; /* the night holds while the plane stands (Tony, 2026-12-24: "Night will drag on if you're stopped."): the moon stays where it is */ fireLight(); F.render.shade(G.R, G.R.valley && fn[F.FN.follow] > 0.5 && !!G.Sx, F.nav.mid, reachNow(), SK.t, F.nav.nose(G.ring), dt); } F.render.draw(G.R, enc, vp, fn, G.rpTs, F.nav.aim); } // the view follows the plane in a glide
     const win = draw && pipShow(fn[F.FN.follow] > 0.5) && G.pipRect.w > 1 && G.pipRect.h > 1; // build 198: the bird camera's window (proc/pip.js) shows while the view follows the plane, once the page placed its frame
@@ -183,8 +190,8 @@ FBF.main = (function () {
     const grab = draw && G.grabWant ? G.grabWant : null;
     if (grab) { grab.w = G.R.tex.width; grab.h = G.R.tex.height; grab.bpr = Math.ceil(grab.w * 4 / 256) * 256; grab.fmt = G.gpu.fmt; grab.buf = dev.createBuffer({ size: grab.bpr * grab.h, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }); enc.copyTextureToBuffer({ texture: G.R.tex }, { buffer: grab.buf, bytesPerRow: grab.bpr }, [grab.w, grab.h]); G.grabWant = null; } // tests only
     if (ts) { enc.resolveQuerySet(G.qs, 0, 8, G.qres, 0); enc.copyBufferToBuffer(G.qres, 0, st.buf, TS, 64); } // 6 from build 150: the steps' pass, the draw's pass, and the pass that says what shows
-    else if (k === 0) enc.copyBufferToBuffer(G.E.buf.sum, 0, st.buf, 0, 16); // something for the answer to carry
-    G.sub[0] = enc.finish(); st.sub = performance.now(); dev.queue.submit(G.sub); G.sub[0] = null; if (G.turned) { F.engine.setHome(G.E, G.turned.H); G.turned = null; } // build 292: home's image again
+    else enc.copyBufferToBuffer(G.E.buf.sum, 0, st.buf, 0, 16); // something for the answer to carry
+    G.sub[0] = enc.finish(); if (k === 0) st.sub = performance.now(); dev.queue.submit(G.sub); G.sub[0] = null; if (G.turned) { F.engine.setHome(G.E, G.turned.H); G.turned = null; } // build 292: home's image again
     st.busy = true; st.frame = ++G.frameNo; st.first = first; st.k = k; st.pairs = pairs; st.t = now; st.ts = ts; st.shows = shows; st.win = win; G.inFlight++; if (useClock) F.pacer.spent(G.Q, k);
     st.buf.mapAsync(GPUMapMode.READ).then(st.done, st.fail);
     if (snap) { G.snapBusy = true; G.snapTime = now; G.snapStage.mapAsync(GPUMapMode.READ).then(G.snapDoneFn, G.snapFailFn); }
@@ -221,7 +228,7 @@ FBF.main = (function () {
     const fn = G.fn, FN = F.FN; fn[FN.ts] = ts; // the frame's numbers cross each call in fn, so none is boxed
     const draw = F.pacer.tick(G.Q, fn);
     fn[FN.now] = performance.now(); health(fn[FN.now]);
-    if (G.inFlight >= T.inFlight) { if (draw) F.pacer.skip(G.Q, fn); return; } // the GPU is behind: no new steps and game time waits; a refresh due to draw counts as a late frame
+    if (G.inFlight >= T.inFlight) { F.perf.held(G.P, 3); if (draw) F.pacer.skip(G.Q, fn); return; } // the GPU is behind: no new steps and game time waits; a refresh due to draw counts as a late frame
     fn[FN.dt] = G.Q.sdt; G.soon = touchSoon(); F.pacer.load(G.Q, fn, G.soon); F.clock.advance(G.C, fn); // the steps take the time since the refresh before
     F.touch.flush(G.T, G.I, fn, flying()); // the fingers' pulls on the flaps, for the steps of this frame
     scaleApply(); capsSync(); patchFollow(); // build 199: the world's scale at home, and the ground mesh that follows the plane in the valley. Build 202: the start's tree in the step and the picture
@@ -524,10 +531,10 @@ FBF.main = (function () {
     const enc = dev.createCommandEncoder();
     F.engine.recordSummary(G.E, enc, 0);
     const st = G.stages[0];
-    F.engine.copySummaries(G.E, enc, 0, 1, st.buf, 0);
+    F.engine.copySummaries(G.E, enc, 0, 1, st.sum, 0); enc.copyBufferToBuffer(G.E.buf.sum, 0, st.buf, 0, 16);
     dev.queue.submit([enc.finish()]);
-    st.busy = true; st.frame = ++G.frameNo; st.first = 0; st.k = 1; st.pairs = 0; st.t = performance.now(); st.ts = false; st.shows = false; st.win = false; G.inFlight++; st.est = 0; // build 181: step 0's summary, no work that the pacer counts
-    st.buf.mapAsync(GPUMapMode.READ).then(st.done, st.fail);
+    st.busy = true; st.frame = ++G.frameNo; st.at = G.Q.refreshes; st.first = 0; st.k = 1; st.pairs = 0; st.t = performance.now(); st.ts = false; st.shows = false; st.win = false; G.inFlight++; st.est = 0; // build 181: step 0's summary, no work that the pacer counts
+    st.wait = 1; st.sum.mapAsync(GPUMapMode.READ).then(st.told, st.fail); st.buf.mapAsync(GPUMapMode.READ).then(st.done, st.fail);
     await idle();
   }
   const HL = { k: -1, s: -1, t: 0, ts: 0, bad: '', seen: 0, set: -1e9, at: new Float64Array(3), lost: 0, w0: 0, often: 0 }; // lost, w0 and often (build 255): the steps of the window from step w0 on that threw a correction away, and how many the last whole window had. set and at: the newest start's step and the place that it sets the plane to (fill)
@@ -655,7 +662,7 @@ FBF.main = (function () {
     }
     if (again) { // the plane before: its engine, its renderer and the frame loop's small buffers
       F.engine.destroy(G.E); F.render.destroy(G.R); G.E = null; G.R = null;
-      for (const st of G.stages) st.buf.destroy(); for (const rs of G.reads) rs.buf.destroy(); G.snapStage.destroy(); if (G.qs) { G.qs.destroy(); G.qres.destroy(); G.qs = null; G.qres = null; }
+      for (const st of G.stages) { st.buf.destroy(); st.sum.destroy(); } for (const rs of G.reads) rs.buf.destroy(); G.snapStage.destroy(); if (G.qs) { G.qs.destroy(); G.qres.destroy(); G.qs = null; G.qres = null; }
       G.snaps = []; G.snapNewest = null; G.snapPending = null; G.snapPendingK = -1; G.snap0 = null; G.snapAt = -1; G.grow = false; G.Sp = null;
     }
     await build();

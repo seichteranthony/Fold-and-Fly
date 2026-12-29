@@ -4040,3 +4040,19 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **What changed.** The columns of the crow's trade sheet are as in build 312: the fix of build 313 is out again. Nothing else. The crow's own look waits for the cards (spec 11.3). On the buttons and the options of build 312 he said: "The rendering looks fine."
 
 **Checks here.** 541 of 541 unit tests, and `shell.html` is the same as in build 312, to the last byte.
+
+### Build 315: the steps go first (2026-12-29)
+
+**Why.** Tony, 2026-12-25, 21:55: "Fix whatever is late first." His phone's log of build 307 (2026-12-29: "I've got a recent one.") showed two things that were late. The whole plane's cruise made 99 steps a second in pairs, though the GPU had a third of its time free. And its hit made 28 steps a second.
+
+**What changed** (spec 15.1, 15.2).
+
+- **The steps go to the GPU ahead of the picture**, in a submit of their own. A pair of steps needs the answer of the pair three refreshes before it. Up to build 314 that answer waited until the whole picture was done, and in one refresh of six it came too late. Then the game lost that time.
+- **A hit keeps its share of the late refreshes.** When a step and a picture take longer than a refresh, the screen leaves a refresh out. The steps lost the share of that refresh, and now they keep it.
+- **The report says what holds the game back**: how many refreshes lost game time, and why, and after how many refreshes the answers came.
+- **The guard for the black screen of build 306**: the small viewport is made whole at the page's start, so a fault in it shows before a build goes out.
+- The whole plane's cruise in the accept test takes 7 s in place of 8. In the last log the plane met the valley's side after 7.9 s.
+
+**Studied and left as it is.** The slow motion's short steps in a hit: 66 of 357 steps in the first second of the whole plane's crash, so they are not the cause of its cost. A picture at every second refresh in a hit: it does nothing at the options' fixed 60 fps, and in Auto the ladder does that job.
+
+**Checks here.** All unit tests, one of them new (the credit in `test/unit.js`). A replay from a snapshot is the same as the flight, to the last bit, over 240 steps. The phone's test in its short form: PASS, with the start plane's dive and its whole repair. The page's start with the flight on: no GPU error, and no wrong bind group. The same flight makes as many steps a second as build 314 on the software GPU (0.36 and 0.32). The whole plane's cruise and the start of its hit ran in the page with no error. No phone has run it.
