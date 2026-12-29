@@ -8,9 +8,9 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.loot = (function () {
   'use strict';
-  const KINDS = ['paper', 'starlings', 'merlin', 'raven', 'falcon', 'bald', 'eagle'], N = KINDS.length; // the number of a kind is its place here. The snapshot and the log hold these numbers, so a new kind goes to the end
-  // each kind's feather against paper: how much energy tears its seams (paper's: 1), and its weight (paper's: 1). Claude's numbers, on Tony's word. The spec's 125% is the merlin's grip. Each has its own best side, as each bird has: a starling's is the lightest, a raven's holds on but weighs more than paper, a falcon's is made for speed, a bald eagle's is strong, and the golden eagle's, a boss's, is the best of all
-  const VANE = { starlings: { grip: 1.10, weight: 0.40 }, merlin: { grip: 1.25, weight: 0.75 }, raven: { grip: 1.80, weight: 1.20 }, falcon: { grip: 1.55, weight: 0.60 }, bald: { grip: 2.10, weight: 0.90 }, eagle: { grip: 2.60, weight: 0.50 } };
+  const KINDS = ['paper', 'starlings', 'merlin', 'raven', 'falcon', 'bald', 'eagle', 'pelican'], N = KINDS.length; // the number of a kind is its place here. The snapshot and the log hold these numbers, so a new kind goes to the end
+  // each kind's feather against paper: how much energy tears its seams (paper's: 1), and its weight (paper's: 1). Claude's numbers, on Tony's word. The spec's 125% is the merlin's grip. Each has its own best side, as each bird has: a starling's is the lightest, a raven's holds on but weighs more than paper, a falcon's is made for speed, a bald eagle's is strong, the golden eagle's, a boss's, is the best of all, and a pelican's is a little of both: more grip, and lighter than paper
+  const VANE = { starlings: { grip: 1.10, weight: 0.40 }, merlin: { grip: 1.25, weight: 0.75 }, raven: { grip: 1.80, weight: 1.20 }, falcon: { grip: 1.55, weight: 0.60 }, bald: { grip: 2.10, weight: 0.90 }, eagle: { grip: 2.60, weight: 0.50 }, pelican: { grip: 1.40, weight: 0.80 } };
   const SQUARE = 3, MOST = 24, WORDS = 32; // the feathers of a square, the chests of a pile, and the words that a snapshot's header has for both
   // what a chest holds, by the bird's points (proc/waves.js: its tier times its level): (1 + points) squares of its feathers, twice that when it was beaten, and one feather more for each stroke that it lost; and one find for each PER points, at least one and at most FINDS: up to BANDS bands, or up to PARTS times 5 sticks or squares. Claude's numbers
   const PER = 4, FINDS = 8, BANDS = 3, PARTS = 3;

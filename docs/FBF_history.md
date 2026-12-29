@@ -4070,3 +4070,13 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **Left alone.** The crow's sign and sheet wait for the cards. Tony's own icons of a band, a match and a sheet of paper stay.
 
 **Checks here.** 545 of 545 unit tests, and the step's state is the same as in build 315. The sign of two held surfaces costs 0.4 ms of a frame here while they move and 0.06 ms while they rest, and nothing with no finger on the plane. Pictures of light and dark mode with the tail, both wings, the fins and a bird: not seen in a phone's browser.
+
+### Build 317: the pelican steals the wheels (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 15:46 UTC, to the drawings of the gear thief: "Build the pelican. It only attacks when the plane is pretty high up. It's not meant to pull us all the way down." The spec asked for a gear thief since build 57 (12.1).
+
+**What changed.** A new bird, the pelican (spec 12.19). It attacks above 30 m, hangs on the wheels for 5 s with a gentle pull, and flies off with them. Under 15 m it lets go. It is in the waves from number 5 on while the plane flies high, first in the list of the "Send a bird" button, and in two new rounds of the combat test (16 now), whose flights start 50 m up. It leaves a chest with white feathers. The physics step did not change.
+
+**What a test showed.** At first it pulled with 40% of the plane's weight. In the page's own flight that made the start plane so fast that paper peeled off, so the first damage was the wing's and not the wheels'. Now it pulls with 15% at level 1. A bird of level 10 had no mix of strokes at all (its sum was larger than its parts allow), and the unit test found that.
+
+**Checks here.** All unit tests pass, three of them new. On the software GPU, in the page itself, with no error: the pelican's two new rounds, a merlin's and the starlings' of the combat test (all right, and the level 10's flight ends the same from its log), a level 10 against five engines (both wheels lost, 8 m of height, before the pull got weaker), and a hard bank that shook it off. Fins alone at 20 degrees did not. No phone has run it at its commit.
