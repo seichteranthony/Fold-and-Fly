@@ -3909,3 +3909,9 @@ The other half of Tony's message of 2026-12-28, 18:15Z: "Growing 3-5 has a simil
 - A hit, the ground near by, or a half that lacks more than a quarter of its sticks: she does the rest by hand, as before.
 
 **Checks**: 489 of 489 unit tests, 6 of them new. On the software GPU: two engines to four, three to five, three to two, five to four, and a super build from one to five. No joint broke. Pictures of each move from start to end.
+
+### Build 303: a full charge holds the whole way again (2026-12-29)
+
+Build 302 counted the super build's charge along the way that the slides take now: one engine to two, to four, to five, 2099 parts. Where the plane cannot slide she builds part by part, and that way needs more. On the game's plane it ended with 0% of the charge, and on shape A's plane (`builderlab/fly/`) with 154 parts still to build. Tony asked that "one full charge builds us from 1 prop to 5" (2026-12-28, 15:40Z), and that holds for each way. So the count goes size by size again, as at build 300: 2285 parts. Part by part 8% stays on the game's plane and 2% on shape A's.
+
+**Checks**: 489 of 489 unit tests, on the game's plane and on shape A's. On the software GPU: a super build from one engine to five, with 10% of the charge left.

@@ -240,7 +240,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b302', title: 'Two engines more in one move', date: '2026-12-29' };
+FBF.BUILD = { id: 'b303', title: 'A full charge for the whole way', date: '2026-12-29' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -6181,7 +6181,7 @@ FBF.spider = (function () {
   }
   function charge(S, dt, flying) { if (flying && S.charge < 1 && !(S.k < S.until)) S.charge = Math.min(1, S.charge + dt / SP.superBuild.charge); } // the super build charges in a cruise, by the flight's own time
   function budget(St) { // build 295: the parts that a full charge builds: the way from one engine to all of them, size by size: what each bigger plane has new, and what the smaller one has in its place
-    if (St._full) return St._full; let c = St.forms > 1 ? 0 : St.nS + St.nQ; if (St.forms > 1) { const b = FBF.grown.start(St); for (let p = 0; p < St.nS + St.nQ; p++) if ((St.fmP[p] & 1) && FBF.split.ends(St, p).some((j) => !b[j])) c++; } /* (build 298: from the start plane on, whose wing's ends lack) */ for (let a = 1; a < ranks(St);) { const two = a > 1 && a + 2 <= ranks(St), S2 = FBF.split.of(St, a, two), C = two ? null : FBF.split.across(St, a), B = new Set(C ? C.B : []); for (let p = 0; p < St.nS + St.nQ; p++) if ((S2.cls[p] && !B.has(p)) || (S2.stay[p] && !(C && C.goes[p]))) c++; a += two ? 2 : 1; } return (St._full = c); } // (build 296: not the cabin's half that goes across, nor the old nose, which comes off in one piece. Build 301: from two engines on two at a time, as the slides go)
+    if (St._full) return St._full; let c = St.forms > 1 ? 0 : St.nS + St.nQ; if (St.forms > 1) { const b = FBF.grown.start(St); for (let p = 0; p < St.nS + St.nQ; p++) if ((St.fmP[p] & 1) && FBF.split.ends(St, p).some((j) => !b[j])) c++; } /* (build 298: from the start plane on, whose wing's ends lack) */ for (let a = 1; a < ranks(St); a++) { const S2 = FBF.split.of(St, a), C = FBF.split.across(St, a), B = new Set(C ? C.B : []); for (let p = 0; p < St.nS + St.nQ; p++) if ((S2.cls[p] && !B.has(p)) || (S2.stay[p] && !(C && C.goes[p]))) c++; } return (St._full = c); } // (build 296: not the cabin's half that goes across, nor the old nose, which comes off in one piece)
   function spend(S, k, c) { if (!(k < S.until)) return; S.sentAt = k; S.spent += c; S.charge = Math.max(0, 1 - S.spent / budget(S.St)); if (S.spent >= budget(S.St)) S.until = k; } // c parts of a super build's run: each takes its share of the charge.
   function superBuild(S, k) { if (S.charge < 1 || k < S.until) return false; S.spent = 0; S.work = k; S.most = Infinity; S.topVer = -1; S.sentAt = k; S.until = Infinity; return true; }
   function undone(S, Sx) { let a = 0; const St = S.St, nS = St.nS; for (let p = 0; p < Sx.mrk.length; p++) { const v = Sx.mrk[p]; if ((St.fmP[p] >> S.form) & 1 ? v !== 0 : p < nS ? (v & 64) === 0 : v !== 255) a++; } return a; } // build 300: how many parts lack, are damaged, or stand though her form does not have them, in the newest read // the super build: its run begins at step k. It ends in plan, or with its charge
