@@ -63,5 +63,5 @@ struct L { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>, @location
   function over(D, p) { // after the land and before the leaves: the shadow, the ink, the wind and Charlotte
     if (D.ns) { p.setPipeline(D.shade); p.setBindGroup(0, D.shadeG); p.setVertexBuffer(0, D.tb); p.draw(D.ns, 1, D.s0); } if (D.np) { p.setPipeline(D.line); p.setBindGroup(0, D.lineG); p.setVertexBuffer(0, D.lb); p.draw(6, D.np); }
   }
-  return { create: create, build: build, first: first, over: over, walker: walker, bits: bits };
+  return { stroke: stroke, put: put, create: create, build: build, first: first, over: over, walker: walker, bits: bits };
 })();

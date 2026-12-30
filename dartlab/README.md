@@ -14,6 +14,7 @@ Tony, 2026-12-30, on the plane in the tree: "The plane should always be however 
 - `perch.js`: the tree with the plane, every 750 m: where it stands, the plane from exactly the parts so far, and its fall in the game's own step (`particle/`), with no pilot and no path. The gear and the props are small bodies with their own air.
 - `grass.js`: the blades that part, and the ledge.
 - `walk.js`: the scene, from the still dart (within 50 m of the tree) to the plane at rest.
+- `mend.js`: what comes after the crash. The game's own float, webs and spider lift and mend the plane (`proc/float.js`, `proc/webs.js`, `proc/spider.js`), Charlotte's threads bring the gear and the props back, and the crew comes aboard: Pip and Chris, and Gerald when the plane has two engines.
 - `hoot.js`: the owl.
 - `draw.js`, `scene.js`, `page.js`, `shell.html`: the picture, the place and the page.
 - `build.py`: builds the page (`python3 -I dartlab/build.py`). Two lines of `proc/valley.js` change on the way into this page, so its floor falls as steeply as the dart glides. The file itself stays as it is.
@@ -25,4 +26,6 @@ A square needs a frame of sticks. So squares with no frame yet wait among the pa
 
 With a new dart far down the valley, the world's origin moves along (`origin` in `scene.js`), because the glue breaks by itself 2 km from it.
 
-Not in it: the fold round, birds, and what comes after the crash: the gear, the repairs and the crew. The two halves of a wing do not feel each other when they fold over, and leaves do not push the dart.
+The page's valley falls as steeply as the dart glides, so a plane on wheels rolls off. Her threads keep it there. On this page the float also takes a plane that lies on its back, which is the crane's work in the game.
+
+Not in it: the fold round, birds, the crew's talk, and the take-off. The two halves of a wing do not feel each other when they fold over, and leaves do not push the dart.

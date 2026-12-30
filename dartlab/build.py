@@ -1,14 +1,14 @@
 # The dart page's build: it puts the game's own modules that the painted valley needs, build 94's fold engine and lattice (port/b94), and the dart's scripts into dartlab/shell.html and writes one HTML file, dartlab/index.html.
 # It takes the game's modules as they are and changes nothing outside this folder. Usage, from the repository's folder: python3 -I dartlab/build.py
 import hashlib, json, os
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); LAB = '2'
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); LAB = '3'
 FALL = 1 / 3.481  # the floor falls by the dart's glide ratio: build 94's dart goes 3.481 m for each meter that it sinks
 ORDER = [('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''),
          ('particle/frame.wgsl', 'frame'), ('render/draw.wgsl', 'draw'), ('render/brush.wgsl', 'brush'), ('render/land.wgsl', 'land'), ('render/rocks.wgsl', 'rocks'), ('render/yard.wgsl', 'yard'), ('forestlab/paint.wgsl', 'paint'), ('render/small.wgsl', 'small'), ('render/glow.wgsl', 'glow'), ('render/burst.wgsl', 'burst'),
          ('proc/cards.js', ''), ('proc/weigh.js', ''), ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', 'fall'), ('proc/farm.js', ''), ('proc/world.js', ''), ('proc/pickups.js', ''), ('proc/loot.js', ''), ('proc/energy.js', ''), ('proc/blocks.js', ''),
-         ('particle/engine.js', ''), ('proc/clock.js', ''), ('proc/slowmo.js', ''), ('proc/stands.js', ''), ('proc/grown.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('render/steps.js', ''), ('render/brush.js', ''), ('render/rocks.js', ''), ('render/yard.js', ''), ('render/land.js', ''), ('proc/gpu.js', ''), ('proc/ring.js', ''), ('proc/crewlook.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''),
+         ('particle/engine.js', ''), ('proc/clock.js', ''), ('proc/slowmo.js', ''), ('proc/stands.js', ''), ('proc/grown.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('render/steps.js', ''), ('render/brush.js', ''), ('render/rocks.js', ''), ('render/yard.js', ''), ('render/land.js', ''), ('proc/gpu.js', ''), ('proc/ring.js', ''), ('proc/crewlook.js', ''), ('proc/gunlook.js', ''), ('proc/motor.js', ''), ('proc/split.js', ''), ('proc/inputs.js', ''), ('proc/keeper.js', ''), ('proc/webs.js', ''), ('proc/spider.js', ''), ('proc/float.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''),
          ('forestlab/tree.js', ''), ('forestlab/woods.js', ''), ('forestlab/store.js', ''), ('forestlab/paint.js', ''), ('forestlab/limbs.js', ''), ('render/glow.js', ''), ('render/burst.js', ''), ('brushlab/tape.js', ''),
-         ('port/b94/engine.js', 'old'), ('dartlab/sheet.js', ''), ('dartlab/air.js', ''), ('dartlab/crew.js', ''), ('dartlab/dart.js', ''), ('dartlab/draw.js', ''), ('dartlab/stock.js', ''), ('dartlab/hoot.js', ''), ('dartlab/perch.js', ''), ('dartlab/grass.js', ''), ('dartlab/walk.js', ''), ('dartlab/scene.js', ''), ('dartlab/page.js', '')]
+         ('port/b94/engine.js', 'old'), ('dartlab/sheet.js', ''), ('dartlab/air.js', ''), ('dartlab/crew.js', ''), ('dartlab/dart.js', ''), ('dartlab/draw.js', ''), ('dartlab/stock.js', ''), ('dartlab/hoot.js', ''), ('dartlab/perch.js', ''), ('dartlab/grass.js', ''), ('dartlab/mend.js', ''), ('dartlab/walk.js', ''), ('dartlab/scene.js', ''), ('dartlab/page.js', '')]
 
 
 def read(name):
