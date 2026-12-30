@@ -108,6 +108,8 @@ button:disabled { opacity: 0.55; }
 #optTabs button[aria-selected=true] { background: var(--sw) 0 0 / 100% 100% no-repeat; color: rgb(var(--sheet)); }
 #optBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #opts[hidden] { display: none; }
+#dart { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: rgb(var(--base)); transition: opacity 0.4s; } #dart.gone { opacity: 0; } /* build 383 (proc/paper.js): the dart's page over the game's canvas. Only the options stand over it, and nothing does while an opening plays */
+#ui.dart > :not(#top):not(#opts), #ui.dart #pip, #ui.dart #tbs > :not(#optBtn), #ui.opening #top, #ui.opening #opts, #ui.dart #home, #ui.dart #hidePanels, #ui.dart #accept, #ui.dart #sendBird, #ui.dart #combat { display: none; }
 #opts h3 { display: flex; align-items: center; gap: 6px; margin: 13px 0 6px; font: 400 19px/20px 'Fold Brush', system-ui, sans-serif; }
 #opts h3::before { content: ''; flex: none; width: 9px; height: 12px; background: var(--mk) center / 9px 12px no-repeat; }
 #opts h3::after, #opts summary::after { content: ''; flex: 1; height: 4px; margin-left: 4px; background: var(--hr) 0 0 / 100% 100% no-repeat; }
@@ -228,7 +230,8 @@ button:disabled { opacity: 0.55; }
     <div id="optTop"><button id="full" aria-label="Full screen"><i class="mark" data-mark="full"></i></button><div id="optTabs" role="tablist"></div></div>
     <div id="optBody">
       <section data-tab="Game" hidden>
-        <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide status</button><button id="accept">Accept test</button></div>
+        <div class="seg"><button id="home" disabled>Home</button><button id="paper">Paper start</button></div>
+        <div class="seg"><button id="hidePanels" aria-pressed="false">Hide status</button><button id="accept">Accept test</button></div>
         <div class="seg"><button id="sendBird" disabled>Send a bird</button><button id="combat">Combat test</button></div>
         <div class="rate"><b id="perfFps"></b><span id="perfBuild"></span></div>
         <canvas id="perfGraph" width="720" height="144" role="img" aria-label="The time of each of the last 240 frames"></canvas>

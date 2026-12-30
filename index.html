@@ -108,6 +108,8 @@ button:disabled { opacity: 0.55; }
 #optTabs button[aria-selected=true] { background: var(--sw) 0 0 / 100% 100% no-repeat; color: rgb(var(--sheet)); }
 #optBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #opts[hidden] { display: none; }
+#dart { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: rgb(var(--base)); transition: opacity 0.4s; } #dart.gone { opacity: 0; } /* build 383 (proc/paper.js): the dart's page over the game's canvas. Only the options stand over it, and nothing does while an opening plays */
+#ui.dart > :not(#top):not(#opts), #ui.dart #pip, #ui.dart #tbs > :not(#optBtn), #ui.opening #top, #ui.opening #opts, #ui.dart #home, #ui.dart #hidePanels, #ui.dart #accept, #ui.dart #sendBird, #ui.dart #combat { display: none; }
 #opts h3 { display: flex; align-items: center; gap: 6px; margin: 13px 0 6px; font: 400 19px/20px 'Fold Brush', system-ui, sans-serif; }
 #opts h3::before { content: ''; flex: none; width: 9px; height: 12px; background: var(--mk) center / 9px 12px no-repeat; }
 #opts h3::after, #opts summary::after { content: ''; flex: 1; height: 4px; margin-left: 4px; background: var(--hr) 0 0 / 100% 100% no-repeat; }
@@ -228,7 +230,8 @@ button:disabled { opacity: 0.55; }
     <div id="optTop"><button id="full" aria-label="Full screen"><i class="mark" data-mark="full"></i></button><div id="optTabs" role="tablist"></div></div>
     <div id="optBody">
       <section data-tab="Game" hidden>
-        <div class="seg"><button id="home" disabled>Home</button><button id="hidePanels" aria-pressed="false">Hide status</button><button id="accept">Accept test</button></div>
+        <div class="seg"><button id="home" disabled>Home</button><button id="paper">Paper start</button></div>
+        <div class="seg"><button id="hidePanels" aria-pressed="false">Hide status</button><button id="accept">Accept test</button></div>
         <div class="seg"><button id="sendBird" disabled>Send a bird</button><button id="combat">Combat test</button></div>
         <div class="rate"><b id="perfFps"></b><span id="perfBuild"></span></div>
         <canvas id="perfGraph" width="720" height="144" role="img" aria-label="The time of each of the last 240 frames"></canvas>
@@ -294,7 +297,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b382', title: 'The quick solve knows each link', date: '2026-12-30' };
+FBF.BUILD = { id: 'b383', title: 'The paper dart comes first', date: '2026-12-30' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -2421,9 +2424,9 @@ FBF.world = (function () {
     for (const c of caps) { c.a = c.a.map(Math.fround); c.b = c.b.map(Math.fround); c.r = Math.fround(c.r); }
     Wd.caps.splice(Wd.nFork, Wd.caps.length - Wd.nFork, ...caps); Wd.capsVer = (Wd.capsVer || 0) + 1;
   }
-  function roadStart(Wd, St, on, trim) { // build 202 (Tony's call A, 11:49): a cruise's start at rest on the road, under the start's tree's limb, on its gear (sit: its rims and its pin on the road), heading
+  function roadStart(Wd, St, on, trim, s) { // build 202 (Tony's call A, 11:49): a cruise's start at rest on the road, under the start's tree's limb, on its gear (sit: its rims and its pin on the road), heading
     // down the road, its velocity none. The keeper starts it at standby with a full band (proc/keeper.js), so the player's throttle takes it off the road
-    const V = valleyOf(Wd), T = FBF.valley.site(V), R = FBF.valley.road(V, T.s), st = sit(St, on), ph = -R.th, qz = [0, 0, Math.sin(ph / 2), Math.cos(ph / 2)], q = st.q;
+    const V = valleyOf(Wd), T = FBF.valley.site(V), R = FBF.valley.road(V, s === undefined ? T.s : s) /* build 383: s, the station of a start below a plane's tree (proc/place.js's onRoad) */, st = sit(St, on), ph = -R.th, qz = [0, 0, Math.sin(ph / 2), Math.cos(ph / 2)], q = st.q;
     const qq = [qz[3] * q[0] + qz[0] * q[3] + qz[1] * q[2] - qz[2] * q[1], qz[3] * q[1] - qz[0] * q[2] + qz[1] * q[3] + qz[2] * q[0], qz[3] * q[2] + qz[0] * q[1] - qz[1] * q[0] + qz[2] * q[3], qz[3] * q[3] - qz[0] * q[0] - qz[1] * q[1] - qz[2] * q[2]];
     return { v: [0, 0, 0], q: qq, c: [Math.fround(R.x), Math.fround(R.y), Math.fround(R.z - st.low + 0.0005)], trim: trim, valley: true, road: true, at: R };
   }
@@ -5739,6 +5742,7 @@ FBF.slowmo = (function () {
 //   in the same message: "When parts limit is off, and a feather type is selected, the builder should treat that feather type as available." So with the part limits off the picked bird's feathers are free, as sticks and paper are (proc/spider.js's plenty), and the tab says so
 // - Build 375 (Tony, 2026-12-30, 15:12 UTC, on the crew in dark mode: "Keep colors again, a setting." And on Pip's look: "all oth the chars should follow the chosen style, not just pips style. It's critter style setting."): the three looks have the name "Critter style" in the panel, since each critter has them (O.pip). Under it stand two buttons: in dark mode the critters keep
 //   their own colors (O.furs, the start), or they turn (render/tone.js's crew, proc/crewlook.js's OWN)
+// - Build 383 (Tony, 2026-12-30, 20:32 UTC: "Put a skip button in options for the dart.", and 2026-12-25 on the paper start button: "Beside Home"): one button beside Home. While the dart flies it skips it, and else it is Paper start (proc/paper.js)
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
@@ -5806,7 +5810,7 @@ FBF.opts = (function () {
       hi.oninput = function () { let v = toVal(P, +hi.value); if (v < O[P.lo]) v = O[P.lo]; O[P.hi] = v; apply(); show(); save(); }; }
     E.btn.onclick = function () { E.box.hidden = !E.box.hidden; show(); };
     E.done.onclick = function () { E.box.hidden = true; };
-    for (const id of ['home', 'hidePanels', 'full', 'skel', 'accept', 'sendBird', 'combat']) { const b = $(id); if (b) b.addEventListener('click', function () { E.box.hidden = true; }); } // build 214: the buttons of the first two rows act (proc/main.js) and close the panel. Build 216: Home and the panels' switch among them
+    for (const id of ['home', 'hidePanels', 'full', 'skel', 'accept', 'sendBird', 'combat', 'paper']) { const b = $(id); if (b) b.addEventListener('click', function () { E.box.hidden = true; }); } // build 214: the buttons of the first two rows act (proc/main.js) and close the panel. Build 216: Home and the panels' switch among them
     for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; O.own = true; apply(); show(); save(); };
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };
@@ -8111,7 +8115,7 @@ FBF.stands = (function () {
     Sx.sent.length = 0; Sx.left.fill(0); Sx.size = Math.max(stood(Sx), part[3] - 1); // build 253: with the parts that went out between that read and the snapshot
     Sx.want = part[0] === NONE ? -1 : part[0]; Sx.last = part[1] === NONE ? -Infinity : part[1]; Sx.pwant = part[2];
   }
-  return { make: make, middle: middle, design: design, turn: turn, setHome: setHome, record: record, read: read, look: look, sizeAt: sizeAt, word: word, words: words, put: put, save: save, load: load };
+  return { HEAD: HEAD, make: make, middle: middle, design: design, turn: turn, setHome: setHome, record: record, read: read, look: look, sizeAt: sizeAt, word: word, words: words, put: put, save: save, load: load };
 })();
 
 </script>
@@ -11369,6 +11373,7 @@ FBF.snapshot = (function () {
     const u = new Uint32Array(buf, 0, L.head);
     if (u[0] !== L.magic) return 'not a snapshot';
     if (u[1] !== VER) return 'version ' + u[1]; // 58 with the guns: the header has 78 words (72 to 76 hold the guns that stand on the plane and the wet paper, proc/weigh.js), and the keeper has 256 numbers, the last 12 for the kicks of three guns more. One of 51 to 55 comes over (56 and 57 were on a test page alone); 55 from build 358: the CPU state has 181 words (the gear of the props); 54 from build 335: the CPU state has 180 words (what the plane takes against engines that pull unevenly, the turns of weak engines, and the push at rest); 53 from build 328: the header has 72 words (room for 15 kinds of feathers); 52 from build 262: the header has 64 words (the birds' chests and their feathers), and the reads' part each square's count of builds with its material. One of version 51 comes over (older); 51 from build 255: a flight that builds 253 and 254 saved on a phone flew with a solve that gave garbage there; 50 from build 254: a flight that build 253 saved on a phone may hold wrong numbers (particle/engine.js's table); 49 from build 253: the frame's joints and parts stand in the order of the plane's sizes, and the reads' schedule holds the size; 48 with the first gun: the CPU state has 168 words (a shot's kick); 47 from build 247: the CPU state has 164 words (the step that last read a touch); 46 from build 244: the CPU state has 163 words (how the plane answers its strips, its hold's walks, and whether it flies free); 45 from build 243: the raven's stones (the CPU state has 150 words, a summary 60, and the step before 48 more); 44 from build 240: the GPU's state holds the lattice's solved form with each panel's place in it, and the reads' part the plane as the newest read holds it; 43 from build 237: the CPU state has 142 words (the birds' holds); 42 from build 231: the CPU state has 126 words (the chunk that the spider webs); 41 from build 227: no part for the levels (the GPU adds up the coarse correction in each step); 40 from build 216: the CPU state has 119 words (the big throttle's target, the manager, the blades), and the header the player's blades (word 30); 39 from build 215: the CPU state has 98 words (each engine's lever, switch, charge and pull); 38 from build 214: the CPU state has 67 words (the crane's string); 37 from build 213: the CPU state has 51 words (the float); 36 from build 205: the CPU state has 42 words (the wing's split) and the header holds the form that the spider works toward (word 29); 35 from build 204: the header holds the inventory too (words 27 and 28); 34 from build 203: the header holds the flight's band pickups and its pool of bands (words 15 to 26); 33 from build 199: the header holds the ground mesh's corner and mode, and the world's scale (words 11 to 14); 32 from build 192: the marks hold each square's paper flag after the counts, and the stands' part holds the flags' count that the newest read holds; 31 from build 190: the marks hold each part's count of builds after them, and the pieces' header holds overspeed's charge (word 8); 30 from build 181: a summary has 36 words (the slot's fastest contact, the plane's reach and the debris' reach); 29 from build 170: each joint's mass in its place's w is the mass of its built parts (particle/frame.wgsl's masJ), so an older flight's design masses do not fit; 28 from build 166: the keeper's 40 numbers fill the CPU state's 40 words (36: the bank that the trim holds); 27 from build 164: the CPU state has 40 words (the keeper's 36: the engine's lever, its off switch and its band's turns); 26 from build 163: the words are as before, but a cruise starts at the trim's own flight and the trim seeks another attack, so a flight that an older build saved would go on with that build's strips and a replay of its start would not be its own; 25 from build 162: the CPU state has 32 words (the keeper's 28: the trim's angles and the wing's lean); 24 from build 156: an instance's part holds the read that waits behind its ask, and home makes the growth's image; 23 from build 153: each record of a read in the levels' part and the lattice's part holds the gone joints; 22 from build 152: the pieces' table holds a word a joint more (1 for a joint of a part that left the step); 21 from build 149: a loose square's rows in the flaps' table; 20 from build 148: the state keeps each paper square's flap; 19 from build 146: the state keeps each panel's circulation for the flow between the bodies; 18 from build 145: the reads' schedule in a part of its own, and the lattice's part; 17 from build 144: the levels' part; 16 from build 142: a summary has 28 words (the pieces' generation); 15 from build 137: the state keeps each joint's piece, and a search for the pieces that runs; 14 from build 136: the state keeps the order in which panels left the lattice's solved form; 13 from build 132: the keeper's 20 numbers (the flaps' control) and 24 words a summary (the body frame's turn); 12 from build 124: the step before holds each stick's glue flow in each of the glue's four relaxations; 11 from build 122: the last slot keeps its j (h / 2^j); 10 from build 121: the step before holds each stick's glue flow and its flow a slot before; 9 from build 120: the last slot keeps the catch's hold, and the keeper 11 numbers; 8 from build 119: the step before holds BDF2's history and each stick's glue bends at the last slot's start; 3 from build 104: the state keeps the last slot and the marks; 4 from build 110: the marks of every link, and 20 words a summary; 5 from build 111: the marks of every link and paper square, and the keeper's 10 numbers; 6 from build 112: the marks of every stick and paper square (a tie has none), and the keeper's 9 numbers; 7 from build 113: the keeper's 10 numbers
+    if (!E) return ''; // (with no engine yet: does this build read it: proc/paper.js)
     if (u[3] !== E.n || u[4] !== E.m || u[5] !== E.nS || u[6] !== T.lag) return 'a different structure';
     if (buf.byteLength !== size(E)) return 'a different size';
     return '';
@@ -11453,7 +11458,7 @@ FBF.store = (function () {
   }
   function done() { // the header last: from here on a load reads this slot
     try {
-      ls().setItem(PRE + W.key, JSON.stringify({ v: 1, slot: W.slot, bytes: W.len, chunks: W.chunks, sum: W.sum, by: FBF.BUILD.id }));
+      ls().setItem(PRE + W.key, JSON.stringify({ v: 1, slot: W.slot, bytes: W.len, chunks: W.chunks, sum: W.sum, by: FBF.BUILD.id, at: Date.now() }));
       for (let i = W.chunks; ls().getItem(chunkKey(W.key, W.slot, i)) !== null; i++) ls().removeItem(chunkKey(W.key, W.slot, i)); // the chunks of an older, longer save in this slot
     } catch (e) { stop(false, (e && e.name ? e.name + ': ' : '') + String(e && e.message || e)); return; }
     stop(true, '');
@@ -11487,7 +11492,8 @@ FBF.store = (function () {
     } catch (e) { err = String(e && e.message || e); return Promise.resolve(undefined); }
   }
   function by(key) { const h = ok && header(key); return h && h.by || ''; } // build 256: the build that wrote the newest whole save. '': build 255 or one before it, or no save
-  return { open: open, put: put, by: by, get: get, ready: () => ok, error: () => err, last: () => W.last, busy: () => W.busy, encode: encode, decode: decode, CB: CB };
+  function when(key) { const h = ok && header(key); return h ? h.at || Date.now() : 0; } // when the newest whole save was written (ms), or 0 with none. A save from before build 383 has no time and counts as new
+  return { open: open, put: put, by: by, when: when, get: get, ready: () => ok, error: () => err, last: () => W.last, busy: () => W.busy, encode: encode, decode: decode, CB: CB };
 })();
 
 </script>
@@ -11526,12 +11532,16 @@ FBF.place = (function () {
     let top = -Infinity; for (let d = 0; d <= AHEAD; d += 2) for (let e = -SIDE; e <= SIDE; e += SIDE) top = Math.max(top, z(d, e));
     return Object.assign(W.valleyStart(Wn.Wd, g, { x: p.x, y: p.y, z: Math.max(z(0, 0) + P.h, top + Math.max(S * W.VAL.h0, Wn.wood ? Wn.wood.tall(S) : 0)), th: p.th }), { say: 'Touch to go on: the start plane, in the air where your flight was in the valley.' });
   }
+  const NEAR = 60, RUN = 80; // m of the valley's own: how far from its tree a plane's start may lie along the road, and the take-off's way (Claude's numbers; Tony's 50 m from the tree are 100 of the valley's own at half its scale)
+  function onRoad(Wn, s) { // build 383: the start on the road below a plane's tree at the station s (spec 4.2 and 5.3): the place near it from which the road goes on the straightest. At rest, as the start at the house
+    const V = FBF.world.valleyOf(Wn.Wd), vy = FBF.valley, D = vy.DS, R = (q) => vy.road(V, q), bend = (q) => { let v = 0, a = R(q); for (let d = 4 * D; d <= RUN; d += 4 * D) { const b = R(q + d); v += Math.abs(Math.atan2(Math.sin(b.th - a.th), Math.cos(b.th - a.th))) + (b.kind === 2 ? 0.2 : 0) + (b.side !== a.side ? 0.2 : 0); a = b; } return v; };
+    let best = s, bv = Infinity; for (let d = -NEAR; d <= NEAR; d += 2 * D) { const q = Math.max(vy.SITE.s, Math.round((s + d) / D) * D), v = bend(q) + 0.004 * Math.abs(d); if (v < bv) { bv = v; best = q; } } const r = R(best); return { s: best, u: (r.u - vy.axis(V, best).cc) / V.S, h: 0, road: true }; }
   function up(buf, G) { // how far the flight of the snapshot that just came back has to go up (m): 0, unless its plane is under the ground
     if (G.K[0] === 0) return 0; const P = FBF.snapshot.joints(buf, G.E), K = G.St.gearKind, r = FBF.PHYS.build.gear.radius; let deep = 0, most = 0;
     for (let i = 0; i < G.St.n; i++) if (G.Sx.on[i] && !G.Sx.gone[i]) { const d = FBF.world.heightAt(G.Wn, P[8 * i] + P[8 * i + 4], P[8 * i + 1] + P[8 * i + 5]) - P[8 * i + 2] - P[8 * i + 6]; deep = Math.max(deep, d); most = Math.max(most, d + (K && K[i] === 1 ? r : 0)); }
     return deep > DEEP ? most + CLEAR : 0;
   }
-  return { at: at, note: note, read: read, shift: shift, start: start, up: up, VER: VER, DEEP: DEEP, CLEAR: CLEAR };
+  return { at: at, note: note, read: read, shift: shift, start: start, onRoad: onRoad, up: up, VER: VER, DEEP: DEEP, CLEAR: CLEAR };
 })();
 
 </script>
@@ -20272,6 +20282,60 @@ FBF.signs = (function () {
 
 </script>
 <script>
+// ---- file: proc/paper.js
+// The paper start (spec 4.2 and 10). Tony, 2026-12-30, 20:32 UTC, to "Should I put the new dart and both intros in the live game?": "Put them in" and "Put a skip button in options for the dart."
+// The dart, both openings and the scene at the tree are a page of their own (dartlab/), and they stay that. The game opens it in a frame over its canvas, before it asks for the GPU itself. So one device works at a time, and the dart's changes to the shared modules (its valley falls away, its magnet reaches farther) end with the frame.
+// - When (wants): the first start of all, a start with no saved flight, and a start more than a week after the last save (Tony, 2026-12-25: "If the play is away more than a week it's the paper start, else it holds your place with the match plane to resume"). And the button beside Home (ask; Tony, 2026-12-25: "There will be a paper start button").
+// - Which opening: Charlotte's house until it was seen, then the short one, once for each launch (Tony, 2026-12-30: "It's only run on launch"). A later paper start of the same visit begins with the wind.
+// - A paper start loses nothing (4.2): the parts of the saved flight, on the plane and in the stock, go into the plane that waits in the tree (count). With too few parts for the first plane, another dart flies.
+// - At the tree the dart's page hands over what there is (done), and proc/main.js's handOver starts the plane of those parts on the road below the tree. Skip dart (skip) leaves the dart with nothing changed: the saved flight goes on, or the start plane stands at the house.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.paper = (function () {
+  'use strict';
+  const F = FBF, PAGE = 'dartlab/index.html', WEEK = 7 * 864e5, PLAYED = 'fbf2.dart', PLACE = 'fbf2.road', HOUSE = 'acorn.house', ASK = 'fbf2.paper', PACKED = 'fbf2.packed', SILENT = 9000; // PAGE's own mark for her house is HOUSE. ASK and PACKED live as long as this visit. SILENT: ms after the page loaded in which the dart has to answer (Claude's number)
+  const get = (box, k) => { try { return globalThis[box].getItem(k); } catch (e) { return null; } }, put = (box, k, v) => { try { if (v === null) globalThis[box].removeItem(k); else globalThis[box].setItem(k, v); } catch (e) { /* this page's life alone */ } };
+  let run = null; // the dart while it flies: how it began, the parts it got, its frame, and heard: its page has asked for its host
+
+  function wants(G, qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), or '' (the plane)
+    const asked = get('sessionStorage', ASK) === '1'; put('sessionStorage', ASK, null); if (G.test || G.dress || /lab\/(index\.html)?$/.test(location.pathname)) return ''; for (const k of ['accept', 'self', 'night', 'bench']) if (qs.get(k) !== null) return '';
+    const open = () => { const h = get('localStorage', HOUSE) === '1' ? 'pack' : 'house'; put('sessionStorage', PACKED, '1'); return h; }; if (asked) return get('sessionStorage', PACKED) === '1' && get('localStorage', HOUSE) === '1' ? 'lift' : open();
+    put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || get('localStorage', PLAYED) !== '1' || now - at > WEEK ? open() : ''; // (at: 0 with no saved flight)
+  }
+  function count(buf) { // the parts of a saved flight: those of its plane as the newest read held it, and its stock. null: it is none that this build reads
+    buf = F.snapshot.older(buf); if (!buf || F.snapshot.check(buf, null)) return null; const u = new Uint32Array(buf, 0, F.LAYOUT.head), nS = u[5], m = u[4], pk = F.pickups.make(), st = F.snapshot.stands(buf), M = st.subarray(F.stands.HEAD, F.stands.HEAD + m), o = { sticks: 0, paper: 0, bands: 0, blades: 0, loot: null }; F.snapshot.picks(buf, pk);
+    if (st[4] !== 0xFFFFFFFF && F.snapshot.where(buf).K[0] !== 0) for (let p = 0; p < m; p++) if (p < nS) { if ((M[p] & 96) === 0) o.sticks++; } else if (M[p] !== 255) o.paper++; // (at home there is no plane but the free one)
+    o.sticks += pk.sticks; o.paper += pk.paper; o.bands = pk.bands; o.blades = pk.blades; o.loot = u.slice(32, 32 + F.loot.WORDS); return o;
+  }
+  function need(St) { const im = F.grown.image(St, F.grown.start(St), 0); return stood(St, im); } // the sticks and the squares of the first plane
+  function stood(St, im) { let a = 0, b = 0; for (let p = 0; p < St.nS + St.nQ; p++) if (im.mrk[p] === 0) { if (p < St.nS) a++; else b++; } return [a, b]; }
+  function form(St, h, most) { // the largest whole plane with its cabin that the parts h make and this device carries (proc/grow.js's forms), or 0: the first plane
+    let f = 0; for (let r = 2; r <= F.spider.ranks(St) && !(most > 0 && r > most); r++) { const g = 2 * (r - 1); let a = 0, b = 0; for (let p = 0; p < St.nS + St.nQ; p++) if ((St.fmP[p] >> g) & 1) { if (p < St.nS) a++; else b++; } if (a <= h.sticks && b <= h.paper) f = g; } return f;
+  }
+
+  // ---- The dart's page in its frame
+  function fly(G, how, saved) { // it resolves with what the dart brought to the tree, or null: skipped, or it could not play
+    return new Promise((res) => {
+      const el = document.createElement('iframe'), ui = document.getElementById('ui'), old = saved ? count(saved) : null; el.id = 'dart'; el.title = 'The paper dart'; el.allow = 'fullscreen; autoplay; clipboard-write'; ui.classList.add('dart'); label(true);
+      const end = (h, why) => { if (!run) return; const r = run; run = null; clearTimeout(r.wait); if (why) console.warn('the dart: ' + why); if (!why) put('localStorage', PLAYED, '1'); label(false); ui.classList.remove('dart', 'opening'); el.classList.add('gone'); setTimeout(() => { try { if (r.stop) r.stop(); } catch (e) { /* the frame goes anyway */ } el.remove(); res(h ? Object.assign(h, { loot: old && old.loot }) : null); }, 450); }; // it fades to the page's paper, and then its GPU is free
+      run = { how: how, parts: old, el: el, end: end, wait: 0, heard: false, stop: null, skip: null }; ui.classList.toggle('opening', how !== 'lift'); el.onload = () => { if (run && !run.heard) run.wait = setTimeout(() => end(null, 'its page did not answer'), SILENT); }; el.onerror = () => end(null, 'its page did not load'); el.src = PAGE; G.canvas.after(el);
+    });
+  }
+  function host() { // what the dart's page gets when it runs in the game's frame (dartlab/page.js), or null: it runs by itself
+    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; return { how: r.how, parts: r.parts, quiet: !F.opts.O.sound, page: F.page, hand: F.hand,
+      stop: (f) => { r.stop = f; }, skip: (f) => { r.skip = f; }, mode: (m) => { if (run === r) document.getElementById('ui').classList.toggle('opening', m === 'home'); }, done: (h) => r.end(h), fail: (why) => r.end(null, why) }; // mode: the options' button leaves the title and the opening alone
+  }
+  const label = (on) => { const b = document.getElementById('paper'); if (b) { b.textContent = on ? 'Skip dart' : 'Paper start'; } };
+  function press(G) { // the button in the options: it skips a dart that flies, and else it starts one. The flight is saved first, and the page starts again, so the dart gets the GPU for itself
+    if (run) { if (!(run.skip && run.skip())) run.end(null); return; } /* at the tree the plane is there already, so there a skip goes on to it (dartlab/page.js) */ if (G.testing || !G.run || G.arena) return; F.main.internals.save(performance.now(), true); put('sessionStorage', ASK, '1'); location.reload();
+  }
+  function clearing(G, s) { // no tree reaches over the plane's start on the road at the station s, and no rock lies there. s: none, then the one of the last hand-over
+    if (s === undefined) { s = parseFloat(get('localStorage', PLACE)); if (!(s > 0)) return; } else put('localStorage', PLACE, String(s)); if (!G.Wn.wood) return; const V = F.world.valleyOf(G.Wn.Wd), p = F.valley.road(V, s + 5 / V.S), o = { x: p.x, y: p.y, r: 7 }; G.Wn.wood.open = o; if (F.rocks) F.rocks.clear(o);
+  }
+  return { wants: wants, count: count, need: need, stood: stood, form: form, fly: fly, host: host, press: press, clearing: clearing, flies: () => !!run };
+})();
+
+</script>
+<script>
 // ---- file: proc/main.js
 // The processing layer's core, on the page's thread (Tony's call 2A): input, the clock, the logic, navigation, snapshots and saves.
 // Each frame it records the physics steps due, the summaries' copy and the draw into one command buffer, and submits it once.
@@ -20946,7 +21010,7 @@ FBF.main = (function () {
   function valleyStarts() { // build 199: a cruise of the game starts in the valley (proc/world.js's valleyStart); the whole plane's sky start stays the accept test's (G.Wn.glide), with its valley start beside it
     // Build 202 (Tony's call A, 11:49): the game's cruise starts at rest on the road under the start's tree (proc/world.js's roadStart); its start in the air over the valley stays beside it (glideAir) for the accept test's flights
     if (G.back) { const V = F.world.VAL, at = F.place.shift(G.Wn, G.back); if (at[0] !== V.at[0] || at[1] !== V.at[1]) { V.at = at; G.Wn.Wd.valley = null; } } // back: the saved place that the next start goes on from (proc/place.js)
-    if (G.Gr && G.Gr.fly.glideSky) { G.Gr.fly.glideAir = F.world.valleyStart(G.Wn.Wd, G.Gr.fly.glideSky); G.Gr.fly.glide = G.back ? F.place.start(G.Wn, G.Gr.fly.glideSky, G.back) : F.world.roadStart(G.Wn.Wd, G.St, (i) => !!G.Gr.built[i], G.Gr.fly.glideSky.trim); }
+    if (G.Gr && G.Gr.fly.glideSky) { G.Gr.fly.glideAir = F.world.valleyStart(G.Wn.Wd, G.Gr.fly.glideSky); G.Gr.fly.glide = G.back && !G.back.road ? F.place.start(G.Wn, G.Gr.fly.glideSky, G.back) : F.world.roadStart(G.Wn.Wd, G.St, (i) => !!G.Gr.built[i], G.Gr.fly.glideSky.trim, G.back ? G.back.s : undefined); }
     if (G.Wn.glide) G.Wn.valleyGlide = F.world.valleyStart(G.Wn.Wd, G.Wn.glideSky || G.Wn.glide);
   }
   function resize() {
@@ -20965,6 +21029,16 @@ FBF.main = (function () {
     return on;
   }
 
+  let PL = null; // the design that stands (proc/grow.js's plane)
+  function growth(name, form) { // build 156 (build 383: in a function of its own, since the plane that the dart brings starts grown: handOver): the growth. The start plane (the design's middle), its image for home with its lattice, the order of the parts, each prop's pull (the pull that holds the whole design level), and the start plane's own trim with that pull
+      const B = PL, St = G.St, g = F.PHYS.g, grown = St.forms > 1 && form > 0, first = F.grown.start(St), built = grown ? F.grown.whole(St, form) : first, vane = G.dress ? F.loot.dress(St, G.dress) : null /* build 343: the page's address asks for a plane in feathers (boot) */, img = F.grown.image(St, built, grown ? form : 0, null, null, vane); img.La = F.air.solved(G.Air, St, img); const gt = G.Wn.glide.trim, ma = F.motor.margs(B, St, G.Air, gt), mo = F.motor.make(ma); G.Tr.V0 = F.motor.ends(mo);
+      const zs = (b) => F.grown.props(St, b).map((j) => St.pos[j * 4 + 2]), pull = F.air.design(G.Air, St).pull, vw = F.air.view(G.Air, St, built, img.mrk, vane), lv = F.trim.level(G.Tr, { on: built, c: img.c, M: img.M, mrk: img.mrk, vane: vane }, pull), tr = lv.r; // build 166: a cruise starts in level flight, on the pull that holds the start plane's height (lv.pull). Builds 163 to 165 started on the whole design's own pull, on which the start plane of a plane of hulls sinks
+      G.Gr = { form: grown ? form : 0, built: first, img: img, rk: F.grown.ranks(St, first), rkWhole: F.grown.ranks(St, F.grown.whole(St)), fly: { name: name, props: F.grown.props(St, built).length, pull: pull, pull0: lv.pull, glideSky: tr.ok ? F.trim.start(tr, G.Wn.Wd) : F.air.start(G.Air, St, G.Wn.Wd, { model: vw.model, cg: img.c, zs: zs(built), pull: pull, M: img.M }), glide: null, act: tr.ok ? F.trim.numbers(tr) : null } }; // act (build 161; build 244: all twelve numbers): the start plane's auto trim, which the keeper takes at a cruise's start. Build 163: a cruise starts at that trim's own flight (its speed, its pitch, its path), and its attack is where the first solve's search starts in flight. A start plane with no balance starts at its rigid flight with flat strips, as before
+      { const lf = ma.at || []; G.Gr.fly.motor = mo; G.Gr.fly.margs = ma; G.Gr.fly.eng0 = Math.max(1, F.grown.engines(St, built, null)); G.Gr.fly.mask0 = F.grown.mask(St, built, null); G.Gr.fly.ent = F.grown.places(St).ent; G.Gr.fly.level0 = tr.ok ? tr.level : lv.pull * Math.max(1, G.Gr.fly.props); G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0; mo.g = tr.ok ? tr.gear : 1; G.Gr.fly.lever0 = F.motor.leverFor(mo, lv.pull, mo.full, tr.ok ? tr.V : gt.V);
+        const two = lf.length > 1 ? F.motor.carry(ma, lf[1], 2) : 0; G.Gr.fly.endless = lf.map((q, e) => (e === 0 ? Math.ceil(two / 2) : e === 1 ? two : F.motor.carry(ma, lf[e], e + 1))); if (grown) G.Gr.fly.bands0 = Math.max(G.Gr.fly.bands0, G.Gr.fly.endless[G.Gr.fly.eng0 - 1] || 0); /* build 357: a plane that starts grown has the bands of its endless flight, as its player has by then. With the design's 4 for each engine the one with two engines sank after 7 s */ } // endless (build 206): the bands of endless flight at each count of engines (one engine: half of what two take), which the pool holds at the least with the part limits off
+      // Build 205: lf, the level flight of the plane with each count of engines and its cabin (proc/air.js's cruise), for those bands and for what each engine must pull then (needs) // build 203: margs, the motor's numbers; eng0 and bands0, the start's pool (the design's bands for each of the start plane's engines)
+      valleyStarts(); // build 199: the game's cruise starts in the valley // build 164: the engine. Each prop's motor is matched to the whole design's glide with flat strips (its strands, its prop), with the design's bands. A cruise starts at the lever at which a full band pulls the level pull at the start plane's speed
+  }
   async function plant(name, form) { // form (build 357): the flights start with the plane whole in this form (proc/grow.js's forms: 2 two engines and the cabin, 8 five and the cabin), as the player's plane stands once it has grown so far, and not with the start plane (the combat test's planes; Tony, 2026-12-30: "Combat tests should run at 2 props and cab and at 5 props and cab."). build 157: the page's plane. A stage of the family (proc/grow.js) becomes the engine's frame, with its blocks, its air, its growth (the start plane: its middle), its
     // jobs and a new engine and renderer on the device, and the flight stands at home in the start plane, paused, as a warm-up leaves it. The game plants its plane (GAME) at its start. The
     // accept test plants the big daddy for its own flights, and the game's plane again at its end. The plane before goes with its GPU buffers, its snapshots and its input log: none of
@@ -20974,15 +21048,7 @@ FBF.main = (function () {
     status('Making the ' + name + '\'s frame, its blocks and its air...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
     const B = F.grow.plane(name); G.St = F.frame.make(B); F.blocks.of(G.St); G.Wn = F.world.numbers(G.St); // build 130: the frame with the flaps' strips, its box placed on the air's lattice (proc/grow.js's plane)
     G.Air = F.air.make(B, G.St); G.Tr = F.trim.make(G.St, G.Air); G.Wn.glide = F.trim.glide(G.Tr, G.Wn.Wd); G.Sx = F.stands.make(G.St); G.Sm = F.slowmo.make(G.St); G.T = F.touch.make(G.St, G.Sx); G.Gun = F.gunner.team.make(G.St); F.gunner.team.hear(G.Gun, F.hear.gun); G.Fire = F.fire.make(G.St); G.Gun.S.fire = G.Fire; G.Gun.S.boom = blastHere; G.Crew = F.crew.make(G.St); G.Camp = F.camp.make(); F.nav.visit(G.Camp.view); G.Suds = F.suds.make(G.St); G.Lamp = F.lamp.make(G.St); G.Stir = F.stirling.make(G.St); G.Owl = F.owl.make(G.St); G.Tape = F.tape.make(G.St); G.Hook = F.gearhook.make(G.St); G.Pins = F.pins.make(G.St); G.Kite = F.hawkkite.make(G.St); G.Pop = F.popper.make(); G.Spark = F.sparkler.make(); G.Cap = F.bottlecap.make(); G.Glue = F.glueboard.make(G.St); G.Tow = F.tow.make(G.St); F.nav.plane(G.St, G.Sx, G.Wn); F.pip.plane(G.St, G.Sx); // build 131: the air's tables for the GPU, and the glide's start at the rigid trim (Tony's call A, 2026-12-11)
-    { // build 156: the growth. The start plane (the design's middle), its image for home with its lattice, the order of the parts, each prop's pull (the pull that holds the whole design level), and the start plane's own trim with that pull
-      const St = G.St, g = F.PHYS.g, grown = St.forms > 1 && form > 0, first = F.grown.start(St), built = grown ? F.grown.whole(St, form) : first, vane = G.dress ? F.loot.dress(St, G.dress) : null /* build 343: the page's address asks for a plane in feathers (boot) */, img = F.grown.image(St, built, grown ? form : 0, null, null, vane); img.La = F.air.solved(G.Air, St, img); const gt = G.Wn.glide.trim, ma = F.motor.margs(B, St, G.Air, gt), mo = F.motor.make(ma); G.Tr.V0 = F.motor.ends(mo);
-      const zs = (b) => F.grown.props(St, b).map((j) => St.pos[j * 4 + 2]), pull = F.air.design(G.Air, St).pull, vw = F.air.view(G.Air, St, built, img.mrk, vane), lv = F.trim.level(G.Tr, { on: built, c: img.c, M: img.M, mrk: img.mrk, vane: vane }, pull), tr = lv.r; // build 166: a cruise starts in level flight, on the pull that holds the start plane's height (lv.pull). Builds 163 to 165 started on the whole design's own pull, on which the start plane of a plane of hulls sinks
-      G.Gr = { form: grown ? form : 0, built: first, img: img, rk: F.grown.ranks(St, first), rkWhole: F.grown.ranks(St, F.grown.whole(St)), fly: { name: name, props: F.grown.props(St, built).length, pull: pull, pull0: lv.pull, glideSky: tr.ok ? F.trim.start(tr, G.Wn.Wd) : F.air.start(G.Air, St, G.Wn.Wd, { model: vw.model, cg: img.c, zs: zs(built), pull: pull, M: img.M }), glide: null, act: tr.ok ? F.trim.numbers(tr) : null } }; // act (build 161; build 244: all twelve numbers): the start plane's auto trim, which the keeper takes at a cruise's start. Build 163: a cruise starts at that trim's own flight (its speed, its pitch, its path), and its attack is where the first solve's search starts in flight. A start plane with no balance starts at its rigid flight with flat strips, as before
-      { const lf = ma.at || []; G.Gr.fly.motor = mo; G.Gr.fly.margs = ma; G.Gr.fly.eng0 = Math.max(1, F.grown.engines(St, built, null)); G.Gr.fly.mask0 = F.grown.mask(St, built, null); G.Gr.fly.ent = F.grown.places(St).ent; G.Gr.fly.level0 = tr.ok ? tr.level : lv.pull * Math.max(1, G.Gr.fly.props); G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0; mo.g = tr.ok ? tr.gear : 1; G.Gr.fly.lever0 = F.motor.leverFor(mo, lv.pull, mo.full, tr.ok ? tr.V : gt.V);
-        const two = lf.length > 1 ? F.motor.carry(ma, lf[1], 2) : 0; G.Gr.fly.endless = lf.map((q, e) => (e === 0 ? Math.ceil(two / 2) : e === 1 ? two : F.motor.carry(ma, lf[e], e + 1))); if (grown) G.Gr.fly.bands0 = Math.max(G.Gr.fly.bands0, G.Gr.fly.endless[G.Gr.fly.eng0 - 1] || 0); /* build 357: a plane that starts grown has the bands of its endless flight, as its player has by then. With the design's 4 for each engine the one with two engines sank after 7 s */ } // endless (build 206): the bands of endless flight at each count of engines (one engine: half of what two take), which the pool holds at the least with the part limits off
-      // Build 205: lf, the level flight of the plane with each count of engines and its cabin (proc/air.js's cruise), for those bands and for what each engine must pull then (needs) // build 203: margs, the motor's numbers; eng0 and bands0, the start's pool (the design's bands for each of the start plane's engines)
-      valleyStarts(); // build 199: the game's cruise starts in the valley // build 164: the engine. Each prop's motor is matched to the whole design's glide with flat strips (its strands, its prop), with the design's bands. A cruise starts at the lever at which a full band pulls the level pull at the start plane's speed
-    }
+    PL = B; growth(name, form);
     if (again) { // the plane before: its engine, its renderer and the frame loop's small buffers
       F.engine.destroy(G.E); F.render.destroy(G.R); G.E = null; G.R = null;
       for (const st of G.stages) { st.buf.destroy(); st.sum.destroy(); } for (const rs of G.reads) rs.buf.destroy(); G.snapStage.destroy(); if (G.qs) { G.qs.destroy(); G.qres.destroy(); G.qs = null; G.qres = null; }
@@ -20992,6 +21058,15 @@ FBF.main = (function () {
     setGrow(true); // build 156: the game starts with the start plane
     G.plane = name; F.inputs.clear(G.I); // no input of a flight before acts on this plane
     await warmup();
+  }
+
+  async function setOff() { // the plane that waits on the road stands there, and its flight has begun: the first touch, and its steps up to the first answer, with no picture from home between (build 319's, after the self test's show)
+    const g = G.Wn.grow.glide; F.world.patchFor(G.Wn, g.c[0], g.c[1], 1, PF); F.inputs.insert(G.I, G.C.k + 1, 11, PF[0], PF[1], PF[2]); F.inputs.insert(G.I, G.C.k + 2, 2, 0, 0, 0); for (let i = 0; i < T.lag + 4; i++) { G.fn[F.FN.now] = performance.now(); submit(false, 1, false); await idle(); }
+  }
+  async function handOver(h) { // build 383 (spec 4.2, points 6 and 7): the plane of the parts h that the dart brought (proc/paper.js) stands at rest on the road below its tree. The largest whole plane that they make starts whole, and the parts that are left go into the stock, from which the spider builds on
+    const own = G.Gr, f = F.paper.form(G.St, h, F.device.holds()); if (f) { growth(GAME, f); await regrow(true); } else valleyStarts(); G.C.paused = false; await setOff();
+    const pk = G.Wn.pk, [a, b] = F.paper.stood(G.St, G.Gr.img); pk.sticks = Math.max(pk.sticks, h.sticks - a); pk.paper = Math.max(pk.paper, h.paper - b); pk.bands = Math.max(pk.bands, h.bands); pk.blades = Math.max(pk.blades, h.blades); pk.grew = pk.rank > 1; if (h.loot) F.loot.load(pk, h.loot, 0); if (G.Gr.fly.margs) G.Gr.fly.motor = F.keeper.motorOf(G.Wn);
+    const buf = (await snapNow()).buf.slice(0); if (f) { G.Gr = own; await regrow(true); } restoreFrom(buf); G.C.paused = false; // Home leads to the first plane again, as from any flight that has grown
   }
 
   async function boot() {
@@ -21034,6 +21109,7 @@ FBF.main = (function () {
     F.signs.attach($('ui')); // and their status icons (proc/signs.js)
     F.cardgame.attach($('ui'), $('cardDeck'), $('cardBin')); F.towhand.attach($('ui'), { U: () => G.Tow, W: BW, gun: () => { const p = G.Tow.foot; return planeSees(p[0], p[1], p[2] + 0.03); }, see: (p) => { F.touch.screen(G.T, F.nav.vp, p[0], p[1], p[2], G.canvas.clientWidth, G.canvas.clientHeight); return G.T.s; }, live: () => BW.flying && !G.testing && !G.C.paused && G.I.live && !!G.T && G.T.o >= 0, tell: (t) => F.cardgame.tell(t), shot: (U) => TX.say('shot', U.at) }); // the grapple
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
+    if ($('paper')) $('paper').onclick = function () { F.paper.press(G); }; // build 383: Paper start, or Skip dart while the dart flies
     $('accept').onclick = function () { F.accept.run({}); }; $('combat').onclick = function () { F.combat.run({}); }; // build 267: the birds' fights on their own (test/combat.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate
@@ -21052,20 +21128,23 @@ FBF.main = (function () {
     G.el.home = $('home'); G.el.home.onclick = function () { if (!G.testing && !G.C.paused && G.K[0] !== 0) F.inputs.push(G.I, 4, 0, 0, 0, performance.now()); }; // home from any flight (build 135): a cruise has no other end
     const qs = new URLSearchParams(location.search); if (qs.get('feathers') !== null) G.dress = F.loot.RANK[F.loot.RANK.length - 1]; // build 343 (Tony, 2026-12-30: "Add it"): the page's address with ?feathers starts each flight with the plane all in feathers, the golden eagle's (build 358; a merlin's before), to feel at once what a plane gets to square by square
     if (!G.dress) await F.store.open(); // (that page keeps nothing: the player's own flight stays saved as it is)
+    let hand = null; if (F.paper) { const how = F.paper.wants(G, qs, Date.now()); if (how) hand = await F.paper.fly(G, how, await F.store.get('flight')); } // build 383: the paper start (proc/paper.js), before the game asks for the GPU. hand: what the dart brought to the tree
     status('Opening the GPU...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
     try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     await plant(GAME); // build 157: the game's plane
     watchLoss(G.gpu.dev);
+    if (hand) { scaleApply(); G.back = F.place.onRoad(G.Wn, hand.s); valleyStarts(); F.paper.clearing(G, G.back.s); }
     let grew = false; { const how = F.device.wants(G); if (how) { resize(); scaleApply(); capsSync(); /* the world at the options' scale, as the first frame at home makes it */ try { grew = (await F.device.test(G, how)) && how === 'show'; } catch (e) { console.warn('the self test: ' + (e && e.message || e)); } } } // build 319: what this device carries, before the first flight (proc/device.js)
-    const saved = F.snapshot.older(await F.store.get('flight')), why = saved ? F.snapshot.check(saved, G.E) : 'none';
+    const saved = hand ? undefined : F.snapshot.older(await F.store.get('flight')), why = saved ? F.snapshot.check(saved, G.E) : 'none';
     const kept = F.place.read(await F.store.get('place')); if (kept) SK.t = kept.sky; // the sky goes on from where it was, and with it the season
     const Y = F.render.SKY; if (qs.get('night') !== null) SK.t = Math.floor(SK.t / (Y.day + Y.night)) * (Y.day + Y.night) + 0.9 * Y.day; // build 283: the page's address with ?night opens a minute before the moon comes, to look at the night without 8 minutes of waiting
     if (saved && !why) { let k = restoreFrom(saved); const up = F.place.up(saved, G); if (up > 0) { F.snapshot.lift(saved, G.E, up); k = restoreFrom(saved); } F.crew.load(G.Crew, await F.store.get('crew')); status('Resumed the saved flight at step ' + k + '. Touch to go on.');
       if (G.Wn.wood && G.K[0] !== 0 && !F.store.by('flight')) { const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; G.Wn.wood.open = { x: f[o + 1], y: f[o + 2], r: f[o + 27] }; } if (G.Wn.wood && G.K[0] !== 0 && !(+F.store.by('flight').slice(1) >= F.rocks.SINCE)) { /* build 362: and one saved before the rocks were hard may lie where a rock stands. None stands there until it goes home */ const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; F.rocks.clear({ x: f[o + 1], y: f[o + 2], r: f[o + 27] }); } } // build 256: this flight was saved before the trees came, so its plane may stand where a trunk would. No tree grows whose crown reaches over it (forestlab/woods.js's closed)
-    if (kept && kept.at && G.K[0] === 0) { G.back = kept.at; valleyStarts(); }
-    if (!saved || why) { G.C.paused = false; status(saved ? 'A saved flight did not fit (' + why + '), so a new flight starts.' : F.keeper.say(G.K, G.Wn, G.ring)); G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }
-    if (grew && G.K[0] === 0 && !G.C.paused) { // build 319: the plane that grew on the road stands there in its first size, and the flight has begun: the first touch, and its steps up to the first answer, with no picture from home between
-      const g = G.Wn.grow.glide; F.world.patchFor(G.Wn, g.c[0], g.c[1], 1, PF); F.inputs.insert(G.I, G.C.k + 1, 11, PF[0], PF[1], PF[2]); F.inputs.insert(G.I, G.C.k + 2, 2, 0, 0, 0); for (let i = 0; i < T.lag + 4; i++) { G.fn[F.FN.now] = performance.now(); submit(false, 1, false); await idle(); } }
+    if (hand) await handOver(hand); else if (F.paper) F.paper.clearing(G);
+    if (!hand && kept && kept.at && G.K[0] === 0) { G.back = kept.at; valleyStarts(); }
+    if (!hand && (!saved || why)) { G.C.paused = false; status(saved ? 'A saved flight did not fit (' + why + '), so a new flight starts.' : F.keeper.say(G.K, G.Wn, G.ring)); G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }
+    if (grew && !hand && G.K[0] === 0 && !G.C.paused) { // build 319: the plane that grew on the road stands there in its first size, and the flight has begun: the first touch, and its steps up to the first answer, with no picture from home between
+      await setOff(); }
     G.snapEvery = true; G.run = true;
     requestAnimationFrame(frame);
     const at = qs.get('accept'); if (at !== null) F.accept.run(at === '' ? {} : { rows: at === 'all' ? at : at.split(',') }); // build 269: the accept test by the page's address, or some of its rows

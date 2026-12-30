@@ -32,6 +32,7 @@
 //   in the same message: "When parts limit is off, and a feather type is selected, the builder should treat that feather type as available." So with the part limits off the picked bird's feathers are free, as sticks and paper are (proc/spider.js's plenty), and the tab says so
 // - Build 375 (Tony, 2026-12-30, 15:12 UTC, on the crew in dark mode: "Keep colors again, a setting." And on Pip's look: "all oth the chars should follow the chosen style, not just pips style. It's critter style setting."): the three looks have the name "Critter style" in the panel, since each critter has them (O.pip). Under it stand two buttons: in dark mode the critters keep
 //   their own colors (O.furs, the start), or they turn (render/tone.js's crew, proc/crewlook.js's OWN)
+// - Build 383 (Tony, 2026-12-30, 20:32 UTC: "Put a skip button in options for the dart.", and 2026-12-25 on the paper start button: "Beside Home"): one button beside Home. While the dart flies it skips it, and else it is Paper start (proc/paper.js)
 // The options live in localStorage under fbf2.opts, as a line of JSON. A page where storage fails keeps them for its own life.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
@@ -99,7 +100,7 @@ FBF.opts = (function () {
       hi.oninput = function () { let v = toVal(P, +hi.value); if (v < O[P.lo]) v = O[P.lo]; O[P.hi] = v; apply(); show(); save(); }; }
     E.btn.onclick = function () { E.box.hidden = !E.box.hidden; show(); };
     E.done.onclick = function () { E.box.hidden = true; };
-    for (const id of ['home', 'hidePanels', 'full', 'skel', 'accept', 'sendBird', 'combat']) { const b = $(id); if (b) b.addEventListener('click', function () { E.box.hidden = true; }); } // build 214: the buttons of the first two rows act (proc/main.js) and close the panel. Build 216: Home and the panels' switch among them
+    for (const id of ['home', 'hidePanels', 'full', 'skel', 'accept', 'sendBird', 'combat', 'paper']) { const b = $(id); if (b) b.addEventListener('click', function () { E.box.hidden = true; }); } // build 214: the buttons of the first two rows act (proc/main.js) and close the panel. Build 216: Home and the panels' switch among them
     for (const k of [0, 30, 60]) E.fps[k].onclick = function () { O.fps = k; O.own = true; apply(); show(); save(); };
     E.limOn = $('optLimOn'); E.limOff = $('optLimOff'); // build 206: the part limits
     if (E.limOn && E.limOff) for (const b of [E.limOn, E.limOff]) b.onclick = function () { O.limits = b === E.limOn; show(); save(); };

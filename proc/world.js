@@ -45,9 +45,9 @@ FBF.world = (function () {
     for (const c of caps) { c.a = c.a.map(Math.fround); c.b = c.b.map(Math.fround); c.r = Math.fround(c.r); }
     Wd.caps.splice(Wd.nFork, Wd.caps.length - Wd.nFork, ...caps); Wd.capsVer = (Wd.capsVer || 0) + 1;
   }
-  function roadStart(Wd, St, on, trim) { // build 202 (Tony's call A, 11:49): a cruise's start at rest on the road, under the start's tree's limb, on its gear (sit: its rims and its pin on the road), heading
+  function roadStart(Wd, St, on, trim, s) { // build 202 (Tony's call A, 11:49): a cruise's start at rest on the road, under the start's tree's limb, on its gear (sit: its rims and its pin on the road), heading
     // down the road, its velocity none. The keeper starts it at standby with a full band (proc/keeper.js), so the player's throttle takes it off the road
-    const V = valleyOf(Wd), T = FBF.valley.site(V), R = FBF.valley.road(V, T.s), st = sit(St, on), ph = -R.th, qz = [0, 0, Math.sin(ph / 2), Math.cos(ph / 2)], q = st.q;
+    const V = valleyOf(Wd), T = FBF.valley.site(V), R = FBF.valley.road(V, s === undefined ? T.s : s) /* build 383: s, the station of a start below a plane's tree (proc/place.js's onRoad) */, st = sit(St, on), ph = -R.th, qz = [0, 0, Math.sin(ph / 2), Math.cos(ph / 2)], q = st.q;
     const qq = [qz[3] * q[0] + qz[0] * q[3] + qz[1] * q[2] - qz[2] * q[1], qz[3] * q[1] - qz[0] * q[2] + qz[1] * q[3] + qz[2] * q[0], qz[3] * q[2] + qz[0] * q[1] - qz[1] * q[0] + qz[2] * q[3], qz[3] * q[3] - qz[0] * q[0] - qz[1] * q[1] - qz[2] * q[2]];
     return { v: [0, 0, 0], q: qq, c: [Math.fround(R.x), Math.fround(R.y), Math.fround(R.z - st.low + 0.0005)], trim: trim, valley: true, road: true, at: R };
   }

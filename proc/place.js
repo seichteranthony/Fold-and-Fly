@@ -31,10 +31,14 @@ FBF.place = (function () {
     let top = -Infinity; for (let d = 0; d <= AHEAD; d += 2) for (let e = -SIDE; e <= SIDE; e += SIDE) top = Math.max(top, z(d, e));
     return Object.assign(W.valleyStart(Wn.Wd, g, { x: p.x, y: p.y, z: Math.max(z(0, 0) + P.h, top + Math.max(S * W.VAL.h0, Wn.wood ? Wn.wood.tall(S) : 0)), th: p.th }), { say: 'Touch to go on: the start plane, in the air where your flight was in the valley.' });
   }
+  const NEAR = 60, RUN = 80; // m of the valley's own: how far from its tree a plane's start may lie along the road, and the take-off's way (Claude's numbers; Tony's 50 m from the tree are 100 of the valley's own at half its scale)
+  function onRoad(Wn, s) { // build 383: the start on the road below a plane's tree at the station s (spec 4.2 and 5.3): the place near it from which the road goes on the straightest. At rest, as the start at the house
+    const V = FBF.world.valleyOf(Wn.Wd), vy = FBF.valley, D = vy.DS, R = (q) => vy.road(V, q), bend = (q) => { let v = 0, a = R(q); for (let d = 4 * D; d <= RUN; d += 4 * D) { const b = R(q + d); v += Math.abs(Math.atan2(Math.sin(b.th - a.th), Math.cos(b.th - a.th))) + (b.kind === 2 ? 0.2 : 0) + (b.side !== a.side ? 0.2 : 0); a = b; } return v; };
+    let best = s, bv = Infinity; for (let d = -NEAR; d <= NEAR; d += 2 * D) { const q = Math.max(vy.SITE.s, Math.round((s + d) / D) * D), v = bend(q) + 0.004 * Math.abs(d); if (v < bv) { bv = v; best = q; } } const r = R(best); return { s: best, u: (r.u - vy.axis(V, best).cc) / V.S, h: 0, road: true }; }
   function up(buf, G) { // how far the flight of the snapshot that just came back has to go up (m): 0, unless its plane is under the ground
     if (G.K[0] === 0) return 0; const P = FBF.snapshot.joints(buf, G.E), K = G.St.gearKind, r = FBF.PHYS.build.gear.radius; let deep = 0, most = 0;
     for (let i = 0; i < G.St.n; i++) if (G.Sx.on[i] && !G.Sx.gone[i]) { const d = FBF.world.heightAt(G.Wn, P[8 * i] + P[8 * i + 4], P[8 * i + 1] + P[8 * i + 5]) - P[8 * i + 2] - P[8 * i + 6]; deep = Math.max(deep, d); most = Math.max(most, d + (K && K[i] === 1 ? r : 0)); }
     return deep > DEEP ? most + CLEAR : 0;
   }
-  return { at: at, note: note, read: read, shift: shift, start: start, up: up, VER: VER, DEEP: DEEP, CLEAR: CLEAR };
+  return { at: at, note: note, read: read, shift: shift, start: start, onRoad: onRoad, up: up, VER: VER, DEEP: DEEP, CLEAR: CLEAR };
 })();

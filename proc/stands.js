@@ -72,5 +72,5 @@ FBF.stands = (function () {
     Sx.sent.length = 0; Sx.left.fill(0); Sx.size = Math.max(stood(Sx), part[3] - 1); // build 253: with the parts that went out between that read and the snapshot
     Sx.want = part[0] === NONE ? -1 : part[0]; Sx.last = part[1] === NONE ? -Infinity : part[1]; Sx.pwant = part[2];
   }
-  return { make: make, middle: middle, design: design, turn: turn, setHome: setHome, record: record, read: read, look: look, sizeAt: sizeAt, word: word, words: words, put: put, save: save, load: load };
+  return { HEAD: HEAD, make: make, middle: middle, design: design, turn: turn, setHome: setHome, record: record, read: read, look: look, sizeAt: sizeAt, word: word, words: words, put: put, save: save, load: load };
 })();

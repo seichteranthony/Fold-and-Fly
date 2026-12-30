@@ -1,6 +1,6 @@
 # The dart page
 
-`dartlab/index.html` is a page of its own: build 94's paper dart in the new physics, in the game's painted valley. The game does not read this folder, and this folder changes nothing in the game.
+`dartlab/index.html` is a page of its own: build 94's paper dart in the new physics, in the game's painted valley. From build 383 on the game opens this page in a frame for its paper start (`proc/paper.js`; Tony, 2026-12-30: "Put them in"). There `page.js` gets a host from the game: the opening to play, the parts that the player has, and where to hand the parts over. The test buttons are away, nothing points to the plane in the tree, and the scene at the tree waits until there are parts for the first plane. By itself the page works as before. A build of the game does not build this page: run `python3 -I dartlab/build.py` when a module that it takes has changed.
 
 Tony, 2026-12-30: "build the dart for the new physics, such that hits crumple it nice and realistic till it can't fly. The spider mends, but stopped is stopped, there is only one magic lifting wind that starts us off at 2/3rds treetop height."
 

@@ -13,6 +13,7 @@ ORDER = [  # the modules, in the order in which the page runs them; a .wgsl file
     ('test/cpu_step.js', ''), ('test/cpu_air.js', ''), ('test/accept.js', ''), ('test/combat.js', ''),
     ('forestlab/tree.js', ''), ('forestlab/woods.js', ''), ('forestlab/store.js', ''), ('forestlab/paint.js', ''), ('forestlab/limbs.js', ''), ('render/grove.js', ''), ('render/quill.js', ''), ('render/bubble.js', ''), ('render/faces.js', ''), ('render/hand.js', ''), ('render/gilt.js', ''), ('render/match.js', ''), ('render/globe.js', ''), ('render/coil.js', ''), ('render/dials.js', ''), ('render/lives.js', ''), ('render/tags.js', ''), ('render/chest.js', ''), ('render/marks.js', ''), ('render/page.js', ''), ('render/shop.js', ''), ('render/small.js', ''), ('render/slide.js', ''), ('render/flex.js', ''), ('render/glow.js', ''), ('render/burst.js', ''), ('render/hook.js', ''),  # build 256: the trees and the brush. render/hook.js puts them between the game and its first drawing, so it comes after all that it wraps
     ('proc/talk.js', ''), ('proc/says.js', ''), ('proc/signs.js', ''),  # the crew's talk
+    ('proc/paper.js', ''),  # the paper start: the dart's page in a frame
     ('proc/main.js', ''),
 ]
 MARK = '<!--SCRIPTS-->\n'  # the place of the modules in shell.html

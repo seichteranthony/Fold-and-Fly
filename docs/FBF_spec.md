@@ -71,11 +71,12 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 382 against the game
+### 2.1 Build 383 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 382):
+**Built** (the new code, builds 95 to 383):
+- The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -97,7 +98,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - The options (4.5), the save of a flight (16), smooth frames (15), the accept test on the phone (15.6), and the self test that finds what a device carries (15.8, b319).
 
 **In build 94, not yet in the new code** [b94]:
-- The paper phase (10): the fold round, the dart, its controls and its camera, and the falcon.
+- The rest of the paper phase (10): the fold round, and the falcon. The dart itself is in since b383.
 - The engines: the hamster's weight, his arrival and his skills (his picture and his run are in since b268: 11.1). The auto manager is in since b216. Tony, 2026-12-18, 15:25: "There are engine examples that are good prototypes with some issues to smooth out in build 94, and a working auto manager."
 - The birds of tier 4 (12.1), and the spider's pilot and her feathers (11.2). Her catch is in since b231 (6.4).
 - The other trims (9.4): the reactive trim, the rudder linkage, the loose-part trim, and the throttle trim's cap.
@@ -108,9 +109,8 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 
 - The road's tunnels and the rim wind (5).
 - The rest of the final look (5.1) comes with the fire's spread (13.11): the match-head pops, char, smoke and flames of the performance spec (16). Tony, 2026-12-29, 20:41 UTC, to the offer of the pops alone: "Not yet. That doesn't sound right. That's fire propagation stuff maybe." The ink burst of a hard hit is in build 324. The birds are complete as they are: cut paper outside our drawing, and strokes from the first contact on (12.9; Tony, 2026-12-29: "The birds have two modes, they are in like another storybook concept and transform when they attack."). The wings' larger bend is in build 310, loose paper curls in build 308, and the creases in the paper are in build 305 (5.1). The farmyard at the start is in build 301 (5.3). The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
-- The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
-- The spider's two scenes, the rule of the starts and the paper start button (4.2), the Remove ads button (4.6), and the games of the campfire nights (13.12; the camp itself is in build 306).
+- The Remove ads button (4.6), and the games of the campfire nights (13.12; the camp itself is in build 306).
 
 **Waits for Tony's specs**: 2.5.
 
@@ -267,9 +267,19 @@ The run's loop is not built. The new code has the matchstick plane's flight alon
 - **Home**: the player starts again in the start plane (9.1), when the parts at hand can build it. With too few parts, Home leads to a paper start. [Claude's reading: a game over goes by the same test. Today Home makes the start plane for free (9.1), so with the stock it takes its parts from there.]
 - **The paper start button**: the player can choose a paper start. The button stands beside Home, in the options' Game tab (Tony, 2026-12-25, 18:02: "Beside Home"). [Claude's readings: it takes the place of build 94's Fold button. A paper start loses nothing: the standing plane's parts go into the stock, and the waiting plane is built from them.]
 
+**How it is built** [b383; `proc/paper.js`, `dartlab/`; Tony, 2026-12-30, 20:32 UTC, to "Should I put the new dart and both intros in the live game?": "Put them in" and "Put a skip button in options for the dart."]:
+- The dart's page runs in a frame over the game's canvas, before the game asks for the GPU. So one of the two works at a time, and both pages stay as they are.
+- It opens the first start of this build on a device, also over a saved flight; a start with no saved flight; a start more than a week after the last save; and a press of Paper start. [Claude's readings. A flight that an older build saved has no time and counts as new.]
+- Charlotte's house plays until it was seen up to the wind. After that the short intro plays, once for each launch, also when Paper start is what opens the dart. The next Paper start of the same visit begins with the wind.
+- **Skip dart** stands beside Home in the options' Game tab while the dart flies, and the same button is **Paper start** in the plane. A skip changes nothing: the saved flight goes on, or the start plane stands at the house. In the scene at the tree a skip goes straight on to the plane. While an opening plays, its own Skip goes on to the wind, and the options' button is away.
+- A paper start keeps the parts: the saved flight's plane and its stock go into the waiting plane, with its bands, its blades, its chests and its feathers. A square of feathers on the plane counts as paper [Claude's]. The saved flight itself ends when the player starts in the plane at the tree.
+- The scene at the tree waits for the parts of the first plane: 393 sticks and 130 squares today. With fewer, the page says what is missing, and another dart flies on with the parts. [Claude's reading of "too few parts to build the first plane".]
+- The plane starts whole in the largest size that the parts make, up to what the device carries (15.8), with its cabin from two engines on, and the parts that are left go into the stock. Home leads to the first plane.
+- It stands on the road within 60 m of the valley's own from the tree's station, where the road goes on the straightest. No tree's crown reaches over it. [Claude's]
+
 Tony's calls on the run (2026-12-02):
 - A dart that stops ends its own flight, and so does a falcon that catches it. The waiting plane keeps every part, and it waits in the next tree (in place of build 94's first garage, 2026-12-21). A new dart continues the run.
-- After a paper start, the dart is the only way to the plane. No button launches the waiting plane, and the skip button of build 26 goes. (Until 2026-12-25 this held for every start.)
+- After a paper start, the dart is the only way to the plane. No button launches the waiting plane, and the skip button of build 26 goes. (Until 2026-12-25 this held for every start.) [Since b383 one button in the options leaves the dart: Tony, 2026-12-30, 20:32 UTC: "Put a skip button in options for the dart."]
 - Nothing on the screen tells the player about the waiting plane. The player discovers it.
 - The waiting plane never grows larger than its bands can keep in flight (9.1).
 

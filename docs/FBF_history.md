@@ -5020,3 +5020,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **The check at the first start is shorter.** The page compares the new step with the old one once on each GPU. On Tony's phone that took 22.7 s, most of it to compile each kernel twice. Now the old step takes the 75 kernels that did not change from the new one, and only 6 are compiled twice.
 
 **Checks here.** 845 of 845 unit tests in `test/unit.js`, four of them new, and the other test files. The growth's check on the software GPU, with the glued joint and the old label in it: within 0.15 um of the CPU step. The first start's check: right, no joint off, no break differs. The six crashes of build 378 again, with the game's own page on the CPU step, up to step 5000 each: no part broke after a repair began, with the quick solve on the float in most steps. Not seen on a phone. Its first start there runs the check of the step once.
+
+### Build 383: the paper dart comes first (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 20:32 UTC, to "Should I put the new dart and both intros in the live game?": "Put them in" and "Put a skip button in options for the dart."
+
+**What changed.** The game opens with the paper start of spec 4.2: Charlotte's scene with the title, the dart, the plane in the tree, and then the plane of the collected parts on the road below it. A saved flight of less than a week goes on as before, but for the first start of this build. One button beside Home in the options is Skip dart while the dart flies and Paper start in the plane.
+
+**How.** The dart's page (`dartlab/`) runs in a frame before the game asks for the GPU (`proc/paper.js`), so the two never share a device or a module. It hands over its parts and the tree's station. `proc/main.js`'s `handOver` starts the largest whole plane of those parts, puts the rest into the stock, and takes the flight over as a snapshot into the page's normal growth, so Home leads to the first plane. The growth's numbers moved out of `plant` into `growth`, with no other change. A save now holds its time (`proc/store.js`). `proc/place.js`'s `onRoad` finds the start below the tree, and `proc/world.js`'s `roadStart` takes a station.
+
+**Checks here.** 896 of 896 tests in `test/unit.js`, six of them new (`test/unit_paper.js`), and `dartlab/test.js`. In node, with a stand-in for the page and the software GPU: the dart's page as the game opens it, from the short intro to the hand-over; a plane with one engine and one with two that stand whole and at rest on the road below the tree, with no GPU error; a Paper start, its count of the parts, a skip, and the saved flight that goes on. Not seen in a browser or on a phone.
