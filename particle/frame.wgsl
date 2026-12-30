@@ -1614,7 +1614,7 @@ fn rkHit(id: u32, dt: f32) { // the stone meets the part id: what breaks, and th
 
 fn stress(t: u32) -> f32 { let lt = lnk[t]; let d = bitcast<f32>(lt.z); return max(0.0, 2.0 * lne[3u * t].w * (length(dif(xP(lt.y), xP(lt.x))) - d) / d); } // a paper tie's strips' stress (N/m): 2 k (l - d) / d on its square's diagonal d in pull, and none in push (Tony at build 117)
 var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<workgroup> ovn: array<u32, 64>;
-const WIND = 1.25; const GALE = 0.3; // proc/loot.js's (test/unit_loot.js holds them together)
+const WIND = 1.25; const GALE = 0.57; // proc/loot.js's (test/unit_loot.js holds them together)
 @compute @workgroup_size(64) fn over(@builtin(local_invocation_index) li: u32) { // build 190 (Tony, 2026-12-16, 21:25 to 21:41; test/cpu_step.js's over), one workgroup after press: overspeed. While
   // the air acts, a glued paper seam of the plane lets go when its square's airspeed (the mean velocity of its four corners, less the wind) passes Wd.s.y times the seam's dice, one seam at a
   // time: the charge (pcs's header + 8) fills with the slots' game time in whole microseconds up to Wd.s.z, and when it is full the seam most past its limit lets go (the lowest seam on a tie)
@@ -2950,7 +2950,7 @@ fn holdShare(k: u32, t: f32, j: u32) -> f32 { // the share of a hold's load that
   for (var e = 0u; e < 4u; e++) { if (ed[e] == NONE || glued(m, e, mrk[min(ed[e], D.s.y - 1u)]) < 0.5) { continue; } let mine = select(0.0, 0.5, c[e] == j || c[(e + 1u) & 3u] == j); if (e == g) { return mine; } n += 1.0; w += mine; }
   return select(0.0, w / n, n > 0.0);
 }
-const SLICK = 0.74; const SEAM = 78.0; const RUB = 0.2; // proc/loot.js's (test/unit_loot.js holds them together)
+const SLICK = 0.74; const SEAM = 78.0; const RUB = 0.6; // proc/loot.js's (test/unit_loot.js holds them together)
 const BAREDRAG = 4.0; // PHYS.build.stick.cd over cdEdge (test/unit.js holds them together)
 fn gonePaper(s: u32) -> bool { return s == 1023u || (mrk[D.s.y + s] & 15u) == 15u; } // is there no paper on square s (1023: no square)
 fn rubOf(s: u32) -> f32 { let w = mrk[cntAt(D.s.y + s)]; return select(1.0, 1.0 - RUB * f32((w >> 16u) & 255u) / SEAM, (w & 0xF000u) != 0u); } // build 358: how much air rubs on square s, over paper's (proc/loot.js's rubOf)

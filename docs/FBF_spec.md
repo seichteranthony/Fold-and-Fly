@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 358 against the game
+### 2.1 Build 359 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 358):
+**Built** (the new code, builds 95 to 359):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -521,7 +521,7 @@ Each break comes at a slot's end, so its load moves to the links nearby in the n
 - **Overspeed** [Tony, 2026-12-16, 21:25 and 21:37: "Oh, when speed is over 7ish, we should start losing squares to overspeed", and "A. but it should be very gradual if we're scaling by glue dice, put critical fails down near 5. And calc each seam so all have to fail for it to fly away. Very spread out, maybe a global proc cap, like a few per second"]. A seam's limit is 7 m/s times its dice, at the square's own airspeed. One seam lets go at a time, the most past its limit first, at most 3 a second [Claude's number from "a few per second"]. **The zip** [Tony, 2026-12-17: "A." and "Like a whole square"]: a seam's limit falls with the square root of its square's seams that still hold, so a whole square, a whole strip too, holds to 7 m/s times its dice, and a square with fewer seams lets go sooner.
 - **The paper's flag** [Tony, 2026-12-17, 22:08: "Skip paper that would peel"]: a square that would peel again at once, if the spider patched it now, carries a flag. The spider leaves it until the plane slows. Since b221 the flag has two more meanings. A square that stands out of its shape gets no paper, because new paper would let go at once. And a bare square once a corner of it stood off its shape by 0.35 of what paper takes needs a stick across [Claude's number, 0.5 up to b221: in the lab an end of the start plane's bare nose cracked while its squares stood off by 0.4 of it].
 - **New dice for each build** [Tony, 2026-12-16, 21:41: "When the spider repairs stuff it should get new dice"]: each part counts its builds, and the dice's hash reads the count.
-- **A square of feathers** [b262]: its seams take its kind's share of the energy that tears paper off, with the same dice, and it weighs its kind's share of paper (12.18). So overspeed, hits and bends take it later. Overspeed gives it 1.27 times the speed on top of that for the worst kind and 1.55 times for the best [1.25 for all at b341; by its kind b358, Claude's], because a plane all in feathers flies that much faster.
+- **A square of feathers** [b262]: its seams take its kind's share of the energy that tears paper off, with the same dice, and it weighs its kind's share of paper (12.18). So overspeed, hits and bends take it later. Overspeed gives it 1.29 times the speed on top of that for the worst kind and 1.82 times for the best [1.25 for all at b341; by its kind b358; more for the best b359, Claude's], because a plane all in feathers flies that much faster.
 
 Still to build:
 - **Paper's glue strings** [Tony after build 198]: "The sticky glue breaks that string out are meant to be on the paper that falls off. So it can dangle speed lost squares a bit before breaking away." Today only a stick's cracked end has a string.
@@ -645,7 +645,7 @@ The handoff's known limits list the solver's open faults (the contact's change a
 - **Each body on its own lattice** [Tony's call C after build 144, and at build 146: "We're in the middle of aero. Finish."]. Each body flies on its own lattice, and the flow between the bodies comes from their true places in each step. When a part breaks off, its panels leave the plane's lattice and join their own part's in the next steps, four a step [b240]. Until then they fly as flat plates.
 - **The flaps bend** [b132]: a strip's angle turns its spars' rest direction at their roots, so the glue pulls the strip to its angle, and the lattice meets the bent strip at its true place (9.3).
 - **The props' pull** [b156, Tony's "B" at build 154: the props pull with a steady force]: each prop pulls its hull's front joint along that joint's own nose, so a prop on a broken-off part pulls that part. Each prop takes its share of the lever's pull by the trim's differential (Tony's "B" at build 166) [b167]. A prop pulls once its band spar is built [b166].
-- **A stick feels drag along its length.** A brace counts as paper for drag (an arcade cheat, build 72). A stick at the edge of paper takes the same faired drag while a square on it has paper, and four times as much, a bare stick's, once none has. Feathers lie over the wood at them, so each feather square at an edge or a brace takes a share of that stick's drag away, 76% for the worst kind and all of it for the best, and a feather square rubs up to a fifth less on the air than a paper one [b341, by its kind b355, the rub b358: 12.18] [b222; Tony, 2026-12-24, 09:57, on lean coverings: "likely higher drag"]. Up to b221 a plane that lost its coverings flew with less drag than before.
+- **A stick feels drag along its length.** A brace counts as paper for drag (an arcade cheat, build 72). A stick at the edge of paper takes the same faired drag while a square on it has paper, and four times as much, a bare stick's, once none has. Feathers lie over the wood at them, so each feather square at an edge or a brace takes a share of that stick's drag away, 76% for the worst kind and all of it for the best, and a feather square rubs up to three fifths less on the air than a paper one [b341, by its kind b355, the rub b358, b359: 12.18] [b222; Tony, 2026-12-24, 09:57, on lean coverings: "likely higher drag"]. Up to b221 a plane that lost its coverings flew with less drag than before.
 - **The stall onset of the plane as it stands** [b205]: all the flat paper of a body stalls as one wing, at an angle that comes from its own span and area. A plane that grows, and one that lost a part, stalls as the plane that it is. Builds 166 to 204 gave each panel the onset of the smallest plane that has it, so the older half of a two-engine plane's wing stalled 3 degrees later than the newer half, and the plane flew with one wing's strips down.
 
 Still to build:
@@ -843,7 +843,7 @@ Still to build:
   - Against 4 blades, 8 make 9 to 23% more peak thrust, and 16 make 23 to 40% more (at 4 m/s, and at rest). For the same thrust 8 blades take 11 to 26% less power, and 16 take 17 to 40% less.
   - The player's blades go onto the working engines in pairs, evenly, from the middle engine out (`fit` in `proc/keeper.js`). What the engines cannot hold waits in the counters. Home and a lost engine keep them [Claude's pick, told to Tony with build 216].
 
-- **The gear** [b358, Claude's, for Tony's "It feel feel fast. Like 50% for golden eagle." on the "Same engine"]: the pitch of the blades goes with the plane. The gear is how much faster than with paper the plane flies level on the same power, 1 for a plane of paper and up to 1.55 for one all in the golden eagle's feathers. At the gear g a prop pulls at g times the speed with the same turns, and takes g times the torque. The engine has the power that it had, so a geared prop pulls less at a stand (three quarters at the gear 1.5) and more at speed. The band lasts as long, and the plane gets that much farther on it. The auto trim finds the gear for the plane as it stands (9.4).
+- **The gear** [b358, Claude's, for Tony's "It feel feel fast. Like 50% for golden eagle." on the "Same engine"]: the pitch of the blades goes with the plane. The gear is how much faster than with paper the plane flies level on the same power, 1 for a plane of paper and up to 1.83 for one all in the golden eagle's feathers [b359]. At the gear g a prop pulls at g times the speed with the same turns, and takes g times the torque. The engine has the power that it had, so a geared prop pulls less at a stand (three quarters at the gear 1.5, two thirds at 1.8) and more at speed. The band lasts as long, and the plane gets that much farther on it. The auto trim finds the gear for the plane as it stands (9.4).
 
 **The engine as built** [b164 to b201, `proc/motor.js`, the keeper's engine in `proc/keeper.js`]:
 - Build 94's rubber motor, with the numbers of `PHYS.motor` and `PHYS.hamster`: strands for the plane's need at full power (below), a prop matched to the band's torque at the speed of the plane's level flight with that count of engines (b209; the whole plane's glide before), a governor that holds the speed that the lever sets, from standby (1% of the full pull) to full.
@@ -1665,23 +1665,23 @@ Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bi
 - **The counter**: a drawn chest stands under the small viewport while there is one to open, with the count of the pile at its foot. A feather under its lid shows which bird left the oldest one. A new chest flies there from its bird's place in the picture.
 - **To open**: a tap opens the oldest chest. "Open all" opens the pile. The contents are on board at once, and they show under the chest for some seconds. The flight goes on meanwhile, with no panel over it. A pile holds 24 chests, and one more opens the oldest by itself, so none is lost.
 - **What is in it**: the bird's own feathers, and finds of bands, sticks or paper. A bird's points are its tier times its level (`TIER` in `proc/waves.js`). It leaves feathers for one square and for one more with each point, twice as many when it was beaten. What a shot knocked off before is not in it: that fell [b340]. It leaves one find, and one more for each four points, eight at the most: 1 to 3 bands, or 5, 10 or 15 sticks or squares. So a merlin of level 1 leaves 6 feathers, and the golden eagle 153, or 306 when it is beaten.
-- **The feathers are natural paper** (9.1): three make one square. Each kind is a little better than the one before it [b355; Tony, 2026-12-30, 07:11 UTC: "Make each birds feathers have slightly different properties from worst to best"]. The order is that of what the birds cost in the waves (12.14), so a harder bird has better feathers. Its grip (the energy that tears its seams, against paper's), its weight, the share of the drag of the wood under it that it takes away, and how much less it rubs on the air follow from its place, in even steps [the order and the numbers are Claude's]. The worst is about as good as every feather was at first, and the best makes the plane half as fast again [b358; Tony, 07:34 UTC: "I was thinking to go up to golden eagle, not down. It feel feel fast. Like 50% for golden eagle."]:
+- **The feathers are natural paper** (9.1): three make one square. Each kind is a little better than the one before it [b355; Tony, 2026-12-30, 07:11 UTC: "Make each birds feathers have slightly different properties from worst to best"]. The order is that of what the birds cost in the waves (12.14), so a harder bird has better feathers. Its grip (the energy that tears its seams, against paper's), its weight, the share of the drag of the wood under it that it takes away, and how much less it rubs on the air follow from its place, in even steps [the order and the numbers are Claude's]. The worst is about as good as every feather was at first, and the best makes the plane about three quarters faster than paper [half as fast again at b358; Tony, 07:34 UTC: "I was thinking to go up to golden eagle, not down. It feel feel fast. Like 50% for golden eagle.", and after he flew that, 08:17: "Faster." b359]:
 
 | Feather, the worst first | Grip | Weight | Drag taken off the wood | Less rub on the air | A plane all in it is faster by | Its colors on the plane |
 |---|---|---|---|---|---|---|
-| Magpie | 1.10 | 0.96 | 76% | 2% | 23% | black with a green shine and a white end [b328] |
-| Woodpecker | 1.20 | 0.92 | 78% | 3% | 25% | black with white spots and a red end [b331] |
-| Owl | 1.30 | 0.88 | 80% | 5% | 27% | sand with brown bars, gray dust and a cream end [b332] |
-| Merlin | 1.41 | 0.84 | 82% | 6% | 29% | blue gray with dark bars |
-| Jay | 1.52 | 0.80 | 84% | 8% | 31% | bright blue with fine black bars and a pale blue end [b333] |
-| Peacock | 1.64 | 0.77 | 86% | 9% | 33% | green with a golden shine and an eye of copper, blue and violet [b334] |
-| Raven | 1.76 | 0.73 | 88% | 11% | 35% | black with a blue shine |
-| Starling | 1.89 | 0.70 | 90% | 12% | 37% | dark, with a green and violet shine and pale tips |
-| Goose | 2.02 | 0.66 | 92% | 14% | 39% | brown, darker toward a wide cream end [b339] |
-| Pelican | 2.16 | 0.62 | 94% | 15% | 41% | white with a black end [b317] |
-| Bald eagle | 2.30 | 0.58 | 96% | 17% | 44% | brown with a white end |
-| Falcon | 2.44 | 0.54 | 98% | 18% | 46% | slate with cream bars |
-| Golden eagle | 2.59 | 0.50 | 100% | 20% | 49% | gold with brown bars |
+| Magpie | 1.10 | 0.96 | 76% | 5% | 24% | black with a green shine and a white end [b328] |
+| Woodpecker | 1.20 | 0.92 | 78% | 9% | 26% | black with white spots and a red end [b331] |
+| Owl | 1.30 | 0.88 | 80% | 14% | 29% | sand with brown bars, gray dust and a cream end [b332] |
+| Merlin | 1.41 | 0.84 | 82% | 18% | 31% | blue gray with dark bars |
+| Jay | 1.52 | 0.80 | 84% | 23% | 35% | bright blue with fine black bars and a pale blue end [b333] |
+| Peacock | 1.64 | 0.77 | 86% | 28% | 38% | green with a golden shine and an eye of copper, blue and violet [b334] |
+| Raven | 1.76 | 0.73 | 88% | 32% | 42% | black with a blue shine |
+| Starling | 1.89 | 0.70 | 90% | 37% | 46% | dark, with a green and violet shine and pale tips |
+| Goose | 2.02 | 0.66 | 92% | 42% | 51% | brown, darker toward a wide cream end [b339] |
+| Pelican | 2.16 | 0.62 | 94% | 46% | 55% | white with a black end [b317] |
+| Bald eagle | 2.30 | 0.58 | 96% | 51% | 61% | brown with a white end |
+| Falcon | 2.44 | 0.54 | 98% | 55% | 66% | slate with cream bars |
+| Golden eagle | 2.59 | 0.50 | 100% | 60% | 72% | gold with brown bars |
 
 The speed is that of the start size with one engine. With two and three engines it is up to 6% more.
 
@@ -1689,24 +1689,24 @@ The speed is that of the start size with one engine. With two and three engines 
 - **The flight** [b341; Tony, 2026-12-29, 21:09 UTC: "It's meant to have much less drag, more lift, and be faster." 21:10: "Same engine and shape though. Not a whole new thing. This is meant to be a thing we slowly shift the paper to. It's better paper." 2026-12-30: "Make it stronger"]: the numbers are Claude's, in the stronger of two sets that Tony had to choose from. The best feathers have them whole, and the others a little less of the first two [b355].
   - **Less drag**: the plumes lie over the wood at them. The sticks along the squares and the braces near them make 42 to 45% of the drag of a paper plane in level flight. Each feather square at a stick takes its kind's share of that stick's part away, so between the golden eagle's feathers alone a stick has none, and between the magpie's a quarter [b355].
   - **More lift**: a wing's strip of feathers is arched by 6% of its chord, and each feather square bends its own part of the arch. The picture does not show it: the plane keeps its shape.
-  - **Smoother** [b358]: a feather square rubs less on the air than paper, up to a fifth less for the golden eagle's, on the wing and on the body.
+  - **Smoother** [b358]: a feather square rubs less on the air than paper, up to three fifths less for the golden eagle's [a fifth at b358, b359], on the wing and on the body.
   - **Faster**: the auto trim turns what the feathers save into speed (9.4), and the props' gear goes with it (9.2) [b358]. So the plane flies level on the engine power that it takes with paper.
 
-With the golden eagle's feathers [b358]:
+With the golden eagle's feathers [b359]:
 
 | At the throttle's center | Paper | A quarter in feathers | Half | All | Thrust, paper to all |
 |---|---|---|---|---|---|
-| One engine | 3.37 m/s | 3.57 | 3.99 | 5.02 | 121 to 81 mN |
-| Two engines | 4.03 m/s | 4.43 | 4.95 | 6.20 | 322 to 213 mN |
-| Three engines | 3.76 m/s | 4.07 | 4.61 | 5.83 | 340 to 221 mN |
+| One engine | 3.37 m/s | 3.61 | 4.15 | 5.79 | 121 to 70 mN |
+| Two engines | 4.03 m/s | 4.51 | 5.18 | 7.29 | 322 to 181 mN |
+| Three engines | 3.76 m/s | 4.13 | 4.80 | 6.85 | 340 to 188 mN |
 
-All in feathers of one kind [b358]:
+All in feathers of one kind [b359]:
 
 | At the throttle's center | Paper | Magpie | Merlin | Raven | Golden eagle |
 |---|---|---|---|---|---|
-| One engine | 3.37 m/s | 4.15 | 4.32 | 4.51 | 5.02 |
-| Two engines | 4.03 m/s | 5.09 | 5.31 | 5.55 | 6.20 |
-| Three engines | 3.76 m/s | 4.77 | 4.97 | 5.21 | 5.83 |
+| One engine | 3.37 m/s | 4.18 | 4.45 | 4.78 | 5.79 |
+| Two engines | 4.03 m/s | 5.12 | 5.47 | 5.90 | 7.29 |
+| Three engines | 3.76 m/s | 4.80 | 5.12 | 5.54 | 6.85 |
 
 - **To feel it at once** [b343; Tony, 2026-12-30: "Add it"]: the page's address with `?feathers` starts each flight with the plane all in the golden eagle's feathers [a merlin's up to b357]. A new body rolls out in paper there too, and the spider dresses it at once, since she has feathers of every bird for all of it [every bird: b355]. So each primary color can be tried there. That page saves nothing and leaves the player's own flight as it is.
 - **Who puts them on**: the spider. A new body rolls out in paper, always: while it waits beside the plane, on its way and when it arrives [b352; Tony, 2026-12-30: "that's an easy to drop piece and feathers don't refund." "Paper rolls out. Always."]. With nothing else to do she dresses the plane: a feather square takes the place of a paper one in one step, so the wing never has a hole, and the paper goes back on board. No bird and no float waits for this work. Once no paper is left, a better feather takes the place of a worse one [b358; Tony, 2026-12-30, 07:34 UTC: "Replace them."]: first beside a square on the other side that wears it already, then a pair at a time, the worst kind first and from the tips in. The feathers that give way are lost ("feathers don't refund"). What she builds or mends by hand takes feathers before paper, in the kind that the square on the other side has [b262], and is of paper while that kind is out [b352].

@@ -4681,3 +4681,25 @@ The band's power for it is 0.95 to 1 times that of the paper plane, so a charge 
 **Checks here.** 646 of 646 unit tests, one of them new. The air of feathers on the GPU is within 0.023 uN of the CPU on every joint, with seven kinds mixed. The page with `?feathers` on the software GPU: the plane flew level at 5.9 m/s on the lab's thrust, and slowed smoothly while the spider changed it to the magpie's. No GPU error. Not seen on a phone.
 
 **Open**: from build 352, whether the feathers of a part that the spider takes off are lost.
+
+### Build 359: golden eagle feathers fly three quarters faster than paper (2026-12-30)
+
+**Why.** Build 358 had them half as fast again, and asked if that feels fast enough. Tony, 2026-12-30, 08:17 UTC: "Faster. And deploy it to main." How much faster is Claude's pick.
+
+**What changed.** Two numbers. The best feather rubs 60% less on the air than paper, where build 358 had 20% (`RUB`), and the kinds below it follow in even steps. A golden eagle's square stands 1.82 times the speed that takes a paper one off, where it stood 1.55 times (`GALE`), so the faster plane keeps its distance to that speed. The gear, the trim and the engine power follow from build 358's rules. A plane of paper flies as before.
+
+| All in feathers of | One engine, at the throttle's center | Two engines | Three engines |
+|---|---|---|---|
+| paper | 3.37 m/s on 121 mN | 4.03 on 322 | 3.76 on 340 |
+| the magpie | 4.18 on 97 (+24%) | 5.12 on 255 | 4.80 on 265 |
+| the merlin | 4.45 on 91 (+32%) | 5.47 on 240 | 5.12 on 248 |
+| the raven | 4.78 on 85 (+42%) | 5.90 on 223 | 5.54 on 231 |
+| the golden eagle | 5.79 on 70 (+72%) | 7.29 on 181 (+81%) | 6.85 on 188 (+82%) |
+
+**In the lab** (`tools/fly_rigid.js`, 8 s each, one, two and three engines): at full throttle the golden eagle's plane climbs 10.4, 14.1 and 11.5 m. In a turn with the tail's stick it keeps its height. After a full pull of the tail for 1 s it zooms, slows to 2.5 m/s and ends up to 3.3, 5.0 and 5.8 m lower (build 358: 1.8, 2.9 and 3.2 m). In a hard roll held for 4 s it dives up to 4.9, 5.3 and 7.3 m (build 358: 4.4, 4.3 and 8.0 m, paper 3.4, 2.8 and 4.5 m).
+
+**The lab's own step** was too long for these speeds. Above 5 m/s the air damps the pitch so fast that the lab's plane swung from step to step, which the game's step does not do, and it dived too deep (16 m). It takes two or more parts of a step now. So build 358's 11.8 m for three engines was 8.0 m.
+
+**In the game on the software GPU**: the hard roll held for 3 s with three engines reaches 11.6 m/s and loses 9.2 m. No feather square came off. Up to 5 glued ends let go, and the spider had mended them all 3 s later. A paper plane in the same roll had up to 7 squares with a peeled edge. With two engines nothing broke. The start plane flies level at 6.8 m/s, and from the road at full throttle it leaves the ground after 12 m, as in build 358.
+
+**Checks here.** 646 of 646 unit tests. No GPU error. Not seen on a phone.
