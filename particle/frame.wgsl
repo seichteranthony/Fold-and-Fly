@@ -2259,7 +2259,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
   let c = sqr[SQ * s]; let ed = sqr[SQ * s + 1u];
   if (mrk[poffAt(s)] == 0u && gst(c.x) == 0u && gst(c.y) == 0u && gst(c.z) == 0u && gst(c.w) == 0u && bholds(ed.x) && bholds(ed.y) && bholds(ed.z) && bholds(ed.w)) { // build 192: not a square that would peel again (the paper's flag, over) // whole in its place. Paper of it that still flies goes (Tony: the repair takes its place back)
     mrk[nS + s] = 0u; mrk[cntAt(nS + s)] = ((mrk[cntAt(nS + s)] + 1u) & 0xFFFu) | (u32(S.hd[0].w + 0.5) << 12u); // build 262: with the material that the input names (feathers, or 0: paper). A square that is whole takes it too, in place of what it was made of. build 190: and new dice for its seams
-    for (var t = 0u; t < PPV; t++) { pap[PPV * s + t] = vec4<f32>(0.0); }
+    pclear(PPV * s); // (build 345: the feathers that flew off it before fly on)
   }
 }
 @compute @workgroup_size(64) fn grwB(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a joint, after grwS: the joint that joined is in the step and on the plane. One thread raises the generation, so the CPU reads the structure,
@@ -2380,6 +2380,24 @@ fn pown(s: u32, cq: u32, was: u32, d: vec3<f32>, ri: u32) -> vec3<f32> { // corn
 fn pput(o: u32, off: vec3<f32>, K: f32, v: vec3<f32>, offp: vec3<f32>, E1: vec3<f32>, om: vec3<f32>, dt: f32, E2: vec3<f32>) {
   pap[o] = vec4<f32>(off, K); pap[o + 1u] = vec4<f32>(v, 0.0); pap[o + 2u] = vec4<f32>(offp, 0.0); pap[o + 3u] = vec4<f32>(E1, 0.0); pap[o + 4u] = vec4<f32>(om, dt); pap[o + 5u] = vec4<f32>(E2, 0.0);
 }
+// ---- Feathers that come off (build 345; Tony, 2026-12-30: "In a situation the paper(feathers) would fly off, the three feather puff out and dissipate. One in 6 loose feathers floats away. For performance."). A square of feathers whose last edge lets go flies no sheet: it leaves the step at once (kind 11), so it
+// costs no loose square's work. Its three feathers are the picture's alone (render/brush.wgsl's vsPf). For them rows 4 and 5 keep where the middle of the three is in the world and how old they are (s), and the middle's velocity and a word: the kind of the feathers and how the square lay as it let go (plie). Nothing else uses the two rows while the square is not loose, so she can build the
+// square anew while the old feathers still fly. The middle goes as a feather that falls flat, with the step's own plate and air. Up to build 344 they flew as loose sheets
+const PUFFS = 5.0; // s: how long the rows hold it (the longest that the picture shows a feather: vsPf)
+fn puffy(o: u32) -> bool { return pap[o + 5u].w > 0.5; }
+fn pclear(o: u32) { for (var r = 0u; r < select(PPV, 4u, puffy(o)); r++) { pap[o + r] = vec4<f32>(0.0); } }
+fn plie(E1: vec3<f32>, E2: vec3<f32>) -> u32 { // a frame in 20 bits: E1 on the octahedron, 6 bits a way, and E2's angle round it, 8 bits (brush.wgsl's lieOf reads it)
+  let n = E1.xy / (abs(E1.x) + abs(E1.y) + abs(E1.z)); let m = select((1.0 - abs(n.yx)) * select(vec2<f32>(-1.0), vec2<f32>(1.0), n >= vec2<f32>(0.0)), n, E1.z >= 0.0); let q = vec2<u32>(clamp(m * 31.5 + 32.0, vec2<f32>(0.0), vec2<f32>(63.0)));
+  let u = punit(cross(select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), abs(E1.z) > 0.9), E1), vec3<f32>(0.0, 1.0, 0.0)); let a = atan2(dot(E2, cross(E1, u)), dot(E2, u)); return q.x | (q.y << 6u) | ((u32((a / 6.28318530718 + 1.0) * 256.0) & 255u) << 12u);
+}
+fn puffAt(s: u32, o: u32) { // the square has just begun to fly as a sheet (ploose): it leaves, and its feathers go on from there
+  let x0 = xP(sqr[SQ * s].x); let w = f32(((mrk[cntAt(D.s.y + s)] >> 12u) & 15u) | (plie(pap[o + 3u].xyz, pap[o + 5u].xyz) << 4u)); let p = x0.h.xyz + (x0.l.xyz + pap[o].xyz); let v = pap[o + 1u].xyz;
+  pap[o] = vec4<f32>(0.0, 0.0, 0.0, 11.0); for (var r = 1u; r < 4u; r++) { pap[o + r] = vec4<f32>(0.0); } pap[o + 4u] = vec4<f32>(p, 0.0); pap[o + 5u] = vec4<f32>(v, w);
+}
+fn puffOn(o: u32, dt: f32) { // one slot of it
+  let a = pap[o + 4u]; let b = pap[o + 5u]; if (a.w + dt > PUFFS) { pap[o + 4u] = vec4<f32>(0.0); pap[o + 5u] = vec4<f32>(0.0); return; }
+  let W = S.wind.xyz - (b.xyz + dt * S.acc.xyz); var v = S.wind.xyz - W / (1.0 + (D.c.w * D.e.w / (2.0 * Wd.q.x)) * length(W) * dt); var p = a.xyz + dt * v; if (Wd.n.y == 1u) { let gz = groundZ(p.x, p.y) + 0.005; if (p.z < gz) { p.z = gz; v = vec3<f32>(0.0); } } pap[o + 4u] = vec4<f32>(p, a.w + dt); pap[o + 5u] = vec4<f32>(v, b.w);
+}
 fn punit(v: vec3<f32>, f: vec3<f32>) -> vec3<f32> { let l = length(v); return select(f, v / max(l, 1e-30), l > 1e-12); } // v's direction, or f where v is too short
 fn psel(q: u32, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>, d: vec3<f32>) -> vec3<f32> { return select(select(select(a, b, q == 1u), c, q == 2u), d, q == 3u); } // corner q's vector of four
 fn prest(s: u32, p: u32, q: u32) -> f32 { // the rest distance between two corners of square s: a side's stick (a free edge: the edge that faces it), or a diagonal's tie
@@ -2440,14 +2458,15 @@ fn ploose(s: u32, o: u32, was: u32, dt: f32) {
   let s = gi.x;
   if (s >= nQ()) { return; }
   let o = PPV * s; let g = pglue(s); let K = pkind(g); let st0 = pap[o]; let was = u32(st0.w + 0.5); let dt = old[3u * D.s.x].x; // the slot's time, as commit left it
-  if (noPaper(mrk[D.s.y + s])) { pap[o] = vec4<f32>(0.0, 0.0, 0.0, 11.0); for (var r = 1u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); } return; } // build 156: a square that is not built has no paper, as one that left
-  if (pleft(s)) { pap[o] = vec4<f32>(0.0, 0.0, 0.0, 11.0); for (var r = 1u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); } return; } // build 152: a square that a part that left holds by each of its glued edges leaves with the part, and it shows no more. A loose square flies on by itself
+  if (puffy(o)) { puffOn(o, dt); } // build 345
+  if (noPaper(mrk[D.s.y + s])) { pclear(o); pap[o].w = 11.0; return; } // build 156: a square that is not built has no paper, as one that left
+  if (pleft(s)) { pclear(o); pap[o].w = 11.0; return; } // build 152: a square that a part that left holds by each of its glued edges leaves with the part, and it shows no more. A loose square flies on by itself
   if (K == 9u) { // build 149: a square with no glued edge flies
     if (was == 11u || (was >= 9u && u32(S.t.z + 0.5) == D.s.x + s + 1u)) { // build 150: it left the step (kind 11), or it leaves in this step: the step's input names it (its number is joints + s). No state is left, and it shows no more
-      pap[o] = vec4<f32>(0.0, 0.0, 0.0, 11.0); for (var r = 1u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); }
+      pclear(o); pap[o].w = 11.0;
       return;
     }
-    ploose(s, o, was, dt); return;
+    ploose(s, o, was, dt); if (was < 9u && plumed(s)) { puffAt(s, o); } return;
   }
   // Build 224 (Tony, 2026-12-24, 17:12: "I'm noticing paper hanging that pops into place instead of smoothly sliding."): a sheet that hangs, and whose edges hold again, is glued in the structure at once, but its picture turns on its old hinge to its place first
   // (test/cpu_step.js's paper is the reference). Row 3 holds the slide: the angle at its start, its time, and 1 while it runs
@@ -2469,7 +2488,7 @@ fn ploose(s: u32, o: u32, was: u32, dt: f32) {
       shut = true;
     }
   }
-  if (K == 0u) { for (var r = 0u; r < PPV; r++) { pap[o + r] = vec4<f32>(0.0); } return; }
+  if (K == 0u) { pclear(o); return; }
   pap[o + 3u] = vec4<f32>(0.0);
   let H = phinge(s, K); let a = H.a; let flap = K < 5u;
   if (was != K) { // a new sheet starts where its paper lies, at its hinge's velocity

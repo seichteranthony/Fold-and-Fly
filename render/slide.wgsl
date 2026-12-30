@@ -26,7 +26,7 @@ fn carrier() { // the mean place and the mean turn of the joints that carry the 
 @compute @workgroup_size(64) fn slideG(@builtin(global_invocation_id) gi: vec3<u32>) { // reads: the first thread the carrier, and each its joint and its part
   let i = gi.x; if (i == 0u) { carrier(); }
   if (i < tab[0]) { let t = HEAD + 12u * i; if (tab[t + 1u] == 1u) { let s = tab[t + 2u]; let o = 8u + 6u * i; tmp[o] = pos[2u * s]; tmp[o + 1u] = pos[2u * s + 1u]; tmp[o + 2u] = old[3u * s]; tmp[o + 3u] = old[3u * s + 1u]; tmp[o + 4u] = trn[2u * s]; tmp[o + 5u] = trn[2u * s + 1u]; } }
-  if (i < tab[1]) { let c = tab[HEAD + 12u * tab[0] + i]; if ((c & 3u) == 3u) { let s = c >> 2u; tmp[partAt() + i] = vec4<f32>(bitcast<f32>(mrk[s] & 0x7fffu), 0.0, 0.0, 0.0); let nS = tab[2]; if (i >= nS) { for (var e = 0u; e < 6u; e++) { tmp[paperAt() + 6u * (i - nS) + e] = pap[6u * (s - nS) + e]; } } } }
+  if (i < tab[1]) { let c = tab[HEAD + 12u * tab[0] + i]; if ((c & 3u) == 3u) { let s = c >> 2u; tmp[partAt() + i] = vec4<f32>(bitcast<f32>(mrk[s] & 0x7fffu), f32(mrk[tab[1] + s] >> 12u), 0.0, 0.0); let nS = tab[2]; if (i >= nS) { for (var e = 0u; e < 6u; e++) { tmp[paperAt() + 6u * (i - nS) + e] = pap[6u * (s - nS) + e]; } } } }
 }
 @compute @workgroup_size(64) fn slideJ(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a joint of the picture's own
   if (gi.x >= tab[0]) { return; } let t = HEAD + 12u * gi.x; let j = tab[t]; let kind = tab[t + 1u]; let w = pos[2u * j].w; let R0 = tmp[1]; let R1 = tmp[3]; let a = f3(t + 4u); let b = f3(t + 8u);
@@ -37,6 +37,8 @@ fn carrier() { // the mean place and the mean turn of the joints that carry the 
 }
 @compute @workgroup_size(64) fn slideP(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a part
   let p = gi.x; if (p >= tab[1]) { return; } let c = tab[HEAD + 12u * tab[0] + p]; let k = c & 3u; if (k == 0u) { return; } let nS = tab[2];
+  // Build 345: and what it is made of, in the upper 20 bits of its count (proc/loot.js; a stick's bit there: proc/ants.js): a part that rides has its own, and a new square what the page names (its material and 1, over the lowest 2 bits; 0: as the steps have it)
+  let mat = select(c >> 2u, u32(tmp[partAt() + p].y) + 1u, k == 3u); if (mat != 0u && k != 2u) { let at = tab[1] + p; mrk[at] = (mrk[at] & 0xfffu) | ((mat - 1u) << 12u); }
   if (p < nS) { if (k == 3u) { mrk[p] = bitcast<u32>(tmp[partAt() + p].x); } else { mrk[p] = select(96u, 0x40000000u, k == 1u); } return; } // (bit 30: a stick with no load on its glue, which the brush takes as at rest)
   let q = p - nS; if (k == 3u) { mrk[p] = bitcast<u32>(tmp[partAt() + p].x); for (var i = 0u; i < 6u; i++) { pap[6u * q + i] = tmp[paperAt() + 6u * q + i]; } return; }
   mrk[p] = select(255u, 0u, k == 1u); if (k == 1u) { for (var i = 0u; i < 6u; i++) { pap[6u * q + i] = vec4<f32>(0.0); } }

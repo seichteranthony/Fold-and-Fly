@@ -737,7 +737,7 @@ FBF.cpuStep = (function () {
     } else {
       const s = p - nS, holds = (k) => k === FBF.frame.NONE || (O.brk[k] & 100) === 0;
       if (!O.poff[s] && [0, 1, 2, 3].every((e) => !gone[St.sq[s * 8 + e]] && holds(St.sq[s * 8 + 4 + e]))) { O.brk[nS + s] = 0; // build 192: not a square that would peel again (the paper's flag)
-         O.pap.fill(0, s * PP, (s + 1) * PP); O.cnt[p] = ((O.cnt[p] + 1) & 0xfff) | ((mat || 0) << 12); out = 0; } // build 190: and new dice for its seams
+         clear(O.pap, s * PP); O.cnt[p] = ((O.cnt[p] + 1) & 0xfff) | ((mat || 0) << 12); out = 0; } // build 190: and new dice for its seams
     }
     O.pc.gen++; O.pc.cnt = [-1, -1, -1]; // the generation, and counts that no summary gives: the search starts again in this step (searchStep; grwB)
     FBF.frame.masses(St, O.brk, O.m, O.vane); // build 170 (particle/frame.wgsl's masJ, after grwS): each joint's mass from its built parts, so a part's mass comes with it
@@ -1230,11 +1230,12 @@ FBF.cpuStep = (function () {
     const St = O.St, P = O.pap, C = FBF.PHYS.build, rate = FBF.PHYS.air.rho * FBF.PHYS.plate.cn90 / (2 * C.paper), x = O.x, W0 = wind || [0, 0, 0];
     for (let s = 0; s < St.nQ; s++) {
       const o = s * PP, K = paperKind(St, O.brk, s), was = P[o + 3];
-      if (EN.bare(O.brk[St.nS + s])) { for (let t = 0; t < PP; t++) P[o + t] = 0; P[o + 3] = 11; continue; } // build 156 (particle/frame.wgsl's Q_NONE): a square that is not built has no paper, as one that left
-      if (paperLeft(St, O.brk, s)) { for (let t = 0; t < PP; t++) P[o + t] = 0; P[o + 3] = 11; continue; } // build 152: a square that a part that left holds by each of its glued edges leaves with the part. A loose square flies on by itself
+      if (P[o + 23] > 0.5) puffOn(P, o, dt, acc, W0, rate, O.W); // build 345
+      if (EN.bare(O.brk[St.nS + s])) { clear(P, o); P[o + 3] = 11; continue; } // build 156 (particle/frame.wgsl's Q_NONE): a square that is not built has no paper, as one that left
+      if (paperLeft(St, O.brk, s)) { clear(P, o); P[o + 3] = 11; continue; } // build 152: a square that a part that left holds by each of its glued edges leaves with the part. A loose square flies on by itself
       if (K === 9) { // build 149: a square with no glued edge flies
-        if (was === 11 || (was >= 9 && leave === St.n + s)) { for (let t = 0; t < PP; t++) P[o + t] = 0; P[o + 3] = 11; continue; } // build 150: it left the step (kind 11), or it leaves in this slot. Only its kind stays
-        paperLoose(O, s, was, dt, acc, W0); continue;
+        if (was === 11 || (was >= 9 && leave === St.n + s)) { clear(P, o); P[o + 3] = 11; continue; } // build 150: it left the step (kind 11), or it leaves in this slot. Only its kind stays
+        paperLoose(O, s, was, dt, acc, W0); if (was < 9 && FBF.loot.kindOf(O.cnt[St.nS + s])) puffAt(O, s); continue;
       }
       // Build 224 (Tony, 2026-12-24, 17:12: "I'm noticing paper hanging that pops into place instead of smoothly sliding."): a sheet that hangs, and whose edges hold again (the spider patched it, or mended a stick under it), is glued in the structure at once,
       // but its picture turns on its old hinge to its place first, with no jump in its speed. Row 3 holds the slide: the angle at its start, its time, and 1 while it runs. Up to build 223 it stood in its place in the next step
@@ -1249,7 +1250,7 @@ FBF.cpuStep = (function () {
             for (let t = 0; t < 3; t++) { P[o + t] = d1[t]; P[o + 4 + t] = (H.l * d1[t] - H.l * dw[t] + H.dc[t]) / dt; P[o + 8 + t] = dw[t]; } P[o + 7] = cu; P[o + 11] = sv; P[o + 12] = th0; P[o + 13] = tm; P[o + 14] = 1; P[o + 15] = 0; continue;
           }
           shut = true; } }
-      if (K === 0) { for (let t = 0; t < PP; t++) P[o + t] = 0; continue; }
+      if (K === 0) { clear(P, o); continue; }
       P[o + 12] = 0; P[o + 13] = 0; P[o + 14] = 0; P[o + 15] = 0;
       const H = paperHinge(O, s, K), a = H.a, perp = (v) => { const d = vdot(v, a); return [v[0] - d * a[0], v[1] - d * a[1], v[2] - d * a[2]]; };
       if (was !== K) { // a new sheet starts where its paper lies, at its hinge's velocity: its far end at the joints that held it, or at a loose corner's own place when the square was a fold
@@ -1289,6 +1290,13 @@ FBF.cpuStep = (function () {
     p &= 3; q &= 3; if (((p + 2) & 3) === q) return St.L64[St.nS + 2 * s + (p & 1)];
     const e = ((p + 1) & 3) === q ? p : q, k = St.sq[s * 8 + 4 + e]; return St.L64[k === 0xFFFFFFFF ? St.sq[s * 8 + 4 + ((e + 2) & 3)] : k];
   }
+  // ---- Feathers that come off (build 345; particle/frame.wgsl's puffAt, puffOn, pclear and plie have the reasons): the square leaves at once, and rows 4 and 5 carry the middle of its three feathers for the picture
+  const PUFFS = 5; function clear(P, o) { const n = P[o + 23] > 0.5 ? 16 : PP; for (let t = 0; t < n; t++) P[o + t] = 0; }
+  function plie(E1, E2) { const s1 = Math.abs(E1[0]) + Math.abs(E1[1]) + Math.abs(E1[2]), n = [E1[0] / s1, E1[1] / s1], m = E1[2] >= 0 ? n : [(1 - Math.abs(n[1])) * (n[0] >= 0 ? 1 : -1), (1 - Math.abs(n[0])) * (n[1] >= 0 ? 1 : -1)], q = m.map((v) => Math.floor(Math.max(0, Math.min(63, v * 31.5 + 32))));
+    const u = vunit(vcross(Math.abs(E1[2]) > 0.9 ? [1, 0, 0] : [0, 0, 1], E1)) || [0, 1, 0], a = Math.atan2(vdot(E2, vcross(E1, u)), vdot(E2, u)); return q[0] | (q[1] << 6) | ((Math.floor((a / 6.28318530718 + 1) * 256) & 255) << 12); }
+  function puffAt(O, s) { const P = O.pap, o = s * PP, j = O.St.sq[s * 8], R = (r) => [P[o + r], P[o + r + 1], P[o + r + 2]], w = FBF.loot.kindOf(O.cnt[O.St.nS + s]) | (plie(R(12), R(20)) << 4), p = R(0), v = R(4); P.fill(0, o, o + PP); P[o + 3] = 11; for (let t = 0; t < 3; t++) { P[o + 16 + t] = O.x[j * 3 + t] + p[t]; P[o + 20 + t] = v[t]; } P[o + 23] = w; }
+  function puffOn(P, o, dt, acc, W0, rate, W) { if (P[o + 19] + dt > PUFFS) { P.fill(0, o + 16, o + PP); return; } const w = [0, 1, 2].map((t) => W0[t] - (P[o + 20 + t] + dt * acc[t])), f = 1 / (1 + rate * Math.hypot(w[0], w[1], w[2]) * dt); let v = w.map((x, t) => W0[t] - x * f); const p = v.map((x, t) => P[o + 16 + t] + dt * x);
+    if (W) { const gz = FBF.world.stepZ(W, p[0], p[1]) + 0.005; if (p[2] < gz) { p[2] = gz; v = [0, 0, 0]; } } for (let t = 0; t < 3; t++) { P[o + 16 + t] = p[t]; P[o + 20 + t] = v[t]; } P[o + 19] += dt; }
   function paperLoose(O, s, was, dt, acc, W0) {
     const St = O.St, P = O.pap, o = s * PP, x = O.x, xm = O.xm, NONE = 0xFFFFFFFF, c = (e) => St.sq[s * 8 + (e & 3)], ed = (e) => St.sq[s * 8 + 4 + (e & 3)], X = (J) => [x[J * 3], x[J * 3 + 1], x[J * 3 + 2]], Xo = (J) => [xm[J * 3], xm[J * 3 + 1], xm[J * 3 + 2]];
     const C = FBF.PHYS.build, rho = FBF.PHYS.air.rho, nu = FBF.PHYS.air.nu, cn = FBF.PHYS.plate.cn90, sig = C.paper, La = St.L64[ed(0) === NONE ? ed(2) : ed(0)], Lb = St.L64[ed(1) === NONE ? ed(3) : ed(1)], j0 = c(0), X0 = X(j0), d0 = vsub(X0, Xo(j0));

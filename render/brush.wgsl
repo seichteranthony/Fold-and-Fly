@@ -125,7 +125,7 @@ fn bent(s: u32) { // a slot of time of a loose sheet's bend
   for (var e = 0u; e < RIMS; e++) { let c = rimAt(e); clw[o + 2u + BENDS + e] = vec4<f32>(onBend(&P, S, c.x, c.y) + vec3<f32>(0.0, 0.0, low), 1.0); }
 }
 @compute @workgroup_size(64) fn foldC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a paper square: its strip's pull now, softly, or the bend of a loose one
-  if (gi.x >= u32(bru.p.x)) { return; } let s = itOf(u32(bru.v.z + bru.v.w) + gi.x); let on = qcr[4u * s].w; if (on == 2.0) { bent(s); return; } if (on == 0.0) { return; }
+  if (gi.x >= u32(bru.p.x)) { return; } let s = itOf(u32(bru.v.z + bru.v.w) + gi.x); if (pap[6u * s + 5u].w > 0.5 && pap[6u * s].w < 8.5 + select(0.0, 9.0, pap[6u * s].w > 10.5)) { let n = arrayLength(&clw) / SHW; clw[SHW * (n - 1u - atomicAdd(&cli[25], 3u) / 3u)].w = f32(s); } /* build 345: feathers that fly off it (vsPf). A loose sheet has none, so the two lists, from the two ends, never meet */ let on = qcr[4u * s].w; if (on == 2.0) { bent(s); return; } if (on == 0.0) { return; }
   let r = fdt[1u + 3u * s]; let l = bitcast<u32>(r.z); if (l == 0u) { fow[s] = vec4<f32>(0.0, WHOLE, 0.0, 0.0); return; }
   var F = 0.0; for (var i = l & 0xffffu; i < (l & 0xffffu) + (l >> 16u); i++) { F += length(air[AIRH + AIRD * i + 6u].xyz); } let n = F * r.w * fdt[0].y;
   let b = fow[s]; fow[s] = vec4<f32>(select(slowly(vec2<f32>(select(0.0, b.x, b.y == WHOLE)), vec2<f32>(n)).x, n, bru.g.w > 0.5), WHOLE, 0.0, 0.0);
@@ -340,6 +340,34 @@ fn vane(k: u32, q: vec2<f32>, ax: f32, ay: f32) -> vec3<f32> { // ax, ay: how mu
   let far = smoothstep(0.10, 0.30, max(ax * 1.5, ay)); return mix(c, mix(PAPER, C, 0.85 * WASH), far); // so small that a feather is a few pixels: its wash alone
 }
 const WASH = 0.60; const LINE = 0.017; // how much of a bird's color lies on the paper, and the ink's width at a tip in shares of the square [Claude's numbers]
+
+// ---- Feathers that come off (build 345; Tony, 2026-12-30: "In a situation the paper(feathers) would fly off, the three feather puff out and dissipate. One in 6 loose feathers floats away. For performance."). The step has let the square go, and keeps where the middle of its three feathers is, how old they are and how the square lay (particle/frame.wgsl's puffAt).
+// Each of the three leaves its place on the square, out to its side and off the sheet, turns over and is gone in less than a second, from its thin parts on, as ink on wet paper goes. One in six lives longer: it rocks down slowly, and the wind takes it. They are the picture's alone: ten corners each, and no work for the step
+const PUFF = 0.85; const FLOAT = 4.5; const SIXTH = 1.0 / 6.0; // s: how long a feather shows, and one that floats away [Claude's numbers]
+struct PfOut { @builtin(position) p: vec4<f32>, @location(0) q: vec2<f32>, @location(1) @interpolate(flat) v: vec2<u32>, @location(2) @interpolate(flat) l: vec3<f32>, } // q: across the feather (-1 to 1) and from its root to its tip; v: what it is made of with the square's number (vane), and its own dice; l: its share of the square, and how much of its time is over
+fn lieOf(w: u32) -> array<vec3<f32>, 2> { // particle/frame.wgsl's plie: the two ways of the square's sides
+  let m = (vec2<f32>(f32(w & 63u), f32((w >> 6u) & 63u)) - 31.5) / 31.5; var e = vec3<f32>(m, 1.0 - abs(m.x) - abs(m.y)); if (e.z < 0.0) { let f = (1.0 - abs(e.yx)) * select(vec2<f32>(-1.0), vec2<f32>(1.0), e.xy >= vec2<f32>(0.0)); e = vec3<f32>(f, e.z); } let E1 = normalize(e);
+  let u = normalize(cross(select(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(1.0, 0.0, 0.0), abs(E1.z) > 0.9), E1)); let a = 6.2831853 * f32((w >> 12u) & 255u) / 256.0; return array<vec3<f32>, 2>(E1, cos(a) * u + sin(a) * cross(E1, u));
+}
+fn shares(s: u32, n: u32) -> vec2<f32> { let r3 = rn(s); let a = 0.253 + 0.16 * r3; let b = 0.587 + 0.16 * fract(r3 * 37.0); return vec2<f32>(select(select(0.0, a, n == 1u), b, n == 2u), select(select(a, b, n == 1u), 1.0, n == 2u)); } // where feather n of square s begins and ends across it (vane)
+fn spin(v: vec3<f32>, k: vec3<f32>, a: f32) -> vec3<f32> { return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1.0 - cos(a)); }
+@vertex fn vsPf(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> PfOut {
+  var o: PfOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let s = u32(clr[SHW * (arrayLength(&clr) / SHW - 1u - ii / 3u)].w + 0.5); let n = ii % 3u; let A = pap[6u * s + 4u]; let B = pap[6u * s + 5u]; let word = u32(B.w + 0.5); let id = (3u * s + n) ^ (word * 2654435761u);
+  let h = vec4<f32>(rn(id), rn(id + 101u), rn(id + 211u), rn(id + 307u)); let back = (1.0 - cam.a.x) * STEPT; let t = max(0.0, A.w - back); let floats = rn(id + 401u) < SIXTH; let T = select(PUFF * (0.75 + 0.35 * h.x), FLOAT, floats); if (t >= T) { return o; }
+  let c = sqr[6u * s]; let r0 = rst[c.x].xyz; let r1 = rst[c.y].xyz; let r2 = rst[c.z].xyz; let r3 = rst[c.w].xyz; let du = r1.y + r2.y - r0.y - r3.y; let dw = r2.y + r3.y - r0.y - r1.y; let up = abs(du) > abs(dw); let E = lieOf(word >> 4u); let L1 = distance(r0, r1); let L2 = distance(r0, r3); // (plumeAt: which way of the square runs along the plane)
+  var X = select(E[0], E[1], up); var Y = select(E[1], E[0], up) * select(1.0, -1.0, select(dw, du, up) > 0.0); var N = cross(X, Y); let wide = select(L1, L2, up); let long = select(L2, L1, up); let z = shares(s, n); let e = 1.0 - exp(-t / 0.13);
+  let go = normalize(X * (f32(n) - 1.0 + 0.7 * (h.x - 0.5)) + N * (1.8 * (h.y - 0.5)) + Y * (0.9 * h.z - 0.3) + vec3<f32>(0.0, 0.0, 0.35)); var C = A.xyz - back * B.xyz + X * ((0.5 * (z.x + z.y) - 0.5) * wide) + go * (long * (0.9 + 1.1 * h.w) * e);
+  let k = normalize(X * (h.y - 0.5) + Y * (h.z - 0.5) * 0.6 + N * (h.w - 0.5) + vec3<f32>(0.0, 0.0, 0.01)); var a = (1.6 + 2.2 * h.x) * (1.0 - exp(-t / 0.45));
+  if (floats) { let w = 2.6 + 1.2 * h.y; let g = smoothstep(0.1, 0.9, t); let q = 6.2832 * h.z; let way = vec3<f32>(cos(q), sin(q), 0.0); C += way * (long * g * (0.9 * sin(w * t) + 0.55 * t)) + vec3<f32>(0.0, 0.0, 0.72 * max(0.0, -B.z) * t + 0.16 * long * g * cos(2.0 * w * t)); a += 0.55 * g * cos(w * t); } // it falls at about a quarter of the speed of a flat sheet, and rocks from side to side
+  X = spin(X, k, a); Y = spin(Y, k, a); N = spin(N, k, a); let y = f32(vi / 2u) / 4.0; let f = select(-1.0, 1.0, (vi & 1u) == 1u); let b = 2.0 * y - 1.0; let P = C + X * (0.5 * f * (z.y - z.x) * wide * mix(1.08, 0.78, e)) + Y * ((y - 0.5) * long) + N * (long * 0.20 * e * (b * b - 0.33));
+  o.p = cam.vp * vec4<f32>(P, 1.0); o.q = vec2<f32>(1.08 * f, y); o.v = vec2<u32>((word & 15u) | (s << 4u), id); o.l = vec3<f32>(z, t / T); return o;
+}
+@fragment fn fsPf(i: PfOut) -> @location(0) vec4<f32> { // the same feather that lay on the square (vane), cut out: a bare quill, full sides with a split in one of them, and its own tip, with ink round it and along its shaft
+  let s = i.v.x >> 4u; let n = select(0u, 1u, i.l.x > 0.0) + select(0u, 1u, i.l.x > 0.5); let fx = fwidth(i.q.x); let fy = fwidth(i.q.y); let f = i.q.x; let y = i.q.y; let h = rn(3u * s + n + 7919u); let g = fract(h * 57.0);
+  let len = 1.0 - 0.34 * g * g; let lean = 0.30 * (h - 0.5); let fs = clamp(abs(f - lean) / (1.0 + abs(lean)), 0.0, 1.0); let tip = len - 0.27 * fs * sqrt(fs); let side = 0.07 + 0.93 * smoothstep(0.13, 0.46, y / len) - 0.45 * smoothstep(0.045, 0.0, abs(y / len - 0.50 - 0.12 * h + 0.16 * abs(f))) * step(0.42, abs(f)) * step(0.0, f * (h - 0.5)); let away = max((abs(f) - side) / max(fx, 1e-4), (y - tip) / max(fy, 1e-4)); // px outside its outline
+  let hair = tex(f * 34.0 + f32(i.v.y % 251u) * 5.0, y * 21.0 + 90.0 * h); let gone = 1.3 * smoothstep(0.18, 1.0, i.l.z); let there = smoothstep(gone - 0.3, gone, 0.15 + 0.7 * hair + 0.15 * (1.0 - abs(f))); let cover = smoothstep(0.7, -0.7, away) * there; if (cover <= 0.004) { discard; return vec4<f32>(0.0); }
+  let x = clamp(mix(i.l.x, i.l.y, 0.5 + 0.5 * clamp(f / max(side, 0.1), -0.98, 0.98)), 0.0, 1.0); let c = mix(vane(i.v.x, vec2<f32>(x, min(y, tip - 0.02)), 0.5 * fx * (i.l.y - i.l.x), fy), INK, max(0.75 * smoothstep(-2.0, -0.6, away), 0.55 * smoothstep(0.035 * (1.2 - y) + fx, 0.03 * (1.2 - y), abs(f)) * step(y, 0.82 * len))); return vec4<f32>(tone(c), cover);
+}
 
 // ---- The paper: clean white, and a shade darker from its inside. It hides what lies behind it
 @vertex fn vsSq(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { // the paper as the light behind the camera sees it, for its shadow (draw.wgsl's vsS), from the corners that paperB has: each square that shows, but for one that rests on the ground
