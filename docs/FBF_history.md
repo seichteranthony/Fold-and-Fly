@@ -4703,3 +4703,27 @@ The band's power for it is 0.95 to 1 times that of the paper plane, so a charge 
 **In the game on the software GPU**: the hard roll held for 3 s with three engines reaches 11.6 m/s and loses 9.2 m. No feather square came off. Up to 5 glued ends let go, and the spider had mended them all 3 s later. A paper plane in the same roll had up to 7 squares with a peeled edge. With two engines nothing broke. The start plane flies level at 6.8 m/s, and from the road at full throttle it leaves the ground after 12 m, as in build 358.
 
 **Checks here.** 646 of 646 unit tests. No GPU error. Not seen on a phone.
+
+### Build 360: large waves run faster (2026-12-30)
+
+Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 20.6 ms a step (calm rounds: 5) and 67% of the game's speed. He was told at 07:54 that this comes next.
+
+**The cause.** Not the birds' pictures and not their number. A step with the whole solve costs about four times one of free flight (`calm` in `proc/keeper.js`), and three things brought the whole solve in the air: the spider's webs on a chunk, a bird that holds on, and the gun's kick (20 to 50 steps a shot). After the first hit of wave 99 there was nearly always one of the three, so 1600 of its 2800 steps took it.
+
+**The change** (spec 6.7).
+- In the air these three take one round with the contacts' kernels. On the ground and on the float they keep the whole solve, since her webs broke sticks there with one round (build 288).
+- Webs alone in the air go in pairs of steps, as free flight does. A hold or a kick goes alone.
+- After a break the whole solve stays for 4 steps, for 12 since build 326.
+- The crane, a cut, a part that leaves, a near stone or fist, and a surface that comes fast bring it as before.
+
+**How it was measured.** A round of the Combat test, flown live with the old rule, then its log flown again with both rules on the software GPU: the same birds' blows at the same steps and places.
+- Merlin level 1: the same ends, edges and mass, 4 cm apart. Starlings level 10: the same, 7 cm apart after 6 s. Falcon level 4: the same at each mark, 4 cm apart 3 s after the hit.
+- Golden eagle level 10: 51 ends and 34 edges broke with both, the mass was the same, and the mends went on alike (19 and 21 ends open at the end). 4 cm apart after 4.5 s.
+- Wave 99: with the new rule from 0.8 s before the eagle's blow on, 96 ends broke for 94, and 62 stayed open for 56. With the new rule from the start the plane was 5 cm off when the logged blow came, so it met another spot and 159 broke. The old rule from the same 5 cm on gave 166. So the place of the blow made that difference, not the solve. In a live flight a bird aims at the plane where it is.
+- Golden eagle level 10 against five props: 404 ends broke with the old rule and 412 with the new one. The old rule flown again with one single step more under the whole solve gave 463, 406 and 423, so the difference is chance.
+- A goose level 1 that sat for 13 s: nothing broke with both, and the plane was 6 mm lower after 50 m.
+- The steps of wave 99: 1596 with the whole solve before, 135 now. A step took 34 ms before and 16 now, on the software GPU with other tests beside it.
+
+**Checks here.** 647 of 647 unit tests, one of them new. Rounds of the Combat test on the software GPU, on the page of this build: merlin 1, eagle 10, goose 1 and wave 99 with two props, and starlings 10, falcon 4 and wave 99 with five: all seven right, no GPU error. (Flown before the join with build 359, whose feathers touch no step of the solve.) Not seen on a phone.
+
+**Still slow**: a plane that rolls on the ground while the spider webs a chunk takes the whole solve in nearly every step (some 60 ms against 9 to 30 in the air, here). That is the second half of wave 99, once the plane is down.
