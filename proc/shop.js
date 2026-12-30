@@ -21,7 +21,7 @@ FBF.shop = (function () {
   const cost = (way, n) => (way === 'feathers' ? n : way === 'cards' ? 0 : Math.ceil(n * one / B.VAL[way])); // a price of n feathers in another kind
   function gives(it, D) { // the player's cards that pay for the thing it, as the choices that he goes through: one card of its own grade for a card, and Scrap cards for a heap. A burn card and one of the very same kind are none, and a card with a bonus comes last
     const r = it.c ? it.c.rank : 0, m = it.c ? 1 : Math.max(1, Math.round(it.n / SCRAP)), L = all(D).filter((c) => c.rank === r && !c.burn && !(it.c && it.c.kind === c.kind)), n = {}; for (const c of L) n[c.kind] = (n[c.kind] || 0) + 1;
-    L.sort((a, b) => (a.lives || 0) - (b.lives || 0) || n[b.kind] - n[a.kind] || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.id - b.id)); const kinds = L.map((c) => c.kind).filter((k, i, a) => a.indexOf(k) === i);
+    L.sort((a, b) => (a.lives || 0) + (a.pens || 0) - (b.lives || 0) - (b.pens || 0) || n[b.kind] - n[a.kind] || (a.kind < b.kind ? -1 : a.kind > b.kind ? 1 : a.id - b.id)); const kinds = L.map((c) => c.kind).filter((k, i, a) => a.indexOf(k) === i);
     return { m: m, of: L.length, sets: L.length < m ? [] : kinds.map((k) => L.filter((c) => c.kind === k).concat(L.filter((c) => c.kind !== k)).slice(0, m)) }; }
   function ways(it, have, D) { // the cells for the thing it: { way, n: the whole price, of: how many he has, ok, sets }. A heap is not paid with its own kind
     return WAYS.filter((w) => w !== it.k).map((w) => { if (w === 'cards') { const g = gives(it, D); return { way: w, n: g.m, of: g.of, ok: g.sets.length > 0, sets: g.sets }; } const n = cost(w, it.n); return { way: w, n: n, of: have[w], ok: have[w] >= n }; }); }
