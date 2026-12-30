@@ -4346,3 +4346,18 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The engine limit** goes by the calm steps alone. His log of build 337 said "at the most 1 engines" after two hits in trees, and his phone's calm steps leave room for five.
 
 **Checks here.** The unit tests of the self test (9) and of the small viewport pass, and the page draws at places along the valley with no error.
+
+### Build 339: the goose and her golden egg (2026-12-30)
+
+**Why.** Tony, 2026-12-29: "Build all six" and "Goose is dumb." (20:10 UTC), about a convoy of geese. Claude drew another idea, one goose that lays a golden egg on the wing, and Tony said: "Build the golden goose" (23:56 UTC). This is the sixth and last one.
+
+**What changed.**
+- **The goose** (`proc/birds.js`, `render/bird.js`, `proc/birdview.js`; spec 12.25): she sits on one wing for 20 s, and her weight is a real load on it. A pilot who flies gently gets the golden egg. If the plane leans too far, the egg rolls off, and she bites a big piece out of that wing.
+- **The golden egg** (`proc/loot.js`, `render/chest.js`): the best chest of the game.
+- **Her honk** (`proc/wild.js`): a new call.
+- **Her feather**: grip 1.75 at 0.95 of paper's weight, brown with a cream end.
+- **The combat test** has 28 rounds: a goose of level 1 with no hand on the plane, and one of level 10 with a hard turn.
+
+**What the flights showed.** Her weight as first planned, 20 to 36% of the plane's, was too much: the wing's strips at their stop did not hold it, and all of it at once threw the plane to 36 degrees in 2 s. So it is a share of what the strips can hold, 10 to 18% on that plane, and it comes on over 4 s.
+
+**Checks here.** 617 of 617 unit tests, five of them new. On the software GPU both new rounds ran right, with no error, and the one of level 10 flew the same again from its log. Flights at levels 1 and 10, with and without a hand on the plane, with one and with five engines. The step did not change. Not seen on a phone.
