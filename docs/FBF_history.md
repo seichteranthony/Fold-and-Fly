@@ -4780,3 +4780,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **The crew's bubbles** stood on the icons since build 361, because they went by the chests' old place. They stand under the icons and their words now, and the tail of a bubble runs down at the icons' left. Where a row of icons goes, an open bubble stays.
 
 **Checks here.** 660 of 660 unit tests, 2 of them new. In the page: a tap opened 1 of 4 chests, and a long press the other 3. Pictures on the software GPU at 412 x 836 px and on its side. No GPU error. Not seen on a phone.
+
+### Build 364: wheels come back with the engines off (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 07:52 UTC, on the bird that steals the wheels: "The wheels can't be built if the engine is on." Claude took that for a fault and built the reverse (never live). 09:12: "No. The player is meant to have to them off. In the air if they want em for landing." and "Player turn them off".
+
+**What was wrong.** In the air the spider built stolen wheels in 2 s with the engines on. On the ground with the throttle up she built two of six wires under the plane's belly, the rest did not fit, and she stopped for good.
+
+**What changed.** A lost leg waits while an engine is on, and while the plane slides on the ground without the float. With the engines off she builds it: in the air at once, on the ground when the float holds the plane.
+
+**Checks here.** On the software GPU, both wheels taken off. In the air: no wire while the engine pulled, and both wheels stood some 2 s after the throttle went to the bottom or the switch went off, with one engine and with five. On the road at full throttle: no wire, then the plane stopped, the float took it, and both wheels stood. 661 of 661 unit tests, one of them new. Not seen on a phone.

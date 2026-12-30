@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 363 against the game
+### 2.1 Build 364 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 363):
+**Built** (the new code, builds 95 to 364):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1109,6 +1109,7 @@ Still to build: the crash camera in combat (2.3, item 11), the window's bird, th
 - **The ghosts**: each leg's wire that does not stand whole shows as a pale line, and each missing wheel as a pale disc. The wheels stay on the ground while the plane comes up over them.
 - **When she is done** and every leg stands, the weight comes onto the springy legs in 1.5 s. While a leg is missing and no stick is there for it, the ghosts carry the plane on.
 - **The throttle**: past its center the float lets the plane go in half a second, and the ghosts go with it. Under its center the props pull no plane that floats.
+- **A lost leg waits for the engines** [b364; Tony, 2026-12-30, 07:52 UTC: "The wheels can't be built if the engine is on.", and 09:12: "The player is meant to have to them off. In the air if they want em for landing."]: while an engine is on, the spider builds no leg that the plane had and lost. It is on while its switch is on and its throttle is over the bottom. In the air she builds the legs once all engines are off, and the plane glides meanwhile. On the ground she builds them when the float holds the plane, so not while it slides. The first legs of a larger plane go on as it grows [Claude].
 - **Too far over**: a plane that leans more than 45 degrees gets no float [b214, Claude's number; 75 degrees at b213, so the float turned a plane from its side by itself. Tony, 2026-12-23, 19:13: "No spooky rotates."]. That is the crane's work.
 - **She waits for it** [b214, his order of 2026-12-22, 21:04: "then it floats after settling and repairs begin"]: near the ground, slower than 1 m/s [Claude] and with the throttle at its center or under it, she builds and takes parts only while the float holds the plane at its stance. The parts of a chunk on her webs do not wait for it [b231]: a mend of what stands puts no new leg under the plane. At b213 she could set a new leg under a plane on its belly before the float came: the leg pushed that side up, and the plane fell on its other side.
 - The numbers (`PHYS.float` in `shared/phys.js`) are Claude's.
