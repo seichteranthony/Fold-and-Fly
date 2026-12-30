@@ -58,7 +58,7 @@ FBF.perf = (function () {
   }
   const WAYS = ['in free flight', 'in the air, all of the solve', 'on the ground', 'on the ground, all of the solve', 'in pairs of steps'];
   function way(P, w, hard, k, ms, draw, now, pairs) { // build 247 (Tony, 2026-12-25, 21:55: "Do a perf scan."): what a step costs by the kind of its frame's last step: w its word 71 (proc/keeper.js's calm), hard: it touched. For each: its frames, its steps, the GPU's time for them (ms), the GPU's time for the pictures (ms) and the real time (ms)
-    const a = P.ways, o = 5 * (2 * pairs === k ? 4 : w > 0.5 && w < 1.5 ? 0 : w > 1.5 ? 2 : hard ? 3 : 1), d = now - P.wayAt; P.wayAt = now; a[o]++; a[o + 1] += k; if (ms >= 0) a[o + 2] += ms; if (draw >= 0) a[o + 3] += draw; if (d > 0 && d < 200) a[o + 4] += d;
+    const a = P.ways, o = 5 * (2 * pairs === k ? 4 : w > 0.5 && w < 1.5 ? 0 : w > 1.5 && (w < 2.5 || !hard) ? 2 : hard ? 3 : 1), d = now - P.wayAt; P.wayAt = now; a[o]++; a[o + 1] += k; if (ms >= 0) a[o + 2] += ms; if (draw >= 0) a[o + 3] += draw; if (d > 0 && d < 200) a[o + 4] += d;
   }
   // build 315: hold, the refreshes in which the game lost time, by the reason (proc/main.js's submit and frame); lat, after how many refreshes the steps' answers came (0 to 5 and more)
   const HELD = ['with no room on the GPU', 'for an answer', 'for a read of the plane', 'behind four pictures'];

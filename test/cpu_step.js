@@ -8,9 +8,9 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.cpuStep = (function () {
   'use strict';
-  const SV = FBF.SOLVE, EN = FBF.energy, PRESS = 256; // PRESS: the most pressed points a slot stops (particle/frame.wgsl's press holds a list of 256)
+  const SV = FBF.SOLVE, EN = FBF.energy, PRESS = 256, QUIET = 8; // PRESS: the most pressed points a slot stops (particle/frame.wgsl's press holds a list of 256). QUIET (build 385): frame.wgsl's: so many slots with no contact before a step that is ready for a hit takes one round
   function make(St, W) { // a structure's state at rest, and the scratch the step uses; W: the world (world(St)), or none
-    const n = St.n, NA = FBF.frame.loss.arms.length, B = FBF.blocks.of(St), O = { St: St, B: B, bm: FBF.blocks.room(B), out: new Uint8Array(n), W: W || null, ct: null, kind: 0, kindp: 0, dtp: 1 / FBF.TIME.rate, n: n, x: new Float64Array(3 * n), v: new Float64Array(3 * n), xm: new Float64Array(3 * n), vm: new Float64Array(3 * n), gs: new Float64Array(7 * NA * St.nS), gsm: new Float64Array(7 * NA * St.nS), gst: new Float64Array(7 * NA * St.nS), ghNow: true, caught: false, q: new Float64Array(4 * n), w: new Float64Array(3 * n), y: new Float64Array(3 * n), qy: new Float64Array(4 * n), xc: new Float64Array(3 * n), qc: new Float64Array(4 * n), xt: new Float64Array(3 * n), qt: new Float64Array(4 * n), dm: new Float64Array(3 * n), xh: new Float64Array(3 * n), airC: null, g: new Float64Array(6 * n), dz: new Float64Array(6 * n), m: St.jointMass.slice(), L: EN.make(), trace: [], qm: new Float64Array(4 * n), rl: 0, gl: { e: new Float64Array(6 * St.nS), tau: new Float64Array(St.nS), u0: new Float64Array(St.nL), wp: new Float64Array(St.nL), on: new Uint8Array(St.nL), f: 1, share: new Float64Array(St.nT).fill(1) }, brk: new Uint16Array(St.nS + St.nQ), pap: new Float64Array(PP * St.nQ), pc: null }; // pap: each square's flap (build 148: paper below). brk: each stick's breaks (bit 0 end i, bit 1 end j, bit 2 snapped), then each square's peeled edges (bit e: edge e; bit 4 + e with it when a band let the edge go). gl.share: each tie's share of its square for the slot
+    const n = St.n, NA = FBF.frame.loss.arms.length, B = FBF.blocks.of(St), O = { St: St, B: B, bm: FBF.blocks.room(B), out: new Uint8Array(n), W: W || null, ct: null, kind: 0, kindp: 0, dtp: 1 / FBF.TIME.rate, n: n, x: new Float64Array(3 * n), v: new Float64Array(3 * n), xm: new Float64Array(3 * n), vm: new Float64Array(3 * n), gs: new Float64Array(7 * NA * St.nS), gsm: new Float64Array(7 * NA * St.nS), gst: new Float64Array(7 * NA * St.nS), ghNow: true, caught: false, quiet: 0, q: new Float64Array(4 * n), w: new Float64Array(3 * n), y: new Float64Array(3 * n), qy: new Float64Array(4 * n), xc: new Float64Array(3 * n), qc: new Float64Array(4 * n), xt: new Float64Array(3 * n), qt: new Float64Array(4 * n), dm: new Float64Array(3 * n), xh: new Float64Array(3 * n), airC: null, g: new Float64Array(6 * n), dz: new Float64Array(6 * n), m: St.jointMass.slice(), L: EN.make(), trace: [], qm: new Float64Array(4 * n), rl: 0, gl: { e: new Float64Array(6 * St.nS), tau: new Float64Array(St.nS), u0: new Float64Array(St.nL), wp: new Float64Array(St.nL), on: new Uint8Array(St.nL), f: 1, share: new Float64Array(St.nT).fill(1) }, brk: new Uint16Array(St.nS + St.nQ), pap: new Float64Array(PP * St.nQ), pc: null }; // pap: each square's flap (build 148: paper below). brk: each stick's breaks (bit 0 end i, bit 1 end j, bit 2 snapped), then each square's peeled edges (bit e: edge e; bit 4 + e with it when a band let the edge go). gl.share: each tie's share of its square for the slot
     { const m = new Map(); for (let k = 0; k < B.ns; k++) m.set(B.tab[B.at.slot + 2 * k] * B.nb + B.tab[B.at.slot + 2 * k + 1], k); O.placeOf = (a, b) => { const v = m.get(a * B.nb + b); return v === undefined ? -1 : v; }; } // build 227: the place of the matrix between two blocks, the earlier one first
     O.ys = new Float64Array(3 * n); // build 180: the end of the slot's free move, on which its contacts were searched (touch, and again after each round with the solve's own move)
     O.jb = new Uint8Array(n); O.thru = new Uint8Array(n); // build 230: each joint's count of ends that let go, and 1 when it holds no paper (glueJ)
@@ -25,7 +25,7 @@ FBF.cpuStep = (function () {
     return O;
   }
   function reset(O) { // at rest, unturned, still, with the same history: the slot before a step of h
-    const St = O.St; O.ct = null; O.ghNow = true; O.caught = false; O.dtp = 1 / FBF.TIME.rate; O.kindp = 0; if (O.brk) O.brk.fill(0); if (O.pap) O.pap.fill(0); O.rk.fill(0); O.over = 0; O.poff.fill(0); O.poffN = 0; // build 190: home empties the overspeed's charge (pieH), and keeps the counts of builds. Build 192: and no paper's flag
+    const St = O.St; O.ct = null; O.ghNow = true; O.caught = false; O.quiet = 0; O.dtp = 1 / FBF.TIME.rate; O.kindp = 0; if (O.brk) O.brk.fill(0); if (O.pap) O.pap.fill(0); O.rk.fill(0); O.over = 0; O.poff.fill(0); O.poffN = 0; // build 190: home empties the overspeed's charge (pieH), and keeps the counts of builds. Build 192: and no paper's flag
     O.pc.lab.fill(0); O.pc.main = 0; O.pc.count = 1; O.pc.cnt = [0, 0, 0]; O.pc.run = false; O.pc.gen = 0; O.gone.fill(0); // one piece, no search ended since home, and no part gone
     if (O.home) { const H = O.home.img; O.brk.set(H.mrk); O.pc.lab.set(H.lab); O.gone.set(H.gone); O.pc.main = H.main; O.pc.count = H.count; O.pc.cnt = H.cnt.slice(); } // build 156 (particle/frame.wgsl's pre and pieH with the engine's hom): home makes the growth's image, the plane as built (proc/grown.js)
     O.und.fill(0); if (!O.rest0) O.rest0 = new Uint8Array(St.nS + St.nQ); for (let t = 0; t < St.nT; t++) O.gl.share[t] = EN.share(St, O.rest0, St.nS + t); // each tie's share with no break: 1, or a half on a flap's strip
@@ -43,7 +43,7 @@ FBF.cpuStep = (function () {
       for (let c = 0; c < 3; c++) { const x = set.c[c] + R[c * 3] * P[i * 4] + R[c * 3 + 1] * P[i * 4 + 1] + R[c * 3 + 2] * P[i * 4 + 2], v = g ? 0 : set.v[c]; O.x[i * 3 + c] = x; O.v[i * 3 + c] = v; O.vm[i * 3 + c] = v; O.xm[i * 3 + c] = x - h * v; O.w[i * 3 + c] = 0; }
       for (let c = 0; c < 4; c++) O.q[i * 4 + c] = set.q[c];
     }
-    O.dtp = h; O.kindp = 0; O.ghNow = true; O.caught = false;
+    O.dtp = h; O.kindp = 0; O.ghNow = true; O.caught = false; O.quiet = 0;
   }
   // ---- quaternions (x, y, z, w) ----
   function qmul(a, ao, b, bo, out, oo) {
@@ -794,8 +794,8 @@ FBF.cpuStep = (function () {
     // every joint at the set velocity as if it had always moved so (a throw, or home at rest), and the glue's history the bends now
     if (inp.kick) for (let i = 0; i < n; i++) if (inp.kickOn ? inp.kickOn.indexOf(i) >= 0 : St.vel[i * 4 + 3] > 0.5) // kickOn: the two joints of a gun's kick
       for (let c = 0; c < 3; c++) { v[i * 3 + c] += inp.kick[c]; O.vm[i * 3 + c] += inp.kick[c]; }
-    if (inp.set) { O.dtp = h; O.kindp = 0; O.ghNow = true; O.caught = false; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { v[i * 3 + c] = inp.set[c]; O.vm[i * 3 + c] = inp.set[c]; O.xm[i * 3 + c] = x[i * 3 + c] - h * inp.set[c]; } } // a set's history: a slot of h, as the GPU's throw (frame.wgsl's pre)
-    const free = inp.calm === 1; let rolls = inp.calm === 2; // build 247 (the step's word 71 at 1; proc/keeper.js's calm): the plane flies free, so the step looks for no contact, starts at the carried shape, and takes the whole of its one coarse correction (particle/frame.wgsl's flies). 2: it rolls or rests: in a slot with no impact it starts there too, and takes the whole of its correction (rolls)
+    if (inp.set) { O.dtp = h; O.kindp = 0; O.ghNow = true; O.caught = false; O.quiet = 0; for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) { v[i * 3 + c] = inp.set[c]; O.vm[i * 3 + c] = inp.set[c]; O.xm[i * 3 + c] = x[i * 3 + c] - h * inp.set[c]; } } // a set's history: a slot of h, as the GPU's throw (frame.wgsl's pre)
+    const free = inp.calm === 1; let rolls = inp.calm === 2, idle = false; // build 247 (the step's word 71 at 1; proc/keeper.js's calm): the plane flies free, so the step looks for no contact, starts at the carried shape, and takes the whole of its one coarse correction (particle/frame.wgsl's flies). 2: it rolls or rests: in a slot with no impact it starts there too, and takes the whole of its correction (rolls)
     let dt = h, hold = O.caught, touched = false; O.ct = null;
     const air = inp.air || null, pull = air ? (i) => inp.acc[i % 3] + air.f[i] / O.m[(i / 3) | 0] : (i) => inp.acc[i % 3]; // inp.air: each joint's force from the air (f, N) and its damping block (c), from test/cpu_air.js
     if (W) { // the contacts on the slot's implicit Euler move; one that comes in faster than the stop speed makes the slot an impact's, h / 2^j, with the contacts on its own move
@@ -827,6 +827,7 @@ FBF.cpuStep = (function () {
       O.ct = ct;
       O.ys.set(y); // build 180: the move that the search took, for its search again after each round
     } else if ((inp.js || 0) > 0 && !hold) { tr.j = Math.min(inp.js, SV.touch.fine); dt = h / Math.pow(2, tr.j); tr.sub = true; } // build 181: with no world the slow motion's kind alone sets the slot (particle/frame.wgsl's tdecide runs in every step)
+    idle = inp.calm === 3 && !touched && !O.ct && !hold && O.quiet >= QUIET; // build 385 (particle/frame.wgsl's F_CALM): 3, a step that is ready for a hit (the page sends it so near a tree): while nothing touches, now and in the QUIET slots before, it takes the one round of a step that rolls. The first contact ends that, also one that the round itself finds
     // build 175: a slot of h whose move touches (the step's move finds a contact, and no impact makes it a substep) is implicit Euler, the step of a plane that sits, rolls, rocks or lands slowly.
     // BDF2 assumes a smooth path over its last slots, and a contact that comes or goes within a slot of h breaks that: its history carried a landing's stop and a lift's release into the next slots,
     // and a plane that rocked on its wheels gained energy at each landing and each lift (the sit test at ring 4: 3 mJ in 2 s, 8 mJ with no friction). Implicit Euler holds no history and loses
@@ -856,7 +857,7 @@ FBF.cpuStep = (function () {
     // build 208 (particle/frame.wgsl's startG and pick): the plane takes the point of its own least G, and what broke off takes the point of theirs, as the two share no link and no contact. One point for both let a lost part that hit the ground press the standing plane into it, and the plane
     // sprang back: its legs broke beside a falling wing's end. tr.G, low, t1, b: the plane's; tr.Go, bo: the others'
     const others = (S) => { let v = 0; for (const L of all) if (L !== main) v += S.get(L); return v; }; tr.Go = [];
-    if (hold || tr.j > 0) rolls = false; if (free || rolls) { tr.b = 0; tr.bo = 0; } else { for (let p = 0; p < SV.start; p++) { to(() => bOf(p)); if (apiece) { const S = pieceSums(O, O.xc, O.qc, hh, all); tr.G.push(S.get(main)); tr.Go.push(others(S)); } else tr.G.push(G(O, O.xc, O.qc, hh)); }
+    if (hold || tr.j > 0) rolls = false; if (free || rolls || idle) { tr.b = 0; tr.bo = 0; } else { for (let p = 0; p < SV.start; p++) { to(() => bOf(p)); if (apiece) { const S = pieceSums(O, O.xc, O.qc, hh, all); tr.G.push(S.get(main)); tr.Go.push(others(S)); } else tr.G.push(G(O, O.xc, O.qc, hh)); }
     const T1 = apiece ? pieceSums(O, y, O.qy, hh, all, true) : null, low = Math.min(...tr.G), t1 = apiece ? T1.get(main) : tie(O, y); // the least G, and among its ties the point nearest y (the free motion)
     for (let p = 0; p < SV.start; p++) if (tr.G[p] <= low + t1) tr.b = bOf(p);
     tr.low = low; tr.t1 = t1; tr.bo = tr.b; if (apiece) { let v = 0; for (const L of all) if (L !== main) v += T1.get(L) * T1.get(L); tr.t1o = Math.sqrt(v); tr.lowo = Math.min(...tr.Go); for (let p = 0; p < SV.start; p++) if (tr.Go[p] <= tr.lowo + tr.t1o) tr.bo = bOf(p); } }
@@ -865,11 +866,11 @@ FBF.cpuStep = (function () {
     const st = inp.keep ? (tr.st = { start: O.xc.slice(), sweep: [], dz: [], tries: [], t0: [], line: [] }) : null; // inp.keep: the solve's places at each stage, each round's correction and its G at every length
     if (inp.stop === 'start') return tr; // (a check of the GPU's parts stops here, or after the first sweep or coarse correction)
     pieceOfBlocks(O); // build 227: each block's own piece, once a slot
-    for (let r = 0, rn = inp.calm ? 1 : SV.rounds; r < rn; r++) { // (build 244: calm: free flight, one round of the solve. Build 247: and 2, a plane that rolls or rests)
+    for (let r = 0, rn = inp.calm === 1 || inp.calm === 2 ? 1 : SV.rounds; r < rn && !(r > 0 && idle); r++) { // (build 244: calm: free flight, one round of the solve. Build 247: and 2, a plane that rolls or rests)
       if (st) (st.cts || (st.cts = [])).push(O.ct); // build 180: the contacts that each round takes
-      if (!(inp.calm > 0)) sweep(O, hh); if (st) st.sweep.push(O.xc.slice()); if (inp.stop === 'sweep') return tr; // build 253: a step that flies free, rolls or rests leaves its first sweep out (particle/engine.js's preAt)
-      tr.al.push(coarse(O, hh, inp.path ? (inp.path.als ? inp.path.als[r] : inp.path.al[r]) : free || rolls ? 1 : undefined, st)); tr.als.push(O.lineL); if (st) st.line.push(O.xc.slice()); if (inp.stop === 'coarse') return tr; // build 188: inp.path.als, each round's lengths by label (else al: one length for every piece)
-      if (W && !free) { const c2 = touch(O, x, O.ys, dt, O.xc); if (c2) O.ct = c2; } // build 180, the floor's reach: the contacts again, on the free move and the solve's own move so far (particle/frame.wgsl's touchJ, touchS and tdecide at D.a.x 2).
+      if (rn > 1 && !idle) sweep(O, hh); if (st) st.sweep.push(O.xc.slice()); if (inp.stop === 'sweep') return tr; // build 253: a step that flies free, rolls or rests leaves its first sweep out (particle/engine.js's preAt)
+      tr.al.push(coarse(O, hh, inp.path ? (inp.path.als ? inp.path.als[r] : inp.path.al[r]) : free || rolls || idle ? 1 : undefined, st)); tr.als.push(O.lineL); if (st) st.line.push(O.xc.slice()); if (inp.stop === 'coarse') return tr; // build 188: inp.path.als, each round's lengths by label (else al: one length for every piece)
+      if (W && !free) { const c2 = touch(O, x, O.ys, dt, O.xc); if (c2) { O.ct = c2; idle = false; } } // build 180, the floor's reach: the contacts again, on the free move and the solve's own move so far (particle/frame.wgsl's touchJ, touchS and tdecide at D.a.x 2).
       // The slot keeps its time and its kind. A joint that the solve drove into a plane that the free move missed meets it in the rounds after, and its point's stop at the end
     }
     tr.contacts = O.ct ? O.ct.nj + O.ct.ne : 0; // build 180: the contacts that the slot ended with
@@ -881,7 +882,7 @@ FBF.cpuStep = (function () {
     if (W) for (let i = 0; i < n; i++) O.und[i] = !O.unN[i] ? 0 : St.gearKind && St.gearKind[i] ? Math.max(0, O.und[i] - dt * W.legRise) : 1; else O.und.fill(0); // build 208: a joint out of the ground touches it as every joint does. Build 212: a new leg's share of the weight grows
     limbsMove(O, dt, hold); O.sink.fill(0); if (O.ct && !hold) tr.pressed = restart(O, dt); // a pressed point stops along its plane's normal, now and in the history
     flow(O, hh); // the glue's flows at the slot's end, before the breaks (the bend test does not read them, but the next slot's guess does)
-    O.dtp = dt; O.kindp = kind; O.caught = hold;
+    O.dtp = dt; O.kindp = kind; O.caught = hold; O.quiet = hold || O.ct ? 0 : Math.min(QUIET, O.quiet + 1); tr.idle = idle; // (idle: it took one round, and nothing came)
     tr.breaks = O.brk ? breaks(O) : 0; // O.brk null: a check against the lab, which has no breaks
     if (O.brk && air && (inp.reel || (inp.box && inp.box[7] > 0.5))) looseTurns(O, FBF.cpuAir.quatOf(air.R), air.homes); // build 218 (build 231: in the air too, while she works on a chunk)
     if (O.brk) offs(O); // build 189: the sticks that stand too far off their design to glue (particle/frame.wgsl's offs, after marks)

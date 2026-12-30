@@ -1805,8 +1805,8 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   let main = pcs[3u * D.s.x]; var lab: array<u32, 32>; var bn = 0u; var bl = NONE; var at = 0u;
   for (var i = 0u; i < m; i += 4u) { let q = min(vec4<u32>(i, i + 1u, i + 2u, i + 3u), vec4<u32>(m - 1u)); let j = vec4<u32>(blt[j0 + q.x], blt[j0 + q.y], blt[j0 + q.z], blt[j0 + q.w]); let g = pcG(); let l = select(vec4<u32>(pcs[j.x], pcs[j.y], pcs[j.z], pcs[j.w]), vec4<u32>(NONE), vec4<u32>(pcs[g + j.x], pcs[g + j.y], pcs[g + j.z], pcs[g + j.w]) != vec4<u32>(0u)); lab[q.x] = l.x; lab[q.y] = l.y; lab[q.z] = l.z; lab[q.w] = l.w; } // (build 373: four joints a turn)
   for (var i = 0u; i < m; i++) { let l = lab[i]; if (l == NONE) { continue; } var c = select(0u, 64u, l == main); for (var q = 0u; q < m; q++) { if (lab[q] == l) { c++; } } if (c > bn || (c == bn && l < bl)) { bn = c; bl = l; at = blt[j0 + i]; } }
-  blm[b] = vec4<f32>(f32(at), f32(bn), 0.0, 0.0);
-  for (var i = 0u; i < m; i++) { blm[D.v.y + blt[j0 + i]] = vec4<f32>(select(0.0, 1.0, bn > 0u && lab[i] == bl), 0.0, 0.0, 0.0); }
+  var odd = 0.0; for (var i = 0u; i < m; i++) { blm[D.v.y + blt[j0 + i]] = vec4<f32>(select(0.0, 1.0, bn > 0u && lab[i] == bl), 0.0, 0.0, 0.0); if (lab[i] != NONE && lab[i] != bl) { odd = 1.0; } }
+  blm[b] = vec4<f32>(f32(at), f32(bn), 0.0, odd); // odd (build 382): 1 when a joint of another piece stands in the block (blkA)
 }
 @compute @workgroup_size(64) fn blkK(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // the edges: whole edges packed in a workgroup, a lane a link (proc/blocks.js's lanes). A link's share is its own block at its joint in the later block, as that joint's sweep has it (addLink): a move of
   // both blocks as one costs a link nothing, so the matrix holds the frame's stiffness against bends alone. blkKF, with no contact code, is free flight's
@@ -1835,6 +1835,8 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   wr9(D.w.y + 9u * blt[w + 2u], M);
 }
 @compute @workgroup_size(64) fn blkA(@builtin(global_invocation_id) gi: vec3<u32>) { // a frame in pieces: a link from the block to a joint that takes no part (blkR) holds the block as a link to a point that stands. blkK counted these links at each edge, so in a whole frame a thread reads its edges' counts alone
+  // Build 382 (Tony, 2026-12-30, 10:09: "we keep exploding when we get fully repaired after a bad crash."): and so does a link to such a joint within the block (odd). Two pieces share no link, but the search for the pieces needs three steps after the spider glued two of them together, or a web joined them. Until then such a link pushed the
+  // block, and its stiffness stood nowhere. With all of the solve the search along the correction kept its length small. With one round nothing did: the plane left that joint behind 300 times further in each step, and it flew apart
   let b = gi.x;
   if (b >= D.w.z) { return; }
   let o = D.b.y + 4u * b; let c0 = bctr(b); var K = B3(Z3, Z3, Z3); var any = 0.0;
@@ -1848,6 +1850,11 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
       let X = blever(J, c0); let AX = T.A * X + T.B; K.a += T.A; K.b += AX; K.c += transpose(X) * AX + transpose(T.B) * X + T.C; any = 1.0;
     }
   }
+  if (blm[b].w > 0.5) { for (var i = blt[o]; i < blt[o] + blt[o + 1u]; i++) { let J = blt[i]; if (!bjoin(J)) { continue; }
+    for (var e = inc[J]; e < inc[J + 1u]; e++) { let k = inc[e] >> 1u; let end = inc[e] & 1u; let lk = lnk[k]; let O = select(lk.y, lk.x, end == 1u); if (bof(O) != b || bjoin(O)) { continue; }
+      var T = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z3, Z3, Z3); addLink(k, end, stickC(k), qc[J], qc[O], &T);
+      let X = blever(J, c0); let AX = T.A * X + T.B; K.a += T.A; K.b += AX; K.c += transpose(X) * AX + transpose(T.B) * X + T.C; any = 1.0;
+    } } }
   blm[b].z = any; if (any > 0.5) { wr7(D.w.w + 7u * b, K); }
 }
 @compute @workgroup_size(64) fn blkD(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each block's own matrix and right side, after grad and blkK, and its factor (factor). blkDF, with no contact code, is free flight's
@@ -2052,7 +2059,7 @@ fn halfway() { // the summary of a pair's first step: the slot's own, with the p
 // A joint's piece is the least joint of the joints it still holds to, through live links: a stick until it snaps or severs, a paper tie while it holds any share of its square's field.
 // pcs: each joint's piece (n words), the search's two sets of labels (n each), then a header of PCH words: +0 the plane (the piece with the most mass), +1 1 while a search runs, +2 1 in the
 // step where it starts, +3 to +5 the marks' counts when it started (the summary's words, as bits), +6 the pieces, +7 the searches that ended since home (build 142: the pieces' generation, which
-// each step's summary carries, so the CPU knows when to read the structure as it stands). Then a word a workgroup: the labels that the step's last round changed. Then
+// each step's summary carries, so the CPU knows when to read the structure as it stands), +8 the overspeed's time (over), +9 to +11 what the step's part joins (build 382; grwS). Then a word a workgroup: the labels that the step's last round changed. Then
 // a word a joint: a new piece's mass, at its least joint (f32 bits). All zeros is the whole plane: one piece, joint 0's.
 // A search starts when the summary's counts of breaks change. Each round, every joint takes the least label over its live links, and then that label's own label (a jump), all from the
 // round before, so the answer does not depend on the threads' order. Four rounds a step. When a step's last round changes nothing, the labels are the pieces: they take the search's place,
@@ -2173,7 +2180,7 @@ fn listed(v: f32) -> bool { return any(S.fr[0] == vec4<f32>(v)) || any(S.fr[1] =
   let fl = floats(); let on = S.bb.w > 0.5; let md = select(0.0, S.ba.w, fl && on);
   var w = select(m & ~B_FREE, m | B_FREE, md > 1.5 || (md > 0.5 && (listed(f32(k + 1u)) || ((m & B_FREE) != 0u && !listed(-f32(k + 1u))))));
   if ((m & B_WEB) == 0u && (fl || (on && (inBox(lk.x) || inBox(lk.y)))) && !(fl && pcs[lk.x] != pcs[lk.y]) && length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z) < WEB_REACH) { w |= B_WEB; }
-  if (w != m) { mrk[k] = w; pcs[pcH() + 3u] = NONE; }
+  if (w != m) { mrk[k] = w; if ((w & ~m & B_FREE) != 0u || pcs[pcH() + 1u] == 0u) { pcs[pcH() + 3u] = NONE; } } // (build 382: a web that comes, or a stick that is free no more, only adds a link, so a search that runs goes on)
 }
 @compute @workgroup_size(64) fn cutS(@builtin(global_invocation_id) gi: vec3<u32>) { // the double tap's cut (build 141; spec 9.3): every stick of the plane that crosses the chordwise plane at S.fm.w along the
   // design's span snaps (the marks' B_SNAP: its paper lets go, and the pieces' search starts by itself). A thread a stick. The engine runs it only in a step whose input says so (S.fm.z), after pre
@@ -2226,7 +2233,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
   return NONE;
 }
 @compute @workgroup_size(64) fn grwA(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a joint: the one joint that the step's stick brings. It reads only the stick's end on the plane, and it writes only its own joint
-  let j = gi.x; let n = D.s.x; let p = bpart();
+  let j = gi.x; let n = D.s.x; let p = bpart(); if (j == 0u) { for (var i = 9u; i < 12u; i++) { pcs[pcH() + i] = 0u; } } // (build 382: grwS's joins)
   if (j >= n || p == 0u || p > D.s.y || tpart() != 0u) { return; } // (build 158: a step that takes a part off builds none)
   let k = p - 1u;
   if (bjoint(k) != j) { return; }
@@ -2241,6 +2248,14 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
   trn[2u * j] = select(qo, normalize(qmul(qo, fj[1])), fj[0].w != 0.0); trn[2u * j + 1u] = vec4<f32>(wo, 1.0); // (build 168: a flap spar's new joint turns with its flap; build 208: w, it may stand under the ground: touchJ's under)
   vel[j] = vec4<f32>(V, vel[j].w);
   pcs[pcG() + j] = 2u;
+}
+// Build 382 (Tony, 2026-12-30, 11:37: "There isn't a way to keep the optimization but boot the states before the cheap math?"; test/cpu_step.js's buildPart): a part that brings no new joint only adds links. So the two pieces that it joins are one from this step on, under the lower of their labels: the header's words +9 and +10 name the
+// two (equal: nothing to join), and +11 says that the part is such a one. A search that runs goes on, and the rounds that are left take the new link in: its counts lose what the part takes out of them (less), so that a break in the same step still starts it again. Up to build 381 each part began the search anew. The spider glues a stick in
+// every second step on the float, and the search needs three, so a joint that she had glued long ago still counted as a piece of its own: it fell away from the plane by 0.7 mm in each step of a flight, its glue broke again, and the solve with one round flew apart
+fn joins(a: u32, b: u32) { let H = pcH(); pcs[H + 9u] = min(a, b); pcs[H + 10u] = max(a, b); pcs[H + 11u] = 1u; }
+fn less(m: u32, stick: bool) { let H = pcH(); if (pcs[H + 1u] == 0u || pcs[H + 3u] == NONE) { return; }
+  if (stick) { pcs[H + 3u] = bitcast<u32>(bitcast<f32>(pcs[H + 3u]) - f32((m & 1u) + ((m >> 1u) & 1u) + select(0u, 4096u, (m & B_SNAP) != 0u))); pcs[H + 5u] = bitcast<u32>(bitcast<f32>(pcs[H + 5u]) - select(0.0, 1.0, (m & B_SEV) != 0u)); return; }
+  pcs[H + 4u] = bitcast<u32>(bitcast<f32>(pcs[H + 4u]) - f32(countOneBits(m & 15u & ~(m >> 4u)))); if ((m & SPLIT) != 0u) { pcs[H + 3u] = bitcast<u32>(bitcast<f32>(pcs[H + 3u]) - 4096.0); }
 }
 @compute @workgroup_size(64) fn grwS(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread for each stick and for each paper square, after grwA
   let i = gi.x; let p = bpart(); let nS = D.s.y; let tk = tpart();
@@ -2272,6 +2287,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
     let j = select(select(NONE, l.y, b == 2u), l.x, a == 2u); // the joint that came with it, or none
     if (i == k) {
       if (mrk[k] != 0u && (j != NONE || (mrk[k] & B_OFF) == 0u)) { // a stick that is not built: whole, with new glue (no mark, and no flow in the glue's history). Build 156: and so is a stick of the plane with a cracked end, a snap or a severed tack: the spider mends it where its ends stand. Build 189: not one that stands too far off its design to glue (B_OFF, offs): the step does nothing then
+        if (j == NONE) { joins(pcs[l.x], pcs[l.y]); less(mrk[k], true); }
         let c0 = mrk[cntAt(k)]; let ants = S.hd[0].w > 0.5 || ((mrk[k] & (B_SNAP | B_GONE)) == 0u && (c0 & 0x1000u) != 0u); // the Hundred Ants (proc/ants.js): five of them are this stick, as the input's material says, and they stay it when its glue is mended. The bit stands above the count, as a square's material does
         mrk[k] = 0u; mrk[cntAt(k)] = ((c0 + 1u) & 0xFFFu) | select(0u, 0x1000u, ants); let g = 3u * D.s.x + 1u + 16u * k; // build 190: a build rolls new dice for its glue
         for (var t = 0u; t < 16u; t++) { old[g + t] = vec4<f32>(0.0); }
@@ -2291,6 +2307,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
     if (i != a || a >= nQ()) { return; }
     let c = sqr[SQ * a]; let ed = sqr[SQ * a + 1u];
     if ((mrk[poffAt(a)] & 2u) == 0u && gst(c.x) == 0u && gst(c.y) == 0u && gst(c.z) == 0u && gst(c.w) == 0u && bholds(ed.x) && bholds(ed.y) && bholds(ed.z) && bholds(ed.w)) {
+      if (pcs[c.x] == pcs[c.y] && pcs[c.x] == pcs[c.z] && pcs[c.x] == pcs[c.w]) { joins(0u, 0u); less(mrk[nS + a], false); }
       mrk[nS + a] = Q_NONE | ACROSS | select(0u, OTHER, (q & 1u) == 1u); mrk[cntAt(nS + a)] = (mrk[cntAt(nS + a)] + 1u) & 0xFFFu;
     }
     return;
@@ -2299,6 +2316,7 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
   if (i != s || s >= nQ()) { return; }
   let c = sqr[SQ * s]; let ed = sqr[SQ * s + 1u];
   if (mrk[poffAt(s)] == 0u && gst(c.x) == 0u && gst(c.y) == 0u && gst(c.z) == 0u && gst(c.w) == 0u && bholds(ed.x) && bholds(ed.y) && bholds(ed.z) && bholds(ed.w)) { // build 192: not a square that would peel again (the paper's flag, over) // whole in its place. Paper of it that still flies goes (Tony: the repair takes its place back)
+    if (pcs[c.x] == pcs[c.y] && pcs[c.x] == pcs[c.z] && pcs[c.x] == pcs[c.w]) { joins(0u, 0u); less(mrk[nS + s], false); }
     mrk[nS + s] = 0u; mrk[cntAt(nS + s)] = ((mrk[cntAt(nS + s)] + 1u) & 0xFFFu) | (u32(S.hd[0].w + 0.5) << 12u); // build 262: with the material that the input names (feathers, or 0: paper). A square that is whole takes it too, in place of what it was made of. build 190: and new dice for its seams
     pclear(PPV * s); // (build 345: the feathers that flew off it before fly on)
   }
@@ -2315,7 +2333,8 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
     let l = lnk[tk - 1u];
     if ((mrk[tk - 1u] & B_GONE) != 0u && (l.x == j || l.y == j) && gst(j) == 0u && pcs[j] != j && bare(j)) { pcs[j] = j; goneJ(j); } // (a piece's label joint is the search's)
   }
-  if (j == 0u) { pcs[3u * n + 7u] = pcs[3u * n + 7u] + 1u; pcs[3u * n + 3u] = NONE; }
+  let H = 3u * n; let lo = pcs[H + 9u]; let hi = pcs[H + 10u]; if (j < n && lo != hi && pcs[j] == hi) { pcs[j] = lo; } // build 382: the two pieces that the part joins are one
+  if (j == 0u) { pcs[H + 7u] = pcs[H + 7u] + 1u; if (pcs[H + 11u] == 0u || pcs[H + 1u] == 0u) { pcs[H + 3u] = NONE; } if (lo != hi) { if (pcs[H] == hi) { pcs[H] = lo; } pcs[H + 6u] = pcs[H + 6u] - 1u; } }
 }
 // ---- a joint's mass from its built parts (build 170; spec 5.1; proc/frame.js's masses is the reference). Tony, 2026-12-16, to "a joint's mass follows its built parts next": "A." A joint's
 // mass was the design's from the step in which it came, so half of each part that was not built yet sat on its built joints (the matchstick plane's start plane weighed 47.2 g in the step

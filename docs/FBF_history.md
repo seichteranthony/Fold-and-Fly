@@ -5072,3 +5072,17 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 - `proc/paper.js` counts a flight's parts from the GPU's own state in the snapshot, and no longer from the newest read, which could be some parts behind. A square of feathers gives its feathers back. So a paper start loses nothing there either.
 
 **Checks here.** All of `test/unit.js`, 907 tests, with `test/unit_road.js`, `test/unit_mount.js` and `test/unit_warps.js` new, and `dartlab/test.js`. The dart's page is built anew on this valley, and it flew 14 s with no GPU error, on the same way as before. In node, with a stand-in for the page and the software GPU, all nine warps flew hands off with no break. A flight with parts for two engines kept its parts, its feathers and its wave through a warp, and Home led to the first plane. The buttons' places were worked out with a layout engine for five sizes of screen, from one engine to five. Not seen in a browser or on a phone.
+
+### Build 385: the pace near trees (2026-12-30)
+
+**Why.** Tony's log and flight on build 382 (2026-12-30, 20:04 UTC). The late pictures were nearly gone, but near trees the game still ran at 82% of real time, and three of the 62 combat rounds were wrong.
+
+**The heavy steps near trees.** The page picks a step's kind six steps ahead, because the GPU's answers take that long. So near a tree it sent the whole solve, 11.7 ms a step on his phone, in case of a hit. In his flight half of the heavy steps near trees were there for wood, and most of them touched nothing. Now such a step looks for itself: it takes the light solve while nothing touches it, and the whole one from the first contact on, within the same step.
+
+**What the lab showed.** A flight close past a tree: 137 heavy steps before, 48 now, with the same path. With a contact the step ends to the last bit where the whole solve ends. Eight dives into the ground: 1784 broken ends before, 1631 now.
+
+**The three wrong rounds were faults of the test, not of the birds.** Sister came aboard during the test, and she beat a level 1 pelican and a level 1 woodpecker until they let go. The magpie got away because the test's own pilot swung from side to side: with five engines it pointed up to 86 degrees off the bird. It leads the bird now, as a hunter does, and has the chest after 5 s. A fourth number was wrong, too: the round at 29% of real time was one in which the phone showed another page for half a minute.
+
+**One more fault on the way.** After the accept test and the combat test the crew of the player's flight was gone until the next landing. It comes back now.
+
+**Checks here.** All unit tests in `test/unit.js`, three of them new. On the software GPU: the growth's check, the tree hit and the nosedive, each slot sent as a ready step, too, and the same to the last bit; the first start's check beside the step of build 382, right, no joint off. The seven combat rounds with the game's page on the CPU step, with Sister aboard, all right. Not seen on a phone.

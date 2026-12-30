@@ -1,4 +1,4 @@
-// The particle engine as it was up to build 378, beside the new one for as long as Tony's phone has not said that the new step is right (docs/FBF_spec.md, 15.5). proc/proof.js runs both once on each GPU and says which one the game takes.
+// The particle engine as it was up to build 382, beside the new one for as long as Tony's phone has not said that the new step is right (docs/FBF_spec.md, 15.5). proc/proof.js runs both once on each GPU and says which one the game takes.
 // The two files before.js and before.wgsl are a copy, so nothing is changed here. They go together once his log says that the new step is right: take them out of build.py's ORDER, and proc/proof.js does nothing without them
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.before = (function () {
@@ -12,7 +12,7 @@ FBF.before = (function () {
     hist: ['pos', 'vel', 'old', 'trn', 'yb', 'pcs', 'lst'], glue0: ['pos', 'old', 'trn', 'lnk', 'lnw', 'yb', 'mrk', 'sqr'], predict: ['pos', 'vel', 'old', 'trn', 'yb', 'qy', 'pcs'], fitA: ['yb', 'xc', 'part', 'pcs'], fitB: ['part', 'yb', 'ctl', 'pcs'], fitP: ['pcs', 'yb', 'xc', 'lst'], fitC: ['pcs', 'yb', 'xc'], rstop: ['pos', 'yb', 'lnk', 'ctl', 'pcs'], // fitP, fitC (build 138): each part's own fit, and each joint's own carry
     startG: ['pos', 'trn', 'yb', 'qy', 'ctl', 'lnk', 'lne', 'part'], pick: ['part', 'ctl', 'yb'], startW: ['pos', 'trn', 'yb', 'qy', 'ctl', 'xc', 'qc'], // pick (build 187): the end's rigid correction picks in pickP
     sweep: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'swl', 'pos'], grad: ['xc', 'qc', 'yb', 'lnk', 'lne', 'swl', 'grd', 'pos'],
-    blkR: ['blt', 'blm', 'pcs'], blkK: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'pos'], blkA: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm'], blkD: ['xc', 'grd', 'yb', 'lnk', 'inc', 'pos', 'blt', 'blm'], blkL: ['blt', 'blm'], blkB: ['blt', 'blm'], blkT: ['blt', 'blm'], blkZ: ['xc', 'dz', 'blt', 'blm'], // build 227: the coarse correction on fixed blocks. blkK and blkD bind 8 buffers, all that a kernel may
+    blkR: ['blt', 'blm', 'pcs'], blkK: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'pos'], blkA: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'inc'], blkD: ['xc', 'grd', 'yb', 'lnk', 'inc', 'pos', 'blt', 'blm'], blkL: ['blt', 'blm'], blkB: ['blt', 'blm'], blkT: ['blt', 'blm'], blkZ: ['xc', 'dz', 'blt', 'blm'], // build 227: the coarse correction on fixed blocks. blkK and blkD bind 8 buffers, all that a kernel may
     lineW: ['xc', 'qc', 'dz', 'ctl', 'pcf', 'pcs', 'yb'], rsum: ['xc', 'grd', 'pcs', 'pcf', 'yb'], rsolve: ['pcf', 'ctl', 'xc', 'pos', 'yb', 'lnk', 'pcs'], rdz: ['xc', 'dz', 'pcs', 'pcf', 'yb'], lineP: ['xc', 'qc', 'dz', 'yb', 'lnk', 'lne', 'pos', 'pcf'], pickP: ['pcf', 'pcs', 'lnk', 'ctl', 'yb'], commit: ['pos', 'vel', 'old', 'trn', 'xc', 'qc', 'ctl', 'yb'], // rsum, rsolve, rdz (build 183): the end's rigid correction
     glueJ: ['swl', 'mrk', 'yb', 'lst'], // build 230: what each joint's glue holds, before marks
     marks: ['pos', 'trn', 'lnk', 'lne', 'mrk', 'yb', 'old', 'sqr'], offs: ['pcs', 'pos', 'trn', 'lnk', 'lne', 'mrk', 'sqr', 'yb'], // offs (build 189): the sticks that stand too far off their design to glue, after marks
@@ -62,7 +62,7 @@ FBF.before = (function () {
   }
   function meshData(M, f, u) { // build 198: the ground mesh's part of the world's uniform (frame.wgsl's m, mn and hm), at its floats 92 on. Build 199: mn.z, no ground outside it (the valley's)
     if ((M.N + 1) * (M.N + 1) > 4 * MESHV) throw new Error('the ground mesh has ' + M.N + ' cells a side, and the step holds 64');
-    f[92] = M.x0; f[93] = M.y0; f[94] = M.dg; u[96] = M.N; u[97] = 1; u[98] = M.mode === 1 ? 1 : 0; f.set(M.h, 100);
+    f[92] = M.x0; f[93] = M.y0; f[94] = M.dg; u[96] = M.N; u[97] = 1; u[98] = M.mode > 0 ? 1 : 0; f.set(M.h, 100);
   }
   const MD = new Float32Array(WSIZE / 4 - 92), MU = new Uint32Array(MD.buffer);
   const CD = new Float32Array(64), CU = new Uint32Array(1);
@@ -73,7 +73,7 @@ FBF.before = (function () {
   }
   function setMesh(E, M) { // build 199: the ground mesh moves (proc/main.js's patch): its part of the world's uniform again, before the next submit's steps. The wheel's radius stays (float 95)
     MD[3] = E.W ? E.W.wheel || 0 : 0; // (the radius at 95)
-    MD[0] = M.x0; MD[1] = M.y0; MD[2] = M.dg; MU[4] = M.N; MU[5] = 1; MU[6] = M.mode === 1 ? 1 : 0; MD[7] = FBF.PHYS.spider.fit.gap; MD.set(M.h, 8);
+    MD[0] = M.x0; MD[1] = M.y0; MD[2] = M.dg; MU[4] = M.N; MU[5] = 1; MU[6] = M.mode > 0 ? 1 : 0; MD[7] = FBF.PHYS.spider.fit.gap; MD.set(M.h, 8);
     E.dev.queue.writeBuffer(E.buf.wld, 92 * 4, MD);
   }
   const WOODN = 512, WOODB = WOODN / 16, WOODL = WOODB + 2 * WOODN, WOODU = 1024, WSW = 16, WD = new Float32Array(4 * WOODL), WR = new Float32Array(8 * WOODN), WF = new Uint8Array(WOODN), WZ = new Uint32Array(WSW * WOODN); // the wood's lines that the step holds at the most, and the balls round each 16 of them (frame.wgsl's wod). Then the limbs' own numbers from vec4 WOODL on, and WSW words for each limb as it stands (wst). A world has them only when it says so (W.wood)
