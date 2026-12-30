@@ -79,14 +79,15 @@ FBF.lattice = (function () {
     const m = P.model, ps = m.panels, N = m.N, dk = [];
     if (P.fillCov) for (let k = 0; k < N; k++) if (ps[k].fill === 0 && P.fillCov[k]) dk.push(k);
     m.lc = null; if (!dk.length) { m.dk = null; return; }
+    const L = m.keep.last, same = L !== null && L.dk.length === dk.length && dk.every((v, t) => v === L.dk[t]); if (same) { m.dk = L.dk; m.lc = L.lc; m.dLU = L.dLU; m.dz = L.dz; m.dz2 = L.dz2; m.dS = L.dS; return; } const done = () => { m.keep.last = { dk: m.dk, lc: m.lc, dLU: m.dLU, dz: m.dz, dz2: m.dz2, dS: m.dS }; }; // build 348: the auto trim solves again and again for a plane with the same panels, and each time its view factored the same block anew: 4 to 10 ms in one piece in the lab, so a late picture on a phone. The last block stays with the design
     if (2 * dk.length > N) { // build 224: fewer panels stand than are gone, so their own block of the matrix is the smaller one. It is factored by itself and gives the same flow to rounding, and a call then solves that block alone
       const out = new Uint8Array(N); for (const j of dk) out[j] = 1; const on = []; for (let i = 0; i < N; i++) if (!out[i]) on.push(i);
       const n = on.length, Q = new Float64Array(n * n); for (let a = 0; a < n; a++) for (let c = 0; c < n; c++) Q[a * n + c] = m.A[on[a] * N + on[c]];
-      m.lc = { lu: luDecompose(Q, n), on: Int32Array.from(on), b: new Float64Array(n), x: new Float64Array(n) }; m.dk = Int32Array.from(dk); return;
+      m.lc = { lu: luDecompose(Q, n), on: Int32Array.from(on), b: new Float64Array(n), x: new Float64Array(n) }; m.dk = Int32Array.from(dk); done(); return;
     }
     const k = dk.length, M = new Float64Array(k * k), cols = dk.map((j) => { let c = m.S.get(j); if (!c) { const e = new Float64Array(N); e[j] = 1; c = luSolve(m.lu, e, new Float64Array(N)); m.S.set(j, c); } return c; }); // a column the first time its panel dies
     for (let a = 0; a < k; a++) for (let c = 0; c < k; c++) M[a * k + c] = cols[c][dk[a]];
-    m.dLU = luDecompose(M, k); m.dz = new Float64Array(k); m.dz2 = new Float64Array(k); m.dS = cols; m.dk = Int32Array.from(dk);
+    m.dLU = luDecompose(M, k); m.dz = new Float64Array(k); m.dz2 = new Float64Array(k); m.dS = cols; m.dk = Int32Array.from(dk); done();
   }
   // ---- a build's paper, as build 94 reads it (buildSticksGen, buildCellsGen, mergeCellsGen, without their jobs' yields) ----
   const quadArea = (q) => 0.5 * len(cross(sub(q[2], q[0]), sub(q[3], q[1])));
@@ -210,7 +211,7 @@ FBF.lattice = (function () {
       }
     }
     const lu = luDecompose(A, N);
-    return { ws: new Float64Array(N), Rmap: new Map(), cover: null, dead: null, deadSkin: null, S: new Map(), dk: null, lc: null, gw: null, nz: null, dS: null, dLU: null, dz: null, dz2: null, pend: null, // filled in later, but here from the start, so every model has one shape (build 86); S, dk...: the solved form's columns, and the panels with no paper left (build 92); pend: on the live structure, the panels with no paper left that still wait to leave the solve (build 136)
+    return { keep: { last: null }, geo: geoOf({ panels: panels }), sk: null, ws: new Float64Array(N), Rmap: new Map(), cover: null, dead: null, deadSkin: null, S: new Map(), dk: null, lc: null, gw: null, nz: null, dS: null, dLU: null, dz: null, dz2: null, pend: null, // filled in later, but here from the start, so every model has one shape (build 86); S, dk...: the solved form's columns, and the panels with no paper left (build 92); pend: on the live structure, the panels with no paper left that still wait to leave the solve (build 136)
       pn: new Float64Array(N), pf: sticks ? new Float64Array(3 * N) : null, sticks: sticks || null, surfaces: surfaces, panels: panels, N: N, lu: lu, A: A, Wx: Wx, Wy: Wy, Wz: Wz, controls: controls || {}, arWing: arWing,
       b: new Float64Array(N), G: new Float64Array(N), nrm: panels.map((p) => p.n), nStrips: sid.size,
       T: new Float64Array(sid.size), Ns: new Float64Array(sid.size), KJ: new Float64Array(3 * N) };
@@ -219,23 +220,47 @@ FBF.lattice = (function () {
     Aerodynamic force and moment about the CG, in body axes.
     vb: CG velocity, wb: body rates, windB: air velocity (all body axes). defl: radians per control.
   */
+  // Build 348 (Tony, 2026-12-29, 19:57: "some stiff is first pass and needs optimization stuff more than cut."): the same air in half of the time or less, and with no garbage. The auto trim (proc/trim.js) makes some 20 calls a solve on the page's own thread. Up to build 344 each call took 1 ms in the lab and left 300 KB of small
+  // arrays, so the browser stopped the page now and then to clear them. What a call reads of the design lies in typed arrays now (geoOf, sticksIn), four rows of a matrix go at once (their sums run side by side, each in its own order), and Math.sqrt takes the place of Math.hypot, which is slow. The answers are the same to 1e-12 of their size
+  function geoOf(model) { // each panel's places and sizes, which no view of the lattice changes: its control point, its middle, its bound vortex's middle, that vortex, its strip's chord direction (3 numbers each), then its area, chord, stall width and leading edge
+    const P = model.panels, N = P.length, at = (f) => { const a = new Float64Array(3 * N); for (let k = 0; k < N; k++) { const v = f(P[k]); a[3 * k] = v[0]; a[3 * k + 1] = v[1]; a[3 * k + 2] = v[2]; } return a; }, one = (f) => Float64Array.from(P, f);
+    return { C: at((p) => p.C), Pc: at((p) => p.Pc), M: at((p) => p.M), l: at((p) => p.l), e1: at((p) => p.e1), area: one((p) => p.area), chord: one((p) => p.chord), wide: one((p) => p.alphaW), edge: one((p) => Math.max(p.cosL, 0.15)) };
+  }
+  function sticksIn(model) { // the sticks' and the covering squares' numbers, made anew when a view has other lists of them: 7 a stick (its middle, its direction, its drag's factor), 8 a cover (its middle, its normal, its area, its chord)
+    const S = model.sticks || [], V = model.cover || [], a = new Float64Array(7 * S.length), c = new Float64Array(8 * V.length); let n = 0, m = 0;
+    for (let i = 0; i < S.length; i++) { if (model.dead && model.dead[i]) continue; const q = S[i], o = 7 * n++; for (let t = 0; t < 3; t++) { a[o + t] = q.mid[t]; a[o + 3 + t] = q.d[t]; } a[o + 6] = q.cd * q.w * q.L; }
+    for (const q of V) { if (model.deadSkin && q.k >= 0 && model.deadSkin[q.k]) continue; const o = 8 * m++; for (let t = 0; t < 3; t++) { c[o + t] = q.c[t]; c[o + 3 + t] = q.n[t]; } c[o + 6] = q.area; c[o + 7] = q.chord; }
+    return { of: model.sticks, and: model.cover, n: n, a: a, m: m, c: c };
+  }
+  function solve4(lu, b, x) { // luSolve with four rows at once
+    const N = lu.N, a = lu.a, piv = lu.piv; for (let i = 0; i < N; i++) x[i] = b[piv[i]]; let i = 0;
+    for (; i + 3 < N; i += 4) { const r0 = i * N, r1 = r0 + N, r2 = r1 + N, r3 = r2 + N; let s0 = x[i], s1 = x[i + 1], s2 = x[i + 2], s3 = x[i + 3]; for (let j = 0; j < i; j++) { const v = x[j]; s0 -= a[r0 + j] * v; s1 -= a[r1 + j] * v; s2 -= a[r2 + j] * v; s3 -= a[r3 + j] * v; }
+      s1 -= a[r1 + i] * s0; s2 -= a[r2 + i] * s0; s2 -= a[r2 + i + 1] * s1; s3 -= a[r3 + i] * s0; s3 -= a[r3 + i + 1] * s1; s3 -= a[r3 + i + 2] * s2; x[i] = s0; x[i + 1] = s1; x[i + 2] = s2; x[i + 3] = s3; }
+    for (; i < N; i++) { let v = x[i]; for (let j = 0; j < i; j++) v -= a[i * N + j] * x[j]; x[i] = v; }
+    for (i = N - 1; i >= 3; i -= 4) { const r0 = i * N, r1 = r0 - N, r2 = r1 - N, r3 = r2 - N; let s0 = x[i], s1 = x[i - 1], s2 = x[i - 2], s3 = x[i - 3]; for (let j = i + 1; j < N; j++) { const v = x[j]; s0 -= a[r0 + j] * v; s1 -= a[r1 + j] * v; s2 -= a[r2 + j] * v; s3 -= a[r3 + j] * v; }
+      s0 /= a[r0 + i]; s1 -= a[r1 + i] * s0; s1 /= a[r1 + i - 1]; s2 -= a[r2 + i] * s0; s2 -= a[r2 + i - 1] * s1; s2 /= a[r2 + i - 2]; s3 -= a[r3 + i] * s0; s3 -= a[r3 + i - 1] * s1; s3 -= a[r3 + i - 2] * s2; s3 /= a[r3 + i - 3]; x[i] = s0; x[i - 1] = s1; x[i - 2] = s2; x[i - 3] = s3; }
+    for (; i >= 0; i--) { let v = x[i]; for (let j = i + 1; j < N; j++) v -= a[i * N + j] * x[j]; x[i] = v / a[i * N + i]; }
+    return x;
+  }
+  let W3 = new Float64Array(0); // each panel's flow at its bound vortex from the others' (x, y, z)
   function aero(model, vb, wb, windB, defl, windAt, fio) { // fio: a bending frame's panel normals and speeds (in), and panel forces (out). Build 146: fio.Xc (each panel's normal wash at its
     // collocation point from the other bodies' flow) and fio.Xm (that flow at its bound vortex's middle, body axes), when the bodies fly on their own lattices (test/cpu_air.js)
-    const P = model.panels, N = model.N, b = model.b, G = model.G, nrm = model.nrm, rho = PHYS.air.rho, nu = PHYS.air.nu;
+    const P = model.panels, N = model.N, b = model.b, G = model.G, nrm = model.nrm, rho = PHYS.air.rho, nu = PHYS.air.nu, geo = model.geo, gC = geo.C, gP = geo.Pc, gM = geo.M, gl = geo.l, ge = geo.e1;
     const R = model.Rmap; R.clear(); // each control's turn, by its name: a map, so a loose part's new zone gives no object a new shape (build 86)
     for (const id in model.controls) { const d = defl && defl[id] ? defl[id] : 0; if (d) R.set(id, rotm(model.controls[id].axisInc, d)); }
     for (let k = 0; k < N; k++) { const c = P[k].control, nb = fio ? fio.N[k] : P[k].n, Rc = c ? R.get(c) : undefined; nrm[k] = Rc ? mv(Rc, nb) : nb; }
     const fv = fio ? fio.V : null; // each panel's own speed as the frame bends
-    // air velocity relative to the paper at body point r; with windAt, gusts vary across the plane
-    const uAt = windAt ? (r) => { const w = windAt(r); return [w[0] - (vb[0] + wb[1] * r[2] - wb[2] * r[1]), w[1] - (vb[1] + wb[2] * r[0] - wb[0] * r[2]), w[2] - (vb[2] + wb[0] * r[1] - wb[1] * r[0])]; }
-      : (r) => [windB[0] - (vb[0] + wb[1] * r[2] - wb[2] * r[1]), windB[1] - (vb[1] + wb[2] * r[0] - wb[0] * r[2]), windB[2] - (vb[2] + wb[0] * r[1] - wb[1] * r[0])];
+    // the air's velocity relative to the paper at a body point r is a - (v + w x r); with windAt, gusts vary across the plane
+    const v0 = vb[0], v1 = vb[1], v2 = vb[2], w0 = wb[0], w1 = wb[1], w2 = wb[2]; let a0 = windB[0], a1 = windB[1], a2 = windB[2]; const wa = windAt ? (q) => { const w = windAt(q); a0 = w[0]; a1 = w[1]; a2 = w[2]; } : null;
     const xc = fio ? fio.Xc : null, xm = fio ? fio.Xm : null;
-    for (let i = 0; i < N; i++) { const u = uAt(P[i].C), n = nrm[i]; if (fv) { u[0] -= fv[3 * i]; u[1] -= fv[3 * i + 1]; u[2] -= fv[3 * i + 2]; } b[i] = -(u[0] * n[0] + u[1] * n[1] + u[2] * n[2]); if (xc) b[i] -= xc[i]; }
+    for (let i = 0; i < N; i++) { const o = 3 * i, x = gC[o], y = gC[o + 1], z = gC[o + 2], n = nrm[i]; if (wa) wa(P[i].C); let ux = a0 - (v0 + w1 * z - w2 * y), uy = a1 - (v1 + w2 * x - w0 * z), uz = a2 - (v2 + w0 * y - w1 * x); if (fv) { ux -= fv[o]; uy -= fv[o + 1]; uz -= fv[o + 2]; } const q = -(ux * n[0] + uy * n[1] + uz * n[2]); b[i] = xc ? q - xc[i] : q; }
     const dk = model.dk; if (dk) for (let t = 0; t < dk.length; t++) b[dk[t]] = 0; // a panel with no paper left holds no flow (build 92)
     const pend = model.pend; if (pend) for (let t = 0; t < pend.length; t++) b[pend[t]] = 0; // the live structure takes one panel a step out of the solve (build 136): one that waits holds no flow either
-    const lc = model.lc; if (lc && lc.S) { const on = lc.on, n = on.length, S = lc.S; G.fill(0); for (let t = 0; t < n; t++) { const o = on[t] * N; let v = 0; for (let q = 0; q < n; q++) v += S[o + on[q]] * b[on[q]]; G[on[t]] = v; } } // build 240: the solved form on the panels that are in (test/cpu_air.js)
-    else if (lc) { const on = lc.on, n = on.length; for (let t = 0; t < n; t++) lc.b[t] = b[on[t]]; luSolve(lc.lu, lc.b, lc.x); G.fill(0); for (let t = 0; t < n; t++) G[on[t]] = lc.x[t]; } // build 224: the block of the panels that stand
-    else { luSolve(model.lu, b, G); if (dk) deadSolve(model, G); } // and leaves the solve exactly
+    const lc = model.lc; if (lc && lc.S) { const on = lc.on, n = on.length, S = lc.S; G.fill(0); let t = 0; // build 240: the solved form on the panels that are in (test/cpu_air.js)
+      for (; t + 3 < n; t += 4) { const o0 = on[t] * N, o1 = on[t + 1] * N, o2 = on[t + 2] * N, o3 = on[t + 3] * N; let s0 = 0, s1 = 0, s2 = 0, s3 = 0; for (let q = 0; q < n; q++) { const j = on[q], v = b[j]; s0 += S[o0 + j] * v; s1 += S[o1 + j] * v; s2 += S[o2 + j] * v; s3 += S[o3 + j] * v; } G[on[t]] = s0; G[on[t + 1]] = s1; G[on[t + 2]] = s2; G[on[t + 3]] = s3; }
+      for (; t < n; t++) { const o = on[t] * N; let v = 0; for (let q = 0; q < n; q++) v += S[o + on[q]] * b[on[q]]; G[on[t]] = v; } }
+    else if (lc) { const on = lc.on, n = on.length; for (let t = 0; t < n; t++) lc.b[t] = b[on[t]]; solve4(lc.lu, lc.b, lc.x); G.fill(0); for (let t = 0; t < n; t++) G[on[t]] = lc.x[t]; } // build 224: the block of the panels that stand
+    else { solve4(model.lu, b, G); if (dk) deadSolve(model, G); } // and leaves the solve exactly
     if (pend) for (let t = 0; t < pend.length; t++) G[pend[t]] = 0; // and has no circulation, though the others' solve still counts it until it leaves
     let Fx = 0, Fy = 0, Fz = 0, Mx = 0, My = 0, Mz = 0, stalled = 0, attached = 1;
     const by = model.diag ? model.surfaces.map(() => [0, 0, 0, 0, 0, 0]) : null;
@@ -245,78 +270,62 @@ FBF.lattice = (function () {
     // stalled panel's circulation induces only that share on the others (build 72): a wing falling flat no longer drives
     // huge sideways forces on its fins through an attached-flow circulation it does not have
     const ws = model.ws || (model.ws = new Float64Array(N)), shareInd = !!model.sticks;
-    for (let k = 0; k < N; k++) { if (lc && G[k] === 0) { ws[k] = 1; continue; } const p = P[k], n = nrm[k], uc = uAt(p.Pc); if (fv) { uc[0] -= fv[3 * k]; uc[1] -= fv[3 * k + 1]; uc[2] -= fv[3 * k + 2]; } const un = uc[0] * n[0] + uc[1] * n[1] + uc[2] * n[2], ut = Math.hypot(uc[0] - un * n[0], uc[1] - un * n[1], uc[2] - un * n[2]); ws[k] = 1 / (1 + Math.exp((Math.abs(Math.atan2(un, ut) - p.bow) - p.alphaS) / p.alphaW)); } // (p.bow, build 341: how far the panel's arch turns it, proc/air.js: air follows an arch, so the angle that lets go is its strip's, not the panel's own)
     // build 224: gw: each panel's flow as the others feel it, and nz: the panels with one. A panel with none gives nothing and has no force, so the sums below leave it out: the same numbers, in a quarter of the time or less
     const gw = model.gw && model.gw.length === N ? model.gw : (model.gw = new Float64Array(N)), nz = model.nz && model.nz.length === N ? model.nz : (model.nz = new Int32Array(N)); let n1 = 0;
-    for (let j = 0; j < N; j++) { const g = shareInd ? G[j] * ws[j] * P[j].fill : G[j]; gw[j] = g; if (g !== 0) nz[n1++] = j; }
+    for (let k = 0; k < N; k++) { let w = 1; if (!(lc && G[k] === 0)) { const o = 3 * k, p = P[k], n = nrm[k], nx = n[0], ny = n[1], nz_ = n[2], x = gP[o], y = gP[o + 1], z = gP[o + 2]; if (wa) wa(p.Pc); let ux = a0 - (v0 + w1 * z - w2 * y), uy = a1 - (v1 + w2 * x - w0 * z), uz = a2 - (v2 + w0 * y - w1 * x); if (fv) { ux -= fv[o]; uy -= fv[o + 1]; uz -= fv[o + 2]; }
+        const un = ux * nx + uy * ny + uz * nz_, tx = ux - un * nx, ty = uy - un * ny, tz = uz - un * nz_; w = 1 / (1 + Math.exp((Math.abs(Math.atan2(un, Math.sqrt(tx * tx + ty * ty + tz * tz)) - p.bow) - p.alphaS) / geo.wide[k])); } // (p.bow, build 341: how far the panel's arch turns it, proc/air.js: air follows an arch, so the angle that lets go is its strip's, not the panel's own)
+      ws[k] = w; const g = shareInd ? G[k] * w * P[k].fill : G[k]; gw[k] = g; if (g !== 0) nz[n1++] = k; }
+    // the flow at each bound vortex from all of them, two rows at a time
+    if (W3.length < 3 * N) W3 = new Float64Array(3 * N); const U = W3; let hold = -1;
+    for (let k = 0; k <= N; k++) { if (k < N && G[k] === 0) continue; if (k < N && hold < 0) { hold = k; continue; } const p = hold; if (p < 0) break; hold = -1; const q = k < N ? k : p, r = p * N, s = q * N; let x0 = 0, y0 = 0, z0 = 0, x1 = 0, y1 = 0, z1 = 0;
+      for (let t = 0; t < n1; t++) { const j = nz[t], g = gw[j], c = r + j, d = s + j; x0 += Wx[c] * g; y0 += Wy[c] * g; z0 += Wz[c] * g; x1 += Wx[d] * g; y1 += Wy[d] * g; z1 += Wz[d] * g; }
+      U[3 * p] = x0; U[3 * p + 1] = y0; U[3 * p + 2] = z0; U[3 * q] = x1; U[3 * q + 1] = y1; U[3 * q + 2] = z1; if (k === N) break; }
     // pass 1: Kutta-Joukowski force on each bound vortex; each strip sums its leading-edge thrust
     for (let k = 0; k < N; k++) {
-      if (G[k] === 0) { KJ[3 * k] = 0; KJ[3 * k + 1] = 0; KJ[3 * k + 2] = 0; continue; }
-      const p = P[k], n = nrm[k], m = p.M;
-      const u0 = uAt(m);
-      let ux = u0[0], uy = u0[1], uz = u0[2];
-      if (fv) { ux -= fv[3 * k]; uy -= fv[3 * k + 1]; uz -= fv[3 * k + 2]; }
-      if (xm) { ux += xm[3 * k]; uy += xm[3 * k + 1]; uz += xm[3 * k + 2]; }
-      const row = k * N;
-      if (n1 === N) for (let j = 0; j < N; j++) { const g = gw[j]; ux += Wx[row + j] * g; uy += Wy[row + j] * g; uz += Wz[row + j] * g; }
-      else for (let t = 0; t < n1; t++) { const j = nz[t], g = gw[j]; ux += Wx[row + j] * g; uy += Wy[row + j] * g; uz += Wz[row + j] * g; }
-      const l = p.l, g = rho * G[k];
-      const fx = g * (uy * l[2] - uz * l[1]), fy = g * (uz * l[0] - ux * l[2]), fz = g * (ux * l[1] - uy * l[0]);
-      KJ[3 * k] = fx; KJ[3 * k + 1] = fy; KJ[3 * k + 2] = fz;
+      const o = 3 * k; if (G[k] === 0) { KJ[o] = 0; KJ[o + 1] = 0; KJ[o + 2] = 0; continue; }
+      const p = P[k], n = nrm[k], x = gM[o], y = gM[o + 1], z = gM[o + 2]; if (wa) wa(p.M);
+      let ux = a0 - (v0 + w1 * z - w2 * y), uy = a1 - (v1 + w2 * x - w0 * z), uz = a2 - (v2 + w0 * y - w1 * x);
+      if (fv) { ux -= fv[o]; uy -= fv[o + 1]; uz -= fv[o + 2]; }
+      if (xm) { ux += xm[o]; uy += xm[o + 1]; uz += xm[o + 2]; }
+      ux += U[o]; uy += U[o + 1]; uz += U[o + 2];
+      const g = rho * G[k], l0 = gl[o], l1 = gl[o + 1], l2 = gl[o + 2], fx = g * (uy * l2 - uz * l1), fy = g * (uz * l0 - ux * l2), fz = g * (ux * l1 - uy * l0);
+      KJ[o] = fx; KJ[o + 1] = fy; KJ[o + 2] = fz;
       Ns[p.gs] += fx * n[0] + fy * n[1] + fz * n[2];
-      if (!p.control) T[p.gs] += fx * p.e1[0] + fy * p.e1[1] + fz * p.e1[2];
+      if (!p.control) T[p.gs] += fx * ge[o] + fy * ge[o + 1] + fz * ge[o + 2];
     }
     // pass 2: thin paper keeps only the normal force. The thrust a strip would get from leading-edge
     // suction becomes vortex lift at its leading edge instead (Lamar's form of the Polhamus analogy).
+    const cn90 = PHYS.plate.cn90, pn = model.pn, mpf = model.pf, fpf = fio ? fio.pf : null;
     for (let k = 0; k < N; k++) {
-      const p = P[k], n = nrm[k], m = p.M; if (lc && p.fill === 0) { model.pn[k] = 0; if (model.pf) { model.pf[3 * k] = 0; model.pf[3 * k + 1] = 0; model.pf[3 * k + 2] = 0; } continue; } // (build 224: a panel that is not there)
-      const fn = KJ[3 * k] * n[0] + KJ[3 * k + 1] * n[1] + KJ[3 * k + 2] * n[2];
-      let nVortex = fn;
-      if (p.front && !DEBUG.noSuction && T[p.gs] > 0) nVortex += (Ns[p.gs] >= 0 ? 1 : -1) * T[p.gs] / Math.max(p.cosL, 0.15);
-      const uc = uAt(p.Pc);
-      if (fv) { uc[0] -= fv[3 * k]; uc[1] -= fv[3 * k + 1]; uc[2] -= fv[3 * k + 2]; }
-      const un = uc[0] * n[0] + uc[1] * n[1] + uc[2] * n[2];
-      const tx = uc[0] - un * n[0], ty = uc[1] - un * n[1], tz = uc[2] - un * n[2], ut = Math.hypot(tx, ty, tz);
-      const alpha = Math.atan2(un, ut), q = 0.5 * rho * (un * un + ut * ut);
-      const w = 1 / (1 + Math.exp((Math.abs(alpha - p.bow) - p.alphaS) / p.alphaW));
-      if (w < 0.5) stalled += p.area;
-      if (w < attached && Math.abs(n[2]) >= 0.7) attached = w; // the lifting panels' flow: 1 fully attached, 0 a flat plate
-      const nForce = w * nVortex + (1 - w) * PHYS.plate.cn90 * q * p.area * Math.sin(alpha);
-      model.pn[k] = nForce; // each panel's normal force, kept for the paper's creases
-      const re = Math.max(ut * p.chord / nu, 100), cf = 1.328 / Math.sqrt(re), ff = cf * rho * ut * p.area; // both sides
+      const p = P[k], n = nrm[k], o = 3 * k; if (lc && p.fill === 0) { pn[k] = 0; if (mpf) { mpf[o] = 0; mpf[o + 1] = 0; mpf[o + 2] = 0; } continue; } // (build 224: a panel that is not there)
+      const nx = n[0], ny = n[1], nz_ = n[2], k0 = KJ[o], k1 = KJ[o + 1], k2 = KJ[o + 2]; let nVortex = k0 * nx + k1 * ny + k2 * nz_;
+      if (p.front && !DEBUG.noSuction && T[p.gs] > 0) nVortex += (Ns[p.gs] >= 0 ? 1 : -1) * T[p.gs] / geo.edge[k];
+      const px = gP[o], py = gP[o + 1], pz = gP[o + 2], area = geo.area[k]; if (wa) wa(p.Pc);
+      let ux = a0 - (v0 + w1 * pz - w2 * py), uy = a1 - (v1 + w2 * px - w0 * pz), uz = a2 - (v2 + w0 * py - w1 * px);
+      if (fv) { ux -= fv[o]; uy -= fv[o + 1]; uz -= fv[o + 2]; }
+      const un = ux * nx + uy * ny + uz * nz_, tx = ux - un * nx, ty = uy - un * ny, tz = uz - un * nz_, ut = Math.sqrt(tx * tx + ty * ty + tz * tz), alpha = Math.atan2(un, ut), q = 0.5 * rho * (un * un + ut * ut);
+      const w = 1 / (1 + Math.exp((Math.abs(alpha - p.bow) - p.alphaS) / geo.wide[k]));
+      if (w < 0.5) stalled += area;
+      if (w < attached && Math.abs(nz_) >= 0.7) attached = w; // the lifting panels' flow: 1 fully attached, 0 a flat plate
+      const plate = (1 - w) * cn90 * q * area * Math.sin(alpha), nForce = w * nVortex + plate;
+      pn[k] = nForce; // each panel's normal force, kept for the paper's creases
+      const re = Math.max(ut * geo.chord[k] / nu, 100), cf = 1.328 / Math.sqrt(re), ff = cf * rho * ut * area; // both sides
       // a round leading edge (a matchstick) keeps its suction: the whole Kutta-Joukowski force, as in attached flow
-      const pf = (1 - w) * PHYS.plate.cn90 * q * p.area * Math.sin(alpha);
-      const Fn = p.roundLE ? [w * KJ[3 * k] + n[0] * pf, w * KJ[3 * k + 1] + n[1] * pf, w * KJ[3 * k + 2] + n[2] * pf] : [n[0] * nForce, n[1] * nForce, n[2] * nForce], Ff = [tx * ff, ty * ff, tz * ff];
-      if (shareInd && p.fill < 1) for (let d = 0; d < 3; d++) { Fn[d] *= p.fill; Ff[d] *= p.fill; } // only the paper under the panel pushes
-      const ap = lerp(p.Pc, m, w);
-      if (model.pf) { model.pf[3 * k] = Fn[0] + Ff[0]; model.pf[3 * k + 1] = Fn[1] + Ff[1]; model.pf[3 * k + 2] = Fn[2] + Ff[2]; } // each panel's own push, for the cut loads (build 74)
-      if (fio) { fio.pf[3 * k] = Fn[0] + Ff[0]; fio.pf[3 * k + 1] = Fn[1] + Ff[1]; fio.pf[3 * k + 2] = Fn[2] + Ff[2]; }
-      Fx += Fn[0] + Ff[0]; Fy += Fn[1] + Ff[1]; Fz += Fn[2] + Ff[2];
-      Mx += ap[1] * Fn[2] - ap[2] * Fn[1] + p.Pc[1] * Ff[2] - p.Pc[2] * Ff[1];
-      My += ap[2] * Fn[0] - ap[0] * Fn[2] + p.Pc[2] * Ff[0] - p.Pc[0] * Ff[2];
-      Mz += ap[0] * Fn[1] - ap[1] * Fn[0] + p.Pc[0] * Ff[1] - p.Pc[1] * Ff[0];
-      if (by) {
-        const s = by[p.surf], F = [Fn[0] + Ff[0], Fn[1] + Ff[1], Fn[2] + Ff[2]];
-        s[0] += F[0]; s[1] += F[1]; s[2] += F[2];
-        s[3] += ap[1] * Fn[2] - ap[2] * Fn[1] + p.Pc[1] * Ff[2] - p.Pc[2] * Ff[1];
-        s[4] += ap[2] * Fn[0] - ap[0] * Fn[2] + p.Pc[2] * Ff[0] - p.Pc[0] * Ff[2];
-        s[5] += ap[0] * Fn[1] - ap[1] * Fn[0] + p.Pc[0] * Ff[1] - p.Pc[1] * Ff[0];
-      }
+      let n0, n1_, n2_; if (p.roundLE) { n0 = w * k0 + nx * plate; n1_ = w * k1 + ny * plate; n2_ = w * k2 + nz_ * plate; } else { n0 = nx * nForce; n1_ = ny * nForce; n2_ = nz_ * nForce; } let f0 = tx * ff, f1 = ty * ff, f2 = tz * ff;
+      if (shareInd && p.fill < 1) { const c = p.fill; n0 *= c; n1_ *= c; n2_ *= c; f0 *= c; f1 *= c; f2 *= c; } // only the paper under the panel pushes
+      const ax = px + (gM[o] - px) * w, ay = py + (gM[o + 1] - py) * w, az = pz + (gM[o + 2] - pz) * w, e0 = n0 + f0, e1 = n1_ + f1, e2 = n2_ + f2;
+      if (mpf) { mpf[o] = e0; mpf[o + 1] = e1; mpf[o + 2] = e2; } // each panel's own push, for the cut loads (build 74)
+      if (fpf) { fpf[o] = e0; fpf[o + 1] = e1; fpf[o + 2] = e2; }
+      const m0 = ay * n2_ - az * n1_ + py * f2 - pz * f1, m1 = az * n0 - ax * n2_ + pz * f0 - px * f2, m2 = ax * n1_ - ay * n0 + px * f1 - py * f0; Fx += e0; Fy += e1; Fz += e2; Mx += m0; My += m1; Mz += m2;
+      if (by) { const s = by[p.surf]; s[0] += e0; s[1] += e1; s[2] += e2; s[3] += m0; s[4] += m1; s[5] += m2; }
     }
-    const uMid = (r) => [windB[0] - (vb[0] + wb[1] * r[2] - wb[2] * r[1]), windB[1] - (vb[1] + wb[2] * r[0] - wb[0] * r[2]), windB[2] - (vb[2] + wb[0] * r[1] - wb[1] * r[0])];
-    if (model.sticks) for (let si = 0; si < model.sticks.length; si++) { // matchsticks: cross-flow drag on each, at its middle (a dead one has none)
-      const st = model.sticks[si]; if (model.dead && model.dead[si]) continue;
-      const u = uMid(st.mid), ua = u[0] * st.d[0] + u[1] * st.d[1] + u[2] * st.d[2], px = u[0] - ua * st.d[0], py = u[1] - ua * st.d[1], pz = u[2] - ua * st.d[2];
-      const k = 0.5 * rho * st.cd * st.w * st.L * Math.hypot(px, py, pz), f = [k * px, k * py, k * pz];
-      Fx += f[0]; Fy += f[1]; Fz += f[2];
-      Mx += st.mid[1] * f[2] - st.mid[2] * f[1]; My += st.mid[2] * f[0] - st.mid[0] * f[2]; Mz += st.mid[0] * f[1] - st.mid[1] * f[0];
-    }
-    if (model.cover) for (const cv of model.cover) { if (model.deadSkin && cv.k >= 0 && model.deadSkin[cv.k]) continue; // covering paper on a truss: skin friction along it, no lift (lost paper has none)
-      const u = uMid(cv.c), n = cv.n, un = u[0] * n[0] + u[1] * n[1] + u[2] * n[2], tx = u[0] - un * n[0], ty = u[1] - un * n[1], tz = u[2] - un * n[2], ut = Math.hypot(tx, ty, tz);
-      const k = 0.5 * rho * ut * cv.area * 1.328 / Math.sqrt(Math.max(ut * cv.chord / nu, 100)), f = [k * tx, k * ty, k * tz];
-      Fx += f[0]; Fy += f[1]; Fz += f[2];
-      Mx += cv.c[1] * f[2] - cv.c[2] * f[1]; My += cv.c[2] * f[0] - cv.c[0] * f[2]; Mz += cv.c[0] * f[1] - cv.c[1] * f[0];
-    }
+    const air0 = windB[0], air1 = windB[1], air2 = windB[2]; let K = model.sk; if (!K || K.of !== model.sticks || K.and !== model.cover || model.dead || model.deadSkin) K = model.sk = sticksIn(model);
+    { const a = K.a; for (let i = 0, e = 7 * K.n; i < e; i += 7) { // matchsticks: cross-flow drag on each, at its middle (a dead one has none)
+      const x = a[i], y = a[i + 1], z = a[i + 2], dx = a[i + 3], dy = a[i + 4], dz = a[i + 5], ux = air0 - (v0 + w1 * z - w2 * y), uy = air1 - (v1 + w2 * x - w0 * z), uz = air2 - (v2 + w0 * y - w1 * x), ua = ux * dx + uy * dy + uz * dz, px = ux - ua * dx, py = uy - ua * dy, pz = uz - ua * dz;
+      const k = 0.5 * rho * a[i + 6] * Math.sqrt(px * px + py * py + pz * pz), f0 = k * px, f1 = k * py, f2 = k * pz; Fx += f0; Fy += f1; Fz += f2; Mx += y * f2 - z * f1; My += z * f0 - x * f2; Mz += x * f1 - y * f0; } }
+    { const c = K.c; for (let i = 0, e = 8 * K.m; i < e; i += 8) { // covering paper on a truss: skin friction along it, no lift (lost paper has none)
+      const x = c[i], y = c[i + 1], z = c[i + 2], nx = c[i + 3], ny = c[i + 4], nz_ = c[i + 5], ux = air0 - (v0 + w1 * z - w2 * y), uy = air1 - (v1 + w2 * x - w0 * z), uz = air2 - (v2 + w0 * y - w1 * x), un = ux * nx + uy * ny + uz * nz_, tx = ux - un * nx, ty = uy - un * ny, tz = uz - un * nz_, ut = Math.sqrt(tx * tx + ty * ty + tz * tz);
+      const k = 0.5 * rho * ut * c[i + 6] * 1.328 / Math.sqrt(Math.max(ut * c[i + 7] / nu, 100)), f0 = k * tx, f1 = k * ty, f2 = k * tz; Fx += f0; Fy += f1; Fz += f2; Mx += y * f2 - z * f1; My += z * f0 - x * f2; Mz += x * f1 - y * f0; } }
     return { F: [Fx, Fy, Fz], M: [Mx, My, Mz], stalledArea: stalled, attached: attached, bySurface: by };
   }
   // ---- a build's lattice, and each panel's ties to the live structure's joints (new) ----

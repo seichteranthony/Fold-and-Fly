@@ -251,7 +251,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b347', title: 'Whole squares show their feathers', date: '2026-12-30' };
+FBF.BUILD = { id: 'b348', title: 'A crash keeps the speed you set', date: '2026-12-30' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -278,7 +278,7 @@ FBF.PACE = {
 FBF.TIME.lag = Math.ceil(2 * FBF.TIME.rate * FBF.TIME.scale / Math.min(FBF.PACE.floor[0], FBF.PACE.floor[1]) - 1e-9); // the logic at step s reads the summary of step s - lag (Tony's call A at build 123): two frames
 // of steps at the slowest rate on the pacer's ladder (24 fps, 3 steps a frame at the game's 72 steps a second), so 6. A frame's summaries come back before the frame after next, so a frame at any rate on
 // the ladder can run all its steps. Before build 125: 4, from a probe at 60 fps, which held a frame at 30 fps to 2 of its 2.4 steps (83% of the game's pace) and one at 24 fps to 2 of 3 (67%)
-FBF.FN = { ts: 0, now: 1, dt: 2, alpha: 3, aspect: 4, gpuStep: 5, iv: 6, cpu: 7, ansMs: 8, ansGpu: 9, told: 10, ansStep: 11, follow: 12, flap: 13, ansDraw: 17, eye: 18, floor: 22, show: 25, age: 26, seen: 27, ansVis: 28, pace: 29, scale: 30, pull: 31, crash: 32, crashN: 33, ansPip: 34, split: 35, step: 36, load: 37, n: 38 }; // the frame's numbers in one Float64Array (main.js's G.fn): on the frame path a number crosses a call in it, never as an argument or a return, so V8 boxes none, whatever it inlines (the perf spec: no allocation in the frame loop) flap: the four surfaces' angles as the newest step takes them (4 numbers); ansDraw: the draw's pass in an answer (ms); split (build 205): the place between the wing's two halves that the newest step takes (bays); ansVis (build 150): the pass after it that says what shows (ms); ansPip (build 198): the bird camera's window's pass (ms); eye: the eye's place and the field of view (4 numbers); floor: in a cruise, the plane's place in whole meters (x, y) and its smoothed height (3 numbers), for the floor's picture; show: the game time that the frame shows (s); age: how old the newest summary is then (s of game time), for the view (build 139); step (build 208): the newest step that the frame draws, for the GPU's aim
+FBF.FN = { ts: 0, now: 1, dt: 2, alpha: 3, aspect: 4, gpuStep: 5, iv: 6, cpu: 7, ansMs: 8, ansGpu: 9, told: 10, ansStep: 11, follow: 12, flap: 13, ansDraw: 17, eye: 18, floor: 22, show: 25, age: 26, seen: 27, ansVis: 28, pace: 29, scale: 30, pull: 31, crash: 32, crashN: 33, ansPip: 34, split: 35, step: 36, load: 37, fits: 38, n: 39 }; // the frame's numbers in one Float64Array (main.js's G.fn): on the frame path a number crosses a call in it, never as an argument or a return, so V8 boxes none, whatever it inlines (the perf spec: no allocation in the frame loop) flap: the four surfaces' angles as the newest step takes them (4 numbers); ansDraw: the draw's pass in an answer (ms); split (build 205): the place between the wing's two halves that the newest step takes (bays); ansVis (build 150): the pass after it that says what shows (ms); ansPip (build 198): the bird camera's window's pass (ms); eye: the eye's place and the field of view (4 numbers); floor: in a cruise, the plane's place in whole meters (x, y) and its smoothed height (3 numbers), for the floor's picture; show: the game time that the frame shows (s); age: how old the newest summary is then (s of game time), for the view (build 139); step (build 208): the newest step that the frame draws, for the GPU's aim
 FBF.TAP = { // the double tap's cut (build 141; spec 9.3). Play-feel numbers, Claude's to choose until Tony uses them: the report of build 141 lists them
   hold: 0.3,     // s: a tap is a touch that lifts within this time
   travel: 0.03,  // of the screen's short side: and that moves less than this
@@ -1398,14 +1398,15 @@ FBF.lattice = (function () {
     const m = P.model, ps = m.panels, N = m.N, dk = [];
     if (P.fillCov) for (let k = 0; k < N; k++) if (ps[k].fill === 0 && P.fillCov[k]) dk.push(k);
     m.lc = null; if (!dk.length) { m.dk = null; return; }
+    const L = m.keep.last, same = L !== null && L.dk.length === dk.length && dk.every((v, t) => v === L.dk[t]); if (same) { m.dk = L.dk; m.lc = L.lc; m.dLU = L.dLU; m.dz = L.dz; m.dz2 = L.dz2; m.dS = L.dS; return; } const done = () => { m.keep.last = { dk: m.dk, lc: m.lc, dLU: m.dLU, dz: m.dz, dz2: m.dz2, dS: m.dS }; }; // build 348: the auto trim solves again and again for a plane with the same panels, and each time its view factored the same block anew: 4 to 10 ms in one piece in the lab, so a late picture on a phone. The last block stays with the design
     if (2 * dk.length > N) { // build 224: fewer panels stand than are gone, so their own block of the matrix is the smaller one. It is factored by itself and gives the same flow to rounding, and a call then solves that block alone
       const out = new Uint8Array(N); for (const j of dk) out[j] = 1; const on = []; for (let i = 0; i < N; i++) if (!out[i]) on.push(i);
       const n = on.length, Q = new Float64Array(n * n); for (let a = 0; a < n; a++) for (let c = 0; c < n; c++) Q[a * n + c] = m.A[on[a] * N + on[c]];
-      m.lc = { lu: luDecompose(Q, n), on: Int32Array.from(on), b: new Float64Array(n), x: new Float64Array(n) }; m.dk = Int32Array.from(dk); return;
+      m.lc = { lu: luDecompose(Q, n), on: Int32Array.from(on), b: new Float64Array(n), x: new Float64Array(n) }; m.dk = Int32Array.from(dk); done(); return;
     }
     const k = dk.length, M = new Float64Array(k * k), cols = dk.map((j) => { let c = m.S.get(j); if (!c) { const e = new Float64Array(N); e[j] = 1; c = luSolve(m.lu, e, new Float64Array(N)); m.S.set(j, c); } return c; }); // a column the first time its panel dies
     for (let a = 0; a < k; a++) for (let c = 0; c < k; c++) M[a * k + c] = cols[c][dk[a]];
-    m.dLU = luDecompose(M, k); m.dz = new Float64Array(k); m.dz2 = new Float64Array(k); m.dS = cols; m.dk = Int32Array.from(dk);
+    m.dLU = luDecompose(M, k); m.dz = new Float64Array(k); m.dz2 = new Float64Array(k); m.dS = cols; m.dk = Int32Array.from(dk); done();
   }
   // ---- a build's paper, as build 94 reads it (buildSticksGen, buildCellsGen, mergeCellsGen, without their jobs' yields) ----
   const quadArea = (q) => 0.5 * len(cross(sub(q[2], q[0]), sub(q[3], q[1])));
@@ -1529,7 +1530,7 @@ FBF.lattice = (function () {
       }
     }
     const lu = luDecompose(A, N);
-    return { ws: new Float64Array(N), Rmap: new Map(), cover: null, dead: null, deadSkin: null, S: new Map(), dk: null, lc: null, gw: null, nz: null, dS: null, dLU: null, dz: null, dz2: null, pend: null, // filled in later, but here from the start, so every model has one shape (build 86); S, dk...: the solved form's columns, and the panels with no paper left (build 92); pend: on the live structure, the panels with no paper left that still wait to leave the solve (build 136)
+    return { keep: { last: null }, geo: geoOf({ panels: panels }), sk: null, ws: new Float64Array(N), Rmap: new Map(), cover: null, dead: null, deadSkin: null, S: new Map(), dk: null, lc: null, gw: null, nz: null, dS: null, dLU: null, dz: null, dz2: null, pend: null, // filled in later, but here from the start, so every model has one shape (build 86); S, dk...: the solved form's columns, and the panels with no paper left (build 92); pend: on the live structure, the panels with no paper left that still wait to leave the solve (build 136)
       pn: new Float64Array(N), pf: sticks ? new Float64Array(3 * N) : null, sticks: sticks || null, surfaces: surfaces, panels: panels, N: N, lu: lu, A: A, Wx: Wx, Wy: Wy, Wz: Wz, controls: controls || {}, arWing: arWing,
       b: new Float64Array(N), G: new Float64Array(N), nrm: panels.map((p) => p.n), nStrips: sid.size,
       T: new Float64Array(sid.size), Ns: new Float64Array(sid.size), KJ: new Float64Array(3 * N) };
@@ -1538,23 +1539,47 @@ FBF.lattice = (function () {
     Aerodynamic force and moment about the CG, in body axes.
     vb: CG velocity, wb: body rates, windB: air velocity (all body axes). defl: radians per control.
   */
+  // Build 348 (Tony, 2026-12-29, 19:57: "some stiff is first pass and needs optimization stuff more than cut."): the same air in half of the time or less, and with no garbage. The auto trim (proc/trim.js) makes some 20 calls a solve on the page's own thread. Up to build 344 each call took 1 ms in the lab and left 300 KB of small
+  // arrays, so the browser stopped the page now and then to clear them. What a call reads of the design lies in typed arrays now (geoOf, sticksIn), four rows of a matrix go at once (their sums run side by side, each in its own order), and Math.sqrt takes the place of Math.hypot, which is slow. The answers are the same to 1e-12 of their size
+  function geoOf(model) { // each panel's places and sizes, which no view of the lattice changes: its control point, its middle, its bound vortex's middle, that vortex, its strip's chord direction (3 numbers each), then its area, chord, stall width and leading edge
+    const P = model.panels, N = P.length, at = (f) => { const a = new Float64Array(3 * N); for (let k = 0; k < N; k++) { const v = f(P[k]); a[3 * k] = v[0]; a[3 * k + 1] = v[1]; a[3 * k + 2] = v[2]; } return a; }, one = (f) => Float64Array.from(P, f);
+    return { C: at((p) => p.C), Pc: at((p) => p.Pc), M: at((p) => p.M), l: at((p) => p.l), e1: at((p) => p.e1), area: one((p) => p.area), chord: one((p) => p.chord), wide: one((p) => p.alphaW), edge: one((p) => Math.max(p.cosL, 0.15)) };
+  }
+  function sticksIn(model) { // the sticks' and the covering squares' numbers, made anew when a view has other lists of them: 7 a stick (its middle, its direction, its drag's factor), 8 a cover (its middle, its normal, its area, its chord)
+    const S = model.sticks || [], V = model.cover || [], a = new Float64Array(7 * S.length), c = new Float64Array(8 * V.length); let n = 0, m = 0;
+    for (let i = 0; i < S.length; i++) { if (model.dead && model.dead[i]) continue; const q = S[i], o = 7 * n++; for (let t = 0; t < 3; t++) { a[o + t] = q.mid[t]; a[o + 3 + t] = q.d[t]; } a[o + 6] = q.cd * q.w * q.L; }
+    for (const q of V) { if (model.deadSkin && q.k >= 0 && model.deadSkin[q.k]) continue; const o = 8 * m++; for (let t = 0; t < 3; t++) { c[o + t] = q.c[t]; c[o + 3 + t] = q.n[t]; } c[o + 6] = q.area; c[o + 7] = q.chord; }
+    return { of: model.sticks, and: model.cover, n: n, a: a, m: m, c: c };
+  }
+  function solve4(lu, b, x) { // luSolve with four rows at once
+    const N = lu.N, a = lu.a, piv = lu.piv; for (let i = 0; i < N; i++) x[i] = b[piv[i]]; let i = 0;
+    for (; i + 3 < N; i += 4) { const r0 = i * N, r1 = r0 + N, r2 = r1 + N, r3 = r2 + N; let s0 = x[i], s1 = x[i + 1], s2 = x[i + 2], s3 = x[i + 3]; for (let j = 0; j < i; j++) { const v = x[j]; s0 -= a[r0 + j] * v; s1 -= a[r1 + j] * v; s2 -= a[r2 + j] * v; s3 -= a[r3 + j] * v; }
+      s1 -= a[r1 + i] * s0; s2 -= a[r2 + i] * s0; s2 -= a[r2 + i + 1] * s1; s3 -= a[r3 + i] * s0; s3 -= a[r3 + i + 1] * s1; s3 -= a[r3 + i + 2] * s2; x[i] = s0; x[i + 1] = s1; x[i + 2] = s2; x[i + 3] = s3; }
+    for (; i < N; i++) { let v = x[i]; for (let j = 0; j < i; j++) v -= a[i * N + j] * x[j]; x[i] = v; }
+    for (i = N - 1; i >= 3; i -= 4) { const r0 = i * N, r1 = r0 - N, r2 = r1 - N, r3 = r2 - N; let s0 = x[i], s1 = x[i - 1], s2 = x[i - 2], s3 = x[i - 3]; for (let j = i + 1; j < N; j++) { const v = x[j]; s0 -= a[r0 + j] * v; s1 -= a[r1 + j] * v; s2 -= a[r2 + j] * v; s3 -= a[r3 + j] * v; }
+      s0 /= a[r0 + i]; s1 -= a[r1 + i] * s0; s1 /= a[r1 + i - 1]; s2 -= a[r2 + i] * s0; s2 -= a[r2 + i - 1] * s1; s2 /= a[r2 + i - 2]; s3 -= a[r3 + i] * s0; s3 -= a[r3 + i - 1] * s1; s3 -= a[r3 + i - 2] * s2; s3 /= a[r3 + i - 3]; x[i] = s0; x[i - 1] = s1; x[i - 2] = s2; x[i - 3] = s3; }
+    for (; i >= 0; i--) { let v = x[i]; for (let j = i + 1; j < N; j++) v -= a[i * N + j] * x[j]; x[i] = v / a[i * N + i]; }
+    return x;
+  }
+  let W3 = new Float64Array(0); // each panel's flow at its bound vortex from the others' (x, y, z)
   function aero(model, vb, wb, windB, defl, windAt, fio) { // fio: a bending frame's panel normals and speeds (in), and panel forces (out). Build 146: fio.Xc (each panel's normal wash at its
     // collocation point from the other bodies' flow) and fio.Xm (that flow at its bound vortex's middle, body axes), when the bodies fly on their own lattices (test/cpu_air.js)
-    const P = model.panels, N = model.N, b = model.b, G = model.G, nrm = model.nrm, rho = PHYS.air.rho, nu = PHYS.air.nu;
+    const P = model.panels, N = model.N, b = model.b, G = model.G, nrm = model.nrm, rho = PHYS.air.rho, nu = PHYS.air.nu, geo = model.geo, gC = geo.C, gP = geo.Pc, gM = geo.M, gl = geo.l, ge = geo.e1;
     const R = model.Rmap; R.clear(); // each control's turn, by its name: a map, so a loose part's new zone gives no object a new shape (build 86)
     for (const id in model.controls) { const d = defl && defl[id] ? defl[id] : 0; if (d) R.set(id, rotm(model.controls[id].axisInc, d)); }
     for (let k = 0; k < N; k++) { const c = P[k].control, nb = fio ? fio.N[k] : P[k].n, Rc = c ? R.get(c) : undefined; nrm[k] = Rc ? mv(Rc, nb) : nb; }
     const fv = fio ? fio.V : null; // each panel's own speed as the frame bends
-    // air velocity relative to the paper at body point r; with windAt, gusts vary across the plane
-    const uAt = windAt ? (r) => { const w = windAt(r); return [w[0] - (vb[0] + wb[1] * r[2] - wb[2] * r[1]), w[1] - (vb[1] + wb[2] * r[0] - wb[0] * r[2]), w[2] - (vb[2] + wb[0] * r[1] - wb[1] * r[0])]; }
-      : (r) => [windB[0] - (vb[0] + wb[1] * r[2] - wb[2] * r[1]), windB[1] - (vb[1] + wb[2] * r[0] - wb[0] * r[2]), windB[2] - (vb[2] + wb[0] * r[1] - wb[1] * r[0])];
+    // the air's velocity relative to the paper at a body point r is a - (v + w x r); with windAt, gusts vary across the plane
+    const v0 = vb[0], v1 = vb[1], v2 = vb[2], w0 = wb[0], w1 = wb[1], w2 = wb[2]; let a0 = windB[0], a1 = windB[1], a2 = windB[2]; const wa = windAt ? (q) => { const w = windAt(q); a0 = w[0]; a1 = w[1]; a2 = w[2]; } : null;
     const xc = fio ? fio.Xc : null, xm = fio ? fio.Xm : null;
-    for (let i = 0; i < N; i++) { const u = uAt(P[i].C), n = nrm[i]; if (fv) { u[0] -= fv[3 * i]; u[1] -= fv[3 * i + 1]; u[2] -= fv[3 * i + 2]; } b[i] = -(u[0] * n[0] + u[1] * n[1] + u[2] * n[2]); if (xc) b[i] -= xc[i]; }
+    for (let i = 0; i < N; i++) { const o = 3 * i, x = gC[o], y = gC[o + 1], z = gC[o + 2], n = nrm[i]; if (wa) wa(P[i].C); let ux = a0 - (v0 + w1 * z - w2 * y), uy = a1 - (v1 + w2 * x - w0 * z), uz = a2 - (v2 + w0 * y - w1 * x); if (fv) { ux -= fv[o]; uy -= fv[o + 1]; uz -= fv[o + 2]; } const q = -(ux * n[0] + uy * n[1] + uz * n[2]); b[i] = xc ? q - xc[i] : q; }
     const dk = model.dk; if (dk) for (let t = 0; t < dk.length; t++) b[dk[t]] = 0; // a panel with no paper left holds no flow (build 92)
     const pend = model.pend; if (pend) for (let t = 0; t < pend.length; t++) b[pend[t]] = 0; // the live structure takes one panel a step out of the solve (build 136): one that waits holds no flow either
-    const lc = model.lc; if (lc && lc.S) { const on = lc.on, n = on.length, S = lc.S; G.fill(0); for (let t = 0; t < n; t++) { const o = on[t] * N; let v = 0; for (let q = 0; q < n; q++) v += S[o + on[q]] * b[on[q]]; G[on[t]] = v; } } // build 240: the solved form on the panels that are in (test/cpu_air.js)
-    else if (lc) { const on = lc.on, n = on.length; for (let t = 0; t < n; t++) lc.b[t] = b[on[t]]; luSolve(lc.lu, lc.b, lc.x); G.fill(0); for (let t = 0; t < n; t++) G[on[t]] = lc.x[t]; } // build 224: the block of the panels that stand
-    else { luSolve(model.lu, b, G); if (dk) deadSolve(model, G); } // and leaves the solve exactly
+    const lc = model.lc; if (lc && lc.S) { const on = lc.on, n = on.length, S = lc.S; G.fill(0); let t = 0; // build 240: the solved form on the panels that are in (test/cpu_air.js)
+      for (; t + 3 < n; t += 4) { const o0 = on[t] * N, o1 = on[t + 1] * N, o2 = on[t + 2] * N, o3 = on[t + 3] * N; let s0 = 0, s1 = 0, s2 = 0, s3 = 0; for (let q = 0; q < n; q++) { const j = on[q], v = b[j]; s0 += S[o0 + j] * v; s1 += S[o1 + j] * v; s2 += S[o2 + j] * v; s3 += S[o3 + j] * v; } G[on[t]] = s0; G[on[t + 1]] = s1; G[on[t + 2]] = s2; G[on[t + 3]] = s3; }
+      for (; t < n; t++) { const o = on[t] * N; let v = 0; for (let q = 0; q < n; q++) v += S[o + on[q]] * b[on[q]]; G[on[t]] = v; } }
+    else if (lc) { const on = lc.on, n = on.length; for (let t = 0; t < n; t++) lc.b[t] = b[on[t]]; solve4(lc.lu, lc.b, lc.x); G.fill(0); for (let t = 0; t < n; t++) G[on[t]] = lc.x[t]; } // build 224: the block of the panels that stand
+    else { solve4(model.lu, b, G); if (dk) deadSolve(model, G); } // and leaves the solve exactly
     if (pend) for (let t = 0; t < pend.length; t++) G[pend[t]] = 0; // and has no circulation, though the others' solve still counts it until it leaves
     let Fx = 0, Fy = 0, Fz = 0, Mx = 0, My = 0, Mz = 0, stalled = 0, attached = 1;
     const by = model.diag ? model.surfaces.map(() => [0, 0, 0, 0, 0, 0]) : null;
@@ -1564,78 +1589,62 @@ FBF.lattice = (function () {
     // stalled panel's circulation induces only that share on the others (build 72): a wing falling flat no longer drives
     // huge sideways forces on its fins through an attached-flow circulation it does not have
     const ws = model.ws || (model.ws = new Float64Array(N)), shareInd = !!model.sticks;
-    for (let k = 0; k < N; k++) { if (lc && G[k] === 0) { ws[k] = 1; continue; } const p = P[k], n = nrm[k], uc = uAt(p.Pc); if (fv) { uc[0] -= fv[3 * k]; uc[1] -= fv[3 * k + 1]; uc[2] -= fv[3 * k + 2]; } const un = uc[0] * n[0] + uc[1] * n[1] + uc[2] * n[2], ut = Math.hypot(uc[0] - un * n[0], uc[1] - un * n[1], uc[2] - un * n[2]); ws[k] = 1 / (1 + Math.exp((Math.abs(Math.atan2(un, ut) - p.bow) - p.alphaS) / p.alphaW)); } // (p.bow, build 341: how far the panel's arch turns it, proc/air.js: air follows an arch, so the angle that lets go is its strip's, not the panel's own)
     // build 224: gw: each panel's flow as the others feel it, and nz: the panels with one. A panel with none gives nothing and has no force, so the sums below leave it out: the same numbers, in a quarter of the time or less
     const gw = model.gw && model.gw.length === N ? model.gw : (model.gw = new Float64Array(N)), nz = model.nz && model.nz.length === N ? model.nz : (model.nz = new Int32Array(N)); let n1 = 0;
-    for (let j = 0; j < N; j++) { const g = shareInd ? G[j] * ws[j] * P[j].fill : G[j]; gw[j] = g; if (g !== 0) nz[n1++] = j; }
+    for (let k = 0; k < N; k++) { let w = 1; if (!(lc && G[k] === 0)) { const o = 3 * k, p = P[k], n = nrm[k], nx = n[0], ny = n[1], nz_ = n[2], x = gP[o], y = gP[o + 1], z = gP[o + 2]; if (wa) wa(p.Pc); let ux = a0 - (v0 + w1 * z - w2 * y), uy = a1 - (v1 + w2 * x - w0 * z), uz = a2 - (v2 + w0 * y - w1 * x); if (fv) { ux -= fv[o]; uy -= fv[o + 1]; uz -= fv[o + 2]; }
+        const un = ux * nx + uy * ny + uz * nz_, tx = ux - un * nx, ty = uy - un * ny, tz = uz - un * nz_; w = 1 / (1 + Math.exp((Math.abs(Math.atan2(un, Math.sqrt(tx * tx + ty * ty + tz * tz)) - p.bow) - p.alphaS) / geo.wide[k])); } // (p.bow, build 341: how far the panel's arch turns it, proc/air.js: air follows an arch, so the angle that lets go is its strip's, not the panel's own)
+      ws[k] = w; const g = shareInd ? G[k] * w * P[k].fill : G[k]; gw[k] = g; if (g !== 0) nz[n1++] = k; }
+    // the flow at each bound vortex from all of them, two rows at a time
+    if (W3.length < 3 * N) W3 = new Float64Array(3 * N); const U = W3; let hold = -1;
+    for (let k = 0; k <= N; k++) { if (k < N && G[k] === 0) continue; if (k < N && hold < 0) { hold = k; continue; } const p = hold; if (p < 0) break; hold = -1; const q = k < N ? k : p, r = p * N, s = q * N; let x0 = 0, y0 = 0, z0 = 0, x1 = 0, y1 = 0, z1 = 0;
+      for (let t = 0; t < n1; t++) { const j = nz[t], g = gw[j], c = r + j, d = s + j; x0 += Wx[c] * g; y0 += Wy[c] * g; z0 += Wz[c] * g; x1 += Wx[d] * g; y1 += Wy[d] * g; z1 += Wz[d] * g; }
+      U[3 * p] = x0; U[3 * p + 1] = y0; U[3 * p + 2] = z0; U[3 * q] = x1; U[3 * q + 1] = y1; U[3 * q + 2] = z1; if (k === N) break; }
     // pass 1: Kutta-Joukowski force on each bound vortex; each strip sums its leading-edge thrust
     for (let k = 0; k < N; k++) {
-      if (G[k] === 0) { KJ[3 * k] = 0; KJ[3 * k + 1] = 0; KJ[3 * k + 2] = 0; continue; }
-      const p = P[k], n = nrm[k], m = p.M;
-      const u0 = uAt(m);
-      let ux = u0[0], uy = u0[1], uz = u0[2];
-      if (fv) { ux -= fv[3 * k]; uy -= fv[3 * k + 1]; uz -= fv[3 * k + 2]; }
-      if (xm) { ux += xm[3 * k]; uy += xm[3 * k + 1]; uz += xm[3 * k + 2]; }
-      const row = k * N;
-      if (n1 === N) for (let j = 0; j < N; j++) { const g = gw[j]; ux += Wx[row + j] * g; uy += Wy[row + j] * g; uz += Wz[row + j] * g; }
-      else for (let t = 0; t < n1; t++) { const j = nz[t], g = gw[j]; ux += Wx[row + j] * g; uy += Wy[row + j] * g; uz += Wz[row + j] * g; }
-      const l = p.l, g = rho * G[k];
-      const fx = g * (uy * l[2] - uz * l[1]), fy = g * (uz * l[0] - ux * l[2]), fz = g * (ux * l[1] - uy * l[0]);
-      KJ[3 * k] = fx; KJ[3 * k + 1] = fy; KJ[3 * k + 2] = fz;
+      const o = 3 * k; if (G[k] === 0) { KJ[o] = 0; KJ[o + 1] = 0; KJ[o + 2] = 0; continue; }
+      const p = P[k], n = nrm[k], x = gM[o], y = gM[o + 1], z = gM[o + 2]; if (wa) wa(p.M);
+      let ux = a0 - (v0 + w1 * z - w2 * y), uy = a1 - (v1 + w2 * x - w0 * z), uz = a2 - (v2 + w0 * y - w1 * x);
+      if (fv) { ux -= fv[o]; uy -= fv[o + 1]; uz -= fv[o + 2]; }
+      if (xm) { ux += xm[o]; uy += xm[o + 1]; uz += xm[o + 2]; }
+      ux += U[o]; uy += U[o + 1]; uz += U[o + 2];
+      const g = rho * G[k], l0 = gl[o], l1 = gl[o + 1], l2 = gl[o + 2], fx = g * (uy * l2 - uz * l1), fy = g * (uz * l0 - ux * l2), fz = g * (ux * l1 - uy * l0);
+      KJ[o] = fx; KJ[o + 1] = fy; KJ[o + 2] = fz;
       Ns[p.gs] += fx * n[0] + fy * n[1] + fz * n[2];
-      if (!p.control) T[p.gs] += fx * p.e1[0] + fy * p.e1[1] + fz * p.e1[2];
+      if (!p.control) T[p.gs] += fx * ge[o] + fy * ge[o + 1] + fz * ge[o + 2];
     }
     // pass 2: thin paper keeps only the normal force. The thrust a strip would get from leading-edge
     // suction becomes vortex lift at its leading edge instead (Lamar's form of the Polhamus analogy).
+    const cn90 = PHYS.plate.cn90, pn = model.pn, mpf = model.pf, fpf = fio ? fio.pf : null;
     for (let k = 0; k < N; k++) {
-      const p = P[k], n = nrm[k], m = p.M; if (lc && p.fill === 0) { model.pn[k] = 0; if (model.pf) { model.pf[3 * k] = 0; model.pf[3 * k + 1] = 0; model.pf[3 * k + 2] = 0; } continue; } // (build 224: a panel that is not there)
-      const fn = KJ[3 * k] * n[0] + KJ[3 * k + 1] * n[1] + KJ[3 * k + 2] * n[2];
-      let nVortex = fn;
-      if (p.front && !DEBUG.noSuction && T[p.gs] > 0) nVortex += (Ns[p.gs] >= 0 ? 1 : -1) * T[p.gs] / Math.max(p.cosL, 0.15);
-      const uc = uAt(p.Pc);
-      if (fv) { uc[0] -= fv[3 * k]; uc[1] -= fv[3 * k + 1]; uc[2] -= fv[3 * k + 2]; }
-      const un = uc[0] * n[0] + uc[1] * n[1] + uc[2] * n[2];
-      const tx = uc[0] - un * n[0], ty = uc[1] - un * n[1], tz = uc[2] - un * n[2], ut = Math.hypot(tx, ty, tz);
-      const alpha = Math.atan2(un, ut), q = 0.5 * rho * (un * un + ut * ut);
-      const w = 1 / (1 + Math.exp((Math.abs(alpha - p.bow) - p.alphaS) / p.alphaW));
-      if (w < 0.5) stalled += p.area;
-      if (w < attached && Math.abs(n[2]) >= 0.7) attached = w; // the lifting panels' flow: 1 fully attached, 0 a flat plate
-      const nForce = w * nVortex + (1 - w) * PHYS.plate.cn90 * q * p.area * Math.sin(alpha);
-      model.pn[k] = nForce; // each panel's normal force, kept for the paper's creases
-      const re = Math.max(ut * p.chord / nu, 100), cf = 1.328 / Math.sqrt(re), ff = cf * rho * ut * p.area; // both sides
+      const p = P[k], n = nrm[k], o = 3 * k; if (lc && p.fill === 0) { pn[k] = 0; if (mpf) { mpf[o] = 0; mpf[o + 1] = 0; mpf[o + 2] = 0; } continue; } // (build 224: a panel that is not there)
+      const nx = n[0], ny = n[1], nz_ = n[2], k0 = KJ[o], k1 = KJ[o + 1], k2 = KJ[o + 2]; let nVortex = k0 * nx + k1 * ny + k2 * nz_;
+      if (p.front && !DEBUG.noSuction && T[p.gs] > 0) nVortex += (Ns[p.gs] >= 0 ? 1 : -1) * T[p.gs] / geo.edge[k];
+      const px = gP[o], py = gP[o + 1], pz = gP[o + 2], area = geo.area[k]; if (wa) wa(p.Pc);
+      let ux = a0 - (v0 + w1 * pz - w2 * py), uy = a1 - (v1 + w2 * px - w0 * pz), uz = a2 - (v2 + w0 * py - w1 * px);
+      if (fv) { ux -= fv[o]; uy -= fv[o + 1]; uz -= fv[o + 2]; }
+      const un = ux * nx + uy * ny + uz * nz_, tx = ux - un * nx, ty = uy - un * ny, tz = uz - un * nz_, ut = Math.sqrt(tx * tx + ty * ty + tz * tz), alpha = Math.atan2(un, ut), q = 0.5 * rho * (un * un + ut * ut);
+      const w = 1 / (1 + Math.exp((Math.abs(alpha - p.bow) - p.alphaS) / geo.wide[k]));
+      if (w < 0.5) stalled += area;
+      if (w < attached && Math.abs(nz_) >= 0.7) attached = w; // the lifting panels' flow: 1 fully attached, 0 a flat plate
+      const plate = (1 - w) * cn90 * q * area * Math.sin(alpha), nForce = w * nVortex + plate;
+      pn[k] = nForce; // each panel's normal force, kept for the paper's creases
+      const re = Math.max(ut * geo.chord[k] / nu, 100), cf = 1.328 / Math.sqrt(re), ff = cf * rho * ut * area; // both sides
       // a round leading edge (a matchstick) keeps its suction: the whole Kutta-Joukowski force, as in attached flow
-      const pf = (1 - w) * PHYS.plate.cn90 * q * p.area * Math.sin(alpha);
-      const Fn = p.roundLE ? [w * KJ[3 * k] + n[0] * pf, w * KJ[3 * k + 1] + n[1] * pf, w * KJ[3 * k + 2] + n[2] * pf] : [n[0] * nForce, n[1] * nForce, n[2] * nForce], Ff = [tx * ff, ty * ff, tz * ff];
-      if (shareInd && p.fill < 1) for (let d = 0; d < 3; d++) { Fn[d] *= p.fill; Ff[d] *= p.fill; } // only the paper under the panel pushes
-      const ap = lerp(p.Pc, m, w);
-      if (model.pf) { model.pf[3 * k] = Fn[0] + Ff[0]; model.pf[3 * k + 1] = Fn[1] + Ff[1]; model.pf[3 * k + 2] = Fn[2] + Ff[2]; } // each panel's own push, for the cut loads (build 74)
-      if (fio) { fio.pf[3 * k] = Fn[0] + Ff[0]; fio.pf[3 * k + 1] = Fn[1] + Ff[1]; fio.pf[3 * k + 2] = Fn[2] + Ff[2]; }
-      Fx += Fn[0] + Ff[0]; Fy += Fn[1] + Ff[1]; Fz += Fn[2] + Ff[2];
-      Mx += ap[1] * Fn[2] - ap[2] * Fn[1] + p.Pc[1] * Ff[2] - p.Pc[2] * Ff[1];
-      My += ap[2] * Fn[0] - ap[0] * Fn[2] + p.Pc[2] * Ff[0] - p.Pc[0] * Ff[2];
-      Mz += ap[0] * Fn[1] - ap[1] * Fn[0] + p.Pc[0] * Ff[1] - p.Pc[1] * Ff[0];
-      if (by) {
-        const s = by[p.surf], F = [Fn[0] + Ff[0], Fn[1] + Ff[1], Fn[2] + Ff[2]];
-        s[0] += F[0]; s[1] += F[1]; s[2] += F[2];
-        s[3] += ap[1] * Fn[2] - ap[2] * Fn[1] + p.Pc[1] * Ff[2] - p.Pc[2] * Ff[1];
-        s[4] += ap[2] * Fn[0] - ap[0] * Fn[2] + p.Pc[2] * Ff[0] - p.Pc[0] * Ff[2];
-        s[5] += ap[0] * Fn[1] - ap[1] * Fn[0] + p.Pc[0] * Ff[1] - p.Pc[1] * Ff[0];
-      }
+      let n0, n1_, n2_; if (p.roundLE) { n0 = w * k0 + nx * plate; n1_ = w * k1 + ny * plate; n2_ = w * k2 + nz_ * plate; } else { n0 = nx * nForce; n1_ = ny * nForce; n2_ = nz_ * nForce; } let f0 = tx * ff, f1 = ty * ff, f2 = tz * ff;
+      if (shareInd && p.fill < 1) { const c = p.fill; n0 *= c; n1_ *= c; n2_ *= c; f0 *= c; f1 *= c; f2 *= c; } // only the paper under the panel pushes
+      const ax = px + (gM[o] - px) * w, ay = py + (gM[o + 1] - py) * w, az = pz + (gM[o + 2] - pz) * w, e0 = n0 + f0, e1 = n1_ + f1, e2 = n2_ + f2;
+      if (mpf) { mpf[o] = e0; mpf[o + 1] = e1; mpf[o + 2] = e2; } // each panel's own push, for the cut loads (build 74)
+      if (fpf) { fpf[o] = e0; fpf[o + 1] = e1; fpf[o + 2] = e2; }
+      const m0 = ay * n2_ - az * n1_ + py * f2 - pz * f1, m1 = az * n0 - ax * n2_ + pz * f0 - px * f2, m2 = ax * n1_ - ay * n0 + px * f1 - py * f0; Fx += e0; Fy += e1; Fz += e2; Mx += m0; My += m1; Mz += m2;
+      if (by) { const s = by[p.surf]; s[0] += e0; s[1] += e1; s[2] += e2; s[3] += m0; s[4] += m1; s[5] += m2; }
     }
-    const uMid = (r) => [windB[0] - (vb[0] + wb[1] * r[2] - wb[2] * r[1]), windB[1] - (vb[1] + wb[2] * r[0] - wb[0] * r[2]), windB[2] - (vb[2] + wb[0] * r[1] - wb[1] * r[0])];
-    if (model.sticks) for (let si = 0; si < model.sticks.length; si++) { // matchsticks: cross-flow drag on each, at its middle (a dead one has none)
-      const st = model.sticks[si]; if (model.dead && model.dead[si]) continue;
-      const u = uMid(st.mid), ua = u[0] * st.d[0] + u[1] * st.d[1] + u[2] * st.d[2], px = u[0] - ua * st.d[0], py = u[1] - ua * st.d[1], pz = u[2] - ua * st.d[2];
-      const k = 0.5 * rho * st.cd * st.w * st.L * Math.hypot(px, py, pz), f = [k * px, k * py, k * pz];
-      Fx += f[0]; Fy += f[1]; Fz += f[2];
-      Mx += st.mid[1] * f[2] - st.mid[2] * f[1]; My += st.mid[2] * f[0] - st.mid[0] * f[2]; Mz += st.mid[0] * f[1] - st.mid[1] * f[0];
-    }
-    if (model.cover) for (const cv of model.cover) { if (model.deadSkin && cv.k >= 0 && model.deadSkin[cv.k]) continue; // covering paper on a truss: skin friction along it, no lift (lost paper has none)
-      const u = uMid(cv.c), n = cv.n, un = u[0] * n[0] + u[1] * n[1] + u[2] * n[2], tx = u[0] - un * n[0], ty = u[1] - un * n[1], tz = u[2] - un * n[2], ut = Math.hypot(tx, ty, tz);
-      const k = 0.5 * rho * ut * cv.area * 1.328 / Math.sqrt(Math.max(ut * cv.chord / nu, 100)), f = [k * tx, k * ty, k * tz];
-      Fx += f[0]; Fy += f[1]; Fz += f[2];
-      Mx += cv.c[1] * f[2] - cv.c[2] * f[1]; My += cv.c[2] * f[0] - cv.c[0] * f[2]; Mz += cv.c[0] * f[1] - cv.c[1] * f[0];
-    }
+    const air0 = windB[0], air1 = windB[1], air2 = windB[2]; let K = model.sk; if (!K || K.of !== model.sticks || K.and !== model.cover || model.dead || model.deadSkin) K = model.sk = sticksIn(model);
+    { const a = K.a; for (let i = 0, e = 7 * K.n; i < e; i += 7) { // matchsticks: cross-flow drag on each, at its middle (a dead one has none)
+      const x = a[i], y = a[i + 1], z = a[i + 2], dx = a[i + 3], dy = a[i + 4], dz = a[i + 5], ux = air0 - (v0 + w1 * z - w2 * y), uy = air1 - (v1 + w2 * x - w0 * z), uz = air2 - (v2 + w0 * y - w1 * x), ua = ux * dx + uy * dy + uz * dz, px = ux - ua * dx, py = uy - ua * dy, pz = uz - ua * dz;
+      const k = 0.5 * rho * a[i + 6] * Math.sqrt(px * px + py * py + pz * pz), f0 = k * px, f1 = k * py, f2 = k * pz; Fx += f0; Fy += f1; Fz += f2; Mx += y * f2 - z * f1; My += z * f0 - x * f2; Mz += x * f1 - y * f0; } }
+    { const c = K.c; for (let i = 0, e = 8 * K.m; i < e; i += 8) { // covering paper on a truss: skin friction along it, no lift (lost paper has none)
+      const x = c[i], y = c[i + 1], z = c[i + 2], nx = c[i + 3], ny = c[i + 4], nz_ = c[i + 5], ux = air0 - (v0 + w1 * z - w2 * y), uy = air1 - (v1 + w2 * x - w0 * z), uz = air2 - (v2 + w0 * y - w1 * x), un = ux * nx + uy * ny + uz * nz_, tx = ux - un * nx, ty = uy - un * ny, tz = uz - un * nz_, ut = Math.sqrt(tx * tx + ty * ty + tz * tz);
+      const k = 0.5 * rho * ut * c[i + 6] * 1.328 / Math.sqrt(Math.max(ut * c[i + 7] / nu, 100)), f0 = k * tx, f1 = k * ty, f2 = k * tz; Fx += f0; Fy += f1; Fz += f2; Mx += y * f2 - z * f1; My += z * f0 - x * f2; Mz += x * f1 - y * f0; } }
     return { F: [Fx, Fy, Fz], M: [Mx, My, Mz], stalledArea: stalled, attached: attached, bySurface: by };
   }
   // ---- a build's lattice, and each panel's ties to the live structure's joints (new) ----
@@ -4759,16 +4768,25 @@ FBF.clock = (function () {
   'use strict';
   const T = FBF.TIME, FN = FBF.FN, h = 1 / T.rate, X = 64; // X: the slots that the clock remembers its own kind for (more than kmax x inFlight)
   const W_IN = 12, W_OUT = 3; // build 181, Claude's play-feel numbers: rad/s of real time, the slow motion's depth on a critically damped spring, into a hit (about 0.3 s to most of it) and out of it (about 1.3 s)
-  function make() { return { k: 0, target: 0, hold: 0, paused: false, ideal: 0, slips: 0, kKnown: 0, tKnown: 0, dKnown: h, real: 0, top: T.top, bottom: T.slow, d: 0, dv: 0, goal: 0, exp: new Float64Array(X).fill(h), tSub: 0, js: 0, flat: 0, two: -1 }; } // flat (build 182): 1 while the newest told slot rested on a contact with no impact, where the GPU keeps a slot of h
+  function make() { return { k: 0, target: 0, hold: 0, paused: false, ideal: 0, slips: 0, kKnown: 0, tKnown: 0, dKnown: h, real: 0, top: T.top, bottom: T.slow, d: 0, dv: 0, goal: 0, exp: new Float64Array(X).fill(h), tSub: 0, js: 0, flat: 0, two: -1, drop: 0, easy: 0 }; } // flat (build 182): 1 while the newest told slot rested on a contact with no impact, where the GPU keeps a slot of h
   // k: slots done; target: the game time to show (s); hold: real ms until a hit-stop ends; kKnown, tKnown, dKnown: the newest slot whose time the GPU has told, the game time then, and that slot's time.
   // real (build 179): 1 while the accept test flies, where the top is real time itself. top, bottom: the options' two pips (build 181). d, dv: the slow motion's depth (0 none, 1 the bottom pip) and its
   // rate on its spring; goal: the depth that proc/slowmo.js asks for. exp: each slot's own kind's time (h / 2^js), by its number; tSub: the time of slot k as the clock counts it (at most its true
   // time); js: the kind that the next slots take
-  function reset(C, k) { C.k = k; C.target = k * h; C.hold = 0; C.ideal = 0; C.slips = 0; C.kKnown = k; C.tKnown = k * h; C.dKnown = h; C.d = 0; C.dv = 0; C.goal = 0; C.exp.fill(h); C.tSub = k * h; C.js = 0; C.flat = 0; C.two = -1; }
+  function reset(C, k) { C.k = k; C.target = k * h; C.hold = 0; C.ideal = 0; C.slips = 0; C.kKnown = k; C.tKnown = k * h; C.dKnown = h; C.d = 0; C.dv = 0; C.goal = 0; C.exp.fill(h); C.tSub = k * h; C.js = 0; C.flat = 0; C.two = -1; C.drop = 0; C.easy = 0; }
   function top(C) { return C.real ? 1 : C.top; } // the scale of normal play
   function scaleAt(C, d) { const t = top(C), b = Math.min(C.bottom, t); return t * Math.pow(b / t, d); } // the scale at the slow motion's depth d: from the top pip at depth 0 to the bottom pip at depth 1, evenly in its logarithm
   function scale(C) { return scaleAt(C, C.d); } // the scale now
   function kind(C) { const j = Math.round(Math.log2(top(C) / scale(C))); return j < 0 ? 0 : j > FBF.SOLVE.touch.fine ? FBF.SOLVE.touch.fine : j; } // the slots' least kind: h / 2^js near h x scale / top
+  // Build 348: in the slow motion the slots are short, h / 8 at the bottom pip, so the GPU gets some 125 slots a second there, as in normal play. In a crash each of them takes all of the solve, 12 to 20 ms on Tony's phone, so his crashes ran at a quarter of the slow motion that he set (his log of build 337: 30 of 120), and 20 s of it took more than a minute.
+  // Now the slots are only as short as the GPU keeps up with: half as many of twice the time each, or a quarter as many. An impact still takes the short slots that it needs by itself (particle/frame.wgsl's tdecide), and the picture goes smoothly from slot to slot
+  const SMOOTH = 30, EASE = 1; // Claude's: the least slots a second of real time, and after so long (s) with room for shorter ones they get shorter again, one kind at a time
+  function fit(C, a, j, fits, dt) { // the kind for the slots now: j, the slow motion's own, or a longer one. a: the scale, fits: the slots a second for which the GPU has room (proc/pacer.js's load), dt: the real time (s)
+    if (j < 1 || !(fits > 0)) { C.drop = 0; C.easy = 0; return j; }
+    const at = T.rate * a, low = Math.max(0, Math.ceil(Math.log2(SMOOTH / at) - 1e-9)), need = Math.max(0, Math.min(j - low, j - Math.floor(Math.log2(fits / at) + 1e-9))); // low: the kind that gives SMOOTH slots a second; need: how many kinds longer the slots must be
+    if (need >= C.drop) { C.drop = need; C.easy = 0; } else { C.easy += dt; if (C.easy > EASE) { C.drop--; C.easy = 0; } }
+    return Math.max(0, Math.min(j, Math.max(low, j - C.drop)));
+  }
   function est(C, s) { const e = C.exp[s % X], r = C.dKnown * Math.pow(2, s - C.kKnown); return e < r ? e : r; } // slot s's time as the clock counts it, s past kKnown: its own kind's, and at most twice the slot before's
   function recount(C) { let t = C.tKnown; for (let s = C.kKnown + 1; s <= C.k; s++) t += est(C, s); C.tSub = t; }
   function next(C, s) { C.exp[s % X] = C.flat ? h : h / Math.pow(2, C.js); C.tSub += est(C, s); return C.js; } // slot s goes to the GPU (main.js's fill, before C.k counts it): its kind, for the step's word 41
@@ -4781,7 +4799,7 @@ FBF.clock = (function () {
     const dt = fn[FN.dt], w = C.goal > C.d ? W_IN : W_OUT, ex = Math.exp(-w * dt), y = C.d - C.goal, t = (C.dv + w * y) * dt; // the exact step of a critically damped spring toward the goal
     C.d = C.goal + (y + t) * ex; C.dv = (C.dv - w * t) * ex; if (C.d < 0) { C.d = 0; C.dv = 0; } else if (C.d > 1) { C.d = 1; C.dv = 0; }
     // l (build 247): the share of the speed that the GPU keeps up with (proc/pacer.js's load), so an overload slows the game evenly
-    const a = scale(C), g = dt * a, l = fn[FN.load] > 0 && fn[FN.load] < 1 ? fn[FN.load] : 1; C.js = kind(C); fn[FN.pace] = T.rate * a * Math.pow(2, C.js); fn[FN.scale] = a;
+    const a = scale(C), g = dt * a, l = fn[FN.load] > 0 && fn[FN.load] < 1 ? fn[FN.load] : 1; C.js = fit(C, a, kind(C), fn[FN.fits], dt); fn[FN.pace] = T.rate * a * Math.pow(2, C.js); fn[FN.scale] = a;
     C.ideal += g;
     if (fn[FN.now] >= C.hold) C.target += l * g;
   }
@@ -5511,7 +5529,7 @@ FBF.keeper = (function () {
     const c = closing(Wn, f, o, SOON, CLEAR); if ((c > HARD || P[38] > 0) && s + LAST > K[QT]) { K[QT] = s + LAST; by = 2; } // (build 254: a cut is a break too, and its summary comes 6 steps later)
     if (s < K[QT]) { WHY[by]++; return 0; } if (P[2] > 0 || P[11] > 0 || P[38] > 0 || P[68] > 0 || P[91] > 0 || P[92] > 0 || P[100] > 0 || (P[117] > 0 && comes(K, f, o, q))) { WHY[3]++; return 0; }
     if (P[47] !== 0 && !(K[42] >= 4)) return 2; // (the spider's string draws a plane through the wood, so there the wood has its say below) the float carries the plane, and its webs pull lost parts back (word 80): a plane with all of its legs broken came up and was mended the same with one round, at the same steps
-    const wd = Wn.wood ? Wn.wood.meets(Wn.box, ring, q, 2 * T.lag / T.rate, Wn.parts, (T.lag + 2) / T.rate) : 0; if (wd > 1) { WHY[4]++; return 0; } // a forest's wood on the plane's way (forestlab/limbs.js), also while the plane rolls or hops: from the summary's step to this one, and two steps more. Build 288: wood that comes near the plane's box, and near no part of it, asks for the contacts' kernels alone (2)
+    const wd = Wn.wood ? Wn.wood.meets(Wn.box, ring, q, 2 * T.lag / T.rate, Wn.parts, (T.lag + 2) / T.rate) : 0; if (wd > 1 && !(P[47] === 0 && Wn.wood.quick(ring, q) < 2 * REST)) { WHY[4]++; return 0; } // a forest's wood on the plane's way (forestlab/limbs.js), also while the plane rolls or hops: from the summary's step to this one, and two steps more. Build 348: but not for a plane that lies still at a tree or hangs in one. A plane with a break is near wood wherever it is within its own reach, so such a wreck took all of the solve in each step for as long as it lay there, and never went in pairs. In the lab one round broke 16 sticks more in a wreck that slid off a limb with its fastest part at 1.6 to 2 m/s, so it takes a plane whose fastest part goes slower than twice REST. Build 288: wood that comes near the plane's box, and near no part of it, asks for the contacts' kernels alone (2)
     if (K[QL] > 0 && s - K[QL] < HOP) return 2;
     return c >= 0 || wd > 0 || f[o + 31] > 0 ? 2 : 1; }
   const WHY = new Float64Array(5), REASON = ['after a break', 'after a hit', 'for a surface that came fast', 'for a web, the crane, a bird or a kick', 'for wood']; let by = 0; // build 288: the steps that took all of the solve, by the reason, for the accept test's report
@@ -9436,7 +9454,7 @@ FBF.pacer = (function () {
   function late(Q) { const w = Math.max(WAITS, 0.6 * Q.slotMs); return Math.max(0, Math.min(1, (Q.wait - w) / (0.5 * Q.period))); } // build 326: how far the GPU is behind, by how long each frame's work waits for it: 0 not at all, 1 by half a refresh more than it always waits
   function room(Q) { return Math.max(KEEP * Q.period, Q.period * Q.cut - late(Q) * Q.drawMs / Q.N); } // the ms of a refresh that the steps may take. While no work waits the GPU has time left, whatever the prices say, so the steps may take all of it: a phone's GPU raises its clock only once it is full. As the GPU falls behind they leave the pictures theirs
   function load(Q, fn) { // each refresh, before the clock goes on: the share of its speed that the GPU keeps up with, into fn[FN.load]
-    const S = stepsMs(Q, fn), can = 0.98 * room(Q), aim = Q.timed && S > can ? can / S : 1; Q.load += (aim - Q.load) * (aim < Q.load ? 0.35 : 0.2); fn[FN.load] = Q.load;
+    const S = stepsMs(Q, fn), can = 0.98 * room(Q), aim = Q.timed && S > can ? can / S : 1; Q.load += (aim - Q.load) * (aim < Q.load ? 0.35 : 0.2); fn[FN.load] = Q.load; fn[FN.fits] = Q.timed ? 1000 * can / (priceOf(Q, Q.kind) * Q.period) : 0; // (fits, build 348: the slots a second of the newest kind for which the GPU has room, 0 where no clock tells: proc/clock.js's fit)
   }
   function refill(Q) { const g = Q.sdt > 0 ? Math.max(1, Math.min(2, Math.round(1000 * Q.sdt / Q.period))) : 1, a = Q.timed ? room(Q) : Q.allow; Q.credit = Math.min(Q.credit + g * a, 2 * (Q.timed ? a : Math.max(a, 1))); } // each refresh that may send steps. Build 315: a refresh that the screen left out gives its share too. Up to build 314 that share was lost, so the steps got the less room the more pictures came late
   function may(Q) { return Q.timed ? Q.credit > 0 : Q.credit >= 1; } // may one more step go in this refresh
@@ -9625,12 +9643,12 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.perf = (function () {
   'use strict';
   const N = 240, FN = FBF.FN;
-  function make() { return { ways: new Float64Array(25), wayAt: 0, hold: new Float64Array(4), lat: new Float64Array(6), iv: new Float32Array(N), cpu: new Float32Array(N), steps: new Uint8Array(N), late: new Uint8Array(N), i: 0, filled: 0, gpu: new Float32Array(N), gi: 0, gn: 0, gs: new Float32Array(N), si: 0, sn: 0, dr: new Float32Array(N), di: 0, dn: 0, vs: new Float32Array(N), vi: 0, vn: 0, wp: new Float32Array(N), wi: 0, wn: 0, ansF: new Float32Array(N), ansMs: new Float32Array(N), ai: 0, an: 0, sort: new Float32Array(N), mo: new Float64Array(3), last: 0, box: null, cv: null, fps: null, key: null, list: null, snd: null, rows: null, rec: null, ideal0: 0, target0: 0, rate: 1 }; }
+  function make() { return { tr: null, busy: 0, ways: new Float64Array(25), wayAt: 0, hold: new Float64Array(4), lat: new Float64Array(6), iv: new Float32Array(N), cpu: new Float32Array(N), steps: new Uint8Array(N), late: new Uint8Array(N), i: 0, filled: 0, gpu: new Float32Array(N), gi: 0, gn: 0, gs: new Float32Array(N), si: 0, sn: 0, dr: new Float32Array(N), di: 0, dn: 0, vs: new Float32Array(N), vi: 0, vn: 0, wp: new Float32Array(N), wi: 0, wn: 0, ansF: new Float32Array(N), ansMs: new Float32Array(N), ai: 0, an: 0, sort: new Float32Array(N), mo: new Float64Array(3), last: 0, box: null, cv: null, fps: null, key: null, list: null, snd: null, rows: null, rec: null, ideal0: 0, target0: 0, rate: 1 }; }
   function frame(P, fn, steps, late) { // the frame's interval and CPU time (ms) at fn[FN.iv] and fn[FN.cpu]
     const ivMs = fn[FN.iv], cpuMs = fn[FN.cpu], i = P.i; P.iv[i] = ivMs; P.cpu[i] = cpuMs; P.steps[i] = steps; P.late[i] = late; P.i = (i + 1) % N; if (P.filled < N) P.filled++;
     if (P.rec && P.rec.k < P.rec.cap) { const r = P.rec, o = r.k * 8; r.rows[o] = performance.now() - r.t0; r.rows[o + 1] = ivMs; r.rows[o + 2] = cpuMs; r.rows[o + 3] = steps; r.rows[o + 4] = late; r.k++; }
   }
-  function answer(P, frames, fn) { const ms = fn[FN.ansMs], gpuMs = fn[FN.ansGpu]; P.ansF[P.ai] = frames; P.ansMs[P.ai] = ms; P.ai = (P.ai + 1) % N; if (P.an < N) P.an++; if (gpuMs >= 0) { P.gpu[P.gi] = gpuMs; P.gi = (P.gi + 1) % N; if (P.gn < N) P.gn++; } if (fn[FN.ansStep] >= 0) { P.gs[P.si] = fn[FN.ansStep]; P.si = (P.si + 1) % N; if (P.sn < N) P.sn++; } if (fn[FN.ansDraw] >= 0) { P.dr[P.di] = fn[FN.ansDraw]; P.di = (P.di + 1) % N; if (P.dn < N) P.dn++; } if (fn[FN.ansVis] >= 0) { P.vs[P.vi] = fn[FN.ansVis]; P.vi = (P.vi + 1) % N; if (P.vn < N) P.vn++; } if (fn[FN.ansPip] >= 0) { P.wp[P.wi] = fn[FN.ansPip]; P.wi = (P.wi + 1) % N; if (P.wn < N) P.wn++; } } // dr: the draw's own pass (ms), build 132; wp (build 198): the bird camera's window's pass // gs: the GPU's ms a step (a frame's GPU time over its steps), for the pacer
+  function answer(P, frames, fn) { const ms = fn[FN.ansMs], gpuMs = fn[FN.ansGpu]; if (gpuMs > 0) P.busy += gpuMs; P.ansF[P.ai] = frames; P.ansMs[P.ai] = ms; P.ai = (P.ai + 1) % N; if (P.an < N) P.an++; if (gpuMs >= 0) { P.gpu[P.gi] = gpuMs; P.gi = (P.gi + 1) % N; if (P.gn < N) P.gn++; } if (fn[FN.ansStep] >= 0) { P.gs[P.si] = fn[FN.ansStep]; P.si = (P.si + 1) % N; if (P.sn < N) P.sn++; } if (fn[FN.ansDraw] >= 0) { P.dr[P.di] = fn[FN.ansDraw]; P.di = (P.di + 1) % N; if (P.dn < N) P.dn++; } if (fn[FN.ansVis] >= 0) { P.vs[P.vi] = fn[FN.ansVis]; P.vi = (P.vi + 1) % N; if (P.vn < N) P.vn++; } if (fn[FN.ansPip] >= 0) { P.wp[P.wi] = fn[FN.ansPip]; P.wi = (P.wi + 1) % N; if (P.wn < N) P.wn++; } } // dr: the draw's own pass (ms), build 132; wp (build 198): the bird camera's window's pass // gs: the GPU's ms a step (a frame's GPU time over its steps), for the pacer
   function stat(P, a, n, q) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } return n ? s[Math.min(n - 1, Math.floor(q * (n - 1)))] : 0; } // a quantile, with no allocation
   function mid(P, a, n, out, o) { const s = P.sort; for (let i = 0; i < n; i++) { const v = a[i]; let j = i; while (j > 0 && s[j - 1] > v) { s[j] = s[j - 1]; j--; } s[j] = v; } out[o] = n ? s[n >> 1] : 0; } // the median into out[o], with no allocation: the usual value, which a burst of heavy frames does not move
   function mean(a, n, out, o) { let s = 0; for (let i = 0; i < n; i++) s += a[i]; out[o] = n ? s / n : 0; } // into out[o]: a return would box the number
@@ -9686,7 +9704,19 @@ FBF.perf = (function () {
   function waysClear(P) { P.ways.fill(0); P.hold.fill(0); P.lat.fill(0); }
   function waysLine(P) { const a = P.ways, out = []; for (let i = 0; i < 5; i++) { const o = 5 * i; if (a[o] > 5) out.push(WAYS[i] + ' ' + (a[o + 2] / a[o + 1]).toFixed(2) + ' ms a step (' + a[o + 1] + ' steps, ' + (a[o + 4] > 0 ? (1000 * a[o + 1] / a[o + 4]).toFixed(0) : '?') + ' a second, the GPU ' + ((a[o + 2] + a[o + 3]) / a[o]).toFixed(1) + ' ms a frame)'); } return out.join(', '); }
   function record(P, cap) { P.rec = { rows: new Float32Array(cap * 8), cap: cap, k: 0, t0: performance.now() }; } // the bench's per-frame rows: time, interval, CPU, steps, late
-  return { make: make, way: way, held: held, told: told, heldLine: heldLine, waysClear: waysClear, waysLine: waysLine, frame: frame, answer: answer, attach: attach, show: show, record: record, stat: stat, mean: mean, mid: mid };
+  // Build 348: the pace second by second, while a test asks for it (tr). In Tony's log of build 337 the whole plane's wreck made 21 steps a second of 12.7 ms each. That is a quarter of his GPU's time, and no line said what the rest of the time went to: the pictures, the page's own work, or a wait
+  const TW = 12;
+  function trace(P, on) { P.tr = on ? { n: 0, a: new Float32Array(TW * 6000) } : null; }
+  function refresh(P, G, js, k, drew) { // after each refresh: js its own work on the page (ms), k the steps that it sent, drew: 1 with a picture
+    const R = P.tr, Q = G.Q, a = R.a, o = TW * R.n, fn = G.fn; if (o + TW > a.length) return; R.n++; a[o] = 1000 * Q.sdt; a[o + 1] = js; a[o + 2] = k; a[o + 3] = drew; a[o + 4] = G.C.flat ? FBF.TIME.rate * fn[FN.scale] : fn[FN.pace]; a[o + 5] = 100 * fn[FN.scale]; a[o + 6] = FBF.pacer.priceOf(Q, Q.kind); a[o + 7] = FBF.pacer.room(Q); a[o + 8] = Q.wait; a[o + 9] = 100 * Q.load; a[o + 10] = P.busy; a[o + 11] = Q.kind;
+  }
+  const TRACED = 'refreshes/pictures/steps/steps that the clock asked for/the clock\'s speed (%)/a step\'s price (ms)/its room in a refresh (ms)/the wait for the GPU (ms)/the share of the speed that fits (%)/the GPU\'s work (ms)/the page\'s own work a refresh (ms, 95% under)';
+  function traceLine(P) { // by the second of real time
+    const R = P.tr; if (!R || R.n < 2) return ''; const a = R.a, out = []; let i = 0; while (i < R.n && out.length < 60) { const m = new Float64Array(TW), js = []; let t = 0, n = 0; const b0 = a[TW * i + 10]; for (; i < R.n && t < 1000; i++) { const o = TW * i; t += a[o]; n++; for (let c = 2; c < 10; c++) m[c] += a[o + c]; js.push(a[o + 1]); } js.sort((x, y) => x - y); const s = t / 1000, d = (c, k) => (m[c] / n).toFixed(k); if (s < 0.3) break;
+      out.push([(n / s).toFixed(0), (m[3] / s).toFixed(0), (m[2] / s).toFixed(0), d(4, 0), d(5, 0), d(6, 1), d(7, 1), d(8, 1), d(9, 0), ((a[TW * (i - 1) + 10] - b0) / s).toFixed(0), js[n >> 1].toFixed(1) + ' (' + js[Math.min(n - 1, Math.floor(0.95 * n))].toFixed(1) + ')'].join('/')); }
+    return 'by the second (' + TRACED + '): ' + out.join(' | ');
+  }
+  return { make: make, trace: trace, refresh: refresh, traceLine: traceLine, way: way, held: held, told: told, heldLine: heldLine, waysClear: waysClear, waysLine: waysLine, frame: frame, answer: answer, attach: attach, show: show, record: record, stat: stat, mean: mean, mid: mid };
 })();
 
 </script>
@@ -15236,7 +15266,7 @@ FBF.accept = (function () {
     if (!jobs.length) return ''; const best = Math.min(q(jobs, 0.02), H.pace[0].length ? q(H.pace[0], 0.02) : Infinity), mid = got.map((a) => best * q(a, 0.5)), all = mid[PIECES.length + 1]; return 'what a picture costs, part by part (build 335: the whole plane at the end of its cruise, each part left out of ' + (c.rounds || ROUNDS) + ' pictures in turn, the middle ones. Build 344: a fixed job beside each picture says how fast the GPU runs. It took ' + q(jobs, 0.1).toFixed(2) + ' to ' + q(jobs, 0.9).toFixed(2) + ' ms, and each time here stands for the GPU at its best, where it takes ' + best.toFixed(2) + '): all of it ' + all.toFixed(2) + ' ms (' + (best * q(got[PIECES.length + 1], 0.1)).toFixed(1) + ' to ' + (best * q(got[PIECES.length + 1], 0.9)).toFixed(1) + '), an empty one ' + mid[PIECES.length].toFixed(2) + ' | ' + PIECES.map((p, i) => p[0] + ' ' + (got[i].length ? (all - mid[i]).toFixed(2) : '?')).join(', ');
   }
   async function wholeShow(c) { // 2: the whole plane's cruise and its dive
-    return inGame(c, false, async () => { const G = c.G, V0 = G.Wn.valleyGlide || G.Wn.glide, T = 'Accept test' + c.at + ': the whole plane, ', clear = () => { F.perf.waysClear(G.P); F.keeper.WHY.fill(0); }, told = (t) => c.det.push('where the time goes, the whole plane\'s ' + t + ': ' + F.perf.waysLine(G.P) + ' | the steps with all of the solve: ' + F.keeper.why() + ' | ' + F.perf.heldLine(G.P)); F.hook.fresh(); clear(); const a = await live(c, V0, c.secs[0], 0, T + 'a cruise'); told('cruise'); const cost = await pieces(c, T + 'what a picture costs'); if (cost) c.det.push(cost); clear(); const b = await live(c, dive(G, V0, SHOW.V, SHOW.deg, SHOW.up), 3, c.secs[1], T + 'nose down at ' + SHOW.V + ' m/s'); told('dive and wreck'); const w = faults(G, [a, b], [b]);
+    return inGame(c, false, async () => { const G = c.G, V0 = G.Wn.valleyGlide || G.Wn.glide, T = 'Accept test' + c.at + ': the whole plane, ', clear = () => { F.perf.waysClear(G.P); F.keeper.WHY.fill(0); }, told = (t) => c.det.push('where the time goes, the whole plane\'s ' + t + ': ' + F.perf.waysLine(G.P) + ' | the steps with all of the solve: ' + F.keeper.why() + ' | ' + F.perf.heldLine(G.P)); F.hook.fresh(); clear(); const a = await live(c, V0, c.secs[0], 0, T + 'a cruise'); told('cruise'); const cost = await pieces(c, T + 'what a picture costs'); if (cost) c.det.push(cost); clear(); F.perf.trace(G.P, true); let b; try { b = await live(c, dive(G, V0, SHOW.V, SHOW.deg, SHOW.up), 3, c.secs[1], T + 'nose down at ' + SHOW.V + ' m/s'); told('dive and wreck'); c.det.push('that dive and wreck ' + F.perf.traceLine(G.P)); } finally { F.perf.trace(G.P, false); } const w = faults(G, [a, b], [b]);
       return { ok: w.ok, warn: a.fly >= 114 ? '' : 'the whole plane\'s cruise at ' + N0(a.fly) + ' of 120 steps a second', line: 'The whole plane: a cruise of ' + c.secs[0] + ' s at ' + N0(a.fly) + ' of 120 steps a second, ' + N0(a.pics) + ' pictures a second, ' + a.late + ' late' + (a.cut ? ' (the time ran out)' : '') + '.' + (a.hit >= 0 ? ' It met something ' + a.hit.toFixed(1) + ' s after its start, and ' + broke(a) + '.' : '') + ' Nose down at ' + SHOW.V + ' m/s: ' + broke(b) + ', ' + lies(b) + ', ' + N0(b.wreck) + ' of 120 steps a second.' + w.line }; });
   }
   async function smallShow(c) { // 3: the start plane's dive and the spider's repair
@@ -15752,7 +15782,7 @@ FBF.limbs = (function () {
   const SECS = 1.5, LEGS = 6, LOOK = 6, LATE = 0.25, CAP = 4096; // SECS: s of game time ahead (Tony's 1 to 2 s). LEGS: the path's straight parts. LOOK: steps between two looks. LATE: s from one look until the next one works, at the most (LOOK and the frames that wait on the GPU). Claude's numbers
   const HOLDS = 0.0125; // m: the least radius of wood that holds. The plane used to break a branch 20 mm thick, and one of 28 mm held (Claude's number, between the two)
   const ROOM = 0.5 * FBF.PHYS.g * LATE * LATE; // m: a plane that pulls its own weight sideways leaves its path by this much in LATE
-  function make() { const L = { D: null, cover: (x, y, z) => (L.D ? FBF.woods.cover(L.D.M, x, y, z, FBF.woods.season()) : 0), top: (x, y, r) => (L.D ? FBF.woods.top(L.D.M, x, y, r) : -Infinity), tall: (S) => FBF.woods.tall(S), trunks: (x, y, z, rise, r, out) => (L.D ? FBF.woods.trunks(L.D.M, x, y, z, rise, r, out) : 0), meets: (box, ring, q, secs, parts, soon) => meets(L, box, ring, q, secs, parts, soon), open: null, n: 0, f: new Float32Array(8 * CAP), t: new Float32Array(CAP), p: new Float64Array(3 * (LEGS + 1)), v: new Float64Array(3), at: -1e9, met: 0, trees: 0, secs: 0, ms: 0, most: 0 }; return L; } // met: the lines on the path; secs: how far ahead the step has them all (s). D: the trees' store, from the first look on. open: a place where no tree may stand, { x, y, r } (m), or null (render/grove.js's clear). tall: how tall the tallest tree is at the scale S (m; proc/place.js). trunks: what the camera asks of them (proc/rig.js's around). cover and top: what the birds ask of the woods (proc/birds.js: the share of the sky that is closed over a place, and how high the trees reach there)
+  function make() { const L = { D: null, cover: (x, y, z) => (L.D ? FBF.woods.cover(L.D.M, x, y, z, FBF.woods.season()) : 0), top: (x, y, r) => (L.D ? FBF.woods.top(L.D.M, x, y, r) : -Infinity), tall: (S) => FBF.woods.tall(S), trunks: (x, y, z, rise, r, out) => (L.D ? FBF.woods.trunks(L.D.M, x, y, z, rise, r, out) : 0), meets: (box, ring, q, secs, parts, soon) => meets(L, box, ring, q, secs, parts, soon), quick: quick, open: null, n: 0, f: new Float32Array(8 * CAP), t: new Float32Array(CAP), p: new Float64Array(3 * (LEGS + 1)), v: new Float64Array(3), at: -1e9, met: 0, trees: 0, secs: 0, ms: 0, most: 0 }; return L; } // met: the lines on the path; secs: how far ahead the step has them all (s). D: the trees' store, from the first look on. open: a place where no tree may stand, { x, y, r } (m), or null (render/grove.js's clear). tall: how tall the tallest tree is at the scale S (m; proc/place.js). trunks: what the camera asks of them (proc/rig.js's around). cover and top: what the birds ask of the woods (proc/birds.js: the share of the sky that is closed over a place, and how high the trees reach there)
   function path(L, x, v, turn) { // the plane's way from x at the velocity v (m/s), its course turning at turn rad/s: the points at the ends of the LEGS
     const p = L.p, h = SECS / LEGS; let vx = v[0], vy = v[1]; const c = Math.cos(turn * h), s = Math.sin(turn * h), c2 = Math.cos(0.5 * turn * h), s2 = Math.sin(0.5 * turn * h); p[0] = x[0]; p[1] = x[1]; p[2] = x[2];
     for (let i = 1; i <= LEGS; i++) { const mx = vx * c2 - vy * s2, my = vx * s2 + vy * c2; p[3 * i] = p[3 * i - 3] + mx * h; p[3 * i + 1] = p[3 * i - 2] + my * h; p[3 * i + 2] = p[3 * i - 1] + v[2] * h; const a = vx * c - vy * s; vy = vx * s + vy * c; vx = a; }
@@ -15793,12 +15823,17 @@ FBF.limbs = (function () {
       if (t0 <= t1) { if (!whole || !parts || !(parts.n > 0)) return 2; near = 1; if (closeBy(parts, m, ax, ay, az, bx, by, bz, Math.min(1, soon / secs), CLOSE + 0.5 * FBF.PHYS.g * soon * soon)) return 2; } }
     return near;
   }
+  function quick(ring, q) { // build 348: how fast the fastest part of the plane goes (m/s), by the summary of step q: its middle's speed, and its turn since the summary LAG steps before times its farthest joint. Infinity while no summary tells the turn. proc/keeper.js's calm asks: a wreck that lies at a tree or hangs in one needs no more of the solve than one on the ground
+    const f = ring.f, lag = FBF.TIME.lag, p = q - lag, o = FBF.ring.at(ring, q); if (!(p > 0)) return Infinity; let t = 0; for (let s = p; s <= q; s++) { if (!FBF.ring.has(ring, s)) return Infinity; if (s > p) t += f[FBF.ring.at(ring, s) + 12]; }
+    const a = FBF.ring.at(ring, p) + 20, b = o + 20; for (const c of [a, b]) if (!(f[c] * f[c] + f[c + 1] * f[c + 1] + f[c + 2] * f[c + 2] + f[c + 3] * f[c + 3] > 0.5)) return Infinity; turned(f, a, b, WB);
+    return Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]) + Math.sqrt(WB[0] * WB[0] + WB[1] * WB[1] + WB[2] * WB[2]) / Math.max(t, 1e-6) * f[o + 27];
+  }
   function closeBy(parts, m, ax, ay, az, bx, by, bz, r, room) { // build 288: does the line from a to b (from the plane's middle, in the world), m thick, come within room of a part of the plane on the share r of its way (VB, WB)?
     for (let c = 0; c < 3; c++) { const g = 3 * c; PA[c] = AX[g] * ax + AX[g + 1] * ay + AX[g + 2] * az; PD[c] = AX[g] * bx + AX[g + 1] * by + AX[g + 2] * bz - PA[c]; } const b = parts.b;
     for (let i = 0; i < parts.n; i++) { let t0 = 0, t1 = 1; for (let c = 0; c < 3; c++) { const v = r * VB[c], w = r * WB[c] + room + m, l = b[6 * i + c] + (v < 0 ? v : 0) - w - PA[c], h = b[6 * i + 3 + c] + (v > 0 ? v : 0) + w - PA[c], D = PD[c]; if (Math.abs(D) < 1e-9) { if (l > 0 || h < 0) { t1 = -1; break; } continue; } const k = D > 0 ? l / D : h / D, n = D > 0 ? h / D : l / D; if (k > t0) t0 = k; if (n < t1) t1 = n; if (t0 > t1) break; } if (t0 <= t1) return true; }
     return false;
   }
-  return { SECS: SECS, LOOK: LOOK, ROOM: ROOM, HOLDS: HOLDS, make: make, look: look, way: way, meets: meets };
+  return { SECS: SECS, LOOK: LOOK, ROOM: ROOM, HOLDS: HOLDS, make: make, look: look, way: way, meets: meets, quick: quick };
 })();
 
 </script>
@@ -16913,12 +16948,12 @@ FBF.hook = (function () {
   };
 
   // ---- The numbers of a flight, for Tony to send: what the GPU and the CPU took since the page opened or since the last copy, beside trees and away from them
-  const PARTS = [["the steps' orders", F.engine, 'recordSteps'], ['the picture', F.render, 'draw'], ['the small viewport', F.render, 'window'], ['the birds', F.birdview, 'draw'], ['the wood on the way', F.touch, 'flush']], spent = new Float64Array(PARTS.length);
-  const row0 = () => ({ n: 0, late: 0, real: 0, game: 0, k: 0, time: 0, ms: 0, busy: 0, span: 0, over: 0, pic: [], parts: [[], [], [], [], []], step: [], hit: [], win: [], wins: 0, cpu: [], cs: PARTS.map(() => 0), cn: 0, got: {}, ask: {}, paid: {}, half: 0 }), N = { err: '', saw: null, pace: [[], []], near: row0(), away: row0(), row: null, k0: -1, t0: 0, from: performance.now() }, keep = (a, v) => { if (v > 0 && v < 400) { if (a.length >= 4000) a.shift(); a.push(v); } };
+  const PARTS = [["the steps' orders", F.engine, 'recordSteps'], ['the picture', F.render, 'draw'], ['the small viewport', F.render, 'window'], ['the birds', F.birdview, 'draw'], ['the wood on the way', F.touch, 'flush'], ["the steps' logic", F.keeper, 'step'], ['the auto trim', F.trim, 'work'], ['the sound', F.hear, 'tick'], ['the plane as a read has it', F.stands, 'read']], spent = new Float64Array(PARTS.length);
+  const row0 = () => ({ n: 0, late: 0, real: 0, game: 0, k: 0, time: 0, ms: 0, busy: 0, span: 0, over: 0, pic: [], parts: [[], [], [], [], []], step: [], hit: [], win: [], wins: 0, cpu: [], cs: PARTS.map(() => []), cn: 0, got: {}, ask: {}, paid: {}, half: 0 }), N = { err: '', saw: null, pace: [[], []], near: row0(), away: row0(), row: null, k0: -1, t0: 0, from: performance.now() }, keep = (a, v) => { if (v > 0 && v < 400) { if (a.length >= 4000) a.shift(); a.push(v); } };
   F.perf.answer = function (P, ago, fn) { // the GPU's times for the picture of ago frames before: the painter learns what its steps cost here
     was.answer(P, ago, fn); const G = game(), FN = F.FN, f = G.frameNo - ago; if (!B) return; const sp = B.spent.get(f); if (sp !== undefined) { B.spent.delete(f); if (B.spent.size > 32) B.spent.clear(); if (!B.clocks) { F.steps.saw(B.X.S, fn[FN.ansDraw], sp); if (N.row) keep(N.row.pic, fn[FN.ansDraw]); } const v = Math.max(0, fn[FN.ansPip]); if (G.pipOn) { B.pip += 0.1 * (v - B.pip); if (N.row) { N.row.wins++; if (B.drew[f & 63]) keep(N.row.win, v); } } }
   };
-  { const frame = F.perf.frame; F.perf.frame = function (P, fn, k, late) { frame(P, fn, k, late); tally(fn, late); spent.fill(0); }; function tally(fn, late) { if (!N.row || game().C.paused) return; if (late) N.row.late++; keep(N.row.cpu, fn[F.FN.cpu]); N.row.cn++; for (let i = 0; i < spent.length; i++) N.row.cs[i] += spent[i]; }; }
+  { const frame = F.perf.frame; F.perf.frame = function (P, fn, k, late) { frame(P, fn, k, late); tally(fn, late); spent.fill(0); }; function tally(fn, late) { if (!N.row || game().C.paused) return; if (late) N.row.late++; keep(N.row.cpu, fn[F.FN.cpu]); N.row.cn++; for (let i = 0; i < spent.length; i++) keep(N.row.cs[i], spent[i]); }; }
   const at = (a, q) => { if (!a.length) return NaN; const s = Float64Array.from(a).sort(); return s[Math.min(s.length - 1, Math.floor(q * s.length))]; }, two = (a) => (a.length ? at(a, 0.5).toFixed(2) + ' (' + at(a, 0.95).toFixed(1) + ')' : 'none'), mean = (a) => (a.length ? a.reduce((p, v) => p + v, 0) / a.length : 0);
   function plumes(G) { // build 347: how much of the plane is in feathers as the steps have it, and on which page, so a picture that shows something else stands out
     const V = G.Sx, nS = G.St ? G.St.nS : 0; let n = 0, on = 0; if (V && V.vane) for (let q = 0; q < V.vane.length; q++) if ((V.mrk[nS + q] & 255) !== 255) { n++; if (F.loot.kindOf(V.vane[q]) > 0) on++; } return 'squares in feathers: ' + on + ' of ' + n + (G.dress ? ', the page with ?feathers' : ''); }
@@ -16926,7 +16961,7 @@ FBF.hook = (function () {
     const G = game(), X = B && B.X, Q = G.Q, R = [N.near, N.away].filter((r) => r.real > 0.5), all = (f) => R.map(f).join(' | '), per = (v, r) => (v / r.real).toFixed(0), load = (r) => (100 * (r.span > 0 ? r.busy / r.span : 0) + 0.1 * r.n * mean(r.win) * r.win.length / Math.max(1, r.wins) / r.real).toFixed(0) + '%', over = (r) => (100 * (r.span > 0 ? r.over / r.span : 0)).toFixed(0) + '%', kinds = F.steps.ORDER.map((o) => o[0]), part = (r, k) => ' in ' + (100 * r.parts[k].length / Math.max(1, r.pic.length)).toFixed(0) + '%';
     return ['Fold & Fly build ' + F.BUILD.id + ' · ' + G.canvas.width + ' x ' + G.canvas.height + ' · ' + (G.gpu ? G.gpu.name : 'no GPU'), (O.still ? 'Still strokes' : 'Strokes on the ground') + ', a refresh ' + Q.period.toFixed(1) + ' ms, now a picture every ' + Q.N, R.length > 1 ? 'Each row: nearer than ' + CLOSE + ' m to a tree | farther' : R.length ? (R[0] === N.near ? 'All of it nearer than ' : 'All of it farther than ') + CLOSE + ' m to a tree' : 'No flight yet',
       plumes(G), 'flight: ' + all((r) => r.real.toFixed(0) + ' s'), 'pictures a second: ' + all((r) => per(r.n, r)) + ', late: ' + all((r) => (100 * r.late / Math.max(1, r.n)).toFixed(0) + '%') + ', at 30 a second for ' + all((r) => (100 * r.half / r.real).toFixed(0) + '%') + ' of the time', 'steps a second: ' + all((r) => per(r.k, r)) + ', the game at ' + all((r) => (100 * r.game / r.real).toFixed(0) + '%') + ' of real time' + (G.Sm && G.Sm.crashes ? '\nhits that slowed the game: ' + G.Sm.crashes + ', and the plane flew on from ' + G.Sm.freed + ' of them' : ''), 'GPU load: ' + all(load) + ', two frames at once: ' + all(over), 'GPU ms, the middle (95% under):',
-      '  a picture: ' + all((r) => two(r.pic)), '    allowed: ' + all((r) => (r.time / Math.max(1, r.n)).toFixed(1)) + ', the painter counted: ' + all((r) => (r.ms / Math.max(1, r.n)).toFixed(1)), "    the strokes' numbers: " + all((r) => two(r.parts[0])), '    the washes: ' + all((r) => two(r.parts[1]) + part(r, 1)), "    the far crowns: " + all((r) => two(r.parts[2]) + part(r, 2)), '    the land, laid: ' + all((r) => two(r.parts[3])), '    the picture itself: ' + all((r) => two(r.parts[4])), '  the small viewport: ' + all((r) => two(r.win) + ' in ' + (100 * r.win.length / Math.max(1, r.wins)).toFixed(0) + '%'), '  a step in free flight: ' + all((r) => two(r.step)), '  a step with a contact: ' + all((r) => two(r.hit)), 'CPU ms a picture: ' + all((r) => two(r.cpu)), ...PARTS.map((q, i) => '  ' + q[0] + ': ' + all((r) => (r.cs[i] / Math.max(1, r.cn)).toFixed(2))), "The phone's pace, a fixed job: GPU " + mean(N.pace[0]).toFixed(2) + ' ms, CPU ' + mean(N.pace[1]).toFixed(2) + ' ms',
+      '  a picture: ' + all((r) => two(r.pic)), '    allowed: ' + all((r) => (r.time / Math.max(1, r.n)).toFixed(1)) + ', the painter counted: ' + all((r) => (r.ms / Math.max(1, r.n)).toFixed(1)), "    the strokes' numbers: " + all((r) => two(r.parts[0])), '    the washes: ' + all((r) => two(r.parts[1]) + part(r, 1)), "    the far crowns: " + all((r) => two(r.parts[2]) + part(r, 2)), '    the land, laid: ' + all((r) => two(r.parts[3])), '    the picture itself: ' + all((r) => two(r.parts[4])), '  the small viewport: ' + all((r) => two(r.win) + ' in ' + (100 * r.win.length / Math.max(1, r.wins)).toFixed(0) + '%'), '  a step in free flight: ' + all((r) => two(r.step)), '  a step with a contact: ' + all((r) => two(r.hit)), 'CPU ms a picture: ' + all((r) => two(r.cpu)), ...PARTS.map((q, i) => '  ' + q[0] + ': ' + all((r) => two(r.cs[i]) + (r.cs[i].length < 0.9 * r.cn ? ' in ' + (100 * r.cs[i].length / Math.max(1, r.cn)).toFixed(0) + '%' : ''))), "The phone's pace, a fixed job: GPU " + mean(N.pace[0]).toFixed(2) + ' ms, CPU ' + mean(N.pace[1]).toFixed(2) + ' ms',
       'Painted: ' + all((r) => kinds.filter((k) => r.ask[k] > 0 && r.got[k] < r.ask[k] - 0.5).map((k) => k + ' ' + Math.round(100 * r.got[k] / r.ask[k]) + '%').join(', ') || 'all of it') + '\nThe painter\'s work, ms a picture: ' + all((r) => kinds.filter((k) => r.paid[k] / Math.max(1, r.n) > 0.05).map((k) => k + ' ' + (r.paid[k] / r.n).toFixed(1)).join(', ')) + (X ? '\nA price is worth ' + X.S.rate.toFixed(2) : ''), (Trees && B ? Trees.say(B) : '') + (N.err ? '\nThe brush stopped: ' + N.err : '') + (G.gpu && G.gpu.n ? '\nGPU errors since the page opened: ' + G.gpu.n + ', the first: ' + G.gpu.err : '')].join('\n'); }
   function fresh() { N.near = row0(); N.away = row0(); N.pace = [[], []]; N.row = null; N.k0 = -1; }
 
@@ -17375,8 +17410,10 @@ FBF.main = (function () {
     if (grab) grab.buf.mapAsync(GPUMapMode.READ).then(function () { grab.data = new Uint8Array(grab.buf.getMappedRange().slice(0)); grab.buf.unmap(); grab.buf.destroy(); grab.res(grab); });
     v.busy = true; dev.queue.onSubmittedWorkDone().then(function () { v.busy = false; }, function () { v.busy = false; });
   }
-  function frame(ts) { // one refresh of the screen: the steps on every refresh, the draw on every N-th (Tony's call A at build 126: the ladder's slower rate slows only the draw)
-    requestAnimationFrame(frame);
+  function frame(ts) { // one refresh of the screen, and what it took when a test asks for that (build 348: proc/perf.js's trace)
+    requestAnimationFrame(frame); if (!G.P.tr || !G.run) { refresh(ts); return; } const k = G.C.k, d = G.Q.drawn, t = performance.now(); refresh(ts); F.perf.refresh(G.P, G, performance.now() - t, G.C.k - k, G.Q.drawn - d);
+  }
+  function refresh(ts) { // the steps on every refresh, the draw on every N-th (Tony's call A at build 126: the ladder's slower rate slows only the draw)
     F.music.tick(ts, F.hear.H.on && !G.testing, F.hear.H.P.mVol); // build 228: Tony's music
     if (!G.run) { F.hear.rest(ts); G.Q.lastDraw = 0; G.Q.lastTs = 0; G.kSince = 0; pipShow(false); if (G.views.length) look(G.views[G.views.length - 1]); return; } // build 198: no bird camera's window over a check's view // a stop (a test, a GPU reset) is no time in the flight: the next frame starts the pacer afresh. Build 179: a check's view shows
     const fn = G.fn, FN = F.FN; fn[FN.ts] = ts; // the frame's numbers cross each call in fn, so none is boxed

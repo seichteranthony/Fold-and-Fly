@@ -13,16 +13,25 @@ FBF.clock = (function () {
   'use strict';
   const T = FBF.TIME, FN = FBF.FN, h = 1 / T.rate, X = 64; // X: the slots that the clock remembers its own kind for (more than kmax x inFlight)
   const W_IN = 12, W_OUT = 3; // build 181, Claude's play-feel numbers: rad/s of real time, the slow motion's depth on a critically damped spring, into a hit (about 0.3 s to most of it) and out of it (about 1.3 s)
-  function make() { return { k: 0, target: 0, hold: 0, paused: false, ideal: 0, slips: 0, kKnown: 0, tKnown: 0, dKnown: h, real: 0, top: T.top, bottom: T.slow, d: 0, dv: 0, goal: 0, exp: new Float64Array(X).fill(h), tSub: 0, js: 0, flat: 0, two: -1 }; } // flat (build 182): 1 while the newest told slot rested on a contact with no impact, where the GPU keeps a slot of h
+  function make() { return { k: 0, target: 0, hold: 0, paused: false, ideal: 0, slips: 0, kKnown: 0, tKnown: 0, dKnown: h, real: 0, top: T.top, bottom: T.slow, d: 0, dv: 0, goal: 0, exp: new Float64Array(X).fill(h), tSub: 0, js: 0, flat: 0, two: -1, drop: 0, easy: 0 }; } // flat (build 182): 1 while the newest told slot rested on a contact with no impact, where the GPU keeps a slot of h
   // k: slots done; target: the game time to show (s); hold: real ms until a hit-stop ends; kKnown, tKnown, dKnown: the newest slot whose time the GPU has told, the game time then, and that slot's time.
   // real (build 179): 1 while the accept test flies, where the top is real time itself. top, bottom: the options' two pips (build 181). d, dv: the slow motion's depth (0 none, 1 the bottom pip) and its
   // rate on its spring; goal: the depth that proc/slowmo.js asks for. exp: each slot's own kind's time (h / 2^js), by its number; tSub: the time of slot k as the clock counts it (at most its true
   // time); js: the kind that the next slots take
-  function reset(C, k) { C.k = k; C.target = k * h; C.hold = 0; C.ideal = 0; C.slips = 0; C.kKnown = k; C.tKnown = k * h; C.dKnown = h; C.d = 0; C.dv = 0; C.goal = 0; C.exp.fill(h); C.tSub = k * h; C.js = 0; C.flat = 0; C.two = -1; }
+  function reset(C, k) { C.k = k; C.target = k * h; C.hold = 0; C.ideal = 0; C.slips = 0; C.kKnown = k; C.tKnown = k * h; C.dKnown = h; C.d = 0; C.dv = 0; C.goal = 0; C.exp.fill(h); C.tSub = k * h; C.js = 0; C.flat = 0; C.two = -1; C.drop = 0; C.easy = 0; }
   function top(C) { return C.real ? 1 : C.top; } // the scale of normal play
   function scaleAt(C, d) { const t = top(C), b = Math.min(C.bottom, t); return t * Math.pow(b / t, d); } // the scale at the slow motion's depth d: from the top pip at depth 0 to the bottom pip at depth 1, evenly in its logarithm
   function scale(C) { return scaleAt(C, C.d); } // the scale now
   function kind(C) { const j = Math.round(Math.log2(top(C) / scale(C))); return j < 0 ? 0 : j > FBF.SOLVE.touch.fine ? FBF.SOLVE.touch.fine : j; } // the slots' least kind: h / 2^js near h x scale / top
+  // Build 348: in the slow motion the slots are short, h / 8 at the bottom pip, so the GPU gets some 125 slots a second there, as in normal play. In a crash each of them takes all of the solve, 12 to 20 ms on Tony's phone, so his crashes ran at a quarter of the slow motion that he set (his log of build 337: 30 of 120), and 20 s of it took more than a minute.
+  // Now the slots are only as short as the GPU keeps up with: half as many of twice the time each, or a quarter as many. An impact still takes the short slots that it needs by itself (particle/frame.wgsl's tdecide), and the picture goes smoothly from slot to slot
+  const SMOOTH = 30, EASE = 1; // Claude's: the least slots a second of real time, and after so long (s) with room for shorter ones they get shorter again, one kind at a time
+  function fit(C, a, j, fits, dt) { // the kind for the slots now: j, the slow motion's own, or a longer one. a: the scale, fits: the slots a second for which the GPU has room (proc/pacer.js's load), dt: the real time (s)
+    if (j < 1 || !(fits > 0)) { C.drop = 0; C.easy = 0; return j; }
+    const at = T.rate * a, low = Math.max(0, Math.ceil(Math.log2(SMOOTH / at) - 1e-9)), need = Math.max(0, Math.min(j - low, j - Math.floor(Math.log2(fits / at) + 1e-9))); // low: the kind that gives SMOOTH slots a second; need: how many kinds longer the slots must be
+    if (need >= C.drop) { C.drop = need; C.easy = 0; } else { C.easy += dt; if (C.easy > EASE) { C.drop--; C.easy = 0; } }
+    return Math.max(0, Math.min(j, Math.max(low, j - C.drop)));
+  }
   function est(C, s) { const e = C.exp[s % X], r = C.dKnown * Math.pow(2, s - C.kKnown); return e < r ? e : r; } // slot s's time as the clock counts it, s past kKnown: its own kind's, and at most twice the slot before's
   function recount(C) { let t = C.tKnown; for (let s = C.kKnown + 1; s <= C.k; s++) t += est(C, s); C.tSub = t; }
   function next(C, s) { C.exp[s % X] = C.flat ? h : h / Math.pow(2, C.js); C.tSub += est(C, s); return C.js; } // slot s goes to the GPU (main.js's fill, before C.k counts it): its kind, for the step's word 41
@@ -35,7 +44,7 @@ FBF.clock = (function () {
     const dt = fn[FN.dt], w = C.goal > C.d ? W_IN : W_OUT, ex = Math.exp(-w * dt), y = C.d - C.goal, t = (C.dv + w * y) * dt; // the exact step of a critically damped spring toward the goal
     C.d = C.goal + (y + t) * ex; C.dv = (C.dv - w * t) * ex; if (C.d < 0) { C.d = 0; C.dv = 0; } else if (C.d > 1) { C.d = 1; C.dv = 0; }
     // l (build 247): the share of the speed that the GPU keeps up with (proc/pacer.js's load), so an overload slows the game evenly
-    const a = scale(C), g = dt * a, l = fn[FN.load] > 0 && fn[FN.load] < 1 ? fn[FN.load] : 1; C.js = kind(C); fn[FN.pace] = T.rate * a * Math.pow(2, C.js); fn[FN.scale] = a;
+    const a = scale(C), g = dt * a, l = fn[FN.load] > 0 && fn[FN.load] < 1 ? fn[FN.load] : 1; C.js = fit(C, a, kind(C), fn[FN.fits], dt); fn[FN.pace] = T.rate * a * Math.pow(2, C.js); fn[FN.scale] = a;
     C.ideal += g;
     if (fn[FN.now] >= C.hold) C.target += l * g;
   }

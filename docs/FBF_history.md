@@ -4476,3 +4476,20 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **Copy numbers** has a line with how many squares are in feathers as the step has them, and whether the page is the one with `?feathers` (`plumes` in `render/hook.js`).
 
 **Checks here.** 634 of 634 unit tests. Pictures on the software GPU before and after a cut wing: a plane all in feathers shows them on whole, hanging and loose squares, in the small viewport too, and a plane of paper stays white everywhere. No errors. **Not proved**: that this is the end of it on his phone. His word decides.
+
+### Build 348: a crash keeps the speed that you set (2026-12-30)
+
+**Why.** Tony, 2026-12-25, 21:55: "Fix whatever is late first.", and 2026-12-29, 19:57 local: "I want to approve cuts, some stiff is first pass and needs optimization stuff more than cut." Build 344 made the picture cheap. Two things are late after that: a crash, and the page's own thread.
+
+**The crash.** The slow motion makes the steps shorter: at 13% of real time each is an eighth of a step, so the GPU gets as many of them as in normal play. In a crash each takes the whole solve, and his phone made a quarter of them. So a crash ran at a quarter of the slow motion that he set, 3% of real time in place of 13%, and its 20 s took more than a minute. Now the steps are only as short as the GPU keeps up with, and 30 a second at the least. The picture goes smoothly from one to the next, and an impact still takes the short steps that it needs. In the model of his phone the crash runs at 13% again, all but the first moment of the hit.
+
+**The page's own thread** took 6.0 to 7.4 ms a picture on his phone in the log of build 337, and 13 to 15 for one picture in twenty. The largest single part was the auto trim, which works out the flaps' standing angles for the plane as it is. Its air made some 1600 small arrays a call, and the browser stops the page to clear such things. Each new solve also factored a matrix again that had not changed.
+
+**What changed there.**
+- **The trim's air** does the same sums in half of the time, with no small arrays. The answers are the same to the 14th digit.
+- **The factored matrix stays** until the plane's panels change.
+- **A wreck that lies still at a tree** goes with the light solve, as one on the ground does. Up to build 344 it took the whole solve in every step for as long as it lay there.
+
+**A wrong reading, put right.** After build 344 Claude told Tony that a wreck near a tree runs at 20% of real time. That number holds the crash's own slow motion, which he chose. The accept test now tells the whole plane's crash second by second: how many steps the clock asked for, how many came, and what they waited for.
+
+**Checks here.** The unit tests pass (636). Four crashes into trunks and limbs break the same parts with the old rule and the new one. A crash of the two-engine plane at 9 m/s breaks alike with short and with longer steps in the slow motion: 269 glued ends, 16 sticks and 116 paper edges with an eighth of a step, 267, 16 and 118 with a half. The page draws at 24 places along the valley with no error, and the short accept test passes with the new line. Builds 345, 346 and 347 of the other conversations are in it.
