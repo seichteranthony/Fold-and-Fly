@@ -28,7 +28,7 @@ struct Cam {
   fire: vec4<f32>, // a fire's place in the world, and how far its light reaches (m; 0: none, or it is day)
   firt: vec4<f32>, // its clock (s), how strong it shows (0 to 1: it comes with the night), the picture's size (px)
   grate: vec4<f32>, // a light out of a grate (proc/stirling.js): its place in the world, and how far it reaches (m; 0: none, or it is day)
-  gray: vec4<f32>,  // the way that the grate looks (a unit vector), 0
+  gray: vec4<f32>,  // the way that the grate looks (a unit vector), and 1 where the plane's feathers keep their own colors in dark mode (worn)
   grax: vec4<f32>,  // the way to its right (a unit vector), 0
 }
 @group(0) @binding(0) var<uniform> cam: Cam;
@@ -437,6 +437,7 @@ fn ember(c: vec3<f32>, dark: f32) -> vec3<f32> { return c * vec3<f32>(0.085, 0.0
 fn byDay(c: vec3<f32>, dark: f32) -> vec3<f32> { return close(turnedBy(c, dark), dark); } // a color with no fire near: the same for all of a stroke, so its corners can bring it (build 344)
 fn lit(c: vec3<f32>, dark: f32) -> vec3<f32> { return litBy(byDay(c, dark), c, dark); }
 fn kept(c: vec3<f32>) -> vec3<f32> { return litBy(close(c, cam.gnd.y), c, cam.gnd.y); } // build 369 (Tony, 2026-12-30, 11:17Z, on a white crow in dark mode: "Inverted bird colors, not so much."): the birds' cut paper keeps its own colors in dark mode. The night and a fire's light still act on it. Their brush strokes are ink of our drawing, so they turn
+fn worn(c: vec3<f32>, dark: f32) -> vec3<f32> { if (cam.gray.w > 0.5) { return litBy(close(c, dark), c, dark); } return lit(c, dark); } // build 374 (Tony, 2026-12-30, 14:30Z, on the plane's feathers in dark mode: "Make it a setting."): what the plane wears of feathers, in its own colors or turned (proc/opts.js's O.hues)
 fn litBy(n: vec3<f32>, c: vec3<f32>, dark: f32) -> vec3<f32> { if (cam.fire.w + cam.grate.w <= 0.0 || PX.w <= 0.0) { return n; } let f = fireOn(fromEye(PX)); return mix(n, ember(c, dark) + warm(c, f.y) * mix(vec3<f32>(0.68, 0.62, 0.59), vec3<f32>(1.0), max(CAST, f.z)), f.x); }
 fn litFigure(c: vec3<f32>, n: vec2<f32>, glow: bool) -> vec3<f32> { // a figure or a shot: inside the light its side toward the fire is warm, and the other side is in the dark. A flame and a spark (glow) are the light's own colors. n: the way out from the stroke's middle on the screen, y up
   if (glow) { return c; } let was = close(turnedBy(c, cam.gnd.y), cam.gnd.y); if (cam.fire.w + cam.grate.w <= 0.0) { return was; } let f = fireOn(fromEye(PX)); let a = cam.vp * vec4<f32>(select(cam.grate.xyz, cam.fire.xyz, cam.fire.w > 0.0), 1.0); let s = (a.xy / a.w * 0.5 + 0.5) * cam.firt.zw; let to = s - vec2<f32>(PX.x, cam.firt.w - PX.y);
@@ -607,7 +608,7 @@ fn paperV(vi: u32, all: bool) -> POut { // (all: with the paper that hangs loose
   return o;
 }
 @fragment fn fsP(i: POut) -> @location(0) vec4<f32> {
-  let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(turned(plume(i.v & 15u, i.q, small) * i.c.x / 0.94), 1.0); }
+  let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(worn(plume(i.v & 15u, i.q, small) * i.c.x / 0.94, cam.gnd.y), 1.0); }
   return vec4<f32>(turned(i.c), 1.0);
 }
 @vertex fn vsS(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { // build 216: the paper as the sun sees it: each square that shows, as the page draws it (its holes, its flaps, its loose squares in the air), from straight along the sun's way. No stick

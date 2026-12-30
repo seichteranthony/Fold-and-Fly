@@ -4909,3 +4909,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **Studied and not taken.** A lighter solve in the short slots of a crash. It would save a third of each, but with one round a hit breaks other parts than with two. That would change the crashes, so it needs Tony's yes.
 
 **Checks here.** All unit tests pass (4 new in the main set, 6 for the page's choice of the step). The GPU against the CPU step: all 13 rows right. The short accept test passes, and a player's first start with the check of the step. Not seen on a phone.
+
+### Build 374: feathers by the menu (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 14:30 UTC, on the feathers of the plane in dark mode: "Make it a setting. Both these are under thr feathers menu. When parts limit is off, and a feather type is selected, the builder should treat that feather type as available."
+
+**The feathers in dark mode.** The options' Feathers tab has two buttons: "Keep their colors" (the start, Claude's pick after his "Inverted bird colors, not so much.") and "Inverted", as it was. It acts at once, on the plane, on its loose squares and on the feathers that fly off. The paper and the ink beside them turn as before.
+
+**Free feathers.** With the part limits off, the feathers of the picked bird are free, as sticks and paper are. The spider dresses the whole plane in them with none on board, and mends with them. They cost nothing and none come back, so the feathers that the player won are the same once the limits are on again, and the plane keeps what it wears. The tab shows "Free" in place of that bird's count. With no bird picked, feathers come from the birds alone, as before. The accept test and the combat test have the limits on.
+
+**Checks here.** 860 of 860 unit tests, two of them new. Pictures from the built page on the software GPU: a plane in golden eagle by day, and in dark mode with both choices, and one in magpie. In the page the setting was saved, and a plane with the limits off took golden eagle feathers in flight with none on board. No GPU error. Not seen on a phone.

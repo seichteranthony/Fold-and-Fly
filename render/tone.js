@@ -8,7 +8,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.tone = (function () {
   'use strict';
   const PAINTS = { ink: [29, 27, 24], paper: [247, 244, 236], sheet: [255, 254, 249], side: [216, 205, 180], pale: [189, 182, 166], cream: [238, 230, 210], base: [242, 230, 214], text: [31, 45, 39], bark: [59, 42, 26], grey: [107, 106, 99], dim: [85, 84, 77], red: [181, 50, 28], brown: [122, 59, 34] }; // by day. sheet: white paper, and side its edge in shade; pale: a fold in it; base: behind everything; text, bark, grey, dim: the panels' words; red: a warning; brown: a slider
-  const KEY = 'fbf.dark', T = { dark: 0, turn: turn, css: css, set: set, sign: sign, PAINTS: PAINTS };
+  const KEY = 'fbf.dark', T = { dark: 0, worn: 1 /* build 374: 1 where the plane's feathers keep their own colors in dark mode (proc/opts.js's O.hues) */, turn: turn, css: css, set: set, sign: sign, PAINTS: PAINTS };
   function turn(r, g, b) { // render/draw.wgsl's turnedBy, for a color from 0 to 255
     const m = 255 - Math.max(r, g, b) - Math.min(r, g, b), d = [r, g, b].map((c) => (c + m) / 255 * 0.93 + 0.045), l = (d[0] + d[1] + d[2]) / 3; return d.map((c) => Math.round(255 * Math.max(0, Math.min(1, 1.03 * l + 1.7 * (c - l))))); }
   function css(c, a) { return 'rgba(' + (T.dark ? turn(c[0], c[1], c[2]) : c).join(',') + ',' + (a === undefined ? 1 : a) + ')'; } // a paint for a canvas, as it is now

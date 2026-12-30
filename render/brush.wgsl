@@ -366,7 +366,7 @@ fn spin(v: vec3<f32>, k: vec3<f32>, a: f32) -> vec3<f32> { return v * cos(a) + c
   let s = i.v.x >> 4u; let n = select(0u, 1u, i.l.x > 0.0) + select(0u, 1u, i.l.x > 0.5); let fx = fwidth(i.q.x); let fy = fwidth(i.q.y); let f = i.q.x; let y = i.q.y; let h = rn(3u * s + n + 7919u); let g = fract(h * 57.0);
   let len = 1.0 - 0.34 * g * g; let lean = 0.30 * (h - 0.5); let fs = clamp(abs(f - lean) / (1.0 + abs(lean)), 0.0, 1.0); let tip = len - 0.27 * fs * sqrt(fs); let side = 0.07 + 0.93 * smoothstep(0.13, 0.46, y / len) - 0.45 * smoothstep(0.045, 0.0, abs(y / len - 0.50 - 0.12 * h + 0.16 * abs(f))) * step(0.42, abs(f)) * step(0.0, f * (h - 0.5)); let away = max((abs(f) - side) / max(fx, 1e-4), (y - tip) / max(fy, 1e-4)); // px outside its outline
   let hair = tex(f * 34.0 + f32(i.v.y % 251u) * 5.0, y * 21.0 + 90.0 * h); let gone = 1.3 * smoothstep(0.18, 1.0, i.l.z); let there = smoothstep(gone - 0.3, gone, 0.15 + 0.7 * hair + 0.15 * (1.0 - abs(f))); let cover = smoothstep(0.7, -0.7, away) * there; if (cover <= 0.004) { discard; return vec4<f32>(0.0); }
-  let x = clamp(mix(i.l.x, i.l.y, 0.5 + 0.5 * clamp(f / max(side, 0.1), -0.98, 0.98)), 0.0, 1.0); let c = mix(vane(i.v.x, vec2<f32>(x, min(y, tip - 0.02)), 0.5 * fx * (i.l.y - i.l.x), fy), INK, max(0.75 * smoothstep(-2.0, -0.6, away), 0.55 * smoothstep(0.035 * (1.2 - y) + fx, 0.03 * (1.2 - y), abs(f)) * step(y, 0.82 * len))); return vec4<f32>(tone(c), cover);
+  let x = clamp(mix(i.l.x, i.l.y, 0.5 + 0.5 * clamp(f / max(side, 0.1), -0.98, 0.98)), 0.0, 1.0); let c = mix(vane(i.v.x, vec2<f32>(x, min(y, tip - 0.02)), 0.5 * fx * (i.l.y - i.l.x), fy), INK, max(0.75 * smoothstep(-2.0, -0.6, away), 0.55 * smoothstep(0.035 * (1.2 - y) + fx, 0.03 * (1.2 - y), abs(f)) * step(y, 0.82 * len))); return vec4<f32>(worn(c, bru.s.w), cover);
 }
 
 // ---- The paper: clean white, and a shade darker from its inside. It hides what lies behind it
@@ -382,7 +382,7 @@ const SHEET = vec3<f32>(0.995, 0.99, 0.975);
 }
 @fragment fn fsPB(i: PwOut) -> @location(0) vec4<f32> { // with no fire near, a white square is one color, and nothing more is worked out for it (build 344)
   let fx = fwidth(i.q.x); let fy = fwidth(i.q.y); let fire = cam.fire.w > 0.0; if (fire) { PX = i.p; let e = fromEye(PX); CAST = castOn(e, normalize(cross(dpdx(e), dpdy(e)))); } /* build 322: the skeleton's shadow, from a flame on the other side (glow.wgsl) */
-  if (i.v.x != 0u) { return vec4<f32>(tone(vane(i.v.x | (i.v.y << 4u), i.q.xy, fx, fy) * (1.0 - 0.10 * i.q.z)), 1.0); } /* build 262: a square of feathers */ if (fire) { return vec4<f32>(litBy(i.n, SHEET * (1.0 - 0.07 * i.q.z), bru.s.w), 1.0); } return vec4<f32>(i.n, 1.0);
+  if (i.v.x != 0u) { return vec4<f32>(worn(vane(i.v.x | (i.v.y << 4u), i.q.xy, fx, fy) * (1.0 - 0.10 * i.q.z), bru.s.w), 1.0); } /* build 262: a square of feathers */ if (fire) { return vec4<f32>(litBy(i.n, SHEET * (1.0 - 0.07 * i.q.z), bru.s.w), 1.0); } return vec4<f32>(i.n, 1.0);
 }
 struct CuOut {
   @builtin(position) p: vec4<f32>,
@@ -398,7 +398,7 @@ struct CuOut {
 }
 @fragment fn fsCu(i: CuOut) -> @location(0) vec4<f32> { // white from its outside and a shade darker from its inside, as the paper on the plane, and where it turns off the light it takes one flat wash with a dry edge, so the bend shows
   let n = normalize(i.n); let e = normalize(cam.eye.xyz - i.w); let face = dot(n, e); let fx = fwidth(i.q.x); let fy = fwidth(i.q.y); let lit = dot(select(-n, n, face > 0.0), normalize(vec3<f32>(-0.3, -0.5, 0.8))); let g = tex(i.q.z * 38.0 + f32(i.v.y % 251u) * 7.0, i.q.w * 11.0) - 0.5; let shade = select(0.93, 1.0, face > 0.0) * mix(0.89, 1.0, smoothstep(0.30, 0.38, lit + 0.34 * g));
-  if (i.v.x != 0u) { return vec4<f32>(tone(vane(i.v.x | (i.v.y << 4u), i.q.xy, fx, fy) * shade), 1.0); } return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * shade), 1.0);
+  if (i.v.x != 0u) { return vec4<f32>(worn(vane(i.v.x | (i.v.y << 4u), i.q.xy, fx, fy) * shade, bru.s.w), 1.0); } return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * shade), 1.0);
 }
 fn turnAt(i: u32, S: Sheet, u: f32) -> f32 { let p = bendAt(i, S, u); return dot(p.z * S.N - p.w * S.A, cam.eye.xyz - S.O - (u * S.l + p.x) * S.A - p.y * S.N); } // how far the bent sheet faces the eye at the place u of its length: 0 where it turns away. The same all along the line across it there
 fn unit4(q: u32) -> vec2<f32> { return vec2<f32>(select(0.0, 1.0, q == 1u || q == 2u), select(0.0, 1.0, q >= 2u)); }
