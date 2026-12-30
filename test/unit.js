@@ -1395,6 +1395,7 @@ require('./unit_device.js')(F, test); // the self test of a device
 require('./unit_wreck.js')(F, test); // the spider on a wreck with no engine
 require('./unit_snag.js')(F, test); // the way out of a tree
 require('./unit_slide.js')(F, test); // the spider's slide
+require('./unit_small.js')(F, test); // build 337: what the small viewport asks of the GPU, all along the valley (test/unit_small.js runs alone too)
 require('./unit_kitchen.js')(F, test); // Remy's kitchen and his show
 require('./unit_ants.js')(F, test); // the Hundred Ants: their count, their grab, their sticks and the gun
 require('./unit_sound.js')(F, test).catch((e) => test('the sound\'s tests run to their end', false, e.stack)).then(() => { // build 226: the sound (test/unit_sound.js runs alone too, in some seconds)

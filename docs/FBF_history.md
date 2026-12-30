@@ -4321,3 +4321,15 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **A black picture, not explained.** The test page (`rescuelab/`, build 333) went black on Tony's phone with a GPU error. It had taken up a flight that build 334 had saved, on open ground with no tree near. The lab gets the same line and the same black picture from any error of the page that comes back in each picture, and it did not find that error's place. Build 336 reads all that build 334 saves, and its line names the place if it comes again.
 
 **Checks here.** 610 of 610 unit tests, eight of them for the rescue. On build 329's code 8 of 8 two-engine planes that hung in a birch, a cherry or an oak came free. On this build's code: a two-engine and a four-engine plane came out of a birch and flew away whole, 2.6 and 3.9 s after they hung, and with the throttle off the string let two two-engine planes down whole at 1.2 m/s. The step did not change. The test page ran on one phone, up to its black picture, and no rescue was seen there. Its address leads to the game now.
+
+### Build 337: the small viewport on high ground (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 19:08 local, sent a picture of build 336: a black screen on his phone with a line about a count that is out of range. The line named the place, the small viewport. The black picture of the tree rescue's test page, a few hours before, had the same GPU line.
+
+**What was wrong.** On high ground the small viewport sees farther down the valley than on the floor. It counted its lines from the big picture's last row, so the first line got a number below 0. The browser refuses such a number, and the page lost the whole picture. The error also came between the two submits of a frame, so the GPU threw the next steps away too.
+
+**What changed.**
+- **The small viewport counts its own rows.** It draws on high ground now, as far as it sees.
+- **An error in a picture costs that picture alone.** If the small viewport fails, the game goes on without it, and the line names it.
+
+**Checks here.** The same error came in the lab on build 336 with the plane low over ground that stands 45 m over the floor: 13 of 24 pictures failed. On this build all 24 came. Flights at 24 places all along the valley drew both pictures with no error. With an error put into each small viewport on purpose, the big picture and the steps went on. All 611 unit tests pass.
