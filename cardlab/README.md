@@ -2,7 +2,7 @@
 
 The whole game with the crew's cards and the places for the guns, for Tony to try before they go into the game (2026-12-26: "Start work on the cards and placement systems."). They are in the game since build 365 (2026-12-30: "Played em. They all seem great. Good job ship it all.").
 
-- The page: `cardlab/index.html`. It keeps its own saved flights and cards, and starts with a hand of six: three clicky pens, a medium slingshot, a gatling and a small slingshot. The next cards of the deck are three more small slingshots with a pen for each, to merge four.
+- The page: `cardlab/index.html`. It keeps its own saved flights and cards, and starts with a hand of six: three clicky pens, a medium slingshot, a gatling and the small slingshot that Pip brings. The next cards of the deck are three more small slingshots with a pen for each, to merge four.
 - The rules: `proc/cards.js`. A card's face: `proc/cardview.js`. The hand on the screen: `proc/cardhand.js` (Tony, 2026-12-30). The flight's side: `proc/cardgame.js`. The mounts and the two special spots: `pods` in `proc/grow.js`. The spider's work on a gun: `mount` in `proc/spider.js`.
 - The guns' weight and the lift that they cover: `proc/weigh.js`, with each gun's `junk` in `PHYS.guns` (Tony, 2026-12-26: "Add the weight"). Its tests: `node test/unit_weigh.js`.
 - The soap bubble maker: `proc/suds.js`, its water in `proc/weigh.js`, and the birds' slip in `proc/birds.js` (slide), and how it puts out a fire in `proc/fire.js` (tick). Its tests: `node test/unit_suds.js`.
