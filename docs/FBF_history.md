@@ -4929,3 +4929,15 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **The critters in dark mode.** Two buttons under it: "Keep their colors" (the start) or "Inverted", as it was. A critter's own paint keeps its color, and so do its eyes and its small marks. The ink line round it is of our drawing, so it turns pale, and a dark critter shows on the dark paper. The brush strokes have no line by day. In dark mode with their own colors they get a thin pale one, or Pip and Charlotte would hardly show [Claude's]. The Hundred Ants are ink alone, so they turn as before, and so do the shots and the threads.
 
 **Checks here.** 861 of 861 unit tests, one of them new. Pictures from the built page on the software GPU: all critters side by side in the three styles, by day, in dark mode with both choices, and by a fire at night. By day and with "Inverted" they look as before. No GPU error. Not seen on a phone.
+
+### Build 376: the heads on the status icons follow the critter style (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 15:12 UTC: "Also the one has styles, all oth the chars should follow the chosen style, not just pips style. It's critter style setting." Build 375 missed one place: the small heads on the crew's status icons had one cut-out look of their own.
+
+**The heads.** One drawing of each head serves all three styles, and one function paints its parts. Ink on paper has a brush line that is thick below and to the right, and a wash that leaves white paper at the upper left. Brush strokes have the darker inks with dry streaks and no line, and a rim of bare paper round the eyes and the dark lines, so that a head 20 px wide keeps its face [Claude's]. Cut paper is the look that they had. Their colors come from the crew's own tables now, so a head and its critter always match. A tap on another style draws the icons that show anew.
+
+**Dark mode.** The heads keep their own colors, as before, and the line round them turns pale. The brush strokes get the thin pale line that the crew has. The Hundred Ants' icon was black on black in dark mode. It is drawn with the page's ink now, so it shows.
+
+**The cards.** Tony, 16:19 UTC, to whether they keep their colors in dark mode: "Invert is fine." So they stay inverted.
+
+**Checks here.** 862 of 862 unit tests, one of them new. Pictures of all heads in the three styles, by day and in dark mode, and of the icons in the built page at 360, 384 and 412 px. Not seen on a phone.
