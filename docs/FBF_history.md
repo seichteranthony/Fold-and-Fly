@@ -4941,3 +4941,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **The cards.** Tony, 16:19 UTC, to whether they keep their colors in dark mode: "Invert is fine." So they stay inverted.
 
 **Checks here.** 862 of 862 unit tests, one of them new. Pictures of all heads in the three styles, by day and in dark mode, and of the icons in the built page at 360, 384 and 412 px. Not seen on a phone.
+
+### Build 377: the jay is the MockingJay (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 15:08 UTC: "Change Bluejay to MockingJay" and "Instead the name."
+
+**What changed.** The name that the player reads: on the sign as the bird comes ("A MockingJay of level 3 comes"), in the two lines that say what to do against its scream, on its feathers in a chest and in the options, and in the Combat test. The bird itself is the same: its look, its scream, its bite and its price in a wave. In the code its kind stays `jay`, so saved flights go on and the feathers that a player has stay.
+
+**A fault of the Combat test.** Since build 365 each fighter has his own gun (`G.Gun.list` in place of one gun), and the two rounds of this bird still asked the old place if the crew cover their ears. So they said "it did not scream" and ended wrong, though the bird screamed and the crew stopped. They ask all four fighters now.
+
+**Checks here.** All unit tests. The 31 rounds of the Combat test with 2 props and cab, and this bird's two rounds with 5, on the software GPU: all right, on this change with build 374. The longest of the lines is 331 px wide, so it fits a phone of 360 px. Not seen on a phone.

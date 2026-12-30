@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 376 against the game
+### 2.1 Build 377 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 376):
+**Built** (the new code, builds 95 to 377):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1348,7 +1348,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 | magpie | 2 | Pickpocket | bites twice, takes the chest that another bird leaves, and flies off with it (12.20) [new: b328, its bite b349] |
 | woodpecker | 2 | none | lands on the plane and drills through its sticks (12.21) [new: b331] |
 | owl | 2 | none | at night, pulls the rubber bands out of the loudest engine (12.22) [new: b332] |
-| jay | 2 | none | screams, and the crew stops its work, and then it bites (12.23) [new: b333, its bite b349] |
+| jay (MockingJay) | 2 | none | screams, and the crew stops its work, and then it bites (12.23) [new: b333, its bite b349] |
 | peacock | 2 | none | beats a gust at the plane that throws its nose up (12.24) [new: b334] |
 | goose | 2 | none | sits on a wing and lays a golden egg, and bites if it rolls off (12.25) [new: b339] |
 | golden eagle | 5 | Head-On Butcher | charges and strikes the tail |
@@ -1788,7 +1788,9 @@ Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and t
 - **Its strokes**: it is cut paper until its feet are on the bands, and then it turns from the feet up.
 - **Its voice** is the eagle's long scream (14), far off as it circles: a barn owl does not hoot. It attacks with no sound.
 
-### 12.23 The jay, as built [b333]
+### 12.23 The MockingJay, as built [b333]
+
+Its name on the page is MockingJay [b377; Tony, 2026-12-30, 15:08 UTC: "Change Bluejay to MockingJay" and "Instead the name."]. This spec and the code call it the jay for short. Its look, its scream and its bite stay.
 
 Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds with the question if Claude should build all six, one at a time: "Build all six" (20:10 UTC). It is the Screecher of his SKY RATS doc: "Finds a position, visibly winds up, calls, disrupts a system, and repositions." The bird, its look and all numbers here are Claude's. `proc/birds.js` (`jay`, `N.jay` and the numbers from `post` to `hurry`) holds them.
 
@@ -1798,7 +1800,7 @@ Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and t
 - **What its scream does**: all of the crew cover their ears. Pip does not shoot, and his band goes slack. Sister strikes no bird. Charlotte and the ants repair nothing. The hamster winds no band. The super wind still works, because the player presses it. And the birds that circle wait half as long for their next attack.
 - **What gets rid of it**: courage. It follows the plane's turns with a delay (1.6 s at level 1, 0.4 s at level 10), so a turn toward it brings the nose on it. Within 6 degrees of the nose it loses its nerve: the plane closes on it, its crest sinks, it drops the cone and flees for good, after 0.4 s at level 1 and 1.2 s at level 10. This works from its breath on, so a quick pilot stops the scream before it starts. It counts as beaten, so its chest is the better one. A quarter of its health in 5 s, from Pip in the pause before its scream, makes it break off as any bird, and so do the trees, where it does not see the plane.
 - **When it comes**: from wave 5 on, as one of the special birds (12.14).
-- **What the pilot sees**: red and orange rings of paper that fly from its cone to the plane, Pip and the hamster with their paws on their ears, and the line "Fly straight at the jay before it screams", then "Your crew cannot work: fly at the jay".
+- **What the pilot sees**: red and orange rings of paper that fly from its cone to the plane, Pip and the hamster with their paws on their ears, and the line "Fly straight at the MockingJay before it screams", then "Your crew cannot work: fly at the MockingJay".
 - **In flight**, on the software GPU: a turn of the wing's halves by 4 degrees, begun with its breath, drove off a level 10 after 3.7 s. In the lab a turn of 57 degrees a second did it in 0.6 s at level 1 and 1.4 s at level 10, before it screamed.
 - **Its strokes**: it touches nothing of the drawing, so it stays cut paper until something hits it.
 - **Its voice** is the scream of the films' eagle (14): a jay of the mountains does the scream of a hawk so well that other birds flee from it. As it circles it rattles as the crow.
