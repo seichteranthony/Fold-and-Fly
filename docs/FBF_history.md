@@ -4551,3 +4551,26 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **Checks here.** 642 of 642 unit tests, two of them new: a plane all in feathers slides out 100 squares of paper and is dressed afterwards; feathers of several birds go on in pairs at each size. By beaten birds of levels 1 to 4, a start plane is all in feathers after 11 to 15 birds and one with two engines after 31 to 33, with every pair alike but one at the most. Pictures of both on the software GPU, no errors.
 
 **Open**: "feathers don't refund." When the spider takes a feather square off the plane, as on the way to fewer engines, its feathers go back on board, as since build 262. Tony was asked whether they should be lost there too.
+
+### Build 353: smaller eagles, and a slower change of the large birds (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 06:15 UTC, to the question how the change of build 346 looks on his phone: "Make it slower". And 06:27: "Let's reduce the siz3 of the very large bird. The big eagle claw is bigger than the plane.", then "Birds".
+
+**The size.** He was right: the open claw of a golden eagle of level 10 was 51 cm wide and 93 cm long, and the start plane is 38 by 84. Both eagles are 61% as wide as before now, with smaller feet on top of that: the golden eagle 3.4 to 8 m with a claw of 17 by 30 cm at level 10, the bald eagle 2 to 4.7 m. The 8 m are Claude's number: 7.4 m was too small for him on 2026-12-26, and 18.5 m too big.
+
+**What follows from it.** The weight goes with the cube of the size, so a level 10 has 227 kg, and its health with the square. A hit breaks less, so the golden eagle comes four times and not twice. Its whole visit costs about what it did, and its 250 points stay.
+
+**What it breaks**, with one hit on the start plane, on the software GPU, old and new side by side:
+
+| Golden eagle | Before | Now |
+|---|---|---|
+| Level 10, at the tail | 116 sticks and 40 papers, the plane falls | 86 and 31, in another flight 62 and 21, the plane falls |
+| Level 10, its claw on the wing | 27 and 10, the plane falls | 14 and 8, in another flight 63 and 13, the plane falls |
+| Level 1, at the tail | 31 and 8, the plane flies on | 18 and 4, the plane flies on |
+| Level 1, its claw on the wing | 121 and 21, the plane falls | 10 and 2, the plane flies on |
+
+**What else follows.** Sister's Chopper takes a foot off the golden eagle with one cut now, as off a bald eagle. It took two.
+
+**The change of the art.** `N.soak` is 0.7 for 0.35: 0.6 s for a pelican of level 1, 1.9 s for the largest eagle.
+
+**Checks here.** Visits of the golden eagle in pictures, old and new. Eight fights with the eagles before the join with build 352, and two after it, with no GPU error. 642 of 642 unit tests. Not seen on a phone.

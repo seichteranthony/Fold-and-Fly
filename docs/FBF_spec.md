@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 352 against the game
+### 2.1 Build 353 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 352):
+**Built** (the new code, builds 95 to 353):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1417,7 +1417,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 ### 12.9 The first birds, as built [b237]
 
 - **The look** (Tony, 2026-12-25, 17:53): birds "will change from like cartoon paper cutouts that they are drawn on, to the standard line art of our drawing." "Inside our drawing, the birds are made of strokes. They enter our drawing at first physical contact with the plane." The cutout has "a harder border", "a distinct paper color border beyond, and a contact shadow like paper close above over paper". On the drawings of both he said "Solid" (18:29).
-- **One part at a time** (Tony, 17:56): "Piecemeal is best, so just the individual feather, etc." A shot that hits a feather turns that feather alone, before any contact with the plane. A bite starts at the beak and runs over the whole bird in a quarter of a second. From build 346 on a large bird changes slowly: the paper of each part fades to black, then its black shape falls together onto its strokes, in 0.35 s times the root of the span in m above 1 m. A bird of up to 1 m changes at once.
+- **One part at a time** (Tony, 17:56): "Piecemeal is best, so just the individual feather, etc." A shot that hits a feather turns that feather alone, before any contact with the plane. A bite starts at the beak and runs over the whole bird in a quarter of a second. From build 346 on a large bird changes slowly: the paper of each part fades to black, then its black shape falls together onto its strokes, in 0.7 s times the root of the span in m above 1 m [b353; Tony, 2026-12-30, 06:15 UTC, on the 0.35 s of build 346: "Make it slower"]. A bird of up to 1 m changes at once.
 - **Back again** (Tony, 17:56): "It turns back into cutouts if you land or get really far away. It doesn't heal." A lost feather stays lost. Far away is 40 m [Claude's number].
 - **Strong and weak** (Tony, 17:53): "whatever they have the most of makes them strong Inna way, and what they have the least of makes them weak in a way. Birds will need variation and inside a type as well." A merlin has 9 strokes and a crow 10, and each bird shares them out by its own dice: the wings (speed), the tail (its turn), the body (its weight) and the legs (its hold). A merlin has 15 mixes. A lost stroke is lost strength, so a merlin with too little wing flees. The cutout does not show the mix.
 - **A big bird takes more hits** [b250; Tony, 2026-12-26, 06:52, to the question if big birds should take more hits from Pip before they fall: "Yes, make them tougher"]: a feather breaks through its section, so the push that takes a stroke off grows with the square of the bird's span. A slingshot's hit takes one off a merlin of level 1. A falcon of level 1 needs two for each, a merlin of level 10 three, and a falcon of level 10 six. A body takes as many times that as it has strokes.
@@ -1522,18 +1522,18 @@ Tony, 2026-12-25, 22:24: "It's tge swarm that just takes 1 part bites." The colo
 
 Tony, 2026-12-25, 21:00: "The boss is a level 10." The eagle is the big bad boss of the waves (12.1, 12.2). Up to build 253 Claude read that as "it comes at level 10 alone". Since build 258 it has levels like the other birds [Tony, 2026-12-26, 09:32: "Golden eagle lv1 should hurt."]. In the waves it comes at level 10 alone, as the boss [Tony, 2026-12-26, 10:44: "Golden eagles are only bosses and final bosses."]. The bald eagle is the smaller one (12.17). The rest of the numbers, the colors and the crown are Claude's, but for build 94's.
 
-- **What it is** (tier 5, the Head-On Butcher): 13 m wide from wing tip to wing tip at level 10, with about a ton, and 5.5 m wide with about 80 kg at level 1, by the same rule as every bird's level (12.10). It is the largest bird of the game by far. The size came in three steps: 7.4 m [b251], 18.5 m [b252; Tony, 02:54: "Golden eagle should be way bigger"], and 13 m [b258; Tony, 09:32: "Bird too big by like 30%."].
+- **What it is** (tier 5, the Head-On Butcher): 8 m wide from wing tip to wing tip at level 10, with about 230 kg, and 3.4 m wide with about 20 kg at level 1, by the same rule as every bird's level (12.10). It is the largest bird of the game by far. The size came in four steps: 7.4 m [b251], 18.5 m [b252; Tony, 02:54: "Golden eagle should be way bigger"], 13 m [b258; Tony, 09:32: "Bird too big by like 30%."], and 8 m [b353; Tony, 2026-12-30, 06:27 UTC: "Let's reduce the siz3 of the very large bird. The big eagle claw is bigger than the plane.", and "Birds"; the number is Claude's]. Its feet got smaller still: its open claw at level 10 was 51 by 93 cm, and the start plane is 38 by 84. It is 17 by 30 cm now.
 - **On a phone held upright** its body stands between the gauges and the small viewport as it warns, and the wings of a level 10 reach both sides of the picture. Build 251 kept it so far away that it was whole in the picture, so it looked smaller than the plane. As it circles, its body stays over the plane's nose, so the pilot sees the plane at all times.
-- **What it does**: it comes up the valley and circles far ahead. It squares up to the plane 20 m ahead (13 m at level 1) and a meter lower, so a phone held upright shows its whole body. It warns for about 1.9 s, twice as long as its charge takes (12.9), and charges head-on at 40 m/s (26 at level 1). It passes over the plane with open claws, pulls up behind, and comes by again far ahead and slowly: a good time for the guns. Two passes, then it leaves: one of them is the charge at the tail, and the other one the claw on the wing [b279]. Which one comes first changes from eagle to eagle.
+- **What it does**: it comes up the valley and circles far ahead. It squares up to the plane 20 m ahead (13 m at level 1) and a meter lower, so a phone held upright shows its whole body. It warns for about 1.9 s, twice as long as its charge takes (12.9), and charges head-on at 40 m/s (26 at level 1). It passes over the plane with open claws, pulls up behind, and comes by again far ahead and slowly: a good time for the guns. Four passes, then it leaves [b353; two before, when it was larger and each hit broke more]: by turns the charge at the tail and the claw on the wing [b279]. Which one comes first changes from eagle to eagle.
 - **The claw on the wing** [b279; Tony, 2026-12-26, 17:09: "The golden eagle also gets a crush attack where it Flys up and just crushes rhe shit out of your wing in a random spot with its claw. Like it grabs the chord."]. The numbers are Claude's.
   - It waits 18 m ahead and up to 6 m lower, as low as the ground lets it, and its claws open and close. Then it flies up over the wing in 0.9 s. Its body stands high over the plane, so the pilot sees the wing and the foot.
   - **One foot grips the chord**, at a random place of the wing where paper lies, on either side and never on the tail. Three toes close round the back of the wing and the hind one round its front, in a twentieth of a second. It holds for half a second and lets go.
-  - **In the step** the toes and the hind claw are two balls (12.5) with the eagle's own mass, 22 cm wide at level 10. Its foot is 75% of the size that it first had [Tony, 18:39: "That's a big claw dang. Maybe 75% size."], in the picture and in the step, at the tail too. They come from both ends of the chord and meet in its middle. What lies between them breaks by its own strength, sticks and paper. A claw that closes in an eighth of a second pushed the parts more than it broke them.
+  - **In the step** the toes and the hind claw are two balls (12.5) with the eagle's own mass, 14 cm wide at level 10. Its foot was 75% of the size that it first had [Tony, 18:39: "That's a big claw dang. Maybe 75% size."], in the picture and in the step, at the tail too. They come from both ends of the chord and meet in its middle. What lies between them breaks by its own strength, sticks and paper. A claw that closes in an eighth of a second pushed the parts more than it broke them.
   - It takes nothing with it. That one leg alone turns into strokes, because it alone touches our drawing.
   - **What it costs** [on a software GPU]: the start plane lost 142 sticks and 39 papers of 537: that half of its wing broke up, and it fell. The plane with five engines lost 112 sticks and 44 papers of 2438, and flew on.
-- **The strike at the tail**: one foot stamps down through the tail beside its middle. The other foot rips out to the side, as far as its leg reaches (a tenth of its span). So it tears off half of the tail or more, and the tail's other poles are the spider's chance (12.1). The next pass takes the other side. Both feet are balls in the step (12.5), with the eagle's own mass: 23 to 31 cm wide at level 10, and 9 to 14 cm at level 1 (before b279 a third wider).
+- **The strike at the tail**: one foot stamps down through the tail beside its middle. The other foot rips out to the side, as far as its leg reaches (a tenth of its span). So it tears off half of the tail or more, and the tail's other poles are the spider's chance (12.1). The next pass takes the other side. Both feet are balls in the step (12.5), with the eagle's own mass: 14 to 19 cm wide at level 10, and 6 to 8 cm at level 1 [b353].
 - **What it carries off**: one paper for each of its levels, and the broken sticks in its claws, by the merlin's rule (12.9). The rest of what it tore off falls.
-- **What a hit costs** on the start plane [b258, on a software GPU]: a level 1 breaks 26 to 65 parts. Half of the tail goes, and with no one at the controls the plane sinks to the ground in the next 2 to 10 s. A level 10 breaks 180 to 210 parts: half of the tail goes, the wing tears open, and the plane falls. From b251 to b278 the foot through the tail never struck, because two balls of one step took one place in the log. With both feet, at 75% of their size, a level 10 breaks 128 sticks and 48 papers of 537, and 316 and 72 of the plane with five engines [b279]. A level 1 breaks 29 sticks and 10 papers at the tail, and 32 and 8 with its claw, and the plane flies on [b279]. A plane with five engines loses half of its tail or more.
+- **What a hit costs** on the start plane [b258, on a software GPU]: a level 1 breaks 26 to 65 parts. Half of the tail goes, and with no one at the controls the plane sinks to the ground in the next 2 to 10 s. A level 10 breaks 180 to 210 parts: half of the tail goes, the wing tears open, and the plane falls. From b251 to b278 the foot through the tail never struck, because two balls of one step took one place in the log. With both feet, at 75% of their size, a level 10 breaks 128 sticks and 48 papers of 537, and 316 and 72 of the plane with five engines [b279]. A level 1 breaks 29 sticks and 10 papers at the tail, and 32 and 8 with its claw, and the plane flies on [b279]. As small as it is since build 353, a level 10 breaks 62 to 86 sticks and 21 to 31 papers at the tail, and 14 to 63 sticks and 8 to 13 papers with its claw, and the plane falls both times. A level 1 breaks 18 and 4 at the tail, and 10 and 2 with its claw, and the plane flies on.
 - **The warning** is the merlin's and the falcon's: the mark on the tail, or on the place of the wing that the claw wants, amber through the warning and red for the charge, the last third (12.9, 12.16).
 - **The way out**: begin to turn as the mark gets red. The charge takes about a second, so there is more time than with the falcon. The eagle follows the tail by at most 13 cm off the locked way (12.9).
 - **Strong and weak** (12.9): 13 strokes at level 1 and 22 at level 10. Strokes in the legs make wider feet, strokes in the body a heavier blow.
@@ -1553,39 +1553,39 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
   - **The price** (`price` in `proc/waves.js`): the weakest kind costs 10, the next one 25 and the golden eagle 250 [Tony]. All others lie on one rising curve through these three, by their attack power, and so do the levels: twice the power is always the same share more. So no price is set by hand, and a bird whose attack changes gets its new price by itself.
   - **The buys**: the wave spends its points one bird at a time. Each buy is a roll over all kinds that the points left still pay, so each kind has a chance from wave 1 on, but the starlings (from wave 5 on, 12.12). The chance goes with the price: in wave 1 a kind of twice the price comes 0.44 times as often, about as often in wave 28, and twice as often from wave 50 on. A second bird of a kind is half as likely as the first one, a third one a third, so a wave is a mix.
   - **The special birds** (magpie, woodpecker, jay, peacock, goose, by night the owl, high up the pelican): from wave 5 on one of them is sure [Tony, 2026-12-30, 02:36 UTC, to "Should I make every wave from number 5 on bring one of the new birds?": "Yes, every wave"], and all others are rolls like any bird. A wave has one of a kind, and one more for each ten birds.
-  - **The golden eagle** comes by chance from the wave that can pay it, always at level 10 and once at the most: 1 in 7 waves with number 10, 1 in 3 with number 14, 6 in 10 with number 20.
+  - **The golden eagle** comes by chance from the wave that can pay it, always at level 10 and once at the most: 1 in 6 waves with number 10, 1 in 3 with number 14, 2 in 3 with number 20.
 - **Which levels**: each bird starts at level 1 and goes up level by level, each step with the chance n / (n + 10), for as long as the points pay it. So wave 10 has an even chance for each step. Points that buy no further bird make one of the birds stronger. At most 48 birds: more points than that go into levels.
 - **What a visit costs**, in points:
 
 | Bird | Level 1 | Level 5 | Level 10 |
 |---|---|---|---|
-| magpie | 10 | 57 | 87 |
-| woodpecker | 25 | 44 | 59 |
-| owl | 29 | 78 | 120 |
-| merlin | 32 | 87 | 134 |
-| starlings (the whole swarm) [b351] | 49 | 76 | 103 |
-| jay | 32 | 66 | 98 |
-| peacock | 36 | 59 | 94 |
-| raven | 37 | 110 | 218 |
-| goose | 51 | 71 | 91 |
-| pelican | 54 | 78 | 103 |
-| falcon | 78 | 102 | 133 |
-| bald eagle | 96 | 139 | 195 |
+| magpie | 10 | 57 | 88 |
+| woodpecker | 25 | 44 | 60 |
+| owl | 29 | 79 | 121 |
+| merlin | 32 | 88 | 136 |
+| starlings (the whole swarm) [b351] | 50 | 77 | 104 |
+| jay | 32 | 67 | 99 |
+| peacock | 36 | 60 | 95 |
+| raven | 37 | 112 | 222 |
+| goose | 51 | 71 | 92 |
+| pelican | 54 | 79 | 104 |
+| falcon | 78 | 103 | 135 |
+| bald eagle | 71 | 98 | 132 |
 | golden eagle | none | none | 250 |
 
 - On average, by day, from 1500 rolls each:
 
 | Wave | Points | Birds | Kinds | With a bird of level 5 or more | With a falcon or a bald eagle | With the golden eagle |
 |---|---|---|---|---|---|---|
-| 1 | 73 | 2.2 | 2.2 | 7% | none | none |
-| 2 | 123 | 3.3 | 3.2 | 15% | 13% | none |
-| 5 | 274 | 6.2 | 6.0 | 25% | 43% | none |
-| 10 | 525 | 9.7 | 8.4 | 55% | 80% | 14% |
-| 14 | 727 | 11.9 | 9.3 | 79% | 91% | 36% |
-| 20 | 1028 | 14.9 | 10.4 | 97% | 98% | 62% |
-| 30 | 1531 | 19.2 | 11.5 | 100% | 100% | 96% |
-| 50 | 2537 | 27.3 | 11.6 | 100% | 100% | 100% |
-| 99 | 5000 | 47.1 | 12.0 | 100% | 100% | 100% |
+| 1 | 73 | 2.1 | 2.1 | 6% | 3% | none |
+| 2 | 123 | 3.3 | 3.2 | 13% | 19% | none |
+| 5 | 274 | 6.3 | 6.0 | 24% | 48% | 0% |
+| 10 | 525 | 9.9 | 8.5 | 54% | 81% | 16% |
+| 14 | 727 | 12.3 | 9.5 | 81% | 92% | 33% |
+| 20 | 1028 | 15.2 | 10.5 | 97% | 98% | 65% |
+| 30 | 1531 | 20.0 | 11.6 | 100% | 100% | 97% |
+| 50 | 2537 | 29.4 | 11.8 | 100% | 100% | 100% |
+| 99 | 5000 | 47.9 | 12.0 | 100% | 100% | 100% |
 
 - **The rings** [b349; Tony, 2026-12-30, 03:58 UTC: "we need to have multiple rings. Close in and far out. So that many birds participate in large battles without bogging the game."; 05:00, to the first build of it, whose wave 99 had all its 47 birds in the air: "That's maybe too many. It's just starlings there's sposed to be a whole mass at a time."; 05:02, to "Should a wave have 12 birds at a time, or 12 in all?": "12 at a time". The other numbers are Claude's]:
   - **12 at a time**: no more than 12 birds of a wave are in the air. The rest of a large wave waits out of sight and flies in up the river, one by one, as others leave. The swarms of starlings do not count in the 12 [Tony, 2026-12-30, 05:55: "Assure they aren't in the 12 cap, as they should be swarm units."], and all of a wave's swarms come at once, so they are the mass: in wave 99 two to five of them, with some 400 starlings and up to 600.
@@ -1646,7 +1646,7 @@ Tony, 2026-12-26, 10:29: "No line from the bird, just the incoming hit.  It shou
 
 Tony, 2026-12-26, 10:44: "Golden eagles are only bosses and final bosses. Add some bald eagles for the lower level stuff." 10:46, to the question what it attacks (1: the landing gear, 2: the tail, a charge like a smaller golden eagle): "2." The look, the sizes and the tier are Claude's.
 
-- **What it is** (tier 3): 3.2 m wide from wing tip to wing tip with 17 kg at level 1, and 7.5 m with 220 kg at level 10. So at each level it is well under the golden eagle (12.13), and at level 1 it is twice as wide as a falcon.
+- **What it is** (tier 3): 2 m wide from wing tip to wing tip with 4 kg at level 1, and 4.7 m with 54 kg at level 10 [b353; Tony, 2026-12-30, 06:27 UTC: "Let's reduce the siz3 of the very large bird. The big eagle claw is bigger than the plane.", and "Birds"; 3.2 and 7.5 m before]. So at each level it is well under the golden eagle (12.13), and a third wider than a falcon.
 - **What it does** is the golden eagle's charge, by the same code: it circles ahead, squares up, warns for 1.5 s or a little more (12.9) and strikes the tail's middle with both feet. Two passes, then it leaves. It always has two strong legs. The strength of its hit follows from its size and its mass alone.
 - **What a level 1 does** to the start plane in the game: its first hit broke 21 to 24 sticks and tore 13 or 14 papers loose. The plane still flew. A level 10 broke 42 sticks, took 10 papers with it, and the plane fell 4 m before it held itself again.
 - **In the waves**: from about wave 7 on, and more often from wave to wave (12.14).
