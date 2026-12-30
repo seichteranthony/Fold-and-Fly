@@ -4829,3 +4829,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What changed.** A flight with one engine goes to two by itself as soon as the sticks, the paper and the bands for it are on board. That is the moment at which the button up opens. It happens once in a flight. A player who goes back to one engine stays there, and so does a plane that lost its second engine for want of parts. All further engines wait for the button as before. A saved flight that never had two engines gets it too. With the part limits off the parts are always there, so it comes at once.
 
 **Checks here.** 830 of 830 unit tests, one of them new. On the software GPU a flight saved by build 361 got the parts in the air, and two engines stood within 14 s. No GPU error. Not seen on a phone.
+
+### Build 368: the birds talk again (2026-12-30)
+
+**Why.** Rounds of the Combat test on builds 364 to 367, flown here to check large waves after builds 360 and 362, gave an error of the page: "Cannot read properties of undefined". It came each time a bird said something.
+
+**What was wrong.** Build 363 let the tail of the crew's bubble run round the status icons, and its outline takes one more number for that. The birds' words draw their paper with the same outline, and their call did not have the number. So the outline had no place, and since build 363 a bird's bubble showed neither its paper nor its words.
+
+**What changed.** The birds' call gives the number, with the value of before build 363, so the bubble looks as it did.
+
+**The check of the large waves.** The cheaper steps of builds 360 and 362 are one rule in the code. The golden eagle's hit of level 10 flown again from its log, with the rule and with the whole solve in each such step: the same 34 glued ends and 25 paper edges broke, and the planes were 1 cm apart 2.5 s later. Wave 99 from the same spot: 52 ends with the rule, 58 with the whole solve.
