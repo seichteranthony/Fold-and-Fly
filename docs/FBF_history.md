@@ -4537,3 +4537,17 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **Pip's targets** (the knots) leave out a starling that is out for a bite, so they do not jump.
 
 **Checks here.** 642 of 642 unit tests. On the test's plane 24 of 24 bites at level 1 took a part, by 24 starlings, and 78 of 78 at level 10. A plane that kept its turn lost nothing, and one that swerved as they bit lost 27 parts and not 48 (level 5). On the page with the software GPU: a swarm of level 1 and one of level 10, no errors, and the first bites came 0.14 to 0.18 s apart. **A test mended**: in the test of large waves the plane was mended only when no bird attacked at a full 5 s, so a pelican found no wheels for 40 s and left. Now it is mended at the first quiet moment after 5 s. Not seen on a phone.
+
+### Build 352: paper rolls out, and feathers go on in pairs (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 06:36 UTC, on build 350, whose next body took new feathers while it waited beside the plane: "No no, that's an easy to drop piece and feathers don't refund. That was not yhe intent. Paper rolls out. Always." And to the question whether the feathers of several birds should make patterns: "Yes severa birds." 06:37: "The pattern should just match once placed unless all other spots are full. To try and be symmetrical but not always achieved."
+
+**What changed.**
+- **A new body rolls out in paper, always** (`wear` in `proc/slide.js`, `fill` in `render/slide.js`): the plate that waits, the parts on their way and the parts that arrive, also with a full stock of feathers and on the page with `?feathers`. What rides out keeps its feathers. Once the body stands in the plane, the spider dresses it. This takes back build 350, and the part of build 345 that gave a sliding body feathers. A square that she builds or mends by hand still takes feathers first.
+- **Each feather gets its match** (`dress` in `proc/spider.js`): first a place whose twin on the other side wears a kind that is on board. Then an open place, from the tips in, first of a kind that is enough for both sides, then of any. Another kind goes beside a square with no match only when no other place is left. Up to build 350 a pair waited for its own kind for good, and a feather square that was alone in its kind did not go on at all.
+- **A mend** takes the kind of the square on the other side. While that kind is out it is of paper (`feather`).
+- **The other side** (`twins`): the square in the same place on the other side of the plane's own middle. Up to build 350 it was the twin of the spider's building order, which with two engines 122 of the 372 squares have, and with four 318 of 558. So a plane with an even count of engines did not get matching wings. And the tips came first by their way from the design's middle, not from the plane's own, so with two engines one tip was dressed long before the other.
+
+**Checks here.** 642 of 642 unit tests, two of them new: a plane all in feathers slides out 100 squares of paper and is dressed afterwards; feathers of several birds go on in pairs at each size. By beaten birds of levels 1 to 4, a start plane is all in feathers after 11 to 15 birds and one with two engines after 31 to 33, with every pair alike but one at the most. Pictures of both on the software GPU, no errors.
+
+**Open**: "feathers don't refund." When the spider takes a feather square off the plane, as on the way to fewer engines, its feathers go back on board, as since build 262. Tony was asked whether they should be lost there too.
