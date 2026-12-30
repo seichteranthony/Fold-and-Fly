@@ -4766,3 +4766,17 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **New in the logs.** "Copy numbers" says how many steps took all of the solve and for what, near trees and farther off. The accept test has one more row, "a plane on a leaning face" (30 in all), and its growth row holds the shot's kick, a bird's tug and her webs with the light solve against the CPU step.
 
 **Checks here.** All unit tests pass, 8 of them new. The GPU against the CPU step: the growth's row with its new lines within 0.5 um (her webs 2 um), the wheels on bumps within 0.3 um. The short accept test passes. On the page's own loop, on the software GPU: the start plane flew into a rock, broke a few glued ends, slid off, was mended and flew on, 1592 steps with no fault. A merlin and a five-engine flight among trees went with the 8 heavy steps of the start alone. Not seen on a phone.
+
+### Build 363: the chests join the status icons, and the bend starts farther in (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 10:09 UTC, after build 361: "The chests join the status, long press to open all." and "The bend needs to start farther in on smaller planes. It's wee."
+
+**The chests** are the first of the crew's status icons now, next to the matches: the drawn chest in the icons' own ring, with the count and the feather of the oldest one's bird. A tap opens the oldest one. A long press (0.45 s, as on the small viewport) opens all, and the ring fills while the finger holds on. A finger that slides away opens none. The button "Open all" and the counter's own place are gone. What was in a chest shows under the icons. The icon says once a visit: "Tap opens one, hold opens all" [Claude's words]. The finger's place is 8 px wider than the icon.
+
+**The bend.** With one square of paper, as in build 361, only the last corner of the paper moved, so no curve showed. Now at least two squares (9.6 cm) of an edge bend, up to 60% of a half: from 34% of the start plane's half wing and 60% of its half tail. The tips go by 8.6 and 7.8 cm at the full pull, twice as far as before. With two engines it is 22% of the wing, and with five 11%.
+
+**The line in a turn.** Where the stick goes far to a side, the wings' line came in with the turn, but the edge's own ink went out at once, so the outer wing had no edge for a moment. The line is there in full now as soon as the ink is out (`SOON` in `proc/grip.js`).
+
+**The crew's bubbles** stood on the icons since build 361, because they went by the chests' old place. They stand under the icons and their words now, and the tail of a bubble runs down at the icons' left. Where a row of icons goes, an open bubble stays.
+
+**Checks here.** 660 of 660 unit tests, 2 of them new. In the page: a tap opened 1 of 4 chests, and a long press the other 3. Pictures on the software GPU at 412 x 836 px and on its side. No GPU error. Not seen on a phone.

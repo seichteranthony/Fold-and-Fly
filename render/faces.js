@@ -1,5 +1,5 @@
 // The crew's heads and the small marks of what they do, for the page's icons (proc/signs.js): SVG alone, each made once. Their colors are the crew's own (proc/crewlook.js), and like the birds' heads on the altimeter (render/lives.js) each stands as a cut-out: paper round it, then a hard line.
-// FBF.faces.badge(who, mark, tone, tired) is a whole icon round (0, 0), 40 px wide with its mark. Its ring has the class v (ROUND long), and its number goes into the group n
+// FBF.faces.badge(who, mark, tone, tired) is a whole icon round (0, 0), 40 px wide with its mark. Its ring has the class v (ROUND long), and its number goes into the group n. FBF.faces.round(inside, mark, tone, seed) is the same icon round any other picture (the chests', build 363)
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.faces = (function () {
   'use strict';
@@ -31,7 +31,8 @@ FBF.faces = (function () {
   const TONE = { good: GOLD, warn: RED, count: '#2f7ba0' }; // the ring: a thing that works for the plane, one to look out for, a number that comes back
   function head(who, tired) { const h = HEAD[who], o = h.out; return (h.legs ? l(h.legs, 4.6, PAPER) + l(h.legs, 1.7, INK) : '') + (o ? '<path d="' + o + '" fill="' + PAPER + '" stroke="' + PAPER + '" stroke-width="5" stroke-linejoin="round"/><path d="' + o + '" fill="' + INK + '" stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"/>' : '') + h.in(tired); }
   const ROUND = 91.73; // the ring's way (px)
-  function badge(who, mark, tone, tired) { const Q = FBF.quill, t = TONE[tone], ring = Array.from({ length: 41 }, (_, i) => [17.4 * Math.sin(2 * Math.PI * i / 40 + 0.4), -17.4 * Math.cos(2 * Math.PI * i / 40 + 0.4)]);
-    return '<circle r="17.4" fill="' + PAPER + '" fill-opacity="0.9"/><circle r="14.6" fill="none" stroke="' + INK + '" stroke-opacity="0.16" stroke-width="3"/><circle class="v" r="14.6" fill="none" stroke="' + t + '" stroke-width="3" stroke-dasharray="' + ROUND + ' ' + ROUND + '" transform="rotate(-90)"/><g transform="translate(0 0.6) scale(0.98)">' + head(who, tired) + '</g><path d="' + Q.stroke(ring, tone === 'warn' ? 3.4 : 2.6, { seed: 4 + who.length, thin: 0.35, land: 16, lift: 22, dry: 0.1 }) + '" fill="' + (tone === 'warn' ? RED : INK) + '"/>' + (mark ? '<g transform="translate(13 12) scale(0.92)">' + MARK[mark] + '</g>' : '') + '<g class="n"></g>'; }
-  return { badge: badge, head: head, WHO: Object.keys(HEAD), MARKS: Object.keys(MARK), TONE: TONE, ROUND: ROUND };
+  const badge = (who, mark, tone, tired) => round('<g transform="translate(0 0.6) scale(0.98)">' + head(who, tired) + '</g>', mark, tone, who.length);
+  function round(inside, mark, tone, seed) { const Q = FBF.quill, t = TONE[tone], ring = Array.from({ length: 41 }, (_, i) => [17.4 * Math.sin(2 * Math.PI * i / 40 + 0.4), -17.4 * Math.cos(2 * Math.PI * i / 40 + 0.4)]);
+    return '<circle r="17.4" fill="' + PAPER + '" fill-opacity="0.9"/><circle r="14.6" fill="none" stroke="' + INK + '" stroke-opacity="0.16" stroke-width="3"/><circle class="v" r="14.6" fill="none" stroke="' + t + '" stroke-width="3" stroke-dasharray="' + ROUND + ' ' + ROUND + '" transform="rotate(-90)"/>' + inside + '<path d="' + Q.stroke(ring, tone === 'warn' ? 3.4 : 2.6, { seed: 4 + seed, thin: 0.35, land: 16, lift: 22, dry: 0.1 }) + '" fill="' + (tone === 'warn' ? RED : INK) + '"/>' + (mark ? '<g transform="translate(13 12) scale(0.92)">' + MARK[mark] + '</g>' : '') + '<g class="n"></g>'; }
+  return { badge: badge, round: round, head: head, WHO: Object.keys(HEAD), MARKS: Object.keys(MARK), TONE: TONE, ROUND: ROUND };
 })();
