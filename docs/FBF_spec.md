@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 355 against the game
+### 2.1 Build 356 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 355):
+**Built** (the new code, builds 95 to 356):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1417,7 +1417,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 
 ### 12.9 The first birds, as built [b237]
 
-- **The look** (Tony, 2026-12-25, 17:53): birds "will change from like cartoon paper cutouts that they are drawn on, to the standard line art of our drawing." "Inside our drawing, the birds are made of strokes. They enter our drawing at first physical contact with the plane." The cutout has "a harder border", "a distinct paper color border beyond, and a contact shadow like paper close above over paper". On the drawings of both he said "Solid" (18:29).
+- **The look** (Tony, 2026-12-25, 17:53): birds "will change from like cartoon paper cutouts that they are drawn on, to the standard line art of our drawing." "Inside our drawing, the birds are made of strokes. They enter our drawing at first physical contact with the plane." The cutout has "a harder border", "a distinct paper color border beyond, and a contact shadow like paper close above over paper". On the drawings of both he said "Solid" (18:29). The border grows with the bird until the bird is as wide as the screen, and no more [b356; Tony, 2026-12-30, 07:32 UTC, on the golden eagle's claw on the wing: "Grab foot is a little giant yet."]: before, most of what looked like a giant foot was its border.
 - **One part at a time** (Tony, 17:56): "Piecemeal is best, so just the individual feather, etc." A shot that hits a feather turns that feather alone, before any contact with the plane. A bite starts at the beak and runs over the whole bird in a quarter of a second. From build 346 on a large bird changes slowly: the paper of each part fades to black, then its black shape falls together onto its strokes, in 0.7 s times the root of the span in m above 1 m [b353; Tony, 2026-12-30, 06:15 UTC, on the 0.35 s of build 346: "Make it slower"]. A bird of up to 1 m changes at once.
 - **Its wings** [b354; Tony, 2026-12-30, 07:07 UTC, on the eagles: "They flap they wings Luke hummingbirds. A lot of em do that shouldn't."]: a bird beats no faster than a real one of its weight and its wings (Pennycuick's law, 1996). That is 5.7 times a second at the most for a merlin of level 1, 3.6 for a pelican, 2.3 for a golden eagle, and 1.5 for one of level 10. And the slower its beat, the more it glides: three beats, then still wings, so a large eagle glides most of the time. While it works hard, as it holds on or stands before the plane, it does not glide. An eagle glides in its charge, too.
 - **Back again** (Tony, 17:56): "It turns back into cutouts if you land or get really far away. It doesn't heal." A lost feather stays lost. Far away is 40 m [Claude's number].

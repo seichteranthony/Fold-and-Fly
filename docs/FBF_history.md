@@ -4619,3 +4619,13 @@ Wingbeats a second over the first 30 s of a visit, and the most:
 **Checks here.** 645 of 645 unit tests, two of them new. The page on the software GPU: with the jay picked, a merlin's plane had 86 of 135 squares in the jay's blue after 16 s, from the tips in and even on both sides, and no GPU error. The GPU's air is within 0.023 uN of the CPU's on every joint with seven kinds mixed. Not seen on a phone.
 
 **Open**: whether better feathers shall take the place of worse ones by themselves on a full plane, with no color picked. And, from build 352, whether the feathers of a part that the spider takes off are lost.
+
+### Build 356: a smaller claw (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 07:32 UTC, on build 354: "Looks great.  Grab foot is a little giant yet." His report of the combat test on the Adreno 6xx: 29 of 29 rounds right, no error.
+
+**What was wrong.** The foot of the golden eagle was 17 cm wide, but its border was 28 cm wide on each side. The border was a share of the bird's whole span on the screen, and right over the plane that is over four times the screen's width.
+
+**What changed.** The ink edge, the rim and the shadow grow with a bird until it is as wide as the screen, and no more. The foot with its border is a third narrower on the screen. Nothing in the step changed.
+
+**Checks here.** Pictures of the claw at the same moments before and after, three rounds of the combat test (the golden eagle, the bald eagle and the pelican), with no GPU error. 645 of 645 unit tests. Not seen on a phone.
