@@ -10,7 +10,7 @@ TRY = """<script>
 """
 if page.count(BOOT) != 1 or page.count("'fbf2.") < 2:
     raise SystemExit('the page changed: look at BOOT and at the name of its saves')
-page = page.replace("'fbf2.", "'fbf2.cardlab19.").replace(BOOT, TRY + BOOT)
+page = page.replace("'fbf2.", "'fbf2.cardlab20.").replace(BOOT, TRY + BOOT)
 with open(os.path.join(root, 'cardlab', 'index.html'), 'w', encoding='utf-8', newline='') as f:
     f.write(page)
 print('wrote cardlab/index.html: ' + str(len(page.encode('utf-8'))) + ' bytes')
