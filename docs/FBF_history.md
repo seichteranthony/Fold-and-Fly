@@ -4994,3 +4994,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **Not changed.** The trim's rules, its angles and its limits. A thread of its own for the trim stays out: that is Tony's call 2A of 2026-12-08.
 
 **Checks here.** 828 of 828 unit tests in `test/unit.js`, four of them new. A plane that starts small and grows in flight for 20 s on the CPU step, with the old trim and with the new one: the same 98 parts, 3.55 and 3.58 m/s, and 6 cm apart in height at the end, with no break in either. The page's own thread at full speed for 20 s, before and after. The page starts on the software GPU. No kernel changed. Not seen on a phone.
+
+### Build 381: the soap dropper (2026-12-30)
+
+**Why.** Tony, 2026-12-30: "Draw it" (18:42 UTC), on the drawing "Build it" (18:52), and after the cards' test page "Put it live" (19:30).
+
+**What changed.** A new Scrap card, a trick that costs no parts. The player drags it onto a fighter while a bird is about. He puts his gun down, hugs the rubber bulb of a real eyedropper, waits until a bird comes within some 3 m, and squeezes six drops at it. The first one that hits spreads through its feathers. They stick together, so half of its wings carry nothing: the bird flies 30% slower and has half the lift until it leaves. One that is too weak then drops its loot and leaves for good. Of a swarm each drop takes one starling. After the squeeze the card goes to the discard pile, and if no bird came close it goes back to the hand. About 1 card in 17 of a matchbox is one [Claude].
+
+**Changed from the drawing.** The jet goes 3 m and not 2, because the knots of a swarm come no nearer than 2.1 to 2.8 m.
+
+**Checks here.** 887 of 887 unit tests, six of them new. With a small slingshot and one squeeze, in six fights each: 4 of 6 merlins gave up and one fell, and 3 falcons, 2 bald eagles and 1 raven gave up. No golden eagle did. Without soap none of these birds gave up. A squeeze took 2 to 6 starlings, and 1 swarm of 6 fled. In the page on the software GPU a falcon got its foam and a swarm lost starlings, with no GPU error. Not seen on a phone.
