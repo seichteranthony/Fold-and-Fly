@@ -1614,7 +1614,7 @@ fn rkHit(id: u32, dt: f32) { // the stone meets the part id: what breaks, and th
 
 fn stress(t: u32) -> f32 { let lt = lnk[t]; let d = bitcast<f32>(lt.z); return max(0.0, 2.0 * lne[3u * t].w * (length(dif(xP(lt.y), xP(lt.x))) - d) / d); } // a paper tie's strips' stress (N/m): 2 k (l - d) / d on its square's diagonal d in pull, and none in push (Tony at build 117)
 var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<workgroup> ovn: array<u32, 64>;
-const WIND = 1.25; // proc/loot.js's (test/unit.js holds them together)
+const WIND = 1.25; const GALE = 0.3; // proc/loot.js's (test/unit_loot.js holds them together)
 @compute @workgroup_size(64) fn over(@builtin(local_invocation_index) li: u32) { // build 190 (Tony, 2026-12-16, 21:25 to 21:41; test/cpu_step.js's over), one workgroup after press: overspeed. While
   // the air acts, a glued paper seam of the plane lets go when its square's airspeed (the mean velocity of its four corners, less the wind) passes Wd.s.y times the seam's dice, one seam at a
   // time: the charge (pcs's header + 8) fills with the slots' game time in whole microseconds up to Wd.s.z, and when it is full the seam most past its limit lets go (the lowest seam on a tie)
@@ -1630,7 +1630,7 @@ const WIND = 1.25; // proc/loot.js's (test/unit.js holds them together)
   for (var s = li; s < nQ(); s += 64u) {
     let m = mrk[D.s.y + s]; let cr = sqr[SQ * s]; let was = mrk[P0 + s] & 4u; mrk[P0 + s] = 0u;
     if (!(onHere(cr.x) && onHere(cr.y) && onHere(cr.z) && onHere(cr.w)) || (m == 0u && !go)) { continue; } // the plane's paper only: debris keeps its paper until it leaves
-    let sp = length(0.25 * (vel[cr.x].xyz + vel[cr.y].xyz + vel[cr.z].xyz + vel[cr.w].xyz) - S.wind.xyz); let ed = sqr[SQ * s + 1u]; let cn = mrk[cntAt(D.s.y + s)]; let lim = Wd.s.y * select(1.0, WIND, (cn & 0xF000u) != 0u); // build 341: feathers stand more speed (proc/loot.js's WIND)
+    let sp = length(0.25 * (vel[cr.x].xyz + vel[cr.y].xyz + vel[cr.z].xyz + vel[cr.w].xyz) - S.wind.xyz); let ed = sqr[SQ * s + 1u]; let cn = mrk[cntAt(D.s.y + s)]; let lim = Wd.s.y * select(1.0, WIND + GALE * f32((cn >> 16u) & 255u) / SEAM, (cn & 0xF000u) != 0u); // build 341: feathers stand more speed, the better the more (proc/loot.js's windOf)
     if (m != 0u) { // build 192: the paper's flag
       var f = select(0u, 2u, shape(s, select(15u, 7u, ed.w == NONE), cn + 1u) != 0u || thruAt(cr.x) || thruAt(cr.y) || thruAt(cr.z) || thruAt(cr.w)); // build 230: a joint with no glued end left holds no new paper either
       for (var e = 0u; e < 4u; e++) { if (air && ed[e] != NONE && sp / (lim * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn + 1u)) >= 1.0) { f |= 1u; } }
@@ -2847,7 +2847,7 @@ fn inv4(m: array<vec4<f32>, 4>) -> array<vec4<f32>, 4> { // the inverse of a sma
   let pl = (1.0 - w) * cn90 * q * area * (un / max(sqrt(un * un + ut * ut), 1e-20)); // the flat plate's share: cn90 q A sin(a), and sin(a) is un over the speed
   var Fn = n * (w * nV + pl);
   if ((fl.x & 2u) != 0u) { Fn = w * kj.xyz + n * pl; }
-  let ff = 1.328 / sqrt(max(ut * apan(k, 4u).w / nu, 100.0)) * rho * ut * area; // laminar friction on both sides (Blasius)
+  let ff = rubOf(fl.w) * 1.328 / sqrt(max(ut * apan(k, 4u).w / nu, 100.0)) * rho * ut * area; // laminar friction on both sides (Blasius)
   let s2 = select(0.0, un * un / (sp * sp), sp > 1e-9);
   let ck = fill * (w * rho * ut * length(apan(k, 6u).xyz) * max(0.0, asv[k * D.a.x + k]) + (1.0 - w) * 0.5 * cn90 * rho * area * sp * (1.0 + s2)); // the solved form's own diagonal as it stands, with the lost panels out of it (build 136)
   adn[adyn(k, 6u)] = vec4<f32>(frR(b) * (fill * (Fn + ff * t)), ck);
@@ -2950,9 +2950,10 @@ fn holdShare(k: u32, t: f32, j: u32) -> f32 { // the share of a hold's load that
   for (var e = 0u; e < 4u; e++) { if (ed[e] == NONE || glued(m, e, mrk[min(ed[e], D.s.y - 1u)]) < 0.5) { continue; } let mine = select(0.0, 0.5, c[e] == j || c[(e + 1u) & 3u] == j); if (e == g) { return mine; } n += 1.0; w += mine; }
   return select(0.0, w / n, n > 0.0);
 }
-const SLICK = 0.74; const SEAM = 78.0; // proc/loot.js's (test/unit_loot.js holds them together)
+const SLICK = 0.74; const SEAM = 78.0; const RUB = 0.2; // proc/loot.js's (test/unit_loot.js holds them together)
 const BAREDRAG = 4.0; // PHYS.build.stick.cd over cdEdge (test/unit.js holds them together)
 fn gonePaper(s: u32) -> bool { return s == 1023u || (mrk[D.s.y + s] & 15u) == 15u; } // is there no paper on square s (1023: no square)
+fn rubOf(s: u32) -> f32 { let w = mrk[cntAt(D.s.y + s)]; return select(1.0, 1.0 - RUB * f32((w >> 16u) & 255u) / SEAM, (w & 0xF000u) != 0u); } // build 358: how much air rubs on square s, over paper's (proc/loot.js's rubOf)
 fn exposed(q: u32) -> f32 { // proc/air.js's: a stick's drag now over the design's, by its word there. Build 222: a stick along paper edges (bit 30) is bare once none of its squares has a covering, with four times the drag. Build 341: feathers lie over the wood that they touch, and each square of them takes away its share of the stick's drag, the better its kind the more (build 355: proc/loot.js's slickOf)
   if (q < 0x40000000u) { return 1.0; }
   let a = q & 1023u; let b = (q >> 10u) & 1023u; let c = (q >> 20u) & 1023u; let c0 = cntAt(D.s.y);
@@ -2984,7 +2985,7 @@ fn exposed(q: u32) -> f32 { // proc/air.js's: a stick's drag now over the design
     let t = bitcast<u32>(ast[e].x); e++; let cj = bitcast<vec4<u32>>(ast[D.b.y + 2u * t]); let cp = ast[D.b.y + 2u * t + 1u];
     let n = normalize(cross(dif(xP(cj.z), xP(cj.x)), dif(xP(cj.w), xP(cj.y))));
     let u = wind - 0.25 * (vel[cj.x].xyz + vel[cj.y].xyz + vel[cj.z].xyz + vel[cj.w].xyz); let tv = u - dot(u, n) * n; let ut = length(tv);
-    f += (paperOn(bitcast<u32>(cp.z)) * 0.125 * rho * ut * cp.x * 1.328 / sqrt(max(ut * cp.y / nu, 100.0))) * tv; // the square's paper that still holds (build 136: lost paper has no friction)
+    f += (rubOf(bitcast<u32>(cp.z)) * paperOn(bitcast<u32>(cp.z)) * 0.125 * rho * ut * cp.x * 1.328 / sqrt(max(ut * cp.y / nu, 100.0))) * tv; // the square's paper that still holds (build 136: lost paper has no friction)
   }
   // build 168: the props' pull comes after this kernel, in airR (builds 156 to 167 added it here, for the joint of a prop)
   let o = yair(j); yb[o] = vec4<f32>(f, c0.x); yb[o + 1u] = vec4<f32>(c0.y, c0.z, c1.x, c1.y); yb[o + 2u] = vec4<f32>(c1.z, 0.0, 0.0, 0.0);

@@ -14,6 +14,9 @@
 // - The blades: every engine starts with BASE (two rotors that turn against each other, two blades each) and holds up to MOST (eight on each). The band gives power, and the thrust takes the least power
 //   that the prop's disc allows (momentum theory: the thrust times the speed through the disc) plus what the blades lose (their drag, their tips and the swirl). Each blade past BASE thins that loss out: BASE / blades of it is left.
 //   So more blades burn less for the same thrust. The governor holds each engine to the power that BASE blades take at their full speed, so more blades make more thrust of it at the peak.
+// Build 358 (Tony, 2026-12-30, 07:34 UTC: "I was thinking to go up to golden eagle, not down. It feel feel fast. Like 50% for golden eagle."): the gear. A prop's pull falls with the speed, down to none at its ends, so a plane with little drag could not fly much faster on the same engine, though the engine has the
+//   power for it. So the blades' pitch goes with the plane: M.g is how much faster than with paper the plane flies level on the same power (proc/trim.js's gear), 1 for a plane of paper. A prop at the gear g pulls at g times the speed with the same turns, and takes g times the torque for it. The engine's power at each share of its speed stays
+//   what it was, so at a gear over 1 it pulls less at a stand and more at speed.
 // The step takes each prop's pull as a force along the nose at its joint (word 19 of a step's input: one pull for every prop, which holds while the plane has one prop).
 // The keeper (proc/keeper.js) holds the lever, the off switch and the band's turns, and it works the pull out for each step from the plane's speed along its nose in the summary
 // that the step may read. So a replay takes the same pull at the same steps.
@@ -36,7 +39,7 @@ FBF.motor = (function () {
   }
   function matchedD(o, V) { const J = X * pr.J0, CQ = pr.CQ0 * (1 - (1 - pr.CQz) * X * X); return Math.cbrt(designTorque(o) * J * J / (CQ * RHO * V * V)); } // m: the prop's diameter that takes the design torque at the plane's glide speed
   function matchedPull(o, V) { const J = X * pr.J0, D = matchedD(o, V), n = V / (J * D); return pr.CT0 * (1 - J / pr.J0) * RHO * n * n * Math.pow(D, 4); } // N: what a matched prop pulls at its full speed, at the speed V
-  const ends = (M) => M.nMax * pr.J0 * M.D; // build 343: the speed (m/s) at which a prop at the governor's full speed pulls no more. Its most thrust falls to there in a straight line (top)
+  const gear = (M) => M.g || 1, ends = (M) => M.nMax * pr.J0 * M.D * gear(M); // build 343: the speed (m/s) at which a prop at the governor's full speed pulls no more. Its most thrust falls to there in a straight line (top)
   function propDrag(n, V, D) { const J = V / Math.max(n * D, 1e-9); return pr.CQ0 * Math.max(0.05, 1 - (1 - pr.CQz) * (J / pr.J0) * (J / pr.J0)) * RHO * n * n * Math.pow(D, 5); } // N m that a two-blade prop takes to turn at n rev/s, at the speed V
   function propSpeed(Q, V, D) { let lo = 0, hi = 2000; if (propDrag(hi, V, D) - Q < 0) return hi; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (propDrag(mid, V, D) - Q > 0) hi = mid; else lo = mid; } return (lo + hi) / 2; } // rev/s where the prop's drag torque meets the torque Q at the speed V
   function needOf(q, n) { // build 205: the pull (N) that each of n props must have at full power, on a plane whose level flight is q (its speed V, its pull in all), at that speed: liftOff times its share, and with one prop
@@ -60,22 +63,22 @@ FBF.motor = (function () {
   function charge(M, turns) { return energy(M, turns) / M.Ef; } // the band's energy as a share of a full band's
   function turnsAt(M, c) { let lo = 0, hi = 1.2 * M.maxTurns; const E = c * (M.Ef || energy(M, MO.snapFrom * M.maxTurns)); for (let i = 0; i < 50; i++) { const mid = (lo + hi) / 2; if (energy(M, mid) < E) lo = mid; else hi = mid; } return hi; } // the turns that hold the charge c
   const PW = { P: 0, n: 0 };
-  function power(T, V, D, b) { // build 216: the power (W) that a prop of b blades takes for the thrust T (N) at the speed V (m/s), into PW.P, and the speed (rev/s) at which BASE blades pull it, into PW.n. The disc's own least power is T (V / 2 + sqrt(V^2 / 4 + T / (2 rho A)))
-    const c = pr.CT0 * RHO * Math.pow(D, 4), n0 = V / (pr.J0 * D), n = 0.5 * (n0 + Math.sqrt(n0 * n0 + 4 * T / c)), least = T * (0.5 * V + Math.sqrt(0.25 * V * V + T / (0.5 * Math.PI * RHO * D * D)));
-    PW.n = n; PW.P = least + Math.max(0, 2 * Math.PI * n * propDrag(n, V, D) - least) * BASE / b; return PW.P; }
+  function power(T, V, D, b, g) { // build 216: the power (W) that a prop of b blades takes for the thrust T (N) at the speed V (m/s), into PW.P, and the speed (rev/s) at which BASE blades pull it, into PW.n. The disc's own least power is T (V / 2 + sqrt(V^2 / 4 + T / (2 rho A)))
+    const c = pr.CT0 * RHO * Math.pow(D, 4), q = g || 1, n0 = V / (q * pr.J0 * D), n = 0.5 * (n0 + Math.sqrt(n0 * n0 + 4 * T / c)), least = T * (0.5 * V + Math.sqrt(0.25 * V * V + T / (0.5 * Math.PI * RHO * D * D)));
+    PW.n = n; PW.P = least + Math.max(0, 2 * Math.PI * n * q * propDrag(n, V / q, D) - least) * BASE / b; return PW.P; } // (g: the gear)
   function top(M, V, b) { // build 216: the most thrust (N) of an engine with b blades and a full band at the speed V: that of BASE blades at the governor's full speed, or what more blades make of the same power
-    const D = M.D, n0 = V / (pr.J0 * D), nT = M.nMax; if (nT <= n0) return 0; const T4 = pr.CT0 * RHO * Math.pow(D, 4) * (nT * nT - nT * n0); if (!(b > BASE)) return T4;
-    const Pm = power(T4, V, D, BASE); let lo = T4, hi = 3 * T4; for (let i = 0; i < 24; i++) { const mid = 0.5 * (lo + hi); if (power(mid, V, D, b) > Pm) hi = mid; else lo = mid; } return lo; }
+    const D = M.D, g = gear(M), n0 = V / (g * pr.J0 * D), nT = M.nMax; if (nT <= n0) return 0; const T4 = pr.CT0 * RHO * Math.pow(D, 4) * (nT * nT - nT * n0); if (!(b > BASE) && g === 1) return T4;
+    const Pm = power(T4, V / g, D, BASE); let lo = T4 / g, hi = 3 * T4; for (let i = 0; i < 24; i++) { const mid = 0.5 * (lo + hi); if (power(mid, V, D, b, g) > Pm) hi = mid; else lo = mid; } return lo; } // (build 358: Pm is the power that the engine has at this share of its end speed)
   function run(M, lever, off, turns, Vax, out, blades) { // an engine in a step. lever: its thrust from 0 (standby) to 1 (all that it pulls at this speed with a full band); off: the brake holds the prop; turns: its band's; Vax: the plane's speed along its nose (m/s); blades: its count (BASE when none).
     // out.T: its pull (N; a still prop drags, so less than none), out.nb: the turns that its band spends a second, out.n: its speed (rev/s), out.can: the most that it pulls now, by its band, out.top: the most with a full band, out.P: the band's power (W)
-    const D = M.D, b = blades || BASE, V = Math.max(0, Vax); out.T = 0; out.nb = 0; out.n = 0; out.can = 0; out.top = 0; out.P = 0;
+    const D = M.D, b = blades || BASE, g = gear(M), V = Math.max(0, Vax); out.T = 0; out.nb = 0; out.n = 0; out.can = 0; out.top = 0; out.P = 0;
     if (off) { out.T = -0.5 * RHO * V * V * pr.stopDrag * 2 * D * D; return out; }
     const most = top(M, V, b); out.top = most; if (!(turns > 0) || !(most > 0)) return out;
-    const Q = torque(M, turns), least = MO.idlePull * most, takes = (T) => { const P = power(T, V, D, b); return P / (2 * Math.PI * PW.n); }; // takes: the band's torque for a thrust, geared so that the band never unwinds faster than BASE blades would turn for it
+    const Q = torque(M, turns), least = MO.idlePull * most, takes = (T) => { const P = power(T, V, D, b, g); return P / (2 * Math.PI * PW.n); }; // takes: the band's torque for a thrust, geared so that the band never unwinds faster than BASE blades would turn for it
     if (takes(least) > Q) return out; // the band is too weak for standby: the prop stops and drags nothing
     let can = most; if (takes(most) > Q) { let lo = least, hi = most; for (let i = 0; i < 24; i++) { const mid = 0.5 * (lo + hi); if (takes(mid) > Q) hi = mid; else lo = mid; } can = lo; }
-    const T = Math.min(can, least + clamp(lever, 0, 1) * (most - least)); out.can = can; out.T = T; out.P = power(T, V, D, b); out.nb = out.P / (2 * Math.PI * Q);
-    const n0 = V / (pr.J0 * D); out.n = 0.5 * (n0 + Math.sqrt(n0 * n0 + 4 * T / (pr.CT0 * RHO * Math.pow(D, 4) * b / BASE))); // more blades turn slower for the same thrust
+    const T = Math.min(can, least + clamp(lever, 0, 1) * (most - least)); out.can = can; out.T = T; out.P = power(T, V, D, b, g); out.nb = out.P / (2 * Math.PI * Q);
+    const n0 = V / (g * pr.J0 * D); out.n = 0.5 * (n0 + Math.sqrt(n0 * n0 + 4 * T / (pr.CT0 * RHO * Math.pow(D, 4) * b / BASE))); // more blades turn slower for the same thrust
     return out;
   }
   function wind(M, turns, dt, ground, off) { // the hamster's wind on a prop that is off or at standby, in dt s: his share of a full band each second, faster on the ground. Past full, to

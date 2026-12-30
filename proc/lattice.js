@@ -169,7 +169,7 @@ FBF.lattice = (function () {
               C: mul(add(lerp(la, ta, 0.75), lerp(lb, tb, 0.75)), 0.5), Pc: mul(add(add(la, ta), add(lb, tb)), 0.25), n: s.n, area: q.c.area / (nu * nw),
               chord: Math.max(1e-3, chord), control: null, corners: [la, lb, tb, ta],
               strip: i * nw + iw, front: j === 0 && iu === 0 && !upright, roundLE: !!s.roundLE, cosL: cosL, e1: s.e1, fill: 1,
-              alphaS: 0, alphaW: 0, legCore2: 0, wakeA: null, wakeB: null, shareA: null, shareB: null, gs: 0, bow: 0, // set by the model: here so every panel has one shape (build 86)
+              alphaS: 0, alphaW: 0, legCore2: 0, wakeA: null, wakeB: null, shareA: null, shareB: null, gs: 0, bow: 0, rub: 1, // set by the model: here so every panel has one shape (build 86)
               cell: q.c
             });
           }
@@ -229,7 +229,7 @@ FBF.lattice = (function () {
   function sticksIn(model) { // the sticks' and the covering squares' numbers, made anew when a view has other lists of them: 7 a stick (its middle, its direction, its drag's factor), 8 a cover (its middle, its normal, its area, its chord)
     const S = model.sticks || [], V = model.cover || [], a = new Float64Array(7 * S.length), c = new Float64Array(8 * V.length); let n = 0, m = 0;
     for (let i = 0; i < S.length; i++) { if (model.dead && model.dead[i]) continue; const q = S[i], o = 7 * n++; for (let t = 0; t < 3; t++) { a[o + t] = q.mid[t]; a[o + 3 + t] = q.d[t]; } a[o + 6] = q.cd * q.w * q.L; }
-    for (const q of V) { if (model.deadSkin && q.k >= 0 && model.deadSkin[q.k]) continue; const o = 8 * m++; for (let t = 0; t < 3; t++) { c[o + t] = q.c[t]; c[o + 3 + t] = q.n[t]; } c[o + 6] = q.area; c[o + 7] = q.chord; }
+    for (const q of V) { if (model.deadSkin && q.k >= 0 && model.deadSkin[q.k]) continue; const o = 8 * m++; for (let t = 0; t < 3; t++) { c[o + t] = q.c[t]; c[o + 3 + t] = q.n[t]; } c[o + 6] = q.area * (q.rub || 1); c[o + 7] = q.chord; }
     return { of: model.sticks, and: model.cover, n: n, a: a, m: m, c: c };
   }
   function solve4(lu, b, x) { // luSolve with four rows at once
@@ -309,7 +309,7 @@ FBF.lattice = (function () {
       if (w < attached && Math.abs(nz_) >= 0.7) attached = w; // the lifting panels' flow: 1 fully attached, 0 a flat plate
       const plate = (1 - w) * cn90 * q * area * Math.sin(alpha), nForce = w * nVortex + plate;
       pn[k] = nForce; // each panel's normal force, kept for the paper's creases
-      const re = Math.max(ut * geo.chord[k] / nu, 100), cf = 1.328 / Math.sqrt(re), ff = cf * rho * ut * area; // both sides
+      const re = Math.max(ut * geo.chord[k] / nu, 100), cf = 1.328 / Math.sqrt(re), ff = cf * rho * ut * area * p.rub; // both sides (rub, build 358: a feather is smoother than paper: proc/loot.js's rubOf)
       // a round leading edge (a matchstick) keeps its suction: the whole Kutta-Joukowski force, as in attached flow
       let n0, n1_, n2_; if (p.roundLE) { n0 = w * k0 + nx * plate; n1_ = w * k1 + ny * plate; n2_ = w * k2 + nz_ * plate; } else { n0 = nx * nForce; n1_ = ny * nForce; n2_ = nz_ * nForce; } let f0 = tx * ff, f1 = ty * ff, f2 = tz * ff;
       if (shareInd && p.fill < 1) { const c = p.fill; n0 *= c; n1_ *= c; n2_ *= c; f0 *= c; f1 *= c; f2 *= c; } // only the paper under the panel pushes

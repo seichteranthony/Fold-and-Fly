@@ -4645,3 +4645,39 @@ Wingbeats a second over the first 30 s of a visit, and the most:
 **Checks here.** All 56 rounds on the software GPU, in parts: each came out right, no GPU error, and the nine runs from the log the same. They ran while main went from build 351 to 356, so some of them flew on the join with 353 or 355, and the pelican's rounds with both planes on this build. With no picture drawn a step of wave 99 took 77 ms with either plane. In a quiet round it took 11 to 18. So the time of a large wave is the physics of the breaking plane (Tony's phone, build 354: 20.6 ms a step in wave 99, and about 5 in calm flight). 646 of 646 unit tests.
 
 **Open.** How long both planes take on Tony's phone: 29 rounds took 666 s at build 354, so some 22 minutes for both.
+
+### Build 358: golden eagle feathers fly half as fast again, and better feathers replace worse ones (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 07:34 UTC, on build 355 and its question whether better feathers replace worse ones on a full plane: "Replace them.  Looking good. I was thinking to go up to golden eagle, not down. It feel feel fast. Like 50% for golden eagle."
+
+**What build 355 had wrong.** It gave the golden eagle's feathers what every feather was before, and the others less. He wanted the worst at the old level and the others above it.
+
+**What held the plane back.** A prop pulls less the faster it flies, down to none at 5.7 m/s for the first engine. So a plane with half of the drag still flew only a fifth faster. The engine has the power for much more: thrust times speed is 0.41 W for the start size in paper, and as much carries it at 5 m/s in feathers.
+
+**The gear.** The blades' pitch goes with the plane now (`M.g` in `proc/motor.js`): at the gear g a prop pulls at g times the speed with the same turns, and takes g times the torque for it. The auto trim finds g: how much faster than with paper the plane flies level on the same power. It is 1 for a plane of paper, which flies as before to the last digit. The trim's rule for a feathered plane is the same power now, where builds 341 to 357 took what a prop with fixed blades still pulls. It counts the paper plane's own weight, too.
+
+**The feathers rub less on the air**, from almost nothing for the magpie to a fifth less than paper for the golden eagle (`rubOf`; the wing's panels and the body's covers, in the step and in the trim). Without that the golden eagle reached 38%.
+
+| All in feathers of | One engine, at the throttle's center | Two engines | Three engines |
+|---|---|---|---|
+| paper | 3.37 m/s on 121 mN | 4.03 on 322 | 3.76 on 340 |
+| the magpie | 4.15 on 97 (+23%) | 5.09 on 257 | 4.77 on 267 |
+| the merlin | 4.32 on 93 (+28%) | 5.31 on 247 | 4.97 on 256 |
+| the raven | 4.51 on 89 (+34%) | 5.55 on 237 | 5.21 on 245 |
+| the golden eagle | 5.02 on 81 (+49%) | 6.20 on 213 (+54%) | 5.83 on 221 (+55%) |
+
+The band's power for it is 0.95 to 1 times that of the paper plane, so a charge lasts as long, and the plane gets half as far again on it.
+
+**In the lab** (`tools/fly_rigid.js`, 8 s each, one, two and three engines): at full throttle the golden eagle's plane climbs 9.4, 12.8 and 10.3 m, where the paper one climbs 7.1, 9.5 and 6.9 m. With the engines off it sinks as fast as the paper one and flies half as far again. In a turn with the tail's stick it keeps its height better. In a hard roll held for 4 s with three engines it dives 11.8 m, where build 355's dived 9.7 m and paper 4.6 m. From the road at full throttle (the page on the software GPU) it leaves the ground as soon as the paper plane does and is half a meter up after 3.6 s, 12 m down the road. The paper plane takes 3.8 s and 11 m.
+
+**Overspeed.** A feather stands 1.27 times (the magpie) to 1.55 times (the golden eagle) the speed that paper stands with the same seams, where all had 1.25 (`GALE`). So the plane keeps the same distance to the speed that takes its squares off.
+
+**Better feathers replace worse ones.** On a plane with no paper left the spider puts a better kind in the place of a worse one: first beside a twin that wears it already, then a pair at a time, the worst kind first and from the tips in. The player's color counts as the best of all, so nothing takes its place. What gives way is lost ("feathers don't refund").
+
+**The page.** The Feathers tab says how much faster a plane all in a kind flies. The page with `?feathers` starts all in the golden eagle's feathers now (the merlin's before).
+
+**Saves.** A snapshot is version 55: the keeper has one word more, the gear. A flight of version 54 comes over.
+
+**Checks here.** 646 of 646 unit tests, one of them new. The air of feathers on the GPU is within 0.023 uN of the CPU on every joint, with seven kinds mixed. The page with `?feathers` on the software GPU: the plane flew level at 5.9 m/s on the lab's thrust, and slowed smoothly while the spider changed it to the magpie's. No GPU error. Not seen on a phone.
+
+**Open**: from build 352, whether the feathers of a part that the spider takes off are lost.
