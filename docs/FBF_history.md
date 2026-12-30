@@ -4809,3 +4809,15 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What the join changed.** Build 362 lets a shot's kick take the light solve and go in pairs. The fire's air burst stands in the same words with a charge below 0, so it keeps the whole solve. A pair does not form over a change of the guns on the plane or of the water in the paper.
 
 **Checks here.** 829 of 829 unit tests. On the software GPU at 412 x 836 px: a flight saved by build 361 went on, with a new deck. A new flight started with one engine. On a plane with two engines, a kite winder from the hand stood in 6 s, and a shot by the finger took a jay by its tail, with Sister not aboard yet. No GPU error. Tony's phone ran the cards on builds 358 to 360, and not this build.
+
+### Build 366: more bend at the tips, a small tree, and the icons beside the night mode sign (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 10:47 UTC, after build 363: "A little more deflection at the tips. / Also, the tree on the altimeter should shrink down to 1/3rd size and in against the vertical. / The icons should be right of night mode and below the viewport, there is extra space."
+
+**The tips** go by 1.15 lengths of the part that bends, for 0.9 (`TIP` in `proc/grip.js`): 11 cm on the start plane's wing at the full pull, for 8.6.
+
+**The tree** at the foot of the altitude's line is a third as tall and as wide, and its crown nearly touches the line. Its strokes are a bit wider than a third, or they would hardly show. Its height says nothing about the woods now.
+
+**The icons.** On a phone under 400 px wide the sun and moon sign stands under the viewport, and the icons stood under that sign, so the place right of it was empty. Claude had looked at the wider layout alone (412 px), where the sign stands at the top. Now the two rows of four begin right under the viewport on every phone, and on the narrow one they fill the room right of the sign: 34 px each on a screen of 360 px, and the full 38 px from 377 px on. The sign goes 3 px to the right on 360 px and a bit to the left on wider ones, so it leaves the climb's number free.
+
+**Checks here.** 829 of 829 unit tests. Pictures on the software GPU at 360 x 720, 384 x 779 and 412 x 836 px. No GPU error. Not seen on a phone.

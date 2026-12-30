@@ -22,7 +22,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 #sky .pane { transition: transform 0.55s cubic-bezier(0.45, 1.5, 0.5, 1); }
 #sky.moon .pane { transform: rotate(180deg); }
 #sky:active { transform: scale(0.93); }
-@media (max-width: 399px) and (min-height: 601px) { #sky { left: calc(100vw - 216px); top: calc(124px + env(safe-area-inset-top, 0px)); } } /* a narrower phone has no room there: it goes under the buttons' left end */
+@media (max-width: 399px) and (min-height: 601px) { #sky { left: min(147px, calc(100vw - 213px)); top: calc(124px + env(safe-area-inset-top, 0px)); } } /* a narrower phone has no room there: it goes under the buttons' left end, with the crew's status icons right of it (proc/signs.js) */
 @media (max-height: 600px) { #sky { left: calc(50vw - 22px); } }
 #pipSay { position: absolute; left: 8px; bottom: 6px; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 15px/17px 'Fold Brush', system-ui, sans-serif; opacity: 0; transition: opacity 0.4s; } /* whom it looks at, for a moment after a double tap */
 #pipSay.on { opacity: 1; transition: none; }
