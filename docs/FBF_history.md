@@ -4873,3 +4873,11 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **Gone.** The old list with its rows, its scale and its second look (`open`, `put`, `fair` and `close` of `proc/birds.js`, `trade` and `paint` of `proc/birdview.js`, and their style).
 
 **Checks here.** 842 of 842 unit tests, seven of them new. Pictures from the built page on the software GPU at 360, 384 and 412 px and on its side, by day and in dark mode, with a crow that stands and one that flies. A trade in the page took and gave what the shop said. No GPU error. Not seen on a phone.
+
+### Build 372: the bottle cap (2026-12-30)
+
+**Why.** Tony, 2026-12-30: "Draw it" (11:08 UTC), on the drawing "Build it" (11:55), and after the cards' test page "Put it live" (13:51).
+
+**What changed.** A new Scrap card, a trick that costs no parts. The player drags it onto a fighter while a bird warns, dives, drills, screams or holds on. He puts his gun down, flings the cap, and takes the gun up again about a second later. The bird that it meets lets go, loses its stones and must come round again, whatever its size. It is not hurt. Of a swarm one starling falls, and the samurai eagle's helmet stops the cap. With no such bird the card stays in the hand. An eagle warns from 20 m away, so he holds the cap ready until it comes. If the bird breaks off first, the card goes back to the hand. After a throw it goes to the discard pile and does not burn. About 1 card in 12 of a matchbox is one [Claude].
+
+**Checks here.** 850 of 850 unit tests, eight of them new: a throw at ten kinds of attack from a merlin to an eagle stops each. In the page on the software GPU a falcon broke off 0.6 s after the card was played, a golden eagle in its charge, and a swarm lost one starling. A card played in the last third of a second of an attack comes too late. No GPU error. Not seen on a phone.

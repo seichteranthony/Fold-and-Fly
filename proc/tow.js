@@ -108,5 +108,5 @@ FBF.tow = (function () {
   function pair(U, W, b, dt) { // the two birds that the strap ties together whirl round each other, up and away
     const o = b.tie, s = o.list[0] === b ? 1 : -1, was = b.p.slice(), d = way(o.h, 0.15 * Math.sin(3 * o.t) * s); for (const i of V3) { const x = o.c[i] + s * o.r * d[i]; b.p[i] += (x - b.p[i]) * (1 - Math.exp(-14 * dt)); b.v[i] = (b.p[i] - was[i]) / Math.max(dt, 1e-4); } const out = way(o.h + (s > 0 ? 0 : Math.PI) + 0.5 * Math.sin(5 * o.t + s), 0.3); FBF.birds.tows.face(b, out, [0, 0, 1], dt, 8); b.beat = 8; b.amp = 0.85; b.fan = 1; b.legs = 0; b.spread = 1; b.open = 0.7; b.look = 0.8 * Math.sin(6 * b.t + s); return true; }
   const left = (U) => (U.tow ? Math.max(0, U.tow.holds - U.tow.t) : 0), share = (U) => (U.tow ? left(U) / U.tow.holds : 0); // s of the tow that are left, and their share of it
-  return { ID: ID, TW: TW, spots: spots, make: make, ribs: ribs, follow: follow, holdsOf: holdsOf, aims: aims, armed: armed, shoot: shoot, tick: tick, base: base, again: again, left: left, share: share, flies: flies };
+  return { the: the, ID: ID, TW: TW, spots: spots, make: make, ribs: ribs, follow: follow, holdsOf: holdsOf, aims: aims, armed: armed, shoot: shoot, tick: tick, base: base, again: again, left: left, share: share, flies: flies };
 })();
