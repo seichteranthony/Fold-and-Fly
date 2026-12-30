@@ -4951,3 +4951,17 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **A fault of the Combat test.** Since build 365 each fighter has his own gun (`G.Gun.list` in place of one gun), and the two rounds of this bird still asked the old place if the crew cover their ears. So they said "it did not scream" and ended wrong, though the bird screamed and the crew stopped. They ask all four fighters now.
 
 **Checks here.** All unit tests. The 31 rounds of the Combat test with 2 props and cab, and this bird's two rounds with 5, on the software GPU: all right, on this change with build 374. The longest of the lines is 331 px wide, so it fits a phone of 360 px. Not seen on a phone.
+
+### Build 378: no more explosion after a repair (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 10:09: "we keep exploding when we get fully repaired after a bad crash.", and 10:10: "On the ground so far I think."
+
+**What happened.** The plane stood at rest on the float, and the spider glued a stick in every second step. As soon as her webs on the last part were off, the step changed from the whole solve to its cheap form with one round (the rule of builds 247 and 288). Four steps later joints flew off at 24 m/s, and 260 glued ends and 16 sticks broke. In a second run of the same steps the strain in the links went from 2e-7 J to 6e-5, 9e-3, 0.1 and 4500 J. With the whole solve it stayed at 4e-8 J, step by step and in pairs.
+
+**Why the cheap form is unstable there.** It takes the coarse correction whole and does not look at its length. The coarse correction leaves out the links between two pieces, since two pieces share none. But each mend begins the search for the pieces again, the search takes three steps, and she mended in every second one. So the search never came to its end, and a joint that three whole sticks held for a long time still counted as a piece of its own. Each correction then moved the plane and left that joint behind.
+
+**What changed.** On the float a plane with any damage takes the whole solve, and so does a plane that got or lost a part in the last 24 steps. While it rests, two steps go as one slot, so the phone's price of a step there is about the one of a single step with one round. A whole plane on the float keeps the cheap form.
+
+**Not changed yet.** The search for the pieces still starves while she glues fast. That is a change of the step's kernels, and it comes next.
+
+**Checks here.** 824 of 824 unit tests in `test/unit.js`, one of them new, and the other test files. Six crashes in the lab with the game's own page on the CPU step, each with the repair after it, up to step 5000: one engine at 13 m/s and 80 degrees, 11 m/s and 60, 14 m/s and 70, and two engines at 11 m/s and 60 degrees, 12 m/s and 45, 9 m/s and 70. In none of them did a part break after the repair began. Before the change the first crash with two engines flew apart at step 730 and again up to step 914. A wing cut in the air and glued on again in a super build was calm with the old rule already (three ways to cut it). The page starts on the software GPU. No kernel changed, so no check of the step starts on the phone. Not seen on a phone.
