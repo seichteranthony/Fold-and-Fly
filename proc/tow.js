@@ -53,7 +53,7 @@ FBF.tow = (function () {
     const p = tailNow(h), near = !!p && (h.i >= 0 || len(sub(p, h.q)) <= TW.grab[0] + TW.grab[1] * h.b.K.span), slips = near && g.slips > 0 && X.dice() < g.slips; if (!near || slips) { if (g.throws && !U.throws) { end(U, W, 'A miss. '); tells(U, X); return; } h.st = 'back'; h.t = 0; h.T = g.throws ? TW.hops : TW.wind; h.q = h.p.slice(); X.tell(slips ? 'The claw slips off the tail. Try again.' : g.throws ? 'A miss. ' + again(U) : 'A miss. The line winds back.'); return; }
     U.shot = null; hooks(U, W, X, h); }
   const again = (U) => (U.throws > 1 ? U.throws + ' throws left.' : 'One throw left.');
-  const the = (b) => (b.kind === 'starlings' ? 'starling' : b.kind === 'bald' ? 'bald eagle' : b.kind === 'eagle' ? 'golden eagle' : b.kind);
+  const the = (b) => (b.kind === 'starlings' ? 'starling' : b.kind === 'bald' ? 'bald eagle' : b.kind === 'eagle' ? 'golden eagle' : b.kind === 'samurai' ? 'samurai eagle' : b.kind);
   const SAYS = { brake: ' Hold the brake to be pulled.', clicks: ' Tap: each click pulls harder.', beat: ' Tap on the beat.', reins: ' Drag to steer it.' };
   function hooks(U, W, X, h) { // the head has the tail
     const g = U.g.tow, B = FBF.birds.tows, T = U.tow, got = []; if (h.i >= 0 && g.many) { const Q = h.b.sw, L = []; for (let i = 0; i < Q.n; i++) if (!Q.st[i] && !Q.out[i]) L.push([Math.hypot(Q.p[3 * i] - h.q[0], Q.p[3 * i + 1] - h.q[1], Q.p[3 * i + 2] - h.q[2]), i]); L.sort((x, y) => x[0] - y[0]); for (const [, i] of L.slice(0, g.many)) { const o = B.seize(W, h.b, i); if (o) got.push(o); } } else { const o = B.seize(W, h.b, h.i); if (o) got.push(o); }

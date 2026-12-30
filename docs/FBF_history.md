@@ -4849,3 +4849,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **The setting.** "Birds that attack" in Options, Graphics: Brush strokes (the start) or Cut paper. It changes the picture alone (`PICKS.brush` in `proc/birds.js`): a part that touched the plane or was shot counts as touched as before, for its drag and its strength. It acts at once: a bird that is strokes goes back to paper as it came.
 
 **Checks here.** 834 of 834 unit tests, three of them new. Pictures on the software GPU: the crow and a merlin in dark mode, the merlin with three parts on their way into strokes, and the same flight with the setting on cut paper. No GPU error. Not seen on a phone.
+
+### Build 370: the samurai eagle (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 10:39 UTC, on the final boss: "Draw it as a golden eagle". 11:04, on the five pictures: "Build it like this".
+
+**What changed.** A golden eagle of level 10, 8 m wide, in a paper helmet and paper armor, with a sword made of a snap-off blade, a coat button and a pencil. It warns with the hit dial on an engine, charges, and cuts that engine out of the wing. It stays until it is beaten. Then its last feathers fly off, and a naked chicken with a helmet falls. It comes first on the "Send a bird" button and has three rounds in the Combat test with each plane.
+
+**A fault mended with it.** Each further hit on an eagle that already pulled away started its climb anew. Under heavy fire it rose 150 m and was gone.
+
+**Checks here.** On the software GPU. A plane with five engines loses the outermost one and flies on level at 4.4 m/s with four. The same flight from its log ends in the same state, bit for bit. A plane with two engines loses one and flies on level with the other, for the 4 s that were flown. A hard turn after the lock dodges the sword. Shot feather by feather it falls after 21 of 23 feathers, and its chest comes. 836 of 836 unit tests, two of them new. No GPU error. Not seen on a phone.
