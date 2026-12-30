@@ -18,7 +18,7 @@
   function run(j) {
     if (j.do === 'base') { const o = M.make(j.L); for (const E of [j.view].concat([1, 3, 5, 2, 4, 7, 9, 6, 8].filter((e) => e !== j.view))) { const n = M.numbers(M.air(M.body(o, E))); delete n.load; post(Object.assign({ is: 'base' }, n)); } return; }
     if (j.do === 'make') { if (!P || P.key !== j.key) P = { key: j.key, L: j.L, o: M.make(Object.assign({}, j.L, { ballast: [0, 0, j.L.ballast[2]] })), q: new Map(), sums: {}, clay: null, set: false, sizes: j.sizes }; // the engines on the wing stand as far ahead as on the layout before it, and most often they stay there
-      if (j.sizes.includes(j.view)) jobs.push({ do: 'shape', key: j.key, E: j.view }); if (!j.quick) for (const E of j.sizes) if (FBF.layout.NEED(P.L).includes(E)) jobs.push({ do: 'sum', key: j.key, E: E }); return; }
+      if (j.sizes.includes(j.view)) jobs.push({ do: 'shape', key: j.key, E: j.view }); if (!j.quick) for (const E of j.sizes) if (FBF.layout.NEED.includes(E)) jobs.push({ do: 'sum', key: j.key, E: E }); return; }
     if (!P || P.key !== j.key) return;
     if (j.do === 'shape') shape(j.E);
     else if (j.do === 'sum') { if (!P.sums[j.E]) aired(j.E); post({ is: 'sum', key: P.key, sum: P.sums[j.E] }); } // (the sums of the plane before its clay, also when the page asks for this layout again)

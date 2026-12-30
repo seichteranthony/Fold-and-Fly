@@ -30,10 +30,6 @@ The [builder](maker/) has the plane with orange dots on it, for 1 to 9 engines. 
 | Tail | the bays from its front to its back | 1 | 3 |
 | Nose | the bays ahead of the wing | 6 | 11 |
 | Cabin | the bays of cabin ahead of the wing, from 2 engines on | 3 | 7 |
-| Second wing | how high it stands over the first one, in bays | none, or 2 | 4 |
-| Second wing | how many bays it stands ahead or behind | 2 behind | 1 ahead |
-| Its end | how many bays it is shorter or longer than the first wing | 3 shorter | 1 longer |
-| Engine, with a second wing | the engines stand on one floor or on two | one | two |
 
 - **The eight numbers:** speed, glide, tight turns, quick roll, steady nose, steady wings, strong, and the load that the wings carry. Each has a bar, and a line on the bar shows the base plane.
 - **They are measured, not looked up.** The page makes the plane with the game's own generator, and it measures it with the game's own air, weights and trim. The strength comes from the bend of each stick in level flight. In the check it fits the game's own step to 98% or better.
@@ -46,22 +42,18 @@ The [builder](maker/) has the plane with orange dots on it, for 1 to 9 engines. 
 - **The cabin:** it has 2 to 10 windows, and 6 on the base plane. The page tells the count, because a longer cabin changes the flight only a little: 2 bays more cost 2% of the glide.
 - **Not there yet:** a bend for each engine.
 
-## The second wing and the engines on two floors
+## One wing, on one floor
 
-Tony, 2026-12-29: "Also I want to support like biplane and stacked engines and stuff but that is hard to make intuitive. This is a very hard design problem."
+Tony, 2026-12-30: "Biplane and vertical stacking changes too much about the game I think. Let's walk that back."
 
-The rule for each new part: **it comes out of a part that is there, along the way that the finger pulls.** So there is no menu and no button for it.
+- **What went out:** the second wing over the first one, and the engines on two floors. The builder had both from 2026-12-29 to 2026-12-30, up to build 345, and their code is in the history of the repository.
+- **What stays:** one wing with its bend, its length and its ends, the tail, the nose, the cabin, and up to 9 engines side by side.
+- **A plane from that time** that the page still has comes back with one wing and with its other numbers.
+- **The rule for a new part:** it comes out of a part that is there, along the way that the finger pulls. So there is no menu.
 
-- **A second wing:** in the front view the player pulls the wing's middle up, and a second wing comes out of the first one. The player pushes it down again, and it goes back in. It has its own dot for its length.
-- **Engines on two floors:** with a second wing, the player pulls an engine up, and the engines share the two wings: 2 and 1, 3 and 1, 3 and 2. The bodies with the tails stay on the lower wing. The wings get shorter then, so the plane rolls quicker.
-- **What a second wing gives:** with 1 engine a wing 3 bays up carries 102 g on top of the plane at 4 m/s, and the base plane carries 43 g. It costs strength (3.9 times its weight and not 8.9) and tight turns (1.7 m and not 1.3 m).
-- **What two floors give:** with 5 engines the plane rolls with 37° per second, and the base plane with 21° (with one floor and two wings: 22°). It costs load, glide and steady wings.
-- **Its limit:** high engines push the nose down. Two floors with the same count above and below did not balance, so the upper floor always has fewer engines.
-- **How it grows in flight:** the spider builds a plane with a second wing bigger, as she does today. Each new body slides out. From 1 engine to 2 the plane is heavy at its tail for a while, since the second engine and the cabin come after the slide. So the clay in the nose stays until the second engine is on and the cabin stands, and the builder adds as much of it as keeps the tail's strips under 22° there (they reach 30°) and lets the nose come back by itself. On the way back from 2 engines to 1 the clay is there from the first step. When no clay is enough, she lays no plate, and she builds the second body stick by stick.
-- **How two floors grow in flight:** each new body slides out on the lower wing, as on the base plane, and the engine count goes up in the same order. The third engine stands on the upper wing. When the plane goes from 3 engines to 4, or from 4 to 3, Chris or the spider winds that engine along its wing to its next place, with the crank. The fifth engine comes on the other side of the upper wing. In the slow copy of the game such planes went from 1 engine to 5 and back to 3 with no crack.
-- **How a swept wing grows in flight:** each part of a swept plane is one part of the straight plane, moved ahead or back. So the straight plane's slide leads it, and so does the order in which the spider builds. The engines stand in a line across the sweep. With an odd count the wing's peak is at the middle engine, and with an even count it is between the two middle ones. So one half of the wing swings ahead or back while the plane opens or closes. In the slow copy of the game swept planes went from 1 engine to 5 and back to 1 with no crack, with one wing, with two, and with engines on two floors.
-- **What does not grow:** a few swept planes with a second wing. Right after the slide from 1 engine to 2 their tail is too heavy for any clay in the nose, and the spider cannot change a swept wing by hand. Such a plane keeps the count of engines that the page shows. The page says why, and the Fly button names the count.
-- **More than five engines:** see the next part.
+## How a swept wing grows in flight
+
+Each part of a swept plane is one part of the straight plane, moved ahead or back. So the straight plane's slide leads it, and so does the order in which the spider builds. The engines stand in a line across the sweep. With an odd count the wing's peak is at the middle engine, and with an even count it is between the two middle ones. So one half of the wing swings ahead or back while the plane opens or closes. In the slow copy of the game swept planes went from 1 engine to 5 and back to 1 with no crack.
 
 ## More than five engines
 
@@ -69,13 +61,11 @@ Tony, 2026-12-29: "We are headed toward growth to the device performance cap." T
 
 - **The plane can do it.** The base plane flies level with 13 engines. Each engine brings its own piece of the wing and of the tail, so the strength stays: with 5 engines the plane holds 4.5 times its weight, and with 13 it holds 4.8 times. It glides 5.9 m for each meter that it sinks, and 4.8 m with 5 engines. It rolls more slowly: 7° per second with 13 engines, 10° with 9 and 21° with 5.
 - **How many now:** up to 9 engines, on the builder's flying page alone. The main game stays at 5.
-- **One set of parts:** the game's step takes 8,192 sticks and squares there. All nine sizes of the base plane are 4,796 of them, and a small plane costs the phone no more than before. A swept plane with a second wing has more parts of its own for each size, so it can end at 6 engines. The builder counts the parts, and its page shows only the counts of engines that the plane can reach.
+- **One set of parts:** the game's step takes 8,192 sticks and squares there. All nine sizes of the base plane are 4,796 of them, and a small plane costs the phone no more than before. A plane that sweeps from the middle has more parts of its own for each size: 7,144 for all nine. The largest layout ends at 8 engines. The builder counts the parts, and its page shows only the counts of engines that the plane can reach.
 - **The same slides:** the plane opens in the middle, the cabin moves over, and two engines go on or come off in one move, as with fewer engines. In the slow copy of the game the base plane went from 5 to 7 and from 7 to 9 one by one, and from 9 to 7 and to 5 two at a time, with no crack.
 - **The balance:** each pair of outer engines moves the balance point back a little. The clay in their hubs holds it: 3 g more in each of them on the base plane. On a swept wing the outer engines stand too far back for that. Such a plane goes as far as its balance does.
 - **The levers:** each engine keeps its own lever and its own band, for up to 12 engines. On a phone the levers get smaller, so all of them fit beside the big one.
 - **The cap of the device is not in here.** The game's self test finds how many engines a device can run, and another conversation works on it. This part only gives that test larger planes.
-- **On two floors too:** Tony, 2026-12-29, on that question: "Go past 5". The plane is a pyramid: 4 + 2, 4 + 3, 5 + 3 and 5 + 4 engines. Each high engine stands over the space between two bodies, so it goes with its half of the plane when the plane opens. With 4 and with 8 engines one of them stands over the middle body, and Chris winds it there. Such a plane has 4,157 parts for all nine sizes, and it needs no more clay, since the high engines hold its nose down.
-- **Two at a time, where the air allows it:** right after a slide of two such a plane must fly level with at most three quarters of its strips' travel. From 2 engines to 4 on two floors it takes more, and four sticks cracked there. So the spider adds one engine at a time on that step.
 
 ## A new bend in flight
 
@@ -85,30 +75,26 @@ Tony, 2026-12-29, on the question whether a plane may change its shape in flight
 - **A rank** is one bay of the wing on each side. The spider starts at the two tips and goes in, one rank after the other. All that hangs on a rank goes along with it as it stands. When the wing inside an engine goes back, the engine and its body go back too.
 - **It is real:** the design of that one rank goes slowly from its old shape to its new one, and the game's own step carries the plane through each shape between the two. The sticks get their new lengths and ways, and the air gets the new wing after each rank. In the slow copy of the game no stick cracks on the way.
 - **The lever** is a long match. She carries it out on her back, throws it, and it turns once in the air. It goes through the paper beside a rib, and it swings for a moment. She leans on it, and the rank bends. A thread takes a second match on the other wing along. Then both of them flip to the next hole. One rank takes 1.4 s. On a wide wing it goes faster, so that the whole wing takes about 18 s.
-- **The tail goes along with the wing.** The maker sets it for each shape, as on the builder's page. 115 random changes, from 1 to 5 engines, with one and with two wings: each plane on the way flies level.
+- **The tail goes along with the wing.** The maker sets it for each shape, as on the builder's page. In random changes, from 1 to 5 engines, each plane on the way flies level.
 - **A hit on the way:** she lets the lever go, and she pulls home what still hangs on the plane. When a part is lost on a rank that has its old shape, that rank and all ranks outside it bend at once, and she builds the part in the new shape. Then she takes the lever again.
 - **A tap on bigger or smaller on the way** bends the rest of the wing at once, and then the plane grows or shrinks.
 - **What starts a new flight:** no change of the plane does so now. All other numbers slide in flight (the next part).
 
-## The wing's length, the tail, the nose, the cabin and the second wing slide in flight
+## The wing's length, the tail, the nose and the cabin slide in flight
 
-Tony, 2026-12-29, on the question whether the wing's length, the tail and the nose change in flight next: "Change them too" and "The tail needs a slide out tool too." 2026-12-30, on the second wing and the cabin: "Yes, change them too".
+Tony, 2026-12-29, on the question whether the wing's length, the tail and the nose change in flight next: "Change them too" and "The tail needs a slide out tool too." 2026-12-30, on the cabin: "Yes, change them too".
 
-- **How to see it:** as with a bend, but change any other dot: the wing's length, the tail, the nose, the cabin, the second wing or the engines' floors. The button then says "Change it in flight".
+- **How to see it:** as with a bend, but change any other dot: the wing's length, the tail, the nose or the cabin. The button then says "Change it in flight".
 - **The tool** is a pair of rails: long matches with red heads, in paper sleeves, one on each side of each body. The body opens in front of the tail, and the whole tail runs out on them as one piece. The nose goes the same way, and its engine and the cone of the cabin go along.
 - **The wing:** it opens on the outer side of each body, on both sides of a body that stands in the middle, and between the two middle bodies of an even count. A piece of new wing comes out at each of these places. The bodies move apart with their engines, on the same matches. The tail is one wing across all bodies, and its bays get wider, so it goes along in one piece. Two threads hold the outer parts of the wing while the spider winds them in.
-- **The second wing:** it lies on the first wing at the start, and it rises on matches that stand at each body. Its struts get longer with it. When it goes away, the spider winds it down onto the first wing. It also changes its height, its place and its ends in this way. A new end comes out of the old one on matches of its own.
 - **The cabin:** it gets longer and shorter on its body, and its cone goes along. A plane with 1 engine has no cabin yet, so it does not feel this change, and its flight goes on at once.
-- **Engines on two floors** (Tony, 2026-12-30: "First finish the two floors"): with 3 or more engines, each engine that changes its floor goes up from its body to the second wing, with its hamster, and it takes 1.2 s. The bodies that it left are empty then, and the spider winds them in with the ends of the wings and the tail. On the way back the empty bodies spring out first, and she lets the engines down onto them. Each engine keeps its band charge and its throttle.
-- **The cabin then:** with 3, 4, 7 and 8 engines the count of bodies changes between odd and even. So the right half of the cabin goes across from the middle body to the body beside it, or back, in the slow part. The second body changes with it: a long nose slides out of its short one, and it goes back in later. The landing gear changes too.
-- **Two floors with 1 or 2 engines:** nothing moves, and the flight goes on. The third engine then goes up to the second wing.
 - **Out and in:** what grows springs out in half a second, as the engines' slide does. What shrinks is winched in by the spider, slowly, in 6 seconds.
 - **It is real:** the frame of the game's step holds the parts of the old plane and of the new one side by side. While the picture slides, one step of the flight takes the parts of the new plane in place of the old ones. Most parts are in both planes, so they stay as they are, with their cracks and their charge. The clay changes in the same step.
 - **All at once:** all these numbers change in one slide. One after the other does not work: in about 30 of 160 random changes the plane between the two was too heavy at the tail.
 - **With a bend too:** the wing bends first, rank by rank, and then the rest slides. In about 3 of 100 such changes the new wing cannot fly level with the old tail. Then the flight goes on in the new plane at once.
 - **A hit:** the slide goes only on a plane that is whole. She mends the plane first. A plane that is hit while she winches it in flies on, and she mends it.
 - **A very large plane:** the frame has room for 8,192 parts. When both planes do not fit, the frame holds fewer sizes until the change is over. When that is not enough, the flight goes on in the new plane at once.
-- **Checked** (`maker/refit_check.js`): in 48 changes, with 1 to 9 engines, the new plane has each part, its weight and its speed exactly as it has them in a frame of its own.
+- **Checked** (`maker/refit_check.js`): in 28 changes, with 1 to 9 engines, the new plane has each part, its weight and its speed exactly as it has them in a frame of its own.
 
 ## The four calls
 
@@ -196,7 +182,7 @@ Each step is small and has its own test. The tests here use the small planes. To
    - Test: eight layouts in the slow copy of the game, from 1 engine to 3 and with 5. No part cracks in level flight.
    - Phone: the same layouts with 5 engines.
 5. **Change the plane in flight** (done, on the flying page: see the two parts above)
-   - Work: done. Each number of the plane changes in flight, and so do the engines' floors.
+   - Work: done. Each number of the plane changes in flight.
    - Test: a new sweep with 1, 2, 3 and 5 engines, and a hit on the way. No part cracks in level flight.
    - Phone: the same changes in flight with 3 engines, and the frame rate.
 6. **The builder in the game**
@@ -208,7 +194,7 @@ Each step is small and has its own test. The tests here use the small planes. To
 ## What the code can do today
 
 - **Ready:** the engine spacing, the wing ends, the tail's distance, the fins, the nose and the cabin's length are numbers today.
-- **Fixed:** one frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. The main game's step takes 4,096 sticks and squares at most, and today's frame has 3,016. With a second wing, 3 bays up, it has 4,020. With engines on two floors it has 2,867. With a wing that sweeps from the middle the sizes share fewer parts, and the largest layout has 7,583. So the step of the flying page takes 8,192.
+- **Fixed:** one frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. The main game's step takes 4,096 sticks and squares at most, and today's frame has 3,016. With a wing that sweeps from the middle the sizes share fewer parts, and the largest layout with five engines has 5,639. So the step of the flying page takes 8,192.
 - **Fixed:** five engines is the most in the main game. The builder's flying page goes to nine.
 - **Missing:** the main game has none of this.
 
@@ -322,10 +308,11 @@ Where two calls differ, the later one holds.
 - **2026-12-26:** "Create a subfolder and a plan for the builder." Then: "Go with all four picks."
 - **2026-12-26, later:** one move that sets and unsets the wing ends, and splits the body. "Idk though make a subfolder and try it first though."
 - **2026-12-29:** "It's not meant to be a binary choice." The builder tweaks the base plane, and it shows the tradeoffs of each change (the full words are at the top). This replaced the question whether shape A goes into the game.
-- **2026-12-29, on the builder's first page:** "This is good. Continue to develop it. We need a smooth switching views around to move that various properties of the plane." Then: "Also I want to support like biplane and stacked engines and stuff but that is hard to make intuitive."
+- **2026-12-29, on the builder's first page:** "This is good. Continue to develop it. We need a smooth switching views around to move that various properties of the plane." Then: "Also I want to support like biplane and stacked engines and stuff but that is hard to make intuitive." (walked back on 2026-12-30)
 - **2026-12-29, on planes that do not grow in flight yet:** "Let them grow." Then: "We are headed toward growth to the device performance cap." Both kinds grow since then.
 - **2026-12-29, on a change of shape in flight:** "Yep." Rank by rank from the tips in, with a funny lever (the full words are under "A new bend in flight").
 - **2026-12-29, on the wing's length, the tail and the nose in flight:** "Change them too. The tail needs a slide out tool too."
+- **2026-12-30:** "Biplane and vertical stacking changes too much about the game I think. Let's walk that back." The builder has one wing on one floor.
 
 ## How it comes into the game
 
