@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 349 against the game
+### 2.1 Build 350 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 349):
+**Built** (the new code, builds 95 to 350):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1690,7 +1690,7 @@ Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bi
 | Three engines | 3.76 m/s | 3.96 | 4.29 | 4.78 | 340 to 205 mN |
 
 - **To feel it at once** [b343; Tony, 2026-12-30: "Add it"]: the page's address with `?feathers` starts each flight with the plane all in a merlin's feathers, and it grows in feathers. That page saves nothing and leaves the player's own flight as it is.
-- **Who puts them on**: the spider. She builds and mends with feathers before she takes paper, and a square gets the kind that its twin on the other side has. That holds for every new square: also for a body that slides out, and with free parts, which are of paper while a feather always counts [b345]. With nothing else to do she dresses the plane: a feather square takes the place of a paper one in one step, so the wing never has a hole, and the paper goes back on board. She goes from the wing's tips in, a pair at a time, and one kind makes a band of its own color. After the wing and the tail comes the body, from the nose back [b341]. No bird and no float waits for this work. She takes no feather square off for a better one.
+- **Who puts them on**: the spider. She builds and mends with feathers before she takes paper, and a square gets the kind that its twin on the other side has. That holds for every new square: also for a body that slides out, and with free parts, which are of paper while a feather always counts [b345]. The next body, which waits beside the plane, takes the feathers that come meanwhile before the plane does, its own squares first, from the nose back, and then the wing's bay beside it [b350; Tony, 2026-12-30: "The ready to slide parts are similarly always paper."; that it goes first is Claude's pick]. With none on board it is of paper, and she dresses it once it is part of the plane. With nothing else to do she dresses the plane: a feather square takes the place of a paper one in one step, so the wing never has a hole, and the paper goes back on board. She goes from the wing's tips in, a pair at a time, and one kind makes a band of its own color. After the wing and the tail comes the body, from the nose back [b341]. No bird and no float waits for this work. She takes no feather square off for a better one.
 - **Home** keeps the feathers on the plane, and a new cruise keeps the pile and the feathers on board. A new flight from the start plane has none.
 - **Three feathers show on each square**, side by side, with their tips to the tail. Each is a thin wash of its bird's color on the paper, with a thin line of ink round its tip [b340]. No two are quite as wide, as long or as dark, so a wing of them is calm. The plane keeps its shape and its outline, and the paper turns to feathers square by square (Tony, 2026-12-29, 21:10 UTC: "This is meant to be a thing we slowly shift the paper to. It's better paper.").
 - **Feathers that come off the plane** [b345; Tony, 2026-12-30, 04:24 UTC: "In a situation the paper(feathers) would fly off, the three feather puff out and dissipate. One in 6 loose feathers floats away. For performance."]: a square of feathers whose last edge lets go leaves the engine at once, where a paper one flies on as a loose sheet (5.4). Its three feathers puff out from their places, turn over and dissolve in under a second. One feather in six floats away: it rocks down slowly for 4.5 s, and the wind takes it. All of them are lost: the magnet does not bring them. In the slow motion of a crash they are slow too. A part that breaks off keeps the feathers that are still glued to it. [The times and the ways are Claude's.]
