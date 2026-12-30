@@ -3,8 +3,9 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.crewlook = (function () {
   'use strict';
-  const INK = [0.10, 0.09, 0.085], WHITE = [0.972, 0.955, 0.915], NEAR = 0.012;
+  const INK = [0.10, 0.09, 0.085], WHITE = [0.972, 0.955, 0.915], NEAR = 0.012, OWN = 32; // OWN: on top of a stroke's number, a critter's own paint (draw.wgsl's fsU): in dark mode it keeps its color, and the ink line round it turns (build 375)
   const W3 = [{ line: 1.5, mode: 4 }, { line: 0, mode: 6 }, { line: 0.8, mode: 8 }]; // each look: how wide its line is (mm), and how the brush fills it (draw.wgsl's fsU)
+  const EDGE = { line: 0.9, mode: 6 }, edge = (look) => (look === 1 && FBF.tone && FBF.tone.dark && FBF.tone.crew ? 1 : 0); // build 375: brush strokes have no line round them. In dark mode with their own colors they get a pale one (edge), or a dark critter would not show on the dark paper [Claude's]
   const C = { // a color in each look: ink on paper (its wash, how much of it), brush strokes (the ink, how dry), cut paper (flat, its shade)
     gold: [[0.80, 0.53, 0.27], 1.05, [0.50, 0.31, 0.15], 0.5, [0.88, 0.63, 0.36], 0.15], cream: [[0.93, 0.85, 0.70], 0.35, [0.80, 0.70, 0.55], 0.4, [0.96, 0.89, 0.76], 0.2], singe: [[0.20, 0.155, 0.13], 1.9, [0.12, 0.10, 0.09], 0.2, [0.30, 0.22, 0.17], 0.2],
     rose: [[0.84, 0.60, 0.54], 1.05, [0.70, 0.46, 0.41], 0.25, [0.90, 0.64, 0.57], 0.2], paper: [WHITE, 0, [0.95, 0.93, 0.88], 0.1, [0.985, 0.975, 0.94], 0.2], red: [[0.76, 0.15, 0.08], 1.75, [0.74, 0.14, 0.08], 0.25, [0.84, 0.20, 0.13], 0.2], ochre: [[0.90, 0.66, 0.16], 1.4, [0.86, 0.60, 0.14], 0.3, [0.95, 0.72, 0.18], 0.2],
@@ -28,8 +29,8 @@ FBF.crewlook = (function () {
     const ends = (i, w) => { for (let c = 0; c < 3; c++) { pa[c] = A[i + c]; pb[c] = A[i + 4 + c]; } return w; };
     if (li === 2) for (let a = 0; a < n; a++) { const i = 8 * idx[a]; if (kin[idx[a]]) continue; ends(i); put(N, pa, A[i + 3] + 0.0026 * Q * 1000, pb, A[i + 7] + 0.0026 * Q * 1000, WHITE, 1, j, 0, 1, NEAR); }
     for (let a = 0; a < n; a++) { const v = idx[a], i = 8 * v, u = wid[v]; if (!(u > 0) || L.line === 0) continue; ends(i); put(N, pa, A[i + 3] + u * Q, pb, A[i + 7] + u * Q, INK, 1, j, 0.6, L.line > 1 ? 2 + Math.min(1.9, u) : 1, 0); }
-    for (let a = 0; a < n; a++) { const v = idx[a], i = 8 * v, c = col[v]; ends(i); if (kin[v]) { put(N, pa, A[i + 3], pb, A[i + 7], INK, 1, j, 1.2, kin[v], -NEAR); continue; } put(N, pa, A[i + 3], pb, A[i + 7], c[2 * li], 1, j, 0.6, L.mode + Math.min(1.95, c[2 * li + 1]), -NEAR); }
-    for (let a = 0; a < tn; a++) { const i = 9 * a; for (let c = 0; c < 3; c++) { pa[c] = top[i + c]; pb[c] = top[i + 4 + c]; } put(N, pa, top[i + 3], pb, top[i + 7], topc[a], 1, j, 0.7, 1, -NEAR - top[i + 8]); }
+    for (let a = 0; a < n; a++) { const v = idx[a], i = 8 * v, c = col[v]; ends(i); if (kin[v]) { put(N, pa, A[i + 3], pb, A[i + 7], INK, 1, j, 1.2, kin[v], -NEAR); continue; } /* (an ant is ink alone, so it turns) */ put(N, pa, A[i + 3], pb, A[i + 7], c[2 * li], 1, j, 0.6, OWN + L.mode + Math.min(1.95, c[2 * li + 1]), -NEAR); }
+    for (let a = 0; a < tn; a++) { const i = 9 * a; for (let c = 0; c < 3; c++) { pa[c] = top[i + c]; pb[c] = top[i + 4 + c]; } put(N, pa, top[i + 3], pb, top[i + 7], topc[a], 1, j, 0.7, OWN + 1, -NEAR - top[i + 8]); }
   }
 
   // ---- the figures. q: how it stands (q.act), its gait's phase (q.ph, rad), a clock (q.t, s)
@@ -204,8 +205,8 @@ FBF.crewlook = (function () {
   }
   const WHO = { crank: crank, rays: rays, wheel: wheel, veil: veil, chris: chris, charlotte: charlotte, gerald: (q) => { q.who = 'gerald'; lemming(q); }, lenny: (q) => { q.who = 'lenny'; lemming(q); }, harold: harold, ants: ants, squad: squad, sister: sister, kitchen: kitchen, foot: foot, remy: remy };
   function draw(name, look, N, put, j, o, fwd, up, scale, eye, q) { // a figure whose feet stand at o (m), which looks along fwd with its head toward up: places and ways about the joint j in the design's frame, or in the world with j -1. eye: the eye's place there. scale: 1 as drawn
-    li = look || 0; L = W3[li]; n = 0; tn = 0; B = null; KL = -1e9; O = o; Q = 1; EY = eye; const s = 0.001 * (scale || 1), rx = fwd[1] * up[2] - fwd[2] * up[1], ry = fwd[2] * up[0] - fwd[0] * up[2], rz = fwd[0] * up[1] - fwd[1] * up[0]; R = [s * rx, s * ry, s * rz]; Y = [s * fwd[0], s * fwd[1], s * fwd[2]]; Z = [s * up[0], s * up[1], s * up[2]];
+    li = look || 0; L = edge(li) ? EDGE : W3[li]; n = 0; tn = 0; B = null; KL = -1e9; O = o; Q = 1; EY = eye; const s = 0.001 * (scale || 1), rx = fwd[1] * up[2] - fwd[2] * up[1], ry = fwd[2] * up[0] - fwd[0] * up[2], rz = fwd[0] * up[1] - fwd[1] * up[0]; R = [s * rx, s * ry, s * rz]; Y = [s * fwd[0], s * fwd[1], s * fwd[2]]; Z = [s * up[0], s * up[1], s * up[2]];
     WHO[name](q); for (let i = 0; i < n; i++) { A[8 * i + 3] *= s; A[8 * i + 7] *= s; wid[i] *= 1; } for (let i = 0; i < tn; i++) { top[9 * i + 3] *= s; top[9 * i + 7] *= s; } Q = s; send(put, N, j); Q = 1; return n + tn;
   }
-  return { draw: draw, WHO: WHO, C: C, pen: { S: S, ball: ball, dab: dab, dot: dot, line: line, core: core, bend: bend } };
+  return { OWN: OWN, edge: edge, draw: draw, WHO: WHO, C: C, pen: { S: S, ball: ball, dab: dab, dot: dot, line: line, core: core, bend: bend } };
 })();

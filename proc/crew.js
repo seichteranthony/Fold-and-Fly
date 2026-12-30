@@ -123,7 +123,7 @@ FBF.crew = (function () {
   const O = [0, 0, 0], E = [0, 0, 0], Q = {}, AHEAD = [0, 1, 0], ABOVE = [0, 0, 1];
   function from(W, C) { const P = W.St.pos; for (let i = 0; i < 3; i++) { const x = P[C.j * 4 + i]; E[i] = W.eye[i] - x; O[i] = C.p[i] - x; } } // his place and the eye's from his joint
   function kept(W, id, every, mark, look, draw) { // a figure that hardly moves on the plane: its strokes stand about its joint, so they are drawn anew only after so long (every, s), from another side (E, the eye's place from the joint), or when something about it changed (mark), and else taken as they were
-    const key = 2 * id + W.view, c = W.kept[key] || (W.kept[key] = { t: NaN, n: 0, v: new Float32Array(0), e: [0, 0, 0], mark: NaN, look: -1 }), l = Math.hypot(E[0], E[1], E[2]) || 1, d = (c.e[0] * E[0] + c.e[1] * E[1] + c.e[2] * E[2]) / l;
+    look += 8 * FBF.crewlook.edge(look); const key = 2 * id + W.view, c = W.kept[key] || (W.kept[key] = { t: NaN, n: 0, v: new Float32Array(0), e: [0, 0, 0], mark: NaN, look: -1 }), l = Math.hypot(E[0], E[1], E[2]) || 1, d = (c.e[0] * E[0] + c.e[1] * E[1] + c.e[2] * E[2]) / l;
     if (c.mark === mark && c.look === look && Math.abs(W.t - c.t) < every && d > 0.99 && 16 * (W.n + c.n) <= W.v.length) { W.v.set(c.v.subarray(0, 16 * c.n), 16 * W.n); W.n += c.n; return; }
     const a = W.n; draw(); c.n = W.n - a; if (c.v.length < 16 * c.n) c.v = new Float32Array(16 * c.n); c.v.set(W.v.subarray(16 * a, 16 * W.n)); c.t = W.t; c.mark = mark; c.look = look; for (let i = 0; i < 3; i++) c.e[i] = E[i] / l;
   }

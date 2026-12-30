@@ -4919,3 +4919,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **Free feathers.** With the part limits off, the feathers of the picked bird are free, as sticks and paper are. The spider dresses the whole plane in them with none on board, and mends with them. They cost nothing and none come back, so the feathers that the player won are the same once the limits are on again, and the plane keeps what it wears. The tab shows "Free" in place of that bird's count. With no bird picked, feathers come from the birds alone, as before. The accept test and the combat test have the limits on.
 
 **Checks here.** 860 of 860 unit tests, two of them new. Pictures from the built page on the software GPU: a plane in golden eagle by day, and in dark mode with both choices, and one in magpie. In the page the setting was saved, and a plane with the limits off took golden eagle feathers in flight with none on board. No GPU error. Not seen on a phone.
+
+### Build 375: critter style (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 15:12 UTC, on the crew in dark mode: "Keep colors again, a setting." And on Professor Pip's look: "Also the one has styles, all oth the chars should follow the chosen style, not just pips style. It's critter style setting."
+
+**The name.** The three looks stood in the options as "Professor Pip's look", but each critter, the wheel and the crew's machines already had them. The row is "Critter style" now. In the page all of the crew aboard changed with each of the three buttons.
+
+**The critters in dark mode.** Two buttons under it: "Keep their colors" (the start) or "Inverted", as it was. A critter's own paint keeps its color, and so do its eyes and its small marks. The ink line round it is of our drawing, so it turns pale, and a dark critter shows on the dark paper. The brush strokes have no line by day. In dark mode with their own colors they get a thin pale one, or Pip and Charlotte would hardly show [Claude's]. The Hundred Ants are ink alone, so they turn as before, and so do the shots and the threads.
+
+**Checks here.** 861 of 861 unit tests, one of them new. Pictures from the built page on the software GPU: all critters side by side in the three styles, by day, in dark mode with both choices, and by a fire at night. By day and with "Inverted" they look as before. No GPU error. Not seen on a phone.

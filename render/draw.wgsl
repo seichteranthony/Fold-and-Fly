@@ -29,7 +29,7 @@ struct Cam {
   firt: vec4<f32>, // its clock (s), how strong it shows (0 to 1: it comes with the night), the picture's size (px)
   grate: vec4<f32>, // a light out of a grate (proc/stirling.js): its place in the world, and how far it reaches (m; 0: none, or it is day)
   gray: vec4<f32>,  // the way that the grate looks (a unit vector), and 1 where the plane's feathers keep their own colors in dark mode (worn)
-  grax: vec4<f32>,  // the way to its right (a unit vector), 0
+  grax: vec4<f32>,  // the way to its right (a unit vector), and 1 where the critters keep their own colors in dark mode (litFigure)
 }
 @group(0) @binding(0) var<uniform> cam: Cam;
 // Dark mode (render/tone.js; Tony, 2026-12-15: "This game will require a dark mode with inverted white/black for all graphical features.", and 2026-12-24: it "doesn't mute pizazz"): black and white change places, and each color keeps its hue and its full strength. Every color that a picture gets goes through this one place, here and in the brush (its tone)
@@ -439,8 +439,8 @@ fn lit(c: vec3<f32>, dark: f32) -> vec3<f32> { return litBy(byDay(c, dark), c, d
 fn kept(c: vec3<f32>) -> vec3<f32> { return litBy(close(c, cam.gnd.y), c, cam.gnd.y); } // build 369 (Tony, 2026-12-30, 11:17Z, on a white crow in dark mode: "Inverted bird colors, not so much."): the birds' cut paper keeps its own colors in dark mode. The night and a fire's light still act on it. Their brush strokes are ink of our drawing, so they turn
 fn worn(c: vec3<f32>, dark: f32) -> vec3<f32> { if (cam.gray.w > 0.5) { return litBy(close(c, dark), c, dark); } return lit(c, dark); } // build 374 (Tony, 2026-12-30, 14:30Z, on the plane's feathers in dark mode: "Make it a setting."): what the plane wears of feathers, in its own colors or turned (proc/opts.js's O.hues)
 fn litBy(n: vec3<f32>, c: vec3<f32>, dark: f32) -> vec3<f32> { if (cam.fire.w + cam.grate.w <= 0.0 || PX.w <= 0.0) { return n; } let f = fireOn(fromEye(PX)); return mix(n, ember(c, dark) + warm(c, f.y) * mix(vec3<f32>(0.68, 0.62, 0.59), vec3<f32>(1.0), max(CAST, f.z)), f.x); }
-fn litFigure(c: vec3<f32>, n: vec2<f32>, glow: bool) -> vec3<f32> { // a figure or a shot: inside the light its side toward the fire is warm, and the other side is in the dark. A flame and a spark (glow) are the light's own colors. n: the way out from the stroke's middle on the screen, y up
-  if (glow) { return c; } let was = close(turnedBy(c, cam.gnd.y), cam.gnd.y); if (cam.fire.w + cam.grate.w <= 0.0) { return was; } let f = fireOn(fromEye(PX)); let a = cam.vp * vec4<f32>(select(cam.grate.xyz, cam.fire.xyz, cam.fire.w > 0.0), 1.0); let s = (a.xy / a.w * 0.5 + 0.5) * cam.firt.zw; let to = s - vec2<f32>(PX.x, cam.firt.w - PX.y);
+fn litFigure(c: vec3<f32>, n: vec2<f32>, glow: bool, own: bool) -> vec3<f32> { // own (build 375; Tony, 2026-12-30, 15:12Z, on the crew in dark mode: "Keep colors again, a setting."): a critter's own paint, which keeps its colors where the player wants it so (cam.grax.w). The ink line round it is of our drawing, so it turns. A figure or a shot: inside the light its side toward the fire is warm, and the other side is in the dark. A flame and a spark (glow) are the light's own colors. n: the way out from the stroke's middle on the screen, y up
+  if (glow) { return c; } let was = close(select(turnedBy(c, cam.gnd.y), c, own && cam.grax.w > 0.5), cam.gnd.y); if (cam.fire.w + cam.grate.w <= 0.0) { return was; } let f = fireOn(fromEye(PX)); let a = cam.vp * vec4<f32>(select(cam.grate.xyz, cam.fire.xyz, cam.fire.w > 0.0), 1.0); let s = (a.xy / a.w * 0.5 + 0.5) * cam.firt.zw; let to = s - vec2<f32>(PX.x, cam.firt.w - PX.y);
   let side = dot(n, to / max(length(to), 1.0)); return mix(was, mix(c * vec3<f32>(0.13, 0.10, 0.11) + 0.008, 1.25 * warm(c, f.y + 0.12), smoothstep(-0.55, 0.45, side + 0.25 * f.y)), f.x); }
 struct UOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) s: vec4<f32>, @location(2) @interpolate(flat) c: vec4<f32>, @location(3) @interpolate(flat) m: vec4<f32>, @location(4) @interpolate(flat) u: vec4<f32> }
 @vertex fn vsU(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) c: vec4<f32>, @location(3) k: vec4<f32>) -> UOut { // the first gun: a stroke with round ends that faces the eye, for the critter, his gun, the shots and their hits (proc/gunner.js's strokes). a and b: its ends and their radii (m), c: its color,
@@ -484,8 +484,8 @@ fn figure(i: UOut, sw: f32) -> vec4<f32> {
   // one press of a full brush: dark at its edge, with dry streaks along it toward its end
     let y = e.y / max(r, 0.5); let row = penN(vec2<f32>(i.q.x / mm * 0.16 + i.u.w * 3.7, y * 5.0 + i.u.w * 9.1)); let gap = smoothstep(0.0, 0.16, row + 0.35 * g - k * (0.30 + 0.45 * t)); let deep = mix(0.80, 1.12, 0.6 * row + 0.4 * g); return vec4<f32>(mix(i.c.xyz, vec3<f32>(0.93, 0.91, 0.87), (1.0 - gap) * 0.75) / deep, v);
 }
-@fragment fn fsU(i: UOut) -> @location(0) vec4<f32> { // 16 on top of the end's number: a stroke that glows (a flame, a spark)
-  PX = i.p; let glow = i.s.w >= 16.0; let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let X = i.u.xy; let c = figure(i, select(i.s.w, i.s.w - 16.0, glow)); return vec4<f32>(litFigure(c.rgb, (X * e.x + vec2<f32>(-X.y, X.x) * e.y) / max(mix(i.s.y, i.s.z, t), 0.5), glow), c.a);
+@fragment fn fsU(i: UOut) -> @location(0) vec4<f32> { // 16 on top of the end's number: a stroke that glows (a flame, a spark), and 32: a critter's own paint
+  PX = i.p; let own = i.s.w >= 32.0; let sw = select(i.s.w, i.s.w - 32.0, own); let glow = sw >= 16.0; let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let X = i.u.xy; let c = figure(i, select(sw, sw - 16.0, glow)); return vec4<f32>(litFigure(c.rgb, (X * e.x + vec2<f32>(-X.y, X.x) * e.y) / max(mix(i.s.y, i.s.z, t), 0.5), glow, own), c.a);
 }
 
 @fragment fn fs(i: VOut) -> @location(0) vec4<f32> {
