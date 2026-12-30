@@ -8,10 +8,8 @@
 html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--base)); -webkit-tap-highlight-color: transparent; } /* (a tap shows by the part itself, and not by the phone's blue box) */
 #cv { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; font: 12px/1.35 ui-monospace, Menlo, Consolas, monospace; color: #f2eee4; }
-#top { position: absolute; right: 0; top: env(safe-area-inset-top, 0px); display: flex; flex-direction: row-reverse; gap: 3px; align-items: flex-start; } /* build 214 (Tony, 2026-12-23, 21:34: "put the super build and super wind power buttons left of the small viewport, and make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."). Builds 215 to 223 had the buttons in a row under it (22:46: "They're obscuring forward."). Build 224 (2026-12-24, 17:12: "Move options and the powers around the corner again but make them and the bands part a little transparent."): left of it again, a little transparent, as the bands and the parts are */
-#tbs { display: flex; flex-direction: column; gap: 3px; padding-top: 3px; }
-#tbs button { height: 37px; min-height: 0; min-width: 52px; padding: 0 3px; gap: 2px; font-size: 15px; justify-content: center; pointer-events: auto; }
-.mark, .mark svg { display: block; }
+#top { position: absolute; right: 0; top: env(safe-area-inset-top, 0px); } /* the small viewport, hard in the top right corner (build 214; Tony, 2026-12-23, 21:34). Up to build 383 the Options and the two powers stood left of it */
+.mark, .mark svg { display: block; overflow: visible; }
 .mark .au { opacity: 0; }
 .ready .mark .au { opacity: 1; } /* what is ready is gold (render/marks.js) */
 .ready .mark .in { opacity: 0; }
@@ -29,23 +27,25 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 #grow { position: absolute; left: 0; right: 0; bottom: calc(15% + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 21px/26px 'Fold Brush', Georgia, 'Times New Roman', serif; } /* build 319: the self test's words (proc/device.js) */
 #grow b { display: block; font: 400 46px/50px 'Fold Brush', Georgia, 'Times New Roman', serif; }
 #pip[hidden] { display: block; visibility: hidden; } /* build 214: it keeps its place, so no button moves when it comes and goes */
-#bottom { position: absolute; left: calc(6px + env(safe-area-inset-left, 0px)); right: 6px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
-#status { background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); padding: 9px 14px 11px 13px; font: 400 16px/18.5px 'Fold Brush', system-ui, sans-serif; margin-bottom: 6px; }
+#bottom { position: absolute; left: calc(6px + env(safe-area-inset-left, 0px)); right: 6px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; pointer-events: none; } /* one line: the throttles and the buttons, over it the status and under it a test's report */
+#status { background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); padding: 9px 14px 11px 13px; font: 400 16px/18.5px 'Fold Brush', system-ui, sans-serif; }
+#status, #report { flex: 0 0 100%; box-sizing: border-box; margin: 0; }
 #status:empty { display: none; }
 .row > button { opacity: 0.86; } /* build 260 (Tony, 2026-12-26: "Give the ui a little blend transparency."): the throttles, the status and these buttons let the game show through a little, as the instruments do (render/dials.js) */
-.row { display: flex; gap: 6px; flex-wrap: wrap; pointer-events: auto; }
+.row { display: contents; } .row > * { pointer-events: auto; }
 :root { --halo: 0 0 3px rgb(var(--paper)), 0 0 3px rgb(var(--paper)), 0 0 5px rgb(var(--paper)), 0 0 7px rgb(var(--paper)); } /* paper round a word that stands on the game */
 /* build 312 (Tony, 2026-12-29, to the picture of it: "Build it"): the page's paper and ink. render/page.js draws each piece for its size into the variables that stand below: --pc an element's paper, --sw the pull of ink under what is chosen, and --way, --stick, --head, --mk, --hr, --go and --bar, which all share */
 @property --pc { syntax: '*'; inherits: false; } /* (a child does not take its parent's paper) */
 @property --sw { syntax: '*'; inherits: false; }
 button { font: 400 16.5px/1.15 'Fold Brush', system-ui, sans-serif; padding: 8px 12px; min-height: 40px; border: 0; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); }
 button:disabled { opacity: 0.55; }
-#super { display: flex; align-items: center; gap: 6px; padding: 5px 9px; }
+.bare { border: 0; background: none; padding: 0; min-height: 0; pointer-events: auto; } /* a sign with no paper and no border: it has a rim of paper of its own (render/marks.js) */
+.bare .mark svg { width: 28px; height: 28px; }
+#super, #wind { width: 44px; height: 43px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 15px; line-height: 14px; text-shadow: var(--halo); } /* build 384 (Tony, 2026-12-30, 22:53 UTC: "Put the powers bottom right and remove their borders."): the gear and the coil stand in the bottom row, and how far each is stands under it */
 #super[hidden] { display: none; }
 #super.ready .mark { animation: gearspin 2.4s linear infinite; }
 #super.runs .mark { animation: gearspin 0.45s linear infinite; }
 #superPc:empty { display: none; }
-#wind { display: flex; align-items: center; gap: 6px; padding: 5px 9px; } /* build 200: the super wind, a band wound into a coil that spins when it is ready */
 #wind[hidden] { display: none; }
 #wind.ready .mark { animation: gearspin 2.4s linear infinite; }
 #wind.runs .mark { animation: gearspin 0.45s linear infinite; }
@@ -71,22 +71,21 @@ button:disabled { opacity: 0.55; }
 .pick u { position: absolute; left: 24px; top: 19px; color: rgb(var(--ink)); font: 400 19px/16px 'Fold Brush', Georgia, 'Times New Roman', serif; text-decoration: none; text-shadow: var(--halo); } /* its count */
 .pick.pop i, .pick.pop u { animation: pkpop 0.35s ease-out forwards; } /* a take: the marker pops */
 @keyframes pkpop { from { transform: scale(1); opacity: 1; } to { transform: scale(2.2); opacity: 0; } }
-#levers { opacity: 0.88; display: flex; align-items: flex-end; gap: 8px; margin: 0 0 6px; pointer-events: none; } /* build 216 (Tony, 2026-12-24, 00:37: "The throttles cram in that space above the buttons."): right over the bottom row */
+#levers { opacity: 0.88; display: flex; align-items: flex-end; gap: 8px; pointer-events: none; } /* build 216 (Tony, 2026-12-24, 00:37: "The throttles cram in that space above the buttons."): right over the bottom row */
 #minis { display: flex; gap: 2px; pointer-events: none; } /* build 215 (Tony, 2026-12-23, 22:38: "Expose all engine props individually to the user as build 94."): a throttle for each engine, from left to right as the props stand; slightly smaller than the big one (Tony, 2026-12-15, 18:58) */
 #minis[hidden] { display: none; }
 .mini { position: relative; width: 50px; height: 154px; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; color: rgb(var(--ink)); }
 .mini[hidden] { display: none; }
 .mini i { position: absolute; display: block; pointer-events: none; }
-#engs { display: flex; align-items: center; justify-content: center; min-width: 62px; padding: 5px 9px; } /* the pill that hides and shows them (Tony: "shaped like the power buttons with a prop symbol"): his prop's stroke, an S in a circle */
-#engs svg { width: 28px; height: 28px; }
+#helm { display: flex; flex-direction: column; align-items: flex-start; flex: none; pointer-events: none; } /* build 384 (Tony, 2026-12-30, 22:53 UTC: "Put the options bottom left.", "Put the prop show hide button above the collective throttle, against the side almost."): the throttles, and over them the prop at the screen's side and Options right of it. The cards have the corner itself */
+#side { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; }
+#optBtn { height: 40px; padding: 0 12px; opacity: 0.86; pointer-events: auto; }
+#engs { display: flex; align-items: center; justify-content: center; width: 44px; height: 40px; opacity: 0.86; } /* the sign that hides and shows the engines' throttles: his prop's stroke, an S in a circle */
 #engs[hidden] { display: none; }
 #engs[aria-pressed=false] .mark { opacity: 0.4; }
 #levers[hidden] { display: none; }
-@media (max-height: 600px) { /* a phone that lies on its side: the altitude's line runs down the left side to the ground (render/dials.js), so the lower row begins right of it, and the throttles stand in that row, right of their pill and under the round piece */
-  #bottom { left: calc(70px + env(safe-area-inset-left, 0px)); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; pointer-events: none; }
-  #bottom .row { display: contents; }
-  #status, #report { flex: 0 0 100%; box-sizing: border-box; margin: 0; }
-  #engs { order: 1; } #levers { order: 2; margin: 0; flex: none; } #bottom .row > button:not(#engs) { order: 3; } #pie { order: 4; } #report { order: 5; }
+@media (max-height: 600px) { /* a phone that lies on its side: the altitude's line runs down the left side to the ground (render/dials.js), so the lower row begins right of it, and the throttles stand in that row, under the round piece */
+  #bottom { left: calc(70px + env(safe-area-inset-left, 0px)); }
 }
 #lever { position: relative; width: 64px; height: 164px; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; color: rgb(var(--ink)); }
 #lever i { position: absolute; display: block; pointer-events: none; }
@@ -109,7 +108,7 @@ button:disabled { opacity: 0.55; }
 #optBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #opts[hidden] { display: none; }
 #dart { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: rgb(var(--base)); transition: opacity 0.4s; } #dart.gone { opacity: 0; } /* build 383 (proc/paper.js): the dart's page over the game's canvas. Only the options stand over it, and nothing does while an opening plays */
-#ui.dart > :not(#top):not(#opts), #ui.dart #pip, #ui.dart #tbs > :not(#optBtn), #ui.opening #top, #ui.opening #opts, #ui.dart #home, #ui.dart #hidePanels, #ui.dart #accept, #ui.dart #sendBird, #ui.dart #combat { display: none; }
+#ui.dart > :not(#bottom):not(#opts), #ui.dart #bottom > :not(#helm), #ui.dart #levers, #ui.dart #engs, #ui.dart #warps, #ui.opening #bottom, #ui.opening #opts, #ui.dart #home, #ui.dart #hidePanels, #ui.dart #accept, #ui.dart #sendBird, #ui.dart #combat { display: none; }
 #opts h3 { display: flex; align-items: center; gap: 6px; margin: 13px 0 6px; font: 400 19px/20px 'Fold Brush', system-ui, sans-serif; }
 #opts h3::before { content: ''; flex: none; width: 9px; height: 12px; background: var(--mk) center / 9px 12px no-repeat; }
 #opts h3::after, #opts summary::after { content: ''; flex: 1; height: 4px; margin-left: 4px; background: var(--hr) 0 0 / 100% 100% no-repeat; }
@@ -168,9 +167,9 @@ button:disabled { opacity: 0.55; }
 #perfSound { font-size: 15px; white-space: pre-line; color: rgb(var(--dim)); margin: 0 0 10px; }
 #optDone { min-width: 80px; min-height: 36px; font-size: 18px; }
 #opts .end { display: flex; justify-content: flex-end; padding-top: 9px; flex: none; }
-#report { pointer-events: auto; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--text)); max-height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 13px 14px 16px; margin: 6px 0 0; }
+#report { pointer-events: auto; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--text)); max-height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 13px 14px 16px; }
 #birdMarks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; } /* build 237: the birds' warnings: the ring on the part that a bird wants, its line, and the arrows to birds out of view */
-#tbs button:active, #bottom .row > button:active, #opts button:active, #arena button:active { transform: translateY(1px); }
+#side button:active, #bottom .row > button:active, #opts button:active, #arena button:active { transform: translateY(1px); }
 #pip.warn { animation: pipwarn 0.3s steps(2) infinite; } /* build 94: the small viewport's frame flashes while a bird warns */
 @keyframes pipwarn { 50% { background-image: var(--sw); } }
 #crowMark { position: absolute; left: -32px; top: -20px; width: 64px; height: 34px; border-radius: 17px; background: rgba(var(--paper), 0.9); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); display: flex; align-items: center; justify-content: center; gap: 2px; pointer-events: none; will-change: transform; } /* what the crow has to trade, over its head */
@@ -182,8 +181,8 @@ button:disabled { opacity: 0.55; }
 #crow svg { position: absolute; overflow: visible; font-family: 'Fold Brush', system-ui, sans-serif; }
 #crow .says { left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; }
 #crow .t { cursor: pointer; outline: none; } #crow .t:focus-visible { filter: drop-shadow(0 0 2px rgb(var(--ink))); }
-#ui.shop > :not(#top):not(#crow), #ui.shop #tbs, #ui.shop #pipSay, #ui.shop #bubbleWho { visibility: hidden !important; }
-#ui.shop #tbs { display: none; } #ui.shop #top { right: auto; left: env(safe-area-inset-left, 0px); }
+#ui.shop > :not(#top):not(#crow), #ui.shop #pipSay, #ui.shop #bubbleWho { visibility: hidden !important; }
+#ui.shop #top { right: auto; left: env(safe-area-inset-left, 0px); }
 #ui.shop { --shopW: 100vw; } #ui.shop { --shopH: 26vh; } /* the size of the crow's window, which render/shop.js sets to what the sheet leaves */
 #ui.shop #pip { width: var(--shopW); height: var(--shopH); border: 0; background: none; animation: none; }
 /* the hand of cards over the flight (proc/cardhand.js; Tony, 2026-12-30): it lies along the bottom, and the throttles stand right over it at rest. A raised hand goes over them */
@@ -199,15 +198,14 @@ button:disabled { opacity: 0.55; }
 #handBig.pulled { opacity: 0.72; filter: none; }
 #handAsk { position: absolute; left: 0; top: 0; z-index: 4; width: 200px; box-sizing: border-box; padding: 9px 10px 10px; border: 2px solid rgb(var(--ink)); border-radius: 8px; background: rgb(var(--paper)); color: rgb(var(--ink)); text-align: center; font: 400 17px/20px 'Fold Brush', Georgia, serif; pointer-events: auto; }
 #handAsk button { display: block; width: 100%; margin-top: 8px; min-height: 44px; border: 2px solid #1f1b17; border-radius: 7px; background: linear-gradient(#ffd75a, #f28c1f 55%, #d8451a); color: #1f1b17; font: 400 19px/22px 'Fold Brush', Georgia, serif; }
-/* Tony, 2026-12-30, 08:03, on the buttons beside the throttles: "They should be down against the cards and stack right against the matchtick pool when squeezed. The show throttles button doesn't need a border." So they stand on the cards (--lift: how high those reach over the throttles' foot, and 0 when the hand is hidden), and they fill from the pool of matches to the left. What does not fit on a line goes over it, so beside five throttles they are a column. In wrap-reverse a line's start is its foot */
-#ui.cards #bottom { bottom: var(--hand, 40px); right: calc(32px + env(safe-area-inset-right, 0px)); display: flex; flex-wrap: wrap-reverse; align-items: flex-start; align-content: flex-start; gap: 4px; pointer-events: none; }
-#ui.cards #bottom .row { order: 2; flex: 1 1 44px; margin: 0; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: flex-start; align-content: flex-start; gap: 5px 6px; pointer-events: none; }
-#ui.cards #levers { order: 1; margin: 0; flex: none; gap: 4px; }
-#ui.cards #bottom .row > * { pointer-events: auto; } #ui.cards #bottom .row > :not(#pie) { position: relative; bottom: var(--lift, 48px); transition: bottom 0.16s ease-out; } #ui.cards #engs { order: 1; min-width: 44px; width: 44px; min-height: 0; height: 40px; padding: 0; }
-#bottom #engs { border: 0; background: none; filter: drop-shadow(0 0 1.5px rgb(var(--paper))) drop-shadow(0 0 1.5px rgb(var(--paper))); }
-#cardPair { display: none; } #ui.cards #cardPair { order: 2; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: flex-start; gap: 5px 6px; } #ui.cards #bottom .row > button:not(#engs) { order: 4; }
+/* Tony, 2026-12-30, 08:03, on the buttons beside the throttles: "They should be down against the cards and stack right against the matchtick pool when squeezed. The show throttles button doesn't need a border." Since build 384 these are the two powers, the deck and the discards. The powers have the right end, and beside five throttles the foot. So they stand on the cards (--lift: how high those reach over the throttles' foot, and 0 when the hand is hidden), and they fill from the pool of matches to the left. What does not fit on a line goes over it, so beside five throttles they are a column. In wrap-reverse a line's start is its foot */
+#ui.cards #bottom { bottom: var(--hand, 40px); right: calc(32px + env(safe-area-inset-right, 0px)); flex-wrap: wrap-reverse; align-items: flex-start; align-content: flex-start; gap: 4px; }
+#ui.cards #bottom .row { order: 2; flex: 1 1 44px; display: flex; flex-flow: row-reverse wrap-reverse; justify-content: flex-start; align-items: flex-start; align-content: flex-start; gap: 5px 6px; pointer-events: none; }
+#ui.cards #helm { order: 1; } #ui.cards #levers { gap: 4px; }
+#ui.cards #bottom .row > * { pointer-events: auto; } #ui.cards #bottom .row > :not(#pie) { position: relative; bottom: var(--lift, 48px); transition: bottom 0.16s ease-out; }
+#cardPair { display: none; } #ui.cards #cardPair { order: 2; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: flex-start; gap: 5px 6px; } #ui.cards #bottom .row > button:not(.bare) { order: 4; }
 #ui.cards #pie { position: absolute; right: -32px; bottom: var(--over, 56px); margin: 0; pointer-events: none; } #ui.cards #pie .n { transform: translate(37px, -22px); } #ui.cards #pool { bottom: calc(var(--hand, 40px) + var(--over, 56px) + 58px); } /* the speed's round piece stands in the corner on the cards, its number over it, and the pool ends over both */
-#ui.cards #status, #ui.cards #report { order: 7; flex: 0 0 100%; box-sizing: border-box; margin: 0; }
+#ui.cards #status, #ui.cards #report { order: 7; }
 #bottom #cardDeck, #bottom #cardBin { position: relative; width: 44px; height: 46px; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; opacity: 1; pointer-events: auto; }
 #bottom #cardBin { width: 36px; }
 #cardDeck svg, #cardBin svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -225,7 +223,7 @@ button:disabled { opacity: 0.55; }
   <svg id="grip" aria-hidden="true"></svg>
   <svg id="gripHand" aria-hidden="true"></svg>
   <div id="picks"></div>
-  <div id="top"><div id="pip" hidden role="button" aria-label="The small viewport. A tap takes a pickup, a long press changes its zoom, and a double tap looks at the characters."><span id="pipSay"></span></div><div id="tbs"><button id="optBtn">Options</button><button id="super" hidden disabled aria-label="Super build"><i class="mark" data-mark="gear"></i><span id="superPc"></span></button><button id="wind" hidden disabled aria-label="Super wind"><i class="mark" data-mark="coil"></i><span id="windPc"></span></button></div></div>
+  <div id="top"><div id="pip" hidden role="button" aria-label="The small viewport. A tap takes a pickup, a long press changes its zoom, and a double tap looks at the characters."><span id="pipSay"></span></div></div>
   <div id="opts" hidden role="dialog" aria-label="Options">
     <div id="optTop"><button id="full" aria-label="Full screen"><i class="mark" data-mark="full"></i></button><div id="optTabs" role="tablist"></div></div>
     <div id="optBody">
@@ -281,14 +279,15 @@ button:disabled { opacity: 0.55; }
         <h3>World scale</h3>
         <div class="nums"><span>The valley and its places <b id="optWorldTxt"></b></span></div>
         <div class="pips"><div class="track"></div><input id="optWorld" class="one" type="range" min="0" max="1000" step="1" aria-label="World scale"></div>
+        <div id="warps"></div>
       </section>
     </div>
     <div class="end"><button id="optDone">Done</button></div>
   </div>
   <div id="bottom">
     <div id="status"></div>
-    <div id="levers" hidden><div id="lever" role="slider" aria-label="Throttle"><i class="has" id="leverHas"></i><span id="leverNum" class="num"></span></div><div id="minis" hidden></div></div>
-    <div class="row"><button id="engs" hidden aria-pressed="true" aria-label="The engines' throttles"><i class="mark" data-mark="prop"></i></button><span id="cardPair"><button id="cardDeck" hidden aria-label="Draw a card"></button><button id="cardBin" hidden aria-label="Discard a card"></button></span><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button><div id="pie" hidden role="img" aria-label="The speed of the game against the real time, and what the GPU does with its time"></div></div>
+    <div id="helm"><div id="side"><button id="engs" class="bare" hidden aria-pressed="true" aria-label="The engines' throttles"><i class="mark" data-mark="prop"></i></button><button id="optBtn">Options</button></div><div id="levers" hidden><div id="lever" role="slider" aria-label="Throttle"><i class="has" id="leverHas"></i><span id="leverNum" class="num"></span></div><div id="minis" hidden></div></div></div>
+    <div class="row"><button id="super" class="bare" hidden disabled aria-label="Super build"><i class="mark" data-mark="gear"></i><span id="superPc"></span></button><button id="wind" class="bare" hidden disabled aria-label="Super wind"><i class="mark" data-mark="coil"></i><span id="windPc"></span></button><span id="cardPair"><button id="cardDeck" hidden aria-label="Draw a card"></button><button id="cardBin" hidden aria-label="Discard a card"></button></span><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button><div id="pie" hidden role="img" aria-label="The speed of the game against the real time, and what the GPU does with its time"></div></div>
     <pre id="report" hidden></pre>
   </div>
 </div>

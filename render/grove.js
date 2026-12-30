@@ -9,7 +9,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.grove = (function () {
   'use strict';
-  const F = FBF, BEHIND = 120, AHEAD = 420, MOST = 5000, STEP = 8; // the woods stand from so many m behind the plane to so many ahead of it, along the valley; the most trees at a time; m of flight between two looks at that stretch (forestlab's numbers)
+  const F = FBF, REACH = 420, MOST = 5000, STEP = 8; // the woods stand so many m far behind the plane and ahead of it, along the valley (as far as a tree draws: forestlab/store.js's FAR. Up to build 380 they ended 120 m behind it); the most trees at a time; m of flight between two looks at that stretch (forestlab's numbers)
   function span(St) { let a = 9, b = -9; for (let i = 0; i < St.n; i++) if ((St.fmJ[i] >> (St.forms - 1)) & 1) { a = Math.min(a, St.pos[i * 4]); b = Math.max(b, St.pos[i * 4]); } return b - a; } // the largest plane's span (m): the lanes have room for it
   function world(Wn) { const q = Wn.wood ? Wn.wood.open : null; Wn.wood = F.limbs.make(); Wn.wood.open = q; }
   function open(dev) { return F.trees.open(dev); }
@@ -23,7 +23,7 @@ FBF.grove = (function () {
   }
   function show(G, B, cam, way, w, h, dt) {
     const T = B.T; if (!T || !T.D) return; if (T.V !== B.L.V) { const D = T.D; plant(G, B); D.M = T.M; D.S = T.M.V.S; D.o.S = D.S; D.known.fill(-1); D.free.forEach((a, p) => { a.length = 0; for (let i = F.trees.BLOCKS[p] - 1; i >= 0; i--) a.push(i); }); D.mc.x = D.mc.y = NaN; D.mc.at = -1; } // the world's scale changed: another valley, other woods
-    const m = B.L.X.hi.s * T.V.S; if (!(Math.abs(m - T.stood) < STEP)) { if (!(Math.abs(m - T.stood) < AHEAD)) T.fresh = true; T.stood = m; T.M.open = G.Wn.wood.open; F.woods.stretch(T.M, m - BEHIND, m + AHEAD, T.D.drop); } F.trees.update(T.D, cam, way, w, h, dt, T.fresh ? 40 : undefined); T.fresh = false; // a place that is new gets 40 ms of growth at once: the flight has not begun yet
+    const m = B.L.X.hi.s * T.V.S; if (!(Math.abs(m - T.stood) < STEP)) { if (!(Math.abs(m - T.stood) < REACH)) T.fresh = true; T.stood = m; T.M.open = G.Wn.wood.open; F.woods.stretch(T.M, m - REACH, m + REACH, T.D.drop); } F.trees.update(T.D, cam, way, w, h, dt, T.fresh ? 40 : undefined); T.fresh = false; // a place that is new gets 40 ms of growth at once: the flight has not begun yet
   }
   function over(B, p) { if (B.T && B.T.P && B.L.woods) F.paint.over(B.T.P, p); }
   function drop(B) { const T = B.T; if (!T) return; for (const o of [T.D, T.P, T.w]) if (o) F.brush.free(o); B.T = null; } // the trees of a brush that is no more

@@ -141,7 +141,7 @@ FBF.render = (function () {
     // down each side. 9 floats a vertex: place, normal, color. Into out (made when none): 6 N^2 + 24 N vertices
     const N = M.N, n = (6 * N * N + 24 * N) * 9, o = out || new Float32Array(n); let k = 0;
     const put = (x, y, z, nx, ny, nz, c) => { o[k++] = x; o[k++] = y; o[k++] = z; o[k++] = nx; o[k++] = ny; o[k++] = nz; o[k++] = c[0]; o[k++] = c[1]; o[k++] = c[2]; };
-    const colOf = M.mode === 1 && M.kind ? (x, y) => kindColor(M.kind[Math.min(M.kn - 1, Math.max(0, Math.round(y - M.y0))) * M.kn + Math.min(M.kn - 1, Math.max(0, Math.round(x - M.x0)))]) : () => GC; // the nearest metre's kind (proc/world.js's patch)
+    const colOf = M.mode > 0 && M.kind ? (x, y) => kindColor(M.kind[Math.min(M.kn - 1, Math.max(0, Math.round(y - M.y0))) * M.kn + Math.min(M.kn - 1, Math.max(0, Math.round(x - M.x0)))]) : () => GC; // the nearest metre's kind (proc/world.js's patch)
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (let t = 0; t < 2; t++) {
       const T = FBF.world.tri(M, i, j, t === 1), ux = T[3] - T[0], uy = T[4] - T[1], uz = T[5] - T[2], wx = T[6] - T[0], wy = T[7] - T[1], wz = T[8] - T[2];
       let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
@@ -159,11 +159,11 @@ FBF.render = (function () {
   function world(R) { // build 202: the world's triangles again (the start's tree's capsules moved with the world's scale: proc/world.js's treeCaps), the ground mesh first, as create makes them
     const Wv = worldMesh(R.E.W); R.wn = Wv.length / 9; R.gn = Wv.gn || 0; R.gp = Wv.gp || 0; R.pv = null;
     if (R.wbuf.size < Wv.byteLength) { R.wbuf.destroy(); R.wbuf = R.dev.createBuffer({ size: Math.max(36, Wv.byteLength), usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST }); }
-    if (Wv.length) R.dev.queue.writeBuffer(R.wbuf, 0, Wv); R.valley = !!(R.E.W && R.E.W.mesh && R.E.W.mesh.mode === 1);
+    if (Wv.length) R.dev.queue.writeBuffer(R.wbuf, 0, Wv); R.valley = !!(R.E.W && R.E.W.mesh && R.E.W.mesh.mode > 0);
   }
   function ground(R) { // build 199: the ground mesh moved (proc/main.js's patchApply): its triangles and its skirt again, and the view's mode (home's flat ground, or the valley's terrain round the mesh)
     const W = R.E.W; if (!W || !W.mesh || !R.gp) return;
-    R.pv = patchVerts(W.mesh, W.ground, R.pv); R.dev.queue.writeBuffer(R.wbuf, 0, R.pv, 0, R.gp * 9); R.valley = W.mesh.mode === 1;
+    R.pv = patchVerts(W.mesh, W.ground, R.pv); R.dev.queue.writeBuffer(R.wbuf, 0, R.pv, 0, R.gp * 9); R.valley = W.mesh.mode > 0;
   }
   function field(W) { const S = W.mesh ? W.mesh.N * W.mesh.dg / 2 : 6; return W.glide ? { X: 2000, B: 2000, reach: 2000, lines: 100, near: S } : { X: S, B: S, reach: S, lines: 0, near: S }; } // the ground's field: behind home by B, ahead by the reach, and X to each side. The throws' worlds:
   // the mesh, 16 m on a side around the fork (build 198; a square 12 m on a side before). With a cruise in the world (build 135): 2 km each way, so the floor's picture reaches the horizon, with lines out to 100 m, past where they fade.

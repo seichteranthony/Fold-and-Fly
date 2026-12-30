@@ -5,7 +5,7 @@
 // the input's kind 8), and the spider's way back to the last size after Home. Build 159: the one hull (its parts, its start plane, its rings, its trims). Build 160: the one hull's swept wing. Build 161: the auto trim (its solve for whole and lopsided planes, its slices, and the keeper's trim angles from the log). Build 162: the ties from the one hull's spars to its keel, and the wing's lean against the bank (the keeper's level). Build 163: the trim's search for the attack (the start plane at its front side's edge, a level path at a larger attack, the same trim from other starts, the strips' free travel) and a cruise's start at the trim's own flight. Build 164: the engine (the motor's match, the lever's pull, the wind, the keeper's engine and the throttle's inputs). Build 165: the landing gear and the folded blades.
 'use strict';
 const path = require('path'), root = path.join(__dirname, '..');
-for (const f of ['shared/build.js', 'shared/consts.js', 'shared/layout.js', 'shared/phys.js', 'shared/vec.js', 'proc/cards.js', 'proc/weigh.js', 'proc/grow.js', 'proc/frame.js', 'proc/lattice.js', 'proc/air.js', 'proc/valley.js', 'proc/farm.js', 'proc/world.js', 'proc/pickups.js', 'proc/loot.js', 'proc/energy.js', 'proc/blocks.js',
+for (const f of ['shared/build.js', 'shared/consts.js', 'shared/layout.js', 'shared/phys.js', 'shared/vec.js', 'proc/cards.js', 'proc/weigh.js', 'proc/grow.js', 'proc/frame.js', 'proc/lattice.js', 'proc/air.js', 'proc/mount.js', 'proc/valley.js', 'proc/road.js', 'proc/farm.js', 'proc/world.js', 'proc/pickups.js', 'proc/loot.js', 'proc/energy.js', 'proc/blocks.js',
   'proc/rng.js', 'proc/clock.js', 'proc/inputs.js', 'proc/ring.js', 'proc/pacer.js', 'proc/device.js', 'proc/slowmo.js', 'proc/nav.js', 'proc/pip.js', 'proc/opts.js', 'proc/rig.js', 'proc/motor.js', 'proc/keeper.js', 'proc/grown.js', 'proc/webs.js', 'proc/spider.js', 'proc/float.js', 'proc/crane.js', 'proc/snag.js', 'proc/trim.js', 'proc/leave.js', 'proc/stands.js', 'proc/ends.js', 'proc/split.js', 'proc/slide.js', 'proc/shots.js', 'proc/gunlook.js', 'proc/gunner.js', 'proc/fire.js', 'proc/rocket.js', 'proc/ownguns.js', 'proc/camp.js', 'proc/crewlook.js', 'proc/ants.js', 'proc/sister.js', 'proc/jump.js', 'proc/kitchen.js', 'proc/board.js', 'proc/crew.js', 'proc/touch.js', 'proc/grip.js', 'proc/sound.js', 'proc/wild.js', 'proc/arms.js', 'proc/speaker.js', 'proc/hear.js', 'proc/music.js', 'render/render.js', 'render/land.js', 'test/cpu_step.js', 'test/cpu_air.js', 'particle/engine.js']) require(path.join(root, f));
 const F = globalThis.FBF, PHYS = F.PHYS, out = []; let fails = 0;
 const test = (name, ok, note) => { out.push((ok ? 'ok   ' : 'FAIL ') + name + (note ? ' | ' + note : '')); if (!ok) fails++; };
@@ -995,16 +995,9 @@ const LaI = F.air.solved(Air, St, img);
 { const I = F.inputs.make(64); F.inputs.insert(I, 5, 11, 3, 4, 1); F.inputs.insert(I, 5, 2, 0, 0, 0); F.inputs.insert(I, 7, 11, 1, 1, 1); F.inputs.seek(I, 1);
   test('the input log finds the ground mesh\'s move at its step (build 199: kind 11)', F.inputs.find(I, 5, 11) >= 0 && I.v[F.inputs.find(I, 5, 11) * 4 + 1] === 3 && F.inputs.find(I, 6, 11) < 0 && F.inputs.find(I, 7, 11) >= 0 && F.inputs.find(I, 5, 9) < 0); }
 // ---- build 202: the road (proc/valley.js), the house, the start's tree in the step (proc/world.js's treeCaps) and the start on the road (roadStart)
-{ const Vy = F.valley, RD = Vy.ROAD, V = Vy.make(1, 1, [0, 0, 0]), o = { z: 0, kind: 0, slope: 0 }, K = Vy.KIND;
-  let flat = 0, kinds = 0, bridges = 0, cuts = 0, steps = 0, turnR = Infinity, last = null, prev = null, n = 0, xing = 0;
-  for (let s = 0; s <= 6000; s += 2) { const r = Vy.road(V, s); if (r.kind === 2) bridges++; if (last && r.side !== last.side) xing++;
-    if (last) { steps = Math.max(steps, Math.abs(r.z - last.z) / 2); if (prev) { const ax = last.x - prev.x, ay = last.y - prev.y, bx = r.x - last.x, by = r.y - last.y, la = Math.hypot(ax, ay), lb = Math.hypot(bx, by), ang = Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)))); if (ang > 1e-9) turnR = Math.min(turnR, 0.5 * (la + lb) / ang); } }
-    prev = last; last = r; if (s % 4) continue; n++; const a = Vy.axis(V, s); if (Math.abs(r.u) > (r.u >= 0 ? a.Wl : a.Wr)) cuts++;
-    const nx = -Math.cos(a.th), ny = Math.sin(a.th); for (const du of [-1.2, 0, 1.2]) { const h = Vy.height(V, r.x + du * nx, r.y + du * ny, o); flat = Math.max(flat, Math.abs(h.z - r.z)); if (h.kind === K.road || h.kind === K.bridge) kinds++; } }
+{ const Vy = F.valley, V = Vy.make(1, 1, [0, 0, 0]); let bridges = 0, last = null, xing = 0; for (let s = 0; s <= 6000; s += 2) { const r = Vy.road(V, s); if (r.kind === 2) bridges++; if (last && r.side !== last.side) xing++; last = r; }
   const T = Vy.site(V), roadAtSite = Vy.road(V, T.s);
-  test('the road (build 202): smooth down the valley (no turn sharper than 5 m), flat across its gravel, never steeper than a gravel road (12%), crossing the stream on a bridge where it changes side; the farm\'s side of it at the start is the one away from the stream',
-    flat < 0.02 && kinds > 0.95 * 3 * n && turnR > 5 && steps < 0.12 && xing > 0 && bridges > 0 && Math.sign(roadAtSite.u - roadAtSite.cc) === T.h,
-    'in 6 km: the sharpest turn ' + turnR.toFixed(1) + ' m, the gravel within ' + (flat * 1000).toFixed(1) + ' mm of the road\'s height across 2.4 m, the grade at most ' + (100 * steps).toFixed(1) + '%, ' + xing + ' crossing(s) with ' + (2 * bridges) + ' m on a bridge, ' + (4 * cuts) + ' m cut into a wall'); }
+  test('the road (build 202) crosses the stream on a bridge where it changes side, and the farm\'s side of it at the start is the one away from the stream (its shape, its ramps and its tunnels: test/unit_road.js)', xing > 0 && xing === F.road.bridges(V, 0, 6000).length && bridges > 0 && Math.sign(roadAtSite.u - roadAtSite.cc) === T.h, 'in 6 km: ' + xing + ' crossing(s) with ' + (2 * bridges) + ' m on a bridge'); }
 { const B = F.grow.plane('matchstick plane'), St = F.frame.make(B), Wn = F.world.numbers(St), W = F.world, V = W.valleyOf(Wn.Wd), T = F.valley.site(V), R = F.valley.road(V, T.s), caps = Wn.caps, nf = Wn.Wd.nFork, o = { z: 0, kind: 0, slope: 0 };
   const trunk = caps[nf], limb = caps[nf + 1], tip = caps[nf + 2], nx = -Math.cos(R.th), ny = Math.sin(R.th), off = (p) => (p[0] - R.x) * nx + (p[1] - R.y) * ny; // across the road (+ to its left)
   const built = F.grown.start(St), g = W.roadStart(Wn.Wd, St, (i) => !!built[i], null), sit = W.sit(St, (i) => !!built[i]), P = St.pos; let low = Infinity;
@@ -1436,11 +1429,13 @@ require('./unit_loot.js')(F, test); // build 262: the birds' chests and their fe
 require('./unit_combat.js')(F, test); // build 267: the combat test's own rules (test/unit_combat.js runs alone too)
 require('./unit_place.js')(F, test); // where a flight is, kept beside its snapshot (test/unit_place.js runs alone too)
 require('./unit_paper.js')(F, test); // the paper start (test/unit_paper.js runs alone too)
+require('./unit_warps.js')(F, test); // the warps in the options, and the places of the buttons (test/unit_warps.js runs alone too)
 require('./unit_lives.js')(F, test); // the birds' health on the altimeter (test/unit_lives.js runs alone too)
 require('./unit_dials.js')(F, test); // the instruments, and the view that a finger on the map turns (test/unit_dials.js runs alone too)
 require('./unit_cover.js')(F, test); // the cover from the birds under the trees (test/unit_cover.js runs alone too)
 require('./unit_farm.js')(F, test); // the farmyard (test/unit_farm.js runs alone too)
 require('./unit_rocks.js')(F, test); // the rocks (test/unit_rocks.js runs alone too)
+require('./unit_road.js')(F, test); // build 383: the road's ramps, tunnels and bridges (test/unit_road.js runs alone too)
 require('./unit_fold.js')(F, test); // the creases in the paper (test/unit_fold.js runs alone too)
 require('./unit_loose.js')(F, test); // the loose paper's bend (test/unit_loose.js runs alone too)
 require('./unit_flex.js')(F, test); // the wings' larger bend (test/unit_flex.js runs alone too)
@@ -1481,6 +1476,7 @@ require('./unit_device.js')(F, test); // the self test of a device
 require('./unit_wreck.js')(F, test); // the spider on a wreck with no engine
 require('./unit_snag.js')(F, test); // the way out of a tree
 require('./unit_slide.js')(F, test); // the spider's slide
+require('./unit_mount.js')(F, test); // the mountain at the valley's head (test/unit_mount.js runs alone too)
 require('./unit_small.js')(F, test); // build 337: what the small viewport asks of the GPU, all along the valley (test/unit_small.js runs alone too)
 require('./unit_paint.js')(F, test); // build 344: what the picture's programs and its page side must agree on (test/unit_paint.js runs alone too)
 require('./unit_kitchen.js')(F, test); // Remy's kitchen and his show

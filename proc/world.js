@@ -52,26 +52,27 @@ FBF.world = (function () {
     return { v: [0, 0, 0], q: qq, c: [Math.fround(R.x), Math.fround(R.y), Math.fround(R.z - st.low + 0.0005)], trim: trim, valley: true, road: true, at: R };
   }
   const VH = { z: 0, kind: 0, slope: 0 };
-  function patch(Wn, ix, iy, mode) { // build 199: the ground mesh with its corner at cell (ix, iy) and of this mode (0 home's flat ground, 1 the valley's): its heights over the ground's height. The valley's
+  const NN = { z: 0, kind: 0, slope: 0 }, LN = (z, kind) => { NN.z = z; NN.kind = kind; NN.slope = 0; return NN; };
+  function patch(Wn, ix, iy, mode) { // build 199: the ground mesh with its corner at cell (ix, iy) and of this mode (0 home's flat ground, 1 the valley's, 2 the valley's as a plane under a tunnel's roof or a bridge's deck meets it: proc/road.js): its heights over the ground's height. The valley's
     // heights come every metre and the mesh's corners take them by straight lines between (Claude's: the valley's detail is coarser than a metre, and 17 by 17 reads cost about 0.4 ms)
     const M = Wn.mesh, N = M.N, d = M.dg, x0 = ix * PATCH, y0 = iy * PATCH, Wd = Wn.Wd || Wn, g = Wn.ground; M.x0 = x0; M.y0 = y0; M.ix = ix; M.iy = iy; M.mode = mode;
-    if (mode !== 1) { M.h.fill(0); M.lay.fill(0); return M; }
-    const V = valleyOf(Wd), span = N * d, n = Math.round(span) + 1, Hs = new Float64Array(n * n);
+    if (!(mode > 0)) { M.h.fill(0); M.lay.fill(0); return M; }
+    const V = valleyOf(Wd), span = N * d, n = Math.round(span) + 1, Hs = new Float64Array(n * n), Ss = new Float64Array(n * n), Us = new Float64Array(n * n), H9 = FBF.valley.HERE, Rd = FBF.road; let road = false;
     if (!M.kind || M.kind.length !== n * n) M.kind = new Uint8Array(n * n); M.kn = n; // the kind of each metre's read, for the picture's colors (proc/valley.js's KIND)
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const r = FBF.valley.land(V, x0 + i, y0 + j, VH); Hs[j * n + i] = r.z - g; M.kind[j * n + i] = r.kind; }
-    const per = Math.round(1 / d);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, r = FBF.valley.land(V, x0 + i, y0 + j, VH, 'bare'); Hs[k] = (r.z - V.base) / V.S; Ss[k] = H9.s; Us[k] = H9.u; if (Rd.near(V, H9.s, H9.u)) { road = true; Rd.into(V, H9.s, H9.u, LN(Hs[k], r.kind), false); r.kind = NN.kind; } M.kind[k] = r.kind; }
+    const per = Math.round(1 / d), b0 = V.base - g; // the land comes from the metres' reads. The road has sharper edges than a metre, so each corner of the mesh near it takes the road's own shape (build 381)
     for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      const a = Math.min(n - 2, Math.floor(i / per)), b = Math.min(n - 2, Math.floor(j / per)), fu = i / per - a, fv = j / per - b;
-      M.h[j * (N + 1) + i] = Math.fround((1 - fv) * ((1 - fu) * Hs[b * n + a] + fu * Hs[b * n + a + 1]) + fv * ((1 - fu) * Hs[(b + 1) * n + a] + fu * Hs[(b + 1) * n + a + 1]));
+      const a = Math.min(n - 2, Math.floor(i / per)), b = Math.min(n - 2, Math.floor(j / per)), fu = i / per - a, fv = j / per - b, k = b * n + a, w0 = (1 - fv) * (1 - fu), w1 = (1 - fv) * fu, w2 = fv * (1 - fu), w3 = fv * fu, at = (F) => w0 * F[k] + w1 * F[k + 1] + w2 * F[k + n] + w3 * F[k + n + 1], q = j * (N + 1) + i, z = at(Hs);
+      M.h[q] = M.lay[q] = Math.fround(b0 + V.S * z); if (!road) continue; const s = at(Ss), u = at(Us); if (!Rd.near(V, s, u)) continue; Rd.into(V, s, u, LN(z, 1), false); M.h[q] = Math.fround(b0 + V.S * NN.z); if (NN.kind !== FBF.valley.KIND.bridge) M.lay[q] = M.h[q]; if (mode === 2) M.h[q] = Math.fround(b0 + V.S * Rd.into(V, s, u, LN(z, 1), true).z);
     }
-    M.lay.set(M.h); FBF.farm.raise(V, M, g); // the farmyard's buildings
+    FBF.farm.raise(V, M, g); // the farmyard's buildings
     return M;
   }
-  function patchFor(Wn, x, y, mode, out) { // build 199: the patch that the plane's middle (x, y) wants: home's at home, and in the valley the one whose middle lies within PATCH m of it (the patch as it stands when it does)
+  function patchFor(Wn, x, y, mode, out, z) { // build 199: the patch that the plane's middle (x, y) wants: home's at home, and in the valley the one whose middle lies within PATCH m of it (the patch as it stands when it does). z: its height. Under a tunnel's roof or a bridge's deck the mesh is the ground there (mode 2)
     const M = Wn.mesh, half = M.N * M.dg / 2;
-    if (mode !== 1) { out[0] = -2; out[1] = -2; out[2] = 0; return out; }
-    const cx = M.x0 + half, cy = M.y0 + half, keep = M.mode === 1 && Math.abs(x - cx) <= PATCH && Math.abs(y - cy) <= PATCH;
-    out[0] = keep ? M.ix : Math.round((x - half) / PATCH); out[1] = keep ? M.iy : Math.round((y - half) / PATCH); out[2] = 1; return out;
+    if (!(mode > 0)) { out[0] = -2; out[1] = -2; out[2] = 0; return out; }
+    const cx = M.x0 + half, cy = M.y0 + half, keep = M.mode > 0 && Math.abs(x - cx) <= PATCH && Math.abs(y - cy) <= PATCH;
+    out[0] = keep ? M.ix : Math.round((x - half) / PATCH); out[1] = keep ? M.iy : Math.round((y - half) / PATCH); out[2] = z !== undefined && FBF.road.under(valleyOf(Wn.Wd || Wn), x, y, z, M.mode === 2) ? 2 : 1; return out;
   }
   function valleyStart(Wd, g, at) { // build 199: a cruise's start in the valley, from its start in the sky g (proc/air.js's or proc/trim.js's start: along +y, over home): at the station VAL.s0, VAL.h0 over the
     // floor's middle there, heading down the valley's axis (turned about z by the axis's heading). at (proc/place.js): the point { x, y, z, th } to start at in place of that one
@@ -99,7 +100,7 @@ FBF.world = (function () {
   }
   function heightAt(Wn, x, y) { // the ground's height under (x, y): the mesh's triangle there, or outside it the flat ground (home's) or the valley's own (build 199)
     const M = Wn.mesh; if (!M) return Wn.ground;
-    const u = (x - M.x0) / M.dg, v = (y - M.y0) / M.dg, i = Math.floor(u), j = Math.floor(v); if (!(i >= 0 && j >= 0 && i < M.N && j < M.N)) return M.mode === 1 ? FBF.valley.height(valleyOf(Wn.Wd || Wn), x, y, VH).z : Wn.ground;
+    const u = (x - M.x0) / M.dg, v = (y - M.y0) / M.dg, i = Math.floor(u), j = Math.floor(v); if (!(i >= 0 && j >= 0 && i < M.N && j < M.N)) return M.mode > 0 ? FBF.valley.height(valleyOf(Wn.Wd || Wn), x, y, VH).z : Wn.ground;
     const fu = u - i, fv = v - j, N1 = M.N + 1, ha = M.h[j * N1 + i], hc = M.h[(j + 1) * N1 + i + 1];
     return Wn.ground + (fu >= fv ? ha + fu * (M.h[j * N1 + i + 1] - ha) + fv * (hc - M.h[j * N1 + i + 1]) : ha + fv * (M.h[(j + 1) * N1 + i] - ha) + fu * (hc - M.h[(j + 1) * N1 + i]));
   }
@@ -108,7 +109,7 @@ FBF.world = (function () {
   }
   function stepZ(Wn, x, y) { // build 199: the ground's height under (x, y) as the step holds it (particle/frame.wgsl's groundZ): the mesh's triangle, or outside it home's flat ground, and in the valley none
     const M = Wn.mesh; if (!M) return Wn.ground;
-    const u = (x - M.x0) / M.dg, v = (y - M.y0) / M.dg, i = Math.floor(u), j = Math.floor(v); if (!(i >= 0 && j >= 0 && i < M.N && j < M.N)) return M.mode === 1 ? -Infinity : Wn.ground;
+    const u = (x - M.x0) / M.dg, v = (y - M.y0) / M.dg, i = Math.floor(u), j = Math.floor(v); if (!(i >= 0 && j >= 0 && i < M.N && j < M.N)) return M.mode > 0 ? -Infinity : Wn.ground;
     return heightAt(Wn, x, y);
   }
   function closest(px, py, pz, T, out) { // the point of triangle T (9 numbers) nearest to p (Ericson's ClosestPtPointTriangle; particle/frame.wgsl's triNear): out = its place, then 1 when it lies inside the face
@@ -192,7 +193,7 @@ FBF.world = (function () {
   }
   const GP = new Float64Array(4);
   function gap(Wd, x, y, z) { // build 181: from the point (x, y, z) to the scene's nearest surface (m): the ground (build 198: its mesh) or a capsule's wood. A forest's wood says itself whether the plane's way meets it (forestlab/limbs.js's meets)
-    let g = z - Wd.ground; if (Wd.mesh) { const m = meshPlane(Wd.mesh, x, y, z - Wd.ground, 0, GP); if (m) g = m[3]; else if (Wd.mesh.mode === 1) g = z - heightAt(Wd, x, y); } // build 199: the valley's own height outside the mesh
+    let g = z - Wd.ground; if (Wd.mesh) { const m = meshPlane(Wd.mesh, x, y, z - Wd.ground, 0, GP); if (m) g = m[3]; else if (Wd.mesh.mode > 0) g = z - heightAt(Wd, x, y); } // build 199: the valley's own height outside the mesh
     for (let i = 0; i < Wd.caps.length; i++) { const c = Wd.caps[i], a = c.a, b = c.b, ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], L2 = ux * ux + uy * uy + uz * uz;
       let t = L2 > 0 ? ((x - a[0]) * ux + (y - a[1]) * uy + (z - a[2]) * uz) / L2 : 0; t = t < 0 ? 0 : t > 1 ? 1 : t;
       const dx = x - a[0] - t * ux, dy = y - a[1] - t * uy, dz = z - a[2] - t * uz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - c.r; if (d < g) g = d; }

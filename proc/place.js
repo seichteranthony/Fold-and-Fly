@@ -17,17 +17,17 @@ FBF.place = (function () {
   }
   function note(G, sky) { // the save that goes with the newest whole snapshot (G.snapNewest), from what that one holds, so the two always tell of the same flight
     const buf = G.snapNewest.buf, { k, K, m } = FBF.snapshot.where(buf), pt = FBF.snapshot.patch(buf), V = FBF.world.VAL, same = pt.scale === V.scale && pt.at[0] === V.at[0] && pt.at[1] === V.at[1]; // same: the valley lies as it did for the snapshot (Home moves it back)
-    if (K[0] === 0) { if (G.K[0] === 0) last = G.back || null; } else if (K[1] === 3 && pt.mode === 1 && same && k > K[3]) { const P = at(G.Wn, m[1], m[2], m[3]); if (isFinite(P.s + P.u + P.h)) last = P; } // at home it holds no place, but for a flight that still waits to go on from one; and in the valley one from the first answer after the start
+    if (K[0] === 0) { if (G.K[0] === 0) last = G.back || null; } else if (K[1] === 3 && pt.mode > 0 && same && k > K[3]) { const P = at(G.Wn, m[1], m[2], m[3]); if (isFinite(P.s + P.u + P.h)) last = P; } // at home it holds no place, but for a flight that still waits to go on from one; and in the valley one from the first answer after the start
     return Float64Array.of(VER, sky, last ? 1 : 0, last ? last.s : 0, last ? last.u : 0, last ? last.h : 0).buffer;
   }
   function read(buf) { // a save back: { sky, at }, or null
-    if (!buf || buf.byteLength !== 8 * WORDS) return null; const w = new Float64Array(buf); if (w[0] !== VER || !w.every(isFinite) || w[3] < 0 || w[3] > 1e6 || Math.abs(w[4]) > 1e4 || Math.abs(w[5]) > 1e4) return null; /* build 254: a place that no flight reaches is a fault (build 253 on Tony's phone) */ last = w[2] === 1 ? { s: w[3], u: w[4], h: w[5] } : null; return { sky: w[1], at: last };
+    if (!buf || buf.byteLength !== 8 * WORDS) return null; const w = new Float64Array(buf); if (w[0] !== VER || !w.every(isFinite) || w[3] < FBF.valley.HEAD * FBF.valley.DS || w[3] > 1e6 || Math.abs(w[4]) > 1e4 || Math.abs(w[5]) > 1e4) return null; /* build 254: a place that no flight reaches is a fault (build 253 on Tony's phone) */ last = w[2] === 1 ? { s: w[3], u: w[4], h: w[5] } : null; return { sky: w[1], at: last };
   }
   function spot(V, P) { return FBF.valley.point(V, P.s, FBF.valley.axis(V, P.s).cc / V.S + P.u); } // the world's point of a place, with the valley's heading
   function shift(Wn, P) { // where the valley's start has to lie in the world (VAL.at) for the place P to stand where the start at the house does with the valley in its own place
     const V = FBF.world.valleyOf(Wn.Wd), p = spot(V, P), h = FBF.valley.road(V, FBF.valley.site(V).s), q = FBF.world.PATCH; return [Math.round((h.x - p.x) / q) * q + 0, Math.round((h.y - p.y) / q) * q + 0]; }
-  function start(Wn, g, P) { // a cruise's start in the air at the place P, down the valley, from its start in the sky g (proc/world.js's valleyStart): as high over the ground as the flight was, and at the least VAL.h0 over the highest ground round its way, or over the tallest tree
-    const W = FBF.world, vy = FBF.valley, V = W.valleyOf(Wn.Wd), S = V.S, p = spot(V, P), sn = Math.sin(p.th), cs = Math.cos(p.th), z = (d, e) => vy.height(V, p.x + d * sn + e * cs, p.y + d * cs - e * sn, HZ).z;
+  function start(Wn, g, P) { // a cruise's start in the air at the place P, down the valley, from its start in the sky g (proc/world.js's valleyStart): as high over the ground as the flight was, and at the least VAL.h0 over the highest ground round its way, or over the tallest tree. A place with a point of its own (proc/warps.js) starts right there
+    const W = FBF.world, vy = FBF.valley, V = W.valleyOf(Wn.Wd); if (P.point) return Object.assign(W.valleyStart(Wn.Wd, g, P.point(V)), { say: P.say }); const S = V.S, p = spot(V, P), sn = Math.sin(p.th), cs = Math.cos(p.th), z = (d, e) => vy.height(V, p.x + d * sn + e * cs, p.y + d * cs - e * sn, HZ).z;
     let top = -Infinity; for (let d = 0; d <= AHEAD; d += 2) for (let e = -SIDE; e <= SIDE; e += SIDE) top = Math.max(top, z(d, e));
     return Object.assign(W.valleyStart(Wn.Wd, g, { x: p.x, y: p.y, z: Math.max(z(0, 0) + P.h, top + Math.max(S * W.VAL.h0, Wn.wood ? Wn.wood.tall(S) : 0)), th: p.th }), { say: 'Touch to go on: the start plane, in the air where your flight was in the valley.' });
   }

@@ -43,6 +43,7 @@ The brush, the land, the sky, the camera and the tape are the brush lab's (`brus
 - Each pass starts from the lines of the one before and changes none of them, so a tree never changes its shape. Its strokes draw themselves from root to tip as it comes nearer.
 - A tree on the plane's way counts by its distance. One off the way counts as up to 1.9 times as far, the more the farther it is off the way, and one behind as 3 times. So the work goes to what the plane flies toward.
 - **What is built stays** (lab 20): a pass goes only at 1.3 times its distance, or behind the eye (`STAY` in `store.js`). See "What comes in stays".
+- The woods stand 420 m ahead and 420 m behind (`REACH` in `render/grove.js`; 120 m behind up to build 380).
 - One job is one pass of one tree. A frame does jobs for up to 0.5 ms. The store has a fixed number of blocks, and nothing is allocated in a frame.
 - A limb is one stroke through all its lines, a smooth curve (`vsLm`). The step takes the same points as capsules: each holds its place and its radius.
 
@@ -51,7 +52,7 @@ The brush, the land, the sky, the camera and the tape are the brush lab's (`brus
 **What comes in stays** (lab 20). Tony, 2026-12-26: "There is a lot of pop and jank. Smoothly and gradually make real the closest tree geometry in front of the plane. Once it's generated keep drawing it, there is a lot of pop-out."
 
 - **The causes:** each picture drew as many pages of trunks, branches and leaves as its time allowed, so they came and went with the time. The growth took a tree's limbs away when the plane turned, and built them again. And a near crown gave up its wash before its leaves had time, so near trees stood bare.
-- **A tree has four pieces:** the trunk with its limbs and roots, the branches, the clumps, and the twigs with their leaves. Each piece has a share from 0 to 1, and it comes and goes by that share alone, over 1.2 s (`COME` in `paint.js`, Claude's number).
+- **A tree has four pieces:** the trunk with its limbs and roots, the branches, the clumps, and the twigs with their leaves. Each piece has a share from 0 to 1, and it comes and goes by that share alone, over 1.2 s (`COME` in `paint.js`, Claude's number), or over as long as its tree has been in the picture, if that is less (from build @BUILD@ on). So a tree that a turn brings into the picture is there as it is, and one before the eye still comes in smoothly. Tony, 2026-12-30: "so that the fade in after fast rotation is minimized."
 - **The time decides only what begins** (`keep` in `render/steps.js`): near pieces first, up to 0.9 of the time. What has begun stays, also when a picture has less time. Only past 1.3 times the time and 0.4 ms more do the farthest pieces go, as slowly as they came. The trunks and branches within 14 m of the eye are sure.
 - **No branch before its limb, and no twig before its branch** (`borne`).
 - **A near crown is a thin, loose wash** with a torn edge and light places, and its clumps and leaves come on top of it. Nearer than six times the crown's radius it gets thinner, down to 35% (Claude's number), so the paper stays white near the ground. It fades out where the eye comes nearer than about twice the crown's own radius. The large dabs of pass 1 are not drawn any more.

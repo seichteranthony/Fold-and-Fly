@@ -66,7 +66,7 @@ FBF.engine = (function () {
   }
   function meshData(M, f, u) { // build 198: the ground mesh's part of the world's uniform (frame.wgsl's m, mn and hm), at its floats 92 on. Build 199: mn.z, no ground outside it (the valley's)
     if ((M.N + 1) * (M.N + 1) > 4 * MESHV) throw new Error('the ground mesh has ' + M.N + ' cells a side, and the step holds 64');
-    f[92] = M.x0; f[93] = M.y0; f[94] = M.dg; u[96] = M.N; u[97] = 1; u[98] = M.mode === 1 ? 1 : 0; f.set(M.h, 100);
+    f[92] = M.x0; f[93] = M.y0; f[94] = M.dg; u[96] = M.N; u[97] = 1; u[98] = M.mode > 0 ? 1 : 0; f.set(M.h, 100);
   }
   const MD = new Float32Array(WSIZE / 4 - 92), MU = new Uint32Array(MD.buffer);
   const CD = new Float32Array(64), CU = new Uint32Array(1);
@@ -77,7 +77,7 @@ FBF.engine = (function () {
   }
   function setMesh(E, M) { // build 199: the ground mesh moves (proc/main.js's patch): its part of the world's uniform again, before the next submit's steps. The wheel's radius stays (float 95)
     MD[3] = E.W ? E.W.wheel || 0 : 0; // (the radius at 95)
-    MD[0] = M.x0; MD[1] = M.y0; MD[2] = M.dg; MU[4] = M.N; MU[5] = 1; MU[6] = M.mode === 1 ? 1 : 0; MD[7] = FBF.PHYS.spider.fit.gap; MD.set(M.h, 8);
+    MD[0] = M.x0; MD[1] = M.y0; MD[2] = M.dg; MU[4] = M.N; MU[5] = 1; MU[6] = M.mode > 0 ? 1 : 0; MD[7] = FBF.PHYS.spider.fit.gap; MD.set(M.h, 8);
     E.dev.queue.writeBuffer(E.buf.wld, 92 * 4, MD);
   }
   const WOODN = 512, WOODB = WOODN / 16, WOODL = WOODB + 2 * WOODN, WOODU = 1024, WSW = 16, WD = new Float32Array(4 * WOODL), WR = new Float32Array(8 * WOODN), WF = new Uint8Array(WOODN), WZ = new Uint32Array(WSW * WOODN); // the wood's lines that the step holds at the most, and the balls round each 16 of them (frame.wgsl's wod). Then the limbs' own numbers from vec4 WOODL on, and WSW words for each limb as it stands (wst). A world has them only when it says so (W.wood)

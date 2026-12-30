@@ -5030,3 +5030,45 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **How.** The dart's page (`dartlab/`) runs in a frame before the game asks for the GPU (`proc/paper.js`), so the two never share a device or a module. It hands over its parts and the tree's station. `proc/main.js`'s `handOver` starts the largest whole plane of those parts, puts the rest into the stock, and takes the flight over as a snapshot into the page's normal growth, so Home leads to the first plane. The growth's numbers moved out of `plant` into `growth`, with no other change. A save now holds its time (`proc/store.js`). `proc/place.js`'s `onRoad` finds the start below the tree, and `proc/world.js`'s `roadStart` takes a station.
 
 **Checks here.** 896 of 896 tests in `test/unit.js`, six of them new (`test/unit_paper.js`), and `dartlab/test.js`. In node, with a stand-in for the page and the software GPU: the dart's page as the game opens it, from the short intro to the hand-over; a plane with one engine and one with two that stand whole and at rest on the road below the tree, with no GPU error; a Paper start, its count of the parts, a skip, and the saved flight that goes on. Not seen in a browser or on a phone.
+
+### Build 384: the road, the mountain, the hard turns and the buttons (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 19:03 UTC: "The bridge and world gen need love overall, and I don't think we did tunnels. [...] We need to build a nice mountain up behind the starting area, right now the nothing chases us. That is undesirable, we will fly back up the valley maybe, and planes turn a lot. We need predictive draw for the world renderer when hard turning is initiated, so that the fade in after fast rotation is minimized." He flew the three on a test page (`valleylab/`), and said, 22:53 UTC: "Put the qarp in the options. Put the options bottom left. Put the powers bottom right and remove their borders. Put the prop show hide button above the collective throttle, against the side almost." and "And push it to main."
+
+**What changed.** Four things, each below: the road, the mountain, the picture in a hard turn, and the page's buttons with the warps.
+
+#### The road climbs, and it has tunnels and bridges
+
+**Why.** Tony, 2026-12-30: "The bridge and world gen need love overall, and I don't think we did tunnels. The road is sideways messed up on cliffs and steppes, instead of building smooth ramps up and down for the various elevation changes where there is no room for the river and no tunnel."
+
+**What was wrong.** The wheels met a level shelf that build 202 cut into the wall. The painted land knew nothing of that shelf, so the page showed the road on the bare slope, up to a cliff. A bridge was a flat piece of the ground's heights with no picture. No tunnel was built.
+
+**What changed.** The road has a plan of its own (`proc/road.js`). In a canyon it climbs to the lower ledge and comes down again, on ramps of at most 9%. In a crevasse it goes through the rock in a tunnel that a plane can fly through. A bridge is a deck of planks on logs over the water, with rails and stone ends. The heights, the step's mesh, the painted land and the brush read the same plan. The painted land has ten columns on each side between the stream and the wall in place of four, so the road's shelf has sharp edges there.
+
+**Found on the way.** The road was level across the valley and not across itself, so on a ramp in a turn one wheel stood up to 9 cm higher than the other. The ground's mesh for the step took 4.8 ms to make near the road at first, and takes 0.6 ms now (0.15 ms before this build). A piece of 256 m of the valley takes 2.8 ms to make (1.2 ms before).
+
+**Checks here.** `test/unit_road.js` is new: seven tests over three valleys of 12 km. All other unit tests pass. On the software GPU a small plane flew in a tunnel and under a bridge with no break. It broke at a tunnel's stone front and at its wall. Not seen on a phone.
+
+#### The mountain at the valley's head
+
+`proc/mount.js` gives the valley slices before its start (stations -1536 to 0): both rims climb and meet in one summit 433 m over the floor (the valley's own meters), the river falls from a high bowl, and the road ends at the foot. `render/land.js` holds it as a fixed block of 251 rows with an ink of its own. Up to now a place whose y in the valley lay under 0 got the ground of y = 0, and this also bent the right wall from station 0 to 220 by up to 4.6 m off the drawn land. That clamp is gone. `test/unit_mount.js` is new. A plane that hit the headwall lost parts and bounced off.
+
+#### The picture is ready before the turn gets there
+
+**What was wrong.** The land, the woods and the washes were laid ahead of the plane alone. In a hard turn the view came to places that held nothing yet, so the paint faded in after it. In the lab's turn (two engines, full roll for 1 s) something was missing in 94 of 171 pictures.
+
+**What changed.** The land reaches as far behind the eye as ahead of it (`FIRST`, `HALF` and `EYE` in `render/land.js`), and the woods 420 m both ways (`render/grove.js`). The camera makes a forecast of its own way from the plane's turn (`ahead` in `proc/rig.js` and `proc/nav.js`), and the washes, the stipple and the near trees begin where the eye will look. A set of washes looks to the middle of the coming sweep, up to three times as wide. Two of the 171 pictures lack something now. The painter took no more time in the lab: 0.47 strips a picture in place of 0.73.
+
+**Found on the way.** After a long straight flight the forecast went by a stale time, so in the turn the next set of washes began anew in each picture. It goes by the painter's true pace now (`K.rate`, `K.haste`).
+
+**What it costs.** While the view turns, a wash is coarser across, so the river's edge is a little rough. How long the phone's GPU takes is not known yet.
+
+#### The buttons and the warps
+
+- The small viewport has the top right corner alone. Options stands at the left over the big throttle, and left of it, at the screen's side, the prop that hides and shows the engines' throttles. The altitude's line ends 28 px higher for them.
+- The two powers stand at the right end of the lower row, with no paper and no border: a rim of paper round the gear, the coil and the prop is a part of their drawing (`rim` in `render/marks.js`). Beside five throttles they are a column with the deck and the discards, and the grapple's reel stands higher for it.
+- The lower row has one rule of layout for all cases in `shell.html`, and the hand of cards changes its few numbers.
+- The warps of the test page are a module of the game (`proc/warps.js`), in the options' Terrain tab. A warp goes the way of the paper start's hand-over (`warp` and `handOver` in `proc/main.js`): the flight goes on at that place in the largest whole plane that its parts make, with the rest in the stock, its feathers and its wave.
+- `proc/paper.js` counts a flight's parts from the GPU's own state in the snapshot, and no longer from the newest read, which could be some parts behind. A square of feathers gives its feathers back. So a paper start loses nothing there either.
+
+**Checks here.** All of `test/unit.js`, 907 tests, with `test/unit_road.js`, `test/unit_mount.js` and `test/unit_warps.js` new, and `dartlab/test.js`. The dart's page is built anew on this valley, and it flew 14 s with no GPU error, on the same way as before. In node, with a stand-in for the page and the software GPU, all nine warps flew hands off with no break. A flight with parts for two engines kept its parts, its feathers and its wave through a warp, and Home led to the first plane. The buttons' places were worked out with a layout engine for five sizes of screen, from one engine to five. Not seen in a browser or on a phone.

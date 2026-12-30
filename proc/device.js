@@ -118,7 +118,7 @@ FBF.device = (function () {
   function stage(G) { // the start on the road with the page's own pictures, while the game waits: a plane that stopped there (the keeper's phase 2), so the view follows it and no logic of a flight runs
     const fn = G.fn, g = G.Gr.fly.glide, X = { G: G, g: g, list: [], i: -1, n: 0, at: 1, t: 0, go: false, end: false, home: false, skip: false, el: null, v: null, sx: [], i0: 0, t1: 0, hold: 1, base: 0, nose: 0, turn: 0, done: () => false }, at = [0, 0, 0], q = g.q;
     X.nose = Math.atan2(1 - 2 * (q[0] * q[0] + q[2] * q[2]), 2 * (q[0] * q[1] - q[3] * q[2])); X.turn = Math.atan2(Math.sin(F.nav.HOME - X.nose), Math.cos(F.nav.HOME - X.nose)); X.job = pictures(G, X); X.draw = (k) => { fn[F.FN.now] = performance.now(); F.main.internals.submit(false, k, true); }; G.show = X; G.I.live = false; F.inputs.clear(G.I); G.C.paused = false; G.K[0] = 2; G.K[1] = 3;
-    F.world.patchFor(G.Wn, g.c[0], g.c[1], 1, at); F.inputs.insert(G.I, G.C.k + 1, 11, at[0], at[1], at[2]); return X; // the road's own ground, as home lays it under the start (proc/main.js's patchFollow)
+    F.world.patchFor(G.Wn, g.c[0], g.c[1], 1, at, g.c[2]); F.inputs.insert(G.I, G.C.k + 1, 11, at[0], at[1], at[2]); return X; // the road's own ground, as home lays it under the start (proc/main.js's patchFollow)
   }
 
   async function test(G, how) { // 'show' or 'quiet', before the first flight (proc/main.js's boot). The table goes into the device's store

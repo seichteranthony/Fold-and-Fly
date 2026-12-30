@@ -449,7 +449,7 @@ FBF.main = (function () {
   BW.bears = () => { const q = G.Tr.last && G.Tr.last.ok ? G.Tr.last : G.Gr ? G.Gr.fly.glideSky.trim : null; return (q && q.bears) || 0; }; // build 339: how far out on the wing a load as heavy as the plane could hang (proc/trim.js), for a goose's weight
   BW.engs = () => F.keeper.bits(G.K[F.keeper.EM]); BW.bands = () => (G.Wn.pk ? G.Wn.pk.bands : 0); // and how many engines work, and the plane's bands
   const BWS = { k: 0, p: [0, 0, 0], v: [0, 0, 0], hits: 0, lies: false }; BW.stone = function (i, k) { const s = G.ring.newest; if (s <= k || !F.ring.has(G.ring, s)) return null; const f = G.ring.f, o = F.ring.at(G.ring, s) + 36 + 8 * i, c = Math.round(f[o + 3]); if (c === 0) return null; BWS.k = s; for (let q = 0; q < 3; q++) { BWS.p[q] = f[o + q]; BWS.v[q] = f[o + 4 + q]; } BWS.hits = c >> 2; BWS.lies = (c & 3) === 2; return BWS; }; // build 243: the raven's stone i as the newest summary has it, once a step after k flew it (null: none)
-  BW.path = function (d) { const V = G.Wn.Wd.valley, A = F.valley.axis(V, Math.max(0, F.valley.station(V, BW.mid[0], BW.mid[1]) + d / V.S)); return [A.x - A.cc * Math.cos(A.th), A.y + A.cc * Math.sin(A.th), A.z, A.th]; }; // the river's middle d m down the valley from the plane
+  BW.path = function (d) { const V = G.Wn.Wd.valley, A = F.valley.axis(V, F.valley.station(V, BW.mid[0], BW.mid[1]) + d / V.S); return [A.x - A.cc * Math.cos(A.th), A.y + A.cc * Math.sin(A.th), A.z, A.th]; }; // the river's middle d m down the valley from the plane
   function birdsWatch() { // build 237 (spec 12): the birds of a flight in the valley, once a refresh, in the frame's game time. No bird comes in the accept test or in a replay
     const T = G.T, on = pickOn() && G.I.live && !G.testing && !!T; if (on) F.touch.seen(T, G.ring, G.fn); if (!on || T.o < 0) { if (BW.flying) { BW.flying = false; BW.dt = 1; F.birds.tick(BW); if (G.Sp) G.Sp.held = -1; } G.el.send.disabled = true; return; }
     G.el.send.disabled = G.C.paused;
@@ -655,7 +655,7 @@ FBF.main = (function () {
     const g = G.Wn.grow ? G.Wn.grow.glide : G.Wn.glide, road = !!(g && g.valley && g.road), mode = G.K[1] === 3 && g && g.valley && (G.K[0] !== 0 || road) ? 1 : 0, o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f;
     if (mode === 1 && G.K[0] !== 0 && G.ring.newest <= G.K[3]) return; // a cruise's start (K[3]): the plane's place in the valley comes with the first answer after it, and the mesh waits for it (else it moves twice)
     const home = mode === 1 && G.K[0] === 0; // build 202: at home before a start on the road, the mesh waits under the start's place, so the start sets the plane on the road's own ground (home has no gravity)
-    F.world.patchFor(G.Wn, home ? g.c[0] : f[o + 1], home ? g.c[1] : f[o + 2], mode, PF);
+    F.world.patchFor(G.Wn, home ? g.c[0] : f[o + 1], home ? g.c[1] : f[o + 2], mode, PF, home ? g.c[2] : f[o + 3]);
     const M = G.Wn.mesh, ps = G.patchSent; if (PF[0] === M.ix && PF[1] === M.iy && PF[2] === M.mode) { G.patchSent = null; return; }
     if (ps && ps.step > G.C.k) return; // one waits for its step
     if (F.inputs.insert(G.I, G.C.k + 1, 11, PF[0], PF[1], PF[2])) G.patchSent = { step: G.C.k + 1 };
@@ -722,12 +722,16 @@ FBF.main = (function () {
   }
 
   async function setOff() { // the plane that waits on the road stands there, and its flight has begun: the first touch, and its steps up to the first answer, with no picture from home between (build 319's, after the self test's show)
-    const g = G.Wn.grow.glide; F.world.patchFor(G.Wn, g.c[0], g.c[1], 1, PF); F.inputs.insert(G.I, G.C.k + 1, 11, PF[0], PF[1], PF[2]); F.inputs.insert(G.I, G.C.k + 2, 2, 0, 0, 0); for (let i = 0; i < T.lag + 4; i++) { G.fn[F.FN.now] = performance.now(); submit(false, 1, false); await idle(); }
+    const g = G.Wn.grow.glide; F.world.patchFor(G.Wn, g.c[0], g.c[1], 1, PF, g.c[2]); F.inputs.insert(G.I, G.C.k + 1, 11, PF[0], PF[1], PF[2]); F.inputs.insert(G.I, G.C.k + 2, 2, 0, 0, 0); for (let i = 0; i < T.lag + 4; i++) { G.fn[F.FN.now] = performance.now(); submit(false, 1, false); await idle(); }
   }
   async function handOver(h) { // build 383 (spec 4.2, points 6 and 7): the plane of the parts h that the dart brought (proc/paper.js) stands at rest on the road below its tree. The largest whole plane that they make starts whole, and the parts that are left go into the stock, from which the spider builds on
-    const own = G.Gr, f = F.paper.form(G.St, h, F.device.holds()); if (f) { growth(GAME, f); await regrow(true); } else valleyStarts(); G.C.paused = false; await setOff();
-    const pk = G.Wn.pk, [a, b] = F.paper.stood(G.St, G.Gr.img); pk.sticks = Math.max(pk.sticks, h.sticks - a); pk.paper = Math.max(pk.paper, h.paper - b); pk.bands = Math.max(pk.bands, h.bands); pk.blades = Math.max(pk.blades, h.blades); pk.grew = pk.rank > 1; if (h.loot) F.loot.load(pk, h.loot, 0); if (G.Gr.fly.margs) G.Gr.fly.motor = F.keeper.motorOf(G.Wn);
+    const own = G.Gr, f = F.paper.form(G.St, h, F.device.holds()); if (f) growth(GAME, f); else valleyStarts(); await regrow(true); G.C.paused = false; await setOff();
+    const pk = G.Wn.pk, [a, b] = F.paper.stood(G.St, G.Gr.img); pk.sticks = Math.max(pk.sticks, h.sticks - a); pk.paper = Math.max(pk.paper, h.paper - b - (h.worn || 0)); pk.bands = Math.max(pk.bands, h.bands); pk.blades = Math.max(pk.blades, h.blades); pk.grew = pk.rank > 1; if (h.loot) F.loot.load(pk, h.loot, 0); if (G.Gr.fly.margs) G.Gr.fly.motor = F.keeper.motorOf(G.Wn);
     const buf = (await snapNow()).buf.slice(0); if (f) { G.Gr = own; await regrow(true); } restoreFrom(buf); G.C.paused = false; // Home leads to the first plane again, as from any flight that has grown
+  }
+  async function warp(P, clear) { // build 384 (Tony, 2026-12-30: "Put the warp in the options."): the flight goes on at the place P of the valley (proc/warps.js), with its parts (as handOver has them) and at its wave. clear: it keeps trees and rocks off the start
+    if (!G.E || !G.run || G.testing || G.arena || G.show) return false; G.run = false;
+    try { await idle(); const h = F.paper.count((await snapNow()).buf), wave = F.birds.S.wave; F.inputs.clear(G.I); G.back = P; valleyStarts(); clear(); await handOver(h); F.birds.S.wave = wave; status(P.say); } finally { G.run = true; } return true;
   }
 
   async function boot() {
@@ -773,7 +777,7 @@ FBF.main = (function () {
     if ($('paper')) $('paper').onclick = function () { F.paper.press(G); }; // build 383: Paper start, or Skip dart while the dart flies
     $('accept').onclick = function () { F.accept.run({}); }; $('combat').onclick = function () { F.combat.run({}); }; // build 267: the birds' fights on their own (test/combat.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
-    F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate
+    F.warps.attach($('warps'), $('opts')); F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
     G.el.sup = $('super'); G.el.supPc = $('superPc'); G.el.wind = $('wind'); G.el.windPc = $('windPc'); G.el.pks = []; G.el.pkBox = $('picks'); G.el.levs = $('levers'); G.el.lev = $('lever'); G.el.levNum = $('leverNum'); G.el.levHas = $('leverHas'); G.levTold = -1e9; G.levHad = NaN; // build 164: the throttle
     if (G.el.lev) G.lev = throttle(G.el.lev, G.el.levNum, -1); G.el.minis = $('minis'); G.minis = []; minis(); // build 215: and the engines' own
@@ -812,5 +816,5 @@ FBF.main = (function () {
   }
   function grab() { return new Promise(function (res) { G.grabWant = { res: res }; }); } // the next drawn frame, read back (tests only)
   if (G.test) window.__fbf = { G: G, grab: grab }; // the test hook, as build 94's #test
-  return { G: G, boot: boot, GAME: GAME, internals: { G: G, GAME: GAME, sky: SK, birds: birdsWatch, world: BW, crowTap: crowTap, WHOLE: F.grow.WHOLE, plant: plant, flying: flying, setGrow: setGrow, regrow: regrow, submit: submit, idle: idle, fresh: fresh, summary0: summary0, restoreFrom: restoreFrom, snapNow: snapNow, readState: readState, recover: recover, status: status, save: save } };
+  return { G: G, boot: boot, GAME: GAME, internals: { G: G, GAME: GAME, sky: SK, birds: birdsWatch, world: BW, crowTap: crowTap, WHOLE: F.grow.WHOLE, plant: plant, warp: warp, flying: flying, setGrow: setGrow, regrow: regrow, submit: submit, idle: idle, fresh: fresh, summary0: summary0, restoreFrom: restoreFrom, snapNow: snapNow, readState: readState, recover: recover, status: status, save: save } };
 })();

@@ -9,12 +9,13 @@ struct YdOut {
   @location(3) @interpolate(flat) k: vec4<f32>, // the face's size (m), its paint, its own number
   @location(4) m: vec2<f32>,                    // the mist and the far haze before it
 }
-@vertex fn vsYd(I: YdIn) -> YdOut { var o: YdOut; o.p = cam.vp * vec4<f32>(I.p.xyz, 1.0); o.w = I.p.xyz; o.n = I.n.xyz; o.q = I.q.xy; o.k = vec4<f32>(I.q.zw, I.p.w, I.n.w); o.m = mistAt(I.p.xyz, lnd.fl.x, 0.5, 1.0); return o; }
-@vertex fn vsYh(@location(0) p: vec4<f32>) -> @builtin(position) vec4<f32> { return cam.vp * vec4<f32>(p.xyz, 1.0); } // its depth alone: it hides the ink and the crowns behind it
+fn spotOf(p: vec4<f32>) -> vec4<f32> { if (p.w > 18.5 && opened(p.xyz)) { return vec4<f32>(2.0, 2.0, 2.0, 1.0); } return cam.vp * vec4<f32>(p.xyz, 1.0); } // a face's corner in the picture. The dark spot in a tunnel's end goes once the end is open (works.js)
+@vertex fn vsYd(I: YdIn) -> YdOut { var o: YdOut; o.p = spotOf(I.p); o.w = I.p.xyz; o.n = I.n.xyz; o.q = I.q.xy; o.k = vec4<f32>(I.q.zw, I.p.w, I.n.w); o.m = mistAt(I.p.xyz, lnd.fl.x, 0.5, 1.0); return o; }
+@vertex fn vsYh(@location(0) p: vec4<f32>) -> @builtin(position) vec4<f32> { return spotOf(p); } // its depth alone: it hides the ink and the crowns behind it
 const LIT = vec3<f32>(1.0, 0.80, 0.43); // a lit window at night. It is light and not paint, so dark mode does not turn it
 fn yardOf(i: YdOut) -> vec4<f32> { // the wash of a face, and how much of a lit window it is
   let v = cam.eye.xyz - i.w; let d = length(v); let m = d / cam.eye.w; let n0 = normalize(i.n); let face = abs(dot(n0, v / d)); let n = n0; let q = i.q; let size = abs(i.k.xy); let kind = u32(i.k.z + 0.5); let own = i.k.w; let night = lnd.av.y; let W = seasons();
-  let T = paint2(q + vec2<f32>(7.3, 3.9) * own, vec2<f32>(13.0, 13.0), m, face); let lit = dot(n, normalize(vec3<f32>(-0.55, -0.45, 0.70))); let shade = smoothstep(0.62, -0.30, lit); let k = mix(0.62, 1.0, smoothstep(0.0, 0.6, lnd.fl.w)); // a building keeps some color near the ground too, as a blossom does
+  let T = paint2(q + vec2<f32>(7.3, 3.9) * select(own, 0.0, kind > 16u), vec2<f32>(13.0, 13.0), m, face); let lit = dot(n, normalize(vec3<f32>(-0.55, -0.45, 0.70))); let shade = smoothstep(0.62, -0.30, lit); let k = mix(0.62, 1.0, smoothstep(0.0, 0.6, lnd.fl.w)); // a building keeps some color near the ground too, as a blossom does
   let e = min(min(q.x, size.x - q.x), min(q.y, size.y - q.y)); let rim = select(0.0, exp(-max(e, 0.0) / max(0.10, 1.7 * m)), i.k.x > 0.0); let eave = select(0.0, smoothstep(0.85, 0.0, size.y - q.y), i.k.x > 0.0 && abs(n.z) < 0.2); let foot = smoothstep(0.7, 0.0, q.y) * step(abs(n.z), 0.2); // the darker edge where a wash dried, the shade under the eave, and the ground's color on the wall's foot
   let pull = textureSampleLevel(ltex, lsam, vec2<f32>(q.x / 2.3, q.y / 17.0) + 0.37 * own, log2(max(256.0 * m / 2.3, 1.0))).r; // a roof's wash runs down it in pulls of the brush
   var g = shade * (0.16 + 0.42 * T.r) + 0.30 * eave * (0.4 + T.b) + 0.10 * foot * T.b + 0.10 * rim; var A = vec3<f32>(0.0); var glow = 0.0; let snow = 1.0 - 0.80 * W.w * smoothstep(0.35, 0.75, n.z);
@@ -34,6 +35,9 @@ fn yardOf(i: YdOut) -> vec4<f32> { // the wash of a face, and how much of a lit 
     case 13u: { g = 0.12 + 0.62 * shade + 0.2 * T.r; } // the pickup
     case 14u: { g = 0.14 + 0.26 * T.r + 0.26 * shade; } // the porch's screens, and the flue's stone
     case 15u: { g = 0.1; glow = night; } // the yard's lamp
+    case 17u: { let D = 1.0 - exp(-max(own, 0.0) / 13.0); let R = paint2(q, vec2<f32>(9.0, 9.0), m, face); g = mix(0.16, 0.74, D) * (0.55 + 0.95 * R.r) + 0.30 * smoothstep(0.55, 0.75, R.b) * D + 0.14 * smoothstep(1.4, 0.0, min(q.y, 15.7 - q.y)); A = 0.10 * P_OCHRE * (1.0 - D); } // a tunnel's rock. own: how far (m) its nearer end is, so the light goes with it
+    case 18u: { let D = 1.0 - exp(-max(own, 0.0) / 13.0); let R = paint2(q, vec2<f32>(11.0, 11.0), m, face); let side = smoothstep(1.5, 2.1, abs(q.y)); g = 0.36 * D * (0.7 + 0.6 * R.r) + side * (0.10 + 0.34 * D) * (0.5 + R.b); } // its floor: the road's bare paper in the half dark
+    case 19u: { g = 1.05 + 0.4 * T.r; } // its end from afar
     default: { }
   }
   g += select(0.22, -0.10, cam.gnd.y > 0.5) * night * (1.0 - 0.6 * smoothstep(0.35, 0.75, n.z)); g = max(g, 0.0); var c = WHITE * exp(-(g * P_GREY + k * A)); c *= exp(-0.55 * planeShade(i.w) * P_GREY); return vec4<f32>(veil(c, i.m, skyLow(-v)), glow * (1.0 - lost(i.m.y)) * (1.0 - 0.9 * i.m.x));

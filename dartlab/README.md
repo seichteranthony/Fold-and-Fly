@@ -24,7 +24,7 @@ Tony, 2026-12-30, on the plane in the tree: "The plane should always be however 
 - Charlotte and the crew take the game's own fill, ink on paper with a wash (`figure` in `draw.js`, from `render/draw.wgsl`).
 - `hoot.js`: the owl.
 - `draw.js`, `scene.js`, `page.js`, `shell.html`: the picture, the place and the page.
-- `build.py`: builds the page (`python3 -I dartlab/build.py`). Two lines of `proc/valley.js` change on the way into this page, so its floor falls as steeply as the dart glides. The file itself stays as it is.
+- `build.py`: builds the page (`python3 -I dartlab/build.py`). A line of `proc/valley.js` and one of `proc/road.js` change on the way into this page, so its floor and its road fall as steeply as the dart glides. The files themselves stay as they are.
 - `test.js`: the checks on the CPU (`node dartlab/test.js`, some 12 s).
 
 Claude's readings, for Tony to confirm: the one wind replaces the dart's thermals, so there are none. The air is calm.
