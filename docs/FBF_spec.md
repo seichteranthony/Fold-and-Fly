@@ -344,6 +344,19 @@ The game is free, and one button is all of its monetization. Tony, 2026-12-25, 1
 - **Its two places** (Tony, 2026-12-25, 18:13, his picks 1 and 3): on the game's screen while the plane is stopped, never over a flight, and in the options' Game tab (4.5). [Claude's reading: a press on one hides both.]
 - The tip page's address is open (2.4).
 
+### 4.7 The first flight [new; on its test page `first/`, not in the live game yet]
+
+Tony, 2026-12-30, 23:03 UTC: "Next we do the tutorials and first flight guidance that tells us to land when we've been far enough, and we pick up critters. Immediately encounter a bird, and then produce arms from an errant dumpster."
+
+- **How it teaches** (`proc/first.js`, `dartlab/lesson.js`): one line of words at a time stands on a slip of paper. A step ends when the player did it, so no button waits, and one who can fly reads almost nothing [Claude]. It replaces "for the player to discover rather than be told" (build 94) for a player's first flight alone [Claude's reading].
+- **The dart**: a pull at a wing's back edge, three pickups, collect. Once there are parts for the first plane and the plane in the tree is within 110 m, it says to land beside it. The spec's older rule that nothing points to that plane (Tony, 2026-12-02) gives way there, on the first dart alone [Claude's reading, open for Tony].
+- **The plane**: throttle up, the tail up, a wing's edge. After 220 m [Claude] it says to land on the road.
+- **The critters**: that landing brings two of them on any plane, Gerald and Harold by the order of 11.4 [the two: Claude]. The rule of 11.4 goes on as it is after it.
+- **The bird**: a merlin of level 1 comes as soon as both sit. No other bird comes before the arms are there. It bites, and Charlotte mends, and in a run on the software GPU a plane with no gun lost nothing to its first dive.
+- **The dumpster** (`proc/dumpster.js`): at the next landing a stray dumpster rolls down the road, stops beside the plane by the friction of its wheels, and its lid flies open. It is a picture alone: nothing touches it. The view goes behind the plane to see it. It throws each fighter aboard his own weapon.
+- **Who has a gun before it** [open for Tony]: nobody. The base cards of 13.10 wait in the dumpster for this flight, so each critter still brings his own. Pip's slingshot waits there too.
+- It comes once for each player. Home before its end starts it again.
+
 ## 5. The world
 
 ### 5.1 Everywhere, and the look

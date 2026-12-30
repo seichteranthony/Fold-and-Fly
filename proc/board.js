@@ -63,5 +63,5 @@ FBF.board = (function () {
     const y = N.veil.fly; if (y) { set(y.j, y.p); Q.a = 7 * y.t; FBF.crewlook.draw('veil', look, W, put9, y.j, O, F3, UP, 1, E, Q); }
     for (const q of N.feet) { world(q.p, [0, Math.cos(q.a), Math.sin(q.a)], [0, -Math.sin(q.a), Math.cos(q.a)]); FBF.crewlook.draw('foot', look, W, put9, -1, PW, FW, UW, q.s, W.far, Q); }
   }
-  return { BD: BD, ORDER: ORDER, NAMES: NAMES, make: make, tick: tick, home: home, aboard: aboard, there: there, lend: lend, mask: mask, put: put, line: line, strokes: strokes, cabin: cabin, seat: seat };
+  return { BD: BD, ORDER: ORDER, NAMES: NAMES, make: make, tick: tick, home: home, come: come, aboard: aboard, there: there, lend: lend, mask: mask, put: put, line: line, strokes: strokes, cabin: cabin, seat: seat };
 })();
