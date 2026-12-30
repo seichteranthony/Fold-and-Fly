@@ -136,5 +136,5 @@ FBF.crew = (function () {
     FBF.board.strokes(W, W.board, put, look || 0, E, kept); const L = W.charlotte; if (L.wp || L.j >= 0) { Q.act = L.act; Q.ph = L.ph; Q.t = L.clock; Q.thread = 1000 * L.thread; if (L.wp) FBF.crewlook.draw('charlotte', look || 0, W, put, -1, L.wp, L.f[2] * L.f[2] > 0.01 ? [0, 1, 0] : L.f, L.u, 1, eye, Q); else { from(W, L); FBF.crewlook.draw('charlotte', look || 0, W, put, L.j, O, L.f, L.u, 1, E, Q); } }
     const C = W.chris; if (C.j < 0 || W.out) { ride(W); return W.n; } from(W, C); Q.act = C.act; Q.ph = C.ph; Q.t = C.clock; Q.hat = 1; Q.nap = C.goal < 0 && C.act === 'rest' && C.since > CH.nap; Q.yaw = C.act === 'rest' && !Q.nap ? 0.35 * Math.sin(0.7 * C.clock) : 0; FBF.crewlook.draw('chris', look || 0, W, put, C.j, O, C.f, C.u, C.size, E, Q); ride(W); return W.n;
   }
-  return { CH: CH, SD: SD, WL: WL, short: short, make: make, route: route, tick: tick, strokes: strokes, put: put, winding: winding, at: at, rest: rest, wheel: wheel, gray: gray, near: near, rot: rot, world: world, stand: stand, save: save, load: load };
+  return { CH: CH, SD: SD, WL: WL, short: short, put: put, make: make, route: route, tick: tick, strokes: strokes, winding: winding, at: at, rest: rest, wheel: wheel, gray: gray, near: near, rot: rot, world: world, stand: stand, save: save, load: load };
 })();

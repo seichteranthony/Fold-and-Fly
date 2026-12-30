@@ -27,6 +27,9 @@ struct Cam {
   orb: vec4<f32>,  // the disc in the sky: x 0 none, 1 the sun, 2 the moon; y its size (the tangent of its radius); z, w the way to it, its x and its y
   fire: vec4<f32>, // a fire's place in the world, and how far its light reaches (m; 0: none, or it is day)
   firt: vec4<f32>, // its clock (s), how strong it shows (0 to 1: it comes with the night), the picture's size (px)
+  grate: vec4<f32>, // a light out of a grate (proc/stirling.js): its place in the world, and how far it reaches (m; 0: none, or it is day)
+  gray: vec4<f32>,  // the way that the grate looks (a unit vector), 0
+  grax: vec4<f32>,  // the way to its right (a unit vector), 0
 }
 @group(0) @binding(0) var<uniform> cam: Cam;
 // Dark mode (render/tone.js; Tony, 2026-12-15: "This game will require a dark mode with inverted white/black for all graphical features.", and 2026-12-24: it "doesn't mute pizazz"): black and white change places, and each color keeps its hue and its full strength. Every color that a picture gets goes through this one place, here and in the brush (its tone)
@@ -286,10 +289,10 @@ struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's
 @group(0) @binding(24) var birdPic: texture_2d<f32>;
 @group(0) @binding(25) var birdSam: sampler;
 @group(0) @binding(26) var birdNoise: texture_2d<f32>; // smooth noise of 256 by 256 for the paper's grain and the brush's hairs: the brush lab's own (render/brush.js's noise)
-struct QOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) t: vec4<f32>, @location(2) @interpolate(flat) w: vec4<f32>, @location(3) @interpolate(flat) z: vec4<f32> }
+struct QOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) t: vec4<f32>, @location(2) @interpolate(flat) w: vec4<f32>, @location(3) @interpolate(flat) z: vec4<f32>, @location(4) @interpolate(flat) f: f32 }
 fn birdCard(vi: u32, g: vec4<f32>, mid: vec4<f32>, crop: vec4<f32>, tile: vec4<f32>, w: vec4<f32>, z: vec4<f32>) -> QOut { // tile: the picture's place in birdPic (its corner and its size, 0 to 1). w: the widths of the ink edge, of the paper's rim and of the shadow's soft edge, and how far the shadow falls (px). z: the picture's size on the screen (px), the bird's span (px), its seed
   let c = vec2<f32>(f32(vi & 1u), f32(vi >> 1u)); let m = cam.vp * vec4<f32>(mid.xyz + birdAt(g), 1.0); var o: QOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (m.w <= 0.0 && mid.w < 0.5) { return o; }
-  o.p = vec4<f32>(birdMid(m, mid.w) + crop.xy + crop.zw * (2.0 * c - 1.0), select(0.0, clamp(m.z / m.w, 0.0, 1.0), m.w > 0.0), 1.0); o.q = vec2<f32>(c.x, 1.0 - c.y) * z.xy; o.t = tile; o.w = w; o.z = z; return o; // (build 331: as deep as the bird's middle, for fsN. The paper itself lies over everything that is there before it)
+  o.p = vec4<f32>(birdMid(m, mid.w) + crop.xy + crop.zw * (2.0 * c - 1.0), select(0.0, clamp(m.z / m.w, 0.0, 1.0), m.w > 0.0), 1.0); o.q = vec2<f32>(c.x, 1.0 - c.y) * z.xy; o.t = tile; o.w = w; o.z = z; o.f = 1.0 - (mid.w - step(0.5, mid.w)) / 0.4; return o; // (build 331: as deep as the bird's middle, for fsN. The paper itself lies over everything that is there before it). f: how much of the picture shows (a hit's mark at night with no lantern). mid.w has it: 0.4 of what is gone, on top of the 1 for a picture as large as the screen
 }
 @vertex fn vsQ(@builtin(vertex_index) vi: u32, @location(4) g: vec4<f32>, @location(5) mid: vec4<f32>, @location(6) crop: vec4<f32>, @location(7) tile: vec4<f32>, @location(8) w: vec4<f32>, @location(9) z: vec4<f32>) -> QOut { return birdCard(vi, g, mid, crop, tile, w, z); }
 fn birdN(u: f32, v: f32) -> f32 { return textureSampleLevel(birdNoise, birdSam2, vec2<f32>(u, v) * 0.00390625, 0.0).r; }
@@ -318,12 +321,12 @@ fn birdRim(i: QOut, own: vec2<f32>, top: f32) -> f32 { return min(0.8 * top, i.w
 }
 @fragment fn fsQ(i: QOut) -> @location(0) vec4<f32> {
   let q = i.q; let own = q * 400.0 / i.z.z + i.z.w * 37.0; // the bird's own paper: 400 parts to its span, so the cut and the grain keep to the bird at any distance
-  let col = textureSampleLevel(birdPic, birdSam, i.t.xy + i.t.zw * q / i.z.xy, 0.0); let g = 0.6 * birdN(own.x * 2.1, own.y * 2.1) + 0.4 * birdN(own.x * 5.3 + 11.0, own.y * 5.3); if (col.a > 0.998) { return vec4<f32>(col.rgb / col.a * (0.93 + 0.13 * g), 1.0); } let d = birdOff(i, q); // (build 252: inside the bird that is all, half of the reads: a giant fills a large part of the screen)
+  let col = textureSampleLevel(birdPic, birdSam, i.t.xy + i.t.zw * q / i.z.xy, 0.0); let g = 0.6 * birdN(own.x * 2.1, own.y * 2.1) + 0.4 * birdN(own.x * 5.3 + 11.0, own.y * 5.3); if (col.a > 0.998) { return vec4<f32>(col.rgb / col.a * (0.93 + 0.13 * g), 1.0) * i.f; } let d = birdOff(i, q); // (build 252: inside the bird that is all, half of the reads: a giant fills a large part of the screen)
   let top = 0.94 * birdTop(i); let r = birdRim(i, own, top);
   let ink = max(col.a, clamp(i.w.x - d + 0.5, 0.0, 1.0)); let a = max(ink, clamp(r - d + 0.5, 0.0, 1.0));
   let sh = 0.58 * (1.0 - smoothstep(0.0, min(top, r + i.w.z), birdOff(i, q - i.w.w * vec2<f32>(0.5, 0.87)))) + 0.22 * (1.0 - smoothstep(r - 1.0, max(r, min(top, r + 0.55 * i.w.z)), d)); // its shadow falls down and to the right, and a little lies all round where the paper is close over the page
   var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = turned(mix(c, vec3<f32>(0.085, 0.08, 0.075), ink)); /* its own colors have changed places in the picture already (fsB, fsV) */ c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
-  return vec4<f32>(c * a, a + (1.0 - a) * min(sh, 0.62));
+  return vec4<f32>(c * a, a + (1.0 - a) * min(sh, 0.62)) * i.f;
 }
 // The splats (build 349; Tony, 2026-12-30: "to combat the numbers we handle them as splats"): a bird of which there are many, as one flat cutout out of the stored pictures of its kind (render/render.js's sheet: five sides of it by three beats of its wings). The bird's way ahead picks the side here, for each view on its own, and turns the picture as it climbs, dives or leans. Its ink edge, its rim of paper and its shadow are those of the other birds
 struct ManyOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) c: vec4<f32>, @location(2) @interpolate(flat) w: vec4<f32>, @location(3) @interpolate(flat) s: vec4<f32> }
@@ -415,11 +418,15 @@ var<private> CAST: f32 = 1.0; // how much of the fire's light comes to it: under
 var<private> PG: vec4<f32>; // on the ground: its own place in the world, and 1. The ground's triangles are so large that the depth alone puts it too far off
 fn fromEye(p: vec4<f32>) -> vec3<f32> { // the way from the eye to what the fragment shows (m)
   if (PG.w > 0.5) { return PG.xyz - cam.eye.xyz; } let n = vec2<f32>(p.x / cam.firt.z * 2.0 - 1.0, 1.0 - p.y / cam.firt.w * 2.0); let rx = vec3<f32>(cam.vp[0].x, cam.vp[1].x, cam.vp[2].x); let ry = vec3<f32>(cam.vp[0].y, cam.vp[1].y, cam.vp[2].y); let rz = vec3<f32>(cam.vp[0].w, cam.vp[1].w, cam.vp[2].w); return (rz + rx * n.x / dot(rx, rx) + ry * n.y / dot(ry, ry)) / p.w; }
-fn fireOn(e: vec3<f32>) -> vec2<f32> { // how much of the day's own color comes back there (0 to 1), and how strong the light is (1 at the fire)
-  let d = e + (cam.eye.xyz - cam.fire.xyz); let l = length(d); let R = cam.fire.w; if (l > 1.8 * R) { return vec2<f32>(0.0); }
+fn fireAt(d: vec3<f32>, R: f32) -> f32 { // how strong a fire's light is (1 at the fire) at the way d from it. R: how far it reaches (m)
+  let l = length(d); if (l > 1.8 * R) { return 0.0; }
   let beat = floor(cam.firt.x * 5.0); let w = d.xy / max(length(d.xy), 1e-4); let ray = 0.6 * penN(w * 22.0 + vec2<f32>(0.0, beat * 0.09)) + 0.4 * penN(w * 7.0 + 3.0); // the brush's rays, soft, in the glow's last part
-  let s = l / (0.30 * R * (1.0 + 0.06 * (penN(vec2<f32>(beat * 1.7, 3.0)) - 0.5))); let g = 1.0 / (1.0 + s * s); let b = max(0.0, g - 0.085 + 0.10 * (ray - 0.5) * smoothstep(0.55, 0.15, g)); // it thins with the square of the way
-  return vec2<f32>(cam.firt.y * smoothstep(0.0, 0.16, b), b); }
+  let s = l / (0.30 * R * (1.0 + 0.06 * (penN(vec2<f32>(beat * 1.7, 3.0)) - 0.5))); let g = 1.0 / (1.0 + s * s); return max(0.0, g - 0.085 + 0.10 * (ray - 0.5) * smoothstep(0.55, 0.15, g)); } // it thins with the square of the way
+fn bars(d: vec3<f32>) -> f32 { // what a grate of five bars lets through toward d: a fan of light with the bars' shadows in it, which soften with the way, and little of it elsewhere
+  let a = atan2(dot(d, cam.grax.xyz), dot(d, cam.gray.xyz)); let soft = 0.05 + 0.35 * length(d); let u = abs(fract(a / 0.35 + 0.5) - 0.5); return mix(0.10, 0.85 * (1.0 - 0.80 * smoothstep(0.36 - soft, 0.36 + 0.5 * soft, u)), 1.0 - smoothstep(0.86, 1.06, abs(a))); }
+fn fireOn(e: vec3<f32>) -> vec3<f32> { // how much of the day's own color comes back there (0 to 1), how strong the light of the fire and of the grate is (1 at a fire), and the grate's share of it, which the sticks before the fire do not stop (CAST)
+  var b = 0.0; var g = 0.0; if (cam.fire.w > 0.0) { b = fireAt(e + (cam.eye.xyz - cam.fire.xyz), cam.fire.w); } if (cam.grate.w > 0.0) { let d = e + (cam.eye.xyz - cam.grate.xyz); g = fireAt(d, cam.grate.w) * bars(d); b += g; }
+  return vec3<f32>(cam.firt.y * smoothstep(0.0, 0.16, b), b, g / max(b, 1e-4)); }
 fn warm(c: vec3<f32>, b: f32) -> vec3<f32> { // the fire's light on a color. At the camp (gnd.z): embers far off, amber near, and the ground is earth, darker than what lies or sits on it, so a sheet of paper on it shows. A fire on the plane in the open night is a plain orange wash
   let t = mix(mix(vec3<f32>(0.10, 0.045, 0.03), vec3<f32>(0.46, 0.21, 0.09), smoothstep(0.0, 0.34, b)), vec3<f32>(1.0, 0.66, 0.34), smoothstep(0.24, 0.80, b)) * select(vec3<f32>(1.0), vec3<f32>(0.62, 0.58, 0.55), PG.w > 0.5);
   return c * mix(mix(vec3<f32>(0.84, 0.42, 0.17), vec3<f32>(1.0, 0.76, 0.45), smoothstep(0.0, 0.7, b)), t, cam.gnd.z); }
@@ -428,9 +435,9 @@ fn close(n: vec3<f32>, dark: f32) -> vec3<f32> { // at the camp the night closes
 fn ember(c: vec3<f32>, dark: f32) -> vec3<f32> { return c * vec3<f32>(0.085, 0.085, 0.11) * select(0.9, 0.35, dark > 0.5) * cam.gnd.z; } // what the night at the camp leaves of a color, and the fire's light comes on top
 fn byDay(c: vec3<f32>, dark: f32) -> vec3<f32> { return close(turnedBy(c, dark), dark); } // a color with no fire near: the same for all of a stroke, so its corners can bring it (build 344)
 fn lit(c: vec3<f32>, dark: f32) -> vec3<f32> { return litBy(byDay(c, dark), c, dark); }
-fn litBy(n: vec3<f32>, c: vec3<f32>, dark: f32) -> vec3<f32> { if (cam.fire.w <= 0.0 || PX.w <= 0.0) { return n; } let f = fireOn(fromEye(PX)); return mix(n, ember(c, dark) + warm(c, f.y) * mix(vec3<f32>(0.68, 0.62, 0.59), vec3<f32>(1.0), CAST), f.x); }
+fn litBy(n: vec3<f32>, c: vec3<f32>, dark: f32) -> vec3<f32> { if (cam.fire.w + cam.grate.w <= 0.0 || PX.w <= 0.0) { return n; } let f = fireOn(fromEye(PX)); return mix(n, ember(c, dark) + warm(c, f.y) * mix(vec3<f32>(0.68, 0.62, 0.59), vec3<f32>(1.0), max(CAST, f.z)), f.x); }
 fn litFigure(c: vec3<f32>, n: vec2<f32>, glow: bool) -> vec3<f32> { // a figure or a shot: inside the light its side toward the fire is warm, and the other side is in the dark. A flame and a spark (glow) are the light's own colors. n: the way out from the stroke's middle on the screen, y up
-  if (glow) { return c; } let was = close(turnedBy(c, cam.gnd.y), cam.gnd.y); if (cam.fire.w <= 0.0) { return was; } let f = fireOn(fromEye(PX)); let a = cam.vp * vec4<f32>(cam.fire.xyz, 1.0); let s = (a.xy / a.w * 0.5 + 0.5) * cam.firt.zw; let to = s - vec2<f32>(PX.x, cam.firt.w - PX.y);
+  if (glow) { return c; } let was = close(turnedBy(c, cam.gnd.y), cam.gnd.y); if (cam.fire.w + cam.grate.w <= 0.0) { return was; } let f = fireOn(fromEye(PX)); let a = cam.vp * vec4<f32>(select(cam.grate.xyz, cam.fire.xyz, cam.fire.w > 0.0), 1.0); let s = (a.xy / a.w * 0.5 + 0.5) * cam.firt.zw; let to = s - vec2<f32>(PX.x, cam.firt.w - PX.y);
   let side = dot(n, to / max(length(to), 1.0)); return mix(was, mix(c * vec3<f32>(0.13, 0.10, 0.11) + 0.008, 1.25 * warm(c, f.y + 0.12), smoothstep(-0.55, 0.45, side + 0.25 * f.y)), f.x); }
 struct UOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) s: vec4<f32>, @location(2) @interpolate(flat) c: vec4<f32>, @location(3) @interpolate(flat) m: vec4<f32>, @location(4) @interpolate(flat) u: vec4<f32> }
 @vertex fn vsU(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>, @location(2) c: vec4<f32>, @location(3) k: vec4<f32>) -> UOut { // the first gun: a stroke with round ends that faces the eye, for the critter, his gun, the shots and their hits (proc/gunner.js's strokes). a and b: its ends and their radii (m), c: its color,
@@ -458,6 +465,10 @@ fn figure(i: UOut, sw: f32) -> vec4<f32> {
   let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let d = length(e); let r = mix(i.s.y, i.s.z, t); let mode = floor(0.5 * sw);
   if (mode < 0.5) { let v = i.c.w * mix(sw, 1.0, t) * clamp(r + 0.5 - d, 0.0, 1.0); if (v < 0.02) { discard; return vec4<f32>(0.0); } return vec4<f32>(i.c.xyz, v); }
   let k = sw - 2.0 * mode; let mm = i.u.z; let X = i.u.xy; let Y = vec2<f32>(-X.y, X.x); let P = (i.m.xy + X * i.q.x + Y * i.q.y - i.m.zw) / mm; let n = (X * e.x + Y * e.y) / max(r, 0.5); let low = dot(n, vec2<f32>(0.55, -0.83)); // P: the place on the figure (mm on its picture, y up); n: the way out from the stroke's middle
+  if (mode > 5.5) { // a soap bubble in one stroke: a thin brush line round it, the film's colors in patches along the rim, and a light in it. k: which bubble it is
+    let q = d / max(r, 0.5); let a = atan2(n.y, n.x); let T = vec2<f32>(3.0 * cos(a), 3.0 * sin(a)) + 17.0 * k; let w = max(1.1, 0.05 * r) * (0.55 + 0.9 * penN(T * 0.6)); let rim = clamp(w - abs(d - (r - w)), 0.0, 1.0) * (0.35 + 0.65 * smoothstep(0.25, 0.6, penN(T * 0.9 + 7.0)));
+    let h = 6.2832 * (penN(T * 0.35 + 3.0) + 0.8 * q + 0.3 * k); let hue = vec3<f32>(0.80, 0.80, 0.86) + vec3<f32>(0.17, 0.12, 0.12) * vec3<f32>(cos(h), cos(h - 2.1), cos(h - 4.2)); let ring = smoothstep(0.60, 0.93, q + 0.10 * (penN(P * 0.35) - 0.5)) * smoothstep(0.30, 0.62, penN(T * 0.8 + 29.0) + 0.12);
+    let glint = clamp(1.4 - length((vec2<f32>(dot(e.x * X + e.y * Y, vec2<f32>(0.6, 0.8)), dot(e.x * X + e.y * Y, vec2<f32>(-0.8, 0.6))) / max(r, 0.5) - vec2<f32>(0.62, 0.30)) * vec2<f32>(9.0, 4.2)), 0.0, 1.0); let film = 0.13 + 0.62 * ring; let c = mix(mix(hue, vec3<f32>(1.0), glint), i.c.xyz, rim); let v = i.c.w * clamp(r + 0.5 - d, 0.0, 1.0) * max(max(film, 0.95 * glint), rim); if (v < 0.02) { discard; return vec4<f32>(0.0); } return vec4<f32>(c, v); }
   if (mode > 4.5) { // an ant: a short stroke along its middle, whose half width is 0.46 of the ant's length. k: its gait. Clean paper lies in its loops and just around them, so ants on top of each other stay apart
     let L = r / 0.46; let s = 0.55 / L; let a = antInk(vec2<f32>((i.q.x - 0.5 * i.s.x) / clamp(5.0 * i.s.x, 0.45 * L, L), i.q.y / L), s, 6.2832 * k); let o = max(a.x, smoothstep(0.055 + s, 0.055 - s, a.y)) * i.c.w; if (o < 0.03) { discard; return vec4<f32>(0.0); } return vec4<f32>(mix(vec3<f32>(0.988, 0.976, 0.953), i.c.xyz, a.x), o); }
   let v = i.c.w * clamp(r + 0.5 - d, 0.0, 1.0); if (mode > 3.5) { if (v < 0.02) { discard; return vec4<f32>(0.0); } return vec4<f32>(i.c.xyz * mix(1.05, 0.80, smoothstep(0.30, 0.36, low * min(1.0, d / max(r, 1.0)) - 0.25 + k)), v); } // flat color with one step of shade, as the birds' cartoon has it

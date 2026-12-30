@@ -10,5 +10,5 @@ The whole game with the crew's cards and sixteen grapple guns, for Tony to try b
 - What the birds do about it: `tows` in `proc/birds.js`. The cards: `GRAPPLE` in `proc/cards.js`. A used one goes to the discard pile: `used` in `proc/cardgame.js`.
 - They weigh nothing in the step yet: a step's places are joints that never change, and the middle of the wing moves as the plane grows (as with the glue board).
 - The tests: `node test/unit_tow.js`.
-- The code is not on main yet: the page is all there is here. Its patch is with the channel that makes the weapons.
+- The code is in the game since build 365 (Tony, 2026-12-30: "Played em. They all seem great. Good job ship it all.").
 - Build (on a tree with that code): `python3 -I build.py ID`, then `python3 -I grapplelab/build.py ID`.

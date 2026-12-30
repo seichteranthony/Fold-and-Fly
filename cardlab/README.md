@@ -1,0 +1,16 @@
+# The cards' test page
+
+The whole game with the crew's cards and the places for the guns, for Tony to try before they go into the game (2026-12-26: "Start work on the cards and placement systems."). They are in the game since build 365 (2026-12-30: "Played em. They all seem great. Good job ship it all.").
+
+- The page: `cardlab/index.html`. It keeps its own saved flights and cards, and starts with a hand of six: the sparkler, the party popper, two small slingshots, the mousetrap and an elastic. The next two cards of the deck are small slingshots too, to merge four.
+- The rules: `proc/cards.js`. A card's face: `proc/cardview.js`. The hand on the screen: `proc/cardhand.js` (Tony, 2026-12-30). The flight's side: `proc/cardgame.js`. The mounts and the two special spots: `pods` in `proc/grow.js`. The spider's work on a gun: `mount` in `proc/spider.js`.
+- The guns' weight and the lift that they cover: `proc/weigh.js`, with each gun's `junk` in `PHYS.guns` (Tony, 2026-12-26: "Add the weight"). Its tests: `node test/unit_weigh.js`.
+- The soap bubble maker: `proc/suds.js`, its water in `proc/weigh.js`, and the birds' slip in `proc/birds.js` (slide), and how it puts out a fire in `proc/fire.js` (tick). Its tests: `node test/unit_suds.js`.
+- The glue board: `proc/glue.js`, with its two places on the wing's tips, and what the starlings do about it in `proc/birds.js` (sticks). Its tests: `node test/unit_glue.js`.
+- The hawk kite: `proc/kite.js`, what the starlings do about it in `proc/birds.js` (keeps) and `proc/swarm.js` (wary), and the wind's pull on it in `proc/weigh.js` (table) and `particle/frame.wgsl` (airJ). Its tests: `node test/unit_kite.js`.
+- The party popper: `proc/popper.js`, its card's burn in `proc/cards.js` (trick, burn) and `proc/cardgame.js`, and the swarm's flight in `proc/birds.js` (startle). Its tests: `node test/unit_popper.js`.
+- The sparkler: `proc/sparkler.js`, its card while it burns in `proc/cards.js` (lit) and `proc/cardgame.js`, and how small birds keep off in `proc/birds.js` (hot, singed). Its tests: `node test/unit_sparkler.js`.
+- The grapples (`proc/tow.js`) are joined in: their own page is `grapplelab/`.
+- A picture of all cards with no page: `node tools/cards_picture.js OUT.svg`.
+- The tests: `node test/unit_cards.js`.
+- Build: `python3 -I build.py ID`, then `python3 -I cardlab/build.py ID`.

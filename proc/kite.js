@@ -1,0 +1,37 @@
+// The hawk kite (spec 13.5): a passive card. Its row in the rules: "a hawk shape on a thread, flown behind". Tony, 2026-12-30, 07:08, on a kite that keeps half of a swarm away: "Draw it", and 07:18, on its drawing: "Build it"
+// - It is tied to a spot behind the wing and works by itself: no tap, no fuel. In the wind of the flight it flies over the tail on a sewing thread. At a stop it lies on the hull.
+// - While it flies, the share PHYS.guns.kite.keeps of a swarm of starlings stays far off in each attack (proc/birds.js's raid, proc/swarm.js's wary). So 4 of them bite and not 8. A second kite keeps its share of what is left.
+// - The wind in it holds the plane back: a face of PHYS.guns.kite.slows m2 on the two joints of its spot, in the step itself (proc/weigh.js's table, particle/frame.wgsl's airJ).
+// - Birds larger than starlings do not care.
+// What it is: brown paper on two crossed matches, in the shape of a hawk that soars
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.hawkkite = (function () {
+  'use strict';
+  const Z = FBF.PHYS.guns.kite, L = Z.thread, UP = 0.18, FLIES = [1.2, 2.6], LAG = 5, SWAY = [0.07, 1.3], LIES = 0.05; // UP: how steep its thread stands over the wind (rad). The nose stands some 10 degrees over the wind too, so in the picture the thread rises by twice as much; FLIES: the speeds at which it starts to lift and flies (m/s); LAG: how fast it follows the wind (1/s); SWAY: how far it swings to its sides (rad), and how fast (rad/s); LIES: how far over the hull it lies, in lengths of its thread [Claude's numbers]
+  const make = (St) => ({ St: St, t: NaN, list: [], spots: [] }); // list: one for each of the gunners' spots: { g it stands, p the place of its knot in the design (m), d the way of its thread in the world, b the same in the plane's own frame, up how much it flies (0 to 1) }.
+  const rot = (q, s, v, o) => { const a = s * q[0], b = s * q[1], c = s * q[2], w = q[3], [x, y, z] = v, tx = 2 * (b * z - c * y), ty = 2 * (c * x - a * z), tz = 2 * (a * y - b * x); o[0] = x + w * tx + b * tz - c * ty; o[1] = y + w * ty + c * tx - a * tz; o[2] = z + w * tz + a * ty - b * tx; return o; }; // s 1: from the plane's own frame into the world, -1: back
+  const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; for (let i = 0; i < 3; i++) v[i] /= l; return v; };
+  function lie(b) { if (b[2] < LIES || b[1] > -0.3) { b[2] = Math.max(b[2], LIES); b[1] = Math.min(b[1], -0.3); unit(b); } return b; } // it does not go through the hull, and it stays behind the wing
+  function tick(U, t, spots, stands, f, o) { // a drawn frame. t: the game time that it shows (s); spots: proc/gunner.js's; stands(q): the spot q is whole; f, o: the plane in the newest summary
+    const dt = t - U.t, back = !(dt >= 0) || dt >= 0.25, P = U.St.pos, V = [f[o + 4], f[o + 5], f[o + 6]], Q = [f[o + 20], f[o + 21], f[o + 22], f[o + 23]], v = Math.hypot(V[0], V[1], V[2]), u = Math.max(0, Math.min(1, (v - FLIES[0]) / (FLIES[1] - FLIES[0]))); U.t = t; U.spots = spots;
+    spots.forEach((s, i) => { const q = U.list[i] || (U.list[i] = { g: false, p: [0, 0, 0], d: [0, 0, 0], b: [0, -1, LIES], up: 0 }), was = q.g; q.g = !!s.g && !!s.g.SL.keeps && !!stands(s); if (!q.g) return;
+      for (let e = 0; e < 3; e++) q.p[e] = 0.5 * (P[s.a * 4 + e] + P[s.b * 4 + e]); q.up = u; const l = Math.max(v, 1e-6), hang = rot(Q, 1, [0, -1, LIES], [0, 0, 0]), a = UP + 0.4 * SWAY[0] * Math.sin(1.7 * SWAY[1] * t + i), w = SWAY[0] * Math.sin(SWAY[1] * t + 2 * i), h = Math.hypot(V[0], V[1]) || 1;
+      const to = [0, 1, 2].map((e) => (1 - u) * hang[e] + u * (-Math.cos(a) * V[e] / l + (e === 2 ? Math.sin(a) : w * (e ? -V[0] : V[1]) / h))), k = back || !was ? 1 : 1 - Math.exp(-LAG * dt); for (let e = 0; e < 3; e++) q.d[e] += (to[e] - q.d[e]) * k; unit(q.d); lie(rot(Q, -1, q.d, q.b)); }); }
+  const keeps = (U) => 1 - U.list.reduce((x, q) => (q.g && q.up > 0.5 ? x * (1 - Z.keeps) : x), 1); // the share of a swarm that stays away now
+  // ---- the picture, in mm (x to the right, y ahead, z up)
+  const { S, ball, dab } = FBF.crewlook.pen, WHO = FBF.crewlook.WHO, C = FBF.crewlook.C;
+  C.hawk9 = [[0.27, 0.19, 0.14], 1.3, [0.12, 0.09, 0.07], 0.25, [0.36, 0.26, 0.19], 0.25]; C.pale9 = [[0.86, 0.74, 0.55], 0.6, [0.62, 0.46, 0.28], 0.2, [0.92, 0.82, 0.64], 0.2]; C.match9 = [[0.88, 0.76, 0.52], 0.8, [0.6, 0.45, 0.25], 0.2, [0.95, 0.86, 0.66], 0.2]; C.red9 = [[0.80, 0.16, 0.12], 0.8, [0.5, 0.08, 0.06], 0.2, [0.9, 0.3, 0.2], 0.2]; C.thread9 = [[0.93, 0.90, 0.82], 0.5, [0.45, 0.40, 0.34], 0.2, [1, 1, 0.95], 0.1];
+  WHO.kite = function () { // a hawk that soars, cut from brown paper on two crossed matches. y: its head
+    for (const s of [-1, 1]) { const E = [[6, 26], [40, 40], [82, 36], [126, 12]], B = [[6, -20], [40, -12], [78, -4], [120, 0]]; for (let k = 0; k <= 9; k++) { const u = k / 9; for (let i = 0; i < 3; i++) { const a = E[i], b = E[i + 1], c = B[i], d = B[i + 1], z = (x) => 0.0011 * x * x; S(s * (a[0] + u * (c[0] - a[0])), a[1] + u * (c[1] - a[1]), z(a[0]), 3.6, s * (b[0] + u * (d[0] - b[0])), b[1] + u * (d[1] - b[1]), z(b[0]), i === 2 ? 2.2 : 3.6, C.hawk9, k === 0 || k === 9 ? 1.3 : 0.1); } }
+      for (let i = 0; i < 5; i++) S(s * (112 - 4 * i), 14 - 5 * i, 15, 4, s * (146 - 7 * i), 16 - 13 * i, 21 - 1.5 * i, 1.4, C.hawk9, 1.2); // the fingers of the wing's end
+      for (let i = 0; i < 4; i++) S(s * (26 + 21 * i), 20 - 2 * i, 4 + 1.5 * i, 1.8, s * (28 + 21 * i), -6 + 2 * i, 4 + 1.5 * i, 1.4, C.pale9, 0.1); }
+    for (let i = -4; i <= 4; i++) { S(1.1 * i, -20, 0, 3.4, 6.5 * i, -78 + 0.9 * i * i, 0, 3.2, C.hawk9, Math.abs(i) === 4 ? 1.3 : 0.2); S(4.6 * i, -56, 1.6, 1.6, 5.2 * i, -63, 1.6, 1.6, C.pale9, 0); }
+    S(0, 30, 1, 8.5, 0, -24, 1, 7, C.hawk9, 1.3); ball(0, 44, 2, 9.5, C.hawk9, 1.3, 2); S(0, 50, 2, 3.4, 0, 60, 0, 1, C.pale9, 0.9); for (const s of [-1, 1]) dab(s * 5, 47, 9, 2.4, s * 5.4, 48, 9, 2, [0.98, 0.80, 0.18], 0.02);
+    S(-92, 26, 11, 1.7, 92, 26, 11, 1.7, C.match9, 0.7); S(92, 26, 11, 2.6, 98, 26, 11, 2.4, C.red9, 0.7); S(0, 34, 8, 1.7, 0, -66, 4, 1.7, C.match9, 0.7); S(0, -66, 4, 2.6, 0, -72, 4, 2.4, C.red9, 0.7); };
+  WHO.kiteline = function (q) { const N = 10; let was = [0, 0, 0]; for (let i = 1; i <= N; i++) { const u = i / N, p = [q.e[0] * u, q.e[1] * u, q.e[2] * u - q.sag * u * (1 - u)]; S(...was, 1.1, ...p, 1.1, C.thread9, 0.5); was = p; } ball(0, 0, 3, 4, C.thread9, 0.6, 1); }; // its thread, from the knot on the hull to the matches
+  const O = [0, 0, 0], E9 = [0, 0, 0], K9 = [0, 0, 0], AHEAD = [0, 1, 0], ZUP = [0, 0, 1], Q9 = { e: [0, 0, 0], sag: 0 };
+  function strokes(U, W, look) { // after the crew's, into the same strokes (W: proc/crew.js)
+    const P = U.St.pos, eye = W.eye; U.list.forEach((q, i) => { if (!q.g) return; const s = U.spots[i], j = s.a; for (let c = 0; c < 3; c++) { O[c] = q.p[c] - P[j * 4 + c]; E9[c] = eye[c] - P[j * 4 + c]; K9[c] = O[c] + L * q.b[c]; Q9.e[c] = 1000 * L * q.b[c] + (c === 2 ? -4 : 0); } Q9.sag = 30 + 60 * q.up;
+      const b = q.b, tilt = [-0.9 * b[0], 0.94 * -b[1], 0.10 + 0.35 * b[2] * q.up], roll = 1.4 * b[0] + 0.10 * Math.sin(SWAY[1] * U.t + 2 * i + 0.8) * q.up; unit(tilt); FBF.crewlook.draw('kiteline', look, W, FBF.crew.put, j, O, AHEAD, ZUP, 1, E9, Q9); FBF.crewlook.draw('kite', look, W, FBF.crew.put, j, K9, tilt, unit([roll, -tilt[2], 0.97]), 1, E9, Q9); }); return W.n; }
+  return { make: make, tick: tick, keeps: keeps, strokes: strokes };
+})();

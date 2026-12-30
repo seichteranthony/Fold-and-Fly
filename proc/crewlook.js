@@ -207,5 +207,5 @@ FBF.crewlook = (function () {
     li = look || 0; L = W3[li]; n = 0; tn = 0; B = null; KL = -1e9; O = o; Q = 1; EY = eye; const s = 0.001 * (scale || 1), rx = fwd[1] * up[2] - fwd[2] * up[1], ry = fwd[2] * up[0] - fwd[0] * up[2], rz = fwd[0] * up[1] - fwd[1] * up[0]; R = [s * rx, s * ry, s * rz]; Y = [s * fwd[0], s * fwd[1], s * fwd[2]]; Z = [s * up[0], s * up[1], s * up[2]];
     WHO[name](q); for (let i = 0; i < n; i++) { A[8 * i + 3] *= s; A[8 * i + 7] *= s; wid[i] *= 1; } for (let i = 0; i < tn; i++) { top[9 * i + 3] *= s; top[9 * i + 7] *= s; } Q = s; send(put, N, j); Q = 1; return n + tn;
   }
-  return { draw: draw, WHO: WHO, C: C };
+  return { draw: draw, WHO: WHO, C: C, pen: { S: S, ball: ball, dab: dab, dot: dot, line: line, core: core, bend: bend } };
 })();

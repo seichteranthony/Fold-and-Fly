@@ -70,7 +70,7 @@ FBF.cpuAir = (function () {
     const St = A.St, L = A.L, m = L.model, n = A.n, N = A.N, x = O.x, v = O.v, f = A.f, c = A.c, rho = PHYS.air.rho, nu = PHYS.air.nu, fio = A.fio, agr = A.agr;
     const pc = O.pc; A.pc = pc; // the pieces as the step reads them (build 137, and test/cpu_step.js's searchStep from build 138): the plane is the piece with the most mass
     for (let k = 0; k < N; k++) { // each panel's fill in this slot (build 136), and the block of the solved form that it belongs to now: that of the body on which its four joints stand, while it has paper. It lifts while it is in that block (builds 137 and 145). Any other flies as a flat plate
-      A.fillNow[k] = A.fill0[k] * held(A, O, L.sq[k]); const j0 = L.host[k * 4], p = pc.lab[j0], g = p === pc.main ? 0 : p + 1; let one = !(O.gone && O.gone[j0]); for (let e = 1; e < 4; e++) if (pc.lab[L.host[k * 4 + e]] !== p) one = false;
+      A.fillNow[k] = A.fill0[k] * held(A, O, L.sq[k]) * FBF.weigh.lift(St, L.sq[k]); const j0 = L.host[k * 4], p = pc.lab[j0], g = p === pc.main ? 0 : p + 1; let one = !(O.gone && O.gone[j0]); for (let e = 1; e < 4; e++) if (pc.lab[L.host[k * 4 + e]] !== p) one = false;
       A.off[k] = one && agr[k] === g ? 0 : 1; A.want[k] = one && A.fillNow[k] > 0 ? g : -1;
     }
     { const by = new Map(); A.stall.set(A.stall0); for (let k = 0; k < N; k++) if (agr[k] !== NONE) { if (!by.has(agr[k])) by.set(agr[k], []); by.get(agr[k]).push(k); } for (const P of by.values()) FBF.air.onsets(L, P, A.stall); } // each body's own stall onset, from the panels that are in at the call's start (airM)
@@ -172,6 +172,7 @@ FBF.cpuAir = (function () {
       const ux = wind[0] - 0.5 * (v[i * 3] + v[j * 3]), uy = wind[1] - 0.5 * (v[i * 3 + 1] + v[j * 3 + 1]), uz = wind[2] - 0.5 * (v[i * 3 + 2] + v[j * 3 + 2]), ua = ux * dx + uy * dy + uz * dz, px = ux - ua * dx, py = uy - ua * dy, pz = uz - ua * dz, kk = 0.25 * rho * st.cd * (O.brk ? FBF.air.exposed(St, onS[k], O.brk, O.vane) : 1) * st.w * st.L * Math.sqrt(px * px + py * py + pz * pz); // (build 222: a stick whose paper is gone is bare)
       f[i * 3] += kk * px; f[i * 3 + 1] += kk * py; f[i * 3 + 2] += kk * pz; f[j * 3] += kk * px; f[j * 3 + 1] += kk * py; f[j * 3 + 2] += kk * pz;
     }
+    FBF.weigh.windy(St, (j, a) => { const ux = wind[0] - v[j * 3], uy = wind[1] - v[j * 3 + 1], uz = wind[2] - v[j * 3 + 2], kk = a * rho * Math.sqrt(ux * ux + uy * uy + uz * uz); f[j * 3] += kk * ux; f[j * 3 + 1] += kk * uy; f[j * 3 + 2] += kk * uz; }); // what flies on a thread from the plane (a hawk kite: proc/weigh.js's windy)
     for (let t = 0; t < L.coverSq.length; t++) { // covering paper on a truss: skin friction along it, no lift (build 94's), a quarter to each corner
       const s = L.coverSq[t]; if (s < 0) continue;
       const cv = m.cover[t], j0 = St.sq[s * 8], j1 = St.sq[s * 8 + 1], j2 = St.sq[s * 8 + 2], j3 = St.sq[s * 8 + 3], ax = x[j2 * 3] - x[j0 * 3], ay = x[j2 * 3 + 1] - x[j0 * 3 + 1], az = x[j2 * 3 + 2] - x[j0 * 3 + 2], bx = x[j3 * 3] - x[j1 * 3], by = x[j3 * 3 + 1] - x[j1 * 3 + 1], bz = x[j3 * 3 + 2] - x[j1 * 3 + 2];

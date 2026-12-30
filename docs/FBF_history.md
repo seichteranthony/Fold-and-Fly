@@ -4790,3 +4790,22 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What changed.** A lost leg waits while an engine is on, and while the plane slides on the ground without the float. With the engines off she builds it: in the air at once, on the ground when the float holds the plane.
 
 **Checks here.** On the software GPU, both wheels taken off. In the air: no wire while the engine pulled, and both wheels stood some 2 s after the throttle went to the bottom or the switch went off, with one engine and with five. On the road at full throttle: no wire, then the plane stopped, the float took it, and both wheels stood. 661 of 661 unit tests, one of them new. Not seen on a phone.
+
+### Build 365: the cards, the guns and the grapples (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 10:06 UTC, after he played them on the test pages: "Played em. They all seem great. Good job ship it all."
+
+**What came in.** All that stood on the test pages of the cards, the guns, the fire and the grapples since 2026-12-26: the hand of cards along the bottom, the matchbox after each wave, merges, and a place on the plane for each thing.
+
+- Guns: the slingshot in three sizes, the pencil gatling, the mousetrap and the firecracker rocket. All four fighters have their own.
+- Things that stand on the plane: the soap bubble maker, the candle lantern, the Stirling engine, the paper owl, the scare tape, the gear hook, the pin spikes, the glue board and the hawk kite.
+- Cards that do not stand: the trouser elastic, the party popper and the sparkler.
+- Sixteen grapples in all five grades.
+- What fire does to the plane, the weight of all that, and the wet paper.
+- At night without a lantern that burns, the marks of coming hits are faint and the birds' health is hidden.
+
+**What a player starts with.** One small slingshot in Pip's paws and an empty hand. The test pages' hands, free parts and buttons stayed there. A flight that build 364 saved goes on.
+
+**What the join changed.** Build 362 lets a shot's kick take the light solve and go in pairs. The fire's air burst stands in the same words with a charge below 0, so it keeps the whole solve. A pair does not form over a change of the guns on the plane or of the water in the paper.
+
+**Checks here.** 829 of 829 unit tests. On the software GPU at 412 x 836 px: a flight saved by build 361 went on, with a new deck. A new flight started with one engine. On a plane with two engines, a kite winder from the hand stood in 6 s, and a shot by the finger took a jay by its tail, with Sister not aboard yet. No GPU error. Tony's phone ran the cards on builds 358 to 360, and not this build.

@@ -93,7 +93,7 @@ FBF.crane = (function () {
   const busy = (Cr) => Cr.st === 1 || Cr.st === 2 || Cr.st === 4; // the spider has her hands full: she builds the crane, works it, or packs it
   function plan(Cr, K, Wn, S, Sx, ring, I, k, live) { // once for each drawn frame's answer, before the spider's own plan. K: the keeper's state after step k. Its inputs come at step k + 1
     if (!live || !I.live || !S || ring.newest < 0) return; const FT = FBF.PHYS.float, T = FBF.TIME, o = FBF.ring.at(ring, ring.newest), up = pose(ring.f, o), low = FBF.keeper.top(K) <= FT.lever, rests = FBF.keeper.resting(K, Wn), over = up < Math.cos(FT.tilt * D2R), dt = Math.max(0, k - Cr.k) / T.rate; Cr.k = k;
-    if (Cr.st !== 2 && Cr.sent < 0 && K[59] > 0) off(Cr, I, k + 1); // a string that a snapshot brought back, with no crane of hers
+    if (Cr.st !== 2 && Cr.sent < 0 && K[59] > 0 && K[66] > 0) off(Cr, I, k + 1); // a string that a snapshot brought back, with no crane of hers
     const there = Cr.st > 0 && Math.hypot(PX[0] - Cr.foot[0], PX[1] - Cr.foot[1]) < Cr.arm + 0.5;
     if (Cr.st > 0 && Cr.st < 5 && (!low || !there)) { if (Cr.sent >= 0) off(Cr, I, k + 1); Cr.st = 5; } // the plane flies off, and the crane stays behind: no sticks back
     if (Cr.st === 5 && low && rests && there) { Cr.st = 3; Cr.quiet = 0; } // the plane rests by its crane again: the crane is of use again, or she packs it

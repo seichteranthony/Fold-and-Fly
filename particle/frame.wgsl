@@ -27,7 +27,7 @@ struct Step {
   fa: vec4<f32>,   // the flaps (build 132), for each group of spars cos a - 1 and sin a of its angle a: the wing's left of the balance point, the wing's right
   fb: vec4<f32>,   // the tail, the fins
   fm: vec4<f32>,   // the wing's spar at the split between its halves (xy); z: 1 when a cut acts in this step (build 141), w: the place of its plane along the design's span (m)
-  pr: vec4<f32>,   // build 167: x the trim's differential of the props' pull (-1 to 1: share); build 181: y the slow motion's least kind of slot; build 205: z the rib at the split between the wing's two halves (flapCS); build 241: w easy mode's weight in the nose (kg; masJ)
+  pr: vec4<f32>,   // build 167: x the trim's differential of the props' pull (-1 to 1: share); build 181: y the slow motion's least kind of slot; build 205: z the rib at the split between the wing's two halves (flapCS); w how wet the wing's paper is from the soap bubbles (wetK; proc/weigh.js's WING)
   fl: vec4<f32>,   // build 213, the float (airL; proc/keeper.js's carry): where it carries the design's own origin (m, in the world); w its share of the weight (0 to 1), below 0 while the throttle lets the plane go: then it holds the plane no more along the ground
   fq: vec4<f32>,   // the turn that it brings the plane to
   fk: vec4<f32>,   // its speed (m/s), its turn's rate (rad/s), how it slows near the goal (1/s), its grip on the speed (1/s)
@@ -39,7 +39,7 @@ struct Step {
   fs: vec4<f32>,   // build 218, the spider's webs on what broke off, while the float carries the plane (webS, haulF, airL, webT; FBF.PHYS.reel): how a part slows near its place in the plane (1/s; 0: no float), its fastest turn (rad/s; build 239), its most speed (m/s), the webs' grip on that motion (1/s)
   ba: vec4<f32>,   // build 231, the chunk that the spider webs (proc/keeper.js's chunk): the low corner of its box (m, in the design); w (build 239): 1 while the listed sticks are free, 2 while every damaged stick is (webS)
   bb: vec4<f32>,   // the box's high corner; w 1 while she works on it (0: no chunk)
-  hd: array<vec4<f32>, 4>, // build 237, the birds' two holds (proc/keeper.js's holds), 2 a hold: the part that a bird holds plus 1 (0: none), its place there (on a stick the share of the way from joint i to joint j, on a paper square its edge), the bird's most pull (N), 0 (build 262: in the first hold's place the material of the square that this step builds, proc/loot.js's MAT; grwS); then the load that the part takes from it in the step (N, in the world), 0
+  hd: array<vec4<f32>, 4>, // build 237, the birds' two holds (proc/keeper.js's holds), 2 a hold: the part that a bird holds plus 1 (0: none), its place there (on a stick the share of the way from joint i to joint j, on a paper square its edge), the bird's most pull (N), 0 (build 262: in the first hold's place the material of the square that this step builds, proc/loot.js's MAT; grwS); then the load that the part takes from it in the step (N, in the world), 0. The first load's w and the second hold's two: the guns on the plane's places (gunAt; proc/weigh.js)
   fr: array<vec4<f32>, 2>, // build 239: up to 8 sticks, each as its number and 1 (0: none), which are free from this step on, or with a minus free no more (webS)
   rk: array<vec4<f32>, 3>, // (the last word, build 253: the size of the plane and its paper squares: proc/stands.js's word) build 243, the raven's stones (rockS): (the stone that starts in this step plus 1, 1 while one is in play, its mass (kg), its radius (m)), (its place (m, in the world), 0), (its speed (m/s), 0)
 }
@@ -273,6 +273,12 @@ fn glueShare(k: u32, e: u32, c: u32) -> f32 { // glued end e of stick k: its str
   var x = (dieOf(k) * 2u + e + 0x9e3779b9u) ^ (c * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
   return 1.0 + Wd.b.z * (2.0 * (f32(x >> 9u) / 8388608.0) - 1.0);
 }
+fn wetK(k: u32) -> f32 { // how wet the paper of tie k is from the soap bubbles that cover it, 0 to 1 (proc/weigh.js's wetOf; proc/frame.js marks the ties of the paper that they can cover: 3 the tail's, from 4 on the wing's by their columns)
+  let c = lnk[k].w; if (c < 3u) { return 0.0; } if (c == 3u) { return f32((u32(S.rk[0].y + 0.5) >> 13u) & 7u) / 7.0; }
+  let w = u32(S.pr.w + 0.5); if (w == 0u) { return 0.0; } let x = c - 4u; let m = w & 63u; let h = (w >> 6u) & 31u; var r = 0u; if (x <= m) { r = (w >> 11u) & 7u; } if (x >= m) { r = max(r, (w >> 14u) & 7u); } if (x + h >= m && x <= m + h) { r = max(r, (w >> 17u) & 7u); } return f32(r) / 7.0;
+}
+fn waterK(k: u32) -> f32 { return select(WET_WING, WET_TAIL, lnk[k].w == 3u) * wetK(k); } // the water on the paper of tie k, in shares of its own mass (proc/weigh.js's soaked)
+fn wetShare(s: u32) -> f32 { return sqrt(1.0 - WET_WEAK * wetK(D.s.y + 2u * s)); } // what is left of the share of square s's seams while it is wet: a seam tears by its square. For a bite, a stone and the peel. The search for overspeed (over) and new paper (shape) leave it out
 fn seamShare(k: u32, e: u32, c: u32) -> f32 { // build 182: a paper seam's dice (edge e of tie k, the band's numbering), proc/frame.js's seam: the glue's scatter, or a critical fail (Wd.n.w rolls of 65536 at Wd.q.w). Build 190: c, its square's count of builds, joins the hash
   var x = (dieOf(k) * 2u + e + 0x9e3779b9u) ^ ((c & 0xFFFu) * 0x85ebca6bu); x = x ^ (x >> 16u); x = x * 0x7feb352du; x = x ^ (x >> 15u); x = x * 0x846ca68bu; x = x ^ (x >> 16u);
   return (1.0 + f32((c >> 16u) & 0xFFu) / 128.0) * select(1.0 + Wd.b.z * (2.0 * (f32(x >> 9u) / 8388608.0) - 1.0), Wd.q.w, (x & 0xFFFFu) < Wd.n.w); // (build 262: a feather's seams hold more than paper's)
@@ -444,6 +450,7 @@ fn pointT(k: u32, dPi: vec3<f32>, dPj: vec3<f32>) -> TT { let a = yb[ys(k)]; let
 fn movC(j: u32) -> vec3<f32> { return dif(xC(j), xP(j)); } // joint j's move since the slot's start, at the solve's place
 fn pointW(k: u32, end: u32) -> f32 { let t = yb[ys(k) + 2u].x; return select(1.0 - t, t, end == 1u); } // the point's weight on the stick's end
 
+const BURST_Q: f32 = 5.76e-4; const BURST_TOP: f32 = 25.0; // a quarter of a paper square (m^2: 48 mm a side), and the most speed that a burst gives a joint (m/s: Claude's number, so the step keeps its hold)
 @compute @workgroup_size(64) fn pre(@builtin(global_invocation_id) gi: vec3<u32>) { // the step's input (S.kick.w): 1 a kick, the marked joints' velocities change; 3 home: every joint at rest (rst), still and
   // unturned, the breaks gone, the last slot a step of h; 2 a throw: home first, so that every throw starts from the same places (Tony's call 2A at build 106), then every joint at the velocity S.kick.xyz.
   // Build 119: a kick changes the velocities now and in BDF2's history (the momentum's change exact), and leaves the places' and the glue's history as they were (test/cpu_step.js's step). Home and a
@@ -472,6 +479,11 @@ fn pointW(k: u32, end: u32) -> f32 { let t = yb[ys(k) + 2u].x; return select(1.0
   }
   if (j >= D.s.x) { return; }
   let v = vel[j];
+  if (S.wk.z < 0.0) { // an air burst (the fire, proc/fire.js): its pressure's push on each area, Pa s = 230 W^(2/3) / r for a charge of W kg of TNT, on the sticks and the paper that hang on this joint. So light paper flies and a heavy joint hardly moves
+    let d = dif(X2(pos[2u * j].xyz, pos[2u * j + 1u].xyz), X2(S.kick.xyz, vec3<f32>(0.0))); let r = max(length(d), 0.01); var a = 0.0; let nS = D.s.y;
+    for (var e = inc[j]; e < inc[j + 1u]; e++) { let k = inc[e] >> 1u; if (k < nS) { a += select(5.04e-5, 0.0, (mrk[k] & 64u) != 0u); } else { a += select(BURST_Q, 0.0, noPaper(mrk[nS + ((k - nS) >> 1u)])); } }
+    let u = min(BURST_TOP, 230.0 * pow(-S.wk.z, 2.0 / 3.0) / r * 0.5 * a * pos[2u * j].w) * d / r; vel[j] = vec4<f32>(v.xyz + u, v.w); old[3u * j + 2u] = vec4<f32>(old[3u * j + 2u].xyz + u, 0.0); return; // 0.5: a sheet at any angle to the blast
+  }
   let two = u32(S.wk.z + 0.5); if (select(v.w > 0.5, j == ((two - 1u) >> 11u) || j == ((two - 1u) & 2047u), two > 0u)) { vel[j] = vec4<f32>(v.xyz + S.kick.xyz, v.w); // (the first gun: a gun's kick moves the two joints that the step names)
     old[3u * j + 2u] = vec4<f32>(old[3u * j + 2u].xyz + S.kick.xyz, 0.0); }
 }
@@ -1461,11 +1473,17 @@ fn biteEdges(s: u32, m: u32, a: vec4<f32>, t: f32, F: f32) -> u32 { // build 237
   let ed = sqr[SQ * s + 1u]; let g = u32(t + 0.5) & 3u; var o = 0u;
   for (var e = 0u; e < 4u; e++) {
     if (a[e] < 0.5) { continue; } let next = a[(e + 1u) & 3u] < 0.5 || a[(e + 3u) & 3u] < 0.5; if (e != g && !next) { continue; }
-    let sh = seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, mrk[cntAt(D.s.y + s)]); if (F >= Wd.b.w * sh * sh * select(bitcast<f32>(lnk[ed[e]].z), 2.0 * Wd.q.y, next)) { o |= 1u << e; }
+    let sh = wetShare(s) * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, mrk[cntAt(D.s.y + s)]); if (F >= Wd.b.w * sh * sh * select(bitcast<f32>(lnk[ed[e]].z), 2.0 * Wd.q.y, next)) { o |= 1u << e; }
   }
   return o;
 }
+// An air burst (the fire, proc/fire.js) comes in two steps. In the first it breaks (word 70 below 0 and no kick): its pressure gives each part the push Pa s times its area, at any angle half of it, and what holds that part must take the energy that it then has. In the second it pushes (pre)
+fn burstAt(x: vec3<f32>) -> f32 { return 115.0 * pow(-S.wk.z, 2.0 / 3.0) / max(length(x - S.kick.xyz), 0.01); } // Pa s at a place in the world
+fn bursts() -> bool { return S.wk.z < 0.0 && S.kick.w < 0.5; }
+const BURST_I: f32 = 1.28; const BURST_P: f32 = 0.49; // Pa s: what a matchstick's two glued ends bear (their break energy, 0.09 mJ, against the stick's own 0.09 g on 1 cm^2), and what a paper square's four edges bear (its peel energy, 12 mJ, against 0.05 g on 23 cm^2)
 fn marksOf(k: u32, lk: vec4<u32>, b: array<vec4<f32>, 2>) { // the breaks of stick k at the slot's end, from its bends b there
+  let hot = u32(S.rk[1].w + 0.5); if (hot > 0u && S.rk[0].x < 0.5 && (lk.x == hot - 1u || lk.y == hot - 1u) && !wireOf(k) && (mrk[k] & (B_FREE | B_GONE | B_SNAP | B_SEV)) == 0u) { mrk[k] = mrk[k] | select(B_J, B_I, lk.x == hot - 1u); } // the fire (proc/fire.js): the glue at this joint melted, so each end there lets go
+  if (bursts() && (mrk[k] & (B_FREE | B_GONE | B_SNAP | B_SEV)) == 0u) { let p = burstAt(0.5 * (pos[2u * lk.x].xyz + pos[2u * lk.y].xyz)); let c0 = mrk[cntAt(k)]; mrk[k] = mrk[k] | select(0u, B_I, p >= BURST_I * glueShare(k, 0u, c0)) | select(0u, B_J, p >= BURST_I * glueShare(k, 1u, c0)) | select(0u, B_I | B_J | B_SEV, p >= 2.0 * BURST_I * max(glueShare(k, 0u, c0), glueShare(k, 1u, c0))); } // twice the push, and no thread of the glue holds on either
   var m = mrk[k]; if ((m & (B_FREE | B_GONE)) != 0u) { return; } // build 239: a stick that is free holds nothing, so nothing of it breaks. Build 259: nor of one that is not built. From build 255 on such a stick holds nothing, so a new joint turns a little on its first stick. Its other sticks then counted as broken before she built them, and a cruise that only grew showed breaks
   if (webbed(m)) { // build 231 (test/cpu_step.js's breaks): a stick with a web along it. Past its reach the web tears. An end that is still glued lets go when it bends too far
     if (length(dif(xP(lk.y), xP(lk.x))) - bitcast<f32>(lk.z) >= 1.2 * WEB_REACH) { mrk[k] = (m & ~B_WEB) | B_SEV; return; }
@@ -1564,7 +1582,7 @@ fn rkStick(k: u32, x: f32) -> vec3<f32> { // the pull (N) at which stick k gives
 }
 fn rkPaper(s: u32) -> f32 { // the pull (N) at which the paper of square s comes off along all of its glued edges
   let g = pglue(s); let ed = sqr[SQ * s + 1u]; let cn = mrk[cntAt(D.s.y + s)]; var F = 0.0;
-  for (var e = 0u; e < 4u; e++) { if (((g >> e) & 1u) == 0u) { continue; } let sh = seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn); F += Wd.b.w * sh * sh * bitcast<f32>(lnk[ed[e]].z); } return F;
+  for (var e = 0u; e < 4u; e++) { if (((g >> e) & 1u) == 0u) { continue; } let sh = wetShare(s) * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn); F += Wd.b.w * sh * sh * bitcast<f32>(lnk[ed[e]].z); } return F;
 }
 fn rkHit(id: u32, dt: f32) { // the stone meets the part id: what breaks, and the push on both
   let sp = X2(rkS[0].xyz, rkS[1].xyz); let ms = rkS[0].w; let t0 = rkS[2].w; let vm = rkS[3].xyz + 0.5 * (1.0 - t0) * dt * rkS[5].xyz; let M = rkMeet(id, sp, t0, dt, rkS[1].w, rkS[2].xyz, vm); if (M.t > 1.5) { return; }
@@ -1689,6 +1707,7 @@ fn peel(s: u32) { // square s's glued edges at the slot's end (test/cpu_step.js'
   // covers the face's outside (Tony at build 111), so it peels only when it leaves the face outward, and a paper that turns the other way wraps around the stick's edge. A stick with no glue left
   // turns with the paper, and a snapped stick holds none. The inputs are the breaks at the slot's start (brk: glue0's copy), so no square reads a stick that this kernel writes
   let k = D.s.y + s; var m = mrk[k]; let ed = sqr[SQ * s + 1u];
+  if (bursts() && !noPaper(m) && (m & 15u) != 15u) { let q = sqr[SQ * s]; if (burstAt(0.5 * (pos[2u * q.x].xyz + pos[2u * q.z].xyz)) >= BURST_P) { mrk[k] = m | 15u; return; } } // an air burst takes the paper off its sticks
   if (freeIn(ed.x) || freeIn(ed.y) || freeIn(ed.z) || (ed.w != NONE && freeIn(ed.w))) { return; } // build 239: a square at a stick that is free holds nothing, so nothing pulls on its glue
   if ((m & 15u) == 15u) {
     if ((m & (ACROSS | SPLIT)) == ACROSS) { // build 221 (test/cpu_step.js's acrossOf): the stick across. The pull of the square's tie that is longer than its rest is the stick's pull or its push, and past its weaker glued end's grip that end lets go
@@ -1711,7 +1730,7 @@ fn peel(s: u32) { // square s's glued edges at the slot's end (test/cpu_step.js'
     var u = select(vec3<f32>(0.0), qrot(trn[2u * lk.x], u0), (b & B_I) == 0u) + select(vec3<f32>(0.0), qrot(trn[2u * lk.y], u0), (b & B_J) == 0u);
     u = normalize(u - dot(u, r) * r); // the glued face's way from the edge
     let nf = u4.w * cross(r, u); // the face's outside
-    let sh = seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, mrk[cntAt(k)]); if (select(0.0, P * (1.0 - dot(v, u)), P > 0.0 && dot(v, nf) > 0.0) >= Wd.b.w * sh * sh) { m = m | (1u << e); } // build 182: each seam's own dice
+    let sh = wetShare(s) * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, mrk[cntAt(k)]); if (select(0.0, P * (1.0 - dot(v, u)), P > 0.0 && dot(v, nf) > 0.0) >= Wd.b.w * sh * sh) { m = m | (1u << e); } // build 182: each seam's own dice
   }
   { let bt = bitten(k); if (bt.y > 0.0) { m = m | biteEdges(s, m, a, bt.x, bt.y); } } // build 237: a beak on it
   // Build 148, the band (test/cpu_step.js's peelOf has the reasons): a square that holds by two edges that face each other, and by no other. The paper pulls along itself, so Kendall's peel keeps
@@ -1725,7 +1744,7 @@ fn peel(s: u32) { // square s's glued edges at the slot's end (test/cpu_step.js'
       if (st == NONE) { continue; }
       let L = bitcast<f32>(lnk[st].z); P = max(P, 2.0 * kT * (length(dif(xP(c[(f + 1u) & 3u]), xP(c[f]))) - L) / L);
     }
-    let s0 = seamShare(D.s.y + 2u * s + (e0 >> 1u), e0 & 1u, mrk[cntAt(k)]); let s1 = seamShare(D.s.y + 2u * s + (e1 >> 1u), e1 & 1u, mrk[cntAt(k)]); let sw = min(s0, s1); // build 182: the seams' dice
+    let s0 = seamShare(D.s.y + 2u * s + (e0 >> 1u), e0 & 1u, mrk[cntAt(k)]); let s1 = seamShare(D.s.y + 2u * s + (e1 >> 1u), e1 & 1u, mrk[cntAt(k)]); let sw = wetShare(s) * min(s0, s1); // build 182: the seams' dice
     if (P * P / (4.0 * kT) - Wd.b.w * sw * sw >= 0.0) { m = m | (17u << select(e1, e0, s0 <= s1)); } // bit e: the edge let go. Bit 4 + e: as a band's line, so the summary's count of peeled edges leaves it out (sum1)
   }
   for (var e = 0u; e < 4u; e += 1u) { if (ed[e] != NONE && (thruAt(c[e]) || thruAt(c[(e + 1u) & 3u]))) { m = m | (1u << e); } } // build 230: a joint with no glued end left holds no paper, so the two edges that meet there let go
@@ -2286,15 +2305,17 @@ fn bjoint(k: u32) -> u32 { // the joint that stick k brings: its gone end, when 
 // and 43.0 g in its parts). In a step that goes home, that leaves, or that builds or takes a part (after pre, pieH, pieL and the grw kernels, before the air and the step read the masses),
 // each joint's mass is its own weights, then, in its order of links, half of each stick that is built (no B_GONE) and a quarter of the paper of each square that is there (not Q_NONE),
 // through the square's two ties. A joint with nothing there keeps its mass: it is gone, or a take left it, and the pieces' search takes it out of the step (pieG)
+fn gunAt(p: u32) -> u32 { if (p > 11u) { return (u32(S.rk[0].y + 0.5) >> (6u * p - 71u)) & 63u; } return (u32(S.hd[1u + min(p >> 2u, 2u)].w) >> (6u * (p & 3u))) & 63u; } // the gun on the plane's place p, by its number in proc/weigh.js's list, or 0
+fn gunsOn() -> bool { return S.hd[1].w + S.hd[2].w + S.hd[3].w > 0.0 || S.rk[0].y > 1.5; } // does any gun stand
 @compute @workgroup_size(64) fn masJ(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a joint
   let j = gi.x; let n = D.s.x; let nS = D.s.y;
   if (j >= n) { return; }
   var m = jms[j];
   for (var e = inc[j]; e < inc[j + 1u]; e++) {
     let k = inc[e] >> 1u;
-    if (k < nS) { if ((mrk[k] & B_GONE) == 0u) { m += jms[n + k]; } } else { let q = mrk[nS + ((k - nS) >> 1u)]; if (!noPaper(q)) { m += jms[n + k] * (1.0 + f32(bitcast<i32>(mrk[cntAt(nS + ((k - nS) >> 1u))]) >> 24u) / 128.0); } else if (lies(q, (k - nS) & 1u)) { m += jms[n + D.s.z + k - nS]; } } // (build 221: or half of the stick across: jms holds it after the links)
+    if (k < nS) { if ((mrk[k] & B_GONE) == 0u) { m += jms[n + k]; } } else { let q = mrk[nS + ((k - nS) >> 1u)]; if (!noPaper(q)) { m += jms[n + k] * (1.0 + f32(bitcast<i32>(mrk[cntAt(nS + ((k - nS) >> 1u))]) >> 24u) / 128.0 + waterK(k)); } else if (lies(q, (k - nS) & 1u)) { m += jms[n + D.s.z + k - nS]; } } // (build 221: or half of the stick across: jms holds it after the links)
   }
-  if (S.pr.w > 0.0 && f32(j) == jms[n + D.s.z + 2u * nQ()]) { m += S.pr.w; } // build 241: easy mode's weight in the nose
+  if (gunsOn()) { let o = n + D.s.z + 2u * nQ() + 1u; for (var p = 0u; p < 14u; p++) { let g = gunAt(p); if (g > 0u && (jms[o + 2u * p] == f32(j) || jms[o + 2u * p + 1u] == f32(j))) { m += jms[o + 28u + g]; } } } // the guns that stand: half of each on each joint of its place
   if (m > 0.0) { pos[2u * j] = vec4<f32>(pos[2u * j].xyz, 1.0 / m); }
 }
 // ---- the paper's flaps (build 148; spec 5.4). Tony, 2026-12-12: "they can flap with one stuck edge or more." test/cpu_step.js's paper is the reference, with the model's reasons. ----
@@ -2690,7 +2711,8 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
   let V = w.x * (vel[h.x].xyz - vc - cross(om, d0 - dc)) + w.y * (vel[h.y].xyz - vc - cross(om, d1 - dc)) + w.z * (vel[h.z].xyz - vc - cross(om, d2 - dc)) + w.w * (vel[h.w].xyz - vc - cross(om, d3 - dc));
   let nb = Rt * nw; var Vb = Rt * V;
   let uC = frU(b, apan(k, 3u).xyz) - Vb; let uP = frU(b, apan(k, 5u).xyz) - Vb; let un = dot(uP, nb); let ut = length(uP - un * nb);
-  let fill = apan(k, 6u).w * paperOn(bitcast<u32>(apan(k, 9u).w)); // build 136: the panel's paper that still holds. A panel with none holds no flow (build 94's dead panel, build 92)
+  let ug = bitcast<u32>(ahs(k, 2u).w); let gn = select(0u, gunAt((ug & 15u) - 1u), ug != 0u); let bare9 = select(1.0, ast[arrayLength(&ast) - 64u + gn][min(ug >> 4u, 1u)], gn != 0u); // what a gun on the wing leaves free of this square's paper (proc/weigh.js)
+  let fill = bare9 * apan(k, 6u).w * paperOn(bitcast<u32>(apan(k, 9u).w)); // build 136: the panel's paper that still holds. A panel with none holds no flow (build 94's dead panel, build 92)
   var ws = attached(un, ut, bend, k, b);
   if (off) { // build 137: a part that left flies on its own, each of its squares a flat plate in the air (airF with no attached share). Its own speed here is such that airF's air past its
     // control point is the wind less the square's own velocity there
@@ -2992,6 +3014,7 @@ fn exposed(q: u32) -> f32 { // proc/air.js's: a stick's drag now over the design
     let u = wind - 0.25 * (vel[cj.x].xyz + vel[cj.y].xyz + vel[cj.z].xyz + vel[cj.w].xyz); let tv = u - dot(u, n) * n; let ut = length(tv);
     f += (rubOf(bitcast<u32>(cp.z)) * paperOn(bitcast<u32>(cp.z)) * 0.125 * rho * ut * cp.x * 1.328 / sqrt(max(ut * cp.y / nu, 100.0))) * tv; // the square's paper that still holds (build 136: lost paper has no friction)
   }
+  if (gunsOn()) { let o9 = arrayLength(&ast) - 64u; for (var p = 0u; p < 14u; p++) { let g = gunAt(p); if (g == 0u || ast[o9 + g].z == 0.0) { continue; } for (var i = 0u; i < 2u; i++) { if (ast[o9 + 2u * p + i].w == f32(j)) { let u = wind - vj; f += (ast[o9 + g].z * rho * length(u)) * u; } } } } // what flies on a thread from a place of the plane (a hawk kite) holds back its two joints (proc/weigh.js's table)
   // build 168: the props' pull comes after this kernel, in airR (builds 156 to 167 added it here, for the joint of a prop)
   let o = yair(j); yb[o] = vec4<f32>(f, c0.x); yb[o + 1u] = vec4<f32>(c0.y, c0.z, c1.x, c1.y); yb[o + 2u] = vec4<f32>(c1.z, 0.0, 0.0, 0.0);
 }

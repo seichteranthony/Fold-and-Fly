@@ -193,6 +193,36 @@ button:disabled { opacity: 0.55; }
 #crow .seg { display: flex; gap: 6px; margin-top: 8px; }
 #crow .seg button { flex: 1; }
 #crow .buy.on { background: var(--sw) 0 0 / 100% 100% no-repeat, var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--sheet)); }
+/* the hand of cards over the flight (proc/cardhand.js; Tony, 2026-12-30): it lies along the bottom, and the throttles stand right over it at rest. A raised hand goes over them */
+#cardBox[hidden], #cardSaid[hidden], #hand[hidden], #handBig[hidden], #handAsk[hidden], #handAim[hidden], #cardDeck[hidden], #cardBin[hidden] { display: none; }
+#hand { position: absolute; inset: 0; z-index: 9; overflow: hidden; pointer-events: none; touch-action: none; -webkit-user-select: none; user-select: none; }
+#handAim { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 3; }
+#handRow { position: absolute; inset: 0; z-index: 1; }
+.hcard, #handBig { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; pointer-events: auto; touch-action: none; cursor: grab; }
+.hcard { transition: transform 0.16s ease-out; }
+.hcard svg, #handBig svg { display: block; width: 100%; height: auto; pointer-events: none; }
+.hcard.join { filter: drop-shadow(0 0 5px rgb(var(--gold, 215, 154, 28))); }
+#handBig { z-index: 2; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.3)); }
+#handBig.pulled { opacity: 0.72; filter: none; }
+#handAsk { position: absolute; left: 0; top: 0; z-index: 4; width: 200px; box-sizing: border-box; padding: 9px 10px 10px; border: 2px solid rgb(var(--ink)); border-radius: 8px; background: rgb(var(--paper)); color: rgb(var(--ink)); text-align: center; font: 400 17px/20px 'Fold Brush', Georgia, serif; pointer-events: auto; }
+#handAsk button { display: block; width: 100%; margin-top: 8px; min-height: 44px; border: 2px solid #1f1b17; border-radius: 7px; background: linear-gradient(#ffd75a, #f28c1f 55%, #d8451a); color: #1f1b17; font: 400 19px/22px 'Fold Brush', Georgia, serif; }
+/* Tony, 2026-12-30, 08:03, on the buttons beside the throttles: "They should be down against the cards and stack right against the matchtick pool when squeezed. The show throttles button doesn't need a border." So they stand on the cards (--lift: how high those reach over the throttles' foot, and 0 when the hand is hidden), and they fill from the pool of matches to the left. What does not fit on a line goes over it, so beside five throttles they are a column. In wrap-reverse a line's start is its foot */
+#ui.cards #bottom { bottom: var(--hand, 40px); right: calc(32px + env(safe-area-inset-right, 0px)); display: flex; flex-wrap: wrap-reverse; align-items: flex-start; align-content: flex-start; gap: 4px; pointer-events: none; }
+#ui.cards #bottom .row { order: 2; flex: 1 1 44px; margin: 0; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: flex-start; align-content: flex-start; gap: 5px 6px; pointer-events: none; }
+#ui.cards #levers { order: 1; margin: 0; flex: none; gap: 4px; }
+#ui.cards #bottom .row > * { pointer-events: auto; } #ui.cards #bottom .row > :not(#pie) { position: relative; bottom: var(--lift, 48px); transition: bottom 0.16s ease-out; } #ui.cards #engs { order: 1; min-width: 44px; width: 44px; min-height: 0; height: 40px; padding: 0; }
+#bottom #engs { border: 0; background: none; filter: drop-shadow(0 0 1.5px rgb(var(--paper))) drop-shadow(0 0 1.5px rgb(var(--paper))); }
+#cardPair { display: none; } #ui.cards #cardPair { order: 2; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: flex-start; gap: 5px 6px; } #ui.cards #bottom .row > button:not(#engs) { order: 4; }
+#ui.cards #pie { position: absolute; right: -32px; bottom: var(--over, 56px); margin: 0; pointer-events: none; } #ui.cards #pie .n { transform: translate(37px, -22px); } #ui.cards #pool { bottom: calc(var(--hand, 40px) + var(--over, 56px) + 58px); } /* the speed's round piece stands in the corner on the cards, its number over it, and the pool ends over both */
+#ui.cards #status, #ui.cards #report { order: 7; flex: 0 0 100%; box-sizing: border-box; margin: 0; }
+#bottom #cardDeck, #bottom #cardBin { position: relative; width: 44px; height: 46px; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; opacity: 1; pointer-events: auto; }
+#bottom #cardBin { width: 36px; }
+#cardDeck svg, #cardBin svg { display: block; width: 100%; height: 100%; overflow: visible; }
+#cardDeck u, #cardBin u { position: absolute; right: -4px; top: -5px; min-width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid rgb(var(--ink)); border-radius: 10px; background: rgb(var(--paper)); color: rgb(var(--ink)); font: 400 14px/17px 'Fold Brush', Georgia, serif; text-align: center; text-decoration: none; }
+#cardBin.over svg { transform: scale(1.35); }
+#cardDeck.ready svg { animation: lift 1.3s ease-in-out infinite; } /* new cards */
+#cardBox { position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; pointer-events: none; will-change: transform; } /* a wave's matchbox */
+#cardSaid { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); width: max-content; max-width: min(300px, calc(100vw - 40px)); box-sizing: border-box; padding: 6px 12px; border-radius: 9px; background: rgba(var(--paper), 0.92); color: rgb(var(--ink)); font: 700 15px/1.35 Georgia, 'Times New Roman', serif; text-align: center; }
 </style>
 </head>
 <body>
@@ -258,7 +288,7 @@ button:disabled { opacity: 0.55; }
   <div id="bottom">
     <div id="status"></div>
     <div id="levers" hidden><div id="lever" role="slider" aria-label="Throttle"><i class="has" id="leverHas"></i><span id="leverNum" class="num"></span></div><div id="minis" hidden></div></div>
-    <div class="row"><button id="engs" hidden aria-pressed="true" aria-label="The engines' throttles"><i class="mark" data-mark="prop"></i></button><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button><div id="pie" hidden role="img" aria-label="The speed of the game against the real time, and what the GPU does with its time"></div></div>
+    <div class="row"><button id="engs" hidden aria-pressed="true" aria-label="The engines' throttles"><i class="mark" data-mark="prop"></i></button><span id="cardPair"><button id="cardDeck" hidden aria-label="Draw a card"></button><button id="cardBin" hidden aria-label="Discard a card"></button></span><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button><div id="pie" hidden role="img" aria-label="The speed of the game against the real time, and what the GPU does with its time"></div></div>
     <pre id="report" hidden></pre>
   </div>
 </div>

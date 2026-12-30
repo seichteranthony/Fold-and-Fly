@@ -63,7 +63,7 @@ FBF.air = (function () {
     let ne = 0; for (const l of lists) ne += l.p.length + l.s.length + l.c.length;
     const pj = []; (St.props || []).forEach((fr, t) => { for (const j of fr) pj.push([j, t]); }); // build 156: the joints where a prop pulls (proc/frame.js's props), a vec4 each after the covering squares (frame.wgsl's airJ): its joint, then (build 166) where its band spar's sticks start in ast and their count
     const ks = St.keels || []; let nk = 0; for (const kl of ks) nk += kl.length; // build 166: each prop's band spar (proc/frame.js's keels), a stick a vec4 after the props' table
-    const off = { P: 0, H: PV * N, J: (PV + PH) * N, E: (PV + PH) * N + n, C: (PV + PH) * N + n + ne, T: (PV + PH) * N + n + ne + 2 * covers.length }, f = new Float32Array(Math.max(4, (off.T + pj.length + nk) * 4)), u = new Uint32Array(f.buffer); // H (build 146): each panel's horseshoe, right after the panels
+    const off = { P: 0, H: PV * N, J: (PV + PH) * N, E: (PV + PH) * N + n, C: (PV + PH) * N + n + ne, T: (PV + PH) * N + n + ne + 2 * covers.length }, at4 = off.T + pj.length + nk, f = new Float32Array((at4 + 64) * 4), under = FBF.weigh.under(St), u = new Uint32Array(f.buffer); // H (build 146): each panel's horseshoe, right after the panels
     if (m.surfaces.length > 32) throw new Error('the air: a leg\'s sharers are a mask of 32 surfaces, and this plane has ' + m.surfaces.length);
     const first = new Int32Array(m.nStrips).fill(-1), count = new Int32Array(m.nStrips);
     for (let k = 0; k < N; k++) { const g = P[k].gs; if (first[g] < 0) first[g] = k; if (k !== first[g] + count[g]) throw new Error('the air: a strip whose panels are not in a row'); count[g]++; } // a strip's panels lie in a row, its leading panel first (proc/lattice.js's mesh)
@@ -77,7 +77,7 @@ FBF.air = (function () {
       u[o + 36] = (p.front ? 1 : 0) | (p.roundLE ? 2 : 0) | (bows[k] !== 0 ? 4 : 0); u[o + 37] = first[p.gs]; u[o + 38] = count[p.gs]; u[o + 39] = L.sq[k]; // its square in the live structure (build 136: its paper's share that still holds)
       const h = (off.H + PH * k) * 4, wa = p.wakeA || p.wake, wb = p.wakeB || p.wake, mask = (S) => { let b = 0; if (S) for (const t of S) b |= 1 << t; return b >>> 0; }; // build 146: its horseshoe for the other bodies (proc/lattice.js's horseshoe)
       f[h] = wa[0]; f[h + 1] = wa[1]; f[h + 2] = wa[2]; f[h + 3] = p.legCore2; f[h + 4] = wb[0]; f[h + 5] = wb[1]; f[h + 6] = wb[2]; f[h + 7] = p.chord; // its legs' ways, its sheet's core and its chord
-      u[h + 8] = p.surf; u[h + 9] = mask(p.shareA); u[h + 10] = mask(p.shareB); u[h + 11] = 0; // its surface, and the surfaces that share each leg (a break's)
+      u[h + 8] = p.surf; u[h + 9] = mask(p.shareA); u[h + 10] = mask(p.shareB); u[h + 11] = under[L.sq[k]]; // its surface, and the surfaces that share each leg (a break's); and the mount that its square lies at, plus 1, and 16 times its bay (proc/weigh.js's under)
     }
     let en = off.E;
     for (let j = 0; j < n; j++) {
@@ -88,7 +88,7 @@ FBF.air = (function () {
     }
     covers.forEach((c, t) => { const o = (off.C + 2 * t) * 4; for (let i = 0; i < 4; i++) u[o + i] = c.j[i]; f[o + 4] = c.area; f[o + 5] = c.chord; u[o + 6] = c.s; }); // and its square (build 136)
     { const at = []; let o = off.T + pj.length; for (const kl of ks) { at.push(o); for (const k of kl) u[(o++) * 4] = k; } pj.forEach((e, t) => { const q = (off.T + t) * 4; u[q] = e[0]; u[q + 1] = ks.length ? at[e[1]] : 0; u[q + 2] = ks.length ? ks[e[1]].length | (St.propTwin ? pj.findIndex((r) => r[1] === St.propTwin[e[1]]) + 1 : 0) << 16 : 0; f[q + 3] = St.propX ? St.propX[e[1]] : 0; }); } // build 166: each prop's joint, and its band spar (build 209: and in the count's high half the table's entry, plus one, of the prop that goes before it, proc/frame.js's propTwin); build 167: w the prop's place along the span (m), for its share of the pull
-    const none = new Uint32Array(St.nS + St.nQ), whole = new Float64Array(St.nQ); for (let q = 0; q < St.nQ; q++) whole[q] = FBF.energy.paper(St, none, St.nS + 2 * q) + FBF.energy.paper(St, none, St.nS + 2 * q + 1); // a square's two ties' shares whole
+    f.set(FBF.weigh.table(St), at4 * 4); const none = new Uint32Array(St.nS + St.nQ), whole = new Float64Array(St.nQ); for (let q = 0; q < St.nQ; q++) whole[q] = FBF.energy.paper(St, none, St.nS + 2 * q) + FBF.energy.paper(St, none, St.nS + 2 * q + 1); // a square's two ties' shares whole
     return { onS: onS, bows: bows, L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
   }
   const NONE = 0xFFFFFFFF;
@@ -115,8 +115,8 @@ FBF.air = (function () {
   function view(Air, St, built, mrk, vane) { // build 156: the lattice of the plane as built (proc/grown.js), for its rigid trim: a panel with a joint that is not built is out of the solve (the lattice's dead
     // set), and a stick or a covering square with such a joint has no drag. The design's model stays as it is. mrk (build 161, for the auto trim: proc/trim.js): the marks of the plane as it
     // stands. A square whose paper holds nothing is out too, and one whose paper holds a share pushes with that share (held), as the step's air takes it
-    const L = Air.L, m = L.model, N = L.N, panels = m.panels.map((p) => Object.assign({}, p)), cov = new Uint8Array(N); let out = 0;
-    for (let k = 0; k < N; k++) { let on = true; for (let e = 0; e < 4; e++) if (!built[L.host[k * 4 + e]]) on = false; const hd = on && mrk ? held(Air, St, mrk, L.sq[k]) : 1; if (!on || hd === 0) { panels[k].fill = 0; cov[k] = 1; out++; } else if (hd < 1) panels[k].fill = Air.fill0[k] * hd; }
+    const L = Air.L, m = L.model, N = L.N, panels = m.panels.map((p) => Object.assign({}, p)), cov = new Uint8Array(N), hung = FBF.weigh.some(St); let out = 0;
+    for (let k = 0; k < N; k++) { let on = true; for (let e = 0; e < 4; e++) if (!built[L.host[k * 4 + e]]) on = false; const hd = on && mrk ? held(Air, St, mrk, L.sq[k]) : 1; if (!on || hd === 0) { panels[k].fill = 0; cov[k] = 1; out++; } else { const hg = mrk && hung ? hd * FBF.weigh.lift(St, L.sq[k]) : hd; if (hg < 1) panels[k].fill = Air.fill0[k] * hg; } } // (hung: guns stand on the plane, and the paper under them gives no lift)
     { const P = [], F = panels.map((p) => p.alphaS); for (let k = 0; k < N; k++) if (!cov[k]) P.push(k); onsets(L, P, F); for (let k = 0; k < N; k++) panels[k].alphaS = Math.fround(F[k]); } // build 205: the stall onset of the plane as it stands, as the step's lattice has it
     const v = Object.assign({}, m, { panels: panels, b: new Float64Array(N), G: new Float64Array(N), ws: new Float64Array(N), T: new Float64Array(m.nStrips), Ns: new Float64Array(m.nStrips), KJ: new Float64Array(3 * N), pn: new Float64Array(N), pf: new Float64Array(3 * N), nrm: panels.map((p) => p.n), Rmap: new Map(), dk: null, lc: null, gw: null, nz: null });
     FBF.lattice.deadPanels({ model: v, fillCov: cov });
