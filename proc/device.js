@@ -142,7 +142,7 @@ FBF.device = (function () {
     const w = G.E.slotF[G.C.k % L.slots][71]; if (!(w === 1) || G.C.d > 0.02) return; // (1: the newest step flew free)
     M.at += Q.sdt; M.lost += Q.sdt * (1 - Q.load); if (M.at < CALM) return; const lost = M.lost / M.at; M.at = 0; M.lost = 0; if (!(lost > LOST)) return;
     const slow = Math.round(hz / SLOW); if (!Q.fixed && Q.N < Math.min(slow, Q.Nmax)) { M.slow = Math.min(M.slow, r); M.last = 'pictures at ' + SLOW + ' a second from ' + r + ' engines on'; return; }
-    if (T.rate * Q.slotMs + SLOW * PIP * Q.drawMs <= ROOM) return; // (at a fixed 60 pictures a second the player chose them)
+    if (T.rate * F.pacer.priceOf(Q, F.pacer.PAIR) + SLOW * PIP * Q.drawMs <= ROOM) return; // (at a fixed 60 pictures a second the player chose them. Build 338: at the price of a step of a calm flight, as in the self test. Up to build 337 it was the price of the newest steps of any kind. So a flight with two hits in trees left Tony's phone with "at the most 1 engines", 2026-12-29, where its calm steps leave room for five)
     M.cap = Math.max(1, r - 1); M.last = 'at the most ' + M.cap + ' engines, since the GPU kept up with ' + (100 * (1 - lost)).toFixed(0) + '% of ' + r;
   }
   function line(hz) { // for the accept test's report

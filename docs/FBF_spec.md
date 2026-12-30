@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 337 against the game
+### 2.1 Build 338 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 337):
+**Built** (the new code, builds 95 to 338):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -2104,7 +2104,7 @@ These rules came from faults that the builds found. Keep them.
 
 - **The words of the coarse correction's kernels stay as they are** [b255]: in builds 253 and 254 the coarse correction came out as garbage on Tony's phone and right on the software GPU, and the crashes broke a fifth of what they should (2026-12-26, 10:43: "Damage is way down in crashes. In a bad way."). His log of build 255 names the words: a `continue` at the head of `blkK`'s loop. The same line in `blkA`'s loop runs right there, and so does each other change of those builds. A new change of these kernels goes into the accept test first, beside the game's own text (`solveTexts` and `texted` in commit c4903a8 show how), and into the game after his log says that it is right.
 - **An error in a picture costs that picture alone** [b337, Claude's, after Tony's black screen of 2026-12-29, 19:08]: the small viewport records into orders of its own. If the page's own code fails in it, the big picture still shows, and if it fails in the big picture, the steps still go on. The status line names the part that stops and the place in the code.
-- **The page says it when the GPU fails** [b254, b255]: a wrong answer, a GPU error, 8 s with no answer, or a coarse correction that is thrown away in more than a quarter of 240 steps stands in the status line, in one line that Tony can send (it found the fault of build 259). A wrong answer stops the steps.
+- **The page says it when the GPU fails** [b254, b255]: a wrong answer, a GPU error, 8 s with no answer, or a coarse correction that is thrown away in more than a quarter of 240 steps stands in the status line, in one line that Tony can send (it found the fault of build 259). A wrong answer stops the steps. The line of a GPU error goes 20 s after the newest one [b338], and the copied numbers keep the count and the first one.
 - Data in typed arrays, as a struct of arrays. No object for each stick.
 - The game makes every pool, buffer and pipeline at load. The frame loop and the physics step allocate nothing.
 - A warm-up runs every code path before play (Tony's call 1A at build 87).

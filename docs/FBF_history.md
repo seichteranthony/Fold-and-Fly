@@ -4333,3 +4333,16 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **An error in a picture costs that picture alone.** If the small viewport fails, the game goes on without it, and the line names it.
 
 **Checks here.** The same error came in the lab on build 336 with the plane low over ground that stands 45 m over the floor: 13 of 24 pictures failed. On this build all 24 came. Flights at 24 places all along the valley drew both pictures with no error. With an error put into each small viewport on purpose, the big picture and the steps went on. All 611 unit tests pass.
+
+### Build 338: a smaller plane with no fault (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 20:06 local, sent a picture of build 337 with a GPU error, and at 20:07: "I had just told the plane to get smaller."
+
+**What was wrong.** A change of size has a second drawing for the cabin's half. With no part of it on the plane its list was shorter than one entry, and the GPU threw those pictures away. The line stayed over the picture until the page was loaded again.
+
+**What changed.**
+- **The list has room for one entry at the least.** The lab got the same error on build 337, and none on this build.
+- **The line of a GPU error goes after 20 s**, and the copied numbers keep it.
+- **The engine limit** goes by the calm steps alone. His log of build 337 said "at the most 1 engines" after two hits in trees, and his phone's calm steps leave room for five.
+
+**Checks here.** The unit tests of the self test (9) and of the small viewport pass, and the page draws at places along the valley with no error.

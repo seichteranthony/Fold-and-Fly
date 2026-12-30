@@ -85,5 +85,5 @@ FBF.pacer = (function () {
   const SEEN = new Float64Array(KINDS);
   function middle(p, o, c) { const a = p[o + 1], b = p[o + 2]; p[o] = a; p[o + 1] = b; p[o + 2] = c; return a === 0 || b === 0 ? c : Math.max(Math.min(a, b), Math.min(Math.max(a, b), c)); } // the newest reading c joins the last two at p[o]: the middle one of the three, so one odd answer moves nothing
   function lateFrame(Q, late) { if (Q.timed) return; if (late) Q.allow = Math.max(0.2, 0.7 * Q.allow); else Q.allow = Math.min(FBF.TIME.kmax, Q.allow + 0.05); } // a device with no timestamps: the frames' lateness alone
-  return { make: make, tick: tick, skip: skip, relax: relax, load: load, room: room, refill: refill, may: may, spend: spend, kindOf: kindOf, priceOf: priceOf, KINDS: KINDS, begins: begins, answered: answered, lateFrame: lateFrame };
+  return { make: make, tick: tick, skip: skip, relax: relax, load: load, room: room, refill: refill, may: may, spend: spend, kindOf: kindOf, priceOf: priceOf, KINDS: KINDS, PAIR: PAIR, begins: begins, answered: answered, lateFrame: lateFrame };
 })();
