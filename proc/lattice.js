@@ -168,7 +168,7 @@ FBF.lattice = (function () {
               C: mul(add(lerp(la, ta, 0.75), lerp(lb, tb, 0.75)), 0.5), Pc: mul(add(add(la, ta), add(lb, tb)), 0.25), n: s.n, area: q.c.area / (nu * nw),
               chord: Math.max(1e-3, chord), control: null, corners: [la, lb, tb, ta],
               strip: i * nw + iw, front: j === 0 && iu === 0 && !upright, roundLE: !!s.roundLE, cosL: cosL, e1: s.e1, fill: 1,
-              alphaS: 0, alphaW: 0, legCore2: 0, wakeA: null, wakeB: null, shareA: null, shareB: null, gs: 0, // set by the model: here so every panel has one shape (build 86)
+              alphaS: 0, alphaW: 0, legCore2: 0, wakeA: null, wakeB: null, shareA: null, shareB: null, gs: 0, bow: 0, // set by the model: here so every panel has one shape (build 86)
               cell: q.c
             });
           }
@@ -245,7 +245,7 @@ FBF.lattice = (function () {
     // stalled panel's circulation induces only that share on the others (build 72): a wing falling flat no longer drives
     // huge sideways forces on its fins through an attached-flow circulation it does not have
     const ws = model.ws || (model.ws = new Float64Array(N)), shareInd = !!model.sticks;
-    for (let k = 0; k < N; k++) { if (lc && G[k] === 0) { ws[k] = 1; continue; } const p = P[k], n = nrm[k], uc = uAt(p.Pc); if (fv) { uc[0] -= fv[3 * k]; uc[1] -= fv[3 * k + 1]; uc[2] -= fv[3 * k + 2]; } const un = uc[0] * n[0] + uc[1] * n[1] + uc[2] * n[2], ut = Math.hypot(uc[0] - un * n[0], uc[1] - un * n[1], uc[2] - un * n[2]); ws[k] = 1 / (1 + Math.exp((Math.abs(Math.atan2(un, ut)) - p.alphaS) / p.alphaW)); }
+    for (let k = 0; k < N; k++) { if (lc && G[k] === 0) { ws[k] = 1; continue; } const p = P[k], n = nrm[k], uc = uAt(p.Pc); if (fv) { uc[0] -= fv[3 * k]; uc[1] -= fv[3 * k + 1]; uc[2] -= fv[3 * k + 2]; } const un = uc[0] * n[0] + uc[1] * n[1] + uc[2] * n[2], ut = Math.hypot(uc[0] - un * n[0], uc[1] - un * n[1], uc[2] - un * n[2]); ws[k] = 1 / (1 + Math.exp((Math.abs(Math.atan2(un, ut) - p.bow) - p.alphaS) / p.alphaW)); } // (p.bow, build 341: how far the panel's arch turns it, proc/air.js: air follows an arch, so the angle that lets go is its strip's, not the panel's own)
     // build 224: gw: each panel's flow as the others feel it, and nz: the panels with one. A panel with none gives nothing and has no force, so the sums below leave it out: the same numbers, in a quarter of the time or less
     const gw = model.gw && model.gw.length === N ? model.gw : (model.gw = new Float64Array(N)), nz = model.nz && model.nz.length === N ? model.nz : (model.nz = new Int32Array(N)); let n1 = 0;
     for (let j = 0; j < N; j++) { const g = shareInd ? G[j] * ws[j] * P[j].fill : G[j]; gw[j] = g; if (g !== 0) nz[n1++] = j; }
@@ -278,7 +278,7 @@ FBF.lattice = (function () {
       const un = uc[0] * n[0] + uc[1] * n[1] + uc[2] * n[2];
       const tx = uc[0] - un * n[0], ty = uc[1] - un * n[1], tz = uc[2] - un * n[2], ut = Math.hypot(tx, ty, tz);
       const alpha = Math.atan2(un, ut), q = 0.5 * rho * (un * un + ut * ut);
-      const w = 1 / (1 + Math.exp((Math.abs(alpha) - p.alphaS) / p.alphaW));
+      const w = 1 / (1 + Math.exp((Math.abs(alpha - p.bow) - p.alphaS) / p.alphaW));
       if (w < 0.5) stalled += p.area;
       if (w < attached && Math.abs(n[2]) >= 0.7) attached = w; // the lifting panels' flow: 1 fully attached, 0 a flat plate
       const nForce = w * nVortex + (1 - w) * PHYS.plate.cn90 * q * p.area * Math.sin(alpha);

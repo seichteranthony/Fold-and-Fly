@@ -1614,6 +1614,7 @@ fn rkHit(id: u32, dt: f32) { // the stone meets the part id: what breaks, and th
 
 fn stress(t: u32) -> f32 { let lt = lnk[t]; let d = bitcast<f32>(lt.z); return max(0.0, 2.0 * lne[3u * t].w * (length(dif(xP(lt.y), xP(lt.x))) - d) / d); } // a paper tie's strips' stress (N/m): 2 k (l - d) / d on its square's diagonal d in pull, and none in push (Tony at build 117)
 var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<workgroup> ovn: array<u32, 64>;
+const WIND = 1.25; // proc/loot.js's (test/unit.js holds them together)
 @compute @workgroup_size(64) fn over(@builtin(local_invocation_index) li: u32) { // build 190 (Tony, 2026-12-16, 21:25 to 21:41; test/cpu_step.js's over), one workgroup after press: overspeed. While
   // the air acts, a glued paper seam of the plane lets go when its square's airspeed (the mean velocity of its four corners, less the wind) passes Wd.s.y times the seam's dice, one seam at a
   // time: the charge (pcs's header + 8) fills with the slots' game time in whole microseconds up to Wd.s.z, and when it is full the seam most past its limit lets go (the lowest seam on a tie)
@@ -1629,10 +1630,10 @@ var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<work
   for (var s = li; s < nQ(); s += 64u) {
     let m = mrk[D.s.y + s]; let cr = sqr[SQ * s]; let was = mrk[P0 + s] & 4u; mrk[P0 + s] = 0u;
     if (!(onHere(cr.x) && onHere(cr.y) && onHere(cr.z) && onHere(cr.w)) || (m == 0u && !go)) { continue; } // the plane's paper only: debris keeps its paper until it leaves
-    let sp = length(0.25 * (vel[cr.x].xyz + vel[cr.y].xyz + vel[cr.z].xyz + vel[cr.w].xyz) - S.wind.xyz); let ed = sqr[SQ * s + 1u]; let cn = mrk[cntAt(D.s.y + s)];
+    let sp = length(0.25 * (vel[cr.x].xyz + vel[cr.y].xyz + vel[cr.z].xyz + vel[cr.w].xyz) - S.wind.xyz); let ed = sqr[SQ * s + 1u]; let cn = mrk[cntAt(D.s.y + s)]; let lim = Wd.s.y * select(1.0, WIND, (cn & 0xF000u) != 0u); // build 341: feathers stand more speed (proc/loot.js's WIND)
     if (m != 0u) { // build 192: the paper's flag
       var f = select(0u, 2u, shape(s, select(15u, 7u, ed.w == NONE), cn + 1u) != 0u || thruAt(cr.x) || thruAt(cr.y) || thruAt(cr.z) || thruAt(cr.w)); // build 230: a joint with no glued end left holds no new paper either
-      for (var e = 0u; e < 4u; e++) { if (air && ed[e] != NONE && sp / (Wd.s.y * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn + 1u)) >= 1.0) { f |= 1u; } }
+      for (var e = 0u; e < 4u; e++) { if (air && ed[e] != NONE && sp / (lim * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn + 1u)) >= 1.0) { f |= 1u; } }
       if (m == Q_NONE) { let t0 = lnk[D.s.y + 2u * s]; let t1 = lnk[D.s.y + 2u * s + 1u]; f |= select(was, 4u, max(far(t0.x, t0.y, bitcast<f32>(t0.z)), far(t1.x, t1.y, bitcast<f32>(t1.z))) >= Wd.b.x * Wd.cap[9].w); }
       mrk[P0 + s] = f; nf += min(f, 1u);
     }
@@ -1643,7 +1644,7 @@ var<workgroup> ovr: array<f32, 64>; var<workgroup> ovi: array<u32, 64>; var<work
       for (var e = 0u; e < 4u; e++) {
         let k = ed[e];
         if (k == NONE || ((m >> e) & 1u) != 0u || (mrk[k] & (B_SNAP | B_SEV)) != 0u) { continue; } // a seam that holds (glued)
-        let r = sp / (Wd.s.y * zip * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn));
+        let r = sp / (lim * zip * seamShare(D.s.y + 2u * s + (e >> 1u), e & 1u, cn));
         if (r >= 1.0 && r > br) { br = r; bi = 4u * s + e; }
       }
     }
@@ -2563,8 +2564,13 @@ fn atanP(un: f32, ut: f32) -> f32 { // atan2(un, ut) for ut >= 0 (ut and un both
   if (au <= ut) { return select(0.0, atanA(un / ut), ut > 0.0); }
   return sign(un) * (1.5707964 - atanA(ut / au));
 }
-fn attached(un: f32, ut: f32, k: u32, b: u32) -> f32 { // a panel's attached share from its angle to its own air (the stall blend). Build 205: its stall onset is its body's (airM, in the frame at b), and an upright panel's is its own surface's
-  let own = apan(k, 7u).w; let al = select(adn[b + 4u].w, own, apan(k, 8u).w <= UPRIGHT); return 1.0 / (1.0 + exp((abs(atanP(un, ut)) - al) / apan(k, 8u).x));
+const ARCH = 0.06; // proc/air.js's (test/unit.js holds them together)
+fn plumed(s: u32) -> bool { return ((mrk[cntAt(D.s.y + s)] >> 12u) & 15u) != 0u; } // build 341: does square s wear feathers (proc/loot.js's kindOf of its count's word)
+fn bowed(k: u32) -> f32 { // build 341: how far panel k is turned by its strip's arch (rad, its trailing edge down): on a wing, once its square wears feathers (proc/air.js's bow)
+  let q = bitcast<vec4<u32>>(apan(k, 9u)); if ((q.x & 4u) == 0u || !plumed(q.w)) { return 0.0; } return 4.0 * ARCH * (2.0 * (f32(k - q.y) + 0.75) / f32(q.z) - 1.0);
+}
+fn attached(un: f32, ut: f32, bend: f32, k: u32, b: u32) -> f32 { // a panel's attached share from its angle to its own air (the stall blend), less its arch's own turn bend: air follows an arch. Build 205: its stall onset is its body's (airM, in the frame at b), and an upright panel's is its own surface's
+  let own = apan(k, 7u).w; let al = select(adn[b + 4u].w, own, apan(k, 8u).w <= UPRIGHT); return 1.0 / (1.0 + exp((abs(atanP(un, ut) - bend) - al) / apan(k, 8u).x));
 }
 
 fn paperOn(s: u32) -> f32 { // the share of square s's tension field that is still glued, against its share when whole (build 136; glue0's shares of its two ties, added): 1 whole, 1/2 with one edge
@@ -2655,18 +2661,19 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
   let b = select(0u, afr(p), !off && p != main); let rt = select(main, p, !off); // its frame: its body's own while it lifts, else the plane's. rt: the frame's least joint
   let R = frR(b); let Rt = transpose(R); let dc = adn[b + 3u].xyz; let vc = adn[b + 4u].xyz; let om = adn[b + 5u].xyz; let x0 = xP(rt);
   let d0 = dif(xP(h.x), x0); let d1 = dif(xP(h.y), x0); let d2 = dif(xP(h.z), x0); let d3 = dif(xP(h.w), x0);
-  let nw = apan(k, 8u).z * normalize(select(cross(d2 - d0, d3 - d1), cross(dif(xP(h.z), xP(h.x)), dif(xP(h.w), xP(h.y))), off)); // the square's own normal (its diagonals' cross product), on the panel's side. A part that left may be far from the plane's least joint, so its diagonals come from its own joints
+  var nw = apan(k, 8u).z * normalize(select(cross(d2 - d0, d3 - d1), cross(dif(xP(h.z), xP(h.x)), dif(xP(h.w), xP(h.y))), off)); // the square's own normal (its diagonals' cross product), on the panel's side. A part that left may be far from the plane's least joint, so its diagonals come from its own joints
+  let bend = select(bowed(k), 0.0, off); if (bend != 0.0) { nw = normalize(nw - bend * R[1]); } // build 341: a wing's feathers are arched: the panel leans along its body's chord
   let V = w.x * (vel[h.x].xyz - vc - cross(om, d0 - dc)) + w.y * (vel[h.y].xyz - vc - cross(om, d1 - dc)) + w.z * (vel[h.z].xyz - vc - cross(om, d2 - dc)) + w.w * (vel[h.w].xyz - vc - cross(om, d3 - dc));
   let nb = Rt * nw; var Vb = Rt * V;
   let uC = frU(b, apan(k, 3u).xyz) - Vb; let uP = frU(b, apan(k, 5u).xyz) - Vb; let un = dot(uP, nb); let ut = length(uP - un * nb);
   let fill = apan(k, 6u).w * paperOn(bitcast<u32>(apan(k, 9u).w)); // build 136: the panel's paper that still holds. A panel with none holds no flow (build 94's dead panel, build 92)
-  var ws = attached(un, ut, k, b);
+  var ws = attached(un, ut, bend, k, b);
   if (off) { // build 137: a part that left flies on its own, each of its squares a flat plate in the air (airF with no attached share). Its own speed here is such that airF's air past its
     // control point is the wind less the square's own velocity there
     Vb = frU(b, apan(k, 5u).xyz) - Rt * (S.wind.xyz - (w.x * vel[h.x].xyz + w.y * vel[h.y].xyz + w.z * vel[h.z].xyz + w.w * vel[h.w].xyz)); ws = 0.0;
   }
   adn[adyn(k, 0u)] = vec4<f32>(nb, select(-dot(uC, nb), 0.0, fill == 0.0 || off)); adn[adyn(k, 1u)] = vec4<f32>(Vb, ws); adn[adyn(k, 2u)] = vec4<f32>(nw, fill);
-  adn[adyn(k, 7u)] = vec4<f32>(select(-1.0, f32(g), one && fill > 0.0), 0.0, select(0.0, 1.0, off), bitcast<f32>(b)); // x: the block that it belongs to now, or -1 (airQ); z: 1 for a panel that does not lift; w: where its frame starts (build 145)
+  adn[adyn(k, 7u)] = vec4<f32>(select(-1.0, f32(g), one && fill > 0.0), bend, select(0.0, 1.0, off), bitcast<f32>(b)); // x: the block that it belongs to now, or -1 (airQ); y: its arch's turn (airF; build 341); z: 1 for a panel that does not lift; w: where its frame starts (build 145)
 }
 var<workgroup> wql: array<atomic<u32>, 64>; var<workgroup> wqj: array<atomic<u32>, 64>; var<workgroup> wqb: atomic<u32>;
 @compute @workgroup_size(64) fn airQ(@builtin(local_invocation_index) li: u32) { // build 240: which panels change the solved form in this step: the lowest CH of those that must leave it, or, when none must, the lowest CH of those that wait to join. One workgroup, and its threads share the panels (2048 at the most; build 244: every 64th panel to a thread, where builds 240 to 242 gave 32 in a row to each of 13 threads)
@@ -2817,7 +2824,7 @@ fn inv4(m: array<vec4<f32>, 4>) -> array<vec4<f32>, 4> { // the inverse of a sma
     if (T > 0.0) { nV += select(-1.0, 1.0, Ns >= 0.0) * T / max(apan(k, 5u).w, 0.15); }
   }
   let b = fbase(k); let uc = frU(b, apan(k, 5u).xyz) - adn[adyn(k, 1u)].xyz; let un = dot(uc, n); let t = uc - un * n; let ut = length(t); let sp = length(uc); // build 145: in the panel's own frame
-  let w = select(attached(un, ut, k, b), 0.0, adn[adyn(k, 7u)].z != 0.0); let area = apan(k, 3u).w; let fill = adn[adyn(k, 2u)].w; let q = 0.5 * rho * (un * un + ut * ut); // the fill in this slot (build 136). A panel of a part that left has no attached share: a flat plate (build 137)
+  let w = select(attached(un, ut, adn[adyn(k, 7u)].y, k, b), 0.0, adn[adyn(k, 7u)].z != 0.0); let area = apan(k, 3u).w; let fill = adn[adyn(k, 2u)].w; let q = 0.5 * rho * (un * un + ut * ut); // the fill in this slot (build 136). A panel of a part that left has no attached share: a flat plate (build 137)
   let pl = (1.0 - w) * cn90 * q * area * (un / max(sqrt(un * un + ut * ut), 1e-20)); // the flat plate's share: cn90 q A sin(a), and sin(a) is un over the speed
   var Fn = n * (w * nV + pl);
   if ((fl.x & 2u) != 0u) { Fn = w * kj.xyz + n * pl; }
@@ -2926,6 +2933,14 @@ fn holdShare(k: u32, t: f32, j: u32) -> f32 { // the share of a hold's load that
 }
 const BAREDRAG = 4.0; // PHYS.build.stick.cd over cdEdge (test/unit.js holds them together)
 fn gonePaper(s: u32) -> bool { return s == 1023u || (mrk[D.s.y + s] & 15u) == 15u; } // is there no paper on square s (1023: no square)
+fn exposed(q: u32) -> f32 { // proc/air.js's: a stick's drag now over the design's, by its word there. Build 222: a stick along paper edges (bit 30) is bare once none of its squares has a covering, with four times the drag. Build 341: feathers lie over the wood that they touch, so it has the share of its drag that its squares of paper are
+  if (q < 0x40000000u) { return 1.0; }
+  let a = q & 1023u; let b = (q >> 10u) & 1023u; let c = (q >> 20u) & 1023u; let c0 = cntAt(D.s.y);
+  if (((mrk[c0 + a] | mrk[c0 + b] | mrk[c0 + c]) & 0xF000u) == 0u) { return select(1.0, BAREDRAG, (q & 0x40000000u) != 0u && gonePaper(a) && gonePaper(b) && gonePaper(c)); } // no feathers near it (a 1023, no square, reads another part's word there: then the loop below finds the same)
+  var n = 0u; var f = 0u; for (var i = 0u; i < 30u; i += 10u) { let s = (q >> i) & 1023u; if (!gonePaper(s)) { n++; if (plumed(s)) { f++; } } }
+  if (n == 0u) { return select(1.0, BAREDRAG, (q & 0x40000000u) != 0u); }
+  return select(f32(n - f) / f32(n), 1.0, f == 0u);
+}
 @compute @workgroup_size(64) fn airJ(@builtin(global_invocation_id) gi: vec3<u32>) { // each joint's force from the air and its damping block, into yb: its panels' forces at the point where the air applies each
   // (between the control point, stalled, and the bound vortex's middle, attached), its sticks' cross-flow drag (half a stick each), and its covering squares' friction (a quarter each)
   let j = gi.x;
@@ -2943,8 +2958,7 @@ fn gonePaper(s: u32) -> bool { return s == 1023u || (mrk[D.s.y + s] & 15u) == 15
     let en = ast[e]; e++; let k = bitcast<u32>(en.x); let o = bitcast<u32>(en.y);
     if ((mrk[k] & (B_SNAP | B_SEV)) != 0u) { continue; } // a snapped or severed stick has none
     let d = normalize(dif(xP(o), xj)); let u = wind - 0.5 * (vj + vel[o].xyz); let p = u - dot(u, d) * d;
-    let q = bitcast<u32>(en.w); let bare4 = (q & 0x40000000u) != 0u && gonePaper(q & 1023u) && gonePaper((q >> 10u) & 1023u) && gonePaper((q >> 20u) & 1023u); // build 222 (proc/air.js's exposed): a stick along paper edges is bare once none of its squares has paper, with four times the drag
-    f += (select(1.0, BAREDRAG, bare4) * en.z * length(p)) * p;
+    f += (exposed(bitcast<u32>(en.w)) * en.z * length(p)) * p;
   }
   for (var i = 0u; i < tb.w; i++) {
     let t = bitcast<u32>(ast[e].x); e++; let cj = bitcast<vec4<u32>>(ast[D.b.y + 2u * t]); let cp = ast[D.b.y + 2u * t + 1u];

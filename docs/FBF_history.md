@@ -4376,3 +4376,19 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **What it costs.** On the software GPU a plane all in feathers makes a picture 7 to 9% dearer than plain paper, about as much as the feathers of build 262 did. The squares add no draw call. The falling feathers share the draw of the scraps of cut paper, and their lines share the draw of the birds' strokes.
 
 **Checks here.** 618 of 618 unit tests, one of them new. Hits on a merlin, a jay and a peacock in light and dark mode, and a plane in the colors of each kind but the goose's, with no error. A merlin's five feathers all came on board within a second. Not seen on a phone.
+
+### Build 341: the feathers fly (2026-12-30)
+
+**Why.** Tony, 2026-12-29, 21:09 UTC: "It's meant to have much less drag, more lift, and be faster." 21:10: "Same engine and shape though. Not a whole new thing. This is meant to be a thing we slowly shift the paper to. It's better paper." 2026-12-30, 02:56 UTC, to a choice of two sets of numbers: "Make it stronger". Build 340 gave the feathers their look. This build is their flight.
+
+**What changed.**
+- **Less drag** (`pack` and `exposed` in `proc/air.js`, `exposed` in `particle/frame.wgsl`; spec 6.5 and 12.18): the wood along the paper's edges and the braces make 42 to 45% of the plane's drag in level flight. A feather square's plumes lie over the wood at it, so a stick has the share of its drag that its squares of paper are among its squares. Between feathers alone it has none.
+- **More lift** (`ARCH` and `bowsOf` in `proc/air.js`, `bowed` in `particle/frame.wgsl`): a wing's strip of feathers is arched by 6% of its chord, as a bird's wing is. Each feather square bends its own part of that arch. The air follows it, so the angle at which the flow lets go is the strip's, not the panel's own (`bow` in `proc/lattice.js`). The tail and the fins stay flat.
+- **Faster** (`paper` and `more` in `job` of `proc/trim.js`; spec 9.4): less drag alone makes the plane only climb better, because the auto trim held the slow edge of its flight. On a plane that wears feathers it now holds the lower attack at which the same throttle takes it along the same path as with paper. What the feathers save is speed.
+- **A square of feathers stands 1.25 times the speed** that overspeed gives paper (`WIND` in `proc/loot.js`), since a plane all in feathers flies a quarter faster.
+- **The spider dresses the body too** (`tips` in `proc/spider.js`), after the wing and the tail, from the nose back.
+- A plane of paper flies as before, to the last digit.
+
+**The numbers**, on the same throttle at the center, from paper to all feathers: 3.37 to 4.16 m/s with one engine, 4.03 to 5.11 with two, 3.76 to 4.78 with three. Level flight takes 34 to 40% less thrust, so a band lasts longer. At full throttle each climbs as steeply as with paper, 11 to 15% faster. With half of the squares in feathers the gain is about half.
+
+**Checks here.** 621 of 621 unit tests, three of them new. The step's air on the CPU and the trim's lattice agree on feathers to 2 parts in 10 million of the weight. The GPU's air chain agrees with the CPU's to 0.02 uN a joint with feathers on two squares in five and on all (the accept test's row `air`). The plane as a rigid body with one, two and three engines, in paper, half and all feathers: level, full throttle, engines off, turns, kicks of 30 degrees and pushes on the tail, each steady, and it stalls less. The live plane on the CPU step: 3.36 and 4.16 m/s at the same lever, a take-off 2 s after the throttle with both. Not flown on a phone.

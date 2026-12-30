@@ -19,7 +19,7 @@ FBF.cpuAir = (function () {
     for (let k = 0; k < N; k++) { e.fill(0); e[k] = 1; FBF.lattice.luSolve(m.lu, e, col); self[k] = col[k]; for (let i = 0; i < N; i++) inv[i * N + k] = col[i]; } // the solved form, and its diagonal: a panel's circulation for a unit of its own normal wash
     for (let s = 0; s < St.nQ; s++) whole[s] = FBF.energy.paper(St, none, St.nS + 2 * s) + FBF.energy.paper(St, none, St.nS + 2 * s + 1); // a square's two ties' shares when whole: 2, and 1 for a strip with its free edge
     // Build 136, lost paper: fill0 each panel's fill by design; agr and S: each panel's place in the solved form, and the form (build 240); want: the block that each belongs to now, or -1; change: what the last call changed
-    return { agv: new Float64Array(N), Gn: new Float64Array(N), Xc: new Float64Array(N), Xm: new Float64Array(3 * N), src: new Array(N).fill(null), Cw: new Float64Array(3 * N), Mw: new Float64Array(3 * N), // build 146
+    return { bows: FBF.air.bowsOf(St, L), agv: new Float64Array(N), Gn: new Float64Array(N), Xc: new Float64Array(N), Xm: new Float64Array(3 * N), src: new Array(N).fill(null), Cw: new Float64Array(3 * N), Mw: new Float64Array(3 * N), // build 146
       agr: new Uint32Array(N), S: Float64Array.from(inv), cu: new Float64Array(N), cv: new Float64Array(N), want: new Float64Array(N), change: { kind: 0, at: [], to: [], wait: 0, cross: false }, stall0: Float32Array.from(m.panels.map((p) => p.alphaS)), stall: Float32Array.from(m.panels.map((p) => p.alphaS)), pfW: new Float64Array(3 * N), ckN: new Float64Array(N), wsN: new Float64Array(N), St: St, L: L, n: n, N: N, P0: P0, self: self, inv: inv, whole: whole, fill0: Float64Array.from(m.panels.map((p) => p.fill)), fillNow: new Float64Array(N), off: new Uint8Array(N), mp: new Float64Array(n), pc: null, pcn: [0, 0, 0], F: new Float64Array(19), f: new Float64Array(3 * n), c: new Float64Array(6 * n), nw: new Float64Array(3 * N), fio: { N: m.panels.map(() => [0, 0, 1]), V: new Float64Array(3 * N), pf: new Float64Array(3 * N) }, vb: [0, 0, 0], wb: [0, 0, 0], R: new Float64Array(9), cm: [0, 0, 0], vcm: [0, 0, 0], om: [0, 0, 0], air: null };
   }
   function held(A, O, s) { return O.brk ? (FBF.energy.paper(A.St, O.brk, A.St.nS + 2 * s) + FBF.energy.paper(A.St, O.brk, A.St.nS + 2 * s + 1)) / A.whole[s] : 1; } // the share of square s's tension field that is still glued, against its share when whole (frame.wgsl's paperOn)
@@ -89,6 +89,7 @@ FBF.cpuAir = (function () {
     }
     const groups = []; for (let k = 0; k < N; k++) if (!A.off[k] && agr[k] !== NONE && groups.indexOf(agr[k]) < 0) groups.push(agr[k]); groups.sort((a, b) => a - b);
     const frames = new Map(); for (const g of groups) { const body = g === 0 ? pc.main : g - 1; frames.set(g, body === pc.main ? pl : frameOf(A, O, body, wind)); }
+    if (O.vane) for (let k = 0; k < N; k++) { m.panels[k].bow = 0; const d = A.off[k] || agr[k] === NONE || !FBF.air.feather(O.vane, L.sq[k]) ? 0 : A.bows[k]; if (d === 0) continue; m.panels[k].bow = d; const y = frames.get(agr[k]).toW([0, d, 0]), i = k * 3, a = A.nw[i] - y[0], b = A.nw[i + 1] - y[1], c = A.nw[i + 2] - y[2], q = 1 / Math.sqrt(a * a + b * b + c * c); A.nw[i] = a * q; A.nw[i + 1] = b * q; A.nw[i + 2] = c * q; } // build 341: a wing's feathers are arched (proc/air.js's bow): their panels' normals lean along their body's chord
     A.Xc.fill(0); A.Xm.fill(0); fio.Xc = cross ? A.Xc : null; fio.Xm = null; A.pfW.fill(0); A.ckN.fill(0); A.wsN.fill(0); // build 146: cross, a body other than the plane has a panel that lifts
     if (cross) { // each lifting panel's horseshoe in the world, by its body's frame, and its collocation point's normal wash from the other bodies' circulations of the call before
       for (let k = 0; k < N; k++) {
@@ -168,7 +169,7 @@ FBF.cpuAir = (function () {
     const onS = A.onS || (A.onS = FBF.air.pack(St, m)); for (let k = 0; k < St.nS; k++) { // each stick's drag across its length, at its middle (build 94's); a snapped or severed stick has none
       if (O.brk && (O.brk[k] & 36)) continue;
       const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], st = m.sticks[St.from[k]]; let dx = x[j * 3] - x[i * 3], dy = x[j * 3 + 1] - x[i * 3 + 1], dz = x[j * 3 + 2] - x[i * 3 + 2]; const dl = Math.sqrt(dx * dx + dy * dy + dz * dz); dx /= dl; dy /= dl; dz /= dl;
-      const ux = wind[0] - 0.5 * (v[i * 3] + v[j * 3]), uy = wind[1] - 0.5 * (v[i * 3 + 1] + v[j * 3 + 1]), uz = wind[2] - 0.5 * (v[i * 3 + 2] + v[j * 3 + 2]), ua = ux * dx + uy * dy + uz * dz, px = ux - ua * dx, py = uy - ua * dy, pz = uz - ua * dz, kk = 0.25 * rho * st.cd * (O.brk ? FBF.air.exposed(St, onS[k], O.brk) : 1) * st.w * st.L * Math.sqrt(px * px + py * py + pz * pz); // (build 222: a stick whose paper is gone is bare)
+      const ux = wind[0] - 0.5 * (v[i * 3] + v[j * 3]), uy = wind[1] - 0.5 * (v[i * 3 + 1] + v[j * 3 + 1]), uz = wind[2] - 0.5 * (v[i * 3 + 2] + v[j * 3 + 2]), ua = ux * dx + uy * dy + uz * dz, px = ux - ua * dx, py = uy - ua * dy, pz = uz - ua * dz, kk = 0.25 * rho * st.cd * (O.brk ? FBF.air.exposed(St, onS[k], O.brk, O.vane) : 1) * st.w * st.L * Math.sqrt(px * px + py * py + pz * pz); // (build 222: a stick whose paper is gone is bare)
       f[i * 3] += kk * px; f[i * 3 + 1] += kk * py; f[i * 3 + 2] += kk * pz; f[j * 3] += kk * px; f[j * 3 + 1] += kk * py; f[j * 3 + 2] += kk * pz;
     }
     for (let t = 0; t < L.coverSq.length; t++) { // covering paper on a truss: skin friction along it, no lift (build 94's), a quarter to each corner
@@ -180,7 +181,7 @@ FBF.cpuAir = (function () {
       const hs = held(A, O, s); // the square's paper that still holds: lost paper has no friction (build 136)
       for (const j of [j0, j1, j2, j3]) { f[j * 3] += hs * kk * tx; f[j * 3 + 1] += hs * kk * ty; f[j * 3 + 2] += hs * kk * tz; }
     }
-    for (let k = 0; k < N; k++) { m.panels[k].fill = A.fill0[k]; m.panels[k].alphaS = A.stall0[k]; }
+    for (let k = 0; k < N; k++) { m.panels[k].fill = A.fill0[k]; m.panels[k].alphaS = A.stall0[k]; m.panels[k].bow = 0; }
     if (pull) { const spar = St.props.map((fr, t) => !St.keels[t].some((k) => (O.brk[k] & 64) !== 0)), on = spar.map((q, t) => q && !(St.propTwin[t] >= 0 && spar[St.propTwin[t]])); let lo = Infinity, hi = -Infinity; St.props.forEach((fr, t) => { if (on[t] && fr.length) { const x = Math.fround(St.propX[t]); lo = Math.min(lo, x); hi = Math.max(hi, x); } }); // build 166: a prop pulls once its band spar is built (proc/grown.js's pulls, frame.wgsl's spared). Build 167: the places of the props that pull, as the GPU reads them (f32)
       const all = typeof pull === 'number' ? pull : pull[0]; let en = 0; // en: the entry of the props' table (proc/air.js: a joint of a prop each)
       for (const [t, fr] of St.props.entries()) { if (!on[t]) { en += fr.length; continue; } const sh = FBF.grown.share(Math.fround(St.propX[t]), lo, hi, dif || 0); // build 167: each prop's share of the pull (proc/grown.js's share, frame.wgsl's share)

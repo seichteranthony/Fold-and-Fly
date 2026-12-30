@@ -25,23 +25,37 @@ FBF.air = (function () {
   function onsets(L, P, F) { const v = onset(L, P); for (const k of P) if (flat(L, k)) F[k] = v; } // a body's flat panels take its onset, into F (a number a panel). An upright panel keeps its own surface's, the design's
   // Build 222 (Tony, 2026-12-24, 09:57, on a lean plane: "likely higher drag"): a stick along a paper edge takes the faired drag (PHYS.build.stick.cdEdge) while a square on it still has paper, and the bare one (cd, four times as much) once none has. Up to build 221 it kept the
   // design's, so a plane that lost its coverings flew with less drag. pack: for each stick up to three of its squares, 10 bits each (1023: none), and bit 30 when its drag follows them. It goes with the stick into the joints' lists (particle/frame.wgsl's airJ)
-  const BARE = PHYS.build.stick.cd / PHYS.build.stick.cdEdge, LIVE = 0x40000000;
+  // Build 341 (Tony, 2026-12-29, 21:09Z, on a plane that wears feathers: "It's meant to have much less drag, more lift, and be faster." 21:10Z: "Same engine and shape though. Not a whole new thing. This is meant to be a thing we slowly shift the paper to. It's better paper."
+  // 2026-12-30, 02:56Z, to a choice of two sets of numbers: "Make it stronger"): a feather square (proc/loot.js's kindOf of its count's word) does two things that paper does not. Its plumes lie over the wood at it: a stick has the share of its drag that its squares of
+  // paper are among its squares with a covering. And it is bent as a bird's feather is: a wing's strip whose squares are all feathers is arched by ARCH of its chord. One feather square bends its own part of that arch, so the plane changes square by square. A plane of paper flies as before, to the last digit
+  // So pack has squares for each faired stick: for one along paper edges its own (bit 30: bare once none has paper), for a brace, or an edge that one of the plane's forms has no paper at, the three nearest to it (bit 31: it keeps the design's drag without them)
+  const BARE = PHYS.build.stick.cd / PHYS.build.stick.cdEdge, LIVE = 0x40000000, NEAR = 0x80000000;
+  const ARCH = 0.06; // m a m: how high a wing's strip of feathers is arched over its chord (Claude's number, in the stronger set that Tony chose)
+  const feather = (vane, s) => !!vane && FBF.loot.kindOf(vane[s]) > 0; // does square s wear feathers, by the squares' count words vane (none: all paper)
   function pack(St, m) {
-    const n = new Uint8Array(St.nS), w = new Uint32Array(St.nS).fill(0x3FFFFFFF); if (St.nQ > 1023) return w;
-    for (let s = 0; s < St.nQ; s++) for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k === FBF.frame.NONE || n[k] > 2 || !(m.sticks[St.from[k]].cd < PHYS.build.stick.cd)) continue; w[k] = ((w[k] & ~(1023 << (10 * n[k]))) | (s << (10 * n[k])) | LIVE) >>> 0; n[k]++; }
+    const n = new Uint8Array(St.nS), w = new Uint32Array(St.nS).fill(0x3FFFFFFF), P = St.pos, fair = (k) => m.sticks[St.from[k]].cd < PHYS.build.stick.cd; if (St.nQ > 1023) return w;
+    for (let s = 0; s < St.nQ; s++) for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k === FBF.frame.NONE || n[k] > 2 || !fair(k)) continue; w[k] = ((w[k] & ~(1023 << (10 * n[k]))) | (s << (10 * n[k])) | LIVE) >>> 0; n[k]++; }
     if (St.forms > 1) for (let k = 0; k < St.nS; k++) for (let f = 0; f < St.forms && (w[k] & LIVE); f++) { if (!((St.fmP[k] >> f) & 1)) continue; let has = false; for (let i = 0; i < n[k]; i++) if ((St.fmP[St.nS + ((w[k] >>> (10 * i)) & 1023)] >> f) & 1) has = true; if (!has) w[k] = 0x3FFFFFFF; } // a stick that has no paper by the design in one of its forms keeps the design's drag (18 of 1550: a whole plane has no bare stick)
+    const mid = (l) => [0, 1, 2].map((i) => l.reduce((t, j) => t + P[j * 4 + i], 0) / l.length), size = (v) => Math.round(1e6 * v), at = []; for (let s = 0; s < St.nQ; s++) at.push(mid([0, 1, 2, 3].map((e) => St.sq[s * 8 + e])));
+    for (let k = 0; k < St.nS; k++) { if ((w[k] & LIVE) || !fair(k)) continue; const M = mid([St.lnk[k * 4], St.lnk[k * 4 + 1]]), l = at.map((c, s) => [size(Math.hypot(c[0] - M[0], c[1] - M[1], c[2] - M[2])), size(Math.abs(c[0])), size(c[1]), size(c[2]), s]).sort((p, q) => { for (let i = 0; i < 5; i++) if (p[i] !== q[i]) return p[i] - q[i]; return 0; }); // (in an order that is the same on both sides of the plane)
+      let lack = St.fmP[k], v = 0x3FFFFFFF, c = 0; while (c < 3 && l.length) { const t = l.findIndex((q) => (St.fmP[St.nS + q[4]] & lack) !== 0), s = l.splice(Math.max(0, t), 1)[0][4]; v = (v & ~(1023 << (10 * c))) | (s << (10 * c)); c++; lack &= ~St.fmP[St.nS + s]; } if (c) w[k] = (v | NEAR) >>> 0; } // (first one for each form that the stick stands in)
     return w;
   }
-  function exposed(St, w, mrk) { // a stick's drag now over the design's: BARE when none of its squares has paper by the marks mrk, else 1. w: its word of pack
-    if (!(w & LIVE)) return 1; for (let i = 0; i < 3; i++) { const s = (w >>> (10 * i)) & 1023; if (s < 1023 && (mrk[St.nS + s] & 15) !== 15) return 1; } return BARE;
+  function exposed(St, w, mrk, vane) { // a stick's drag now over the design's, by the marks mrk and the squares' words vane: the share of paper among its squares with a covering (1: all paper), and with none of them BARE for a stick along paper edges. w: its word of pack
+    if (!(w & (LIVE | NEAR))) return 1; let n = 0, f = 0; for (let i = 0; i < 3; i++) { const s = (w >>> (10 * i)) & 1023; if (s === 1023 || (mrk[St.nS + s] & 15) === 15) continue; n++; if (feather(vane, s)) f++; } return n === 0 ? (w & LIVE ? BARE : 1) : f === 0 ? 1 : (n - f) / n;
   }
+  const isWing = (St, s) => { if (!St.wingJ) return false; let w = true, p = false; for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (!St.wingJ[St.sq[s * 8 + e]]) w = false; if (k < St.nS && St.part[k] === 'wing') p = true; } return w && p; }; // (as proc/grown.js's lift has it)
+  const bow = (i, n) => 4 * ARCH * (2 * (i + 0.75) / n - 1); // how far the arch turns the i-th of a strip's n panels, its leading one first (rad, its trailing edge down): an arch's slope at the panel's own point, three quarters down its chord
+  function bowsOf(St, L) { // each panel's turn once its square wears feathers, 0 off the wing: the tail and the fins stay flat, so the balance of the plane stays near
+    const P = L.model.panels, b = new Float64Array(L.N), first = new Map(), n = new Map(); for (let k = 0; k < L.N; k++) { const g = P[k].gs; if (!first.has(g)) first.set(g, k); n.set(g, (n.get(g) || 0) + 1); }
+    for (let k = 0; k < L.N; k++) if (isWing(St, L.sq[k]) && Math.abs(P[k].n[2]) >= 0.7) b[k] = bow(k - first.get(P[k].gs), n.get(P[k].gs)); return b; }
   function make(B, St) { // B: the build (proc/grow.js); St: its live structure (proc/frame.js)
     const L = FBF.lattice.make(B, St), m = L.model, N = L.N, P = m.panels, n = St.n, rho = PHYS.air.rho;
     const inv = new Float64Array(N * N), e = new Float64Array(N), col = new Float64Array(N), self = new Float64Array(N);
     for (let k = 0; k < N; k++) { e.fill(0); e[k] = 1; FBF.lattice.luSolve(m.lu, e, col); for (let i = 0; i < N; i++) inv[i * N + k] = col[i]; self[k] = col[k]; } // the solved form, a column a solve; self: its diagonal, a panel's circulation for a unit of its own normal wash
     const mx = new Float32Array(Math.max(4, N * N * 4)), inv32 = new Float32Array(Math.max(4, N * N)); // inv32: the design's solved form
     for (let i = 0; i < N * N; i++) { mx[i * 4] = m.Wx[i]; mx[i * 4 + 1] = m.Wy[i]; mx[i * 4 + 2] = m.Wz[i]; mx[i * 4 + 3] = m.A[i]; inv32[i] = inv[i]; }
-    const onS = pack(St, m), lists = []; for (let j = 0; j < n; j++) lists.push({ p: [], s: [], c: [] });
+    const onS = pack(St, m), bows = bowsOf(St, L), lists = []; for (let j = 0; j < n; j++) lists.push({ p: [], s: [], c: [] });
     for (let k = 0; k < N; k++) for (let c = 0; c < 4; c++) lists[L.host[k * 4 + c]].p.push([k, c]);
     for (let k = 0; k < St.nS; k++) { const i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], st = m.sticks[St.from[k]], f = 0.25 * rho * st.cd * st.w * st.L; lists[i].s.push([k, j, f]); lists[j].s.push([k, i, f]); } // a stick's cross-flow drag, half to each end
     const covers = [];
@@ -60,7 +74,7 @@ FBF.air = (function () {
       put(8, p.alphaW, self[k], L.side[k], sp[1]); // build 240: 7 and 8 w: a flat panel's ends along the span, for its body's stall onset (particle/frame.wgsl's airM), or an upright panel's own onset and UP
       if (p.front && first[p.gs] !== k) throw new Error('the air: a leading panel that is not its strip\'s first');
       if (p.control) throw new Error('the air: a panel with a control (the flaps are real paper now)');
-      u[o + 36] = (p.front ? 1 : 0) | (p.roundLE ? 2 : 0); u[o + 37] = first[p.gs]; u[o + 38] = count[p.gs]; u[o + 39] = L.sq[k]; // its square in the live structure (build 136: its paper's share that still holds)
+      u[o + 36] = (p.front ? 1 : 0) | (p.roundLE ? 2 : 0) | (bows[k] !== 0 ? 4 : 0); u[o + 37] = first[p.gs]; u[o + 38] = count[p.gs]; u[o + 39] = L.sq[k]; // its square in the live structure (build 136: its paper's share that still holds)
       const h = (off.H + PH * k) * 4, wa = p.wakeA || p.wake, wb = p.wakeB || p.wake, mask = (S) => { let b = 0; if (S) for (const t of S) b |= 1 << t; return b >>> 0; }; // build 146: its horseshoe for the other bodies (proc/lattice.js's horseshoe)
       f[h] = wa[0]; f[h + 1] = wa[1]; f[h + 2] = wa[2]; f[h + 3] = p.legCore2; f[h + 4] = wb[0]; f[h + 5] = wb[1]; f[h + 6] = wb[2]; f[h + 7] = p.chord; // its legs' ways, its sheet's core and its chord
       u[h + 8] = p.surf; u[h + 9] = mask(p.shareA); u[h + 10] = mask(p.shareB); u[h + 11] = 0; // its surface, and the surfaces that share each leg (a break's)
@@ -75,7 +89,7 @@ FBF.air = (function () {
     covers.forEach((c, t) => { const o = (off.C + 2 * t) * 4; for (let i = 0; i < 4; i++) u[o + i] = c.j[i]; f[o + 4] = c.area; f[o + 5] = c.chord; u[o + 6] = c.s; }); // and its square (build 136)
     { const at = []; let o = off.T + pj.length; for (const kl of ks) { at.push(o); for (const k of kl) u[(o++) * 4] = k; } pj.forEach((e, t) => { const q = (off.T + t) * 4; u[q] = e[0]; u[q + 1] = ks.length ? at[e[1]] : 0; u[q + 2] = ks.length ? ks[e[1]].length | (St.propTwin ? pj.findIndex((r) => r[1] === St.propTwin[e[1]]) + 1 : 0) << 16 : 0; f[q + 3] = St.propX ? St.propX[e[1]] : 0; }); } // build 166: each prop's joint, and its band spar (build 209: and in the count's high half the table's entry, plus one, of the prop that goes before it, proc/frame.js's propTwin); build 167: w the prop's place along the span (m), for its share of the pull
     const none = new Uint32Array(St.nS + St.nQ), whole = new Float64Array(St.nQ); for (let q = 0; q < St.nQ; q++) whole[q] = FBF.energy.paper(St, none, St.nS + 2 * q) + FBF.energy.paper(St, none, St.nS + 2 * q + 1); // a square's two ties' shares whole
-    return { onS: onS, L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
+    return { onS: onS, bows: bows, L: L, N: N, nC: covers.length, nP: pj.length, ast: f, mx: mx, inv: inv32, off: off, self: self, PV: PV, fill0: Float64Array.from(P.map((p) => p.fill)), whole: whole };
   }
   const NONE = 0xFFFFFFFF;
   function held(Air, St, mrk, q) { return (FBF.energy.paper(St, mrk, St.nS + 2 * q) + FBF.energy.paper(St, mrk, St.nS + 2 * q + 1)) / Air.whole[q]; } // the share of square q's paper that still holds (frame.wgsl's paperOn)
@@ -98,7 +112,7 @@ FBF.air = (function () {
     const d = [0, Math.cos(gamma), Math.sin(gamma)], x0 = [1, 0, 0], z0 = V3.cross(x0, d), Wm = [x0[0], d[0], z0[0], x0[1], d[1], z0[1], x0[2], d[2], z0[2]], ca = Math.cos(alpha), sa = Math.sin(alpha);
     return V3.mm(Wm, [1, 0, 0, 0, ca, -sa, 0, sa, ca]);
   }
-  function view(Air, St, built, mrk) { // build 156: the lattice of the plane as built (proc/grown.js), for its rigid trim: a panel with a joint that is not built is out of the solve (the lattice's dead
+  function view(Air, St, built, mrk, vane) { // build 156: the lattice of the plane as built (proc/grown.js), for its rigid trim: a panel with a joint that is not built is out of the solve (the lattice's dead
     // set), and a stick or a covering square with such a joint has no drag. The design's model stays as it is. mrk (build 161, for the auto trim: proc/trim.js): the marks of the plane as it
     // stands. A square whose paper holds nothing is out too, and one whose paper holds a share pushes with that share (held), as the step's air takes it
     const L = Air.L, m = L.model, N = L.N, panels = m.panels.map((p) => Object.assign({}, p)), cov = new Uint8Array(N); let out = 0;
@@ -106,10 +120,14 @@ FBF.air = (function () {
     { const P = [], F = panels.map((p) => p.alphaS); for (let k = 0; k < N; k++) if (!cov[k]) P.push(k); onsets(L, P, F); for (let k = 0; k < N; k++) panels[k].alphaS = Math.fround(F[k]); } // build 205: the stall onset of the plane as it stands, as the step's lattice has it
     const v = Object.assign({}, m, { panels: panels, b: new Float64Array(N), G: new Float64Array(N), ws: new Float64Array(N), T: new Float64Array(m.nStrips), Ns: new Float64Array(m.nStrips), KJ: new Float64Array(3 * N), pn: new Float64Array(N), pf: new Float64Array(3 * N), nrm: panels.map((p) => p.n), Rmap: new Map(), dk: null, lc: null, gw: null, nz: null });
     FBF.lattice.deadPanels({ model: v, fillCov: cov });
-    if (mrk) { v.sticks = m.sticks.slice(); for (let k = 0; k < St.nS; k++) { const x = exposed(St, Air.onS[k], mrk); if (x !== 1) { const q = m.sticks[St.from[k]]; v.sticks[St.from[k]] = Object.assign({}, q, { cd: q.cd * x }); } } } // build 222: the bare sticks' drag, as the step has it
-    const dead = new Array(m.sticks.length).fill(true); for (let k = 0; k < St.nS; k++) if (built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]]) dead[St.from[k]] = false; v.sticks = v.sticks.filter((q, i) => !dead[i]); // (build 224: the sticks that stand alone, so a call does not count the others)
+    const dead = new Array(m.sticks.length).fill(true); for (let k = 0; k < St.nS; k++) if (built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]]) dead[St.from[k]] = false;
+    const sticks = (vn) => { const l = m.sticks.slice(); if (mrk) for (let k = 0; k < St.nS; k++) { const x = exposed(St, Air.onS[k], mrk, vn); if (x !== 1) { const q = m.sticks[St.from[k]]; l[St.from[k]] = Object.assign({}, q, { cd: q.cd * x }); } } return l.filter((q, i) => !dead[i]); }; // build 222: the bare sticks' drag, as the step has it. (build 224: the sticks that stand alone, so a call does not count the others)
+    v.sticks = sticks(null);
     v.cover = m.cover.filter((c, t) => { const q = L.coverSq[t]; if (q < 0) return true; for (let e = 0; e < 4; e++) if (!built[St.sq[q * 8 + e]]) return false; return !mrk || held(Air, St, mrk, q) > 0; });
-    return { model: v, out: out };
+    let worn = 0; if (vane) for (let s = 0; s < St.nQ; s++) if (feather(vane, s) && (mrk[St.nS + s] & 15) !== 15) worn++;
+    if (!worn) return { model: v, out: out, paper: null };
+    const w = Object.assign({}, v, { sticks: sticks(vane), panels: panels.map((p, k) => { const d = cov[k] || !feather(vane, L.sq[k]) ? 0 : Air.bows[k]; if (d === 0) return p; const n = [p.n[0], p.n[1] - d, p.n[2]], q = 1 / Math.hypot(n[0], n[1], n[2]); return Object.assign({}, p, { n: [n[0] * q, n[1] * q, n[2] * q], bow: d }); }) }); w.nrm = w.panels.map((p) => p.n);
+    return { model: w, out: out, paper: v }; // build 341: vane: the squares' count words, for the feathers that they wear. paper: the same plane with paper in their place, or null when it wears none
   }
   function rigid(m, o, a, V, T) { // the rigid plane's forces and pitch moment in its body axes, at the attack a and the speed V: the air's on the lattice m, about the balance point o.cg (build 156: the
     // plane as built has its own), and each prop's pull T along the nose at its own height (o.zs)
@@ -145,15 +163,16 @@ FBF.air = (function () {
     if (!(St.forms > 1)) return null; if (Air._last) return Air._last;
     const im = FBF.grown.image(St, FBF.grown.whole(St)); return (Air._last = { model: view(Air, St, im.built, im.mrk).model, cg: im.c, zs: FBF.grown.props(St, null).map((j) => St.pos[j * 4 + 2]), M: im.M, pull: 0 });
   }
-  function cruise(Air, St, f) { // build 205: the level flight of the plane in form f, whole: its speed V (m/s) and the pull of all its props (N). For the motor's size and its bands (proc/motor.js's needOf and carry), at the plant. (The lift and the drag both grow
+  function cruise(Air, St, f) { const w = FBF.grown.whole(St, f), im = FBF.grown.image(St, w, f), sx = { on: w, c: im.c, M: im.M, mrk: im.mrk }, g = edge(Air, St, sx, view(Air, St, w, im.mrk).model); let r; do r = g.next(); while (!r.done); return r.value; } // build 205: the level flight of the plane in form f, whole: its speed V (m/s) and the pull of all its props (N). For the motor's size and its bands (proc/motor.js's needOf and carry), at the plant. (The lift and the drag both grow
     // with the speed squared, so one solve gives an attack's level flight.) Build 211: as the auto trim flies it (proc/trim.js). At an attack one solve with flat strips and one with the tail's strips up by TB give the angle that balances the moment about the balance point, and a third gives the
     // flight there. Three attacks a degree apart, about the design's own, give the front side's edge by their parabola. Within 2% of the trims' pull in the forms with their cabin. Builds 205 to 210 took flat strips and the design's attack: 7% too little on the two-engine plane, whose balance point lies far ahead
-    const w = FBF.grown.whole(St, f), im = FBF.grown.image(St, w, f), d = design(Air, St), W = im.M * PHYS.g, m = view(Air, St, w, im.mrk).model, Tr = Air._strips || (Air._strips = FBF.trim.make(St, Air)), c = im.c, TB = 5 * FBF.D2R, dg = FBF.D2R;
-    const pj = FBF.grown.props(St, w, im.mrk), up = pj.reduce((v, j) => v + St.pos[j * 4 + 2] - c[2], 0) / Math.max(1, pj.length), sp = FBF.grown.split(St, w); // up: how far the props' line lies over the balance point
-    const fly = (a, t) => { const ca = Math.cos(a), sa = Math.sin(a); Tr.ang.fill(0); Tr.ang[2] = t; Tr.ang[4] = sp; FBF.trim.bend(Tr, Tr.ang); const r = FBF.lattice.aero(m, [0, d.V * ca, -d.V * sa], [0, 0, 0], [0, 0, 0], null, null, Tr.fio), D = r.F[2] * sa - r.F[1] * ca;
+  function* edge(Air, St, sx, m) { // the same for any plane sx ({ on, c, M, mrk }) on its lattice m (view), a call of the lattice's air at a time (build 341: the auto trim asks it for the plane as it would be with paper in its feathers' place)
+    const w = sx.on, d = design(Air, St), W = sx.M * PHYS.g, Tr = Air._strips || (Air._strips = FBF.trim.make(St, Air)), c = sx.c, TB = 5 * FBF.D2R, dg = FBF.D2R;
+    const pj = FBF.grown.props(St, w, sx.mrk), up = pj.reduce((v, j) => v + St.pos[j * 4 + 2] - c[2], 0) / Math.max(1, pj.length), sp = FBF.grown.split(St, w); // up: how far the props' line lies over the balance point
+    const fly = function* (a, t) { const ca = Math.cos(a), sa = Math.sin(a); Tr.ang.fill(0); Tr.ang[2] = t; Tr.ang[4] = sp; FBF.trim.bend(Tr, Tr.ang, m.panels); const r = FBF.lattice.aero(m, [0, d.V * ca, -d.V * sa], [0, 0, 0], [0, 0, 0], null, null, Tr.fio); yield; const D = r.F[2] * sa - r.F[1] * ca;
       return { k: W / (r.F[2] * ca + r.F[1] * sa + D * sa / ca), T: D / ca, M: r.M[0] - (c[1] * r.F[2] - c[2] * r.F[1]) - up * D / ca }; }; // T: the pull (it lies along the nose, a up from the path), k: the speed squared, of the design's, that carries the weight
-    const at = (a) => { const q0 = fly(a, 0), q1 = fly(a, -TB), q = fly(a, -TB * Math.max(-3, Math.min(3, q0.M / (q0.M - q1.M)))); return { V: d.V * Math.sqrt(q.k), pull: q.k * q.T }; };
-    const Q = [at(d.a - dg), at(d.a), at(d.a + dg)], c1 = (v) => (v(Q[2]) - v(Q[0])) / 2, c2 = (v) => (v(Q[2]) + v(Q[0])) / 2 - v(Q[1]), P = (q) => q.pull, V = (q) => q.V, u = c2(P) > 0 ? Math.max(-2, Math.min(2, (-LIFT * W * dg - c1(P)) / (2 * c2(P)))) : 0;
+    const at = function* (a) { const q0 = yield* fly(a, 0), q1 = yield* fly(a, -TB), q = yield* fly(a, -TB * Math.max(-3, Math.min(3, q0.M / (q0.M - q1.M)))); return { V: d.V * Math.sqrt(q.k), pull: q.k * q.T }; };
+    const Q = [yield* at(d.a - dg), yield* at(d.a), yield* at(d.a + dg)], c1 = (v) => (v(Q[2]) - v(Q[0])) / 2, c2 = (v) => (v(Q[2]) + v(Q[0])) / 2 - v(Q[1]), P = (q) => q.pull, V = (q) => q.V, u = c2(P) > 0 ? Math.max(-2, Math.min(2, (-LIFT * W * dg - c1(P)) / (2 * c2(P)))) : 0;
     return { V: Q[1].V + c1(V) * u + c2(V) * u * u, pull: Q[1].pull + c1(P) * u + c2(P) * u * u, a: d.a + u * dg };
   }
   const LIFT = 0.3; // rad a rad: the plane's front side is where a degree more attack lifts its path by this much of a degree at the least (proc/trim.js, whose number it was). Claude's number (build 163)
@@ -177,5 +196,5 @@ FBF.air = (function () {
     const w = o || last(A, St), T = trim(A.L, (w ? w.M : St.mass) * PHYS.g, w || undefined), th = T.a + T.gam; // the pose: a turn about x by the attack and the path angle together
     return { v: [0, T.V * Math.cos(T.gam), T.V * Math.sin(T.gam)], q: [Math.sin(th / 2), 0, 0, Math.cos(th / 2)], c: [0, 0, Math.fround(Wd.ground + Wd.W.cruise)], trim: T };
   }
-  return { make: make, still: still, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, solve: solve, solved: solved, solvedJob: solvedJob, onsets: onsets, groupsOf: groupsOf, spanOf: spanOf, held: held, UP: UP, PV: PV, PH: PH, NONE: NONE };
+  return { make: make, still: still, pack: pack, exposed: exposed, BARE: BARE, trim: trim, level: level, cruise: cruise, edge: edge, feather: feather, ARCH: ARCH, bowsOf: bowsOf, NEAR: NEAR, front: front, LIFT: LIFT, design: design, last: last, view: view, start: start, bodyToWorld: bodyToWorld, solve: solve, solved: solved, solvedJob: solvedJob, onsets: onsets, groupsOf: groupsOf, spanOf: spanOf, held: held, UP: UP, PV: PV, PH: PH, NONE: NONE };
 })();

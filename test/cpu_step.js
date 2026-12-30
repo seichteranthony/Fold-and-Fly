@@ -1057,14 +1057,14 @@ FBF.cpuStep = (function () {
       const m = O.brk[nS + s], c0 = St.sq[s * 8], c1 = St.sq[s * 8 + 1], c2 = St.sq[s * 8 + 2], c3 = St.sq[s * 8 + 3];
       const was = O.poff[s] & 4; O.poff[s] = 0;
       if (!(here(c0) && here(c1) && here(c2) && here(c3)) || (m === 0 && !go)) continue; // the plane's paper only: debris keeps its paper until it leaves
-      let sp = 0; for (let d = 0; d < 3; d++) { const u = 0.25 * (v[c0 * 3 + d] + v[c1 * 3 + d] + v[c2 * 3 + d] + v[c3 * 3 + d]) - W[d]; sp += u * u; } sp = Math.sqrt(sp);
-      if (m !== 0) { let f = shapeOf(O, s, 1) || O.thru[c0] || O.thru[c1] || O.thru[c2] || O.thru[c3] ? 2 : 0; /* build 230: a joint with no glued end left (glueJ) holds no new paper either */ if (air) for (let e = 0; e < 4; e++) if (St.sq[s * 8 + 4 + e] !== NONE && sp / (C.speed * FBF.frame.seam(St.die[nS + 2 * s + (e >> 1)], e & 1, O.cnt[nS + s] + 1)) >= 1) f |= 1; if (m === 255) { let d = 0; for (let w = 0; w < 2; w++) { const k = nS + 2 * s + w, i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], x = O.x; d = Math.max(d, Math.abs(Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]) - St.L64[k]) / St.L64[k]); } f |= d >= 2 * G2.glue.strength * G2.glue.t / (G2.glue.E * G2.stick.width) * G2.across ? 4 : was; } O.poff[s] = f; if (f) nf++; } // build 192: the paper's flag
+      let sp = 0; for (let d = 0; d < 3; d++) { const u = 0.25 * (v[c0 * 3 + d] + v[c1 * 3 + d] + v[c2 * 3 + d] + v[c3 * 3 + d]) - W[d]; sp += u * u; } sp = Math.sqrt(sp); const lim = C.speed * FBF.loot.windOf(O.cnt[nS + s]); // (build 341: more for feathers)
+      if (m !== 0) { let f = shapeOf(O, s, 1) || O.thru[c0] || O.thru[c1] || O.thru[c2] || O.thru[c3] ? 2 : 0; /* build 230: a joint with no glued end left (glueJ) holds no new paper either */ if (air) for (let e = 0; e < 4; e++) if (St.sq[s * 8 + 4 + e] !== NONE && sp / (lim * FBF.frame.seam(St.die[nS + 2 * s + (e >> 1)], e & 1, O.cnt[nS + s] + 1)) >= 1) f |= 1; if (m === 255) { let d = 0; for (let w = 0; w < 2; w++) { const k = nS + 2 * s + w, i = St.lnk[k * 4], j = St.lnk[k * 4 + 1], x = O.x; d = Math.max(d, Math.abs(Math.hypot(x[j * 3] - x[i * 3], x[j * 3 + 1] - x[i * 3 + 1], x[j * 3 + 2] - x[i * 3 + 2]) - St.L64[k]) / St.L64[k]); } f |= d >= 2 * G2.glue.strength * G2.glue.t / (G2.glue.E * G2.stick.width) * G2.across ? 4 : was; } O.poff[s] = f; if (f) nf++; } // build 192: the paper's flag
       if (!go || (m & 15) === 15) continue;
       let gw = 0, g = 0; for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k === NONE) continue; gw++; if (!((m >> e) & 1) && !(O.brk[k] & 36)) g++; } // its seams when whole, and those that hold now
       const zip = Math.fround(Math.sqrt(Math.fround(g / gw))); // as frame.wgsl's sqrt(f32(g) / f32(gw)) in f32
       for (let e = 0; e < 4; e++) {
         const k = St.sq[s * 8 + 4 + e]; if (k === NONE || ((m >> e) & 1) || (O.brk[k] & 36)) continue; // a seam that holds: its edge glued, and its stick neither snapped nor severed (glued)
-        const r = sp / (C.speed * zip * FBF.frame.seam(St.die[nS + 2 * s + (e >> 1)], e & 1, O.cnt[nS + s]));
+        const r = sp / (lim * zip * FBF.frame.seam(St.die[nS + 2 * s + (e >> 1)], e & 1, O.cnt[nS + s]));
         if (r >= 1 && r > br) { br = r; best = 4 * s + e; }
       }
     }
