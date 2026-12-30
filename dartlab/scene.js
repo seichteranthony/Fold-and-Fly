@@ -74,6 +74,6 @@ FBF.darts = (function () {
     const s = FBF.valley.station(Z.V, Z.G.S.c[0], Z.G.S.c[1]) * Z.V.S, P = FBF.perch.P; let k = Math.max(1, Math.ceil((s + 40) / P.every)); for (let i = 0; i < 6; i++, k++) { sites(Z, k * P.every - 60, null); const B = Z.sites.get(k); if (B && !B.none) { fresh(Z, B.s - 48, B.u); return; } }
   }
   const again = (Z) => fresh(Z, FBF.valley.station(Z.V, Z.G.S.c[0], Z.G.S.c[1]) * Z.V.S);
-  const house = (Z) => { again(Z); FBF.house.start(Z); };
-  return { limbs: limbs, house: house, make: make, frame: frame, fresh: fresh, again: again, toTree: toTree, pose: pose };
+  const house = (Z) => { again(Z); FBF.house.start(Z); }, pack = (Z) => { again(Z); FBF.pack.start(Z); }; // the two openings: her house, and the dart that she packs
+  return { limbs: limbs, house: house, pack: pack, make: make, frame: frame, fresh: fresh, again: again, toTree: toTree, pose: pose };
 })();

@@ -16,7 +16,10 @@ Tony, 2026-12-30, on the plane in the tree: "The plane should always be however 
 - `grass.js`: the blades that part, and the ledge.
 - `walk.js`: the scene, from the still dart (within 50 m of the tree) to the plane at rest.
 - `mend.js`: what comes after the crash. The game's own float, webs and spider lift and mend the plane (`proc/float.js`, `proc/webs.js`, `proc/spider.js`), Charlotte's threads bring the gear and the props back, and the crew comes aboard: Pip and Chris, and Gerald when the plane has two engines.
-- `house.js`: the opening, as in `docs/FBF_spec.md`, 4.2: Charlotte's house in the crack of the dart that lies on its back, with a web rocking chair, a web kitchen and a web bed. The wind shuts the crack, turns the dart over and carries her off into the first flight. It plays when the page opens and from its own button, and a tap brings the wind at once. The later scene, in which she packs the folded dart, is not built.
+- `house.js`: the first opening, as in `docs/FBF_spec.md`, 4.2: Charlotte's house in the crack of the dart that lies on its back. She rocks, looks at her walls, cooks for two, hears her cups and goes to bed, and then the wind shuts the crack, turns the dart over and carries her off. It plays when the page opens and from its own button. `kit` in it draws her things for both openings.
+- `pack.js`: the other opening, for each later dart (the button "New dart" and "She packs"): she pulls her chair, her pot and her bed up onto the folded dart, ties them down and waits for the wind. She says Tony's line, "It's time, it's time! I must find them." The page never says whom she means.
+- `play.js`: the beats that both openings run on. A tap goes on to the next beat, and Skip goes on to the wind. `speech.js`: her words, in the game's own bubble. All her other lines are Claude's drafts.
+- `title.js`: the game's name in matchsticks, "Acorn Airway" (Tony, 2026-12-30: "With matchstick art title text. The new final game name is "Acorn Airway"").
 - `hoot.js`: the owl.
 - `draw.js`, `scene.js`, `page.js`, `shell.html`: the picture, the place and the page.
 - `build.py`: builds the page (`python3 -I dartlab/build.py`). Two lines of `proc/valley.js` change on the way into this page, so its floor falls as steeply as the dart glides. The file itself stays as it is.
