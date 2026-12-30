@@ -89,32 +89,34 @@ FBF.yard = (function () {
     return { faces: new Float32Array(faces), lines: new Float32Array(lines) };
   }
 
-  const FACE = { arrayStride: 4 * FW, attributes: [0, 1, 2].map((i) => ({ shaderLocation: i, offset: 16 * i, format: 'float32x4' })) }, DEPTH = { arrayStride: 4 * FW, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }, LINE = { arrayStride: 4 * LW, stepMode: 'instance', attributes: [0, 1, 2, 3, 4, 5].map((i) => ({ shaderLocation: i, offset: 16 * i, format: 'float32x4' })) };
-  function create(dev) { return { dev: dev, V: null, fb: null, lb: null, nf: 0, nl: 0, p: null, groups: null, on: false }; }
+  const FACE = { arrayStride: 4 * FW, attributes: [0, 1, 2].map((i) => ({ shaderLocation: i, offset: 16 * i, format: 'float32x4' })) }, DEPTH = { arrayStride: 4 * FW, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x4' }] }, ROW = 128; // ROW: the bytes that the kernel leaves for a line (yard.wgsl's YsRow)
+  function create(dev) { return { dev: dev, V: null, fb: null, lb: null, wb: null, no: 0, nf: 0, nl: 0, p: null, groups: null, on: false }; }
   async function attach(X, L, group) { // the pipelines in the brush X's module. group: land.js's bind groups
-    const Y = L.yard, dev = X.R.dev, OVER = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } }, rp = (vs, fs, buf, targets, line) => dev.createRenderPipelineAsync({ layout: 'auto', vertex: { module: X.mod, entryPoint: vs, buffers: [buf] }, fragment: { module: X.mod, entryPoint: fs, targets: targets }, primitive: { topology: line ? 'triangle-strip' : 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: !line, depthCompare: 'less-equal' } });
-    const [wash, small, hide, sheet, line] = await Promise.all([rp('vsYd', 'fsYd', FACE, [{ format: X.R.fmt }]), rp('vsYd', 'fsYw', FACE, [{ format: 'rgba8unorm' }]), rp('vsYh', 'fsDp', DEPTH, [{ format: X.R.fmt, writeMask: 0 }]), rp('vsYh', 'fsDp', DEPTH, ['rgba8unorm', 'r8unorm'].map((f) => ({ format: f, writeMask: 0 }))), rp('vsYs', 'fsYs', LINE, [{ format: X.R.fmt, blend: OVER }], true)]); Y.p = { wash: wash, small: small, hide: hide, sheet: sheet, line: line };
-    Y.WASH = [0, 22, 23, 24, 40, 44, 45]; Y.LINE = [0, 23, 24, 32, 33, 40, 49].concat(L.hid); Y.g = { wash: group(wash, Y.WASH), hide: group(hide, [0]), sheet: group(sheet, [0]) }; Y.ink = () => group(line, Y.LINE); // for each size of the land's own picture (land.js's sheet)
-    make(Y, L.V); // now, and not in the first picture of a flight
+    const Y = L.yard, dev = X.R.dev, OVER = { color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha' }, alpha: { srcFactor: 'zero', dstFactor: 'one' } }, rp = (vs, fs, buf, targets, line) => dev.createRenderPipelineAsync({ layout: 'auto', vertex: { module: X.mod, entryPoint: vs, buffers: buf ? [buf] : [] }, fragment: { module: X.mod, entryPoint: fs, targets: targets }, primitive: { topology: line ? 'triangle-strip' : 'triangle-list', cullMode: 'none' }, depthStencil: { format: 'depth24plus', depthWriteEnabled: !line, depthCompare: 'less-equal' } });
+    const [wash, small, hide, sheet, line, work] = await Promise.all([rp('vsYd', 'fsYd', FACE, [{ format: X.R.fmt }]), rp('vsYd', 'fsYw', FACE, [{ format: 'rgba8unorm' }]), rp('vsYh', 'fsDp', DEPTH, [{ format: X.R.fmt, writeMask: 0 }]), rp('vsYh', 'fsDp', DEPTH, ['rgba8unorm', 'r8unorm'].map((f) => ({ format: f, writeMask: 0 }))), rp('vsYs', 'fsYs', null, [{ format: X.R.fmt, blend: OVER }], true), dev.createComputePipelineAsync({ layout: 'auto', compute: { module: X.mod, entryPoint: 'yardC' } })]); Y.p = { wash: wash, small: small, hide: hide, sheet: sheet, line: line, work: work };
+    Y.WASH = [0, 22, 23, 24, 40, 44, 45]; Y.LINE = [0, 23, 24, 32, 33, 40, 49, 85]; Y.WORK = [0, 24, 40, 83, 84].concat(L.hid); Y.g = { wash: group(wash, Y.WASH), hide: group(hide, [0]), sheet: group(sheet, [0]) }; Y.ink = () => group(line, Y.LINE); // for each size of the land's own picture (land.js's sheet)
+    Y.bind = () => { L.bind[83] = { buffer: Y.lb }; L.bind[84] = L.bind[85] = { buffer: Y.wb }; Y.w = group(work, Y.WORK); }; make(Y, L.V); // now, and not in the first picture of a flight
   }
   const PL = new Float64Array(4);
   function pick(L, H, vp, T) { // is the yard in this picture? It stands or falls as a whole: a ball round it, against the picture's sides and the far haze
-    const Y = L.yard, V = L.V, S = V.S; Y.on = false; if (!Y.p || !L.X.on.lines || !L.X.on.land) return; if (Y.V !== V) make(Y, V); const F = FBF.farm.of(V), x = V.ox + S * F.mid[0], y = V.oy + S * F.mid[1], z = V.base + S * 4, r = S * F.r, e = H.eye, d = Math.hypot(x - e[0], y - e[1], z - e[2]); if (d - r > 2.2 * L.u[22]) return;
+    const Y = L.yard, V = L.V, S = V.S; Y.on = false; if (!Y.p || !L.X.on.lines || !L.X.on.land) return; if (Y.V !== V) { make(Y, V); if (L.S && L.S.ink) L.S.ink.yard = Y.ink(); } const F = FBF.farm.of(V), x = V.ox + S * F.mid[0], y = V.oy + S * F.mid[1], z = V.base + S * 4, r = S * F.r, e = H.eye, d = Math.hypot(x - e[0], y - e[1], z - e[2]); if (d - r > 2.2 * L.u[22]) return;
     Y.on = seen(vp, x, y, z, r); if (Y.on) FBF.steps.must(T, 'yard', 1);
   }
   function seen(vp, x, y, z, r) { for (let k = 0; k < 5; k++) { for (let c = 0; c < 4; c++) { const w = vp[c * 4 + 3], v = k < 4 ? vp[c * 4 + (k >> 1)] : 0; PL[c] = k === 4 ? w : w + (k & 1 ? -v : v); } if (PL[0] * x + PL[1] * y + PL[2] * z + PL[3] < -r * Math.hypot(PL[0], PL[1], PL[2])) return false; } return true; }
   function make(Y, V) { // the buffers of the valley V's yard
-    const B = build(V), U = GPUBufferUsage; for (const k of ['fb', 'lb']) if (Y[k]) Y[k].destroy(); Y.V = V; Y.nf = B.faces.length / FW; Y.nl = B.lines.length / LW; Y.fb = Y.dev.createBuffer({ size: B.faces.byteLength, usage: U.VERTEX | U.COPY_DST }); Y.lb = Y.dev.createBuffer({ size: B.lines.byteLength, usage: U.VERTEX | U.COPY_DST }); Y.dev.queue.writeBuffer(Y.fb, 0, B.faces); Y.dev.queue.writeBuffer(Y.lb, 0, B.lines);
+    const B = build(V), U = GPUBufferUsage; for (const k of ['fb', 'lb', 'wb']) if (Y[k]) Y[k].destroy(); Y.V = V; Y.no++; Y.nf = B.faces.length / FW; Y.nl = B.lines.length / LW; Y.fb = Y.dev.createBuffer({ size: B.faces.byteLength, usage: U.VERTEX | U.COPY_DST }); Y.lb = Y.dev.createBuffer({ size: B.lines.byteLength, usage: U.STORAGE | U.COPY_DST }); Y.wb = room(Y); Y.dev.queue.writeBuffer(Y.fb, 0, B.faces); Y.dev.queue.writeBuffer(Y.lb, 0, B.lines); Y.bind();
   }
+  const room = (Y) => Y.dev.createBuffer({ size: ROW * Math.max(1, Y.nl), usage: GPUBufferUsage.STORAGE }); // its lines as one eye sees them
   function faces(Y, p, pipe, g) { p.setPipeline(pipe); p.setBindGroup(0, g); p.setVertexBuffer(0, Y.fb); p.draw(Y.nf); }
   function wash(L, p) { const Y = L.yard; if (Y.on) faces(Y, p, Y.p.wash, Y.g.wash); } // into the land's own picture, before the far crowns lie over it
   function sheet(L, p) { const Y = L.yard; if (Y.on) faces(Y, p, Y.p.sheet, Y.g.sheet); } // its depth into the far crowns' picture: a crown behind the barn stays behind it
   function hide(L, p) { const Y = L.yard; if (Y.on) faces(Y, p, Y.p.hide, Y.g.hide); } // its depth into the picture itself
   // The small viewport (small.js) paints the same faces and lines for its own eye. Z: its numbers there
-  function small(Z, group) { const Y = Z.L.yard; return { wash: group(Y.p.small, [0, 22, 23, 40, 44, 45]), hide: group(Y.p.hide, [0]), line: group(Y.p.line, Y.LINE) }; }
+  function small(Z, group) { const Y = Z.L.yard; return { wash: group(Y.p.small, [0, 22, 23, 40, 44, 45]), hide: group(Y.p.hide, [0]), line: group(Y.p.line, Y.LINE), work: group(Y.p.work, Y.WORK) }; }
   function shows(L, vp, eye, far) { const Y = L.yard, V = L.V; if (!Y.p || Y.V !== V) return false; const S = V.S, F = FBF.farm.of(V), x = V.ox + S * F.mid[0], y = V.oy + S * F.mid[1], z = V.base + S * 4, r = S * F.r; return Math.hypot(x - eye[0], y - eye[1]) - r < far && seen(vp, x, y, z, r); }
+  function work(Y, c, g) { c.setPipeline(Y.p.work); c.setBindGroup(0, g); c.dispatchWorkgroups(Math.ceil(Y.nl / 64)); } // its lines for one eye, each once (yard.wgsl's yardC). c: a compute pass
   function draw(L, p) { const Y = L.yard; if (Y.on) lines(Y, p, L.S.ink.yard); }
-  function lines(Y, p, g) { p.setPipeline(Y.p.line); p.setBindGroup(0, g); p.setVertexBuffer(0, Y.lb); p.draw(4, Y.nl); }
-  function drop(L) { const Y = L.yard; for (const k of ['fb', 'lb']) if (Y[k]) Y[k].destroy(); }
-  return { build: build, small: small, shows: shows, create: create, attach: attach, pick: pick, seen: seen, faces: faces, lines: lines, wash: wash, sheet: sheet, hide: hide, draw: draw, drop: drop, FW: FW, LW: LW };
+  function lines(Y, p, g) { p.setPipeline(Y.p.line); p.setBindGroup(0, g); p.draw(4, Y.nl); }
+  function drop(L) { const Y = L.yard; for (const k of ['fb', 'lb', 'wb']) if (Y[k]) Y[k].destroy(); }
+  return { build: build, small: small, shows: shows, create: create, attach: attach, pick: pick, seen: seen, ROW: ROW, faces: faces, room: room, work: work, lines: lines, wash: wash, sheet: sheet, hide: hide, draw: draw, drop: drop, FW: FW, LW: LW };
 })();

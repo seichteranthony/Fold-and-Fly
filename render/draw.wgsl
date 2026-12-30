@@ -197,7 +197,7 @@ struct TOut {
 }
 @fragment fn fsT(i: TOut) -> @location(0) vec4<f32> { // nothing over the ground mesh's square (the mesh draws the step's own ground there), and a fog to the sky's color with the distance
   let line = shadowLine(i.w);
-  if (i.w.x > cam.pat.x && i.w.x < cam.pat.z && i.w.y > cam.pat.y && i.w.y < cam.pat.w) { discard; }
+  if (i.w.x > cam.pat.x && i.w.x < cam.pat.z && i.w.y > cam.pat.y && i.w.y < cam.pat.w) { discard; return vec4<f32>(0.0); }
   let f = smoothstep(cam.fog.x, cam.fog.y, distance(i.w, cam.eye.xyz));
   return vec4<f32>(turned(mix(mix(i.c, vec3<f32>(0.13, 0.12, 0.1), line), vec3<f32>(0.95, 0.9, 0.84), f)), 1.0);
 }
@@ -350,10 +350,10 @@ struct KOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear)
 fn birdGrain(p: vec2<f32>, S: f32) -> f32 { let q = p / S; let a = 0.6 * birdN(q.x * 0.36, q.y * 0.36) + 0.4 * birdN(q.x * 0.11 + 31.0, q.y * 0.7); return clamp((a - 0.5) * 1.9 + 0.5, 0.0, 1.0); }
 @fragment fn fsV(i: KOut) -> @location(0) vec4<f32> {
   let S = i.l.w; let x = i.q.x; let L = i.l.x; let len = max(i.k.x, 1e-4); let u = i.q.z / len; let seed = i.k.y; // u: 0 to 1 along the stroke
-  if (dot(i.m.xy, i.m.xy) > 0.5 && dot(i.m.xy, i.q.xy) < 0.0) { discard; } if (dot(i.m.zw, i.m.zw) > 0.5 && dot(i.m.zw, i.q.xy - vec2<f32>(L, 0.0)) >= 0.0) { discard; }
+  if (dot(i.m.xy, i.m.xy) > 0.5 && dot(i.m.xy, i.q.xy) < 0.0) { discard; return vec4<f32>(0.0); } if (dot(i.m.zw, i.m.zw) > 0.5 && dot(i.m.zw, i.q.xy - vec2<f32>(L, 0.0)) >= 0.0) { discard; return vec4<f32>(0.0); }
   let g = birdGrain(i.p.xy, S); let row = seed * 7.3; var h = mix(i.l.y, i.l.z, clamp(x / L, 0.0, 1.0)); let y = i.q.y + (birdN(u * 9.0, row) - 0.5) * select(0.0, 0.22, i.k.z > 0.1) * h; let un = clamp(u, 0.0, 1.0);
   if (i.k.z > 0.1) { h *= (smoothstep(0.0, 0.30, un) * 0.62 + 0.38) * (1.0 - smoothstep(0.60, 1.0, un) * 0.72) * (1.0 + 0.34 * (birdN(u * 11.0 + 91.0, row + 3.0) - 0.5)); } h = max(h, 0.35 * S);
-  let ex = max(max(-x, x - L), 0.0); let B = length(vec2<f32>(ex, y)) / h; let soft = 1.0 / max(h, 0.5); var a = (1.0 - smoothstep(1.0 - soft * 0.9, 1.0 + soft * 0.6, B)) * min(1.0, h * 1.3); if (a <= 0.003) { discard; }
+  let ex = max(max(-x, x - L), 0.0); let B = length(vec2<f32>(ex, y)) / h; let soft = 1.0 / max(h, 0.5); var a = (1.0 - smoothstep(1.0 - soft * 0.9, 1.0 + soft * 0.6, B)) * min(1.0, h * 1.3); if (a <= 0.003) { discard; return vec4<f32>(0.0); }
   let v = clamp(y / h, -1.0, 1.0) * 0.5 + 0.5; let br = 0.62 * birdN(u * 14.0 + seed * 17.3, v * 10.0 + seed * 3.1) + 0.38 * birdN(u * 52.0 + seed * 5.0, v * 23.0 + 31.0); let dr = i.k.z * (0.15 + 0.75 * smoothstep(0.35, 1.0, un)) * clamp(h / (2.2 * S), 0.25, 1.0);
   a *= smoothstep(dr - 0.16, dr + 0.16, br + 0.12); a = clamp(a * (0.92 + 0.15 * smoothstep(0.55, 0.95, B) + 0.1 * (br - 0.5)) * 1.04, 0.0, 1.0); a = 0.3 * (clamp(2.0 * a, 0.0, 1.0) * g + clamp(2.0 * a - 1.0, 0.0, 1.0) * (1.0 - g)) + 0.7 * a; // the paper's grain takes the ink on its peaks first
   let paint = floor(i.k.w / 100.0); a *= select(1.0, fract(i.k.w), paint > 1.5); // build 243: a mark's own paint (render/bird.js's RED and INK) and how strong it is. A bird's strokes are plain ink
@@ -378,12 +378,12 @@ fn wheelAt(vi: u32, a: vec4<f32>, b: vec4<f32>, x: vec4<f32>, y: vec4<f32>) -> H
 @fragment fn fsH(i: HOut) -> @location(0) vec4<f32> { PX = i.p; let c = wheelInk(i); return vec4<f32>(turned(c.rgb), c.a); }
 fn wheelInk(i: HOut) -> vec4<f32> { // a leg's wheel is ink with a light hub. A hamster's is an open wheel in greys: a rim, eight spokes and a hub
   let r = length(i.q); let e = fwidth(r); let kind = i.k & 3u; let band = i.k >= 4u; let f = abs(fract(atan2(i.q.y, i.q.x) / 0.7853982) - 0.5) * 0.7853982 * r; // f: the way across to the next spoke, as a share of the radius
-  if (!band && r > 1.0) { discard; }
+  if (!band && r > 1.0) { discard; return vec4<f32>(0.0); }
   if (kind == 1u) {
     if (band) { return vec4<f32>(0.35, 0.35, 0.34, 1.0); }
     if (r > 0.82) { return vec4<f32>(0.424, 0.424, 0.408, 1.0); }
     if (r < 0.14) { return vec4<f32>(0.824, 0.824, 0.8, 1.0); }
-    if (r > 0.19 && f > max(0.03, 0.6 * e)) { discard; }
+    if (r > 0.19 && f > max(0.03, 0.6 * e)) { discard; return vec4<f32>(0.0); }
     return vec4<f32>(0.541, 0.541, 0.522, 1.0);
   }
   return vec4<f32>(select(vec3<f32>(0.957, 0.945, 0.918), vec3<f32>(0.114, 0.106, 0.094), band || r > 0.2), select(1.0, 0.4, kind == 2u));
@@ -407,7 +407,9 @@ fn warm(c: vec3<f32>, b: f32) -> vec3<f32> { // the fire's light on a color. At 
 fn close(n: vec3<f32>, dark: f32) -> vec3<f32> { // at the camp the night closes in round the fire (gnd.z, 0 to 1): what the fire does not reach sinks into the dark, in light mode and in dark mode
   return n * mix(vec3<f32>(1.0), select(vec3<f32>(0.085, 0.085, 0.11), vec3<f32>(0.32, 0.32, 0.36), dark > 0.5), cam.gnd.z); }
 fn ember(c: vec3<f32>, dark: f32) -> vec3<f32> { return c * vec3<f32>(0.085, 0.085, 0.11) * select(0.9, 0.35, dark > 0.5) * cam.gnd.z; } // what the night at the camp leaves of a color, and the fire's light comes on top
-fn lit(c: vec3<f32>, dark: f32) -> vec3<f32> { let n = close(turnedBy(c, dark), dark); if (cam.fire.w <= 0.0 || PX.w <= 0.0) { return n; } let f = fireOn(fromEye(PX)); return mix(n, ember(c, dark) + warm(c, f.y) * mix(vec3<f32>(0.68, 0.62, 0.59), vec3<f32>(1.0), CAST), f.x); }
+fn byDay(c: vec3<f32>, dark: f32) -> vec3<f32> { return close(turnedBy(c, dark), dark); } // a color with no fire near: the same for all of a stroke, so its corners can bring it (build 344)
+fn lit(c: vec3<f32>, dark: f32) -> vec3<f32> { return litBy(byDay(c, dark), c, dark); }
+fn litBy(n: vec3<f32>, c: vec3<f32>, dark: f32) -> vec3<f32> { if (cam.fire.w <= 0.0 || PX.w <= 0.0) { return n; } let f = fireOn(fromEye(PX)); return mix(n, ember(c, dark) + warm(c, f.y) * mix(vec3<f32>(0.68, 0.62, 0.59), vec3<f32>(1.0), CAST), f.x); }
 fn litFigure(c: vec3<f32>, n: vec2<f32>, glow: bool) -> vec3<f32> { // a figure or a shot: inside the light its side toward the fire is warm, and the other side is in the dark. A flame and a spark (glow) are the light's own colors. n: the way out from the stroke's middle on the screen, y up
   if (glow) { return c; } let was = close(turnedBy(c, cam.gnd.y), cam.gnd.y); if (cam.fire.w <= 0.0) { return was; } let f = fireOn(fromEye(PX)); let a = cam.vp * vec4<f32>(cam.fire.xyz, 1.0); let s = (a.xy / a.w * 0.5 + 0.5) * cam.firt.zw; let to = s - vec2<f32>(PX.x, cam.firt.w - PX.y);
   let side = dot(n, to / max(length(to), 1.0)); return mix(was, mix(c * vec3<f32>(0.13, 0.10, 0.11) + 0.008, 1.25 * warm(c, f.y + 0.12), smoothstep(-0.55, 0.45, side + 0.25 * f.y)), f.x); }
@@ -435,19 +437,19 @@ fn antInk(p: vec2<f32>, s: f32, g: f32) -> vec2<f32> { // the ink of an ant of t
 }
 fn figure(i: UOut, sw: f32) -> vec4<f32> {
   let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let d = length(e); let r = mix(i.s.y, i.s.z, t); let mode = floor(0.5 * sw);
-  if (mode < 0.5) { let v = i.c.w * mix(sw, 1.0, t) * clamp(r + 0.5 - d, 0.0, 1.0); if (v < 0.02) { discard; } return vec4<f32>(i.c.xyz, v); }
-  let k = sw - 2.0 * mode; let mm = i.u.z; let X = i.u.xy; let Y = vec2<f32>(-X.y, X.x); let P = (i.m.xy + X * i.q.x + Y * i.q.y - i.m.zw) / mm; let n = (X * e.x + Y * e.y) / max(r, 0.5); // P: the place on the figure (mm on its picture, y up); n: the way out from the stroke's middle
-  let g = 0.6 * penN(P * 3.1) + 0.4 * penN(P * 7.7 + 19.0); let low = dot(n, vec2<f32>(0.55, -0.83));
+  if (mode < 0.5) { let v = i.c.w * mix(sw, 1.0, t) * clamp(r + 0.5 - d, 0.0, 1.0); if (v < 0.02) { discard; return vec4<f32>(0.0); } return vec4<f32>(i.c.xyz, v); }
+  let k = sw - 2.0 * mode; let mm = i.u.z; let X = i.u.xy; let Y = vec2<f32>(-X.y, X.x); let P = (i.m.xy + X * i.q.x + Y * i.q.y - i.m.zw) / mm; let n = (X * e.x + Y * e.y) / max(r, 0.5); let low = dot(n, vec2<f32>(0.55, -0.83)); // P: the place on the figure (mm on its picture, y up); n: the way out from the stroke's middle
   if (mode > 4.5) { // an ant: a short stroke along its middle, whose half width is 0.46 of the ant's length. k: its gait. Clean paper lies in its loops and just around them, so ants on top of each other stay apart
-    let L = r / 0.46; let s = 0.55 / L; let a = antInk(vec2<f32>((i.q.x - 0.5 * i.s.x) / clamp(5.0 * i.s.x, 0.45 * L, L), i.q.y / L), s, 6.2832 * k); let o = max(a.x, smoothstep(0.055 + s, 0.055 - s, a.y)) * i.c.w; if (o < 0.03) { discard; } return vec4<f32>(mix(vec3<f32>(0.988, 0.976, 0.953), i.c.xyz, a.x), o); }
+    let L = r / 0.46; let s = 0.55 / L; let a = antInk(vec2<f32>((i.q.x - 0.5 * i.s.x) / clamp(5.0 * i.s.x, 0.45 * L, L), i.q.y / L), s, 6.2832 * k); let o = max(a.x, smoothstep(0.055 + s, 0.055 - s, a.y)) * i.c.w; if (o < 0.03) { discard; return vec4<f32>(0.0); } return vec4<f32>(mix(vec3<f32>(0.988, 0.976, 0.953), i.c.xyz, a.x), o); }
+  let v = i.c.w * clamp(r + 0.5 - d, 0.0, 1.0); if (mode > 3.5) { if (v < 0.02) { discard; return vec4<f32>(0.0); } return vec4<f32>(i.c.xyz * mix(1.05, 0.80, smoothstep(0.30, 0.36, low * min(1.0, d / max(r, 1.0)) - 0.25 + k)), v); } // flat color with one step of shade, as the birds' cartoon has it
+  if (d > r + 0.5 + select(0.0, 0.4 * k * mm, mode < 1.5)) { discard; return vec4<f32>(0.0); } let g = 0.6 * penN(P * 3.1) + 0.4 * penN(P * 7.7 + 19.0); // (build 344: the grain, the dear part, comes last, where the stroke is)
   if (mode < 1.5) { // the brush's line round the figure: k mm wide where it is widest, thick below and to the right, thin above, and it wavers
-    let w = k * (0.34 + 0.66 * smoothstep(-0.7, 0.9, low)) * (0.62 + 0.76 * penN(P * 0.33 + 5.0)); let R = r - (k - w) * mm; let dry = smoothstep(0.30, 0.52, g + 0.42 * smoothstep(0.25, 0.75, penN(P * 0.21 + 40.0)) ); let v = i.c.w * clamp(max(R, r - k * mm + 0.9) + 0.5 - d, 0.0, 1.0) * mix(0.72, 1.0, dry); if (v < 0.02) { discard; } return vec4<f32>(i.c.xyz, v); }
-  let v = i.c.w * clamp(r + 0.5 - d, 0.0, 1.0); if (v < 0.02) { discard; }
+    let w = k * (0.34 + 0.66 * smoothstep(-0.7, 0.9, low)) * (0.62 + 0.76 * penN(P * 0.33 + 5.0)); let R = r - (k - w) * mm; let dry = smoothstep(0.30, 0.52, g + 0.42 * smoothstep(0.25, 0.75, penN(P * 0.21 + 40.0)) ); let v1 = i.c.w * clamp(max(R, r - k * mm + 0.9) + 0.5 - d, 0.0, 1.0) * mix(0.72, 1.0, dry); if (v1 < 0.02) { discard; return vec4<f32>(0.0); } return vec4<f32>(i.c.xyz, v1); }
+  if (v < 0.02) { discard; return vec4<f32>(0.0); }
   if (mode < 2.5) { // the paper with a wash: the color sinks in below and to the right, with a wet edge
     let a = low * min(1.0, d / max(r, 1.0)) + 0.5 * (penN(P * 0.28 + 11.0) - 0.5) - (0.9 - 1.1 * k); let wash = smoothstep(-0.10, 0.16, a) * (0.80 + 0.20 * smoothstep(0.5, 0.1, a)) * (0.80 + 0.35 * g); return vec4<f32>(mix(vec3<f32>(0.972, 0.955, 0.915) * (0.97 + 0.04 * g), i.c.xyz, clamp(wash, 0.0, 1.0)), v); }
-  if (mode < 3.5) { // one press of a full brush: dark at its edge, with dry streaks along it toward its end
-    let y = e.y / max(r, 0.5); let row = penN(vec2<f32>(i.q.x / mm * 0.16 + i.u.w * 3.7, y * 5.0 + i.u.w * 9.1)); let gap = smoothstep(0.0, 0.16, row + 0.35 * g - k * (0.30 + 0.45 * t)); let deep = mix(0.80, 1.12, 0.6 * row + 0.4 * g); return vec4<f32>(mix(i.c.xyz, vec3<f32>(0.93, 0.91, 0.87), (1.0 - gap) * 0.75) / deep, v); }
-  return vec4<f32>(i.c.xyz * mix(1.05, 0.80, smoothstep(0.30, 0.36, low * min(1.0, d / max(r, 1.0)) - 0.25 + k)), v); // flat color with one step of shade, as the birds' cartoon has it
+  // one press of a full brush: dark at its edge, with dry streaks along it toward its end
+    let y = e.y / max(r, 0.5); let row = penN(vec2<f32>(i.q.x / mm * 0.16 + i.u.w * 3.7, y * 5.0 + i.u.w * 9.1)); let gap = smoothstep(0.0, 0.16, row + 0.35 * g - k * (0.30 + 0.45 * t)); let deep = mix(0.80, 1.12, 0.6 * row + 0.4 * g); return vec4<f32>(mix(i.c.xyz, vec3<f32>(0.93, 0.91, 0.87), (1.0 - gap) * 0.75) / deep, v);
 }
 @fragment fn fsU(i: UOut) -> @location(0) vec4<f32> { // 16 on top of the end's number: a stroke that glows (a flame, a spark)
   PX = i.p; let glow = i.s.w >= 16.0; let t = clamp(i.q.x / max(i.s.x, 1e-3), 0.0, 1.0); let e = vec2<f32>(i.q.x - t * i.s.x, i.q.y); let X = i.u.xy; let c = figure(i, select(i.s.w, i.s.w - 16.0, glow)); return vec4<f32>(litFigure(c.rgb, (X * e.x + vec2<f32>(-X.y, X.x) * e.y) / max(mix(i.s.y, i.s.z, t), 0.5), glow), c.a);

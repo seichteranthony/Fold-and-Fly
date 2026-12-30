@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 343 against the game
+### 2.1 Build 344 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 343):
+**Built** (the new code, builds 95 to 344):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -2102,6 +2102,7 @@ Tony, 18:25: "C may come with a mini game while the spider repairs on the ground
 - The processing layer: the input, the logic, the overlay and the recording of the frame's commands, within half the frame time at the chosen rate.
 - The sound [b226]: 0.5 ms of CPU for a 16.7 ms frame (the perf spec, 2), on its own thread. The options' Sound tab shows it, and the row `sound` of the accept test measures it (`?accept=sound` on the phone). On the phone it took up to 1.01 ms in a crash and about 0.8 ms otherwise [b232], and Tony lets that stand (2026-12-25, 08:27: "I think it will be fine, it all sounds really good. Unless there are simple optimizations that won't reduce the quality."). b233 has the simple ones: about a fifth less in a crash, and the same sound.
 - The GPU: at most about 60% load in steady flight, so the big moments have headroom.
+- **Nothing leaves the picture for speed without Tony's yes** (Tony, 2026-12-29, 19:57: "I want to approve cuts, some stiff is first pass and needs optimization stuff more than cut."). A part is first made cheaper with the same look, and then he gets its cost and says yes or no. Build 344 made the first-pass parts cheaper and cut nothing. `tools/adreno/README.md` says how a picture's cost is counted in the lab.
 - The particle engine in steady flight (S1): it keeps the game clock at the top pip's speed within its share of the GPU. In a big break (S3, S4) it keeps the slow motion's curve. When it lags, game time slows, and the bench reports how much.
 - **The pace warns, and does not fail** (Tony, 2026-12-18, 07:45: "The game feels smooth. Switch our fail to a warn on the gpu time and let's move on."). Late frames and GPU waits still fail the pace line. On 2026-12-25, 21:55, he asked for it again: "Fix whatever is late first. Do a perf scan." Build 247 is that scan. The accept test's log names what a step of the game's own plane costs in free flight, on the ground and at rest ("where the time goes"). Build 253 mends what that build's log showed, and builds 287 and 288 what the logs of builds 284 and 287 showed at real time (6.7), and build 315 what the log of build 307 showed: steps that waited for answers (15.1), and a hit that lost its share of the late refreshes (15.2). The handoff holds the numbers and the ideas left.
 
@@ -2165,7 +2166,7 @@ These rules came from faults that the builds found. Keep them.
 - **The accept test** (`test/accept.js`, the page's Accept test button) runs on Tony's phone, in about a minute [b269; Tony, 2026-12-26, 15:56: "Can we make the accept test more targeted anyway? It's a million shit in a row? Can we condense the checks?"]. It shows three things:
   1. **The step**: the GPU's step against the CPU step on the same state, in twelve checks that take every kernel of the step (a kick, a hit at the tree, the paper, the air, a broken nose into the floor, the wheels on bumpy ground, the growth with the webs and a bird's bite). It runs only while the step's code of the page is new to that GPU. The page keeps the last code that was right there (`stepKey`, `known`), so a build that changes no kernel shows only the two flights. When a check is wrong, five more run and say which part it is.
   2. **The whole plane**, in the game itself with its own picture and its trees, at real time (rule 16; in b269 to b283 at the speed of the player's options): a cruise of 7 s for the pace (8 s up to b314: in the log of b307 the plane met the valley's side after 7.9 s), then nose down at 10 m/s, 60 degrees under the level. Her webs and the float do not work on this plane, only on one that grew. From b269 to b287 it had the rank of one engine, so the spider took it apart in its cruise, a part in every step [mended in b288].
-     - Between the two the plane stands still for some 2.5 s, while each part of the picture is left out of eight pictures in turn. The line "what a picture costs, part by part" says how much GPU time each part takes on this device [b335].
+     - Between the two the plane stands still for some 2.5 s, while each part of the picture is left out of eight pictures in turn. The line "what a picture costs, part by part" says how much GPU time each part takes on this device [b335]. A fixed job runs beside each picture, and the times stand for the GPU at its best clock, so two logs compare [b344].
   3. **The start plane** with its engine off [b284]: the same dive, then its wobble, the float and the spider's repair on the ground, 9 s after the hit.
   - Its report says the verdict, one line for each of the three (from b284 on with how often the wreck went up and down, when it lay still and when the float took it) and what is wrong first, and the numbers for Claude after that. The phone's numbers of the picture (`F.hook.numbers`) stand in it, and for the whole plane where the time went and why steps took the whole solve [b288], how many refreshes lost game time and why, and after how many refreshes the steps' answers came [b315].
   - No finger reaches the game while it flies. Each flight has one start, so the numbers of two builds compare. The player's own flight stands where it was after the test, paused, and nothing of the test is saved.

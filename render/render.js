@@ -188,7 +188,7 @@ FBF.render = (function () {
     R.dev.queue.writeBuffer(R.aimu, 0, f); const cp = enc.beginComputePass(); cp.setPipeline(R.aimPipe); cp.setBindGroup(0, R.abg); cp.dispatchWorkgroups(1); cp.end();
   }
   function draw(R, enc, vp, fn, ts, aim) { stage(R, enc, vp, fn, aim); R.color.clearValue = R.dark ? NIGHT : DAY; R.desc.timestampWrites = ts; paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg, 0); } // one picture: what it needs, then its own pass
-  function stage(R, enc, vp, fn, aim) { // what a picture needs before its pass, whoever paints it (this file, or the brush: render/brush.js): the camera's numbers, with the sticks blended at fn[FBF.FN.alpha] between the two newest steps, the shadow's picture and the birds' pictures. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none
+  function stage(R, enc, vp, fn, aim, late) { // what a picture needs before its pass, whoever paints it (this file, or the brush: render/brush.js): the camera's numbers, with the sticks blended at fn[FBF.FN.alpha] between the two newest steps, the shadow's picture and the birds' pictures. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none. late (build 344): the caller draws the shadow's picture itself, from the paper's corners that its kernel has (render/brush.js)
     const c = R.camData;
     for (let i = 0; i < 16; i++) c[i] = vp[i];
     c[16] = fn[FBF.FN.alpha]; c[17] = FBF.PHYS.build.glue.whole * 2 * FBF.PHYS.build.glue.strength * FBF.PHYS.build.glue.t / (FBF.PHYS.build.glue.E * FBF.PHYS.build.stick.width); // the glue's break bend at a whole joint (build 230: 0.043 rad) shows the full warm color
@@ -211,7 +211,7 @@ FBF.render = (function () {
       c[68] = R.valley && S.sky ? S.sun[3] : 0; c[69] = Math.tan(SKY.size * Math.PI / 180); c[70] = S.sun[0]; c[71] = S.sun[1]; }
     R.dev.queue.writeBuffer(R.cam, 0, c);
     if (aim && aim.on) aimAt(R, enc, aim, fn[FBF.FN.step]);
-    if (c[55] > 0) { const sp = enc.beginRenderPass(R.sdesc); sp.setPipeline(R.spipe); sp.setBindGroup(0, R.pbg); sp.draw(R.nq * 6); sp.end(); }
+    if (c[55] > 0 && !late) { const sp = enc.beginRenderPass(R.sdesc); sp.setPipeline(R.spipe); sp.setBindGroup(0, R.pbg); sp.draw(R.nq * 6); sp.end(); }
     R.tex = R.ctx.getCurrentTexture(); R.color.view = R.tex.createView();
     if (R.bn > 0) birdPics(R, enc, 0, vp, R.cam, c, R.w, R.h);
   }

@@ -4418,3 +4418,21 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **The numbers**, the page's start plane at full throttle from the road: off the ground after 2.3 s of game time with both. In the air, from level flight to full throttle: a climb at 8.8 degrees that holds. Paper climbs at 10.6 degrees at first, but its band runs down sooner, and after 3.3 s it has gained 2.0 m against 2.3 m. Level: 4.56 m/s, where paper flies at 3.8 to 4.0 with the same parts. The planes with one, two and three engines as rigid bodies climb within 1 degree of paper's path at full throttle, 11 to 16% faster, and their level speeds are build 341's.
 
 **Checks here.** 624 of 624 unit tests, two of them new. The page on the software GPU: starts on the road at 0.6, 0.7 and full throttle, a flight at the throttle's center and then at full throttle, a second start after Home, no errors. At 0.6 of the throttle a plane all in feathers rolls about twice as long as in paper, since it has to reach 4.5 m/s. Not flown on a phone.
+
+### Build 344: the same picture for less (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 19:57 local, to the log of build 337: "I want to approve cuts, some stiff is first pass and needs optimization stuff more than cut." With five engines his phone drew 33 pictures a second, and a picture took 9.76 ms.
+
+**How it was found.** The open driver for his GPU compiles the game's programs in the lab and counts their instructions, and the page counts the corners and the pixels of each draw at his phone's size. Together they give the work of a picture, draw by draw: some 1570 million instructions at the farm, of which the plane's strokes alone took 443.
+
+**What changed.** Nothing in the look.
+- **Work that was the same for a whole stroke, a sheet, a rock or a fence** is done once a picture in a kernel. Up to build 343 each corner, and often each pixel, did it anew.
+- **Empty pixels end first.** The strokes, the lines, the props, the sky and the trunks all had wide empty borders, and each empty pixel paid for the bristles too.
+- **The programs are split by kind**, so a plain outline no longer carries the code of webs and ants.
+- **No whole-number division** is left in the drawing of the land: a phone's GPU has none, and one place took 400 instructions.
+
+**What it gives by the count.** A picture takes a third of the work: 490 million instructions in place of 1570 at the farm, and 430 in place of 1330 beside the stream. The phone's true times come with the next log: the accept test's line of parts now runs a fixed job beside each picture, so the GPU's changing clock no longer hides a part.
+
+**A fault on the way.** The kernel of the farm's lines threw away what lay outside the picture, and it counted from the wrong corner, so the fence was gone. No error said so. The comparison pictures showed it before the build went out.
+
+**Checks here.** The unit tests pass (626 before the merge with build 343, and those of the parts that met it after). The page draws at 80 places along the valley with no error. The short accept test passes. The comparison pictures of this build and of builds 338 and 342 are alike at the farm, beside the stream, among trees, at night with a flame, and with feathers on the plane.
