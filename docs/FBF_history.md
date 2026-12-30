@@ -4392,3 +4392,15 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **The numbers**, on the same throttle at the center, from paper to all feathers: 3.37 to 4.16 m/s with one engine, 4.03 to 5.11 with two, 3.76 to 4.78 with three. Level flight takes 34 to 40% less thrust, so a band lasts longer. At full throttle each climbs as steeply as with paper, 11 to 15% faster. With half of the squares in feathers the gain is about half.
 
 **Checks here.** 621 of 621 unit tests, three of them new. The step's air on the CPU and the trim's lattice agree on feathers to 2 parts in 10 million of the weight. The GPU's air chain agrees with the CPU's to 0.02 uN a joint with feathers on two squares in five and on all (the accept test's row `air`). The plane as a rigid body with one, two and three engines, in paper, half and all feathers: level, full throttle, engines off, turns, kicks of 30 degrees and pushes on the tail, each steady, and it stalls less. The live plane on the CPU step: 3.36 and 4.16 m/s at the same lever, a take-off 2 s after the throttle with both. Not flown on a phone.
+
+### Build 342: the combat test keeps to its own plane (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 02:39 UTC: "The combat test has broken."
+
+**What was wrong.** Two options of the player reached into the test. With the part limits off the spider never came to an end on the test's start plane, so the test stopped after 20 s with "the cruise did not start". It was so since build 289, where the test began to wait for her. And with a world scale that he had just changed, each plane started on the road and not in the air.
+
+**What changed.**
+- **The part limits** (`proc/opts.js`'s `free`): off, they free the parts in the player's own flight alone.
+- **The world's scale** (`test/combat.js`): the test flies in the world at the game's own scale, and the player's scale is back at its end.
+
+**Checks here.** All 28 rounds of the combat test, for the first time, on build 339 with the options at their starts (in three parts), and in one go with the mended test on build 340, with the part limits off and another world scale: all right, with no GPU error. After the join with build 341 seven of the rounds ran again, all right. 622 of 622 unit tests, one of them new. Not seen on a phone.

@@ -251,7 +251,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b341', title: 'Feathers fly', date: '2026-12-29' };
+FBF.BUILD = { id: 'b342', title: 'The combat test keeps to its own plane', date: '2026-12-30' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -4972,7 +4972,8 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.opts = (function () {
   'use strict';
   const MIN = 0.03, MAX = 1.2, STEPS = 1000, KEY = 'fbf2.opts';
-  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: 0.5, limits: true, pip: 0, sound: true, tab: '', own: false, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
+  const WORLD = 0.5; // the world's scale at the start
+  const O = { top: FBF.TIME.top, bottom: FBF.TIME.slow, fps: 60, slow: 0, fly: 0, zin: 0, zout: 0, world: WORLD, limits: true, pip: 0, sound: true, tab: '', own: false, el: null, G: null }; // the starts, Tony's own values (build 217; 2026-12-24, 02:31: "These are optimal values btw. These should be defaults but not free parts."): 3% to 102% (build 226: 13% to 100%), a fixed 60 fps, half of the world's scale, and the part limits on; slow, fly, zin, zout from their modules (starts)
   const pct = (v) => (v * 100 >= 10 ? Math.round(v * 100) : Math.round(v * 1000) / 10) + '%', sec = (v) => (v >= 10 ? Math.round(v) : Math.round(v * 10) / 10) + ' s', times = (v) => (v >= 1 ? v.toFixed(1) : v.toFixed(2)) + 'x';
   const PAIRS = [ // each double slider: its two numbers in O, its range, and how its numbers read
     { lo: 'bottom', hi: 'top', min: MIN, max: MAX, txt: pct, ids: ['optLo', 'optHi', 'optLoTxt', 'optHiTxt', 'optFill'] },
@@ -4984,6 +4985,7 @@ FBF.opts = (function () {
   function moved() { const P = FBF.hear.H.P, S = FBF.hear.P0, o = {}; for (const k in S) if (k !== 'tLo' && k !== 'tHi' && P[k] !== S[k]) o[k] = P[k]; return o; } // build 226: the sound's sliders that stand elsewhere than at their starts
   function save() { try { if (globalThis.localStorage) globalThis.localStorage.setItem(KEY, JSON.stringify({ top: O.top, bottom: O.bottom, fps: O.own ? O.fps : undefined, slow: O.slow, fly: O.fly, zin: O.zin, zout: O.zout, world: O.world, limits: O.limits, pip: O.pip, tab: O.tab, sound: { on: O.sound, P: moved() } })); } catch (e) { /* kept for this page's life */ } }
   function apply() { const G = O.G; starts(); FBF.slowmo.S.hold = O.slow; FBF.rig.set(O.zin, O.zout, O.fly); FBF.world.VAL.want = O.world; if (!G) return; G.C.top = O.top; G.C.bottom = O.bottom; G.Q.fixed = O.fps; } // the world's scale acts at home (proc/main.js's scaleApply)
+  const free = (G) => !O.limits && !G.testing && !G.arena; // are parts free: with the part limits off, in the player's own flight alone. Up to build 340 also in the combat test (G.arena): the spider grew its start plane without an end, so the test stopped with "the cruise did not start"
   function first(fps) { if (O.own) return; O.fps = fps; apply(); show(); } // build 319: the pictures' rate that the self test found for this device (proc/device.js), while the player has not chosen one (own)
   function show() { // the panel's numbers from O
     const E = O.el; if (!E) return;
@@ -5036,7 +5038,7 @@ FBF.opts = (function () {
     if (E.world) E.world.oninput = function () { const SC = FBF.world.VAL.SCALE; O.world = Math.round(100 * SC[0] * Math.pow(SC[1] / SC[0], +E.world.value / STEPS)) / 100; apply(); show(); save(); };
     show();
   }
-  return { attach: attach, first: first, apply: apply, starts: starts, O: O, MIN: MIN, MAX: MAX, PAIRS: PAIRS };
+  return { WORLD: WORLD, free: free, attach: attach, first: first, apply: apply, starts: starts, O: O, MIN: MIN, MAX: MAX, PAIRS: PAIRS };
 })();
 
 </script>
@@ -15239,6 +15241,7 @@ FBF.accept = (function () {
 // ---- file: test/combat.js
 // The combat test (build 267; Tony, 2026-12-26: "Give me a contained combat test set and new button."): the birds' fights one after another, in the game's own loop on the screen, and a report of what each one did. Its button stands in the options.
 // Contained: it flies planes of its own, it saves nothing, and at its end the player's flight stands where it was, with its parts and its chests. A sheet over the page (shell.html's arena) takes the touches while it runs, names the fight and holds the button that ends it.
+// Build 342: the options that change a flight do not reach it: the part limits hold (proc/opts.js's free), and the world has the game's own scale.
 // Each fight starts from one snapshot, so every bird meets the same plane at the same place and speed. All of the game runs: the birds, the marks of their hits, the spider, the trees and the sound. The critter's gun fires in the wave alone, because a bird that it hits hard breaks off, and then its strike does not show (G.arena: 1 a fight without the gun, 2 with it). It runs at real time with no slow motion (Tony's rule 16 for a test's flights), and no bird circles before it attacks.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.combat = (function () {
@@ -15314,14 +15317,14 @@ FBF.combat = (function () {
 
   async function run(opt) { // opt.only: the places in FIGHTS that fly, for a run in parts on a slow GPU
     const M = F.main.internals, G = M.G; if (busy) { stop = true; return null; } if (!G.gpu || !G.run || G.testing) return null; busy = true; stop = false;
-    const $ = (id) => document.getElementById(id), sheet = $('arena'), list = opt && opt.only ? opt.only.map((i) => FIGHTS[i]) : FIGHTS, rows = [], out = [], errs = [], t0 = performance.now(), bottom = G.C.bottom, real = G.C.real, seed = G.birdSeed, every = G.snapEvery; let dusk = null, back = null, pass = true, five = false, tall = false, lost = 0; const gpuErr = (e) => { if (lost++ < 3) errs.push('GPU: ' + String(e.error && e.error.message).slice(0, 300)); };
+    const $ = (id) => document.getElementById(id), sheet = $('arena'), list = opt && opt.only ? opt.only.map((i) => FIGHTS[i]) : FIGHTS, rows = [], out = [], errs = [], t0 = performance.now(), bottom = G.C.bottom, real = G.C.real, seed = G.birdSeed, every = G.snapEvery, V = F.world.VAL, want = V.want; let dusk = null, back = null, pass = true, five = false, tall = false, lost = 0; const gpuErr = (e) => { if (lost++ < 3) errs.push('GPU: ' + String(e.error && e.error.message).slice(0, 300)); };
     $('report').hidden = true; for (const id of ['copy', 'dl', 'hideReport']) $(id).hidden = true; $('arenaStop').onclick = () => { stop = true; say('The test ends...'); }; sheet.hidden = false; say('The combat test starts...');
     try {
-      await hold(G, M); back = (await M.snapNow()).buf.slice(0); F.store.ready() && await F.store.put('flight', back, true); G.arena = 1; G.snapEvery = false; await M.plant(M.GAME); G.gpu.dev.addEventListener('uncapturederror', gpuErr); G.C.real = 1; G.C.bottom = 1; let S0 = await starts(G, M);
+      await hold(G, M); back = (await M.snapNow()).buf.slice(0); F.store.ready() && await F.store.put('flight', back, true); G.arena = 1; G.snapEvery = false; V.scale = V.want = F.opts.WORLD; /* build 342: the test flies in the world at the game's own scale, whatever the options ask for. Up to build 340 a scale that the player had just changed came in at the test's home, so each plane started on the road and not in the air */ await M.plant(M.GAME); G.gpu.dev.addEventListener('uncapturederror', gpuErr); G.C.real = 1; G.C.bottom = 1; let S0 = await starts(G, M);
       for (let i = 0; i < list.length && !stop; i++) { const q = list[i]; say('Combat test, ' + (i + 1) + ' of ' + list.length + ': ' + title(q)); { const Y = F.render.SKY, D = Y.day + Y.night; if (q.kind === 'owl') { if (dusk === null) dusk = M.sky.t; M.sky.t = Math.floor(M.sky.t / D) * D + Y.day + 0.3 * Y.night; } else if (dusk !== null) { M.sky.t = dusk; dusk = null; } } /* build 332: an owl's fight is at night, and the sky comes back after it */ let r; try { if (!!q.five !== five || !!q.tall !== tall) { five = !!q.five; tall = !!q.tall; await hold(G, M); await M.plant(five ? M.WHOLE : M.GAME, five); G.C.real = 1; G.C.bottom = 1; S0 = await starts(G, M, five, tall); } r = await fight(G, M, q, S0); } catch (e) { r = { error: String(e && e.message || e), bad: 0, all: 0, sticks: 0, paper: 0, ends: 0, edges: 0, chests: 0, hit: 0, due: 0, came: 0, opened: 0, feathers: 0, worn: 0, secs: 0, m0: 0, m1: 0 }; errs.push(title(q) + ': ' + (e && e.stack || e)); }
         rows.push(r); const l = line(i, q, r); out.push(l); if (judge(q, r).length) pass = false; }
     } catch (e) { pass = false; errs.push('the test stopped: ' + (e && e.stack || e)); }
-    if (dusk !== null) M.sky.t = dusk; say('Your flight comes back...'); try { await hold(G, M); G.gpu.dev.removeEventListener('uncapturederror', gpuErr); await M.plant(M.GAME); if (back) M.restoreFrom(back); } catch (e) { errs.push('your flight did not come back: ' + (e && e.message || e)); }
+    if (dusk !== null) M.sky.t = dusk; say('Your flight comes back...'); try { await hold(G, M); G.gpu.dev.removeEventListener('uncapturederror', gpuErr); await M.plant(M.GAME); if (back) M.restoreFrom(back); V.want = want; } catch (e) { errs.push('your flight did not come back: ' + (e && e.message || e)); }
     G.onAnswer = null; G.stopAt = Infinity; G.C.real = real; G.C.bottom = bottom; G.birdSeed = seed; G.snapEvery = every; G.arena = 0; G.I.live = true; G.run = true; sheet.hidden = true; if (errs.length) pass = false; const all = rows.length === list.length, word = !all ? 'ENDED BY HAND' : pass ? 'PASS' : 'FAIL';
     const text = ['FBF ' + F.BUILD.id + ' combat test | ' + new Date().toISOString() + ' | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + word, 'gpu: ' + G.gpu.name + ' | canvas ' + G.canvas.width + 'x' + G.canvas.height + ' | refresh ' + (1000 / G.Q.period).toFixed(0) + ' Hz | ' + navigator.userAgent, '', ...out, '', 'errors: ' + (errs.length ? errs.join('; ') : 'none')].join('\n'); show(M, $, text, word);
     busy = false; stop = false; return { pass: pass, rows: rows, text: text }; }
@@ -17168,7 +17171,7 @@ FBF.main = (function () {
   function answer(st) { // the frame's answer: what its picture showed, and its GPU time
     if (st.gen !== G.gen) return;
     const dv = new DataView(st.buf.getMappedRange());
-    if (st.shows && G.Sp) { G.Sp.all = !F.opts.O.limits && !G.testing; G.Sp.holds = G.testing || G.arena || !G.grow ? 0 : F.device.holds(); G.Sp.over = G.Sp.holds > 0 && F.keeper.resting(G.K, G.Wn) ? F.device.M.cap : 0; /* build 319 */ G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused, calm = !F.birds.S.hush /* build 333: a jay's scream stops her and the ants */, tied = G.tied = F.snag.plan(G.Sg, G.K, G.Wn, G.Sp, G.Sx, G.Tr, G.ring, G.I, G.C.k, on && !G.testing, !calm); if (tied && G.Cr.st > 0) F.crane.drop(G.Cr, G.I, G.C.k); F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on && !tied); G.Sp.stand = on && !tied && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K, G.Wn); G.Sp.reel = F.float.reels(G.K); G.Sp.combat = F.birds.S.battle; /* build 295: while the birds' battle music plays */ F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && calm && !F.crane.busy(G.Cr) && !(tied && !G.Sp.quick)); if (G.Crew) F.ants.work(G.Crew.board, G.Sp, G.I, G.C.k, on && calm && !G.testing && !F.crane.busy(G.Cr) && !tied); /* the Hundred Ants after her */ } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && !G.tied && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
+    if (st.shows && G.Sp) { G.Sp.all = F.opts.free(G); G.Sp.holds = G.testing || G.arena || !G.grow ? 0 : F.device.holds(); G.Sp.over = G.Sp.holds > 0 && F.keeper.resting(G.K, G.Wn) ? F.device.M.cap : 0; /* build 319 */ G.Sp.ground = F.keeper.low(G.Wn, G.ring, G.ring.newest); { const on = flying() && !G.C.paused, calm = !F.birds.S.hush /* build 333: a jay's scream stops her and the ants */, tied = G.tied = F.snag.plan(G.Sg, G.K, G.Wn, G.Sp, G.Sx, G.Tr, G.ring, G.I, G.C.k, on && !G.testing, !calm); if (tied && G.Cr.st > 0) F.crane.drop(G.Cr, G.I, G.C.k); F.crane.plan(G.Cr, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, on && !tied); G.Sp.stand = on && !tied && F.float.waits(G.Fl, G.K, G.Wn, G.ring); G.Sp.swift = F.float.pace(G.K, G.Wn); G.Sp.reel = F.float.reels(G.K); G.Sp.combat = F.birds.S.battle; /* build 295: while the birds' battle music plays */ F.spider.plan(G.Sp, G.Sx, G.I, G.C.k, on && calm && !F.crane.busy(G.Cr) && !(tied && !G.Sp.quick)); if (G.Crew) F.ants.work(G.Crew.board, G.Sp, G.I, G.C.k, on && calm && !G.testing && !F.crane.busy(G.Cr) && !tied); /* the Hundred Ants after her */ } F.float.plan(G.Fl, G.K, G.Wn, G.Sp, G.Sx, G.ring, G.I, G.C.k, flying() && !G.C.paused && !G.tied && G.Cr.st !== 1 && G.Cr.st !== 2); } // (build 218: reel, her webs pull) (build 206: all, the part limits off) build 156: the spider's parts whose work ends in the next steps, each at its own step in the log
     if (st.shows) F.hear.sheets(dv.getUint32(L.shows + 4, true), G.ring, G.Wn); // build 226: the squares that came loose
     if (st.shows) F.leave.answer(G.V, dv, L.shows, G.I, G.E.n, G.fn, G.C.k, F.float.reels(G.K) || F.keeper.resting(G.K, G.Wn)); // build 150: what the drawn frame showed. A loose square that did not show for the grace leaves, as an input. Build 153: and a cut part
     let gpuMs = -1, stepMs = -1; // the steps' passes, the draw's pass and the pass that says what shows, and for the pacer the frame's GPU time over its steps
@@ -17454,7 +17457,7 @@ FBF.main = (function () {
     if (!pickOn() || !G.I.live) { if (!pickOn()) pickForget(); return; }
     const pk = G.Wn.pk;
     for (let i = PKR.pend.length - 1; i >= 0; i--) if (F.pickups.taken(pk, PKR.pend[i])) PKR.pend.splice(i, 1); // the takes that the steps took
-    const free = !F.opts.O.limits && !G.testing;
+    const free = F.opts.free(G);
     if (PKR.eng < 0 || PKR.ver !== G.Sx.ver || PKR.free !== free) { PKR.ver = G.Sx.ver; PKR.free = free; const m = F.grown.mask(G.St, G.Sx.on, G.Sx.mrk), n = F.keeper.bits(m), en = G.Gr.fly.endless, least = free && n > 0 && en.length ? en[Math.min(n, en.length) - 1] : 0; if (m !== PKR.eng || least > pk.bands) { if (PKR.eng >= 0 || m !== G.K[F.keeper.EM] || least > pk.bands) F.inputs.push(G.I, 14, m, least, 0, performance.now()); PKR.eng = m; } } // (build 215: the engines by their places) // build 206: with the part limits off, the pool holds the bands of endless flight at the least
     { const n = F.grown.fitted(G.St, G.Sx.on), had = PKR.had; PKR.had = n; if (F.keeper.spent(G.K, G.Wn, had, n) && ((had > 0 && n === 0) || G.C.k >= PKR.offAt)) { PKR.offAt = G.C.k + 60; F.inputs.push(G.I, 10, 0, 0, 0, performance.now()); F.inputs.push(G.I, 10, 1, 1, 0, performance.now()); } } // build 222: with no engine left all throttles go off, as inputs of the player's own kind (the big throttle to its bottom, and its switch). offAt: once a second at the most, until the steps have them
     const Tt = G.T; if (!Tt) return; F.touch.seen(Tt, G.ring, G.fn); const o = Tt.o; if (o < 0) return;
