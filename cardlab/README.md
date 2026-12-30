@@ -2,7 +2,7 @@
 
 The whole game with the crew's cards and the places for the guns, for Tony to try before they go into the game (2026-12-26: "Start work on the cards and placement systems."). They are in the game since build 365 (2026-12-30: "Played em. They all seem great. Good job ship it all.").
 
-- The page: `cardlab/index.html`. It keeps its own saved flights and cards, and starts with a hand of six: two soap droppers, a clicky pen, a medium slingshot, a gatling and the small slingshot that Pip brings. The next cards of the deck are three more small slingshots with a pen for each, to merge four.
+- The page: `cardlab/index.html`. It keeps its own saved flights and cards, and starts with a hand of six: a thimble catapult, a soap dropper, a clicky pen, a medium slingshot, a gatling and the small slingshot that Pip brings. The next cards of the deck are three more small slingshots with a pen for each, to merge four.
 - The rules: `proc/cards.js`. A card's face: `proc/cardview.js`. The hand on the screen: `proc/cardhand.js` (Tony, 2026-12-30). The flight's side: `proc/cardgame.js`. The mounts and the two special spots: `pods` in `proc/grow.js`. The spider's work on a gun: `mount` in `proc/spider.js`.
 - The guns' weight and the lift that they cover: `proc/weigh.js`, with each gun's `junk` in `PHYS.guns` (Tony, 2026-12-26: "Add the weight"). Its tests: `node test/unit_weigh.js`.
 - The soap bubble maker: `proc/suds.js`, its water in `proc/weigh.js`, and the birds' slip in `proc/birds.js` (slide), and how it puts out a fire in `proc/fire.js` (tick). Its tests: `node test/unit_suds.js`.
@@ -11,6 +11,7 @@ The whole game with the crew's cards and the places for the guns, for Tony to tr
 - The party popper: `proc/popper.js`, its card's burn in `proc/cards.js` (trick, burn) and `proc/cardgame.js`, and the swarm's flight in `proc/birds.js` (startle). Its tests: `node test/unit_popper.js`.
 - The sparkler: `proc/sparkler.js`, its card while it burns in `proc/cards.js` (lit) and `proc/cardgame.js`, and how small birds keep off in `proc/birds.js` (hot, singed). Its tests: `node test/unit_sparkler.js`.
 - The bottle cap: `proc/bottlecap.js`, how its card comes back when he did not throw in `proc/cards.js` (out), and what a bird does at the knock in `proc/birds.js` (threat, knock). Its tests: `node test/unit_bottlecap.js`.
+- The thimble catapult: its numbers in `shared/phys.js` (guns.thimble), its throw in `proc/gunner.js` (cup), its look in `proc/thimble.js`. Its tests: `node test/unit_thimble.js`.
 - The soap dropper: `proc/soap.js`, its throw in `proc/bottlecap.js` (THROWS), and what the soap does in `proc/birds.js` (dry, lather, body, tires). Its tests: `node test/unit_soap.js`.
 - The clicky pen: its card, where it goes and how often it pays for a gun in `proc/cards.js` (takes, tie, play, bonus), what its spring adds in `proc/gunner.js` (click, from `PHYS.pen`), and how a gun of pen parts looks in `proc/clickypen.js` and `proc/gunlook.js`. Its tests: `node test/unit_clickypen.js`.
 - The grapples (`proc/tow.js`) are joined in: their own page is `grapplelab/`.
