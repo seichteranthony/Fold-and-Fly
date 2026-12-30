@@ -3,7 +3,7 @@
 const path = require('path'), root = path.join(__dirname, '..');
 module.exports = function (F, test) {
   const X = F.loot, PK = F.pickups, near = (a, b, e) => Math.abs(a - b) <= e;
-  if (!F.bird) require(path.join(root, 'render/bird.js')); if (!F.waves) require(path.join(root, 'proc/waves.js')); if (!F.birds) require(path.join(root, 'proc/birds.js'));
+  if (!F.bird) require(path.join(root, 'render/bird.js')); if (!F.waves) require(path.join(root, 'proc/waves.js')); if (!F.swarm) require(path.join(root, 'proc/swarm.js')); if (!F.birds) require(path.join(root, 'proc/birds.js'));
   const f32 = (v) => Math.fround(v) === v, all = []; for (const kind of X.KINDS.slice(1)) for (let level = 1; level <= 10; level++) for (const beat of [false, true]) for (const lost of [0, 7, 40]) all.push([kind, level, beat, lost, (level * 211 + lost) & 1023]);
   { // a chest is one number
     const ok = all.every((q) => { const w = X.word(...q), o = X.open(w); return f32(w) && w < 1 << 24 && o.kind === q[0] && o.level === q[1] && o.beat === q[2] && o.lost === Math.min(31, q[3]) && o.dice === q[4]; });
@@ -97,4 +97,4 @@ module.exports = function (F, test) {
     test('one loose feather in six floats away (build 345): the picture\'s own dice for it, over many squares and many ways in which they lay', /const SIXTH = 1\.0 \/ 6\.0;/.test(src) && /rn\(id \+ 401u\) < SIXTH/.test(src) && Math.abs(c / N - 1 / 6) < 0.01, 'one in ' + (N / c).toFixed(2));
   }
 };
-if (require.main === module) { const F = require('../tools/lab_load.js')(undefined, ['render/bird.js', 'proc/grown.js', 'proc/waves.js', 'proc/birds.js', 'proc/spider.js', 'proc/snapshot.js', 'proc/trim.js']); let bad = 0; const t0 = Date.now(); module.exports(F, (name, ok, note) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (note ? ' | ' + note : '')); }); console.log((bad ? bad + ' failed' : 'all passed') + ' in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s'); process.exit(bad ? 1 : 0); }
+if (require.main === module) { const F = require('../tools/lab_load.js')(undefined, ['render/bird.js', 'proc/grown.js', 'proc/waves.js', 'proc/swarm.js', 'proc/birds.js', 'proc/spider.js', 'proc/snapshot.js', 'proc/trim.js']); let bad = 0; const t0 = Date.now(); module.exports(F, (name, ok, note) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + name + (note ? ' | ' + note : '')); }); console.log((bad ? bad + ' failed' : 'all passed') + ' in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s'); process.exit(bad ? 1 : 0); }

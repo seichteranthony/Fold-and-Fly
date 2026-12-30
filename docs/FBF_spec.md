@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 348 against the game
+### 2.1 Build 349 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 348):
+**Built** (the new code, builds 95 to 349):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1331,15 +1331,16 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 | starlings | 2 | Swarm | one bite each, in turn (below) [new: b57] |
 | bald eagle | 3 | none | charges and strikes the tail, as a smaller golden eagle (12.17) [new: b258] |
 | pelican | 2 | none | takes the landing gear, high up alone (12.19) [new: b317] |
-| magpie | 2 | Pickpocket | takes the chest that another bird leaves, and flies off with it (12.20) [new: b328] |
+| magpie | 2 | Pickpocket | bites twice, takes the chest that another bird leaves, and flies off with it (12.20) [new: b328, its bite b349] |
 | woodpecker | 2 | none | lands on the plane and drills through its sticks (12.21) [new: b331] |
 | owl | 2 | none | at night, pulls the rubber bands out of the loudest engine (12.22) [new: b332] |
-| jay | 2 | none | screams, and the crew stops its work (12.23) [new: b333] |
+| jay | 2 | none | screams, and the crew stops its work, and then it bites (12.23) [new: b333, its bite b349] |
 | peacock | 2 | none | beats a gust at the plane that throws its nose up (12.24) [new: b334] |
 | goose | 2 | none | sits on a wing and lays a golden egg, and bites if it rolls off (12.25) [new: b339] |
 | golden eagle | 5 | Head-On Butcher | charges and strikes the tail |
 | crow | none | trader | 11.3 |
 
+- **Every bird but the crow hurts the plane** [Tony, 2026-12-30, 03:15 UTC: "make sure everything has an offensive attack except the crow."]. The tier says how rich a bird's chest is (12.18). What a bird costs in a wave follows from its attack (12.14) [b349].
 - The falcon's strike at the wing root is the spider's hero moment: her wing rescue.
 - The swarm flies up beside the plane. Each bird takes one bite in turn, a smooth attack in concert, from the outside in. A bite tears its part free hard and fast, so the structure's inertia spares the bigger weak points nearby. The swarm leaves a little tail authority. The swarm stays starlings, and the magpie stays the Pickpocket (Tony, 2026-12-02).
 - The eagle is the big bad boss of the waves, with the biggest hit of the game. It tears the tail free: at least half of it, even with several tail spars. The secondary tail poles are the spider's recovery moments. [Tony, 2026-12-02] "Golden eagles are only bosses and final bosses." [Tony, 2026-12-26, 10:44] So no golden eagle comes in a wave before the boss, and the final boss (13.1) is a golden eagle too [Claude's reading, open for Tony: on 2026-12-02 it was "a different bird"].
@@ -1351,7 +1352,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 ### 12.2 Waves [b94 unless tagged]
 
 - Birds come in waves from ahead, up the valley. An ominous fly-in shows how many attackers the wave holds. The birds retreat down the river path, ahead of the plane (Tony's 1, 2026-12-21, 08:03: "That way they pull you forward.").
-- A wave rolls against a points pool that grows each wave, loosely and at random, in the style of Tony's list. A tier opens once the pool reaches twice its cost, and the eagle's tier opens at wave 21. Each wave rolls its own share of higher-tier picks, from 15% to 35%.
+- A wave is a points pool that grows each wave and is spent at random. [Tony, 2026-12-30, 03:15 UTC: "The waves are meant to be a points pool randomly spent with lower chance for bigger stuff at low tiers, and high stuff at high tiers. Integrate the levels and overall attack power of each, sprinkle in the special ones"; and 03:58 UTC, to the first build of it: "No to assure variety and wierd combinatorics the cheapest bird costs 10 and the next up us 25 and the golden eagle is 250 and lv 1 is 73 and lv 99 is 5000 points. There should be a chance of a bunch of stuff, and we need to have multiple rings. Close in and far out. So that many birds participate in large battles without bogging the game.", and "Wave 73 and 99*"] As built: 12.14. (Builds 251 to 344 had tiers with a price each, and the strongest open tier led each wave.)
 - **The birds' levels in the waves** [new: Tony, 2026-12-25, 21:00, after a flight with the raven of level 10 (12.10)]: "Bird waves will get chance for high levels, going up with waves progress. The boss is a level 10." So each bird of a wave rolls its level, and the chance of a high one goes up from wave to wave. [Claude's reading: "the boss" is the golden eagle of the waves (12.1), and the final boss (13.1) is no less.] As built: 12.14.
 - Each bird keeps its own cycle and timing.
 - Each wave feels like a little boss fight.
@@ -1495,21 +1496,24 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves." The falcon is Claud
 - **When**: in the waves, from wave 5 on (12.14). "Send a bird" brings one of level 1 and one of level 10.
 - **Its calls**: the kaks and the wail of b236 (14), as Tony's sound conversation made them.
 
-### 12.12 The starlings, as built [b248]
+### 12.12 The starlings, as built [b248, one swarm since b349]
 
-Tony, 2026-12-25, 22:24: "It's tge swarm that just takes 1 part bites." And build 61's call: one bite each, then done. The rest of the numbers and the colors are Claude's, but for build 94's.
+Tony, 2026-12-25, 22:24: "It's tge swarm that just takes 1 part bites." The colors are Claude's.
 
-- **What they do** (tier 2, the Swarm): a flock comes up the valley as a cloud that turns and breathes, 60 cm a bird [b94, 1.5 times life size]. It circles once ahead of the plane. Then it makes two lines, one beside each wing, the first bird next to the tip and the others further ahead, where the pilot sees them all. They look at the wing and scold for 1.5 s. Then one bird after another darts at a wing tip and takes one part off, a paper or a stick, left and right in turn, from the outside in, one every 0.16 s. They spare the tail. Each bird flies off with its piece, and the flock leaves down the river.
-- **Levels** [Claude's reading of "whatever they have the most of makes them strong"]: a starling does not grow. A flock of level 1 has 6 birds, and each level adds 2, so level 10 has 24.
-- **What a visit costs** on the start plane: 6 parts at level 1 and 24 at level 10. A level 10 flock takes both tips down to bare sticks, and the plane flies on with a short wing and sinks slowly.
-- **The warning**: the mark on the first part, for 1.5 s (12.16). While they bite, a small arrow alone comes down on each part that a bird takes.
-- **The way out**: begin to turn as the mark gets red, and hold the turn. The first bird locks its aim 0.64 s before its bite, and each one after it for the last third of its own way, 0.14 s. Those take the straight way and correct by at most 3 cm [b258], so a turn that goes on leaves all of them. A bird that missed does not come back.
-- **The bite** is a pull on one part (kind 20 in the log, the second of the step's two holds), with the work that this part's glue or wood takes. So the plane feels each peck, and nothing next to the part breaks.
-- **Strong and weak** (12.9): each bird has 7 strokes in a mix of its own, and its size differs by up to 8%. One hit or two takes a starling out of the sky, but there are many.
-- **The first contact**: each bird is cut paper until its own bite. So a flock is half paper and half strokes in the middle of its attack.
-- **Its look**: a plump body, short wings like triangles, a stub of a tail, a long yellow beak, a purple head, a teal back and pale spots. A starling has about 500 flat faces (a merlin has 1,700), because up to 24 fly at once.
-- **Under the trees** (12.3) the whole flock looks for the plane as one bird does.
-- **When**: in the waves, from wave 5 on (12.14). "Send a bird" brings the flock of level 1 first and the one of level 10 next.
+**Build 349** made the flock one swarm. Tony, 2026-12-30, 03:58 UTC: "BTW, the starlings are meant to swarm, take paper and sticks. And to combat the numbers we handle them as splats and their physicality attacks over and over while the bulk of swarm remains graphics and some health numbers and targets to hit." (Builds 248 to 344 had 6 to 24 single birds that bit once each.) 05:55 and 05:56, to the build that made it: "Stalings were almost perfect in build 94. Assure they aren't in the 12 cap, as they should be swarm units." and "Yes but see build 94 starlings. They're not meant to be starter, but they show up as a taste."
+
+- **What it has from build 94** (`port/b94/flight.js`): 24 starlings in a flock of level 1. They come from wave 5 on and never as a starter. The flock is a loose cloud round one middle, flies up beside a wing, draws together, and takes one part after the other from the outside in, papers and sticks, never the tail. **What is not as in build 94**: there each starling darted to the wing and back alone, one each 0.08 s, left and right wing in turn, 24 bites in one visit, and then the flock left. Here the swarm pours over the end of one wing, 4 parts at level 1, and comes three times. The other numbers are Claude's.
+
+- **What it is** (tier 2, the Swarm): one bird of the wave, made of 24 starlings at level 1 [b94] and of 11 more with each level, 123 at level 10. It has one health and one chest. Each starling is 30 cm wide (60 cm up to b344), so that the many read as a cloud.
+- **What it does**: it circles ahead of the plane as a cloud that turns, stretches and folds. For an attack it gathers beside a wing, warns for 1.5 s, and pours over the end of that wing. Its beaks take a paper, then the stick under it, and so on, from the outside in, 4 parts in 2.4 s at level 1 and 22 in 4 s at level 10. It flies on past the tail, comes back on the other side and does it again, three times in all. It spares the tail.
+- **What a visit costs** on the start plane: 4 parts in each attack at level 1, so 12 in all, half of them papers. Level 10 takes up to 22 in an attack. On the real step a start plane with no pilot lost 11 in the first one. Then its short wing made it spin, and the spin left them behind.
+- **The way out**: turn as the mark gets red, and hold the turn. The beaks' line is locked by then, so a wing that turns away is not touched. In a test flight a plane that kept its turn lost nothing. A hard turn in the middle of an attack leaves them, too: after 1.5 s out of reach they fly past and come again.
+- **The targets**: the swarm is thick in 3 places at level 1 and in 6 at level 10, its knots. Pip aims at a knot, and his shot takes that knot's share of the health. As many starlings fall as the health lost, and one feather for every five of them.
+- **What shots do**: a quarter of the health within 5 s breaks an attack off (12.14's rule for all birds). A swarm with fewer starlings takes as many parts fewer in its next attack. With a quarter left it flees.
+- **How it is made** (`proc/swarm.js`): each starling has a place and a speed, and nothing else. It flies after its knot, keeps its place in it and has the wind's small kicks. There is no collision, no mesh and no strokes for a single bird. The physics know one beak at a time: the step's second hold (kind 20 in the log), which pulls one part off with the work that its glue or wood takes, and goes to the next part. So 123 birds cost the step what one costs.
+- **Its look**: each starling is a splat, a flat cutout from a sheet of stored pictures, five sides by three beats of the wings, with the cut paper's rim and shadow of all birds (12.9). A starling that carries a part shows it in its feet.
+- **Under the trees** (12.3) the whole swarm looks for the plane as one bird does. Over a plane that landed it circles and waits.
+- **When**: in the waves, from wave 5 on [b94; Tony, 2026-12-30: "They're not meant to be starter, but they show up as a taste."]. A wave has one swarm, and one more for each ten birds (12.14). So wave 5 brings some 33 starlings in 6 of 10 cases, wave 20 some 65, and wave 99 some 340 in 2 to 5 swarms. "Send a bird" brings the swarms of level 1 and level 10 after waves 1 and 20.
 - **Its calls**: the flock's chatter and wings, and the snarls, of b236 (14). The flock calls as one bird.
 
 ### 12.13 The golden eagle, as built [b251, b252, b258, its claw b279]
@@ -1532,7 +1536,7 @@ Tony, 2026-12-25, 21:00: "The boss is a level 10." The eagle is the big bad boss
 - **The way out**: begin to turn as the mark gets red. The charge takes about a second, so there is more time than with the falcon. The eagle follows the tail by at most 13 cm off the locked way (12.9).
 - **Strong and weak** (12.9): 13 strokes at level 1 and 22 at level 10. Strokes in the legs make wider feet, strokes in the body a heavier blow.
 - **Its look**: broad dark wings with free fingers, a mane of gold over its neck, feathered legs, black claws, a great hooked beak and an amber eye under an angry lid. It wears a crown of gold paper with a point and a match head for each level over the first.
-- **When**: in the waves, from wave 21 on (12.14). "Send a bird" brings the level 10 first and the level 1 next. The page names the boss "the golden eagle", and the others "a golden eagle" with their level.
+- **When**: in the waves, by chance from about wave 21 on (12.14). "Send a bird" brings the level 10 first and the level 1 next. The page names the boss "the golden eagle", and the others "a golden eagle" with their level.
 - **Its calls**: the films' scream as it warns, and its real yelps as it circles (14).
 
 ### 12.14 The waves, as built [b251]
@@ -1541,26 +1545,56 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
 
 - **When**: the first wave comes after a minute above the treetops, and the next one a minute after the last bird of a wave left (12.3). The crow comes alone about one time in six [b94], never first and never twice in a row.
 - **A wave waits for repairs** (12.2: "At lower levels"). [Claude's reading: in the waves before the boss.] The minute stands while the spider works and the plane has fewer parts than when the last wave came. With nothing to build with, the minute runs.
-- **Which birds**: wave n has 1.5 n - 0.5 points, 15% more or less. Tier 1 is the merlin and the raven, tier 2 the falcon, the starlings, the magpie, the woodpecker, the jay (never first), the peacock, the goose, at night the owl and, high up, the pelican (from wave 5), tier 5 the eagle (from wave 21, one in each wave or more).
-- **Which levels**: each bird starts at level 1 and goes up level by level, each step with the chance n / (n + 10). So wave 10 has an even chance for each step. The eagle is always level 10.
-- **What a level costs**: a bird of level 3 costs three times its tier's price. So a wave with high levels has fewer birds, and its strength still follows the pool. A wave has at most 8 birds (a flock is one), and the points left over raise their levels.
-- On average:
+- **Which birds** [b349; Tony's words of 2026-12-30 are in 12.2]:
+  - **The pool**: wave 1 has 73 points and wave 99 has 5000 [Tony]. Between them it grows by the same amount from wave to wave, 50.3 points [Claude's reading: a straight line]. No dice in the pool itself.
+  - **Attack power** (`power` in `proc/birds.js`): how many parts of the start plane, sticks and papers, a whole visit costs when the pilot dodges nothing and nobody shoots or mends. It has no table of its own. It follows from the numbers of each attack: the papers of a bite, the way of a stone, a fist or a claw through the plane, the parts that a swarm takes, the sticks that a woodpecker drills, the bands that an owl takes (at the crow's price), and the load that a pelican, a goose or a gust puts on the plane, as energy. In flight a falcon broke 8 to 30 parts a hit at level 1 (12.11), and the number says 16. The golden eagle broke 176 in a pass (12.13), and the number says 164.
+  - **The price** (`price` in `proc/waves.js`): the weakest kind costs 10, the next one 25 and the golden eagle 250 [Tony]. All others lie on one rising curve through these three, by their attack power, and so do the levels: twice the power is always the same share more. So no price is set by hand, and a bird whose attack changes gets its new price by itself.
+  - **The buys**: the wave spends its points one bird at a time. Each buy is a roll over all kinds that the points left still pay, so each kind has a chance from wave 1 on, but the starlings (from wave 5 on, 12.12). The chance goes with the price: in wave 1 a kind of twice the price comes 0.44 times as often, about as often in wave 28, and twice as often from wave 50 on. A second bird of a kind is half as likely as the first one, a third one a third, so a wave is a mix.
+  - **The special birds** (magpie, woodpecker, jay, peacock, goose, by night the owl, high up the pelican): from wave 5 on one of them is sure [Tony, 2026-12-30, 02:36 UTC, to "Should I make every wave from number 5 on bring one of the new birds?": "Yes, every wave"], and all others are rolls like any bird. A wave has one of a kind, and one more for each ten birds.
+  - **The golden eagle** comes by chance from the wave that can pay it, always at level 10 and once at the most: 1 in 7 waves with number 10, 1 in 3 with number 14, 6 in 10 with number 20.
+- **Which levels**: each bird starts at level 1 and goes up level by level, each step with the chance n / (n + 10), for as long as the points pay it. So wave 10 has an even chance for each step. Points that buy no further bird make one of the birds stronger. At most 48 birds: more points than that go into levels.
+- **What a visit costs**, in points:
 
-| Wave | Birds | Waves with a bird of level 5 or more | of level 10 (but the eagle) |
+| Bird | Level 1 | Level 5 | Level 10 |
 |---|---|---|---|
-| 1 | 1 | none | none |
-| 3 | 2.9 | none | none |
-| 5 | 2.7 | none | none |
-| 10 | 3.5 | 5% | none |
-| 14 | 4.3 | 17% | none |
-| 20 | 4.9 | 46% | 4% |
-| 30 | 6.4 | 78% | 22% |
+| magpie | 10 | 57 | 87 |
+| woodpecker | 25 | 44 | 59 |
+| owl | 29 | 78 | 120 |
+| merlin | 32 | 87 | 134 |
+| starlings (the whole swarm) | 32 | 64 | 93 |
+| jay | 32 | 66 | 98 |
+| peacock | 36 | 59 | 94 |
+| raven | 37 | 110 | 218 |
+| goose | 51 | 71 | 91 |
+| pelican | 54 | 78 | 103 |
+| falcon | 78 | 102 | 133 |
+| bald eagle | 96 | 139 | 195 |
+| golden eagle | none | none | 250 |
 
-- **From wave 9 to 20 one bald eagle leads each wave** [b258], at level 1 or 2 in most of them. It costs six points a level, so these waves have fewer other birds than before (3.5 in place of 5.5 in wave 10), and fewer high levels.
+- On average, by day, from 1500 rolls each:
 
+| Wave | Points | Birds | Kinds | With a bird of level 5 or more | With a falcon or a bald eagle | With the golden eagle |
+|---|---|---|---|---|---|---|
+| 1 | 73 | 2.2 | 2.2 | 7% | none | none |
+| 2 | 123 | 3.3 | 3.2 | 15% | 13% | none |
+| 5 | 274 | 6.4 | 6.2 | 24% | 42% | 1% |
+| 10 | 525 | 10.0 | 8.5 | 58% | 80% | 14% |
+| 14 | 727 | 12.3 | 9.5 | 79% | 89% | 34% |
+| 20 | 1028 | 15.1 | 10.5 | 97% | 99% | 61% |
+| 30 | 1531 | 19.4 | 11.5 | 100% | 100% | 96% |
+| 50 | 2537 | 27.6 | 11.7 | 100% | 100% | 100% |
+| 99 | 5000 | 47.2 | 12.0 | 100% | 100% | 100% |
+
+- **The rings** [b349; Tony, 2026-12-30, 03:58 UTC: "we need to have multiple rings. Close in and far out. So that many birds participate in large battles without bogging the game."; 05:00, to the first build of it, whose wave 99 had all its 47 birds in the air: "That's maybe too many. It's just starlings there's sposed to be a whole mass at a time."; 05:02, to "Should a wave have 12 birds at a time, or 12 in all?": "12 at a time". The other numbers are Claude's]:
+  - **12 at a time**: no more than 12 birds of a wave are in the air. The rest of a large wave waits out of sight and flies in up the river, one by one, as others leave. The swarms of starlings do not count in the 12 [Tony, 2026-12-30, 05:55: "Assure they aren't in the 12 cap, as they should be swarm units."], and all of a wave's swarms come at once, so they are the mass: in wave 99 two to five of them, with some 340 starlings and up to 600.
+  - **The near ring** is the battle as it was: up to eight birds, and up to two swarms, circle ahead of the plane and attack, fewer when large ones are among them.
+  - **The far rings** hold the others: 6 at 15 m, 8 at 23 m and 10 at 32 m ahead of the plane (large birds further out), each ring turning the other way than the one before it. They fly their round in the picture ahead, small and flat, and do nothing to the plane. Pip does not shoot at them, and they are not on the altimeter.
+  - **Who comes in**: when a near bird leaves, the far one that waited longest and has room comes in. A near bird that has made an attack changes places with a far one, at most one each half second. So all birds of a wave fight: in test flights of waves 8, 20 and 50 each bird attacked before the wave was over.
+  - Of each special kind one is near at a time.
+  - While birds wait far out three may attack at once in place of two, so a large battle does not drag on. Wave 20 takes about 120 s, wave 50 about 200 s, and wave 99 up to 5 minutes, if the plane lives so long.
 - **The fly-in**: they come from 85 m ahead, up the river, in a V with the strongest bird at its point. They glide with still wings and without a call, so the pilot counts them. It takes six seconds. 13 m ahead of the plane they break up, and the battle theme starts.
 - **The fight**: each bird keeps its own cycle and its own time. Three things are shared:
-  - At most two birds attack at once: a threat and a complication (SKY RATS 4). The bird that waited longest goes first.
+  - At most two birds attack at once: a threat and a complication (SKY RATS 4). While birds wait far out, three [b349]. The bird that waited longest goes first.
   - One bird warns at a time, so the pilot knows which one to dodge. The mark of a raven's stone can stand beside its mark.
   - The step's three balls and its hold for a beak (12.5): an attack waits until they are free.
 - **Between attacks** the birds circle ahead of the plane, each at its own distance and height. They take no nibbles [Claude's reading of Tony, 2026-12-25, 22:24: "It's tge swarm that just takes 1 part bites."]. Their waits get shorter, as in 12.2.
@@ -1569,7 +1603,7 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
 - **The sign** (build 94's, and 12.3): while a wave flies in, the page writes its number, how many birds it has and the highest level, as in "Wave 12: 5 birds, up to level 6". Under it the countdown flashes: "The nearest bird is 5 s away". A bird that comes alone is named. When the woods hide the plane, the line says "Hidden".
 - **The taunts** (Tony's SKY RATS doc, 2.1, in his own words): after a bite the merlin says "Still here!", "You missed a spot!" or, before it goes for the tail, "Nice tail. Shame if something happened to it." It stands on a scrap of paper under the bird, where the picture is free down to the plane's nose, and over a bird that is lower than that. After a pass that the pilot dodged it says nothing. The other birds have no lines yet: the doc gives them none.
 - **On the screen**: the most urgent birds have the marks, the small viewport and pictures of their own. All others share one picture. What it costs: 12.15.
-- **"Send a bird"** brings the eagle first, at level 10 and at level 1, then waves 5, 12 and 21, then the single birds.
+- **"Send a bird"** brings wave 1, wave 20, the starlings' swarm of level 1 and of level 10 and wave 99 first [b349], then the single birds, and waves 5 and 50 among them.
 - **Professor Pip against a wave** (13.6, in the lab, waves 3, 10, 20 and 25, five each, with build 250's tougher big birds): one bird in seven or so fell to his slingshot, all of them merlins and falcons of level 1 to 3. Since b281, with health by the level, 3 of 111 fell, all merlins of level 1, and 34 attacks broke off. The wave takes 55 to 95 s.
 - **The chests** [b262]: each bird of a wave leaves one (12.18). Not built yet: weapon cards in them (13.10).
 
@@ -1588,6 +1622,7 @@ Tony, 2026-12-26, 01:02: "And do a performance check." His phone's report of bui
 - **The rim and the shadow** come from a picture of distances. Its search starts at the place itself and stops at the first hit, with the same result.
 - **The bodies**: a mesh lies in the bird's own frame, and the GPU turns it (a table of 64 turns). What is small on the screen has few faces, what is tiny has fewer, and both keep their mesh for 1/30 s and 1/20 s of the flight's time, so their wings move in steps, as in a cartoon, while their flight stays smooth. What no view shows is not made.
 - **The step**: a ball of a bird asks for all rounds of the solve only while it may meet the plane within 0.2 s (`comes` in `proc/keeper.js`).
+- **The splats** [b349; Tony, 2026-12-30: "So that many birds participate in large battles without bogging the game." and "we handle them as splats"]: a bird of the far rings and a starling have no mesh. Each kind has a sheet of 15 stored pictures (five sides, three beats), drawn once when the kind first comes. A splat is one square with 12 numbers, and all splats of a picture go in one draw. The page's thread here, ms a frame (mean): wave 12 with 11 birds 1.2, wave 20 2.1, wave 99 with 12 birds and three to five swarms 2.0. So the far rings cost little, and the eight near birds take nearly all of it. The live wave 30 of build 342, with 8 birds at the most, took 1.0, because it seldom had eight at once. A swarm of 120 starlings takes 0.11 ms, and the flock of 24 of build 342 took 1.05.
 
 ### 12.16 The mark of a coming hit [b258, its feathers b262, their turn b263]
 
@@ -1612,7 +1647,7 @@ Tony, 2026-12-26, 10:44: "Golden eagles are only bosses and final bosses. Add so
 - **What it is** (tier 3): 3.2 m wide from wing tip to wing tip with 17 kg at level 1, and 7.5 m with 220 kg at level 10. So at each level it is well under the golden eagle (12.13), and at level 1 it is twice as wide as a falcon.
 - **What it does** is the golden eagle's charge, by the same code: it circles ahead, squares up, warns for 1.5 s or a little more (12.9) and strikes the tail's middle with both feet. Two passes, then it leaves. It always has two strong legs. The strength of its hit follows from its size and its mass alone.
 - **What a level 1 does** to the start plane in the game: its first hit broke 21 to 24 sticks and tore 13 or 14 papers loose. The plane still flew. A level 10 broke 42 sticks, took 10 papers with it, and the plane fell 4 m before it held itself again.
-- **In the waves**: from wave 9 on (12.14).
+- **In the waves**: from about wave 7 on, and more often from wave to wave (12.14).
 - **Its look**: a big snow-white head with a ruff of white feathers, a heavy yellow beak, a white tail, broad dark wings that it holds flat, and bare yellow feet. Its eyes look more ahead than those of the other birds, so the pilot sees them as it charges. For each level over the first it wears a star of gold paper on its breast.
 - **Its voice** is the eagle's (14), until it gets one of its own.
 
@@ -1623,7 +1658,7 @@ Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bi
 - **Each bird leaves one chest** when its visit ends: at once when it is beaten, or as it flies off after it attacked, also when it missed. A flock is one bird. The crow trades and leaves none, and neither does a bird that never attacked.
 - **The counter**: a drawn chest stands under the small viewport while there is one to open, with the count of the pile at its foot. A feather under its lid shows which bird left the oldest one. A new chest flies there from its bird's place in the picture.
 - **To open**: a tap opens the oldest chest. "Open all" opens the pile. The contents are on board at once, and they show under the chest for some seconds. The flight goes on meanwhile, with no panel over it. A pile holds 24 chests, and one more opens the oldest by itself, so none is lost.
-- **What is in it**: the bird's own feathers, and finds of bands, sticks or paper. A bird's points are its tier times its level (12.14). It leaves feathers for one square and for one more with each point, twice as many when it was beaten. What a shot knocked off before is not in it: that fell [b340]. It leaves one find, and one more for each four points, eight at the most: 1 to 3 bands, or 5, 10 or 15 sticks or squares. So a merlin of level 1 leaves 6 feathers, and the golden eagle 153, or 306 when it is beaten.
+- **What is in it**: the bird's own feathers, and finds of bands, sticks or paper. A bird's points are its tier times its level (`TIER` in `proc/waves.js`). It leaves feathers for one square and for one more with each point, twice as many when it was beaten. What a shot knocked off before is not in it: that fell [b340]. It leaves one find, and one more for each four points, eight at the most: 1 to 3 bands, or 5, 10 or 15 sticks or squares. So a merlin of level 1 leaves 6 feathers, and the golden eagle 153, or 306 when it is beaten.
 - **The feathers are natural paper** (9.1): three make one square. Each kind has its own grip (the energy that tears its seams, against paper's) and its own weight:
 
 | Feather | Grip | Weight | Its colors on the plane |
@@ -1680,13 +1715,14 @@ Tony, 2026-12-29, 15:46, to the drawings of the gear thief and the question if C
 
 Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds with the question if Claude should build all six, one at a time, magpie first: "Build all six" (20:10 UTC). The magpie is his Pickpocket (SKY RATS 8): "Targets loose salvage, cargo, or valuable pickups instead of the aircraft itself.", and "If hit or intercepted, it drops the stolen item." Its look, the way in which the plane gets the chest back and all numbers here are Claude's. `proc/birds.js` (`magpie`, `N.box` to `N.slow`) holds them.
 
-- **What it is** (tier 2): 0.9 m wide at level 1 and 2.1 m at level 10, black with a white belly and a tail longer than its body. It wears a gold coin on its breast for each level over the first. It does nothing to the plane.
-- **What it takes**: it circles until another bird leaves its chest (12.18). Then the chest falls, and the magpie takes it out of the air before it comes to the pile. A magpie that comes with no other bird brings a chest that it took before. With no chest and no other bird here it leaves after 4 s.
+- **What it is** (tier 2): 0.9 m wide at level 1 and 2.1 m at level 10, black with a white belly and a tail longer than its body. It wears a gold coin on its breast for each level over the first.
+- **Its bite** [b349; Tony, 2026-12-30, 03:15 UTC: "make sure everything has an offensive attack except the crow."]: while its claws are empty it bites as a merlin does, with the same warning and one paper for each level, twice in a visit. So in a wave it bites first and then waits for a chest. A magpie whose chest the plane took back is angry, and bites, too. A turn as its aim locks leaves it.
+- **What it takes**: it circles until another bird leaves its chest (12.18). Then the chest falls, and the magpie takes it out of the air before it comes to the pile. The one of the button "Send a bird" brings a chest that it took before. With no chest, no bite left and no other bird here it leaves after 4 s.
 - **What the pilot sees**: the chest and the bird that goes for it with open claws. Then it flies 7 m ahead of the plane, looks back and says "Shiny! Mine now!", and the page says "Follow the magpie to get the chest".
 - **How it flies off**: down the river by its own speed, with the chest under it. It slips to one side, past the reach of the magnet. A plane that flies straight on passes it. After 18 s, or once the plane passed it, it is away with the chest.
 - **How the pilot gets the chest back**: the plane turns after it. The magnet (5.6) pulls the chest out of its claws from 3 m. At level 1 the chest slows it by almost a quarter, so a turn is enough. From level 4 on it is hardly slower than the plane, and it goes down faster, so the pilot lowers the nose, too. The start plane flies 3.6 m/s, and 4.9 with its nose down. On the software GPU the chase took about 5 s at level 1 and at level 10.
 - **A hit** that makes any bird break off (a quarter of its health in 5 s) does the same at once: the chest comes to the plane.
-- **Its own chest**: a magpie that is beaten leaves one as any bird does. One that only lost its catch leaves none.
+- **Its own chest**: a magpie that is beaten leaves one as any bird does. So does one that bit and left with empty claws [b349]. One that gets away with a chest, or that brought one, leaves none.
 - **In the log**: a chest is an input once the plane has it, so a stolen one needs none.
 - **Its voice** is the crow's rattle (14), until it gets one of its own.
 
@@ -1708,7 +1744,7 @@ Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and t
 Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds with the question if Claude should build all six, one at a time: "Build all six" (20:10 UTC). The bird, its look, its attack and all numbers here are Claude's. `proc/birds.js` (`owl`, `N.owl` and the numbers from `ear` to `half`) holds them.
 
 - **What it is** (tier 2, the night hunter): a barn owl, 1.35 m wide at level 1 and 3.2 m at level 10, gold and gray with a white face like a heart, which is one large ear. It wears a rubber band round its neck for each level over the first.
-- **When it comes**: at night alone. There it leads each wave from number 5 on, and comes right behind the boss from number 21 on.
+- **When it comes**: at night alone, from wave 5 on, as one of the special birds (12.14). So about a third of the waves of a night have one.
 - **What it does**: it hears the props and goes for the loudest engine. It follows the sound until its feet are there, so no turn dodges it. Its feet close on the rubber bands behind the prop and stretch them out until some snap. It flies off with one band for each level [after Tony's "How about 1 paper per level.", 2026-12-25], at the most half of that engine's, and the engine loses a part of its charge: a third at level 1, and all of it at level 10. It breaks no part of the plane. Two visits, then it leaves.
 - **What gets rid of it**: silence. With the props off it hears nothing, flies on to where the engine would be, and the plane sinks and slows out from under it. A quarter of a second before the hit is enough. A throttle at standby is quiet enough for an owl of a low level, and one of level 8 or more hears that, too. For that one the props have to be off (a tap at the throttle's bottom). An owl that hears nothing for 6 s leaves. A quarter of its health in 5 s, from Pip, makes it break off as any bird.
 - **A plane with more engines** can choose what it goes for: the engine that is a quarter louder than the others is the one that it takes.
@@ -1723,10 +1759,11 @@ Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and t
 Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and to the drawings of six new birds with the question if Claude should build all six, one at a time: "Build all six" (20:10 UTC). It is the Screecher of his SKY RATS doc: "Finds a position, visibly winds up, calls, disrupts a system, and repositions." The bird, its look and all numbers here are Claude's. `proc/birds.js` (`jay`, `N.jay` and the numbers from `post` to `hurry`) holds them.
 
 - **What it is** (tier 2, the screecher): a jay of the mountains, bright blue with a black head and a tall crest, 0.9 m wide at level 1 and 2.1 m at level 10. It has one crest feather more with each level, three to eight, and it screams through a cone of paper, a larger one with each level.
-- **What it does**: it takes its place ahead of the plane and to a side of the nose, breathes in for 1.5 s while its crest stands up, and screams: 3 s at level 1, 6 s at level 10. Then it circles and does the same from the other side, three times. It does no harm to the plane.
+- **What it does**: it takes its place ahead of the plane and to a side of the nose, breathes in for 1.5 s while its crest stands up, and screams: 3 s at level 1, 6 s at level 10. Then it bites at once, and does the same from the other side: two screams and two bites (b333 to b341: three screams and no bite).
+- **Its bite** [b349; Tony, 2026-12-30, 03:15 UTC: "make sure everything has an offensive attack except the crow."]: the merlin's, with the same warning and one paper for each level, first at a wing's tip and then at the tail. It comes as the crew takes its paws off its ears. A turn as its aim locks leaves it, and a jay that fled from the nose bites no more. In flight, on the software GPU, the first bite of a level 1 took a paper and two sticks.
 - **What its scream does**: all of the crew cover their ears. Pip does not shoot, and his band goes slack. Sister strikes no bird. Charlotte and the ants repair nothing. The hamster winds no band. The super wind still works, because the player presses it. And the birds that circle wait half as long for their next attack.
 - **What gets rid of it**: courage. It follows the plane's turns with a delay (1.6 s at level 1, 0.4 s at level 10), so a turn toward it brings the nose on it. Within 6 degrees of the nose it loses its nerve: the plane closes on it, its crest sinks, it drops the cone and flees for good, after 0.4 s at level 1 and 1.2 s at level 10. This works from its breath on, so a quick pilot stops the scream before it starts. It counts as beaten, so its chest is the better one. A quarter of its health in 5 s, from Pip in the pause before its scream, makes it break off as any bird, and so do the trees, where it does not see the plane.
-- **When it comes**: from wave 5 on, always behind another bird, because it does no harm by itself. The button "Send a bird" sends it with a merlin.
+- **When it comes**: from wave 5 on, as one of the special birds (12.14).
 - **What the pilot sees**: red and orange rings of paper that fly from its cone to the plane, Pip and the hamster with their paws on their ears, and the line "Fly straight at the jay before it screams", then "Your crew cannot work: fly at the jay".
 - **In flight**, on the software GPU: a turn of the wing's halves by 4 degrees, begun with its breath, drove off a level 10 after 3.7 s. In the lab a turn of 57 degrees a second did it in 0.6 s at level 1 and 1.4 s at level 10, before it screamed.
 - **Its strokes**: it touches nothing of the drawing, so it stays cut paper until something hits it.

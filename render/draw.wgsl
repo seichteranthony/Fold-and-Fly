@@ -325,6 +325,25 @@ fn birdRim(i: QOut, own: vec2<f32>, top: f32) -> f32 { return min(0.8 * top, i.w
   var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = turned(mix(c, vec3<f32>(0.085, 0.08, 0.075), ink)); /* its own colors have changed places in the picture already (fsB, fsV) */ c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
   return vec4<f32>(c * a, a + (1.0 - a) * min(sh, 0.62));
 }
+// The splats (build 349; Tony, 2026-12-30: "to combat the numbers we handle them as splats"): a bird of which there are many, as one flat cutout out of the stored pictures of its kind (render/render.js's sheet: five sides of it by three beats of its wings). The bird's way ahead picks the side here, for each view on its own, and turns the picture as it climbs, dives or leans. Its ink edge, its rim of paper and its shadow are those of the other birds
+struct ManyOut { @builtin(position) p: vec4<f32>, @location(0) @interpolate(linear) q: vec2<f32>, @location(1) @interpolate(flat) c: vec4<f32>, @location(2) @interpolate(flat) w: vec4<f32>, @location(3) @interpolate(flat) s: vec4<f32> }
+const SIDES9 = 5.0; const BEATS9 = 3.0; const CELL9 = 1.3; // the sides and the beats in a sheet, and how wide a cell is, in spans of the bird: render/render.js's SHEET
+@vertex fn vsMany(@builtin(vertex_index) vi: u32, @location(0) a: vec4<f32>, @location(1) f: vec4<f32>, @location(2) k: vec4<f32>) -> ManyOut { // a: its place and its span (m); f: its way ahead (a unit vector) and the beat (0 up, 1 level, 2 down); k: how far it leans to its right (rad)
+  var o: ManyOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let m = cam.vp * vec4<f32>(a.xyz, 1.0); let e = cam.eye.xyz - a.xyz; let d = length(e); if (m.w < 0.3 * a.w || m.w < 0.1) { return o; }
+  let rx = normalize(vec3<f32>(cam.vp[0].x, cam.vp[1].x, cam.vp[2].x)); let ry = normalize(vec3<f32>(cam.vp[0].y, cam.vp[1].y, cam.vp[2].y)); let h = normalize(f.xy + vec2<f32>(1e-5, 0.0)); let ex = dot(e.xy, h); let ey = dot(e.xy, vec2<f32>(h.y, -h.x));
+  let az = atan2(abs(ey), ex) / 3.14159265; let col = floor(az * (SIDES9 - 1.0) + 0.5); let mir = select(-1.0, 1.0, ey >= 0.0); let th = atan2(-rx.z, ry.z) + mir * asin(clamp(f.z, -0.9, 0.9)) * sin(az * 3.14159265) + k.x * cos(az * 3.14159265);
+  let S = birdScreen.x; let sp = a.w * cam.eye.w / d; let Z = CELL9 * sp; let edge = max(1.3 * S, 0.0085 * sp); let rim = max(2.6 * S, 0.026 * sp); let soft = max(2.6 * S, 0.022 * sp); let fall = max(2.6 * S, 0.022 * sp); let H = 0.5 * CELL9 * sp + edge + rim + soft + fall;
+  let q = H * (2.0 * vec2<f32>(f32(vi & 1u), f32(vi >> 1u)) - 1.0); let c = cos(th); let n = sin(th); o.p = vec4<f32>(m.xy / m.w + 2.0 * vec2<f32>(c * q.x - n * q.y, n * q.x + c * q.y) / birdScreen.yz, clamp(m.z / m.w, 0.0, 1.0), 1.0);
+  o.q = vec2<f32>(mir * q.x, q.y); o.c = vec4<f32>(col / SIDES9, f.w / BEATS9, 1.0 / SIDES9, 1.0 / BEATS9); o.w = vec4<f32>(edge, edge + rim, soft, Z); let g = fall * vec2<f32>(0.5, -0.87); o.s = vec4<f32>(mir * (c * g.x + n * g.y), c * g.y - n * g.x, 0.0, 0.0); return o;
+}
+fn splatOff(i: ManyOut, q: vec2<f32>) -> f32 { // how far a point lies from the bird on the screen (px): what its sheet knows, and past the cell's edge as much more
+  let u = vec2<f32>(0.5 + q.x / i.w.w, 0.5 - q.y / i.w.w); let h = 0.75 / (i.c.zw * vec2<f32>(textureDimensions(birdFar))); let v = clamp(u, h, 1.0 - h); let far = textureSampleLevel(birdFar, birdSam, i.c.xy + i.c.zw * v, 0.0).r; let top = FAR * i.w.w / (0.5 * i.c.z * f32(textureDimensions(birdPic).x)); return far * top + length(u - v) * i.w.w;
+}
+@fragment fn fsMany(i: ManyOut) -> @location(0) vec4<f32> {
+  let u = vec2<f32>(0.5 + i.q.x / i.w.w, 0.5 - i.q.y / i.w.w); var col = vec4<f32>(0.0); if (all(abs(u - 0.5) < vec2<f32>(0.49))) { col = textureSampleLevel(birdPic, birdSam, i.c.xy + i.c.zw * u, 0.0); } if (col.a > 0.998) { return vec4<f32>(turned(col.rgb), 1.0); }
+  let d = splatOff(i, i.q); if (d > i.w.y + i.w.z + length(i.s.xy)) { return vec4<f32>(0.0); } let ink = max(col.a, clamp(i.w.x - d + 0.5, 0.0, 1.0)); let a = max(ink, clamp(i.w.y - d + 0.5, 0.0, 1.0)); let sh = 0.5 * (1.0 - smoothstep(0.0, i.w.y + i.w.z, splatOff(i, i.q - i.s.xy)));
+  let c = turned(mix(mix(vec3<f32>(0.965, 0.943, 0.887), vec3<f32>(0.085, 0.08, 0.075), ink), col.rgb / max(col.a, 1e-3), col.a)); return vec4<f32>(c * a, a + (1.0 - a) * sh);
+}
 // The strokes: ribbons that face the eye, the brush lab's own stroke (render/brush.wgsl's vsK and fsK) in plain ink. An instance is one piece of a stroke
 struct KIn {
   @location(0) a: vec4<f32>, // its start, and its width there (m)
