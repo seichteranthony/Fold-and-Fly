@@ -5004,3 +5004,19 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **Changed from the drawing.** The jet goes 3 m and not 2, because the knots of a swarm come no nearer than 2.1 to 2.8 m.
 
 **Checks here.** 887 of 887 unit tests, six of them new. With a small slingshot and one squeeze, in six fights each: 4 of 6 merlins gave up and one fell, and 3 falcons, 2 bald eagles and 1 raven gave up. No golden eagle did. Without soap none of these birds gave up. A squeeze took 2 to 6 starlings, and 1 swarm of 6 fled. In the page on the software GPU a falcon got its foam and a swarm lost starlings, with no GPU error. Not seen on a phone.
+
+### Build 382: the quick solve knows each link (2026-12-30)
+
+**Why.** Build 378 ended the explosion after a repair, but at a price: a damaged plane on the float took the whole solve. Tony, 2026-12-30, 11:37: "There isn't a way to keep the optimization but boot the states before the cheap math?"
+
+**The cause, one layer deeper.** The quick solve moves fixed blocks of joints as rigid bodies, all at once. A joint of another piece takes no part in that move. The page counted the stiffness of the links to such a joint only where they cross from one block to another. A link within the block pushed the block, and nothing held against it. That does no harm as long as the pieces are right, since two pieces share no link. But they were old for as long as the spider glued fast, because each new stick began the search for them again.
+
+**What changed.** Those links hold the block now. And a new stick joins the two pieces in its own step, before the solve begins. A search that runs goes on, since a new link only joins. A break in the same step still begins it again, because its counts lose just what the new stick took out of them.
+
+**What the lab showed on the way.** Five whole joints with an old label each, one step of a flight: the old quick solve broke 40 to 140 sticks, the new one none or one. And an old label did harm with the whole solve, too: the joint has no share in the plane's own move, so it fell 0.7 mm behind in each step, and its new glue broke again. That made repairs in flight longer than they had to be.
+
+**The optimization is back.** On the float the plane takes one round again, with any damage. While the spider's webs hold a chunk it still takes the whole solve, as since build 288. A study of ten repairs: with one round under her webs no stick breaks again now, and a plane with one engine is whole as fast or faster. But a crushed plane with two engines took a fifth longer in two crashes of five. So that stays out.
+
+**The check at the first start is shorter.** The page compares the new step with the old one once on each GPU. On Tony's phone that took 22.7 s, most of it to compile each kernel twice. Now the old step takes the 75 kernels that did not change from the new one, and only 6 are compiled twice.
+
+**Checks here.** 845 of 845 unit tests in `test/unit.js`, four of them new, and the other test files. The growth's check on the software GPU, with the glued joint and the old label in it: within 0.15 um of the CPU step. The first start's check: right, no joint off, no break differs. The six crashes of build 378 again, with the game's own page on the CPU step, up to step 5000 each: no part broke after a repair began, with the quick solve on the float in most steps. Not seen on a phone. Its first start there runs the check of the step once.

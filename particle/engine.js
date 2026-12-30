@@ -16,7 +16,7 @@ FBF.engine = (function () {
     hist: ['pos', 'vel', 'old', 'trn', 'yb', 'pcs', 'lst'], glue0: ['pos', 'old', 'trn', 'lnk', 'lnw', 'yb', 'mrk', 'sqr'], predict: ['pos', 'vel', 'old', 'trn', 'yb', 'qy', 'pcs'], fitA: ['yb', 'xc', 'part', 'pcs'], fitB: ['part', 'yb', 'ctl', 'pcs'], fitP: ['pcs', 'yb', 'xc', 'lst'], fitC: ['pcs', 'yb', 'xc'], rstop: ['pos', 'yb', 'lnk', 'ctl', 'pcs'], // fitP, fitC (build 138): each part's own fit, and each joint's own carry
     startG: ['pos', 'trn', 'yb', 'qy', 'ctl', 'lnk', 'lne', 'part'], pick: ['part', 'ctl', 'yb'], startW: ['pos', 'trn', 'yb', 'qy', 'ctl', 'xc', 'qc'], // pick (build 187): the end's rigid correction picks in pickP
     sweep: ['xc', 'qc', 'yb', 'lnk', 'lne', 'inc', 'swl', 'pos'], grad: ['xc', 'qc', 'yb', 'lnk', 'lne', 'swl', 'grd', 'pos'],
-    blkR: ['blt', 'blm', 'pcs'], blkK: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'pos'], blkA: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm'], blkD: ['xc', 'grd', 'yb', 'lnk', 'inc', 'pos', 'blt', 'blm'], blkL: ['blt', 'blm'], blkB: ['blt', 'blm'], blkT: ['blt', 'blm'], blkZ: ['xc', 'dz', 'blt', 'blm'], // build 227: the coarse correction on fixed blocks. blkK and blkD bind 8 buffers, all that a kernel may
+    blkR: ['blt', 'blm', 'pcs'], blkK: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'pos'], blkA: ['xc', 'qc', 'lnk', 'lne', 'yb', 'blt', 'blm', 'inc'], blkD: ['xc', 'grd', 'yb', 'lnk', 'inc', 'pos', 'blt', 'blm'], blkL: ['blt', 'blm'], blkB: ['blt', 'blm'], blkT: ['blt', 'blm'], blkZ: ['xc', 'dz', 'blt', 'blm'], // build 227: the coarse correction on fixed blocks. blkK and blkD bind 8 buffers, all that a kernel may
     lineW: ['xc', 'qc', 'dz', 'ctl', 'pcf', 'pcs', 'yb'], rsum: ['xc', 'grd', 'pcs', 'pcf', 'yb'], rsolve: ['pcf', 'ctl', 'xc', 'pos', 'yb', 'lnk', 'pcs'], rdz: ['xc', 'dz', 'pcs', 'pcf', 'yb'], lineP: ['xc', 'qc', 'dz', 'yb', 'lnk', 'lne', 'pos', 'pcf'], pickP: ['pcf', 'pcs', 'lnk', 'ctl', 'yb'], commit: ['pos', 'vel', 'old', 'trn', 'xc', 'qc', 'ctl', 'yb'], // rsum, rsolve, rdz (build 183): the end's rigid correction
     glueJ: ['swl', 'mrk', 'yb', 'lst'], // build 230: what each joint's glue holds, before marks
     marks: ['pos', 'trn', 'lnk', 'lne', 'mrk', 'yb', 'old', 'sqr'], offs: ['pcs', 'pos', 'trn', 'lnk', 'lne', 'mrk', 'sqr', 'yb'], // offs (build 189): the sticks that stand too far off their design to glue, after marks
@@ -243,11 +243,11 @@ FBF.engine = (function () {
     // they belong to the device (gpu.kit), and each further engine on the device takes them as they are: the accept test's own engine, and the engine of another plane (proc/main.js's plant)
     const SB = L.step * 4, names = Object.keys(KERNELS); // SB: a step's inputs in bytes
     if (!gpu.kit || gpu.kit.dev !== dev) {
-      const mod = dev.createShaderModule({ code: airConsts() + webConsts() + turfConsts() + FBF.wgsl.frame }), lay = {}, p = {};
+      const mod = dev.createShaderModule({ code: consts() + FBF.wgsl.frame }), lay = {}, p = {}, like = gpu.like || null; // like (build 382; proc/proof.js): another step's kit, and the kernels that are the same there. This step takes those as they are
       const ub = (b, size) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: size } });
-      for (const k of names) lay[k] = dev.createBindGroupLayout({ entries: [ub(0, SB), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } }))) });
+      for (const k of names) lay[k] = like && like.same.has(k) ? like.kit.layouts[k] : dev.createBindGroupLayout({ entries: [ub(0, SB), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } }))) });
       const stage = (k) => FREE[k] ? { module: mod, entryPoint: FREE[k], constants: { TOUCH: 0 } } : { module: mod, entryPoint: k };
-      const made = await Promise.all(names.map((k) => dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [lay[k]] }), compute: stage(k) })));
+      const made = await Promise.all(names.map((k) => (like && like.same.has(k) ? like.kit.p[k] : dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [lay[k]] }), compute: stage(k) }))));
       names.forEach((k, i) => { p[k] = made[i]; });
       gpu.kit = { dev: dev, mod: mod, layouts: lay, p: p };
     }
@@ -263,6 +263,7 @@ FBF.engine = (function () {
   function tune(E, W) { // build 319: how many levels of the exact solve run a thread a task, for each size of the plane (proc/device.js's self test on this GPU; 0: FBF.SOLVE's number), and the lists anew where it is another
     const old = E.by.map((Z) => Z.wide || SV.wide); E.by.forEach((Z, c) => { Z.wide = W[c] || SV.wide; }); E.by.forEach((Z, c) => { if (Z.wide !== old[c]) listsOf(Z, Z.S); });
   }
+  const consts = () => airConsts() + webConsts() + turfConsts(); // the constants that come before the kernels' text
   async function study(E, k, consts) { // build 195: kernel k built with these pipeline constants (frame.wgsl's STUDY), for the accept test's profile alone
     const lay = E.layouts[k], entry = FREE[k] || k; return E.dev.createComputePipelineAsync({ layout: E.dev.createPipelineLayout({ bindGroupLayouts: [lay] }), compute: { module: E.mod, entryPoint: entry, constants: consts || (FREE[k] ? { TOUCH: 0 } : {}) } });
   }
@@ -370,5 +371,5 @@ FBF.engine = (function () {
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; E.sized = -1; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); for (const Z of E.by) Z.disp.destroy(); }
-  return { linkLanes: linkLanes, airLanes: airLanes, CTL: CTL, airAt: airAt, tune: tune, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS };
+  return { linkLanes: linkLanes, airLanes: airLanes, CTL: CTL, airAt: airAt, tune: tune, study: study, solveStudy: solveStudy, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS, FREE: FREE, consts: consts };
 })();
