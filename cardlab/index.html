@@ -197,10 +197,10 @@ button:disabled { opacity: 0.55; }
 #handAsk { position: absolute; left: 0; top: 0; z-index: 4; width: 200px; box-sizing: border-box; padding: 9px 10px 10px; border: 2px solid rgb(var(--ink)); border-radius: 8px; background: rgb(var(--paper)); color: rgb(var(--ink)); text-align: center; font: 400 17px/20px 'Fold Brush', Georgia, serif; pointer-events: auto; }
 #handAsk button { display: block; width: 100%; margin-top: 8px; min-height: 44px; border: 2px solid #1f1b17; border-radius: 7px; background: linear-gradient(#ffd75a, #f28c1f 55%, #d8451a); color: #1f1b17; font: 400 19px/22px 'Fold Brush', Georgia, serif; }
 #ui.cards #bottom { bottom: var(--hand, 96px); display: flex; flex-wrap: wrap-reverse; align-items: flex-end; gap: 6px; pointer-events: none; }
-#ui.cards #bottom .row { display: contents; }
+#ui.cards #bottom .row { order: 2; flex: 1 1 48px; margin: 0; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: flex-end; gap: 6px; pointer-events: none; } /* beside the throttles: what does not fit on its line goes over it */
 #ui.cards #levers { order: 1; margin: 0; flex: none; } /* "Show/hide moves up a row to the right of the throttles." */
-#ui.cards #engs { order: 2; min-width: 48px; padding: 5px 6px; }
-#ui.cards #cardDeck { order: 3; margin-left: auto; } #ui.cards #cardBin { order: 4; } #ui.cards #pie { order: 5; margin-left: auto; } #ui.cards #bottom .row > button:not(#engs):not(#cardDeck):not(#cardBin) { order: 6; }
+#ui.cards #bottom .row > * { pointer-events: auto; } #ui.cards #engs { order: 1; margin-right: auto; min-width: 48px; padding: 5px 6px; }
+#cardPair { display: none; } #ui.cards #cardPair { order: 2; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 6px; } #ui.cards #pie { order: 3; } #ui.cards #bottom .row > button:not(#engs) { order: 4; }
 #ui.cards #status, #ui.cards #report { order: 7; flex: 0 0 100%; box-sizing: border-box; margin: 0; }
 #bottom #cardDeck, #bottom #cardBin { position: relative; width: 52px; height: 54px; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; opacity: 1; pointer-events: auto; }
 #bottom #cardBin { width: 40px; }
@@ -269,7 +269,7 @@ button:disabled { opacity: 0.55; }
   <div id="bottom">
     <div id="status"></div>
     <div id="levers" hidden><div id="lever" role="slider" aria-label="Throttle"><i class="has" id="leverHas"></i><span id="leverNum" class="num"></span></div><div id="minis" hidden></div></div>
-    <div class="row"><button id="engs" hidden aria-pressed="true" aria-label="The engines' throttles"><i class="mark" data-mark="prop"></i></button><button id="cardDeck" hidden aria-label="Draw a card"></button><button id="cardBin" hidden aria-label="Discard a card"></button><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button><div id="pie" hidden role="img" aria-label="The speed of the game against the real time, and what the GPU does with its time"></div></div>
+    <div class="row"><button id="engs" hidden aria-pressed="true" aria-label="The engines' throttles"><i class="mark" data-mark="prop"></i></button><span id="cardPair"><button id="cardDeck" hidden aria-label="Draw a card"></button><button id="cardBin" hidden aria-label="Discard a card"></button></span><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button><div id="pie" hidden role="img" aria-label="The speed of the game against the real time, and what the GPU does with its time"></div></div>
     <pre id="report" hidden></pre>
   </div>
 </div>
@@ -6521,8 +6521,8 @@ FBF.spider = (function () {
     const w = list(S.need[0] - S.full[0], S.need[1] - S.full[1], n === S.offer || S.set > 0 && n < S.rk.sets - 1 ? least(S, n + 1) - S.pk.bands : 0); return w ? ' For ' + setName(S, n) + ' she needs ' + w + ' more.' : '';
   }
   function list(a, b, c) { const w = []; if (a > 0) w.push(a + (a === 1 ? ' stick' : ' sticks')); if (b > 0) w.push(b + ' paper'); if (c > 0) w.push(c + (c === 1 ? ' band' : ' bands')); return w.length > 2 ? w[0] + ', ' + w[1] + ' and ' + w[2] : w.join(' and '); } // build 224: sticks, paper and bands in words
-  function gunUp(S, k, at, sec, name) { // a gun that the player placed (spec 13.3: "Then the spider puts it up."): she walks to its place at (m, in the design), and works sec s on it. Up to then she builds and mends nothing: "that's a big player choice that ties stuff up a moment". Returns the step at which it stands
-    const a = S.at; S.free = Math.max(S.free, k + 1) + stepsOf(S, Math.hypot(at[0] - a[0], at[1] - a[1], at[2] - a[2]) / SP.speed + sec); a[0] = at[0]; a[1] = at[1]; a[2] = at[2]; S.now = 2; S.gun = { name: name, until: S.free }; return S.free; }
+  function gunUp(S, k, at, sec, name) { // a gun that the player placed (spec 13.3: "Then the spider puts it up."): she walks to its place at (m, in the design), and works sec s on it. Up to then she builds and mends nothing: "that's a big player choice that ties stuff up a moment". Returns the step at which it stands. She keeps her whole pace while birds attack: the quarter is for repairs (build 295), and the cards are played in the battle (Tony, 2026-12-30: "you keep playing your deck")
+    const a = S.at; S.free = Math.max(S.free, k + 1) + stepsOf(S, Math.hypot(at[0] - a[0], at[1] - a[1], at[2] - a[2]) / SP.speed + sec, true); a[0] = at[0]; a[1] = at[1]; a[2] = at[2]; S.now = 2; S.gun = { name: name, until: S.free }; return S.free; }
   const putsUp = (S) => (S.gun && S.k < S.gun.until ? 'The spider puts up the ' + S.gun.name : '');
   function words(S, r, go) { // build 224 (Tony, 2026-12-24, 17:12: "The parts counters are kind of confusing wor what the fraction means sometimes."): one line under the counters, which show what is on board alone: what she does now, or what is missing and for what. r: the player's count, go: may it go one higher (may's answer, with S.ask)
     const d = putsUp(S) || doing(S), cap = (t) => t[0].toUpperCase() + t.slice(1), tie = (t) => t.replace(/(\d) /g, '$1\u00a0'); if (d) // (tie: a number stays on one line with its unit)
