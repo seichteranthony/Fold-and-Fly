@@ -4524,3 +4524,16 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - The plate's image and its trim are made again once no feather came for a second, or at once when the plane slides open.
 
 **Checks here.** 642 of 642 unit tests, one of them new: 60 feathers go into 20 of the 100 new squares and none on the plane, 330 fill all of them and dress 10 squares of the plane, and the slide brings them along. Pictures of the normal game on the software GPU before and after, with a paper plane that wins feathers while the plate waits. No errors.
+
+### Build 351: the starlings bite one by one (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 05:55 UTC: "Stalings were almost perfect in build 94." Build 349 took build 94's flock of 24 and its first wave, but not its bites. There the whole swarm ran as a ring over the end of one wing. He was asked at 06:10 "Should I make the starlings bite one by one, as in build 94?", and he answered at 06:16: "Bite one by one".
+
+**What changed.**
+- **The darts** (`dart`, `back`, `step` in `proc/swarm.js`; `raid`, `peck` in `proc/birds.js`; spec 12.12): the cloud stays ahead of the plane, and one starling after another darts to a wing in 0.12 s, takes one part and darts back in 0.2 s (build 94's times). Left and right take turns. The ring of build 349 is gone from the code.
+- **The number of bites** (`pecks`): 8 in an attack at level 1 and 2 more with each level, up from 4 and 2. So the 24 starlings of level 1 take 24 bites in a visit of three attacks, one each, as in build 94. The price follows the attack power by itself: 49 points at level 1 (32 before) and 103 at level 10 (93 before).
+- **The pace** (`each`): one bite each 0.16 s. Build 94 had 0.08 s, which the step's second hold does not reach on a phone.
+- **Who misses**: the swarm knows where the plane's middle is, and follows it no harder than a swerve allows. A starling that arrives while the plane is out of reach snaps at the air and turns back.
+- **Pip's targets** (the knots) leave out a starling that is out for a bite, so they do not jump.
+
+**Checks here.** 642 of 642 unit tests. On the test's plane 24 of 24 bites at level 1 took a part, by 24 starlings, and 78 of 78 at level 10. A plane that kept its turn lost nothing, and one that swerved as they bit lost 27 parts and not 48 (level 5). On the page with the software GPU: a swarm of level 1 and one of level 10, no errors, and the first bites came 0.14 to 0.18 s apart. **A test mended**: in the test of large waves the plane was mended only when no bird attacked at a full 5 s, so a pelican found no wheels for 40 s and left. Now it is mended at the first quiet moment after 5 s. Not seen on a phone.

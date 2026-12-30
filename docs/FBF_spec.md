@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 350 against the game
+### 2.1 Build 351 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 350):
+**Built** (the new code, builds 95 to 351):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1496,24 +1496,26 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves." The falcon is Claud
 - **When**: in the waves, from wave 5 on (12.14). "Send a bird" brings one of level 1 and one of level 10.
 - **Its calls**: the kaks and the wail of b236 (14), as Tony's sound conversation made them.
 
-### 12.12 The starlings, as built [b248, one swarm since b349]
+### 12.12 The starlings, as built [b248, one swarm since b349, their bites one by one since b351]
 
 Tony, 2026-12-25, 22:24: "It's tge swarm that just takes 1 part bites." The colors are Claude's.
 
 **Build 349** made the flock one swarm. Tony, 2026-12-30, 03:58 UTC: "BTW, the starlings are meant to swarm, take paper and sticks. And to combat the numbers we handle them as splats and their physicality attacks over and over while the bulk of swarm remains graphics and some health numbers and targets to hit." (Builds 248 to 344 had 6 to 24 single birds that bit once each.) 05:55 and 05:56, to the build that made it: "Stalings were almost perfect in build 94. Assure they aren't in the 12 cap, as they should be swarm units." and "Yes but see build 94 starlings. They're not meant to be starter, but they show up as a taste."
 
-- **What it has from build 94** (`port/b94/flight.js`): 24 starlings in a flock of level 1. They come from wave 5 on and never as a starter. The flock is a loose cloud round one middle, flies up beside a wing, draws together, and takes one part after the other from the outside in, papers and sticks, never the tail. **What is not as in build 94**: there each starling darted to the wing and back alone, one each 0.08 s, left and right wing in turn, 24 bites in one visit, and then the flock left. Here the swarm pours over the end of one wing, 4 parts at level 1, and comes three times. The other numbers are Claude's.
+**Build 351** made the bites build 94's. Tony, 2026-12-30, 06:16 UTC, to "Should I make the starlings bite one by one, as in build 94?": "Bite one by one". (In build 349 the whole swarm ran over the end of one wing, 4 parts at level 1.)
+
+- **What it has from build 94** (`port/b94/flight.js`, `port/b94/ui.html`): 24 starlings in a flock of level 1, from wave 5 on and never as a starter. The flock is a loose cloud round one middle, flies up beside the plane and draws together. Then one starling after another darts to its bite in 0.12 s and back in 0.2 s, left and right wing in turn, from the outside in, papers and sticks, never the tail. In one visit of a level 1 flock each of the 24 bites once. **What is not as in build 94**: the bites come 0.16 s apart, not 0.08, because the physics hold each part for 0.07 s, and their answer comes a frame or two later. And the 24 bites come in three attacks of 8, not in one, so that it attacks over and over. The other numbers are Claude's.
 
 - **What it is** (tier 2, the Swarm): one bird of the wave, made of 24 starlings at level 1 [b94] and of 11 more with each level, 123 at level 10. It has one health and one chest. Each starling is 30 cm wide (60 cm up to b344), so that the many read as a cloud.
-- **What it does**: it circles ahead of the plane as a cloud that turns, stretches and folds. For an attack it gathers beside a wing, warns for 1.5 s, and pours over the end of that wing. Its beaks take a paper, then the stick under it, and so on, from the outside in, 4 parts in 2.4 s at level 1 and 22 in 4 s at level 10. It flies on past the tail, comes back on the other side and does it again, three times in all. It spares the tail.
-- **What a visit costs** on the start plane: 4 parts in each attack at level 1, so 12 in all, half of them papers. Level 10 takes up to 22 in an attack. On the real step a start plane with no pilot lost 11 in the first one. Then its short wing made it spin, and the spin left them behind.
-- **The way out**: turn as the mark gets red, and hold the turn. The beaks' line is locked by then, so a wing that turns away is not touched. In a test flight a plane that kept its turn lost nothing. A hard turn in the middle of an attack leaves them, too: after 1.5 s out of reach they fly past and come again.
+- **What it does**: it circles ahead of the plane as a cloud that turns, stretches and folds. For an attack it gathers ahead of a wing and warns for 1.5 s. Then the cloud stays there, and one starling after another darts out of it to the end of a wing, takes one part, a paper, or the stick under it, and darts back with it. Left and right take turns. 8 bite in an attack at level 1, in 1.3 s, and 26 at level 10, in 4.2 s. Then the swarm flies on past the plane, comes back on the other side and does it again, three times in all. It spares the tail.
+- **What a visit costs** on the start plane: 24 parts at level 1, some 10 of them papers, and up to 78 at level 10, half of them from each wing, so the plane does not roll over to one side.
+- **The way out**: turn as the mark gets red, and hold the turn. Their aim is locked by then, so they dart to where the wing would be and snap at the air. In a test flight a plane that kept its turn lost nothing. A hard turn in the middle of an attack saves the parts whose starlings are on their way, and after 1.5 s out of reach the swarm flies past and comes again.
 - **The targets**: the swarm is thick in 3 places at level 1 and in 6 at level 10, its knots. Pip aims at a knot, and his shot takes that knot's share of the health. As many starlings fall as the health lost, and one feather for every five of them.
 - **What shots do**: a quarter of the health within 5 s breaks an attack off (12.14's rule for all birds). A swarm with fewer starlings takes as many parts fewer in its next attack. With a quarter left it flees.
-- **How it is made** (`proc/swarm.js`): each starling has a place and a speed, and nothing else. It flies after its knot, keeps its place in it and has the wind's small kicks. There is no collision, no mesh and no strokes for a single bird. The physics know one beak at a time: the step's second hold (kind 20 in the log), which pulls one part off with the work that its glue or wood takes, and goes to the next part. So 123 birds cost the step what one costs.
+- **How it is made** (`proc/swarm.js`): each starling has a place and a speed, and nothing else. It flies after its knot, keeps its place in it and has the wind's small kicks. There is no collision, no mesh and no strokes for a single bird. A starling that is out for a bite flies the straight line between its place in the cloud and its part. The physics know one beak at a time: the step's second hold (kind 20 in the log), which pulls one part off with the work that its glue or wood takes, and goes to the next part. So 123 birds cost the step what one costs.
 - **Its look**: each starling is a splat, a flat cutout from a sheet of stored pictures, five sides by three beats of the wings, with the cut paper's rim and shadow of all birds (12.9). A starling that carries a part shows it in its feet.
 - **Under the trees** (12.3) the whole swarm looks for the plane as one bird does. Over a plane that landed it circles and waits.
-- **When**: in the waves, from wave 5 on [b94; Tony, 2026-12-30: "They're not meant to be starter, but they show up as a taste."]. A wave has one swarm, and one more for each ten birds (12.14). So wave 5 brings some 33 starlings in 6 of 10 cases, wave 20 some 65, and wave 99 some 340 in 2 to 5 swarms. "Send a bird" brings the swarms of level 1 and level 10 after waves 1 and 20.
+- **When**: in the waves, from wave 5 on [b94; Tony, 2026-12-30: "They're not meant to be starter, but they show up as a taste."]. A wave has one swarm, and one more for each ten birds (12.14). So wave 5 brings some 34 starlings in 4 of 10 cases, wave 20 some 58, and wave 99 some 400 in 2 to 5 swarms. "Send a bird" brings the swarms of level 1 and level 10 after waves 1 and 20.
 - **Its calls**: the flock's chatter and wings, and the snarls, of b236 (14). The flock calls as one bird.
 
 ### 12.13 The golden eagle, as built [b251, b252, b258, its claw b279]
@@ -1561,7 +1563,7 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
 | woodpecker | 25 | 44 | 59 |
 | owl | 29 | 78 | 120 |
 | merlin | 32 | 87 | 134 |
-| starlings (the whole swarm) | 32 | 64 | 93 |
+| starlings (the whole swarm) [b351] | 49 | 76 | 103 |
 | jay | 32 | 66 | 98 |
 | peacock | 36 | 59 | 94 |
 | raven | 37 | 110 | 218 |
@@ -1577,16 +1579,16 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
 |---|---|---|---|---|---|---|
 | 1 | 73 | 2.2 | 2.2 | 7% | none | none |
 | 2 | 123 | 3.3 | 3.2 | 15% | 13% | none |
-| 5 | 274 | 6.4 | 6.2 | 24% | 42% | 1% |
-| 10 | 525 | 10.0 | 8.5 | 58% | 80% | 14% |
-| 14 | 727 | 12.3 | 9.5 | 79% | 89% | 34% |
-| 20 | 1028 | 15.1 | 10.5 | 97% | 99% | 61% |
-| 30 | 1531 | 19.4 | 11.5 | 100% | 100% | 96% |
-| 50 | 2537 | 27.6 | 11.7 | 100% | 100% | 100% |
-| 99 | 5000 | 47.2 | 12.0 | 100% | 100% | 100% |
+| 5 | 274 | 6.2 | 6.0 | 25% | 43% | none |
+| 10 | 525 | 9.7 | 8.4 | 55% | 80% | 14% |
+| 14 | 727 | 11.9 | 9.3 | 79% | 91% | 36% |
+| 20 | 1028 | 14.9 | 10.4 | 97% | 98% | 62% |
+| 30 | 1531 | 19.2 | 11.5 | 100% | 100% | 96% |
+| 50 | 2537 | 27.3 | 11.6 | 100% | 100% | 100% |
+| 99 | 5000 | 47.1 | 12.0 | 100% | 100% | 100% |
 
 - **The rings** [b349; Tony, 2026-12-30, 03:58 UTC: "we need to have multiple rings. Close in and far out. So that many birds participate in large battles without bogging the game."; 05:00, to the first build of it, whose wave 99 had all its 47 birds in the air: "That's maybe too many. It's just starlings there's sposed to be a whole mass at a time."; 05:02, to "Should a wave have 12 birds at a time, or 12 in all?": "12 at a time". The other numbers are Claude's]:
-  - **12 at a time**: no more than 12 birds of a wave are in the air. The rest of a large wave waits out of sight and flies in up the river, one by one, as others leave. The swarms of starlings do not count in the 12 [Tony, 2026-12-30, 05:55: "Assure they aren't in the 12 cap, as they should be swarm units."], and all of a wave's swarms come at once, so they are the mass: in wave 99 two to five of them, with some 340 starlings and up to 600.
+  - **12 at a time**: no more than 12 birds of a wave are in the air. The rest of a large wave waits out of sight and flies in up the river, one by one, as others leave. The swarms of starlings do not count in the 12 [Tony, 2026-12-30, 05:55: "Assure they aren't in the 12 cap, as they should be swarm units."], and all of a wave's swarms come at once, so they are the mass: in wave 99 two to five of them, with some 400 starlings and up to 600.
   - **The near ring** is the battle as it was: up to eight birds, and up to two swarms, circle ahead of the plane and attack, fewer when large ones are among them.
   - **The far rings** hold the others: 6 at 15 m, 8 at 23 m and 10 at 32 m ahead of the plane (large birds further out), each ring turning the other way than the one before it. They fly their round in the picture ahead, small and flat, and do nothing to the plane. Pip does not shoot at them, and they are not on the altimeter.
   - **Who comes in**: when a near bird leaves, the far one that waited longest and has room comes in. A near bird that has made an attack changes places with a far one, at most one each half second. So all birds of a wave fight: in test flights of waves 8, 20 and 50 each bird attacked before the wave was over.

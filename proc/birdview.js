@@ -30,7 +30,7 @@ FBF.birdview = (function () {
     for (const b of L) if (!b.gone && (b.sw || flat9(b, eye))) { if (X && X.cut && !X.sheets[b.kind] && !made) { made = true; sheet(R, b.kind); } if (!b.sw && seen(b)) ORDER.push(b); }
     ORDER.sort((a, b) => gap(b, eye) - gap(a, eye)); for (const b of ORDER) put(b.kind, false, b.p[0], b.p[1], b.p[2], b.K.span, b.fw, 0, beat9(b.ph), b.lean || 0);
     for (const b of L) if (b.sw && !b.gone) { const Q = b.sw, D = Q.deep || (Q.deep = new Float32Array(Q.n)), I = Q.order || (Q.order = Array.from({ length: Q.n }, (_, i) => i)), p = Q.p; for (let i = 0; i < Q.n; i++) D[i] = Math.hypot(p[3 * i] - eye[0], p[3 * i + 1] - eye[1], p[3 * i + 2] - eye[2]); I.sort((x, y) => D[y] - D[x]); // the furthest first, so a nearer one lies over it
-      for (const i of I) if (Q.st[i] !== 2) put(b.kind, !b.afar, p[3 * i], p[3 * i + 1], p[3 * i + 2], b.K.span * (0.9 + 0.2 * ((i * 0.618) % 1)), Q.v, 3 * i, Q.st[i] ? 0 : beat9(Q.t * Q.home[6 * i + 5] * 2 + 2.4 * i), Q.st[i] ? 9 * Q.age[i] + i : Q.lean[i]); }
+      for (const i of I) if (Q.st[i] !== 2) put(b.kind, !b.afar, p[3 * i], p[3 * i + 1], p[3 * i + 2], b.K.span * (0.9 + 0.2 * ((i * 0.618) % 1)), Q.v, 3 * i, Q.st[i] ? 0 : beat9(Q.t * Q.home[4 * i + 3] * 2 + 2.4 * i), Q.st[i] ? 9 * Q.age[i] + i : Q.lean[i]); }
     if (n || R.sn) F.render.splats(R, SP, n, runs); }
   function draw(R, eye, V9) { // before a frame's draw, with the eye's place (m), and the views that the frame shows (build 251: what none of them shows is not made)
     const L = B.S.list; crowds(R, eye, V9); if (!L.length && !B.S.bits.length && !B.S.stones.length && !B.S.loose.length && !B.S.quills.length) { if (R.bn > 0) F.render.birds(R, V.buf, V.ink, []); return; }
