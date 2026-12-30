@@ -40,7 +40,7 @@ struct L { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>, @location
     D.N.n = 0; const thin = Math.max(0.55, Math.min(1.25, 0.9 * h / 1800 * 1.5)), on = (i, j, r, c, a, back) => stroke(D, P3(x, i), r, P3(x, j), r, c, a, thin * (r > 0.0004 ? 1 : 0.62), back === undefined ? -0.003 : back);
     for (const E of S.ed) if (E.rim) on(E.a, E.b, 0.00055, ink, 1); for (let i = 0; i < S.nH; i++) { const hi = S.hi[i], k = S.hf[i], b = Math.abs(S.hp[i]), old = G.C.scar[i]; if (k) on(hi.a, hi.b, k === 3 ? 0.0005 : 0.00028, ink, k === 3 ? 1 : 0.55); if (b > 0.05) on(hi.a, hi.b, 0.00022 + 0.0004 * Math.min(1, b), ink, Math.min(0.95, 0.35 + b)); else if (old > 0.05) on(hi.a, hi.b, 0.00018, ink, 0.12 + 0.12 * Math.min(1, old)); }
     const hold = (L, a) => { for (let i = 0; i + 1 < L.length; i++) stroke(D, P3(x, L[i]), 0.0016, P3(x, L[i + 1]), 0.0016, [0.80, 0.36, 0.16], a, 1.6, -0.003); }; if (look) for (const s of ['L', 'R']) { const a = look[s] || 0; if (a > 0.02) hold(S.chains[s].back, a); if (look.rud > 0.02) hold(S.chains[s].tail, look.rud); } // the edge that the finger bends
-    if (G.mode === 'lift') gust(D, G, dark); spider(D, G); D.np = D.N.n; const Q = D.gpu.dev.queue; Q.writeBuffer(D.u, 0, q); Q.writeBuffer(D.tb, 0, T, 0, 10 * n); if (D.N.n) Q.writeBuffer(D.lb, 0, D.lv, 0, 16 * D.N.n);
+    if (G.mode === 'lift') gust(D, G, dark); if (look && look.more) look.more(D, dark, ink); if (!(look && look.away)) spider(D, G); D.np = D.N.n; const Q = D.gpu.dev.queue; Q.writeBuffer(D.u, 0, q); Q.writeBuffer(D.tb, 0, T, 0, 10 * n); if (D.N.n) Q.writeBuffer(D.lb, 0, D.lv, 0, 16 * D.N.n);
   }
   const oo = {};
   function gust(D, G, dark) { // the wind that lifts the dart: seven strokes of thin paint that wind round its way, wide in the middle and gone at the ends. They grow thin as it lets go
@@ -53,9 +53,15 @@ struct L { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>, @location
     if (C.state === 'work' && G.mode !== 'still') { const R = S.ways.to[C.job]; R.forEach(([i], k) => { const p = P3(x, i), j = R[(k + 1) % R.length][0], r = P3(x, j); stroke(D, o, 0.00025, p, 0.00025, [0.97, 0.96, 0.93], 0.95, 0.7, -0.004); stroke(D, o, 0.0001, p, 0.0001, [0.45, 0.43, 0.40], 0.5, 0.35, -0.0042); if (Math.hypot(p[0] - r[0], p[1] - r[1], p[2] - r[2]) < 0.05) stroke(D, p.map((v, c) => v + 0.45 * (o[c] - v)), 0.0002, r.map((v, c) => v + 0.45 * (o[c] - v)), 0.0002, [0.97, 0.96, 0.93], 0.9, 0.6, -0.004); }); }
     FBF.crewlook.draw('charlotte', 0, null, put(D), -1, o, f, nn, 0.62, D.eye, { act: G.mode === 'still' ? 'sit' : C.state === 'walk' ? 'walk' : C.state === 'work' ? 'work' : 'sit', ph: 60 * C.t, t: C.t * 2 });
   }
+  function walker(D, o, f, n, size, q) { FBF.crewlook.draw('charlotte', 0, null, put(D), -1, o, f, n, size, D.eye, q); } // Charlotte on her own feet
+  function bits(D, L, dark, ink) { // the wheels and the prop of the plane in the tree, on it or on their way down: strokes of ink with wood in them, and a red tip on each blade
+    const rot = FBF.perch.rot, wood = dark ? [0.62, 0.48, 0.30] : [0.80, 0.625, 0.41], red = [0.76, 0.13, 0.09]; for (const b of L) { const at = (v) => { const r = rot(b.q, v); return [b.x[0] + r[0], b.x[1] + r[1], b.x[2] + r[2]]; }, line = (a, ra, c, rc, col) => { const A = at(a), C = at(c); stroke(D, A, ra + 0.0011, C, rc + 0.0011, ink, 1, 0.8, 0.0015); stroke(D, A, ra, C, rc, col, 1, 0.3, -0.0015); };
+      for (const r of b.rods) line(r[0], 0.0010, r[1], 0.0010, wood); if (b.disc) { const n = 14, c = b.disc.c, r = b.disc.r, P = (i, s) => at([c[0], c[1] + s * r * Math.cos(2 * Math.PI * i / n), c[2] + s * r * Math.sin(2 * Math.PI * i / n)]); for (let i = 0; i < n; i++) stroke(D, P(i, 0.9), 0.0026, P(i + 1, 0.9), 0.0026, ink, 1, 0.8, 0); for (let i = 0; i < 3; i++) stroke(D, P(i * n / 6, 0.8), 0.0006, P(i * n / 6 + n / 2, 0.8), 0.0006, ink, 0.9, 0.5, 0); }
+      if (b.R) { const R = b.R; for (const s of [-1, 1]) { const q = [0.03, 0.30, 0.62, 0.86, 0.97].map((v) => [s * v * R, 0, 0]), w = [0.0028, 0.0060, 0.0092, 0.0088, 0.0050]; for (let i = 0; i < 4; i++) stroke(D, at(q[i]), w[i] + 0.0013, at(q[i + 1]), w[i + 1] + 0.0013, ink, 1, 0.8, 0.002); for (let i = 0; i < 4; i++) stroke(D, at(q[i]), w[i], at(q[i + 1]), w[i + 1], i < 3 ? wood : red, 1, 0.3, -0.002); } const c = at([0, 0, 0]); stroke(D, c, 0.0034, c, 0.0034, ink, 1, 0.8, -0.003); } }
+  }
   function first(D, p) { p.setPipeline(D.paper); p.setBindGroup(0, D.paperG); p.setVertexBuffer(0, D.tb); p.draw(D.nt); return true; } // the sheet, before the land, so the GPU leaves out what it hides
   function over(D, p) { // after the land and before the leaves: the shadow, the ink, the wind and Charlotte
     if (D.ns) { p.setPipeline(D.shade); p.setBindGroup(0, D.shadeG); p.setVertexBuffer(0, D.tb); p.draw(D.ns, 1, D.s0); } if (D.np) { p.setPipeline(D.line); p.setBindGroup(0, D.lineG); p.setVertexBuffer(0, D.lb); p.draw(6, D.np); }
   }
-  return { create: create, build: build, first: first, over: over };
+  return { create: create, build: build, first: first, over: over, walker: walker, bits: bits };
 })();

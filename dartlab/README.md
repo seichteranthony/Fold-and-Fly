@@ -4,14 +4,25 @@
 
 Tony, 2026-12-30: "build the dart for the new physics, such that hits crumple it nice and realistic till it can't fly. The spider mends, but stopped is stopped, there is only one magic lifting wind that starts us off at 2/3rds treetop height."
 
+Tony, 2026-12-30, on the plane in the tree: "The plane should always be however many parts you've collected so far, and it paints at the top of the tree. Then we will land the dart nearby and do like an expedition through the grass cutscene like jungle style where the blades of grass part and you can see the plane drift down from the tree and crash lightly nose into the dirt, ready for gear, minor repairs, and a crew to trickle in." And: "The dart valley falls away at the glide rate. Periodically a plane tree is placed in front of the user ready to begin the scene. For the purpose of the scene, the spider emerges from blades near a sort of cliff overlooking, so you get a good view of it coming down and grinding to rest. The props fall separately, and a spooky owl hoot hoots as the gear and props fall."
+
 - `sheet.js`: the folded sheet as a live mesh. An edge does not stretch, and it wrinkles past its limit. A bend past the paper's limit stays as a crease. No part is rigid, and no shape is stored for a crash. The step is implicit, so stiff paper stays stiff.
 - `air.js`: build 94's vortex lattice, hung on the live points. It is solved again when the shape changes. A crumpled dart flies as its shape flies.
 - `dart.js`: one flight: the wind, the finger's bends, the ground and the wood, the clock, and the stop.
 - `crew.js`: Charlotte's mends.
+- `stock.js`: what the dart collects: the game's own pickups.
+- `perch.js`: the tree with the plane, every 750 m: where it stands, the plane from exactly the parts so far, and its fall in the game's own step (`particle/`), with no pilot and no path. The gear and the props are small bodies with their own air.
+- `grass.js`: the blades that part, and the ledge.
+- `walk.js`: the scene, from the still dart (within 50 m of the tree) to the plane at rest.
+- `hoot.js`: the owl.
 - `draw.js`, `scene.js`, `page.js`, `shell.html`: the picture, the place and the page.
 - `build.py`: builds the page (`python3 -I dartlab/build.py`). Two lines of `proc/valley.js` change on the way into this page, so its floor falls as steeply as the dart glides. The file itself stays as it is.
-- `test.js`: the checks on the CPU (`node dartlab/test.js`, some 10 s).
+- `test.js`: the checks on the CPU (`node dartlab/test.js`, some 12 s).
 
 Claude's readings, for Tony to confirm: the one wind replaces the dart's thermals, so there are none. The air is calm.
 
-Not in it: the fold round, the plane in the tree, pickups, birds, sound. The two halves of a wing do not feel each other when they fold over, and leaves do not push the dart.
+A square needs a frame of sticks. So squares with no frame yet wait among the parts, and are not on the plane.
+
+With a new dart far down the valley, the world's origin moves along (`origin` in `scene.js`), because the glue breaks by itself 2 km from it.
+
+Not in it: the fold round, birds, and what comes after the crash: the gear, the repairs and the crew. The two halves of a wing do not feel each other when they fold over, and leaves do not push the dart.
