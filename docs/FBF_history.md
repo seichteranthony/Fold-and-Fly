@@ -4629,3 +4629,19 @@ Wingbeats a second over the first 30 s of a visit, and the most:
 **What changed.** The ink edge, the rim and the shadow grow with a bird until it is as wide as the screen, and no more. The foot with its border is a third narrower on the screen. Nothing in the step changed.
 
 **Checks here.** Pictures of the claw at the same moments before and after, three rounds of the combat test (the golden eagle, the bald eagle and the pelican), with no GPU error. 645 of 645 unit tests. Not seen on a phone.
+
+### Build 357: the combat test with 2 and with 5 props (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 06:49 UTC: "Combat tests should run at 2 props and cab and at 5 props and cab." 06:50: "Also you left a stale starling test in." "It's like 4 or 5".
+
+**What changed.**
+- **Two planes** (`PLANES` in `test/combat.js`): the player's plane with two engines and the cabin, then with five (forms 2 and 8 of `proc/grow.js`). All 28 rounds fly with the first, then all 28 with the second. From build 267 to 356 it was the start plane with one engine, and the two attacks of the golden eagle also came at five engines. Those two rounds went out, because the second plane meets every bird.
+- **`plant(name, form)`** (`proc/main.js`): the flights of a plane start whole in that form, with its own trim, its engines, and the bands of its endless flight. With the design's 4 bands for each engine the plane with two engines sank after 7 s. The spider takes the form for the player's own, so she has nothing to build on it.
+- **The starlings**: the round of level 3 was from build 248's flock of 24. In its place come the smallest swarm (level 1) and the largest one (level 10). A round with a swarm ends only when its visit is over, because no chest comes before that.
+- **The report** has a line over each plane's rounds: how many were right, and how fast they ran. The run from the log is flown with the first plane alone.
+- **The dodge** begins 0.2 s before the mark turns red (`N.soon`), and not at the red. With two engines and the cabin a full stroke of the tail and the fins at the red still cost 3 sticks and a paper.
+- **A small pelican takes both wheels of a plane with two fuselages** (`N.bill` in `proc/birds.js`). The new rounds showed that she held one, that her weight on that side turned the plane, and that she lost her hold after some 2.5 s with no hand on the plane. Her bill reaches a sixth of her span now, as a pelican's does: 31 cm at level 1, and the two wheels stand 29 cm apart. It was 0.12 of the span.
+
+**Checks here.** All 56 rounds on the software GPU, in parts: each came out right, no GPU error, and the nine runs from the log the same. They ran while main went from build 351 to 356, so some of them flew on the join with 353 or 355, and the pelican's rounds with both planes on this build. With no picture drawn a step of wave 99 took 77 ms with either plane. In a quiet round it took 11 to 18. So the time of a large wave is the physics of the breaking plane (Tony's phone, build 354: 20.6 ms a step in wave 99, and about 5 in calm flight). 646 of 646 unit tests.
+
+**Open.** How long both planes take on Tony's phone: 29 rounds took 666 s at build 354, so some 22 minutes for both.
