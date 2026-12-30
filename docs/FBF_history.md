@@ -4361,3 +4361,18 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **What the flights showed.** Her weight as first planned, 20 to 36% of the plane's, was too much: the wing's strips at their stop did not hold it, and all of it at once threw the plane to 36 degrees in 2 s. So it is a share of what the strips can hold, 10 to 18% on that plane, and it comes on over 4 s.
 
 **Checks here.** 617 of 617 unit tests, five of them new. On the software GPU both new rounds ran right, with no error, and the one of level 10 flew the same again from its log. Flights at levels 1 and 10, with and without a hand on the plane, with one and with five engines. The step did not change. Not seen on a phone.
+
+### Build 340: the feathers fall (2026-12-30)
+
+**Why.** Tony, 2026-12-29, 21:05 UTC: "I figured out your next job. The feathers birds drop." 21:09: "Yeah and we gotta figure out the look of the feather plane.  It's meant to have much less drag, more lift, and be faster." 21:10: "Same engine and shape though. Not a whole new thing. This is meant to be a thing we slowly shift the paper to. It's better paper." 21:11: "Effects are fine but keep em small." On the pictures, 2026-12-30, 02:30 UTC: "Build it". This build is the look. The flight's numbers (less drag, more lift, faster) come after it.
+
+**What changed.**
+- **A feather falls** (`shed` and `quillsFly` in `proc/birds.js`, `feather` in `render/bird.js`; spec 12.18): each stroke of a wing or a tail that a shot takes off a bird is one loose feather of its kind. Up to this build the stroke was gone, and the chest had one feather more for it.
+- **It comes on board alone**: the magnet of the pickups takes it, and it goes into the inventory when it arrives (an input of kind 26 with x 2). One that the plane leaves behind is gone.
+- **The squares of feathers** on the plane are drawn anew (`vane` in `render/brush.wgsl`): thin washes of the bird's color on the paper, tips that differ in width and length, and a thin line of ink round them. The plane's shape is the same.
+- **One table of colors** (`DYE` in `proc/loot.js`) serves the feathers on the plane and those that fall.
+- **Two lines on fire** in the spec are right now: match-head pops, char, smoke and flames go with the fire's spread (Tony, 2026-12-29, 20:41 UTC: "That's fire propagation stuff maybe.").
+
+**What it costs.** On the software GPU a plane all in feathers makes a picture 7 to 9% dearer than plain paper, about as much as the feathers of build 262 did. The squares add no draw call. The falling feathers share the draw of the scraps of cut paper, and their lines share the draw of the birds' strokes.
+
+**Checks here.** 618 of 618 unit tests, one of them new. Hits on a merlin, a jay and a peacock in light and dark mode, and a plane in the colors of each kind but the goose's, with no error. A merlin's five feathers all came on board within a second. Not seen on a phone.

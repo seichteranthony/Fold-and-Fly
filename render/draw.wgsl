@@ -568,12 +568,12 @@ fn paperV(vi: u32, all: bool) -> POut { // (all: with the paper that hangs loose
   let sh = select(0.80 + 0.10 * max(0.0, -d), 0.90 + 0.10 * max(0.0, d), out); // its outside is clean white in the light, and its inside a shade darker
   o.p = cam.vp * vec4<f32>(pget(P, ci), 1.0);
   o.c = vec3<f32>(0.98, 0.97, 0.94) * sh;
-  o.v = feathers(s); o.q = vec2<f32>(0.0);
+  o.v = feathers(s); o.q = vec2<f32>(0.0); if (o.v != 0u) { o.v |= s << 4u; }
   if (o.v != 0u) { o.q = plumeAt(s, select(0.0, 1.0, ci == 1u || ci == 2u), select(0.0, 1.0, ci >= 2u)); }
   return o;
 }
 @fragment fn fsP(i: POut) -> @location(0) vec4<f32> {
-  let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(turned(plume(i.v, i.q, small) * i.c.x / 0.94), 1.0); }
+  let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(turned(plume(i.v & 15u, i.q, small) * i.c.x / 0.94), 1.0); }
   return vec4<f32>(turned(i.c), 1.0);
 }
 @vertex fn vsS(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { // build 216: the paper as the sun sees it: each square that shows, as the page draws it (its holes, its flaps, its loose squares in the air), from straight along the sun's way. No stick

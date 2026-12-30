@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 339 against the game
+### 2.1 Build 340 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 339):
+**Built** (the new code, builds 95 to 340):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -107,7 +107,8 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 **In no build yet** [new]:
 
 - The road's tunnels and the rim wind (5).
-- The rest of the final look (5.1): the match-head pops, char, smoke and flames of the performance spec (16), with fire last. The ink burst of a hard hit is in build 324. The birds are complete as they are: cut paper outside our drawing, and strokes from the first contact on (12.9; Tony, 2026-12-29: "The birds have two modes, they are in like another storybook concept and transform when they attack."). The wings' larger bend is in build 310, loose paper curls in build 308, and the creases in the paper are in build 305 (5.1). The farmyard at the start is in build 301 (5.3). The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
+- The flight of a plane that wears feathers (12.18). Its look is in build 340. Tony, 2026-12-29, 21:09 UTC: "It's meant to have much less drag, more lift, and be faster." 21:10: "Same engine and shape though. Not a whole new thing. This is meant to be a thing we slowly shift the paper to. It's better paper."
+- The rest of the final look (5.1) comes with the fire's spread (13.11): the match-head pops, char, smoke and flames of the performance spec (16). Tony, 2026-12-29, 20:41 UTC, to the offer of the pops alone: "Not yet. That doesn't sound right. That's fire propagation stuff maybe." The ink burst of a hard hit is in build 324. The birds are complete as they are: cut paper outside our drawing, and strokes from the first contact on (12.9; Tony, 2026-12-29: "The birds have two modes, they are in like another storybook concept and transform when they attack."). The wings' larger bend is in build 310, loose paper curls in build 308, and the creases in the paper are in build 305 (5.1). The farmyard at the start is in build 301 (5.3). The sun and moon sign with the dark mode is in build 280 (9.5), and the night in build 283 (5.1).
 - The live dart (10.2).
 - The growth's design page, shrinkage and materials (9.1).
 - The spider's two scenes, the rule of the starts and the paper start button (4.2), the Remove ads button (4.6), and the games of the campfire nights (13.12; the camp itself is in build 306).
@@ -1622,7 +1623,7 @@ Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bi
 - **Each bird leaves one chest** when its visit ends: at once when it is beaten, or as it flies off after it attacked, also when it missed. A flock is one bird. The crow trades and leaves none, and neither does a bird that never attacked.
 - **The counter**: a drawn chest stands under the small viewport while there is one to open, with the count of the pile at its foot. A feather under its lid shows which bird left the oldest one. A new chest flies there from its bird's place in the picture.
 - **To open**: a tap opens the oldest chest. "Open all" opens the pile. The contents are on board at once, and they show under the chest for some seconds. The flight goes on meanwhile, with no panel over it. A pile holds 24 chests, and one more opens the oldest by itself, so none is lost.
-- **What is in it**: the bird's own feathers, and finds of bands, sticks or paper. A bird's points are its tier times its level (12.14). It leaves feathers for one square and for one more with each point, twice as many when it was beaten, and one feather more for each stroke that it lost. It leaves one find, and one more for each four points, eight at the most: 1 to 3 bands, or 5, 10 or 15 sticks or squares. So a merlin of level 1 leaves 6 feathers, and the golden eagle 153, or 306 when it is beaten.
+- **What is in it**: the bird's own feathers, and finds of bands, sticks or paper. A bird's points are its tier times its level (12.14). It leaves feathers for one square and for one more with each point, twice as many when it was beaten. What a shot knocked off before is not in it: that fell [b340]. It leaves one find, and one more for each four points, eight at the most: 1 to 3 bands, or 5, 10 or 15 sticks or squares. So a merlin of level 1 leaves 6 feathers, and the golden eagle 153, or 306 when it is beaten.
 - **The feathers are natural paper** (9.1): three make one square. Each kind has its own grip (the energy that tears its seams, against paper's) and its own weight:
 
 | Feather | Grip | Weight | Its colors on the plane |
@@ -1644,7 +1645,9 @@ Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bi
 - **What that does**: more grip holds the square on in a fast dive, in a hit and on a bent frame. A square with 1.25 times the grip stands 12% more speed, and one with 2.60 times 61% more. Paper is an eighth of the plane's weight, so starling feathers on all of the wing and the tail make the start plane 3% lighter (48.2 g and 46.6 g). A bird's bite takes a feather square as it takes paper.
 - **Who puts them on**: the spider. She builds and mends with feathers before she takes paper, and a square gets the kind that its twin on the other side has. With nothing else to do she dresses the plane: a feather square takes the place of a paper one in one step, so the wing never has a hole, and the paper goes back on board. She goes from the wing's tips in, a pair at a time, and one kind makes a band of its own color. No bird and no float waits for this work. She takes no feather square off for a better one.
 - **Home** keeps the feathers on the plane, and a new cruise keeps the pile and the feathers on board. A new flight from the start plane has none.
-- **Three feathers show on each square**, side by side, with their tips to the tail.
+- **Three feathers show on each square**, side by side, with their tips to the tail. Each is a thin wash of its bird's color on the paper, with a thin line of ink round its tip [b340]. No two are quite as wide, as long or as dark, so a wing of them is calm. The plane keeps its shape and its outline, and the paper turns to feathers square by square (Tony, 2026-12-29, 21:10 UTC: "This is meant to be a thing we slowly shift the paper to. It's better paper.").
+- **A shot knocks feathers off** [b340; Tony, 2026-12-29, 21:05 UTC: "The feathers birds drop."; on the pictures: "Build it"]: each stroke of a wing or a tail that a bird loses is one feather of its kind, 17% of the bird's span long, in the same colors as on the plane. A starling that falls leaves one, and a foot is none. The feather slows down in the air at once and sails down, swinging by its own length to each side. A flat sheet of its weight sinks as fast: 0.35 m/s for a starling's and 0.60 m/s for a raven's.
+- **The magnet brings it**: from 3 m on, as it brings a pickup, once one has seen it fall for a third of a second. It is on board when it arrives. One that the plane leaves behind is gone. 24 fall at once at the most [Claude's numbers].
 
 ### 12.19 The pelican, as built [b317]
 
@@ -1999,7 +2002,7 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
 - **Trees.** Shots use the same contact rules on tree segments as on birds. Mid grades cut limbs to open a way to a pickup, and the rocket launcher, the top crossbows and the pipe cannon can clear a tree from the path (2.3 item 12) [doc].
 - **Slow motion.** Attacks already slow time. That slow window is when the player taps a critter, focuses a bird or aims power ammo by hand [doc].
 - **Fire.** The rocket launcher, the spark, the cap gun, a broken lamp, the Stirling engine and the burn legendaries bring fire onto a matchstick plane. Fire can light the plane's own frame, and the spider cuts the burning sticks out (Tony's A, 2026-12-21, 07:17: "The stove is savmfe but fire o. The plane is a serious hazard, it's made of matchsticks. A. Some weapons are really not worth the risk."). The galley's stove is safe. The lamp, a big camping lantern under the wings, is safe while whole: "If it gets broken ots gonna be a bad time" (13.5), so the fire of a broken lamp falls under this rule.
-- **Feathers** [Claude's draft]: a cut feather falls through the same air as loose paper, and the crew tap it in as building stock (three to a paper panel). Feathers are never gun parts. Late heavy shots hit the body, and early cutting shots are best aimed at flight feathers.
+- **Feathers** [built at b340: 12.18]: a cut feather falls through the air as a light sheet does, and the magnet brings it in as building stock (three to a paper panel). Feathers are never gun parts. Late heavy shots hit the body, and early cutting shots are best aimed at flight feathers.
 
 ### 13.12 Campfire nights [new: Tony, 2026-12-24]
 
@@ -2106,7 +2109,7 @@ Tony's perf spec ("Airship Perf Spec v1.0: Smooth Damage, Crunchy Breakage") sta
 - **Damage classes** (perf 7), for the effects and the sound: micro (1 to 7 sticks), minor (8 to 59), major (60 to 299), catastrophic (300 or more, or a split). Micro also sets the threshold where tiny clips do not slow time (Tony, builds 88 to 90).
 - **The micro break** (perf 7) is the crunchy champion: at most 8 debris effects, a 40 ms hit-stop, a pop and a small camera nudge, at almost no cost.
 - **The hit-stop** (perf 7): 40 to 70 ms.
-- **Effects** (perf 8, 11 and 12): pools for sparks and embers, smoke and flame sprites, made at load and updated on the GPU in one dispatch. Their caps start from the T3 column on desktop and the T2 column on the phone: sparks and embers 20,000 and 4,096, smoke 256 and 64, flames 200 and 40. Match-head pops: a stick's flag, a flash and a spark, at most 24 a frame. Char: a float on each paper square, blended in the shader. Flames: a flipbook at about 10 fps, one instanced draw. No lights for each particle and no heat distortion on the phone.
+- **Effects** (perf 8, 11 and 12): pools for sparks and embers, smoke and flame sprites, made at load and updated on the GPU in one dispatch. Their caps start from the T3 column on desktop and the T2 column on the phone: sparks and embers 20,000 and 4,096, smoke 256 and 64, flames 200 and 40. Match-head pops: a stick's flag, a flash and a spark, at most 24 a frame, one after another along the burn path (perf 8: they go with the fire's spread). Char: a float on each paper square, blended in the shader. Flames: a flipbook at about 10 fps, one instanced draw. No lights for each particle and no heat distortion on the phone.
 - **Measurement** (perf 14 and 15): an in-game perf overlay (in the options from b232 on: 4.5; frame times, phase times, GPU timestamps, pools in use) and a bench harness from the start, and the profiling playbook: record a break, find the biggest item, fix it, measure again.
 - **The ladder's steps** (perf 16): flame and smoke caps down, ink boil halved, resolution down, outline and grain off, spark caps down, debris caps down. Never reduce the structural sim, the trims or the breaks. Restore one step after 5 s under budget.
 

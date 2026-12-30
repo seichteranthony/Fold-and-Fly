@@ -287,8 +287,29 @@ fn stroked(i: SOut) -> vec4<f32> { // the ink of a stroke at one px of it (yard.
   return vec4<f32>(tone(c), a);
 }
 
+// ---- A square of feathers (build 340; Tony, 2026-12-29: "It's better paper.", "Effects are fine but keep em small."). The same square in the same place: three feathers lie on it side by side, tips to the tail, each a thin wash of its bird's color on the paper with a line of ink round its tip that is out before its root. No two are quite as wide, as long or as dark, so a wing of them is calm and no pattern runs over it. k: the kind (proc/loot.js's KINDS) and, over it, the square's number
+fn rn(n: u32) -> f32 { var x = n * 747796405u + 2891336453u; x = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u; return f32((x >> 22u) ^ x) / 4294967295.0; }
+fn vane(k: u32, q: vec2<f32>, ax: f32, ay: f32) -> vec3<f32> { // ax, ay: how much of the square a pixel takes, across and along
+  let v = k & 15u; let s = k >> 4u; let r3 = rn(s); let a = 0.253 + 0.16 * r3; let b = 0.587 + 0.16 * fract(r3 * 37.0); let x = clamp(q.x, 0.0, 1.0); let y = clamp(q.y, 0.0, 1.0);
+  let n = select(0u, 1u, x >= a) + select(0u, 1u, x >= b); let lo = select(select(0.0, a, n == 1u), b, n == 2u); let hi = select(select(a, b, n == 1u), 1.0, n == 2u); let f = 2.0 * (x - lo) / (hi - lo) - 1.0; let id = 3u * s + n; let h = rn(id + 7919u); let g = fract(h * 57.0);
+  let Y = dye(v); let C = mix(Y.c, Y.d, select(0.0, 0.40, Y.bars < 0.5 && f > 0.0)); // a kind with no bars has its shine on the wide side of each feather
+  let sd = 13.0 * h; let fine = tex(x * 210.0 + sd, y * 40.0 + sd * 3.0); let w = fine; // the wash's own cloud, and its brush hairs
+  let len = 1.0 - 0.34 * g * g; let lean = 0.30 * (h - 0.5); let fs = clamp(abs(f - lean) / (1.0 + abs(lean)), 0.0, 1.0); let tip = len - 0.27 * fs * sqrt(fs); let off = y - tip; // a tip that comes to a soft point, a bit to one side
+  let deep = clamp(WASH + 0.16 * (h - 0.5) + 0.30 * (w - 0.5), 0.05, 1.0); let root = 0.55 * deep; var c = mix(PAPER, C, mix(root, deep, smoothstep(0.0, 0.75, y / len)) + 0.05 * sign(f)); let vee = y / len - 0.10 * abs(f) + 0.02 * (w - 0.5); // pale at its root and full toward its tip
+  if (Y.bars > 0.5 && h > 0.35) { for (var i = 0; i < 2; i++) { let d = abs(vee - (0.48 + 0.22 * f32(i))); c = mix(c, Y.d, 0.30 * smoothstep(0.045 + ay, 0.020, d + 0.05 * (fine - 0.5)) * smoothstep(1.0, 0.7, abs(f)) * smoothstep(0.25, 0.5, fine + 0.2)); } }
+  if (v == 12u) { let r = length(vec2<f32>(0.95 * f, 5.2 * (vee - 0.66))); c = mix(c, EYE0, 0.85 * smoothstep(1.0, 0.88, r)); c = mix(c, EYE1, 0.9 * smoothstep(0.72, 0.60, r)); c = mix(c, EYE2, 0.9 * smoothstep(0.44, 0.32, r)); } // a peacock's eye
+  c = mix(c, mix(PAPER, Y.t, 0.80), smoothstep(Y.end - 0.02 - ay, Y.end + 0.02 + ay, vee + 0.05 * (fine - 0.5) + 0.03 * abs(f)));
+  let below = mix(PAPER, C, root) * (1.0 - 0.16 * smoothstep(0.10, 0.0, off)); c = mix(c, below, smoothstep(-ay, ay, off)); // past its tip: the root of the next one, in its shade
+  let ex = (1.0 - abs(f)) * 0.5 * (hi - lo); let run = smoothstep(0.30 + 0.3 * h, 0.95, y / len); let bold = 0.30 + 0.60 * smoothstep(0.30, 0.75, fract(h * 91.0)); let wd = LINE * (0.35 + 0.9 * run) * (0.7 + 0.6 * h); // the ink: from the middle of each side to the tip, wider as it goes, and not every tip has as much
+  let slope = 1.0 + 1.2 * fs; let edge = max(smoothstep(wd * slope + ay, wd * slope - 0.3 * ay, abs(off)), 0.7 * smoothstep(0.5 * wd * run + ax, 0.5 * wd * run - 0.3 * ax, ex) * step(y, tip)) * run; let dry = smoothstep(0.24, 0.46, fine + 0.30 * run);
+  let sh = smoothstep(0.008 * (1.3 - y) + 0.7 * ax, 0.006 * (1.3 - y) - 0.3 * ax, abs(x - 0.5 * (lo + hi) - 0.010 * sin(3.0 * y + sd))) * smoothstep(0.86 * len, 0.50 * len, y) * smoothstep(0.10, 0.35, y); // the shaft: a thin line that is out before the tip
+  c = mix(c, select(INK, PAPER, Y.dark > 0.5), 0.26 * sh); c = mix(c, INK, bold * edge * dry);
+  let far = smoothstep(0.10, 0.30, max(ax * 1.5, ay)); return mix(c, mix(PAPER, C, 0.85 * WASH), far); // so small that a feather is a few pixels: its wash alone
+}
+const WASH = 0.60; const LINE = 0.017; // how much of a bird's color lies on the paper, and the ink's width at a tip in shares of the square [Claude's numbers]
+
 // ---- The paper: clean white, and a shade darker from its inside. It hides what lies behind it
-@fragment fn fsPB(i: POut) -> @location(0) vec4<f32> { PX = i.p; let e = fromEye(PX); CAST = castOn(e, normalize(cross(dpdx(e), dpdy(e)))); /* build 322: the skeleton's shadow, from a flame on the other side (glow.wgsl) */ let inside = step(i.c.x, 0.87); let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(tone(plume(i.v, i.q, small) * (1.0 - 0.10 * inside)), 1.0); } /* build 262: a square of feathers */ return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * (1.0 - 0.07 * inside)), 1.0); }
+@fragment fn fsPB(i: POut) -> @location(0) vec4<f32> { PX = i.p; let e = fromEye(PX); CAST = castOn(e, normalize(cross(dpdx(e), dpdy(e)))); /* build 322: the skeleton's shadow, from a flame on the other side (glow.wgsl) */ let inside = step(i.c.x, 0.87); let fx = fwidth(i.q.x); let fy = fwidth(i.q.y); if (i.v != 0u) { return vec4<f32>(tone(vane(i.v, i.q, fx, fy) * (1.0 - 0.10 * inside)), 1.0); } /* build 262: a square of feathers */ return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * (1.0 - 0.07 * inside)), 1.0); }
 @vertex fn vsPw(@builtin(vertex_index) vi: u32) -> POut { return paperV(vi, false); } // the paper that lies whole on its sticks
 struct CuOut {
   @builtin(position) p: vec4<f32>,
@@ -303,8 +324,8 @@ struct CuOut {
   var o: CuOut; o.p = cam.vp * vec4<f32>(P[0], 1.0); o.w = P[0]; o.n = select(-1.0, 1.0, psd[s] >= 0.0) * P[1]; o.v = vec2<u32>(feathers(s), s); o.q = vec4<f32>(0.0, 0.0, x, y); if (o.v.x != 0u) { o.q = vec4<f32>(plumeAt(s, x, y), x, y); } return o;
 }
 @fragment fn fsCu(i: CuOut) -> @location(0) vec4<f32> { // white from its outside and a shade darker from its inside, as the paper on the plane, and where it turns off the light it takes one flat wash with a dry edge, so the bend shows
-  let n = normalize(i.n); let e = normalize(cam.eye.xyz - i.w); let face = dot(n, e); let small = 3.0 * fwidth(i.q.x) + 1.5 * fwidth(i.q.y); let lit = dot(select(-n, n, face > 0.0), normalize(vec3<f32>(-0.3, -0.5, 0.8))); let g = tex(i.q.z * 38.0 + f32(i.v.y % 251u) * 7.0, i.q.w * 11.0) - 0.5; let shade = select(0.93, 1.0, face > 0.0) * mix(0.89, 1.0, smoothstep(0.30, 0.38, lit + 0.34 * g));
-  if (i.v.x != 0u) { return vec4<f32>(tone(plume(i.v.x, i.q.xy, small) * shade), 1.0); } return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * shade), 1.0);
+  let n = normalize(i.n); let e = normalize(cam.eye.xyz - i.w); let face = dot(n, e); let fx = fwidth(i.q.x); let fy = fwidth(i.q.y); let lit = dot(select(-n, n, face > 0.0), normalize(vec3<f32>(-0.3, -0.5, 0.8))); let g = tex(i.q.z * 38.0 + f32(i.v.y % 251u) * 7.0, i.q.w * 11.0) - 0.5; let shade = select(0.93, 1.0, face > 0.0) * mix(0.89, 1.0, smoothstep(0.30, 0.38, lit + 0.34 * g));
+  if (i.v.x != 0u) { return vec4<f32>(tone(vane(i.v.x | (i.v.y << 4u), i.q.xy, fx, fy) * shade), 1.0); } return vec4<f32>(tone(vec3<f32>(0.995, 0.99, 0.975) * shade), 1.0);
 }
 fn turnAt(i: u32, S: Sheet, u: f32) -> f32 { let p = bendAt(i, S, u); return dot(p.z * S.N - p.w * S.A, cam.eye.xyz - S.O - (u * S.l + p.x) * S.A - p.y * S.N); } // how far the bent sheet faces the eye at the place u of its length: 0 where it turns away. The same all along the line across it there
 fn unit4(q: u32) -> vec2<f32> { return vec2<f32>(select(0.0, 1.0, q == 1u || q == 2u), select(0.0, 1.0, q >= 2u)); }
