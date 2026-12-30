@@ -23,7 +23,7 @@ FBF.float = (function () {
   const W3 = new Float64Array(3), A = new Float64Array(6), b = new Float64Array(3);
   function stance(Wn, St, form, c, x, y, h, out) { // the stance over the ground: the heights under every wheel and pin of this form (the ghosts too) give the pitch and the roll by least squares, and the
     // height where every wheel and pin clears the ground by FT.gap or more, and so does every other joint. c: the plane's rest middle, which stays over (x, y). out: the design's own origin (x, y, z), then the heading, the pitch and the roll
-    const P = St.pos, K = St.gearKind, R = FBF.PHYS.build.gear.radius, f = 1 << form, lim = 30 * D2R, Z = (a, b) => { const z = FBF.world.stepZ(Wn, a, b); return z > -1e30 ? z : FBF.world.heightAt(Wn, a, b); };
+    const P = St.pos, K = St.gearKind, R = FBF.PHYS.build.gear.radius, f = 1 << form, lim = 30 * D2R, Z = (a, b) => FBF.world.standZ(Wn, a, b);
     let p = FBF.world.sit(St, (i) => (St.fmJ[i] & f) !== 0).th, r = 0, z = Z(x, y);
     for (let it = 0; it < 8; it++) {
       const m = rot(h, p, r, c[0], c[1], c[2], W3), ox = x - m[0], oy = y - m[1], cp = Math.cos(p), sp = Math.sin(p), cr = Math.cos(r), sr = Math.sin(r); let n = 0; A.fill(0); b.fill(0);
@@ -44,7 +44,7 @@ FBF.float = (function () {
     // at six poses between the pose now and the goal, with the rest middle c over (x, y). 0 once the plane stands within 2 degrees of its stance
     const P = St.pos, K = St.gearKind, R = FBF.PHYS.build.gear.radius, f = 1 << form, dp = goal[4] - now[4], dr = turned(goal[5] - now[5]), h = goal[3]; if (Math.hypot(dp, dr) < 2 * D2R) return 0;
     let top = -Infinity; const zc = goal[2] + rot(h, goal[4], goal[5], c[0], c[1], c[2], W3)[2]; // zc: the rest middle's height at the stance
-    for (let t = 0; t < 6; t++) { const p = now[4] + dp * t / 6, r = now[5] + dr * t / 6; for (let i = 0; i < St.n; i++) { if (!(St.fmJ[i] & f)) continue; const w = rot(h, p, r, P[i * 4] - c[0], P[i * 4 + 1] - c[1], P[i * 4 + 2] - c[2], W3), z = FBF.world.stepZ(Wn, x + w[0], y + w[1]) - w[2] + (K[i] === 1 ? R : 0); if (z > top) top = z; } }
+    for (let t = 0; t < 6; t++) { const p = now[4] + dp * t / 6, r = now[5] + dr * t / 6; for (let i = 0; i < St.n; i++) { if (!(St.fmJ[i] & f)) continue; const w = rot(h, p, r, P[i * 4] - c[0], P[i * 4 + 1] - c[1], P[i * 4 + 2] - c[2], W3), z = FBF.world.standZ(Wn, x + w[0], y + w[1]) - w[2] + (K[i] === 1 ? R : 0); if (z > top) top = z; } }
     return Math.max(0, top + 0.005 - zc);
   }
   function angles(q, o, out) { // the heading, the pitch and the roll of the turn q[o..] (x, y, z, w), into out[3..5]. Returns how far the turned up points up

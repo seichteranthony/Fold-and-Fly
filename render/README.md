@@ -26,7 +26,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `glow.js`, `glow.wgsl` | The plane's skeleton as a shadow on its paper, in a flame's light at night (build 322) |
 | `burst.js`, `burst.wgsl` | The ink burst of a hit that breaks something, on what the plane hit (build 324) |
 | `slide.js`, `slide.wgsl` | The picture of a plane that opens at its center body, or closes (build 292, anew in 293), and of the wing's ends that the crank turns (294), and of the cabin's half and the long nose that comes down to size (296 and 298: two copies and two drawings at one time). It fills copies of the plane's places, turns, marks and flags, and the brush draws those while the slide lasts. The steps never read them. `proc/slide.js` says where each part stands |
-| `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`) |
+| `land.js`, `land.wgsl`, `rocks.js`, `rocks.wgsl` | The painted land, its sky, its light, its stipple and its rocks (`brushlab/README.md`). From build 362 on the step takes its rocks from `rocks.js` too (`near`, `solid`), so the plane hits what the picture shows |
 | `yard.js`, `yard.wgsl` | The farmyard at the start: its washes and its lines, made once from the list in `proc/farm.js` |
 | `steps.js` | The painter's steps, by Tony's order (`brushlab/README.md`, `forestlab/README.md`) |
 | `render.js`, `draw.wgsl`, `bird.js` | The game's drawing before build 256. It still paints what the brush does not have yet, and the accept test |

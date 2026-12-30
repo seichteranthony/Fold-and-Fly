@@ -73,7 +73,7 @@ FBF.crane = (function () {
     const x = f[o + 20], y = f[o + 21], z = f[o + 22], w = f[o + 23]; for (let i = 0; i < 3; i++) { PX[i] = f[o + 1 + i]; PV[i] = f[o + 4 + i]; }
     RT[0] = 1 - 2 * (y * y + z * z); RT[1] = 2 * (x * y - w * z); RT[2] = 2 * (x * z + w * y); RT[3] = 2 * (x * y + w * z); RT[4] = 1 - 2 * (x * x + z * z); RT[5] = 2 * (y * z - w * x); RT[6] = 2 * (x * z - w * y); RT[7] = 2 * (y * z + w * x); RT[8] = 1 - 2 * (x * x + y * y); return RT[8];
   }
-  const ground = (Wn, x, y) => { const z = FBF.world.stepZ(Wn, x, y); return z > -1e30 ? z : FBF.world.heightAt(Wn, x, y); };
+  const ground = (Wn, x, y) => FBF.world.standZ(Wn, x, y);
   const DOWN = 22.5 * D2R, FAR = 5.2, SIGHT = 0.35; // the crane's view: how far down it looks (proc/nav.js's CAM.down), the eye's distance on a phone's narrow screen in half widths of what it holds, and how much of the free view on level ground a heading must keep
   function sight(Wn, az, L) { // how free the plane stands before an eye L m off at the heading az: the least height of the line between them over the ground, as a share of the line's own rise there (1 and more on level ground, below 0 where the ground hides the plane)
     let lo = Infinity; for (let u = 1; u <= 12; u++) { const h = L * u / 12 * Math.sin(DOWN), b = L * u / 12 * Math.cos(DOWN); lo = Math.min(lo, (PX[2] + h - ground(Wn, PX[0] + b * Math.cos(az), PX[1] + b * Math.sin(az))) / h); } return lo; }

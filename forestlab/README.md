@@ -90,6 +90,7 @@ The frame's order: `FBF.trees.update` on the CPU, then in the encoder the strips
 - **The cause, as counted on a software GPU:** each page of dabs had the same price, near or far. Beside one tree 20 pages of leaves cover the screen about 8 times, and most of it showed nothing: dabs that finer ones had taken over, or that had not grown yet.
 - **The price is the screen that a page covers** (`prices` in `paint.js`, `COVER` in `render/steps.js`), so a page near the plane costs what it costs.
 - **What does not show is not drawn** (`vsDb` in `paint.wgsl`). Up to lab 19 the faint haze under finer dabs was a list of its own.
+- **Every second dab is drawn** from build 362 on (Tony, 2026-12-30: "Fuck half the leaves."; `THIN` in `paint.js`). The growth still makes all of them. A dab's colors come from its corners (`dabPaint`), so an empty pixel ends at once: 148 instructions a pixel in place of 384.
 - **Only the near trunks and branches are sure of their place.** The rest gets what is left, the near ones first. A quarter of the far trees and half of the branches showed whatever the time before.
 - **The far crowns' picture stays** for 30 pictures at the most, and each crown moves along by its own distance (`laid`, and `oldAt` in `paint.wgsl`). Up to lab 12 all of them moved as if they stood 70 m off, so near ones slid off their trunks and jumped back. A new one comes when the view has moved by 10% of the picture, or by 3% where there is time to spare, and it goes over the old one within 8 pictures (lab 14). Up to lab 13 it came at once: then the change from picture to picture was 2.5 times the usual one, and now it stays even. It is laid only over the part of the screen that holds crowns (`part`).
 - **Near branches are sure** (from lab 13 on): those within 14 m of the eye show in every picture (`CLOSE`), as the nearest trunks do. In brush game 3 on Tony's phone the time was out before any branch.
@@ -149,6 +150,7 @@ Tony, 2026-12-26: "We don't need breakable trees. We dont need falling trees. We
 
 - **What the plane hits:** trunks, deadfalls and branches from 25 mm on (`HOLDS` in `limbs.js`). The roots are ink from lab 20 on ("The roots"). They stand still. The plane used to break a branch 20 mm thick, and one of 28 mm held.
 - **What it flies through:** all that is thinner, and the leaves. The picture shows them as before, and nothing moves or falls.
+- **The rocks** (build 362; Tony, 2026-12-30: "And rocks will need collision.") stand in the same list for the step, after all wood, from `L.ri` on (`look` in `limbs.js`, `near` in `render/rocks.js`).
 - **What it saves:** counted with the same 2,120 trees and the same places, 5-prop plane. The lines of wood in the step are those at 90% of the looks (and the most), and the full crash work is the share of the steps that have wood on the way (`meets`).
 
 | place | lines before | now | full crash work before | now |

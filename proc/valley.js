@@ -216,6 +216,7 @@ FBF.valley = (function () {
     return best;
   }
   function heightU(V, xu, yu, out) { // the valley's own height (unscaled) at (xu, yu), with its kind and slope, into out
+    if (!(xu - xu === 0 && yu - yu === 0)) { out.z = NaN; out.kind = 0; out.slope = 0; return out; } // build 362: no number in, none out. The search below went on without an end for such a place, and the page took all of the phone's memory
     if (yu < 0) yu = 0; // the valley has no stretch before its start: before it, its start's slices hold
     const i = nearest(V, xu, yu), C = slice(V, i), j = i - C.i0, th = C.th[j], nx = -Math.cos(th), ny = Math.sin(th); // the left normal of the heading (sin th, cos th)
     const u = (xu - C.ax[j]) * nx + (yu - C.ay[j]) * ny, along = (xu - C.ax[j]) * Math.sin(th) + (yu - C.ay[j]) * Math.cos(th), s = Math.max(0, i * DS + along);

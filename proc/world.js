@@ -103,6 +103,9 @@ FBF.world = (function () {
     const fu = u - i, fv = v - j, N1 = M.N + 1, ha = M.h[j * N1 + i], hc = M.h[(j + 1) * N1 + i + 1];
     return Wn.ground + (fu >= fv ? ha + fu * (M.h[j * N1 + i + 1] - ha) + fv * (hc - M.h[j * N1 + i + 1]) : ha + fv * (M.h[(j + 1) * N1 + i] - ha) + fu * (hc - M.h[(j + 1) * N1 + i]));
   }
+  function standZ(Wn, x, y) { // what the plane can stand on under (x, y): the ground as the step holds it, outside the step's mesh the valley's own, and a rock that lies there (forestlab/limbs.js's over; build 362)
+    const z = stepZ(Wn, x, y), g = z > -1e30 ? z : heightAt(Wn, x, y), L = Wn.wood; return L && L.n > L.ri ? Math.max(g, L.over(x, y)) : g;
+  }
   function stepZ(Wn, x, y) { // build 199: the ground's height under (x, y) as the step holds it (particle/frame.wgsl's groundZ): the mesh's triangle, or outside it home's flat ground, and in the valley none
     const M = Wn.mesh; if (!M) return Wn.ground;
     const u = (x - M.x0) / M.dg, v = (y - M.y0) / M.dg, i = Math.floor(u), j = Math.floor(v); if (!(i >= 0 && j >= 0 && i < M.N && j < M.N)) return M.mode === 1 ? -Infinity : Wn.ground;
@@ -195,5 +198,5 @@ FBF.world = (function () {
       const dx = x - a[0] - t * ux, dy = y - a[1] - t * uy, dz = z - a[2] - t * uz, d = Math.sqrt(dx * dx + dy * dy + dz * dz) - c.r; if (d < g) g = d; }
     return g;
   }
-  return { make: make, numbers: numbers, throwVelocity: throwVelocity, slotOf: slotOf, partsOf: partsOf, gap: gap, W: W, MESH: MESH, mesh: mesh, bumps: bumps, heightAt: heightAt, meshPlane: meshPlane, closest: closest, tri: tri, sit: sit, patch: patch, patchFor: patchFor, valleyOf: valleyOf, valleyStart: valleyStart, roadStart: roadStart, treeCaps: treeCaps, TREE: TREE, VAL: VAL, PATCH: PATCH, stepZ: stepZ };
+  return { make: make, numbers: numbers, throwVelocity: throwVelocity, slotOf: slotOf, partsOf: partsOf, gap: gap, standZ: standZ, W: W, MESH: MESH, mesh: mesh, bumps: bumps, heightAt: heightAt, meshPlane: meshPlane, closest: closest, tri: tri, sit: sit, patch: patch, patchFor: patchFor, valleyOf: valleyOf, valleyStart: valleyStart, roadStart: roadStart, treeCaps: treeCaps, TREE: TREE, VAL: VAL, PATCH: PATCH, stepZ: stepZ };
 })();

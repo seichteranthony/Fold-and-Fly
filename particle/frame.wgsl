@@ -381,6 +381,11 @@ fn solveJ(S6: J6) -> array<vec3<f32>, 2> { // the joint's Newton step: [[A, B], 
   let th = inv3(S6.C - Bt * Ai * S6.B) * (-S6.g2 + Bt * (Ai * S6.g1));
   return array<vec3<f32>, 2>(Ai * (-S6.g1 - S6.B * th), th);
 }
+fn solveR(S6: J6) -> array<vec3<f32>, 2> { // build 362: solveJ's step for a whole plane or a piece as one rigid body on its contacts (rstop, rsolve), from the two factors of its matrix and not from A's inverse. Few contacts on a
+  // leaning face (a rock, a limb, a bank) are some 1000 times as stiff as the plane's own weight in the way they leave free, and with A's inverse the f32 rounding took C - B^T A^-1 B under zero: the whole plane had no number any more
+  let P = chol3(S6.A); let W = P * S6.B; let Wt = transpose(W); let R = chol3(S6.C - Wt * W); let y = P * S6.g1; let th = transpose(R) * (R * (Wt * y - S6.g2));
+  return array<vec3<f32>, 2>(-1.0 * (transpose(P) * (y + W * th)), th);
+}
 const F_SUB = 2u; const F_TOUCH = 4u; const F_RS = 8u; const F_HOLD = 32u; const F_HIT = 64u; const F_J = 8u; const F_LOST = 65536u; /* (F_LOST, build 255: in the summary alone) */ // the slot's flags: an impact's slot shorter than h, contacts, BDF2 restarts (the slot's time changed), the catch holds the plane, build 208: a contact comes in faster than the stop speed; and from bit F_J the slot's j (h / 2^j)
 fn held() -> bool { return (flags() & F_HOLD) != 0u; }
 override TOUCH: bool = true; // false in the pipelines for a slot without contacts (sweepF, gradF, startGF, linePF): they hold no contact code, so they run as fast as a step without a world. Each kernel of a pair returns at once in a slot of the other kind
@@ -1194,7 +1199,7 @@ var<workgroup> wv: array<vec4<f32>, 2>;
       var T = J6(p0.xyz + mh * wt, p1.xyz + ((1.0 / (hh * hh)) * Ic) * wr, mat3x3<f32>(vec3<f32>(p1.w, p2.z, p2.w), vec3<f32>(p2.z, p2.x, p3.x), vec3<f32>(p2.w, p3.x, p2.y)) + mh * I3,
         mat3x3<f32>(vec3<f32>(p4.w, p5.x, p5.y), vec3<f32>(p5.z, p5.w, p6.x), vec3<f32>(p6.y, p6.z, p6.w)),
         mat3x3<f32>(vec3<f32>(p3.y, p4.x, p4.y), vec3<f32>(p4.x, p3.z, p4.z), vec3<f32>(p4.y, p4.z, p3.w)) + (1.0 / (hh * hh)) * Ic);
-      let st = solveJ(T); wv[0] = vec4<f32>(wt + st[0], 0.0); wv[1] = vec4<f32>(wr + st[1], 0.0);
+      let st = solveR(T); wv[0] = vec4<f32>(wt + st[0], 0.0); wv[1] = vec4<f32>(wr + st[1], 0.0);
     }
     workgroupBarrier();
   }
@@ -1315,7 +1320,7 @@ var<workgroup> wr6: array<vec4<f32>, 4>;
       var T = J6(p0.xyz + mh * wt + wr6[1].xyz, p1.xyz + ((1.0 / (hh * hh)) * Ic) * wr + wr6[2].xyz, mat3x3<f32>(vec3<f32>(p1.w, p2.z, p2.w), vec3<f32>(p2.z, p2.x, p3.x), vec3<f32>(p2.w, p3.x, p2.y)) + mh * I3,
         mat3x3<f32>(vec3<f32>(p4.w, p5.x, p5.y), vec3<f32>(p5.z, p5.w, p6.x), vec3<f32>(p6.y, p6.z, p6.w)),
         mat3x3<f32>(vec3<f32>(p3.y, p4.x, p4.y), vec3<f32>(p4.x, p3.z, p4.z), vec3<f32>(p4.y, p4.z, p3.w)) + (1.0 / (hh * hh)) * Ic + wk6 * I3); // wk6: the whisker joins the matrix alone, as in the sweep
-      let st = solveJ(T); wv[0] = vec4<f32>(wt + st[0], 0.0); wv[1] = vec4<f32>(wr + st[1], 0.0);
+      let st = solveR(T); wv[0] = vec4<f32>(wt + st[0], 0.0); wv[1] = vec4<f32>(wr + st[1], 0.0);
     }
     workgroupBarrier();
   }
