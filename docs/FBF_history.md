@@ -4287,3 +4287,18 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **What the flights showed.** A gust with a sudden end made the plane fall with any answer, and three gusts in a row made the props off worse than no answer. So it is one gust that fades slowly.
 
 **Checks here.** 593 of 593 unit tests, three of them new. On the software GPU both new rounds ran right, with no error, and the peacock's first flew the same again from its log. Flights at levels 1 and 10, with one and with five engines, with and without the answer. The step did not change. Not seen on a phone.
+
+### Build 335: the engines take turns (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 22:20 UTC, sent build 329's phone log (PASS, no warning) and the numbers of his own flight with five engines, 142 s. The take-off holds its speed: the game ran at 97% of real time. The two-engine plane in flight was next. His words of 2026-12-22, 08:22: "The pulsing growth and flyability management interactions are a bit tricky.  The two prop plane will be a long stage, so it needs polish."
+
+**What the lab showed.** The two-engine plane flies most of its time on one engine, while the hamster winds the other. Each change from one engine to the other was a jolt. The strips went to their new place at once, and the engines took 1.5 s, so the plane rolled over 14 degrees in half a second. For a second it had 15% too much thrust, and it hopped by 0.25 m. This came every 4 to 20 s. With weak bands both engines ran down together, the hamster had no band to wind, and the plane fell at 1.5 m/s. At rest with the throttle at its center the engines pulled against the float and emptied their bands.
+
+**What changed.**
+- **The change of engines** takes 2.2 s now, with the same thrust in all. The strips and the bank go with the engines' real pulls. The height stays within 2 cm.
+- **A lost or weak engine**: the strips answer in the same step. The plane turned aside by 5.5 degrees in place of 9.7 when one of two engines stopped.
+- **Weak bands**: the engines take turns, so the hamster always winds one. With 88 bands the plane sinks at 0.3 m/s in place of 1.5.
+- **At rest** the engines idle, and the hamster winds them all, also with the throttle at its center.
+- **The accept test** measures what each part of a picture costs on the phone, because his five-engine flight came at 33 pictures a second and the test's cruise at 59.
+
+**Checks here.** All 602 unit tests pass. In the page's own loop the two-engine plane flew 10.8 s through two changes of engines, with its height within 6 cm and no break. The short form of the accept test passes, with its new measure of a picture's parts. No phone has run it.
