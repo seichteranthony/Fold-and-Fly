@@ -45,7 +45,7 @@ Settled by Tony on 12-20 and 12-21. The detail sits with each character.
 - **9. Lenny's jumps:** B, each Lenny jumps by himself.
 - **10. Gerald's shield button:** B, a button in a slow-motion moment. "at critical moments Gerald highlights but after Lenny just goes."
 - **11. Home scene and the fold round:** B, home scene first with a ready dart.
-- **12. Starter guns:** no. "the guns come later then they have a build montage."
+- **12. Starter guns:** no. "the guns come later then they have a build montage." [Replaced on 2026-12-30: "The critters each bring their base card when they begin, to be played on the critter slot not a wing." Spec 13.10.]
 - **14. Crew masses:** "no just weapons." The crew stays in their seats.
 - **15. What the acorn really is:** B, a real acorn. "something like that. Close enough." [T 12-21, here]
 - **13. The cut list of 12-19:** all six items are cut. "yes." The Carlin notes stay as a private key for the writer, not as lines. [T 12-21, here]
@@ -381,7 +381,7 @@ The main spec can point here.
 
 **6. Proposals only:** Harold's post takes the burn cards, and Bruto brings each new Lenny. (new)
 
-**7. The guns come later.** The crew starts with no guns. "the guns come later then they have a build montage." [T 12-20, call 12] The Bible guns of [CB] are not starter cards.
+**7. The guns come later.** [Replaced since build 379: each fighter brings one base card for his own slot, spec 13.10.] The crew starts with no guns. "the guns come later then they have a build montage." [T 12-20, call 12] The Bible guns of [CB] are not starter cards.
 
 **8. Seats and weight.** "Crew mass: no just weapons. The crew mostly doesn't move. They have their seat. And they can man a large weapon on an engine pylon wing midline." [T 12-20, call 14] The exposed seats are gone: "lose the seats". The crew sits in the lower covered fuselage squares. [Game 12-22]
 

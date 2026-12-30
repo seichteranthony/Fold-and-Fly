@@ -4965,3 +4965,18 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **Not changed yet.** The search for the pieces still starves while she glues fast. That is a change of the step's kernels, and it comes next.
 
 **Checks here.** 824 of 824 unit tests in `test/unit.js`, one of them new, and the other test files. Six crashes in the lab with the game's own page on the CPU step, each with the repair after it, up to step 5000: one engine at 13 m/s and 80 degrees, 11 m/s and 60, 14 m/s and 70, and two engines at 11 m/s and 60 degrees, 12 m/s and 45, 9 m/s and 70. In none of them did a part break after the repair began. Before the change the first crash with two engines flew apart at step 730 and again up to step 914. A wing cut in the air and glued on again in a super build was calm with the old rule already (three ways to cut it). The page starts on the software GPU. No kernel changed, so no check of the step starts on the phone. Not seen on a phone.
+
+### Build 379: guns of their own (2026-12-30)
+
+**Why.** Tony, 2026-12-30, on the clicky pen: "Draw it / Clicky pen also increases damage with the parts in it." (14:04 UTC) and "Build it" (14:31). On the starter guns: "The critters each bring their base card when they begin, to be played on the critter slot not a wing." (15:10). On three base guns: "Draw them" (16:32), then "The tacks... no. The ants shoot stink out that is a slow poison field cloud that the birds fly through on their circling path. / Also I need health bars of targeted birds over the shooter and on the attack view in the small viewport, across the bottom by the mob name." (16:52), and "Build, no straw limit" (17:15). After the cards' test page: "Put them live" (18:23).
+
+**What changed.**
+
+- Each fighter brings one card when he comes aboard for the first time, and it goes up for no parts once: Pip a small slingshot, Harold a spitball straw, Gerald a finger band, the Ants their stink cloud. Pip no longer starts with a gun in his paws. The player drags the card onto him.
+- The straw: a wad that hits a bird's head covers its eye, and its next attack misses, with no limit.
+- The finger band stings fast, and only birds within some 2 m.
+- The stink cloud hangs in the birds' path, and a bird that flies through it is sick for 10 s and loses health slowly. Its bar is green meanwhile.
+- The clicky pen: dragged onto a slingshot, the gatling or the mousetrap, it makes that gun free to put up once, and its spring makes it hit harder (44% at a small slingshot, 11% at a medium one). 1 card in 15 of a matchbox.
+- A targeted bird's health stands over the fighter who aims at it, and with its name at the bottom of the small viewport. At night with no lantern it does not show.
+
+**Checks here.** The unit tests, 14 of them new. In trials with one gun against one bird at a time, four visits each: the straw made 5 of 12 dives of a falcon and 5 of 16 charges of a golden eagle miss, and none of the bald eagle's 8, which circles too far out. The band brought down 4 of 4 merlins and reached no swarm. The stink brought down 4 of 4 merlins, took 90% of a swarm's health and 3 to 5% of an eagle's. In the page on the software GPU all three guns shot, and a sick merlin's bar was green. A saved flight of build 378 goes on. Not seen on a phone.
