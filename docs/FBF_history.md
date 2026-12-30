@@ -4574,3 +4574,24 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **The change of the art.** `N.soak` is 0.7 for 0.35: 0.6 s for a pelican of level 1, 1.9 s for the largest eagle.
 
 **Checks here.** Visits of the golden eagle in pictures, old and new. Eight fights with the eagles before the join with build 352, and two after it, with no GPU error. 642 of 642 unit tests. Not seen on a phone.
+
+### Build 354: slow wings for large birds (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 07:07 UTC, on the smaller eagles of build 353: "They flap they wings Luke hummingbirds. A lot of em do that shouldn't."
+
+**What was wrong.** Each state of a bird set its wingbeat by hand, for birds of any size: 5 a second in free flight, 7 to 9 at an attack or on the way off.
+
+**What changed.** A bird beats no faster than a real one of its weight and its wings (Pennycuick 1996: from the mass, the span, the wings' area and the air). The larger it is, the more it glides between its beats.
+
+Wingbeats a second over the first 30 s of a visit, and the most:
+
+| Bird | Before | Now |
+|---|---|---|
+| Golden eagle, level 10 | 2.8, at most 8 | 0.6, at most 1.5 |
+| Bald eagle, level 5 | 1.6, at most 8 | 0.7, at most 2.4 |
+| Pelican, level 5 | 5.0, at most 5 | 1.9, at most 2.9 |
+| Raven, level 10 | 3.8, at most 5 | 1.8, at most 2.4 |
+| Falcon, level 5 | 5.7, at most 9 | 2.8, at most 3.4 |
+| Merlin, level 1 | 6.3, at most 9 | 5.4, at most 5.7 |
+
+**Checks here.** Three rounds of the combat test (the pelican, whose pull goes with its beat, and the golden eagle), with no GPU error. 643 of 643 unit tests, one of them new. Not seen on a phone.
