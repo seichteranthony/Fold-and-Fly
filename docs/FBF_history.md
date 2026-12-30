@@ -4821,3 +4821,11 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **The icons.** On a phone under 400 px wide the sun and moon sign stands under the viewport, and the icons stood under that sign, so the place right of it was empty. Claude had looked at the wider layout alone (412 px), where the sign stands at the top. Now the two rows of four begin right under the viewport on every phone, and on the narrow one they fill the room right of the sign: 34 px each on a screen of 360 px, and the full 38 px from 377 px on. The sign goes 3 px to the right on 360 px and a bit to the left on wider ones, so it leaves the climb's number free.
 
 **Checks here.** 829 of 829 unit tests. Pictures on the software GPU at 360 x 720, 384 x 779 and 412 x 836 px. No GPU error. Not seen on a phone.
+
+### Build 367: the second engine comes by itself the first time (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 10:49 UTC: "Leave the odds / The plane should auto promote 1-2 the first time you have enough parts." This came with the question if grapples should wait for the second engine, because a plane with one engine has no place for them. The matchbox stays as it is.
+
+**What changed.** A flight with one engine goes to two by itself as soon as the sticks, the paper and the bands for it are on board. That is the moment at which the button up opens. It happens once in a flight. A player who goes back to one engine stays there, and so does a plane that lost its second engine for want of parts. All further engines wait for the button as before. A saved flight that never had two engines gets it too. With the part limits off the parts are always there, so it comes at once.
+
+**Checks here.** 830 of 830 unit tests, one of them new. On the software GPU a flight saved by build 361 got the parts in the air, and two engines stood within 14 s. No GPU error. Not seen on a phone.

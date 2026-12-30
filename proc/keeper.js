@@ -303,7 +303,7 @@ FBF.keeper = (function () {
       if (ctl && Wn.pk) pool(K, Wn, ctl); // build 203: the pool's changes in this step (its engines, its pickups)
       engine(K, Wn.grow.motor, ctl || null, ground, s, resting(K, Wn)); pulls(K, P, Wn.grow.ent);
     }
-    if (ctl && Wn && Wn.pk && ctl[78] > 0) Wn.pk.rank = ctl[78]; // build 219: the player promotes or demotes the plane, at home too
+    if (ctl && Wn && Wn.pk && ctl[78] > 0) { Wn.pk.rank = ctl[78]; if (ctl[78] > 1) Wn.pk.grew = true; } // build 219: the player promotes or demotes the plane, at home too
     if (ctl && Wn && Wn.pk && ctl[256] > 0) FBF.weigh.take(Wn.pk.guns, ctl); // the guns that stand from this step on
     if (ctl && Wn && Wn.pk && P[1] === 1) { FBF.pickups.spend(Wn.pk, ctl); if (ctl[38] > 0) Wn.pk.form = ctl[38] - 1; } // build 204: the part that the spider builds or takes off in this step, in the inventory. Build 205: and the form that she works toward
     carry(K, ctl || null, P, P[1] === 1 && !!Wn.grow); // build 213: the float, in a cruise of the game
