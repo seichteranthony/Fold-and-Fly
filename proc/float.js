@@ -65,7 +65,7 @@ FBF.float = (function () {
     if (K[2] === 0) Fl.tried = false; // the plane moves
     if (S.now !== 0 || S.hang > 0 || S.bent > 0) Fl.busy = k; // (build 218: hang, what broke off and still lies in the step, and bent, the sticks that stand too far off to glue: the webs bring both back)
     Fl.miss = missing(Fl, S, null); if (K[42] !== 1) Fl.up = false;
-    const st = K[42], low = FBF.keeper.top(K) <= FT.lever; if (st === 2 || !low || !FBF.keeper.resting(K, Wn) || k - Fl.looked < (st === 1 ? LOOK * T.rate : 12)) return;
+    const st = K[42], low = FBF.keeper.top(K) <= FT.lever; if (st === 2 || st >= 4 /* the spider's string holds the plane: proc/snag.js */ || !low || !FBF.keeper.resting(K, Wn) || k - Fl.looked < (st === 1 ? LOOK * T.rate : 12)) return;
     const o = FBF.ring.at(ring, ring.newest), f = ring.f, up = pose(f, o, Sx.c, Fl.g); Fl.looked = k; if (up < Math.cos(FT.tilt * D2R)) return; // it lies too far over: the crane's work (proc/crane.js)
     let x = f[o + 1], y = f[o + 2], h = Fl.g[3]; if (st === 1) { const m = Fl.sent; for (let i = 0; i < 3; i++) m[i] = K[44 + i]; angles(K, 47, m); h = m[3]; const w = rot(h, m[4], m[5], Sx.c[0], Sx.c[1], Sx.c[2], W3); x = m[0] + w[0]; y = m[1] + w[1]; } // while it acts: the goal that the steps hold, and the stance at that goal's own place
     if (!stance(Wn, Fl.St, S.form, Sx.c, x, y, h, Fl.goal)) return; const off = apart(Fl.g, Fl.goal, 0.015, 3), on = !apart(Fl.g, Fl.goal, 0.004, 1), up2 = st === 3 ? 0 : clear(Wn, Fl.St, S.form, Sx.c, x, y, Fl.g, Fl.goal); Fl.goal[2] += up2; // (up2: first over the stance, level, then down to it)

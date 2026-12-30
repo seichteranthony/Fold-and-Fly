@@ -59,16 +59,16 @@ FBF.slowmo = (function () {
     M.last = { joint: j, approach: va, mass: me, force: force, ground: ground, energy: eHit, eCut: eCut, hold: hold, cross: cross, beyond: beyond, cut: cut, mid: mid, depth: depth };
     return depth;
   }
-  function look(M, ring, s, C, Sx, Wn) { // step s's summary, in order (main.js's answer): a hit's first slot sets the depth that the clock eases to, and its last lets it go
+  function look(M, ring, s, C, Sx, Wn, help) { // step s's summary, in order (main.js's answer): a hit's first slot sets the depth that the clock eases to, and its last lets it go. help: the crew frees the plane from a tree (proc/snag.js). The crash is over then, so the slow motion lets go, and the string that draws the plane through the wood starts none
     if (s < M.from) return; // a summary from before the reset
     const o = FBF.ring.at(ring, s), f = ring.f, u = ring.u, fl = u[o + 14], hold = (fl & FBF.LAYOUT.flag.hold) !== 0, br = u[o + 13] >>> 8; // br: the breaks' count of the plane's own (the broken glued ends, plus 4096 for each snapped stick). Build 208: up to 207 it was the count of all, and a lost part that broke up on the ground held the slow motion while the plane flew on
     M.t += f[o + 12];
-    const hit = u[o + 25] !== NONE && f[o + 26] > FBF.PHYS.course.stopSpeed && !hold, broke = M.breaks >= 0 && br !== M.breaks; M.breaks = br;
+    const hit = !help && u[o + 25] !== NONE && f[o + 26] > FBF.PHYS.course.stopSpeed && !hold, broke = M.breaks >= 0 && br !== M.breaks; M.breaks = br;
     const V = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]); M.free = hit || broke || (fl & FBF.LAYOUT.flag.touch) !== 0 ? 0 : M.free + f[o + 12];
     if (hit && !M.on) { const d = guess(M, ring, o, Sx, Wn); M.guess = d; if (d > 0) { M.v0 = V; M.m0 = f[o]; M.flew = 0; M.on = 1; M.depth = d; M.until = M.t + S.hold * FBF.clock.scaleAt(C, d); M.crashes++; if (d > C.goal) C.goal = d; } } // M.crashes: one more crash, for the camera (proc/rig.js)
     else if (M.on && (hit || broke)) M.until = M.t + S.hold * FBF.clock.scaleAt(C, M.depth); // the hold's real s as game time at the depth's scale
-    const flew = M.on && M.free > FREE && V > ON * M.v0 && f[o] > WHOLE * M.m0; if (flew) { M.flew = 1; M.freed++; } // freed: how often, for the numbers to copy; (for the camera: proc/main.js's fn[FN.crash])
-    if (M.on && (flew || M.t > M.until)) { M.on = 0; M.depth = 0; C.goal = M.asked; }
+    const flew = M.on && M.free > FREE && V > ON * M.v0 && f[o] > WHOLE * M.m0; if (flew) M.freed++; if (flew || help) M.flew = 1; // freed: how often, for the numbers to copy; (for the camera: proc/main.js's fn[FN.crash])
+    if (M.on && (help || flew || M.t > M.until)) { M.on = 0; M.depth = 0; C.goal = M.asked; }
   }
   function ask(M, C, x) { // build 284: the page slows time to the scale x before a hit (proc/jump.js), between the two pips, and 0 lets go. A hit's own depth holds beside it
     const t = FBF.clock.top(C), b = Math.min(C.bottom, t), d = x > 0 && x < t && b < t ? Math.min(1, Math.log(x / t) / Math.log(b / t)) : 0; M.asked = d; C.goal = Math.max(M.on ? M.depth : 0, d); }

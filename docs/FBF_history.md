@@ -4302,3 +4302,22 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The accept test** measures what each part of a picture costs on the phone, because his five-engine flight came at 33 pictures a second and the test's cruise at 59.
 
 **Checks here.** All 602 unit tests pass. In the page's own loop the two-engine plane flew 10.8 s through two changes of engines, with its height within 6 cm and no break. The short form of the accept test passes, with its new measure of a picture's parts. No phone has run it.
+
+### Build 336: the way out of a tree (2026-12-29)
+
+**Why.** Tony, 2026-12-29, 20:40 UTC: "I keep getting stuck in trees. Like I crash but they go half through and I hang from like a tail or scrap edge of wing. The critters need to solve this." 20:51: "I think they have to gut the damage back, then if my throttle is on, fly, if it's off we go to the ground pointing away from the tree. Also similar should be used when I'm nosed up against a tree to quickly spin me around." 20:52: "Cause the tree quickly gets repaired into the wing as it is." And 2026-12-30, 00:53 UTC: "Put it and the fix in. The main game."
+
+**What the lab showed.** He was right. A wing breaks open round a limb, and the spider built each part back at its place, so the limb ended up inside a whole wing. The float and the crane knew no tree and pulled against it.
+
+**What changed.**
+- **No part grows into the wood.** The spider leaves a place alone while a limb stands in it.
+- **The cut.** Once the plane hangs still, she cuts away what the wood holds, on the way out that costs the fewest parts. The parts go back into the inventory.
+- **Her string** goes over a limb, draws the plane clear, turns its nose away from the tree, and she mends the plane there.
+- **The throttle decides.** On: the string swings the plane off into flight. Off: it lets the plane down on free ground, nose away from the tree.
+- **The nose against a trunk.** The string draws the plane back and spins it round in about 1.5 s.
+- **The slow motion** of a crash lets go once the crew starts.
+- **The fault line** names an error of the page's own code, with its place, beside the GPU's.
+
+**A black picture, not explained.** The test page (`rescuelab/`, build 333) went black on Tony's phone with a GPU error. It had taken up a flight that build 334 had saved, on open ground with no tree near. The lab gets the same line and the same black picture from any error of the page that comes back in each picture, and it did not find that error's place. Build 336 reads all that build 334 saves, and its line names the place if it comes again.
+
+**Checks here.** 610 of 610 unit tests, eight of them for the rescue. On build 329's code 8 of 8 two-engine planes that hung in a birch, a cherry or an oak came free. On this build's code: a two-engine and a four-engine plane came out of a birch and flew away whole, 2.6 and 3.9 s after they hung, and with the throttle off the string let two two-engine planes down whole at 1.2 m/s. The step did not change. The test page ran on one phone, up to its black picture, and no rescue was seen there. Its address leads to the game now.

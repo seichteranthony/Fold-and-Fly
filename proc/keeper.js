@@ -190,12 +190,12 @@ FBF.keeper = (function () {
     else {
       if (c && (c[40] & 7) === 7) { K[44] = c[41]; K[45] = c[42]; K[46] = c[43]; const h = 0.5 * c[44], p = 0.5 * c[45], r = 0.5 * c[46], sh = Math.sin(h), ch = Math.cos(h), sp = Math.sin(p), cp = Math.cos(p), sr = Math.sin(r), cr = Math.cos(r); // the heading about the world's up, then the pitch about the span, then the roll about the nose
         K[47] = ch * sp * cr - sh * cp * sr; K[48] = ch * cp * sr + sh * sp * cr; K[49] = ch * sp * sr + sh * cp * cr; K[50] = ch * cp * cr - sh * sp * sr; }
-      if (c && (c[40] & 8)) K[42] = c[47] > 0 ? 1 : K[42] === 1 ? 3 : K[42];
+      if (c && (c[40] & 8)) K[42] = c[47] >= 2 ? c[47] : c[47] > 0 ? 1 : K[42] === 1 || K[42] >= 4 ? 3 : K[42]; // (proc/snag.js: 4 the spider's string holds the plane, 5 and a sixteenth of the speed in m/s: it swings it off, 2 it lets go)
       if (K[42] === 1 && top(K) > FT.lever) K[42] = 2;
-      const d = 1 / T.rate; K[43] = K[42] === 1 ? Math.min(1, K[43] + d / FT.on) : Math.max(0, K[43] - d / (K[42] === 2 ? FT.go : FT.off)); if (K[42] !== 1 && K[43] < 1e-9) { K[42] = 0; K[43] = 0; }
+      const d = 1 / T.rate; K[43] = K[42] === 1 || K[42] >= 4 ? Math.min(1, K[43] + d / (K[42] >= 4 ? 0.4 * FT.on : FT.on)) : Math.max(0, K[43] - d / (K[42] === 2 ? FT.go : FT.off)); if (K[42] !== 1 && !(K[42] >= 4) && K[43] < 1e-9) { K[42] = 0; K[43] = 0; }
     }
     const f = K[43], s = f * f * (3 - 2 * f); P.fill(0, 80, 84); if (!(s > 0)) { P.fill(0, 44, 56); return; } if (K[42] === 1) { P[80] = RL.near; P[81] = RL.turn; P[82] = RL.part; P[83] = RL.grip; } // build 218: while the float carries the plane, the spider's webs bring what broke off to its place in it (PHYS.reel; airL)
-    for (let i = 0; i < 3; i++) P[44 + i] = K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = K[47 + i]; P[52] = FT.speed; P[53] = FT.turn; P[54] = FT.near; P[55] = FT.grip; loose(P, 1 - s); // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
+    for (let i = 0; i < 3; i++) P[44 + i] = K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = K[47 + i]; { const N = K[42] >= 4 ? P_.snag : FT; P[52] = K[42] >= 5 ? 16 * (K[42] - 5) : N.speed; P[53] = N.turn; P[54] = N.near; P[55] = K[42] >= 5 ? N.swing : N.grip; } if (!(K[42] >= 5)) loose(P, 1 - s); // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
   }
   const CN = P_.crane;
   function web(K, c, P, live, pk) { // build 214: the crane's string in a step (spec 9.6; particle/frame.wgsl's webJ does its work). The page sends its numbers as inputs of kind 17 (proc/crane.js), so a replay holds them. The tip goes to its place a step at a time, at the crane's own speed. The throttle past its center lets the
@@ -330,7 +330,7 @@ FBF.keeper = (function () {
     // hit, and for HUSH steps more, since the plane's middle may pass a tree that its wing meets
     const c = closing(Wn, f, o, SOON, CLEAR); if ((c > HARD || P[38] > 0) && s + LAST > K[QT]) { K[QT] = s + LAST; by = 2; } // (build 254: a cut is a break too, and its summary comes 6 steps later)
     if (s < K[QT]) { WHY[by]++; return 0; } if (P[2] > 0 || P[11] > 0 || P[38] > 0 || P[68] > 0 || P[91] > 0 || P[92] > 0 || P[100] > 0 || (P[117] > 0 && comes(K, f, o, q))) { WHY[3]++; return 0; }
-    if (P[47] !== 0) return 2; // the float carries the plane, and its webs pull lost parts back (word 80): a plane with all of its legs broken came up and was mended the same with one round, at the same steps
+    if (P[47] !== 0 && !(K[42] >= 4)) return 2; // (the spider's string draws a plane through the wood, so there the wood has its say below) the float carries the plane, and its webs pull lost parts back (word 80): a plane with all of its legs broken came up and was mended the same with one round, at the same steps
     const wd = Wn.wood ? Wn.wood.meets(Wn.box, ring, q, 2 * T.lag / T.rate, Wn.parts, (T.lag + 2) / T.rate) : 0; if (wd > 1) { WHY[4]++; return 0; } // a forest's wood on the plane's way (forestlab/limbs.js), also while the plane rolls or hops: from the summary's step to this one, and two steps more. Build 288: wood that comes near the plane's box, and near no part of it, asks for the contacts' kernels alone (2)
     if (K[QL] > 0 && s - K[QL] < HOP) return 2;
     return c >= 0 || wd > 0 || f[o + 31] > 0 ? 2 : 1; }

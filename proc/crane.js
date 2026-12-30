@@ -108,6 +108,7 @@ FBF.crane = (function () {
     else if (Cr.st === 3) { Cr.seen += dt; Cr.quiet = S.now === 0 && S.hang === 0 && S.bent === 0 && rests ? Cr.quiet + dt : 0; if (Cr.quiet > C.rest) Cr.st = 4; } // every repair that she can do is done: she packs the crane
     else if (Cr.st === 4) { Cr.grown = Math.max(0, Cr.grown - dt / C.pack); if (Cr.grown <= 0 && put(I, k + 1, 7, C.sticks, 0)) { Cr.st = 0; Cr.packed++; } }
   }
+  function drop(Cr, I, k) { if (Cr.sent >= 0) off(Cr, I, k + 1); reset(Cr); } // the plane hangs on her string in a tree (proc/snag.js)
   function reset(Cr) { Cr.st = 0; Cr.grown = 0; Cr.sent = -1; Cr.ph = 0; Cr.done = false; Cr.k = 0; Cr.quiet = 0; Cr.packed = 0; } // home, or a flight that went back to a snapshot: no crane (a string that a snapshot holds lets go: plan sends that when its own state has none)
   const V3 = new Float64Array(3), W3 = new Float64Array(3);
   function lines(Cr, K, f, o, age, Sx) { // the crane as this frame shows it, into Cr.v (4 floats a point: render/draw.wgsl's vsC). Returns the count of points. f, o, age: the summary that the frame shows, and s from it to the frame's moment. Her place: Cr.at. The crane is a tower of three legs with a jib that turns on it, and a trolley that the string hangs from.
@@ -131,5 +132,5 @@ FBF.crane = (function () {
     v[1] = P[0] + 0.5 * dx * (1 - far / l); v[2] = P[1] + 0.5 * dy * (1 - far / l); v[3] = Cr.top[0] - F[2]; v[4] = 0.5 * (l + far) + 0.2; v[5] = Cr.eye; return v;
   }
   function lookAt(Cr, Wn, f, o) { pose(f, o); return site(Cr, Wn); } // the site for the plane in a summary (f from o on): a study's or a test's question
-  return { C: C, lookAt: lookAt, lines: lines, view: view, make: make, body: body, step: step, start: start, light: light, plan: plan, reset: reset, busy: busy };
+  return { C: C, lookAt: lookAt, lines: lines, view: view, make: make, body: body, step: step, start: start, light: light, plan: plan, drop: drop, reset: reset, busy: busy };
 })();

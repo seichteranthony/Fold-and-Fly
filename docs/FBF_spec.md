@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 335 against the game
+### 2.1 Build 336 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 335):
+**Built** (the new code, builds 95 to 336):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1135,6 +1135,19 @@ Still to build: the crash camera in combat (2.3, item 11), the window's bird, th
 - **She packs it** a second after her last repair, in 1.5 s, and 12 sticks go into the inventory. When the player flies off first, the crane stays behind and gives none. The throttle past its center lets the string go at any time. While a plane that needs the crane rests with the throttle past its center, her line says to pull the throttle back.
 - **The study** (`tools/crane_study.js`): as rigid planes, every size came over in one piece from 10 poses at rest each: 100 of 100 on level ground, 110 of 110 on slopes of 18% and 30%, 180 of 180 at the foot of a steep wall, 100 of 100 with the tail or the nose gone, and 48 of 50 with a wing's end gone. On the full CPU step the start plane and the planes with two, three and five engines came over with no glued end broken. On the GPU the start plane came over with one, which she mended. So no plane needs sections today (2.3, item 18).
 - The numbers (`PHYS.crane` in `shared/phys.js`) are Claude's.
+
+**The way out of a tree** [Tony, 2026-12-29, 20:40Z: "I keep getting stuck in trees. Like I crash but they go half through and I hang from like a tail or scrap edge of wing. The critters need to solve this.", 20:51Z: "I think they have to gut the damage back, then if my throttle is on, fly, if it's off we go to the ground pointing away from the tree. Also similar should be used when I'm nosed up against a tree to quickly spin me around.", and 20:52Z: "Cause the tree quickly gets repaired into the wing as it is."] (`proc/snag.js`):
+- **The cause**: a wing breaks open round a limb, and the spider built each part back at its place in the design, so the limb ended up inside a whole wing. The float and the crane know no tree, and pulled against it.
+- **No part grows into the wood**: once the plane is slow, the spider leaves each place alone in which the wood stands.
+- **When**: the wood holds a part of the plane, or stands within 0.45 m ahead of its nose, and the plane has been still for 0.5 s.
+- **The cut**: she looks at the ways out and takes the one that costs the fewest parts, and an engine counts for sixty. What the wood holds on that way comes off, with all that broke out of its place, a part a step. The sticks and the paper go back into the inventory.
+- **The slow motion** of the crash lets go when she starts, and the crash camera goes back behind the plane.
+- **Her string** holds the plane meanwhile. It goes over a limb above the plane, draws the plane out to a place with room for all of it, and turns its nose to the longest free way, away from the tree. It is the float's own force, so it bends no stick. She mends the plane there, a part a step, for 6 s at the most.
+- **Then the throttle decides**: at its center or past it, the string swings the plane off into flight. Under it, the string swings the plane out as far as it takes, at most 5 m, and lets it down on free ground, nose away from the tree, and the float takes it from there.
+- When the wood stops the plane on its way, she looks once more from there, up to 4 times.
+- While a jay screams (12.23), she neither starts nor cuts nor mends, and the string still holds the plane.
+- **The nose against a trunk**: nothing needs a cut, so the string draws the plane back at once and spins it round, in the air and on the ground.
+- The tests are in `test/unit_snag.js`. The numbers (`PHYS.snag` in `shared/phys.js`) are Claude's.
 
 Build 94's rules on the ground [b94]:
 - Landing is hard but possible. Hop-and-recharge is a strategy: land, wind, and leave the ground again.
