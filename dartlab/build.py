@@ -1,7 +1,7 @@
 # The dart page's build: it puts the game's own modules that the painted valley needs, build 94's fold engine and lattice (port/b94), and the dart's scripts into dartlab/shell.html and writes one HTML file, dartlab/index.html.
 # It takes the game's modules as they are and changes nothing outside this folder. Usage, from the repository's folder: python3 -I dartlab/build.py
 import hashlib, json, os
-HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); LAB = '9'
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); LAB = '10'
 FALL = 1 / 3.481  # the floor falls by the dart's glide ratio: build 94's dart goes 3.481 m for each meter that it sinks
 ORDER = [('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''),
          ('particle/frame.wgsl', 'frame'), ('render/draw.wgsl', 'draw'), ('render/brush.wgsl', 'brush'), ('render/land.wgsl', 'land'), ('render/rocks.wgsl', 'rocks'), ('render/yard.wgsl', 'yard'), ('forestlab/paint.wgsl', 'paint'), ('render/small.wgsl', 'small'), ('render/glow.wgsl', 'glow'), ('render/burst.wgsl', 'burst'),
