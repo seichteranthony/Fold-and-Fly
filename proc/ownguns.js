@@ -39,5 +39,5 @@ FBF.ownguns = (function () {
   function band(N, S, M, G, dab) { // a blue rubber band from a fingertip back to the other paw. It snaps off as he shoots, and he hooks the next one. Returns the places of the finger and of the paw
     const has = N.snap > 0.25, tip = G(3, 11, 7), paw = G(2, has ? 3 - 15 * N.load : 4, 5), on = frame(G); if (has) for (const s of [-1, 1]) { dab(on(tip, 0.6, 1.3 * s), 1.25, on(paw, -0.4, 1.3 * s), 1.25, INK, 0.003); dab(on(tip, 0.6, 1.3 * s), 0.75, on(paw, -0.4, 1.3 * s), 0.75, BLUE, 0.005); } return [tip, paw]; }
   function limb(N, S, M, to, s) { const c = HAND[N.id]; if (!c) return; const a = M(8 * s, -10, -20), b = [0, 1, 2].map((i) => 0.5 * (a[i] + to[i]) + (i === 2 ? -0.003 : 0)); S(a, 2.4, b, 2, [c, 1.2], undefined, 0); S(b, 2, to, 1.8, [c, 1.2], undefined, 0.001); } // an arm for one whose figure has none free for a gun
-  return { spray: spray, drift: drift, strokes: strokes, straw: straw, band: band, limb: limb, size: size, Q: Q };
+  return { spray: spray, drift: drift, strokes: strokes, straw: straw, band: band, limb: limb, frame: frame, mouth: (N) => MOUTH[N.id] || MOUTH.ants, size: size, Q: Q };
 })();

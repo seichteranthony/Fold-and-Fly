@@ -1455,6 +1455,7 @@ require('./unit_kite.js')(F, test); // the hawk kite
 require('./unit_popper.js')(F, test); // the party popper
 require('./unit_sparkler.js')(F, test); // the sparkler
 require('./unit_bottlecap.js')(F, test); // the bottle cap
+require('./unit_soap.js')(F, test); // the soap dropper
 require('./unit_clickypen.js')(F, test); // the clicky pen
 require('./unit_ownguns.js')(F, test); // the fighters' own guns
 require('./unit_tow.js')(F, test); // the grapples
