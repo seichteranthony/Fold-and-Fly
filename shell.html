@@ -104,7 +104,7 @@ button:disabled { opacity: 0.55; }
 #optTop { display: flex; gap: 4px; margin: 0 0 8px; padding: 0 0 8px; background: var(--hr) 0 100% / 100% 4px no-repeat; flex: none; } /* build 232 (Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."): Full screen, and then the tabs */
 #optTop #full { flex: none; width: 36px; min-height: 36px; padding: 0; display: flex; align-items: center; justify-content: center; }
 #optTabs { display: flex; flex-wrap: wrap; gap: 2px; flex: 1; min-width: 0; } /* build 229 (Tony, 2026-12-24, 22:20: "sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc"): a tab for each section of the panel. The tabs and Done stay in place while a tab's settings scroll */
-#optTabs button { flex: 1 1 auto; padding: 0 3px; min-height: 36px; font-size: 17.5px; background: none; }
+#optTabs button { flex: 1 1 auto; padding: 0 1px; min-height: 36px; font-size: 16px; background: none; } /* (build 355: five of them in one row) */
 #optTabs button[aria-selected=true] { background: var(--sw) 0 0 / 100% 100% no-repeat; color: rgb(var(--sheet)); }
 #optBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #opts[hidden] { display: none; }
@@ -135,6 +135,16 @@ button:disabled { opacity: 0.55; }
 #opts .seg button[aria-pressed=true] { background: var(--sw) 0 0 / 100% 100% no-repeat, var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--sheet)); }
 #opts .choice button[aria-pressed=true] { background: var(--sw) 0 0 / 100% 100% no-repeat; }
 #opts .ends { display: flex; justify-content: space-between; font-size: 14px; color: rgb(var(--grey)); margin: -6px 0 6px; } /* build 226: the two characters that a sound's slider runs between */
+#optVanes { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px 0; } /* build 355: a feather of each bird, and the player's color on its own piece of paper */
+#optVanes button { background: none; padding: 4px 0 8px; min-height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; color: rgb(var(--ink)); }
+#optVanes button[aria-pressed=true] { background: var(--pc) 0 0 / 100% 100% no-repeat; }
+#optVanes button.none svg { opacity: 0.38; }
+#optVanes button.none small { color: rgb(var(--grey)); }
+#optVanes svg { display: block; width: 32px; height: 40px; }
+#optVanes small { font-size: 14.5px; line-height: 15px; }
+#opts .ends.vane { margin: -4px 0 4px; }
+#optVaneSay { margin: 9px 0 4px; min-height: 62px; font-size: 16px; line-height: 20px; color: rgb(var(--dim)); }
+#optVaneSay b { font-size: 18px; color: rgb(var(--ink)); }
 #opts details { padding: 3px 0; }
 #opts summary { display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 18.5px; line-height: 20px; cursor: pointer; list-style: none; }
 #opts summary::-webkit-details-marker { display: none; }
@@ -210,6 +220,12 @@ button:disabled { opacity: 0.55; }
         <div class="pips"><div class="track"><div id="optImpFill" class="fill"></div></div><input id="optImpLo" type="range" min="0" max="1000" step="1" aria-label="Slow motion after the last hit"><input id="optImpHi" type="range" min="0" max="1000" step="1" aria-label="The camera's fly-by"></div>
         <h3>Part limits</h3>
         <div class="seg choice"><button id="optLimOn" aria-pressed="true">On</button><button id="optLimOff" aria-pressed="false">Off: free parts</button></div>
+      </section>
+      <section data-tab="Feathers" hidden>
+        <h3>Primary color</h3>
+        <div class="ends vane"><span>From the worst to the best</span></div>
+        <div id="optVanes"></div>
+        <div id="optVaneSay"></div>
       </section>
       <section data-tab="Sound" hidden>
         <div class="seg choice"><button id="optSndOn" aria-pressed="true">On</button><button id="optSndOff" aria-pressed="false">Off</button></div>

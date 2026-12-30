@@ -2950,15 +2950,16 @@ fn holdShare(k: u32, t: f32, j: u32) -> f32 { // the share of a hold's load that
   for (var e = 0u; e < 4u; e++) { if (ed[e] == NONE || glued(m, e, mrk[min(ed[e], D.s.y - 1u)]) < 0.5) { continue; } let mine = select(0.0, 0.5, c[e] == j || c[(e + 1u) & 3u] == j); if (e == g) { return mine; } n += 1.0; w += mine; }
   return select(0.0, w / n, n > 0.0);
 }
+const SLICK = 0.74; const SEAM = 78.0; // proc/loot.js's (test/unit_loot.js holds them together)
 const BAREDRAG = 4.0; // PHYS.build.stick.cd over cdEdge (test/unit.js holds them together)
 fn gonePaper(s: u32) -> bool { return s == 1023u || (mrk[D.s.y + s] & 15u) == 15u; } // is there no paper on square s (1023: no square)
-fn exposed(q: u32) -> f32 { // proc/air.js's: a stick's drag now over the design's, by its word there. Build 222: a stick along paper edges (bit 30) is bare once none of its squares has a covering, with four times the drag. Build 341: feathers lie over the wood that they touch, so it has the share of its drag that its squares of paper are
+fn exposed(q: u32) -> f32 { // proc/air.js's: a stick's drag now over the design's, by its word there. Build 222: a stick along paper edges (bit 30) is bare once none of its squares has a covering, with four times the drag. Build 341: feathers lie over the wood that they touch, and each square of them takes away its share of the stick's drag, the better its kind the more (build 355: proc/loot.js's slickOf)
   if (q < 0x40000000u) { return 1.0; }
   let a = q & 1023u; let b = (q >> 10u) & 1023u; let c = (q >> 20u) & 1023u; let c0 = cntAt(D.s.y);
   if (((mrk[c0 + a] | mrk[c0 + b] | mrk[c0 + c]) & 0xF000u) == 0u) { return select(1.0, BAREDRAG, (q & 0x40000000u) != 0u && gonePaper(a) && gonePaper(b) && gonePaper(c)); } // no feathers near it (a 1023, no square, reads another part's word there: then the loop below finds the same)
-  var n = 0u; var f = 0u; for (var i = 0u; i < 30u; i += 10u) { let s = (q >> i) & 1023u; if (!gonePaper(s)) { n++; if (plumed(s)) { f++; } } }
-  if (n == 0u) { return select(1.0, BAREDRAG, (q & 0x40000000u) != 0u); }
-  return select(f32(n - f) / f32(n), 1.0, f == 0u);
+  var n = 0.0; var f = 0.0; for (var i = 0u; i < 30u; i += 10u) { let s = (q >> i) & 1023u; if (!gonePaper(s)) { n += 1.0; let w = mrk[c0 + s]; if ((w & 0xF000u) != 0u) { f += SLICK + (1.0 - SLICK) * f32((w >> 16u) & 255u) / SEAM; } } }
+  if (n == 0.0) { return select(1.0, BAREDRAG, (q & 0x40000000u) != 0u); }
+  return 1.0 - f / n;
 }
 @compute @workgroup_size(64) fn airJ(@builtin(global_invocation_id) gi: vec3<u32>) { // each joint's force from the air and its damping block, into yb: its panels' forces at the point where the air applies each
   // (between the control point, stalled, and the bound vortex's middle, attached), its sticks' cross-flow drag (half a stick each), and its covering squares' friction (a quarter each)

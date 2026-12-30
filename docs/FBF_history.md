@@ -4595,3 +4595,27 @@ Wingbeats a second over the first 30 s of a visit, and the most:
 | Merlin, level 1 | 6.3, at most 9 | 5.4, at most 5.7 |
 
 **Checks here.** Three rounds of the combat test (the pelican, whose pull goes with its beat, and the golden eagle), with no GPU error. 643 of 643 unit tests, one of them new. Not seen on a phone.
+
+### Build 355: feathers from the worst to the best, and the player's primary color (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 07:11 UTC: "Make each birds feathers have slightly different properties from worst to best and let the player select a primary color to be used with priority if available."
+
+**The order.** Up to build 354 each kind had its own grip and weight with no order: a raven's feather held well and weighed more than paper, a starling's was the lightest and held least. All flew alike. Now `RANK` in `proc/loot.js` is one list from the worst to the best: magpie, woodpecker, owl, merlin, jay, peacock, raven, starling, goose, pelican, bald eagle, falcon, golden eagle. It is the order of what each bird costs in the waves (Tony's own prices), so a harder bird has better feathers. A test holds the two together.
+
+**The properties** follow from the place in that list, in even steps: grip 1.10 to 2.59 times paper's, weight 0.96 to 0.50 of paper's, and 76% to 100% of the drag of the wood under a feather taken away. The last one is new (`slickOf`; `exposed` in `proc/air.js` and in the step), and up to build 354 each kind took all of it. So the golden eagle's feathers are what every feather was in the air before. The arch of the wing stays the same for all: more of it lifts more, but it flies slower on the same thrust, so it does not make a feather better.
+
+| All in feathers of | One engine, at the throttle's center | Two engines | Three engines |
+|---|---|---|---|
+| paper | 3.37 m/s on 121 mN | 4.03 on 322 | 3.76 on 340 |
+| the magpie | 3.88 on 93 | 4.75 on 239 | 4.44 on 247 |
+| the merlin | 3.91 on 89 | 4.79 on 227 | 4.49 on 235 |
+| the raven | 3.95 on 85 | 4.84 on 215 | 4.54 on 222 |
+| the golden eagle | 4.03 on 76 | 4.94 on 190 | 4.65 on 195 |
+
+**The primary color.** The options have a tab Feathers: a feather of each bird, from the worst to the best, with how many are on board. A tap picks one. The spider takes it first for each open place. On a plane with no paper left it takes the place of another kind, in pairs, the worst kind first and from the tips in. What gives way is lost ("feathers don't refund"). With no color picked the best on board go on first (up to build 354 the kind with the most of it), and no feather gives way to another. The choice stays in the browser's options, not in the flight.
+
+**The page with `?feathers`** has feathers of every bird on board now, so each color can be tried there.
+
+**Checks here.** 645 of 645 unit tests, two of them new. The page on the software GPU: with the jay picked, a merlin's plane had 86 of 135 squares in the jay's blue after 16 s, from the tips in and even on both sides, and no GPU error. The GPU's air is within 0.023 uN of the CPU's on every joint with seven kinds mixed. Not seen on a phone.
+
+**Open**: whether better feathers shall take the place of worse ones by themselves on a full plane, with no color picked. And, from build 352, whether the feathers of a part that the spider takes off are lost.

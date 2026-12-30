@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 354 against the game
+### 2.1 Build 355 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 354):
+**Built** (the new code, builds 95 to 355):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -300,7 +300,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 
 - **The top right corner** [Tony, 2026-12-23, 21:34: "make that 2nd viewport larger enough for 3 buttons on the left. Basically 1/3rd again the size it is now. Hard in the top right corner."]: the small viewport (the bird camera's window, 9.5) is 160 by 120 px and stands in the corner with no margin. Left of it stand three buttons, one over the other: Options, the super build (9.1) and the super wind (9.2). From b215 to b223 they stood in a row below it (22:46: "Move the top right buttons below the port. They're obscuring forward."). At b224 they went back [2026-12-24, 17:12: "Move options and the powers around the corner again but make them and the  bands part a little transparent."]: these three buttons, the bands' circle and the counters let the game show through (their ground is half clear [Claude's number]). The options' panel opens under them.
 - The Options button opens a small panel (`proc/opts.js`).
-- **Its tabs** [b229, Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."]: Game, Sound, Graphics and Terrain. Game holds Home, Hide status, Accept test, the graph of the monitor, the game speed, the impact time, the part limits, and the paper start button goes beside Home (4.2) and the Remove ads button stands in the tab too (4.6) [new]. Sound holds everything of the sound. Graphics holds Skeleton, the brush strokes (still strokes at the start, or strokes on the ground) with the button Copy numbers [b256], the frame rate, the camera and the monitor's list. Terrain holds the world's scale [where the older settings went: Claude]. The panel opens at the tab that was open last. A new setting goes in the tab that it belongs to.
+- **Its tabs** [b229, Tony, 2026-12-24, 22:20: "Volume and effects sliders, sound gets a tab. Graphics will get a tab. Terrain will get a tab, etc", "And all tge sound shit."]: Game, Feathers [b355], Sound, Graphics and Terrain. Game holds Home, Hide status, Accept test, the graph of the monitor, the game speed, the impact time, the part limits, and the paper start button goes beside Home (4.2) and the Remove ads button stands in the tab too (4.6) [new]. Sound holds everything of the sound. Graphics holds Skeleton, the brush strokes (still strokes at the start, or strokes on the ground) with the button Copy numbers [b256], the frame rate, the camera and the monitor's list. Terrain holds the world's scale [where the older settings went: Claude]. The panel opens at the tab that was open last. A new setting goes in the tab that it belongs to.
 - **Full screen** [b232, Tony, 2026-12-25, 07:33: "Put full screen on the top bar nest to game, rather than in the settings."]: a picture button on the panel's top bar, left of the Game tab. It stays in place at every tab. A press acts and closes the panel.
 - **The monitor** [b232, Tony, 2026-12-25, 07:33: "Graphics settings should also show the rendering details, resolution, and most of the perf monitor stuff. Game shows the graph and frame rate.", and 07:34, when Claude had put the graph on the game's screen: "No game options gets the perf visual and a legend."]: it lies in the options, and nothing of it is on the game any more.
   - **Game**: the frame rate, the build's name, the graph of the last 240 frames, and its legend with a number at each color: the frame time in ink, the CPU time in tan, the late frames in red, and the aim (the time that a frame has) in gold.
@@ -314,6 +314,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 - **Camera in and out:** one track from 0.2 to 4 times the following cam's distance. The low pip ("Nearest") is how near a crash's zoom brings the camera at full depth. The high pip ("Farthest") is the farthest that the view of the debris takes it once the plane has stopped.
 - **World scale:** one slider from 0.5 to 4 (5.2).
 - **Part limits** [b206, Tony, 2026-12-22, 16:10: "Put a setting in to toggle part count limits. It's a pain to actually collect them for testing."]: on at the start. Off, for tests: sticks and paper are free (the counters show ∞), and the pool holds at the least the bands that endless flight takes at its count of engines (54 bands on one engine, then 108, 168, 280 and 353) [Claude's reading, told to Tony the same day]. With the limits on again the player's own sticks and paper count as before, and the bands stay. The accept test runs with the limits on.
+- **Feathers** [b355; Tony, 2026-12-30: "let the player select a primary color"]: a feather of each bird, from the worst to the best, with how many of it are on board (a pale one: none). A tap makes it the primary color (12.18), and it stands on its own piece of paper. A second tap, or None, takes it back. Under them stand the name, its place and what its feathers do.
 - **Frame rate:** Auto (the ladder, 15.2), a fixed 30 fps, or a fixed 60 fps. A fixed 60 is the most pictures and no promise [b326]: when the GPU cannot do both, the game keeps its speed, and 30 pictures a second come until both fit again (15.2).
 - **Sound** [b226, Tony, 2026-12-24, 17:45: "expose em in the ui"]: on or off (the music with it, b228), the volume of the music and of all effects, each from off to +6 dB [b229], the pitch with two pips (at the slowest time and at normal time), and the sliders of the sound test page in groups that open and close: Crash, Flight, Props and River, from b236 on Birds, Fire and Night, and from b242 on Weapons (14). "Copy numbers" copies them as text, and "Reset sound" sets them back to Tony's own.
 - Each track runs evenly in its logarithm [Claude], and its pips never cross. The starts live in the modules (`shared/consts.js`, `proc/slowmo.js`, `proc/rig.js`), so the game holds them with no options too. The world's scale and the frame rate start in `proc/opts.js`. The options live in the browser's storage (`fbf2.opts`).
@@ -644,7 +645,7 @@ The handoff's known limits list the solver's open faults (the contact's change a
 - **Each body on its own lattice** [Tony's call C after build 144, and at build 146: "We're in the middle of aero. Finish."]. Each body flies on its own lattice, and the flow between the bodies comes from their true places in each step. When a part breaks off, its panels leave the plane's lattice and join their own part's in the next steps, four a step [b240]. Until then they fly as flat plates.
 - **The flaps bend** [b132]: a strip's angle turns its spars' rest direction at their roots, so the glue pulls the strip to its angle, and the lattice meets the bent strip at its true place (9.3).
 - **The props' pull** [b156, Tony's "B" at build 154: the props pull with a steady force]: each prop pulls its hull's front joint along that joint's own nose, so a prop on a broken-off part pulls that part. Each prop takes its share of the lever's pull by the trim's differential (Tony's "B" at build 166) [b167]. A prop pulls once its band spar is built [b166].
-- **A stick feels drag along its length.** A brace counts as paper for drag (an arcade cheat, build 72). A stick at the edge of paper takes the same faired drag while a square on it has paper, and four times as much, a bare stick's, once none has. Feathers lie over the wood at them, so an edge or a brace has the share of its drag that its squares of paper are, and none between feathers alone [b341: 12.18] [b222; Tony, 2026-12-24, 09:57, on lean coverings: "likely higher drag"]. Up to b221 a plane that lost its coverings flew with less drag than before.
+- **A stick feels drag along its length.** A brace counts as paper for drag (an arcade cheat, build 72). A stick at the edge of paper takes the same faired drag while a square on it has paper, and four times as much, a bare stick's, once none has. Feathers lie over the wood at them, so each feather square at an edge or a brace takes a share of that stick's drag away, 76% for the worst kind and all of it for the best [b341, by its kind b355: 12.18] [b222; Tony, 2026-12-24, 09:57, on lean coverings: "likely higher drag"]. Up to b221 a plane that lost its coverings flew with less drag than before.
 - **The stall onset of the plane as it stands** [b205]: all the flat paper of a body stalls as one wing, at an angle that comes from its own span and area. A plane that grows, and one that lost a part, stalls as the plane that it is. Builds 166 to 204 gave each panel the onset of the smallest plane that has it, so the older half of a two-engine plane's wing stalled 3 degrees later than the newer half, and the plane flew with one wing's strips down.
 
 Still to build:
@@ -1662,29 +1663,31 @@ Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bi
 - **The counter**: a drawn chest stands under the small viewport while there is one to open, with the count of the pile at its foot. A feather under its lid shows which bird left the oldest one. A new chest flies there from its bird's place in the picture.
 - **To open**: a tap opens the oldest chest. "Open all" opens the pile. The contents are on board at once, and they show under the chest for some seconds. The flight goes on meanwhile, with no panel over it. A pile holds 24 chests, and one more opens the oldest by itself, so none is lost.
 - **What is in it**: the bird's own feathers, and finds of bands, sticks or paper. A bird's points are its tier times its level (`TIER` in `proc/waves.js`). It leaves feathers for one square and for one more with each point, twice as many when it was beaten. What a shot knocked off before is not in it: that fell [b340]. It leaves one find, and one more for each four points, eight at the most: 1 to 3 bands, or 5, 10 or 15 sticks or squares. So a merlin of level 1 leaves 6 feathers, and the golden eagle 153, or 306 when it is beaten.
-- **The feathers are natural paper** (9.1): three make one square. Each kind has its own grip (the energy that tears its seams, against paper's) and its own weight:
+- **The feathers are natural paper** (9.1): three make one square. Each kind is a little better than the one before it [b355; Tony, 2026-12-30, 07:11 UTC: "Make each birds feathers have slightly different properties from worst to best"]. The order is that of what the birds cost in the waves (12.14), so a harder bird has better feathers. Its grip (the energy that tears its seams, against paper's), its weight, and the share of the drag of the wood under it that it takes away follow from its place, in even steps [the order and the numbers are Claude's]:
 
-| Feather | Grip | Weight | Its colors on the plane |
-|---|---|---|---|
-| Starling | 1.10 | 0.40 | dark, with a green and violet shine and pale tips |
-| Merlin | 1.25 | 0.75 | blue gray with dark bars |
-| Raven | 1.80 | 1.20 | black with a blue shine |
-| Falcon | 1.55 | 0.60 | slate with cream bars |
-| Bald eagle | 2.10 | 0.90 | brown with a white end |
-| Golden eagle | 2.60 | 0.50 | gold with brown bars |
-| Pelican | 1.40 | 0.80 | white with a black end [b317] |
-| Magpie | 1.30 | 0.55 | black with a green shine and a white end [b328] |
-| Woodpecker | 1.65 | 1.00 | black with white spots and a red end [b331] |
-| Owl | 1.45 | 0.65 | sand with brown bars, gray dust and a cream end [b332] |
-| Jay | 1.20 | 0.47 | bright blue with fine black bars and a pale blue end [b333] |
-| Peacock | 1.95 | 1.05 | green with a golden shine and an eye of copper, blue and violet [b334] |
-| Goose | 1.75 | 0.95 | brown, darker toward a wide cream end [b339] |
+| Feather, the worst first | Grip | Weight | Drag taken away | Its colors on the plane |
+|---|---|---|---|---|
+| Magpie | 1.10 | 0.96 | 76% | black with a green shine and a white end [b328] |
+| Woodpecker | 1.20 | 0.92 | 78% | black with white spots and a red end [b331] |
+| Owl | 1.30 | 0.88 | 80% | sand with brown bars, gray dust and a cream end [b332] |
+| Merlin | 1.41 | 0.84 | 82% | blue gray with dark bars |
+| Jay | 1.52 | 0.80 | 84% | bright blue with fine black bars and a pale blue end [b333] |
+| Peacock | 1.64 | 0.77 | 86% | green with a golden shine and an eye of copper, blue and violet [b334] |
+| Raven | 1.76 | 0.73 | 88% | black with a blue shine |
+| Starling | 1.89 | 0.70 | 90% | dark, with a green and violet shine and pale tips |
+| Goose | 2.02 | 0.66 | 92% | brown, darker toward a wide cream end [b339] |
+| Pelican | 2.16 | 0.62 | 94% | white with a black end [b317] |
+| Bald eagle | 2.30 | 0.58 | 96% | brown with a white end |
+| Falcon | 2.44 | 0.54 | 98% | slate with cream bars |
+| Golden eagle | 2.59 | 0.50 | 100% | gold with brown bars |
 
-- **What that does**: more grip holds the square on in a fast dive, in a hit and on a bent frame. A square with 1.25 times the grip stands 12% more speed, and one with 2.60 times 61% more. Paper is an eighth of the plane's weight, so starling feathers on all of the wing and the tail make the start plane 3% lighter (48.2 g and 46.6 g). A bird's bite takes a feather square as it takes paper.
-- **The flight** [b341; Tony, 2026-12-29, 21:09 UTC: "It's meant to have much less drag, more lift, and be faster." 21:10: "Same engine and shape though. Not a whole new thing. This is meant to be a thing we slowly shift the paper to. It's better paper." 2026-12-30: "Make it stronger"]: the numbers are Claude's, in the stronger of two sets that Tony had to choose from. All kinds fly alike.
-  - **Less drag**: the plumes lie over the wood at them. The sticks along the squares and the braces near them make 42 to 45% of the drag of a paper plane in level flight. A stick has the share of its drag that its squares of paper are, and between feathers alone it has none.
+- **What that does**: more grip holds the square on in a fast dive, in a hit and on a bent frame. A square of the merlin's stands 19% more speed by its seams, and one of the golden eagle's 61% more. Paper is an eighth of the plane's weight, so the start plane weighs 54.8 g in paper, 53.7 g in the merlin's feathers and 51.3 g in the golden eagle's. A bird's bite takes a feather square as it takes paper.
+- **The flight** [b341; Tony, 2026-12-29, 21:09 UTC: "It's meant to have much less drag, more lift, and be faster." 21:10: "Same engine and shape though. Not a whole new thing. This is meant to be a thing we slowly shift the paper to. It's better paper." 2026-12-30: "Make it stronger"]: the numbers are Claude's, in the stronger of two sets that Tony had to choose from. The best feathers have them whole, and the others a little less [b355].
+  - **Less drag**: the plumes lie over the wood at them. The sticks along the squares and the braces near them make 42 to 45% of the drag of a paper plane in level flight. Each feather square at a stick takes its kind's share of that stick's part away, so between the golden eagle's feathers alone a stick has none, and between the magpie's a quarter [b355].
   - **More lift**: a wing's strip of feathers is arched by 6% of its chord, and each feather square bends its own part of the arch. The picture does not show it: the plane keeps its shape.
   - **Faster**: the auto trim turns what the feathers save into speed (9.4).
+
+With the best feathers (at paper's weight):
 
 | At the throttle's center | Paper | A quarter in feathers | Half | All | Thrust, paper to all |
 |---|---|---|---|---|---|
@@ -1692,9 +1695,18 @@ Tony, 2026-12-26, 15:02: "I need a loot chest with stuff to appear after each bi
 | Two engines | 4.03 m/s | 4.30 | 4.61 | 5.11 | 322 to 201 mN |
 | Three engines | 3.76 m/s | 3.96 | 4.29 | 4.78 | 340 to 205 mN |
 
-- **To feel it at once** [b343; Tony, 2026-12-30: "Add it"]: the page's address with `?feathers` starts each flight with the plane all in a merlin's feathers. A new body rolls out in paper there too, and the spider dresses it at once, since she has feathers for all of it. That page saves nothing and leaves the player's own flight as it is.
-- **Who puts them on**: the spider. A new body rolls out in paper, always: while it waits beside the plane, on its way and when it arrives [b352; Tony, 2026-12-30: "that's an easy to drop piece and feathers don't refund." "Paper rolls out. Always."]. With nothing else to do she dresses the plane: a feather square takes the place of a paper one in one step, so the wing never has a hole, and the paper goes back on board. No bird and no float waits for this work. She takes no feather square off for a better one. What she builds or mends by hand takes feathers before paper, in the kind that the square on the other side has [b262], and is of paper while that kind is out [b352].
+All in feathers of one kind, each with its own weight [b355]:
+
+| At the throttle's center | Paper | Magpie | Merlin | Raven | Golden eagle |
+|---|---|---|---|---|---|
+| One engine | 3.37 m/s | 3.88 | 3.91 | 3.95 | 4.03 |
+| Two engines | 4.03 m/s | 4.75 | 4.79 | 4.84 | 4.94 |
+| Three engines | 3.76 m/s | 4.44 | 4.49 | 4.54 | 4.65 |
+
+- **To feel it at once** [b343; Tony, 2026-12-30: "Add it"]: the page's address with `?feathers` starts each flight with the plane all in a merlin's feathers. A new body rolls out in paper there too, and the spider dresses it at once, since she has feathers of every bird for all of it [every bird: b355]. So each primary color can be tried there. That page saves nothing and leaves the player's own flight as it is.
+- **Who puts them on**: the spider. A new body rolls out in paper, always: while it waits beside the plane, on its way and when it arrives [b352; Tony, 2026-12-30: "that's an easy to drop piece and feathers don't refund." "Paper rolls out. Always."]. With nothing else to do she dresses the plane: a feather square takes the place of a paper one in one step, so the wing never has a hole, and the paper goes back on board. No bird and no float waits for this work. She takes no feather square off for a better one, only for the player's color. What she builds or mends by hand takes feathers before paper, in the kind that the square on the other side has [b262], and is of paper while that kind is out [b352].
 - **The pattern** [b352; Tony, 2026-12-30: "The pattern should just match once placed unless all other spots are full. To try and be symmetrical but not always achieved."]: each feather square that goes on asks for its match in the same place on the other side of the plane's middle, and the match comes first. With no match to make she goes on at the next open place, from the wing's tips in, then the tail, then the body from the nose back, and one kind goes on until it is used up, so it makes a band of its own color. Another kind goes beside a square with no match only when every other place is full.
+- **The primary color** [b355; Tony, 2026-12-30, 07:11 UTC: "let the player select a primary color to be used with priority if available."]: the player picks a bird's feathers in the options (4.5), and the spider takes them first for each open place while they are on board. The match on the other side still comes first. Once no paper is left, the color takes the place of the other kinds, a pair at a time, the worst kind first and from the tips in. The feathers that give way are lost ("feathers don't refund"). With no color picked the best feathers on board go on first, and none gives way to another. [How it gives way is Claude's.]
 - **Home** keeps the feathers on the plane, and a new cruise keeps the pile and the feathers on board. A new flight from the start plane has none.
 - **Three feathers show on each square**, side by side, with their tips to the tail. Each is a thin wash of its bird's color on the paper, with a thin line of ink round its tip [b340]. No two are quite as wide, as long or as dark, so a wing of them is calm. The plane keeps its shape and its outline, and the paper turns to feathers square by square (Tony, 2026-12-29, 21:10 UTC: "This is meant to be a thing we slowly shift the paper to. It's better paper.").
 - **Feathers that come off the plane** [b345; Tony, 2026-12-30, 04:24 UTC: "In a situation the paper(feathers) would fly off, the three feather puff out and dissipate. One in 6 loose feathers floats away. For performance."]: a square of feathers whose last edge lets go leaves the engine at once, where a paper one flies on as a loose sheet (5.4). Its three feathers puff out from their places, turn over and dissolve in under a second. One feather in six floats away: it rocks down slowly for 4.5 s, and the wind takes it. All of them are lost: the magnet does not bring them. In the slow motion of a crash they are slow too. A part that breaks off keeps the feathers that are still glued to it. [The times and the ways are Claude's.]
