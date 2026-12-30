@@ -17,7 +17,7 @@ The place for the plane builder, where the player sets the layout of the plane a
 | `PLAN.md` | The plan: the calls for Tony, the shape, the handles, the steps, and what must survive |
 | `build.py` | `python3 -I builderlab/build.py` writes `index.html` from `PLAN.md` and `pictures/` |
 | `index.html` | The plan as one page for a phone |
-| `maker/layout.js` | The player's plane as nine numbers and the clay, and the game's own design that follows from them |
+| `maker/layout.js` | The player's plane as ten numbers and the clay, and the game's own design that follows from them |
 | `maker/plane.js` | The plane maker: a plane of one size from a layout, and the frame of all sizes for the game |
 | `maker/measure.js`, `maker/strength.js` | What a plane can do, from the game's own air, weights and trim. No table |
 | `maker/lessons.js` | The words: what each number means, and why a handle changes it |

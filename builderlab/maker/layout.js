@@ -1,6 +1,7 @@
 // The player's plane: a few numbers, and the game's own design that follows from them. The builder's page (builderlab/maker/) writes them, and its flying page (builderlab/fly/) flies them.
 // The numbers of a layout, each in the unit of its handle:
-//   gap    the bays of wing from one engine to the next, and from the last engine to the wing's end: so the wing's length too
+//   end    the bays of wing from the last engine to the wing's end. With one engine this is half of the wing
+//   gap    the bays of wing from one engine to the next
 //   tip    the bays of each wing end that bend up
 //   lean   how far they bend up (degrees)
 //   sweep  how far they bend back (degrees)
@@ -9,31 +10,31 @@
 //   nose   the bays of body ahead of the wing
 //   cabin  the bays of cabin ahead of the wing, with a window in each but the first and the last one. It ends a bay behind the nose at the latest
 //   root   how far the whole wing goes back from the middle on (degrees)
-//   ballast [the clay in the nose with one engine (g), the clay in the hub of each engine on a wing (g), how far those engines stand ahead of the wing (bays), how much more clay the hubs of the sixth engine and the ones after it have (g)]. The builder sets it, so the plane balances with each count of engines
+//   ballast [the clay in the nose with one engine (g), the clay in the hub of each engine on a wing (g), how far those engines stand ahead of the wing (bays)]. The builder sets it, so the plane balances with each count of engines
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.layout = (function () {
   'use strict';
-  const BASE = { gap: 6, tip: 3, lean: 15, sweep: 20, back: 3, deep: 2, nose: 8, cabin: 5, root: 0, ballast: [0, 3, 2, 3] }; // the game's plane
-  const REACH = { gap: [5, 7, 1], tip: [2, 5, 1], lean: [0, 30, 5], sweep: [0, 35, 5], back: [2, 7, 1], deep: [1, 3, 1], nose: [6, 11, 1], cabin: [3, 7, 1], root: [0, 25, 5] }; // each number's least, most and step
+  const BASE = { end: 6, gap: 6, tip: 3, lean: 15, sweep: 20, back: 3, deep: 2, nose: 8, cabin: 5, root: 0, ballast: [0, 3, 2] }; // the game's plane
+  const REACH = { end: [4, 12, 1], gap: [4, 9, 1], tip: [2, 8, 1], lean: [0, 45, 5], sweep: [0, 45, 5], back: [1, 9, 1], deep: [1, 4, 1], nose: [5, 13, 1], cabin: [3, 9, 1], root: [-15, 35, 5] }; // each number's least, most and step. gap: from 4 bays on the props of two engines do not touch. root: below 0 the wing points ahead
   const KEY = 'fbf2.shape.layout', FLOWN = 'fbf2.shape.flown', COUNT = 'fbf2.shape.count', NUMS = Object.keys(REACH);
   const stage = () => FBF.grow.GROW.stages.find((s) => s.name === 'matchstick plane');
   const num = (L, k) => (L[k] === undefined ? BASE[k] : L[k]), key = (L) => NUMS.map((k) => num(L, k)).join(',');
-  const most = (L, k) => (k === 'cabin' ? Math.min(REACH.cabin[1], L.nose - 1) : k === 'tip' ? Math.min(REACH.tip[1], L.gap - 1) : REACH[k][1]), at = (L, k) => Math.min(num(L, k), most(L, k)), room = (L) => at(L, 'cabin'); // most: how far a number goes on this plane. at: the number as the plane has it. room: the cabin's own length
+  const most = (L, k) => (k === 'cabin' ? Math.min(REACH.cabin[1], L.nose - 1) : k === 'tip' ? Math.min(REACH.tip[1], num(L, 'end') - 1) : REACH[k][1]), at = (L, k) => Math.min(num(L, k), most(L, k)), room = (L) => at(L, 'cabin'); // most: how far a number goes on this plane. at: the number as the plane has it. room: the cabin's own length
   function next(L, k, w) { // the plane one step farther along the number k (w: 1 more, -1 less), or null where the number ends
     const r = REACH[k], v = at(L, k) + w * r[2]; return v < r[0] || v > most(L, k) ? null : Object.assign({}, L, { [k]: v }); }
-  const SIZES = 9; // each design is one plane in all these sizes: from 1 engine to 9 (Tony, 2026-12-30: "it should always be designing an all sizes plane.")
+  const SIZES = 5; // each design is one plane in all these sizes: from 1 engine to 5 (Tony, 2026-12-30: "it should always be designing an all sizes plane." and "we should just cool it at 5 and stretch the limits of what we can do with that")
   const NEED = [1, 3, 5]; // the sizes that are the heaviest at their tails: the builder's clay follows from them
-  function entry(L) { // the numbers of the game's design (proc/grow.js) that the layout sets. The wing's first bay without a bend stands beside an engine, so the ends bend from one bay past it at most. A long body has a cone up to its tail
-    const s = L.gap, b = L.ballast || BASE.ballast; return { hulls: [0, s, -s, 2 * s, -2 * s], reach: s, tips: { bays: at(L, 'tip'), rise: L.lean, sweep: L.sweep }, tailArm: L.back, tailCone: L.back > 3 ? Math.min(3, L.back - 2) : 0, tailChord: L.deep, keel: L.nose, keelMin: L.nose, keelAhead: L.nose, noseMass: b[0] / 1000, hubMass: b[1] / 1000, outerMass: (b[3] || 0) / 1000, boomNose: b[2] || BASE.ballast[2], root: num(L, 'root'), crew: { ahead: room(L), windows: [1, room(L) - 1] }, most: SIZES }; }
+  function entry(L) { // the numbers of the game's design (proc/grow.js) that the layout sets. The first bay beside an engine has no bend, so the ends bend from one bay past it at most. A long body has a cone up to its tail
+    const s = L.gap, b = L.ballast || BASE.ballast; return { hulls: [0, s, -s, 2 * s, -2 * s], reach: s, end: num(L, 'end'), tips: { bays: at(L, 'tip'), rise: L.lean, sweep: L.sweep }, tailArm: L.back, tailCone: L.back > 3 ? Math.min(3, L.back - 2) : 0, tailChord: L.deep, keel: L.nose, keelMin: L.nose, keelAhead: L.nose, noseMass: b[0] / 1000, hubMass: b[1] / 1000, boomNose: b[2] || BASE.ballast[2], root: num(L, 'root'), crew: { ahead: room(L), windows: [1, room(L) - 1] } }; }
   const design = (L) => Object.assign({}, stage(), entry(L));
   function good(L) { // a layout from the storage: the numbers in their reach, or null
-    if (!L || typeof L !== 'object') return null; const o = {}; for (const k of NUMS) { const r = REACH[k], v = Number(num(L, k)); if (!(v >= r[0] && v <= r[1])) return null; o[k] = r[0] + r[2] * Math.round((v - r[0]) / r[2]); }
-    const b = L.up ? BASE.ballast : L.ballast; /* (until 2026-12-30 the page kept planes with a second wing (up), and planes that fly with one count of engines (grows: false). The first come back with one wing, and the builder looks at both again. The flying page cannot do that, so it takes the game's plane: read's flies) */ if (!Array.isArray(b) || b.length < 2 || b.length > 4 || !b.every((x) => x >= 0 && x <= 20)) return null; o.ballast = [Number(b[0]), Number(b[1]), Number(b[2]) || BASE.ballast[2], Number(b[3]) || 0]; return o; }
+    if (!L || typeof L !== 'object') return null; if (L.end === undefined) L = Object.assign({}, L, { end: L.gap }); /* (until 2026-12-30 one number was both the wing's end and the gap between the engines) */ const o = {}; for (const k of NUMS) { const r = REACH[k], v = Number(num(L, k)); if (!(v >= r[0] && v <= r[1])) return null; o[k] = r[0] + r[2] * Math.round((v - r[0]) / r[2]); }
+    const b = L.up ? BASE.ballast : L.ballast; /* (until 2026-12-30 the page kept planes with a second wing (up), and planes that fly with one count of engines (grows: false). The first come back with one wing, and the builder looks at both again. The flying page cannot do that, so it takes the game's plane: read's flies) */ if (!Array.isArray(b) || b.length < 2 || !b.every((x) => x >= 0 && x <= 20)) return null; o.ballast = [Number(b[0]), Number(b[1]), Number(b[2]) || BASE.ballast[2]]; return o; }
   function read(flies) { try { const L = JSON.parse(globalThis.localStorage.getItem(KEY) || 'null'); return good(flies && L && (L.up || L.grows === false) ? BASE : L); } catch (e) { return null; } }
   function write(L) { try { globalThis.localStorage.setItem(KEY, JSON.stringify(L)); return true; } catch (e) { return false; } }
   function count(n, has) { try { const s = globalThis.localStorage; if (n) s.setItem(COUNT, n + (has ? ' fly' : '')); const v = parseInt(s.getItem(COUNT), 10); return v >= 1 && v <= SIZES ? v : 0; } catch (e) { return 0; } } // the count of engines on the builder's screen when the player goes to fly (n), and once the flight has that many, the count that it has (has: begin.js). 0: none yet
   function asks() { try { return /^\d+$/.test(globalThis.localStorage.getItem(COUNT) || ''); } catch (e) { return false; } } // does the flight still have to reach that count
-  const WAYS = ['tip', 'lean', 'sweep', 'root'], SLIDES = ['back', 'deep', 'nose', 'cabin', 'gap'], TURN = 'fbf2.shape.turn', mark = (L) => key(L) + '|' + L.ballast.join(','); // WAYS: the numbers that a plane can change in flight (reshape.js): how its wing bends. SLIDES: the ones that it changes in flight with a slide (refit.js): its tail, its nose, its cabin and its wing's length. mark: the name of a plane in the storage
+  const WAYS = ['tip', 'lean', 'sweep', 'root'], SLIDES = ['back', 'deep', 'nose', 'cabin', 'gap', 'end'], TURN = 'fbf2.shape.turn', mark = (L) => key(L) + '|' + L.ballast.join(','); // WAYS: the numbers that a plane can change in flight (reshape.js): how its wing bends. SLIDES: the ones that it changes in flight with a slide (refit.js): its tail, its nose, its cabin, the way between its engines and its wing's ends. mark: the name of a plane in the storage
   function named(m) { try { const [a, b, c] = m.split('|'), v = a.split(','), o = {}; if (c || v.length !== NUMS.length) return null; NUMS.forEach((k, i) => { o[k] = Number(v[i]); }); o.ballast = b.split(',').map(Number); return good(o); } catch (e) { return null; } } // the plane of such a name, or null
   function bends(A, L) { return !!A && !!L && key(A) !== key(L) && NUMS.every((k) => WAYS.includes(k) || SLIDES.includes(k) || num(A, k) === num(L, k)); } // does a flight go on when the plane A becomes L
   const flight = (s) => Object.keys(s).filter((k) => k.startsWith('fbf2.shape.flight'));

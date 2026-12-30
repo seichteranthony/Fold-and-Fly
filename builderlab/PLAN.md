@@ -16,27 +16,28 @@ So today's plane stays the base. The player changes it with the handles, and sha
 
 ## The builder page
 
-The [builder](maker/) has the plane with orange dots on it, for 1 to 9 engines. A drag changes the real plane, stick by stick.
+The [builder](maker/) has the plane with orange dots on it, for 1 to 5 engines. A drag changes the real plane, stick by stick.
 
 | Dot | What it changes | From | To |
 | --- | --- | --- | --- |
-| Wing | the bays of wing to each engine, so the wing's length | 5 | 7 |
-| Wing | how far the ends go back | 0° | 35° |
-| Bend | the bays of each end that bend up | 2 | 5 |
-| Bend | how far the whole wing goes back from the middle on | 0° | 25° |
-| Lean | how far the ends bend up | 0° | 30° |
-| Engine | the same bays as the wing's length | 5 | 7 |
-| Body | the bays between wing and tail | 2 | 7 |
-| Tail | the bays from its front to its back | 1 | 3 |
-| Nose | the bays ahead of the wing | 6 | 11 |
-| Cabin | the bays of cabin ahead of the wing, from 2 engines on | 3 | 7 |
+| Wing | the bays from the last engine to the wing's end. With 1 engine that is half of the wing | 4 | 12, and 9 on a straight wing |
+| Wing | how far the ends go back | 0° | 45° |
+| Bend | the bays of each end that bend up | 2 | 8 |
+| Bend | how far the whole wing goes back from the middle on. Below 0° it points ahead | -15° | 35° |
+| Lean | how far the ends bend up | 0° | 45° |
+| Engine | the bays from one engine to the next | 4 | 9 |
+| Body | the bays between wing and tail | 1 | 9 |
+| Tail | the bays from its front to its back | 1 | 4 |
+| Nose | the bays ahead of the wing | 5 | 13 |
+| Cabin | the bays of cabin ahead of the wing, from 2 engines on | 3 | 9 |
 
 - **The eight numbers:** speed, glide, tight turns, quick roll, steady nose, steady wings, strong, and the load that the wings carry. Each has a bar, and a line on the bar shows the base plane.
 - **They are measured, not looked up.** The page makes the plane with the game's own generator, and it measures it with the game's own air, weights and trim. The strength comes from the bend of each stick in level flight. In the check it fits the game's own step to 98% or better.
+- **The gold on the bars** for speed and glide is what the best feathers add. It is measured too: the game's own trim flies the same plane all in the golden eagle's feathers. A tap on the word says how much the shape gives, how much the feathers give, and both together.
 - **The reason:** after a drag the page says the largest gain and the largest cost, each with one short reason. The measurement picks the line. A script checks that each line fits a change that the planes show (`maker/lessons_check.js`).
 - **The balance:** the builder puts clay in the nose and in the hubs, so the plane balances with each count of engines. Clay in the nose helps the plane with one engine. When a hub needs more than 7 g, the engines on the wing stand farther ahead instead. With the base layout this rule gives the game's own numbers.
 - **The arrows** show where a dot can go. An arrow goes away at the end of its number, and where the page tried the next step and that plane did not fly (Tony, 2026-12-29: "Hide invalid travel arrows when at extents.").
-- **A dot stops** where the plane cannot fly level in one of its sizes: the tail is too heavy for 9 g of clay, or the nose is too heavy for the tail. The page says which one, and what to change first. When a drag goes past that place, the dot steps back until the plane flies, and it stays there (Tony, 2026-12-29, on that question: "Let it stay"). The page then also says what the plane gained and paid on the way.
+- **A dot stops** where the plane cannot fly level in one of its sizes: the tail is too heavy for 9 g of clay, or the nose is too heavy for the tail, in paper or in the best feathers, or the long wing twists in the fast air of the best feathers. A wing that points back holds better there, so it can be longer. The page says which one, and what to change first. When a drag goes past that place, the dot steps back until the plane flies, and it stays there (Tony, 2026-12-29, on that question: "Let it stay"). The page then also says what the plane gained and paid on the way.
 - **Fly it** takes the plane to the [flying page](fly/): the whole game with that plane. Its saved flights stay apart from the game's.
 - **The views:** all, top, front and side. The camera turns smoothly from one to the next, a tap on a dot goes to the best view for it, and a finger on the background turns the plane.
 - **The cabin:** it has 2 to 10 windows, and 6 on the base plane. The page tells the count, because a longer cabin changes the flight only a little: 2 bays more cost 2% of the glide.
@@ -47,7 +48,7 @@ The [builder](maker/) has the plane with orange dots on it, for 1 to 9 engines. 
 Tony, 2026-12-30: "Biplane and vertical stacking changes too much about the game I think. Let's walk that back."
 
 - **What went out:** the second wing over the first one, and the engines on two floors. The builder had both from 2026-12-29 to 2026-12-30, up to build 345, and their code is in the history of the repository.
-- **What stays:** one wing with its bend, its length and its ends, the tail, the nose, the cabin, and up to 9 engines side by side.
+- **What stays:** one wing with its bend, its length and its ends, the tail, the nose, the cabin, and up to 5 engines side by side.
 - **A plane from that time** that the page still has comes back with one wing and with its other numbers.
 - **The rule for a new part:** it comes out of a part that is there, along the way that the finger pulls. So there is no menu.
 
@@ -55,10 +56,10 @@ Tony, 2026-12-30: "Biplane and vertical stacking changes too much about the game
 
 Tony, 2026-12-30, after his first try on his phone: "I made a plane but it said only 2 engines but I made it with 3..." and "Also it should always be designing an all sizes plane."
 
-- **Each design is one plane in nine sizes,** from 1 engine to 9. A dot goes only as far as the plane still flies level in all of them, opens from one engine to two in flight, and fits the game's 8,192 parts. Else it stops, and the page says why. No plane keeps one count of engines any more.
+- **Each design is one plane in five sizes,** from 1 engine to 5. A dot goes only as far as the plane still flies level in all of them, opens from one engine to two in flight, and fits the game's 8,192 parts. Else it stops, and the page says why. No plane keeps one count of engines any more.
 - **The number on top of the page picks the size that you see.** The numbers and the reasons are for that size. The clay fits all sizes.
 - **Your flight begins with that count.** Up to 2026-12-30 the Fly button did not pass it on, so each new flight began with 1 engine. A flight that goes on keeps its plane, and then grows or shrinks to that count with the game's own slides. The parts for that come with the design. The builder opens again with the count that the flight has.
-- **The start:** a plane with up to 5 engines starts on the road by the farm. With 6 and more the wing is too wide for the trees there, so the plane starts in the air over the valley.
+- **The start:** a plane starts on the road by the farm. A wing of more than 2.7 m touches the bank and the trees there, and a plane whose balance point stands over its wheels tips onto its nose. Such a plane starts in the air over the valley.
 - **Home:** on this page the plane stands at home whole, in its own size. In the main game the spider builds it back part by part. With a swept wing and 2 or 4 engines that broke the plane, because its wing stands at other places than the small plane's.
 - **The phone's limit:** the game's self test still says how far the wing's button goes. The player's own count from the builder goes first. When the phone does not keep up with it in flight, the game takes an engine off, as in the main game.
 
@@ -66,17 +67,27 @@ Tony, 2026-12-30, after his first try on his phone: "I made a plane but it said 
 
 Each part of a swept plane is one part of the straight plane, moved ahead or back. So the straight plane's slide leads it, and so does the order in which the spider builds. The engines stand in a line across the sweep. With an odd count the wing's peak is at the middle engine, and with an even count it is between the two middle ones. So one half of the wing swings ahead or back while the plane opens or closes. In the slow copy of the game swept planes went from 1 engine to 5 and back to 1 with no crack.
 
-## More than five engines
+## Five engines, and wider limits
 
-Tony, 2026-12-29: "We are headed toward growth to the device performance cap." Then, on the question whether the plane may grow past 5 engines next: "Grow past 5".
+Tony, 2026-12-30: "I think we should just cool it at 5 and stretch the limits of what we can do with that, and have it feel fun to experiment. Like faster with faster feathers should be a compounding gain."
 
-- **The plane can do it.** The base plane flies level with 13 engines. Each engine brings its own piece of the wing and of the tail, so the strength stays: with 5 engines the plane holds 4.5 times its weight, and with 13 it holds 4.8 times. It glides 5.9 m for each meter that it sinks, and 4.8 m with 5 engines. It rolls more slowly: 7° per second with 13 engines, 10° with 9 and 21° with 5.
-- **How many now:** up to 9 engines, on the builder's flying page alone. The main game stays at 5.
-- **One set of parts:** the game's step takes 8,192 sticks and squares there. All nine sizes of the base plane are 4,796 of them, and a small plane costs the phone no more than before. A plane that sweeps from the middle has more parts of its own for each size: 7,144 for all nine. A few long swept planes have more than 8,192, so their dots stop.
-- **The same slides:** the plane opens in the middle, the cabin moves over, and two engines go on or come off in one move, as with fewer engines. In the slow copy of the game the base plane went from 5 to 7 and from 7 to 9 one by one, and from 9 to 7 and to 5 two at a time, with no crack.
-- **The balance:** each pair of outer engines moves the balance point back a little. The clay in their hubs holds it: 3 g more in each of them on the base plane. On a swept wing the outer engines stand too far back for that, so there the builder measures the planes with 7 and with 9 engines.
-- **The levers:** each engine keeps its own lever and its own band, for up to 12 engines. On a phone the levers get smaller, so all of them fit beside the big one.
-- **The cap of the device is not in here.** The game's self test finds how many engines a device can run, and another conversation works on it. This part only gives that test larger planes.
+- **Five engines is the most again,** as in the main game. The builder's flying page went to 9 from 2026-12-29 to 2026-12-30, up to build 354, and that code is in the history of the repository.
+- **The wing's end and the space between the engines are two numbers now.** Up to then one number set both. So a plane can have its engines close together with long ends, or far apart with short ends. A plane that the page still has from before keeps its shape.
+- **Each number goes farther** (the table is above). The limits are where the base plane still flies in all sizes with that number alone. Two numbers together can stop earlier, and then the page says why.
+- **Shape and feathers multiply.** The speed at the throttle's center, in m/s:
+
+| Plane | Paper, 1, 3 and 5 engines | Golden eagle's feathers | The feathers alone |
+| --- | --- | --- | --- |
+| The base plane | 3.37, 3.76, 3.67 | 5.78, 6.75, 6.70 | × 1.72 to 1.82 |
+| A racer: ends 4, engines 4 apart, nose 7 | 3.79, 4.05, 4.02 | 6.15, 7.05, 7.15 | × 1.62 to 1.78 |
+| A glider: ends 9, engines 9 apart | 3.18, 3.43, 3.32 | 5.67, 6.30, 6.19 | × 1.78 to 1.87 |
+
+- **Where that comes from:** builds 358 and 359 of the main game let the pitch of the props go with the feathers, and the feathers rub less. So a plane with less drag flies faster on the same power. With 3 engines the racer's shape gives × 1.08 and the feathers × 1.74, so together it flies × 1.88 as fast as the base plane in paper.
+- **What the shapes trade, with 3 engines:** the racer rolls 59° per second, and the glider 22°. The glider goes 5.2 m for each meter that it sinks, and the racer 3.7 m. The glider can carry 103 g more, and the racer 16 g.
+- **Long wings twist.** In the fast air of the best feathers the ends of a long wing point down, the nose goes down after them, and the plane dives until it breaks. In the game's own step that happened to a plane with ends of 12 bays. So the builder measures it (`bent` in `maker/measure.js`): the loads of that flight, the bend of each stick, and the air over the bent squares. With the base plane's other numbers the ends go to 9 bays. A wing that points back holds better, as on a real plane: with 25° back they go to 12.
+- **The auto trim, on the flying page alone** (`fly/patch.py`): its search for the fast flight of the best feathers takes about half as many steps now. On the longest wings it did not get there, and it flew the plane at 10 m/s. And a plane with a long nose gets a trim in good feathers too.
+- **To feel it at once:** the flying page with `?feathers` at the end of its address starts your plane all in the golden eagle's feathers, in the size that you picked. That page saves nothing.
+- **The limits of the step:** the game's step takes 8,192 sticks and squares on the flying page. The largest plane that the dots can make has 7,522 in all sizes.
 
 ## A new bend in flight
 
@@ -105,7 +116,7 @@ Tony, 2026-12-29, on the question whether the wing's length, the tail and the no
 - **With a bend too:** the wing bends first, rank by rank, and then the rest slides. In about 3 of 100 such changes the new wing cannot fly level with the old tail. Then the flight goes on in the new plane at once.
 - **A hit:** the slide goes only on a plane that is whole. She mends the plane first. A plane that is hit while she winches it in flies on, and she mends it.
 - **A very large plane:** the frame has room for 8,192 parts. When both planes do not fit, the frame holds fewer sizes until the change is over. When that is not enough, the flight goes on in the new plane at once.
-- **Checked** (`maker/refit_check.js`): in 28 changes, with 1 to 9 engines, the new plane has each part, its weight and its speed exactly as it has them in a frame of its own.
+- **Checked** (`maker/refit_check.js`): in 31 changes, with 1 to 5 engines, the new plane has each part, its weight and its speed exactly as it has them in a frame of its own.
 
 ## The four calls
 
@@ -186,7 +197,7 @@ Each step is small and has its own test. The tests here use the small planes. To
    - Phone: nothing.
 3. **The builder page** (on its [test page](maker/) now)
    - Work: the plane with its handles, its numbers beside the base plane's, and the reasons.
-   - Test: random layouts. Each one flies in all nine sizes, or its handle stops (`maker/check.js`).
+   - Test: random layouts. Each one flies in all five sizes, or its handle stops (`maker/check.js`).
    - Phone: how the handles feel, and how long the answer takes.
 4. **Fly your layout** (on the test page now)
    - Work: a Fly button. The spider builds the layout from the start plane.
@@ -206,7 +217,7 @@ Each step is small and has its own test. The tests here use the small planes. To
 
 - **Ready:** the engine spacing, the wing ends, the tail's distance, the fins, the nose and the cabin's length are numbers today.
 - **Fixed:** one frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. The main game's step takes 4,096 sticks and squares at most, and today's frame has 3,016. With a wing that sweeps from the middle the sizes share fewer parts, and the largest layout with five engines has 5,639. So the step of the flying page takes 8,192.
-- **Fixed:** five engines is the most in the main game. The builder's flying page goes to nine.
+- **Fixed:** five engines is the most, in the main game and in the builder.
 - **Missing:** the main game has none of this.
 
 
@@ -324,6 +335,7 @@ Where two calls differ, the later one holds.
 - **2026-12-29, on a change of shape in flight:** "Yep." Rank by rank from the tips in, with a funny lever (the full words are under "A new bend in flight").
 - **2026-12-29, on the wing's length, the tail and the nose in flight:** "Change them too. The tail needs a slide out tool too."
 - **2026-12-30:** "Biplane and vertical stacking changes too much about the game I think. Let's walk that back." The builder has one wing on one floor.
+- **2026-12-30, later:** "I think we should just cool it at 5 and stretch the limits of what we can do with that" (the full words are under "Five engines, and wider limits"). This replaced "Grow past 5".
 
 ## How it comes into the game
 
