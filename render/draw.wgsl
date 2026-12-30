@@ -17,7 +17,7 @@ struct Cam {
   fm: vec4<f32>,  // the wing's spar at the split between its halves, and (z, build 205) that split's rib. Build 147, for the paper: w the count of sticks (a square's marks follow the sticks' in mrk)
   eye: vec4<f32>, // the eye's place, and the pixels a meter takes at a meter from it
   floor: vec4<f32>, // the shift of the ground and its lines (build 135): none at home and in a throw. In a cruise the floor's picture follows the plane: whole meters along x and y, and a set depth under the plane's smoothed height. w: how far the lines reach each way from their middle (m)
-  gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), then 1 in dark mode (turned), and how far the night closes in round the campfire (close), 0
+  gnd: vec4<f32>,  // build 198: the ground's vertices at the world's start (render.js's worldMesh: its mesh, then the far field), then 1 in dark mode (turned), and how far the night closes in round the campfire (close), and where the paper squares' counts start in mrk (feathers)
   pat: vec4<f32>,  // build 199: in the valley, the ground mesh's square (x0, y0, x1, y1), where the terrain draws nothing (fsT): the mesh is the step's own ground there
   fog: vec4<f32>,  // build 199: the terrain's fog to the sky, from x m to y m from the eye
   sun: vec4<f32>,  // build 216: the way to the still light behind the camera that casts the plane's shadow (a unit vector: render.js's LAMP; build 223: it turns with the plane's heading), and lights nothing else; w 1 while the paper casts its shadow's outline
@@ -548,7 +548,7 @@ fn pcorner(t: u32, flip: bool) -> u32 { // the corner at vertex t of a square: t
   return select(3u, 2u, flip);
 }
 @vertex fn vsP(@builtin(vertex_index) vi: u32) -> POut { return paperV(vi, true); }
-fn feathers(s: u32) -> u32 { return (mrk[2u * u32(cam.fm.w) + arrayLength(&psd) + s] >> 12u) & 15u; } // what square s is made of: its count of builds and its material (particle/frame.wgsl's cntAt. psd has one word a square)
+fn feathers(s: u32) -> u32 { return (mrk[u32(cam.gnd.w) + s] >> 12u) & 15u; } // what square s is made of: its count of builds and its material (particle/frame.wgsl's cntAt). Build 347: the page says where these words start. Up to build 346 the shader worked it out from the length of an array
 fn plumeAt(s: u32, a: f32, b: f32) -> vec2<f32> { // the place (a, b) of square s, from its first corner to its second and to its fourth, for its feathers: the way of the square that runs along the plane at rest
   let c = sqr[6u * s]; let y0 = rst[c.x].y; let y1 = rst[c.y].y; let y2 = rst[c.z].y; let y3 = rst[c.w].y; let du = y1 + y2 - y0 - y3; let dw = y2 + y3 - y0 - y1; if (abs(du) > abs(dw)) { return vec2<f32>(b, select(a, 1.0 - a, du > 0.0)); } return vec2<f32>(a, select(b, 1.0 - b, dw > 0.0));
 }

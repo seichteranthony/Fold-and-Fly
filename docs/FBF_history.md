@@ -4465,3 +4465,14 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 **Cost.** On the computer here the shapes take 0.2 ms for each picture while a bird changes, 1.2 ms at the most, and nothing before and after. A bird never has more corners on the GPU than its whole paper has: 5463 for the golden eagle, 5919 for the pelican.
 
 **Checks here.** Eight rounds of the combat test on the software GPU before the join with build 345, and three after it, with no false alarm and no GPU error; visits of the golden eagle and the pelican in pictures; 634 of 634 unit tests, three of them new. Not seen on a phone.
+
+### Build 347: whole squares show their feathers on the phone (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 04:52 UTC, on build 345: "No its still only on broken paper or something." 04:53: "Like I start in a paper plane. If I cut the wing off tge damaged part looks like feathers till its fixed." So on his phone the plane wears feathers in the step, a loose or hanging square shows them, and a whole one is white. Build 344 changed how a whole square draws: the kernel `paperB` read what it is made of, packed it into a number with other bits, and the square's corners unpacked it. A loose sheet's corners (`vsCu`) read it themselves, as every square's did up to build 343. The software GPU draws both right, so the fault shows on his phone alone. Which part of the new way his driver gets wrong is not known.
+
+**What changed.**
+- **A whole square's corners read what it is made of themselves** (`vsPw` in `render/brush.wgsl`), with the same two functions as a loose sheet's (`feathers`, `plumeAt`), and hand it to the pixels in the same form. `paperB` keeps the three bits of how the square turns and is shaded. The white squares stay as cheap as build 344 made them.
+- **No array's length in a shader's sums** (`feathers` in `render/draw.wgsl`, `cam.gnd.w`; `SQUARES` in the brush's constants): the page says where the squares' counts start, and how many squares there are.
+- **Copy numbers** has a line with how many squares are in feathers as the step has them, and whether the page is the one with `?feathers` (`plumes` in `render/hook.js`).
+
+**Checks here.** 634 of 634 unit tests. Pictures on the software GPU before and after a cut wing: a plane all in feathers shows them on whole, hanging and loose squares, in the small viewport too, and a plane of paper stays white everywhere. No errors. **Not proved**: that this is the end of it on his phone. His word decides.

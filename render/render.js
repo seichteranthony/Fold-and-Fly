@@ -199,7 +199,7 @@ FBF.render = (function () {
     // Build 199: not in the valley, whose ground stays where it is (Tony's "A, ish")
     if (R.valley && W) terrainUpdate(R, fn[FBF.FN.eye], fn[FBF.FN.eye + 1]); // build 199: the valley's tiles round the eye
     c[36] = fl ? fn[FBF.FN.floor] : 0; c[37] = fl ? fn[FBF.FN.floor + 1] : 0; c[38] = fl ? Math.max(0, fn[FBF.FN.floor + 2] - W.Wd.W.glide - W.ground) : 0; c[39] = R.reach; // and the lines' reach, for their fade toward the field's end
-    if (FBF.tone) R.dark = FBF.tone.dark; c[41] = R.dark || 0; // dark mode (render/tone.js); a lab has its own switch
+    if (FBF.tone) R.dark = FBF.tone.dark; c[41] = R.dark || 0; c[43] = 2 * R.E.nS + (R.E.St ? R.E.St.nQ : 0); /* build 347: where the squares' counts start in mrk (feathers) */ // dark mode (render/tone.js); a lab has its own switch
     c[40] = R.gn; // build 198: the ground's vertices at the world's start (draw.wgsl's vsW shifts them alone)
     const M = W && W.mesh; // build 199: in the valley, the mesh's square, where the terrain draws nothing (draw.wgsl's fsT), and the terrain's fog; elsewhere a square that holds nothing
     if (R.valley && M) { c[44] = M.x0; c[45] = M.y0; c[46] = M.x0 + M.N * M.dg; c[47] = M.y0 + M.N * M.dg; } else { c[44] = 1; c[45] = 1; c[46] = -1; c[47] = -1; } c[48] = TT.fog[0]; c[49] = TT.fog[1];

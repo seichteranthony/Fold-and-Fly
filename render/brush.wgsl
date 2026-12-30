@@ -21,7 +21,7 @@ const OVER = 5.0; const K_INK = 0.0; const K_STICK = 1.0; const K_RIB = 2.0; con
 @group(0) @binding(24) var<uniform> bru: Brush;
 @group(0) @binding(25) var<storage, read_write> ldw: array<vec4<f32>>; // 6 a stick: its drawn ends with its load at each, its two middles with its shake and its age since a break (s), then its bends at the last reading of its shake with its kind of break and its two slow loads
 @group(0) @binding(26) var<storage, read> ldr: array<vec4<f32>>;
-@group(0) @binding(27) var<storage, read_write> qcw: array<vec4<f32>>; // 4 a paper square: its corners. w: 0 no paper, 1 whole on its sticks, 2 loose; how far its outside faces the eye; its kind; 0
+@group(0) @binding(27) var<storage, read_write> qcw: array<vec4<f32>>; // 4 a paper square: its corners. w: 0 no paper, 1 whole on its sticks, 2 loose; how far its outside faces the eye; its kind; how it draws (sheetBits)
 @group(0) @binding(28) var<storage, read> qcr: array<vec4<f32>>;
 @group(0) @binding(29) var<storage, read> pln: array<vec4<u32>>; // brush.js's plan: 4 vec4s a stick, then a free paper edge
 @group(0) @binding(30) var<storage, read_write> skw: array<Stroke>;
@@ -72,10 +72,10 @@ fn follow(was: vec2<f32>, to: vec2<f32>) -> vec2<f32> { return mix(max(was, vec2
   qcw[4u * s] = vec4<f32>(P.c0, select(0.0, select(1.0, 2.0, P.K != 0u), P.on > 0.5)); qcw[4u * s + 1u] = vec4<f32>(P.c1, dot(nv, cam.eye.xyz - c) / max(length(nv) * distance(cam.eye.xyz, c), 1e-12)); qcw[4u * s + 2u] = vec4<f32>(P.c2, f32(P.K)); qcw[4u * s + 3u] = vec4<f32>(P.c3, sheetBits(s, P));
 }
 // Build 344: the kernel says once how a whole square draws. Up to build 343 each of its twelve corners in the picture worked it out anew from the plane's tables, some 2400 instructions a corner
-fn sheetBits(s: u32, P: Paper) -> f32 { // 1: its outside lies on the other side. 2, 4: its first and its second triangle show the eye their inside, a shade darker. 8, 16: which way its feathers lie on it. From 32 on: what it is made of
+fn sheetBits(s: u32, P: Paper) -> f32 { // 1: its outside lies on the other side. 2, 4: its first and its second triangle show the eye their inside, a shade darker
   let sun = normalize(vec3<f32>(-0.3, -0.5, 0.8)); var b = select(0u, 1u, psd[s] < 0.0); let r = prot(P.K);
   for (var i = 0u; i < 2u; i++) { let n = pside(P, s, i == 0u); let m = (pget(P, r) + pget(P, (r + 1u + i) & 3u) + pget(P, (r + 2u + i) & 3u)) / 3.0; if (dot(n, cam.eye.xyz - m) < 0.0 && dot(n, sun) >= -0.8776) { b |= 2u << i; } } // an inside that lies square to the light is as white as an outside
-  let k = feathers(s); if (k == 0u) { return f32(b); } let c = sqr[6u * s]; let y0 = rst[c.x].y; let y1 = rst[c.y].y; let y2 = rst[c.z].y; let y3 = rst[c.w].y; let du = y1 + y2 - y0 - y3; let dw = y2 + y3 - y0 - y1; let up = abs(du) > abs(dw); return f32(b + select(0u, 8u, up) + select(0u, 16u, select(dw, du, up) > 0.0) + 32u * k); // (draw.wgsl's plumeAt)
+  return f32(b);
 }
 // ---- The creases. Tony, 2025-11: "The desired graphics on the plane are not rippling shadows but rippling false folds, a crease with a high center and a small shadow inside the area of the crease propagates over the plane to give a feeling of airspeed and express the fragility of the paper." "The crease should be angular and feel like
 // the wings shaking. [...] The effect should be slightly chaotic and based in the forces on the wing components." And 2026-12-11: "In the final graphics the crease and deflection will be visually amplified."
@@ -125,7 +125,7 @@ fn bent(s: u32) { // a slot of time of a loose sheet's bend
   for (var e = 0u; e < RIMS; e++) { let c = rimAt(e); clw[o + 2u + BENDS + e] = vec4<f32>(onBend(&P, S, c.x, c.y) + vec3<f32>(0.0, 0.0, low), 1.0); }
 }
 @compute @workgroup_size(64) fn foldC(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a paper square: its strip's pull now, softly, or the bend of a loose one
-  if (gi.x >= u32(bru.p.x)) { return; } let s = itOf(u32(bru.v.z + bru.v.w) + gi.x); if (pap[6u * s + 5u].w > 0.5 && pap[6u * s].w < 8.5 + select(0.0, 9.0, pap[6u * s].w > 10.5)) { let n = arrayLength(&clw) / SHW; clw[SHW * (n - 1u - atomicAdd(&cli[25], 3u) / 3u)].w = f32(s); } /* build 345: feathers that fly off it (vsPf). A loose sheet has none, so the two lists, from the two ends, never meet */ let on = qcr[4u * s].w; if (on == 2.0) { bent(s); return; } if (on == 0.0) { return; }
+  if (gi.x >= u32(bru.p.x)) { return; } let s = itOf(u32(bru.v.z + bru.v.w) + gi.x); if (pap[6u * s + 5u].w > 0.5 && pap[6u * s].w < 8.5 + select(0.0, 9.0, pap[6u * s].w > 10.5)) { clw[SHW * (SQUARES - 1u - atomicAdd(&cli[25], 3u) / 3u)].w = f32(s); } /* build 345: feathers that fly off it (vsPf). A loose sheet has none, so the two lists, from the two ends, never meet */ let on = qcr[4u * s].w; if (on == 2.0) { bent(s); return; } if (on == 0.0) { return; }
   let r = fdt[1u + 3u * s]; let l = bitcast<u32>(r.z); if (l == 0u) { fow[s] = vec4<f32>(0.0, WHOLE, 0.0, 0.0); return; }
   var F = 0.0; for (var i = l & 0xffffu; i < (l & 0xffffu) + (l >> 16u); i++) { F += length(air[AIRH + AIRD * i + 6u].xyz); } let n = F * r.w * fdt[0].y;
   let b = fow[s]; fow[s] = vec4<f32>(select(slowly(vec2<f32>(select(0.0, b.x, b.y == WHOLE)), vec2<f32>(n)).x, n, bru.g.w > 0.5), WHOLE, 0.0, 0.0);
@@ -352,7 +352,7 @@ fn lieOf(w: u32) -> array<vec3<f32>, 2> { // particle/frame.wgsl's plie: the two
 fn shares(s: u32, n: u32) -> vec2<f32> { let r3 = rn(s); let a = 0.253 + 0.16 * r3; let b = 0.587 + 0.16 * fract(r3 * 37.0); return vec2<f32>(select(select(0.0, a, n == 1u), b, n == 2u), select(select(a, b, n == 1u), 1.0, n == 2u)); } // where feather n of square s begins and ends across it (vane)
 fn spin(v: vec3<f32>, k: vec3<f32>, a: f32) -> vec3<f32> { return v * cos(a) + cross(k, v) * sin(a) + k * dot(k, v) * (1.0 - cos(a)); }
 @vertex fn vsPf(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> PfOut {
-  var o: PfOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let s = u32(clr[SHW * (arrayLength(&clr) / SHW - 1u - ii / 3u)].w + 0.5); let n = ii % 3u; let A = pap[6u * s + 4u]; let B = pap[6u * s + 5u]; let word = u32(B.w + 0.5); let id = (3u * s + n) ^ (word * 2654435761u);
+  var o: PfOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let s = u32(clr[SHW * (SQUARES - 1u - ii / 3u)].w + 0.5); let n = ii % 3u; let A = pap[6u * s + 4u]; let B = pap[6u * s + 5u]; let word = u32(B.w + 0.5); let id = (3u * s + n) ^ (word * 2654435761u);
   let h = vec4<f32>(rn(id), rn(id + 101u), rn(id + 211u), rn(id + 307u)); let back = (1.0 - cam.a.x) * STEPT; let t = max(0.0, A.w - back); let floats = rn(id + 401u) < SIXTH; let T = select(PUFF * (0.75 + 0.35 * h.x), FLOAT, floats); if (t >= T) { return o; }
   let c = sqr[6u * s]; let r0 = rst[c.x].xyz; let r1 = rst[c.y].xyz; let r2 = rst[c.z].xyz; let r3 = rst[c.w].xyz; let du = r1.y + r2.y - r0.y - r3.y; let dw = r2.y + r3.y - r0.y - r1.y; let up = abs(du) > abs(dw); let E = lieOf(word >> 4u); let L1 = distance(r0, r1); let L2 = distance(r0, r3); // (plumeAt: which way of the square runs along the plane)
   var X = select(E[0], E[1], up); var Y = select(E[1], E[0], up) * select(1.0, -1.0, select(dw, du, up) > 0.0); var N = cross(X, Y); let wide = select(L1, L2, up); let long = select(L2, L1, up); let z = shares(s, n); let e = 1.0 - exp(-t / 0.13);
@@ -373,16 +373,16 @@ fn spin(v: vec3<f32>, k: vec3<f32>, a: f32) -> vec3<f32> { return v * cos(a) + c
 @vertex fn vsSq(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { // the paper as the light behind the camera sees it, for its shadow (draw.wgsl's vsS), from the corners that paperB has: each square that shows, but for one that rests on the ground
   let s = vi / 6u; let K = u32(qcr[4u * s + 2u].w + 0.5); if (qcr[4u * s].w == 0.0 || K == 10u) { return vec4<f32>(2.0, 2.0, 2.0, 1.0); } let p = qcr[4u * s + ((pcorner(vi % 6u, false) + prot(K)) & 3u)].xyz; return vec4<f32>(2.0 * (dot(p, cam.shu.xyz) + cam.shu.w) - 1.0, 1.0 - 2.0 * (dot(p, cam.shv.xyz) + cam.shv.w), 0.5, 1.0);
 }
-struct PwOut { @builtin(position) p: vec4<f32>, @location(0) n: vec3<f32>, @location(1) q: vec3<f32>, @location(2) @interpolate(flat) v: u32, } // n: its color with no fire near; q: the place on the square for its feathers, and 1 on its inside; v: what it is made of, and over it the square's number (vane)
+struct PwOut { @builtin(position) p: vec4<f32>, @location(0) n: vec3<f32>, @location(1) q: vec3<f32>, @location(2) @interpolate(flat) v: vec2<u32>, } // n: its color with no fire near; q: the place on the square for its feathers, and 1 on its inside; v: what it is made of, and its number, as a loose sheet has them (vsCu)
 const SHEET = vec3<f32>(0.995, 0.99, 0.975);
 @vertex fn vsPw(@builtin(vertex_index) vi: u32) -> PwOut { // the paper that lies whole on its sticks, as paperB has it for this eye: 6 corners a square, wound as paperV's
   let s = vi / 6u; let t = vi % 6u; var o: PwOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); if (qcr[4u * s].w != 1.0) { return o; }
-  let b = u32(qcr[4u * s + 3u].w); let c = pcorner(t, (b & 1u) != 0u); o.p = cam.vp * vec4<f32>(qcr[4u * s + c].xyz, 1.0); let inside = select(0.0, 1.0, (b & select(4u, 2u, t < 3u)) != 0u); o.n = byDay(SHEET * (1.0 - 0.07 * inside), bru.s.w); o.v = b >> 5u; o.q.z = inside;
-  if (o.v != 0u) { o.v |= s << 4u; let x = c == 1u || c == 2u; let y = c >= 2u; let on = (b & 16u) != 0u; let up = (b & 8u) != 0u; o.q = vec3<f32>(select(0.0, 1.0, select(x, y, up)), select(0.0, 1.0, select(y, x, up) != on), inside); } return o;
+  let b = u32(qcr[4u * s + 3u].w); let c = pcorner(t, (b & 1u) != 0u); o.p = cam.vp * vec4<f32>(qcr[4u * s + c].xyz, 1.0); let inside = select(0.0, 1.0, (b & select(4u, 2u, t < 3u)) != 0u); o.n = byDay(SHEET * (1.0 - 0.07 * inside), bru.s.w); o.q.z = inside;
+  o.v = vec2<u32>(feathers(s), s); if (o.v.x != 0u) { o.q = vec3<f32>(plumeAt(s, select(0.0, 1.0, c == 1u || c == 2u), select(0.0, 1.0, c >= 2u)), inside); } return o; // build 347 (Tony, 2026-12-30: "I start in a paper plane. If I cut the wing off tge damaged part looks like feathers till its fixed."): each corner reads what the square is made of by itself, as a loose sheet's does. Builds 344 to 346 had it from paperB, in the number of the bits, and on Tony's phone no whole square showed its feathers
 }
 @fragment fn fsPB(i: PwOut) -> @location(0) vec4<f32> { // with no fire near, a white square is one color, and nothing more is worked out for it (build 344)
   let fx = fwidth(i.q.x); let fy = fwidth(i.q.y); let fire = cam.fire.w > 0.0; if (fire) { PX = i.p; let e = fromEye(PX); CAST = castOn(e, normalize(cross(dpdx(e), dpdy(e)))); } /* build 322: the skeleton's shadow, from a flame on the other side (glow.wgsl) */
-  if (i.v != 0u) { return vec4<f32>(tone(vane(i.v, i.q.xy, fx, fy) * (1.0 - 0.10 * i.q.z)), 1.0); } /* build 262: a square of feathers */ if (fire) { return vec4<f32>(litBy(i.n, SHEET * (1.0 - 0.07 * i.q.z), bru.s.w), 1.0); } return vec4<f32>(i.n, 1.0);
+  if (i.v.x != 0u) { return vec4<f32>(tone(vane(i.v.x | (i.v.y << 4u), i.q.xy, fx, fy) * (1.0 - 0.10 * i.q.z)), 1.0); } /* build 262: a square of feathers */ if (fire) { return vec4<f32>(litBy(i.n, SHEET * (1.0 - 0.07 * i.q.z), bru.s.w), 1.0); } return vec4<f32>(i.n, 1.0);
 }
 struct CuOut {
   @builtin(position) p: vec4<f32>,
