@@ -20,11 +20,11 @@ The [builder](maker/) has the plane with orange dots on it, for 1 to 5 engines. 
 
 | Dot | What it changes | From | To |
 | --- | --- | --- | --- |
-| Wing | the bays from the last engine to the wing's end. With 1 engine that is half of the wing | 4 | 12, and 9 on a straight wing |
+| Wing | the bays from the last engine to the wing's end. With 1 engine that is half of the wing | 4 | 12, and 10 on the base plane |
 | Wing | how far the ends go back | 0° | 45° |
 | Bend | the bays of each end that bend up | 2 | 8 |
 | Bend | how far the whole wing goes back from the middle on. Below 0° it points ahead | -15° | 35° |
-| Lean | how far the ends bend up | 0° | 45° |
+| Lean | how far the ends bend up | 0° | 40° |
 | Engine | the bays from one engine to the next | 4 | 9 |
 | Body | the bays between wing and tail | 1 | 9 |
 | Tail | the bays from its front to its back | 1 | 4 |
@@ -85,7 +85,11 @@ Tony, 2026-12-30: "I think we should just cool it at 5 and stretch the limits of
 
 - **Where that comes from:** builds 358 and 359 of the main game let the pitch of the props go with the feathers, and the feathers rub less. So a plane with less drag flies faster on the same power. With 3 engines the racer's shape gives × 1.08 and the feathers × 1.74, so together it flies × 1.88 as fast as the base plane in paper.
 - **What the shapes trade, with 3 engines:** the racer rolls 59° per second, and the glider 22°. The glider goes 5.2 m for each meter that it sinks, and the racer 3.7 m. The glider can carry 103 g more, and the racer 16 g.
-- **Long wings twist.** In the fast air of the best feathers the ends of a long wing point down, the nose goes down after them, and the plane dives until it breaks. In the game's own step that happened to a plane with ends of 12 bays. So the builder measures it (`bent` in `maker/measure.js`): the loads of that flight, the bend of each stick, and the air over the bent squares. With the base plane's other numbers the ends go to 9 bays. A wing that points back holds better, as on a real plane: with 25° back they go to 12.
+- **Long wings twist.** In the fast air of the best feathers the ends of a long wing point down, the nose goes down after them, and the plane dives until it breaks. In the game's own step that happened to a plane with ends of 12 bays. So the builder measures it (`bent` in `maker/measure.js`): the loads of that flight, the bend of each stick, and the air over the bent squares. That gives the angle that the tail has to add. A plane that glides well gets faster from the same drop of its nose, so the angle counts times the glide. About 45 flights in the game's own step set the limit: up to 6.8 each plane flew on, and of the 17 planes above it 10 dived until they broke. With the base plane's other numbers the ends go to 10 bays. Some planes that point back a little hold 12.
+- **The ends of the dots** (Tony, 2026-12-30: "your funny wings are pretty buggy at their extents."). Three faults stood behind that:
+  - From 45° of lean on, the game takes the wing ends for walls, in its picture and in its air. They turned gray, and the sticks showed through the paper. So the lean ends at 40°.
+  - The strips at the wing's trailing edge turned about the line square to their sticks. On an edge that points back that stretches their paper, and with 45° back each full roll broke a stick. Now they turn about the edge itself, as a hinge does (`crease` in `maker/plane.js`).
+  - The first rule for the twist of long wings also stopped planes that fly well, so the dots of the body and of the bend jumped back too early. The rule above replaces it.
 - **The auto trim, on the flying page alone** (`fly/patch.py`): its search for the fast flight of the best feathers takes about half as many steps now. On the longest wings it did not get there, and it flew the plane at 10 m/s. And a plane with a long nose gets a trim in good feathers too.
 - **To feel it at once:** the flying page with `?feathers` at the end of its address starts your plane all in the golden eagle's feathers, in the size that you picked. That page saves nothing.
 - **The limits of the step:** the game's step takes 8,192 sticks and squares on the flying page. The largest plane that the dots can make has 7,522 in all sizes.

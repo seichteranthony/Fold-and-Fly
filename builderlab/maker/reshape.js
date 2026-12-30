@@ -50,9 +50,9 @@ FBF.reshape = (function () {
     if (F.size) axes(R, F); return { J: J, K: keep, Q: Q, F: F, W: W }; }
   const at = (X, j) => [X[4 * j], X[4 * j + 1], X[4 * j + 2]];
   function spars(St, q, F) { for (const e of [0, 2]) { const k = St.sq[8 * q + 4 + e]; if (k < St.nS && St.flapOf[k] >= 0) F.add(St.flapOf[k]); } }
-  function axes(R, F) { // the creases of the flaps' spars (proc/frame.js: each strip on the spar gives its share)
+  function axes(R, F) { // the creases of the flaps' spars (plane.js's crease)
     const St = R.St, X = St.pos; if (!R.strips) { R.strips = Array.from({ length: St.flap.n }, () => []); for (let q = 0; q < St.nQ; q++) if (St.sq[8 * q + 7] >= St.nS) for (const [e, r, t] of [[0, 1, 0], [2, 2, 3]]) { const f = St.flapOf[St.sq[8 * q + 4 + e]]; if (f >= 0) R.strips[f].push([q, r, t]); } }
-    for (const f of F) { let a = [0, 0, 0]; for (const [q, r, t] of R.strips[f]) { const c = [0, 1, 2, 3].map((e) => at(X, St.sq[8 * q + e])); let v = unit(cross(sub(c[2], c[1]), sub(c[0], c[1]))); if ((St.flap.g[f] === 3 ? v[0] : v[2]) < 0) v = mul(v, -1); a = add(a, unit(cross(v, unit(sub(c[t], c[r]))))); } St.flap.axis[f] = unit(a); } }
+    for (const f of F) { const a = []; for (const [q, r, t] of R.strips[f]) { const c = [0, 1, 2, 3].map((e) => at(X, St.sq[8 * q + e])); let v = unit(cross(sub(c[2], c[1]), sub(c[0], c[1]))); if ((St.flap.g[f] === 3 ? v[0] : v[2]) < 0) v = mul(v, -1); const s = unit(sub(c[t], c[r])); a.push([unit(cross(v, s)), unit(sub(c[2], c[1])), s]); } St.flap.axis[f] = FBF.plane.crease(a); } }
 
   // ---- the air: the lattice of the plane with k ranks new, in the places of its panels in the frame's own lattice (proc/air.js)
   function own(St, Air) { // the frame's own numbers of its panels, before the first change of them. of: each square's panel, cov: each square's place among the covers, touched: the panels that a plane on its way took

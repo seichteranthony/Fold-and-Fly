@@ -153,6 +153,8 @@ PATCH = [
     ('test/unit_loot.js', "pk.fe[3] = 160 * sq;", "pk.fe[3] = 180 * sq;"),  # the builder's plane has 12 squares more in its first size
     ('test/unit_loot.js', ".fast) < 0.015)", ".fast) < 0.03)"),  # fast is for the main game's plane. The builder's base plane has a longer body, and it is 75% faster in the best feathers, where the main game's is 72%
     ('test/unit_loot.js', "go(30); pk.fe[11] = 4 * sq;", "go(50); pk.fe[11] = 4 * sq;"),  # (whole after some 42 s, as above)
+    ('test/unit.js', "Math.abs(tL.raw[3] + tR.raw[3]) < 1e-6 && Math.abs(tL.raw[2] - tR.raw[2]) < 1e-6", "Math.abs(tL.raw[3] + tR.raw[3]) < 2e-5 && Math.abs(tL.raw[2] - tR.raw[2]) < 2e-5"),  # in the fold of this swept tail the middle spar turns about a line that is not square to it (maker/plane.js's crease), so the mirror plane's trim is the same to 0.0005 degrees, not to the last digit. The game counts 0.02 degrees as the same (proc/trim.js's EPS)
+    ('test/unit.js', "< 1e-6 && l > 1.5 * sq) &&", "< 1e-6 && l > 0.5 * sq) &&"),  # this start plane's wing sweeps from the first bay on, so the edge that it shares with the large plane is one bay long on each side: 60% of that bends, 2.9 cm
     # the wing's ends are as long as the builder's plane has them (plane.js's end), not as long as the way between two engines
     ('proc/ends.js', "h1 = o.hulls[1], q3 = h1 - TI.bays,", "h1 = o.hulls[1], q3 = (o.end || h1) - TI.bays,"),
     ('proc/grown.js', "const HB = 0.5 * Math.abs(hx[1]), on = Array.from(hx).slice(0,", "const HB = Math.min(0.5 * Math.abs(hx[1]), 0.024 * (FBF.grow.GROW.stages.find((q) => q.forms).end || 1e3)), on = Array.from(hx).slice(0,"),
@@ -248,4 +250,13 @@ PATCH = [
     const y0 = -34, y1 = y0 + (q.len || 0) * (q.out === undefined ? 1 : q.out) + 64 * (q.out === undefined ? 1 : q.out), m = Math.max(1, Math.ceil((y1 - y0) / 96)), d = (y1 - y0) / m; for (const s of [-1, 1]) { const x = 31 * s, z = -20; for (let i = 0; i < m; i++) { const a = y0 + i * d, b = a + d, e = x + (i % 2 ? 3.2 * s : 0); S(e, a, z, 2.1, e, b, z, 2.1, C.wood, 0.9); ball(e, b, z, 3.9, C.red, 0.9); } S(x, y0 + 14, z, 4.2, x, y0 + 26, z, 4.2, C.paper, 1); S(x, y1 - 24, z, 4.2, x, y1 - 12, z, 4.2, C.paper, 1); }
   }
   const WHO = { rail: rail, lever: lever, crank: crank,"""),
+    # a strip's spars turn about the strip's own root, also on a swept edge (maker/plane.js's crease). The game's way holds for an edge square to its spars
+    ('proc/frame.js', "ax = unitV(cross(nr, unitV(sub(PJ(tip), PJ(root))))); let f = flapOf[k];", "sp = unitV(sub(PJ(tip), PJ(root))), ax = [unitV(cross(nr, sp)), unitV(sub(PJ(q.c[2]), PJ(q.c[1]))), sp]; let f = flapOf[k];"),
+    ('proc/frame.js', "fl.axis.push([0, 0, 0]);", "fl.axis.push([]);"),
+    ('proc/frame.js', "fl.axis[f] = add(fl.axis[f], ax);", "fl.axis[f].push(ax);"),
+    ('proc/frame.js', "fl.axis[f] = unitV(fl.axis[f]);", "fl.axis[f] = FBF.plane.crease(fl.axis[f]);"),
+    ('particle/frame.wgsl', "let v = e0 + cs.x * e0 + cs.y * cross(ax, e0);", "let v = e0 + cs.x * (e0 - dot(ax, e0) * ax) + cs.y * cross(ax, e0);"),
+    ('particle/frame.wgsl', "vec4<f32>(r0 + cs.x * r0 + cs.y * cross(ax, r0), 1.0)", "vec4<f32>(r0 + cs.x * (r0 - dot(ax, r0) * ax) + cs.y * cross(ax, r0), 1.0)"),
+    ('test/cpu_step.js', "er[o] = e0 + e0 * cm + (ax[1] * e2 - ax[2] * e1) * sn; er[o + 1] = e1 + e1 * cm + (ax[2] * e0 - ax[0] * e2) * sn; er[o + 2] = e2 + e2 * cm + (ax[0] * e1 - ax[1] * e0) * sn;", "const al = ax[0] * e0 + ax[1] * e1 + ax[2] * e2; er[o] = e0 + (e0 - al * ax[0]) * cm + (ax[1] * e2 - ax[2] * e1) * sn; er[o + 1] = e1 + (e1 - al * ax[1]) * cm + (ax[2] * e0 - ax[0] * e2) * sn; er[o + 2] = e2 + (e2 - al * ax[2]) * cm + (ax[0] * e1 - ax[1] * e0) * sn;"),
+    ('test/cpu_step.js', "if (fl.end[f] === oEnd) return { r: [r0[0] + cm * r0[0] + (ax[1] * r0[2] - ax[2] * r0[1]) * sn, r0[1] + cm * r0[1] + (ax[2] * r0[0] - ax[0] * r0[2]) * sn, r0[2] + cm * r0[2] + (ax[0] * r0[1] - ax[1] * r0[0]) * sn],", "const al = ax[0] * r0[0] + ax[1] * r0[1] + ax[2] * r0[2]; if (fl.end[f] === oEnd) return { r: [r0[0] + cm * (r0[0] - al * ax[0]) + (ax[1] * r0[2] - ax[2] * r0[1]) * sn, r0[1] + cm * (r0[1] - al * ax[1]) + (ax[2] * r0[0] - ax[0] * r0[2]) * sn, r0[2] + cm * (r0[2] - al * ax[2]) + (ax[0] * r0[1] - ax[1] * r0[0]) * sn],"),
 ]
