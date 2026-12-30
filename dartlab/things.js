@@ -12,7 +12,7 @@ FBF.things = (function () {
   function kit(D, W, dark, ink, al) {
     const H = hues(dark), at = (P) => P.map(W); let sd = 1; const next = () => (sd = (sd * 7 + 3) % 97);
     const ring = (c, u, v, n, s) => Array.from({ length: n + 1 }, (_, i) => { const a = 2 * PI * i / n + (s || 0); return c.map((q, e) => q + u[e] * cos(a) + v[e] * sin(a)); });
-    const thin = (P, k, w) => N.line(D, at(P), 0.00009 * (w || 1), ink, (k || 0.6) * al, { least: 0.42 * Math.min(1.4, w || 1), most: 1.3 * (w || 1), dry: 0.22, seed: next(), back: -0.0005, fine: P.length < 3 ? 0 : 2, wob: 0.6 }); // a thread
+    const thin = (P, k, w) => N.line(D, at(P), 0.00009 * (w || 1), ink, (k === undefined ? 0.6 : k) * al, { least: 0.42 * Math.min(1.4, w || 1), most: 1.3 * (w || 1), dry: 0.22, seed: next(), back: -0.0005, fine: P.length < 3 ? 0 : 2, wob: 0.6 }); // a thread
     const stroke = (P, r, c, o) => N.line(D, at(P), typeof r === 'function' ? (t) => 0.001 * r(t) : 0.001 * r, c || ink, ((o && o.al) || 0.95) * al, Object.assign({ seed: next(), back: -0.0006 }, o));
     const stick = (P, r) => { N.line(D, at(P), 0.00135 * r, H.tan, 0.95 * al, { kind: N.WET, seed: next(), least: 0.9, most: 9, back: -0.0003, wob: 0.2, dry: 0 }); N.line(D, at(P.map((p) => [p[0] + 0.24 * r, p[1], p[2] - 0.30 * r])), (t) => 0.00102 * r * (0.86 + 0.28 * sin(PI * t)), H.brown, 0.94 * al, { seed: next(), least: 0.6, most: 6.6, dry: 0.30, back: -0.0005, wob: 0.35 }); }; // wood: the light edge first, then the brown stroke beside it
     const shape = (P, o) => N.shape(D, at(P), Object.assign({ paper: H.paper, ink: ink, al: al, seed: next(), back: -0.0004 }, o));
