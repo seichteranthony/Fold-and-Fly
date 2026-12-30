@@ -10,7 +10,7 @@ Tony, 2026-12-30, on the plane in the tree: "The plane should always be however 
 - `air.js`: build 94's vortex lattice, hung on the live points. It is solved again when the shape changes. A crumpled dart flies as its shape flies.
 - `dart.js`: one flight: the wind, the finger's bends, the ground and the wood, the clock, and the stop.
 - `crew.js`: Charlotte's mends.
-- `stock.js`: what the dart collects: the game's own pickups.
+- `stock.js`: what the dart collects: the game's own pickups. The magnet reaches 12 m here, four times the game's 3 m (Tony, 2026-12-30: "Magenet mode on. Pickups are way hard for a tutorial how to fly by pulling wings part of the game."). Each dart starts near the road, because the pickups hang along it, and in a lane with no limb in its first way (`lane` in `scene.js`).
 - `perch.js`: the tree with the plane, every 750 m: where it stands, the plane from exactly the parts so far, and its fall in the game's own step (`particle/`), with no pilot and no path. The gear and the props are small bodies with their own air.
 - `grass.js`: the blades that part, and the ledge.
 - `walk.js`: the scene, from the still dart (within 50 m of the tree) to the plane at rest.

@@ -1,7 +1,8 @@
-// What the dart collects: the game's own pickups (proc/pickups.js), which hang in the woods. The magnet draws one in when the dart comes within 3 m of it. The parts stay for the next dart, and the plane in the tree is made of them.
+// What the dart collects: the game's own pickups (proc/pickups.js), which hang in the woods. The magnet draws one in when the dart comes within 12 m of it, where the game's plane has 3 m. The parts stay for the next dart, and the plane in the tree is made of them.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.stock = (function () {
   'use strict';
+  FBF.pickups.PICK.mag = 12; // m, the magnet's reach on this page: four times the game's. Tony, 2026-12-30: "Magenet mode on. Pickups are way hard for a tutorial how to fly by pulling wings part of the game." The number is Claude's
   function make(V) { const pk = FBF.pickups.make(); FBF.pickups.hand(pk); return { V: V, pk: pk, mag: new Map(), cells: [0, 0], p: [0, 0, 0], ver: 1 }; } // a first handful, as in the game: 20 sticks and 20 squares
   function add(S, c) { const V = S.V, k = FBF.pickups.kind(V, c), n = FBF.pickups.size(V, c), P = S.pk; if (!FBF.pickups.take(P, c)) return; if (k === 0) P.bands += n; else if (k === 1) P.sticks += n; else if (k === 2) P.paper += n; else P.blades += n; S.ver++; }
   function step(S, c, dt) { // dt s of the game with the dart at c
