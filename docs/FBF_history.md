@@ -4404,3 +4404,17 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - **The world's scale** (`test/combat.js`): the test flies in the world at the game's own scale, and the player's scale is back at its end.
 
 **Checks here.** All 28 rounds of the combat test, for the first time, on build 339 with the options at their starts (in three parts), and in one go with the mended test on build 340, with the part limits off and another world scale: all right, with no GPU error. After the join with build 341 seven of the rounds ran again, all right. 622 of 622 unit tests, one of them new. Not seen on a phone.
+
+### Build 343: a start all in feathers, and the climb of a feathered plane (2026-12-30)
+
+**Why.** Claude asked whether a page of the game should start with a plane all in feathers, so that their flight can be felt at once. Tony, 2026-12-30, 03:39 UTC: "Add it". The first flights of that page showed a fault of build 341: a start plane all in feathers left the road 1.3 s later than in paper at full throttle, hardly climbed after that, and in the air its props could not hold it level.
+
+**What changed.**
+- **The page's address with `?feathers`** (`boot`, `plant` and `fresh` in `proc/main.js`; `dress` in `proc/loot.js`): each flight starts with every square in a merlin's feathers. She has feathers on board for all squares to come, so the plane grows in feathers. That page reads and writes no save, so the player's own flight stays as it is. The accept test goes back to paper.
+- **One throttle, one trim** (`gives` in `job` of `proc/trim.js`; spec 9.4): a prop's pull falls as the plane gets faster. Build 341 gave the trim the pull of the moment. On the road at 4.7 m/s that is small, whatever the throttle, so the trim took it for level flight and held the plane at the fast, low attack. Now the trim gets the speed at which the pull was read, and takes the pull that the same throttle gives at the speed that it looks at.
+- **No faster than its props** (`ends` in `proc/motor.js`, `Tr.V0`): the line on which the pull falls ends at 5.7 m/s for the first engine. Build 341 ended it at 1.7 times the speed of the paper plane as it stood. That fits a whole plane. The start plane is faster than what its props are matched to, so it was sent to 4.95 m/s, where its props pull less than its drag.
+- A plane of paper flies as before, to the last digit.
+
+**The numbers**, the page's start plane at full throttle from the road: off the ground after 2.3 s of game time with both. In the air, from level flight to full throttle: a climb at 8.8 degrees that holds. Paper climbs at 10.6 degrees at first, but its band runs down sooner, and after 3.3 s it has gained 2.0 m against 2.3 m. Level: 4.56 m/s, where paper flies at 3.8 to 4.0 with the same parts. The planes with one, two and three engines as rigid bodies climb within 1 degree of paper's path at full throttle, 11 to 16% faster, and their level speeds are build 341's.
+
+**Checks here.** 624 of 624 unit tests, two of them new. The page on the software GPU: starts on the road at 0.6, 0.7 and full throttle, a flight at the throttle's center and then at full throttle, a second start after Home, no errors. At 0.6 of the throttle a plane all in feathers rolls about twice as long as in paper, since it has to reach 4.5 m/s. Not flown on a phone.

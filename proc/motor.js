@@ -36,6 +36,7 @@ FBF.motor = (function () {
   }
   function matchedD(o, V) { const J = X * pr.J0, CQ = pr.CQ0 * (1 - (1 - pr.CQz) * X * X); return Math.cbrt(designTorque(o) * J * J / (CQ * RHO * V * V)); } // m: the prop's diameter that takes the design torque at the plane's glide speed
   function matchedPull(o, V) { const J = X * pr.J0, D = matchedD(o, V), n = V / (J * D); return pr.CT0 * (1 - J / pr.J0) * RHO * n * n * Math.pow(D, 4); } // N: what a matched prop pulls at its full speed, at the speed V
+  const ends = (M) => M.nMax * pr.J0 * M.D; // build 343: the speed (m/s) at which a prop at the governor's full speed pulls no more. Its most thrust falls to there in a straight line (top)
   function propDrag(n, V, D) { const J = V / Math.max(n * D, 1e-9); return pr.CQ0 * Math.max(0.05, 1 - (1 - pr.CQz) * (J / pr.J0) * (J / pr.J0)) * RHO * n * n * Math.pow(D, 5); } // N m that a two-blade prop takes to turn at n rev/s, at the speed V
   function propSpeed(Q, V, D) { let lo = 0, hi = 2000; if (propDrag(hi, V, D) - Q < 0) return hi; for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; if (propDrag(mid, V, D) - Q > 0) hi = mid; else lo = mid; } return (lo + hi) / 2; } // rev/s where the prop's drag torque meets the torque Q at the speed V
   function needOf(q, n) { // build 205: the pull (N) that each of n props must have at full power, on a plane whose level flight is q (its speed V, its pull in all), at that speed: liftOff times its share, and with one prop
@@ -93,5 +94,5 @@ FBF.motor = (function () {
     const ok = (b) => { const M = make(Object.assign({}, o, { bands: b / n, need: need, V: V })), t = turnsAt(M, HP.windAt); if (run(M, 1, false, t, V, out).T < T) return false; run(M, leverFor(M, T, t, V), false, t, V, out); return HP.rate >= HP.keepUp * act * 60 * (charge(M, t) - charge(M, t - out.nb / 60)); };
     let lo = 0, hi = n; while (!ok(hi) && hi < 1e6) { lo = hi; hi *= 2; } while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ok(mid)) hi = mid; else lo = mid; } return hi;
   }
-  return { X: X, BASE: BASE, MOST: MOST, power: power, top: top, make: make, margs: margs, count: count, needOf: needOf, carry: carry, torque: torque, energy: energy, charge: charge, turnsAt: turnsAt, run: run, wind: wind, leverFor: leverFor, propDrag: propDrag, propSpeed: propSpeed, matchedPull: matchedPull };
+  return { X: X, BASE: BASE, MOST: MOST, power: power, top: top, make: make, margs: margs, count: count, needOf: needOf, carry: carry, torque: torque, energy: energy, charge: charge, turnsAt: turnsAt, run: run, wind: wind, leverFor: leverFor, ends: ends, propDrag: propDrag, propSpeed: propSpeed, matchedPull: matchedPull };
 })();
