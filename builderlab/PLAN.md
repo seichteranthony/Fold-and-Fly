@@ -88,20 +88,22 @@ Tony, 2026-12-29, on the question whether a plane may change its shape in flight
 - **The tail goes along with the wing.** The maker sets it for each shape, as on the builder's page. 115 random changes, from 1 to 5 engines, with one and with two wings: each plane on the way flies level.
 - **A hit on the way:** she lets the lever go, and she pulls home what still hangs on the plane. When a part is lost on a rank that has its old shape, that rank and all ranks outside it bend at once, and she builds the part in the new shape. Then she takes the lever again.
 - **A tap on bigger or smaller on the way** bends the rest of the wing at once, and then the plane grows or shrinks.
-- **What starts a new flight, as before:** a new gap between the bodies, a new length of the wing ends or of the cabin, and a new height of the second wing. For these the spider has to take parts off and put parts on. The gap comes next.
+- **What starts a new flight, as before:** a new length of the cabin, and a change of the second wing: its height, its place, its ends, and the engines on it. The length of the wing, the tail and the nose slide in flight (the next part).
 
-## The tail and the nose slide in flight
+## The wing's length, the tail and the nose slide in flight
 
 Tony, 2026-12-29, on the question whether the wing's length, the tail and the nose change in flight next: "Change them too" and "The tail needs a slide out tool too."
 
-- **How to see it:** as with a bend, but change the dots of the tail and the nose. The button then says "Change it in flight".
+- **How to see it:** as with a bend, but change the dots of the wing's length, the tail and the nose. The button then says "Change it in flight".
 - **The tool** is a pair of rails: long matches with red heads, in paper sleeves, one on each side of each body. The body opens in front of the tail, and the whole tail runs out on them as one piece. The nose goes the same way, and its engine and the cone of the cabin go along.
+- **The wing:** it opens on the outer side of each body, on both sides of a body that stands in the middle, and between the two middle bodies of an even count. A piece of new wing comes out at each of these places. The bodies move apart with their engines, on the same matches. The tail is one wing across all bodies, and its bays get wider, so it goes along in one piece. Two threads hold the outer parts of the wing while the spider winds them in.
 - **Out and in:** what grows springs out in half a second, as the engines' slide does. What shrinks is winched in by the spider, slowly, in 6 seconds.
 - **It is real:** the frame of the game's step holds the parts of the old plane and of the new one side by side. While the picture slides, one step of the flight takes the parts of the new plane in place of the old ones. Most parts are in both planes, so they stay as they are, with their cracks and their charge. The clay changes in the same step.
-- **All at once:** the tail's distance, its depth and the nose change in one slide. One after the other does not work: in about 30 of 160 random changes the plane between the two was too heavy at the tail.
-- **With a bend too:** the wing bends first, rank by rank, and then the tail and the nose slide. In about 3 of 100 such changes the new wing cannot fly level with the old tail. Then the flight goes on in the new plane at once.
-- **A hit:** the slide goes only on a plane that is whole. She mends the plane first. A tail that is hit while she winches it in flies on, and she mends it.
-- **Checked** (`maker/refit_check.js`): in 11 changes, with 1 to 9 engines, the new plane has each part, its weight and its speed exactly as it has them in a frame of its own.
+- **All at once:** the wing's length, the tail's distance, its depth and the nose change in one slide. One after the other does not work: in about 30 of 160 random changes the plane between the two was too heavy at the tail.
+- **With a bend too:** the wing bends first, rank by rank, and then the rest slides. In about 3 of 100 such changes the new wing cannot fly level with the old tail. Then the flight goes on in the new plane at once.
+- **A hit:** the slide goes only on a plane that is whole. She mends the plane first. A plane that is hit while she winches it in flies on, and she mends it.
+- **A very large plane:** the frame has room for 8,192 parts. When both planes do not fit, the frame holds fewer sizes until the change is over. When that is not enough, the flight goes on in the new plane at once.
+- **Checked** (`maker/refit_check.js`): in 22 changes, with 1 to 9 engines, the new plane has each part, its weight and its speed exactly as it has them in a frame of its own.
 
 ## The four calls
 
@@ -188,8 +190,8 @@ Each step is small and has its own test. The tests here use the small planes. To
    - Work: a Fly button. The spider builds the layout from the start plane.
    - Test: eight layouts in the slow copy of the game, from 1 engine to 3 and with 5. No part cracks in level flight.
    - Phone: the same layouts with 5 engines.
-5. **Change the plane in flight** (the wing's bend, the tail and the nose are done, on the flying page: see the two parts above)
-   - Work: next the gap between the bodies, with the engines on it, in the same frame of two planes.
+5. **Change the plane in flight** (the wing's bend, its length, the tail and the nose are done, on the flying page: see the two parts above)
+   - Work: the second wing and the cabin's length still start a new flight. They come next when Tony wants them.
    - Test: a new sweep with 1, 2, 3 and 5 engines, and a hit on the way. No part cracks in level flight.
    - Phone: the same changes in flight with 3 engines, and the frame rate.
 6. **The builder in the game**
@@ -203,7 +205,7 @@ Each step is small and has its own test. The tests here use the small planes. To
 - **Ready:** the engine spacing, the wing ends, the tail's distance, the fins, the nose and the cabin's length are numbers today.
 - **Fixed:** one frame holds all nine planes (each count of engines, with and without the cabin), and they share parts. The main game's step takes 4,096 sticks and squares at most, and today's frame has 3,016. With a second wing, 3 bays up, it has 4,020. With engines on two floors it has 2,867. With a wing that sweeps from the middle the sizes share fewer parts, and the largest layout has 7,583. So the step of the flying page takes 8,192.
 - **Fixed:** five engines is the most in the main game. The builder's flying page goes to nine.
-- **Missing:** the game can go from one bend of the wing to another in the air, and to no other layout. Any other new layout starts a new flight.
+- **Missing:** the game can change the bend and the length of the wing, the tail and the nose in the air. A new cabin or another second wing starts a new flight.
 
 
 ## How the spider changes the plane
