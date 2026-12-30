@@ -4980,3 +4980,17 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 - A targeted bird's health stands over the fighter who aims at it, and with its name at the bottom of the small viewport. At night with no lantern it does not show.
 
 **Checks here.** The unit tests, 14 of them new. In trials with one gun against one bird at a time, four visits each: the straw made 5 of 12 dives of a falcon and 5 of 16 charges of a golden eagle miss, and none of the bald eagle's 8, which circles too far out. The band brought down 4 of 4 merlins and reached no swarm. The stink brought down 4 of 4 merlins, took 90% of a swarm's health and 3 to 5% of an eagle's. In the page on the software GPU all three guns shot, and a sick merlin's bar was green. A saved flight of build 378 goes on. Not seen on a phone.
+
+### Build 380: the auto trim costs a fifth (2026-12-30)
+
+**Why.** Tony, 2026-12-25, 21:55: "Fix whatever is late first." In his flight on build 374 ("Couple birds near, nearly clipped a tree.") the GPU had room, and 13 to 16% of the pictures came late all the same. The page's own thread was the limit, with 9.3 to 10.6 ms a picture. The largest part of it was the auto trim: 3.4 ms in 72% of the pictures.
+
+**What it did.** The spider sends some five parts a second, and each asked for a new solve. A solve called the lattice's air 21 to 24 times: four times for new slopes, two or three times for each attack that the search tried, and seven times for how the plane turns. And before that it solved the lattice's block for the panels that stand, from nothing.
+
+**What changed.** A solve in flight starts with what the last one has. The solved form changes panel by panel. The slopes stay while the plane flies near the place at which they were taken. The attack stays while the plane is nearly the one of the last search, and one step along the slopes brings the balance back. When the air sees the same plane, that takes no call at all. How the plane turns is measured after the new angles are sent, and only when the plane changed enough.
+
+**What it gives.** In the lab, a plane that gains and loses parts in flight: 3.5 calls and 3.7 ms a solve for the largest plane, where it took 21.2 calls and 17.5 ms. For the plane with one engine 1.3 calls and 0.35 ms, where it took 22.4 and 4.1. The attack stays within 0.1 degrees of a solve from nothing, and within 0.2 with feathers. The whole page at full speed: 7.2 ms a picture before, 4.9 after, with twice as many trims.
+
+**Not changed.** The trim's rules, its angles and its limits. A thread of its own for the trim stays out: that is Tony's call 2A of 2026-12-08.
+
+**Checks here.** 828 of 828 unit tests in `test/unit.js`, four of them new. A plane that starts small and grows in flight for 20 s on the CPU step, with the old trim and with the new one: the same 98 parts, 3.55 and 3.58 m/s, and 6 cm apart in height at the end, with no break in either. The page's own thread at full speed for 20 s, before and after. The page starts on the software GPU. No kernel changed. Not seen on a phone.

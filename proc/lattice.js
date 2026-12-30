@@ -242,6 +242,26 @@ FBF.lattice = (function () {
     for (; i >= 0; i--) { let v = x[i]; for (let j = i + 1; j < N; j++) v -= a[i * N + j] * x[j]; x[i] = v / a[i * N + i]; }
     return x;
   }
+  // build 380: the solved form of the panels that stand, kept from one solve of the auto trim to the next. S is the inverse of their block of the lattice's matrix, at N by N places, with 0 for each panel that is out. A panel that leaves or joins changes S by one product, as on the GPU (frame.wgsl's airX to airY)
+  // and in the CPU step (test/cpu_air.js's change), so nothing is factored again, and a call multiplies the panels that stand alone. Up to build 379 each solve for a plane that lost or got a panel factored their block anew: 4 to 10 ms in one piece in the lab, three times that on a phone, so a late picture
+  function form(m, inv) { const N = m.N; return { N: N, A: m.A, inv: inv || null, S: new Float64Array(N * N), on: new Uint8Array(N), list: new Int32Array(0), u: new Float64Array(N), v: new Float64Array(N), a: new Float64Array(N), r: new Float64Array(N), n: 0 }; } // inv: the whole design's solved form (proc/air.js's inv64), or none; on: 1 for a panel that is in; list: those, in order; n: the changes so far
+  function lets(Q, k) { // panel k leaves: S loses its column times its row, over its own number
+    const N = Q.N, S = Q.S, L = Q.list, n = L.length, o = k * N, d = 1 / S[o + k];
+    for (let a = 0; a < n; a++) { const i = L[a], r = i * N; if (i === k) continue; const c = S[r + k] * d; if (c !== 0) for (let b = 0; b < n; b++) { const j = L[b]; S[r + j] -= c * S[o + j]; } S[r + k] = 0; }
+    for (let b = 0; b < n; b++) S[o + L[b]] = 0; Q.on[k] = 0; Q.list = L.filter((i) => i !== k); Q.n++;
+  }
+  function takes(Q, k) { // panel k joins: with a its column of the matrix and r its row, S gains (S a)(r S) / d, d its own entry less r S a
+    const N = Q.N, S = Q.S, A = Q.A, L = Q.list, n = L.length, u = Q.u, v = Q.v, ca = Q.a, cr = Q.r, o = k * N; let d = A[o + k];
+    for (let b = 0; b < n; b++) { ca[b] = A[L[b] * N + k]; cr[b] = A[o + L[b]]; v[b] = 0; }
+    for (let a = 0; a < n; a++) { const r = L[a] * N, w = cr[a]; let p = 0; for (let b = 0; b < n; b++) { const s = S[r + L[b]]; p += s * ca[b]; v[b] += w * s; } u[a] = p; } for (let a = 0; a < n; a++) d -= cr[a] * u[a]; d = 1 / d;
+    for (let a = 0; a < n; a++) { const r = L[a] * N, c = u[a] * d; for (let b = 0; b < n; b++) S[r + L[b]] += c * v[b]; S[r + k] = -c; } for (let b = 0; b < n; b++) S[o + L[b]] = -v[b] * d; S[o + k] = d;
+    Q.on[k] = 1; const M = new Int32Array(n + 1); let t = 0; for (; t < n && L[t] < k; t++) M[t] = L[t]; M[t] = k; for (; t < n; t++) M[t + 1] = L[t]; Q.list = M; Q.n++;
+  }
+  function* follow(Q, want) { // the form goes to the panels of want, one a slice. Returns what aero takes as a model's lc
+    const N = Q.N; let n = 0, diff = 0; for (let k = 0; k < N; k++) { n += want[k] ? 1 : 0; if (!!Q.on[k] !== !!want[k]) diff++; }
+    const from = [diff * n * n, n * n * n / 3, Q.inv ? (N * N * N - n * n * n) / 3 : Infinity], way = from.indexOf(Math.min(...from)); // a quite different plane: it starts anew with no panel, or from the whole design, when that takes fewer products
+    if (way > 0 && diff > 0) { const all = way === 2; if (all) Q.S.set(Q.inv); else Q.S.fill(0); Q.on.fill(all ? 1 : 0); Q.list = all ? Int32Array.from({ length: N }, (_, k) => k) : new Int32Array(0); yield; }
+    for (let k = 0; k < N; k++) if (Q.on[k] && !want[k]) { lets(Q, k); yield; } for (let k = 0; k < N; k++) if (!Q.on[k] && want[k]) { takes(Q, k); yield; } return { on: Q.list, S: Q.S }; }
   let W3 = new Float64Array(0); // each panel's flow at its bound vortex from the others' (x, y, z)
   function aero(model, vb, wb, windB, defl, windAt, fio) { // fio: a bending frame's panel normals and speeds (in), and panel forces (out). Build 146: fio.Xc (each panel's normal wash at its
     // collocation point from the other bodies' flow) and fio.Xm (that flow at its bound vortex's middle, body axes), when the bodies fly on their own lattices (test/cpu_air.js)
@@ -355,5 +375,5 @@ FBF.lattice = (function () {
     const coverSq = cover.map((c) => { const s = sqOf.get(c.k); return s === undefined ? -1 : s; });
     return { model: m, surfs: surfs, cells: cells, N: N, host: host, sq: sq, w: w, side: side, coverSq: coverSq, np: np };
   }
-  return { horseshoe: horseshoe, CORE2: CORE2, make: make, model: model, mesh: mesh, cellsOf: cellsOf, mergeCells: mergeCells, sticksOf: sticksOf, aero: aero, luDecompose: luDecompose, luStep: luStep, luSolve: luSolve, deadPanels: deadPanels, weights: weights, DEBUG: DEBUG };
+  return { horseshoe: horseshoe, CORE2: CORE2, make: make, model: model, mesh: mesh, cellsOf: cellsOf, mergeCells: mergeCells, sticksOf: sticksOf, aero: aero, luDecompose: luDecompose, luStep: luStep, luSolve: luSolve, deadPanels: deadPanels, form: form, follow: follow, weights: weights, DEBUG: DEBUG };
 })();
