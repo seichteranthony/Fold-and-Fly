@@ -1,5 +1,5 @@
 // The cards as a picture, with no page: node tools/cards_picture.js OUT.svg. Every card of the game, by its tier, and one that is charred.
-const fs = require('fs'), F = require('./lab_load.js')(undefined, ['proc/grown.js', 'proc/shots.js', 'proc/crewlook.js', 'proc/gunlook.js', 'proc/gunner.js', 'proc/rocket.js', 'proc/weigh.js', 'proc/cards.js', 'proc/cardview.js', 'proc/cardhand.js']);
+const fs = require('fs'), F = require('./lab_load.js')(undefined, ['proc/grown.js', 'proc/shots.js', 'proc/crewlook.js', 'proc/gunlook.js', 'proc/gunner.js', 'proc/rocket.js', 'proc/ownguns.js', 'proc/weigh.js', 'proc/cards.js', 'proc/cardview.js', 'proc/cardhand.js']);
 const C = F.cards, V = F.cardview, L = []; let k = 7; const dice = () => (k = (k * 16807) % 2147483647) / 2147483647, D = C.make();
 for (let r = 0; r < C.GRADE.length; r++) for (const kind in C.KINDS) if (C.KINDS[kind].sizes[r]) L.push(C.card(D, kind, r, L.length % 3 ? null : dice));
 L.push(Object.assign(C.card(D, 'rocket', 1, null), { burn: true })); L[1].lives = 2; const n = 5, w = 216, h = 306;
