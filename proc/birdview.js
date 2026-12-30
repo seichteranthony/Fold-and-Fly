@@ -5,7 +5,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.birdview = (function () {
   'use strict';
   const F = FBF, B = F.birds, BD = F.bird, NS = 'http://www.w3.org/2000/svg', RED = '#b5321c', AMBER = '#d98a1f', BLUE = '#5b7188', CREAM = 'rgb(var(--paper))';
-  const V = { buf: null, ink: null, el: null, on: false, warn: false, dark: 0 }, dark = (v) => { V.dark = v; }, NOW = [0, 0, 0];
+  const V = { buf: null, ink: null, el: null, on: false, warn: false, dark: 0, chase: null }, dark = (v) => { V.dark = v; }, NOW = [0, 0, 0];
 
   // ---- The bodies
   // Build 251 (Tony, 2026-12-26: "And do a performance check."): a wave has up to 8 birds and a flock 24, and each one's mesh was made again in every frame. Now each bird has a place in the table of turns (render/bird.js's turn), and what is small on the screen has few faces and keeps its mesh for a while: its wings move on in steps, as a cartoon's do, while its flight stays smooth
@@ -140,14 +140,14 @@ FBF.birdview = (function () {
   function hide(all) { const E = V.el; if (!E) return; for (const e of [E.say, ...E.sign, ...E.arrow]) show(e, false); if (all && !E.shop.hidden) E.shop.hidden = true; warn(false); }
   function warn(on) { const p = V.el && V.el.pip; if (V.warn !== on) { V.warn = on; if (p) p.classList.toggle('warn', on); } }
   function marks(T, vp, w, h, W) { // once a drawn frame. T: the touch's own screen maths (proc/touch.js), vp the view, w and h the page's size (px), W the birds' world (none: no flight)
-    const E = V.el; if (!E) return; const L = W ? B.front().filter((b) => !b.afar) : []; if (!L.length) { if (V.on) { V.on = false; hide(true); F.pip.bird(0); } return; } V.on = true;
+    const E = V.el; if (!E) return; const L = W ? B.front().filter((b) => !b.afar) : []; if (!L.length) { V.chase = null; if (V.on) { V.on = false; hide(true); F.pip.bird(0); } return; } V.on = true;
     const see = (p) => { F.touch.screen(T, vp, p[0], p[1], p[2], w, h); return [T.s[0], T.s[1], T.s[2]]; }; signs(W, w, h); bubble(see, w, h); let shop = null, chase = null, n = 0;
     for (const b of L.slice(0, 2)) { const red = b.st === 'tell' || b.st === 'dash' || b.st === 'drop', q = see(b.p); let x = q[0], y = q[1]; const pad = 26, out = q[2] < 0.05 || x < 8 || x > w - 8 || y < 8 || y > h - 8;
       if (!chase && b.kind !== 'crow' && !b.limp && b.st !== 'leave' && b.st !== 'rest') chase = b;
       if (b.kind === 'crow' && !out && B.goods(b) && (b.st === 'beside' || b.st === 'stand') && !B.S.deal) shop = [x, y, q[2]];
       if (out && b.st !== 'leave' && b.st !== 'fall' && b.st !== 'rest') { const M = vp, c = q[2] < 0.05 ? dirOf(M, b.p, w, h) : [x - w / 2, y - h / 2], k = Math.min((w / 2 - pad) / Math.max(1e-3, Math.abs(c[0])), (h / 2 - pad) / Math.max(1e-3, Math.abs(c[1]))); x = w / 2 + c[0] * k; y = h / 2 + c[1] * k; const a = E.arrow[n++], pulse = red ? 1.25 + 0.2 * Math.sin(b.t * 20) : 1; a.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') rotate(' + (Math.atan2(c[1], c[0]) * 57.2958).toFixed(1) + ') scale(' + pulse.toFixed(2) + ')'); const col = b.kind === 'crow' ? BLUE : red ? RED : AMBER; if (a.getAttribute('fill') !== col) a.setAttribute('fill', col); show(a, true); } }
     for (; n < 2; n++) show(E.arrow[n], false);
-    warn(B.comings().length > 0); if (chase) F.pip.bird(1, chase.hold ? chase.hold.g : chase.p, chase.st === 'hold' ? W.ahead : chase.fw, chase.sw ? 2 * chase.r + chase.K.span : chase.K.span); else F.pip.bird(0);
+    V.chase = chase; /* (whose health the window shows: render/tags.js) */ warn(B.comings().length > 0); if (chase) F.pip.bird(1, chase.hold ? chase.hold.g : chase.p, chase.st === 'hold' ? W.ahead : chase.fw, chase.sw ? 2 * chase.r + chase.K.span : chase.K.span); else F.pip.bird(0);
     if (E.shop.hidden === !!shop) E.shop.hidden = !shop; if (shop) { V.shop = shop; E.shop.style.transform = 'translate(' + shop[0].toFixed(1) + 'px,' + Math.max(44, shop[1] - 46).toFixed(1) + 'px)'; } else V.shop = null; }
   function dirOf(M, p, w, h) { const x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13]; return [x * w, -y * h]; } // the way on the screen to a place behind the eye
 
