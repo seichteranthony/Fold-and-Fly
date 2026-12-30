@@ -57,7 +57,7 @@ FBF.main = (function () {
     if (G.snaps.length === 0) G.snaps.push(F.snapshot.make(G.E), F.snapshot.make(G.E)); // two, so the newest stays whole while the next one fills
   }
   async function build() { // the engine and the renderer on the current device
-    G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air); F.device.tune(G.E); // (build 319: the solver's lists as this device likes them)
+    if (F.proof) await F.proof.settle(G, status); /* build 373: at the first start on a GPU the new step goes beside the old one (proc/proof.js) */ G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air); F.device.tune(G.E); // (build 319: the solver's lists as this device likes them)
    
     F.engine.setHome(G.E, G.grow ? G.Gr.img : (G.Gr && G.Gr.big) || null); // build 156: a new device's engine takes home's image again
     G.R = await F.render.ready(F.render.create(G.gpu, G.E));

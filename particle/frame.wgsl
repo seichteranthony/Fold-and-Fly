@@ -114,6 +114,7 @@ const WODB: u32 = 32u; // particle/engine.js's WOODN / 16
 const WODN: u32 = 512u; const WODL: u32 = 1056u; // the lines at the most (WOODN), and where wod's limbs start: 2 vec4s for each of WODN places: (its spring and its mass where the line stands (N/m, kg), how far it bends there before it breaks (m), 0), (the way along it, and as whole numbers the place of the line under it plus 1 (0: none) and WODU times the place at which it breaks plus 1)
 const WODU: f32 = 1024.0; const WSW: u32 = 16u; // wst's words a place
 @group(0) @binding(51) var<storage, read_write> wst: array<atomic<u32>>; // the wood as it stands (Tony, 2026-12-26, on trees whose branches break: "2.", the weak wood): WSW words for each place: how far the line stands off its rest (m, f32 bits), 1 it broke here and 2 it is gone (it went with what broke); its speed (m/s), how many points press on it (the last search's); the push on it in the slot (N, in 1 / WODF), the count that the search makes; the line whose bend broke it, plus 1. Then the most that any of them stands off (m)
+@group(0) @binding(52) var<storage, read_write> lst: array<atomic<u32>>; // build 373: at the least joint of each piece that is not the plane, the place past its last joint (airA and hist, each step; glueJ clears it). 0: not known. So a small piece's kernels read its own few joints, where one thread read all joints of the frame up to build 372
 const WODF: f32 = 65536.0; const WODZ: f32 = 0.1; // the push's steps a N; the share of its critical damping that a swinging limb has (leaves in the air: Claude's number)
 
 var<workgroup> wa: array<vec4<f32>, 64>;
@@ -166,33 +167,29 @@ fn outer(a: vec3<f32>, b: vec3<f32>) -> mat3x3<f32> { return mat3x3<f32>(a * b.x
 const I3 = mat3x3<f32>(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0));
 
 fn ev4(i: u32) -> vec4<f32> { return vec4<f32>(select(0.0, 1.0, i == 0u), select(0.0, 1.0, i == 1u), select(0.0, 1.0, i == 2u), select(0.0, 1.0, i == 3u)); } // the unit vector i, with no array indexed at run time
-fn gcol(i: u32, p: u32, r: u32, c: f32, s: f32) -> vec4<f32> { // column i of a Jacobi turn on the pair (p, r): its column p is c e_p - s e_r, its column r is s e_p + c e_r
-  if (i == p) { return c * ev4(p) - s * ev4(r); }
-  if (i == r) { return s * ev4(p) + c * ev4(r); }
-  return ev4(i);
-}
-fn horn(A: mat3x3<f32>, B: mat3x3<f32>) -> vec4<f32> { // the turn R that makes tr(R^T (A + B)) largest: Horn's quaternion by 8 Jacobi sweeps on his 4 by 4 matrix, as test/cpu_step.js's bestTurn (build 119:
+fn jac(pp: f32, rr: f32, pr: f32) -> vec3<f32> { // a Jacobi turn that takes the number pr between the numbers pp and rr of the diagonal to nothing: (t, c, s), t the turn's tangent
+  if (pr == 0.0) { return vec3<f32>(0.0, 1.0, 0.0); } let th = (rr - pp) / (2.0 * pr); let t = select(-1.0, 1.0, th >= 0.0) / (abs(th) + sqrt(th * th + 1.0)); let c = inverseSqrt(t * t + 1.0); return vec3<f32>(t, c, t * c); }
+fn horn(A: mat3x3<f32>, B: mat3x3<f32>) -> vec4<f32> { // the turn R that makes tr(R^T (A + B)) largest: Horn's quaternion by at most 8 Jacobi sweeps on his 4 by 4 matrix, as test/cpu_step.js's bestTurn (build 119:
   // Mueller's 12 steps left 0.06% of a turn, so the GPU's start sat 17 um from the CPU step's in a slot of h). The fit passes A exactly symmetric and B small: A then adds exactly nothing to the matrix's
   // first row, which takes B's precision, so a frame at rest gets no turn at all (build 106)
   let C = A + B; let c00 = C[0].x; let c11 = C[1].y; let c22 = C[2].z; let s01 = C[0].y + C[1].x; let s02 = C[2].x + C[0].z; let s12 = C[1].z + C[2].y; // C[c][r]: row r, column c
   let a = vec3<f32>((A[1].z - A[2].y) + (B[1].z - B[2].y), (A[2].x - A[0].z) + (B[2].x - B[0].z), (A[0].y - A[1].x) + (B[0].y - B[1].x)); // c21 - c12, c02 - c20, c10 - c01
-  var N = mat4x4<f32>(vec4<f32>(c00 + c11 + c22, a), vec4<f32>(a.x, c00 - c11 - c22, s01, s02), vec4<f32>(a.y, s01, -c00 + c11 - c22, s12), vec4<f32>(a.z, s02, s12, -c00 - c11 + c22));
-  var V = mat4x4<f32>(ev4(0u), ev4(1u), ev4(2u), ev4(3u));
-  for (var sw = 0; sw < 8; sw++) {
-    for (var p = 0u; p < 3u; p++) {
-      for (var r = p + 1u; r < 4u; r++) {
-        let ep = ev4(p); let er = ev4(r); let Nr = N * er; let apr = dot(ep, Nr);
-        if (apr == 0.0) { continue; }
-        let th = (dot(er, Nr) - dot(ep, N * ep)) / (2.0 * apr); let t = select(-1.0, 1.0, th >= 0.0) / (abs(th) + sqrt(th * th + 1.0)); let c = 1.0 / sqrt(t * t + 1.0); let s = t * c;
-        let G = mat4x4<f32>(gcol(0u, p, r, c, s), gcol(1u, p, r, c, s), gcol(2u, p, r, c, s), gcol(3u, p, r, c, s));
-        N = transpose(G) * (N * G); V = V * G;
-      }
-    }
+  var d = vec4<f32>(c00 + c11 + c22, c00 - c11 - c22, -c00 + c11 - c22, -c00 - c11 + c22); var e = a; var h = vec3<f32>(s01, s02, s12); // his matrix: its diagonal, its places 01, 02, 03 and 12, 13, 23
+  var v0 = ev4(0u); var v1 = ev4(1u); var v2 = ev4(2u); var v3 = ev4(3u);
+  for (var sw = 0; sw < 8; sw++) { // build 373: a turn changes two rows and two columns, so it works on their numbers alone, and once a sweep turns by nothing that f32 holds, the matrix is done (4 to 5 sweeps). Up to build 372 each of 48 turns multiplied whole matrices, in one thread, three times in a step
+    var big = 0.0; var q = vec3<f32>(0.0); var u = vec2<f32>(0.0); var w = vec2<f32>(0.0); var z = vec4<f32>(0.0);
+    q = jac(d.x, d.y, e.x); big = max(big, abs(q.x)); d.x -= q.x * e.x; d.y += q.x * e.x; e.x = 0.0; u = vec2<f32>(e.y, e.z); w = vec2<f32>(h.x, h.y); e = vec3<f32>(e.x, q.y * u - q.z * w); h = vec3<f32>(q.z * u + q.y * w, h.z); z = q.y * v0 - q.z * v1; v1 = q.z * v0 + q.y * v1; v0 = z;
+    q = jac(d.x, d.z, e.y); big = max(big, abs(q.x)); d.x -= q.x * e.y; d.z += q.x * e.y; e.y = 0.0; u = vec2<f32>(e.x, e.z); w = vec2<f32>(h.x, h.z); { let g = q.y * u - q.z * w; let k = q.z * u + q.y * w; e = vec3<f32>(g.x, e.y, g.y); h = vec3<f32>(k.x, h.y, k.y); } z = q.y * v0 - q.z * v2; v2 = q.z * v0 + q.y * v2; v0 = z;
+    q = jac(d.x, d.w, e.z); big = max(big, abs(q.x)); d.x -= q.x * e.z; d.w += q.x * e.z; e.z = 0.0; u = vec2<f32>(e.x, e.y); w = vec2<f32>(h.y, h.z); e = vec3<f32>(q.y * u - q.z * w, e.z); h = vec3<f32>(h.x, q.z * u + q.y * w); z = q.y * v0 - q.z * v3; v3 = q.z * v0 + q.y * v3; v0 = z;
+    q = jac(d.y, d.z, h.x); big = max(big, abs(q.x)); d.y -= q.x * h.x; d.z += q.x * h.x; h.x = 0.0; u = vec2<f32>(e.x, h.y); w = vec2<f32>(e.y, h.z); { let g = q.y * u - q.z * w; let k = q.z * u + q.y * w; e = vec3<f32>(g.x, k.x, e.z); h = vec3<f32>(h.x, g.y, k.y); } z = q.y * v1 - q.z * v2; v2 = q.z * v1 + q.y * v2; v1 = z;
+    q = jac(d.y, d.w, h.y); big = max(big, abs(q.x)); d.y -= q.x * h.y; d.w += q.x * h.y; h.y = 0.0; u = vec2<f32>(e.x, h.x); w = vec2<f32>(e.z, h.z); { let g = q.y * u - q.z * w; let k = q.z * u + q.y * w; e = vec3<f32>(g.x, e.y, k.x); h = vec3<f32>(g.y, h.y, k.y); } z = q.y * v1 - q.z * v3; v3 = q.z * v1 + q.y * v3; v1 = z;
+    q = jac(d.z, d.w, h.z); big = max(big, abs(q.x)); d.z -= q.x * h.z; d.w += q.x * h.z; h.z = 0.0; u = vec2<f32>(e.y, h.x); w = vec2<f32>(e.z, h.y); { let g = q.y * u - q.z * w; let k = q.z * u + q.y * w; e = vec3<f32>(e.x, g.x, k.x); h = vec3<f32>(g.y, k.y, h.z); } z = q.y * v2 - q.z * v3; v3 = q.z * v2 + q.y * v3; v2 = z;
+    if (big < 1e-6) { break; }
   }
-  var vb = V[0]; var nb = N[0].x; // the eigenvector of the largest eigenvalue (the first on a tie)
-  if (N[1].y > nb) { vb = V[1]; nb = N[1].y; }
-  if (N[2].z > nb) { vb = V[2]; nb = N[2].z; }
-  if (N[3].w > nb) { vb = V[3]; nb = N[3].w; }
+  var vb = v0; var nb = d.x; // the eigenvector of the largest eigenvalue (the first on a tie)
+  if (d.y > nb) { vb = v1; nb = d.y; }
+  if (d.z > nb) { vb = v2; nb = d.z; }
+  if (d.w > nb) { vb = v3; nb = d.w; }
   let sg = select(1.0, -1.0, vb.x < 0.0); // Horn's (w, x, y, z), as (x, y, z, w) with w >= 0
   return normalize(sg * vec4<f32>(vb.y, vb.z, vb.w, vb.x));
 }
@@ -352,28 +349,16 @@ fn addLink(k: u32, end: u32, d: vec3<f32>, qJ: vec4<f32>, qO: vec4<f32>, J: ptr<
   (*J).g1 += gpos; (*J).A += Hpp;
 }
 fn stickC(k: u32) -> vec3<f32> { let lk = lnk[k]; return dif(xC(lk.y), xC(lk.x)); } // link k's vector x_j - x_i at the solve's places
-fn addPoint(k: u32, end: u32, J: ptr<function, J6>) { // stick k's point's share of its joint's gradient and block (its weight on the joint's end)
-  if (!hasPoint(k)) { return; }
+fn addPoint(k: u32, end: u32, J: ptr<function, J6>) { // stick k's point's share of its joint's gradient and block (its weight on the joint's end). The caller has seen that it has one (hasPoint)
   let lk = lnk[k]; let T = pointT(k, movC(lk.x), movC(lk.y)); let w = pointW(k, end);
   (*J).g1 += w * T.g; (*J).A += (w * w) * T.H;
 }
 fn pointAt(k: u32, end: u32, dx: vec3<f32>) -> f32 { // stick k's point's energy with its joint (at end 0: i, 1: j) moved by dx
-  if (!hasPoint(k)) { return 0.0; }
   let lk = lnk[k]; return pointT(k, movC(lk.x) + select(dx, vec3<f32>(0.0), end == 1u), movC(lk.y) + select(vec3<f32>(0.0), dx, end == 1u)).E;
 }
 fn addPlanes(J: u32, S6: ptr<function, J6>) { // joint J's planes at the solve's places
   let P = movC(J);
-  for (var p = 0u; p < nplanes(J); p++) { let T = planeT(J, p, P); (*S6).g1 += T.g; (*S6).A += T.H; }
-}
-fn gradJ(J: u32, q: vec4<f32>) -> J6 { // joint J's links at the solve's places, in its own order (their sticks' points in them), then its planes
-  let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
-  var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z);
-  for (var e = inc[J]; e < inc[J + 1u]; e++) {
-    let k = inc[e] >> 1u; if (past(k)) { continue; } let end = inc[e] & 1u; let lk = lnk[k];
-    addLink(k, end, stickC(k), q, qc[select(lk.y, lk.x, end == 1u)], &S6); addPoint(k, end, &S6);
-  }
-  addPlanes(J, &S6);
-  return S6;
+  let np = nplanes(J); for (var p = 0u; p < np; p++) { let T = planeT(J, p, P); (*S6).g1 += T.g; (*S6).A += T.H; }
 }
 fn inv3(M: mat3x3<f32>) -> mat3x3<f32> { // the inverse of a symmetric positive 3 by 3, scaled to a unit diagonal first
   let s = 1.0 / sqrt(max(vec3<f32>(M[0].x, M[1].y, M[2].z), vec3<f32>(1e-30)));
@@ -394,7 +379,7 @@ fn solveR(S6: J6) -> array<vec3<f32>, 2> { // build 362: solveJ's step for a who
 }
 const F_SUB = 2u; const F_TOUCH = 4u; const F_RS = 8u; const F_HOLD = 32u; const F_HIT = 64u; const F_J = 8u; const F_LOST = 65536u; /* (F_LOST, build 255: in the summary alone) */ // the slot's flags: an impact's slot shorter than h, contacts, BDF2 restarts (the slot's time changed), the catch holds the plane, build 208: a contact comes in faster than the stop speed; and from bit F_J the slot's j (h / 2^j)
 fn held() -> bool { return (flags() & F_HOLD) != 0u; }
-override TOUCH: bool = true; // false in the pipelines for a slot without contacts (sweepF, gradF, startGF, linePF): they hold no contact code, so they run as fast as a step without a world. Each kernel of a pair returns at once in a slot of the other kind
+override TOUCH: bool = true; // false in the pipelines of the short list for free flight (sweepF, gradF, blkKF, blkDF; particle/engine.js's calm): they hold no contact code. Up to build 372 every step with a search for contacts ran both kernels of each pair, and the one for the other kind of slot returned at once: 33 dispatches of some 7 us on the phone. From build 373 on such a step runs the one with contact code alone, which looks at contacts only where a joint or a stick has one
 fn yh() -> u32 { return 2u * D.s.x; } // the slot's header: (its time, the solve's step hh, flags, its contacts), (the plane's middle's velocity, the fastest approach), BDF2's weights (a0, a1, a2, w), and the glue's four relaxations' springs in the slot (armM)
 fn yp(j: u32) -> u32 { return 2u * D.s.x + 4u + 7u * j; } // joint j's planes
 fn ys(k: u32) -> u32 { return 9u * D.s.x + 4u + 3u * k; } // stick k's point
@@ -444,7 +429,7 @@ fn onLeg(j: u32, p: u32) -> bool { return (bitcast<u32>(yb[yp(j)].x) & 16u) != 0
 fn onTurf(j: u32, p: u32) -> bool { return yb[yp(j) + 2u + 2u * p].x > 1.5; } // build 284: joint j's plane p is the turf's blades, which give, so nothing stops there and no slot is short for it
 fn planeFr(j: u32, p: u32) -> vec4<f32> { let c = yb[yp(j)]; let b = yb[yp(j) + 2u + 2u * p]; return vec4<f32>(c.y, c.z, b.y, b.z); } // build 176: joint j's friction on its plane p (touchJ's)
 fn planeT(j: u32, p: u32, dP: vec3<f32>) -> TT { let a = yb[yp(j) + 1u + 2u * p]; let b = yb[yp(j) + 2u + 2u * p]; return tterm(dP, a.xyz, a.w, b.w, planeFr(j, p)); }
-fn planesE(j: u32, dP: vec3<f32>) -> f32 { var E = 0.0; for (var p = 0u; p < nplanes(j); p++) { E += planeT(j, p, dP).E; } return E; } // joint j's planes' energy with the joint moved by dP since the slot's start
+fn planesE(j: u32, dP: vec3<f32>) -> f32 { var E = 0.0; let np = nplanes(j); for (var p = 0u; p < np; p++) { E += planeT(j, p, dP).E; } return E; } // joint j's planes' energy with the joint moved by dP since the slot's start
 fn hasPoint(k: u32) -> bool { return TOUCH && k < D.s.y && yb[ys(k) + 2u].y > 0.5; }
 fn pointT(k: u32, dPi: vec3<f32>, dPj: vec3<f32>) -> TT { let a = yb[ys(k)]; let t = yb[ys(k) + 2u].x; return tterm((1.0 - t) * dPi + t * dPj, a.xyz, a.w, yb[ys(k) + 1u].w, frameFr()); } // stick k's point with its joints moved by dPi and dPj
 fn movC(j: u32) -> vec3<f32> { return dif(xC(j), xP(j)); } // joint j's move since the slot's start, at the solve's place
@@ -544,16 +529,18 @@ fn triNear(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> vec4<f32> 
   if (va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0) { let w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); return vec4<f32>(b + w * (c - b), 0.0); }
   let dn = 1.0 / (va + vb + vc); return vec4<f32>(a + ab * (vb * dn) + ac * (vc * dn), 1.0);
 }
-fn meshPl(p: vec3<f32>, r: f32) -> vec4<f32> { // build 198 (proc/world.js's meshPlane): the mesh's plane for a ball of radius r at p (x and y from the mesh's corner, z over the ground's height): (normal, p's height over the
-  // plane). Above the ground: square to the way from the nearest point of the triangles in the 3 by 3 cells around p, or the face's own plane when that point lies inside a face. Under it: the face
+fn meshPl(p: vec3<f32>, r: f32, far: f32) -> vec4<f32> { // build 198 (proc/world.js's meshPlane): the mesh's plane for a ball of radius r at p (x and y from the mesh's corner, z over the ground's height): (normal, p's height over the
+  // plane). far (build 373): how far over the ground a plane still counts for the one who asks. A ball that stands higher over the tallest corner near it gets w 1e28, and the others look only at the cells that such a plane can lie in, the same planes as before. Up to build 372 each joint worked through all 18 triangles around it in each search, also 50 m up. Above the ground: square to the way from the nearest point of the triangles in the 3 by 3 cells around p, or the face's own plane when that point lies inside a face. Under it: the face
   // of the triangle under p. w is 1e30 outside the mesh (the flat ground there)
   let N = Wd.mn.x; let u = p.x / Wd.m.z; let v = p.y / Wd.m.z;
   if (Wd.mn.y == 0u || !(u >= 0.0 && v >= 0.0 && u < f32(N) && v < f32(N))) { return vec4<f32>(0.0, 0.0, 1.0, 1e30); }
-  let i = min(u32(floor(u)), N - 1u); let j = min(u32(floor(v)), N - 1u); let T = mtri(i, j, u - f32(i) < v - f32(j));
+  let i = min(u32(floor(u)), N - 1u); let j = min(u32(floor(v)), N - 1u);
+  let R = far + r; let a = R / Wd.m.z; let i0 = max(select(i - 1u, 0u, i == 0u), u32(max(u - a, 0.0))); let i1 = min(min(N - 1u, i + 1u), u32(u + a)); let j0 = max(select(j - 1u, 0u, j == 0u), u32(max(v - a, 0.0))); let j1 = min(min(N - 1u, j + 1u), u32(v + a));
+  var top = -1e30; for (var jj = j0; jj <= j1 + 1u; jj++) { for (var ii = i0; ii <= i1 + 1u; ii++) { top = max(top, mh(ii, jj)); } } if (p.z - top > R) { return vec4<f32>(0.0, 0.0, 1.0, 1e28); }
+  let T = mtri(i, j, u - f32(i) < v - f32(j));
   let nf = normalize(cross(T[1] - T[0], T[2] - T[0])); let hz = p.z - (T[0].z - (nf.x * (p.x - T[0].x) + nf.y * (p.y - T[0].y)) / nf.z);
   if (hz < 0.0) { return vec4<f32>(nf, dot(nf, p - T[0]) - r); }
   var best = 1e30; var q = vec3<f32>(0.0); var fq = vec3<f32>(0.0, 0.0, 1.0); var inside = 0.0;
-  let j0 = select(j - 1u, 0u, j == 0u); let j1 = min(N - 1u, j + 1u); let i0 = select(i - 1u, 0u, i == 0u); let i1 = min(N - 1u, i + 1u);
   for (var jj = j0; jj <= j1; jj++) { for (var ii = i0; ii <= i1; ii++) { for (var t = 0u; t < 2u; t++) {
     let U = mtri(ii, jj, t == 1u); let c = triNear(p, U[0], U[1], U[2]); let e = p - c.xyz; let d2 = dot(e, e);
     if (d2 < best) { best = d2; q = c.xyz; inside = c.w; fq = normalize(cross(U[1] - U[0], U[2] - U[0])); }
@@ -571,29 +558,39 @@ fn groundZ(xw: f32, yw: f32) -> f32 { // build 198 (proc/world.js's heightAt): t
   let hd = mh(i, j + 1u); return Wd.g.x + (ha + fv * (hd - ha) + fu * (hc - hd));
 }
 fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (S.acc.xyz + airPush(j)); } // a joint's implicit Euler move over dt, with the air's push (test/cpu_step.js's pull)
-@compute @workgroup_size(64) fn touchJ(@builtin(global_invocation_id) gi: vec3<u32>) { // a joint's planes on the slot's move (D.a.x 0: the step's implicit Euler move over h; 1: a substep's own move, only in a substep; 2 (build 180): after a round, the slot's
+const NEAR: f32 = 0.01; // build 373: the first search of a step (D.a.x 0) keeps, for each joint and each stick with nothing within its reach and this much more (m), how far that is. The step's later searches start from the same place, so while they reach no farther they end at once
+// Build 373: what the searches found, for the kernels that work through the contacts in one workgroup (tdecide, rstop, rsolve, press). Each of the searches' workgroups leaves a mask of its joints or its sticks with a contact (ymk: four halves of 16 bits as whole numbers), and tdecide makes the list from them (ycl: its length, then a vec4
+// each: the row, as rowPt numbers them, in their order). Up to build 372 each of these kernels read through all joints and all sticks, up to 84 reads one after the other, four to seven times in a step
+fn ymk(w: u32) -> u32 { return 17u * D.s.x + 4u + 3u * D.s.y + w; } // the mask of workgroup w: the joints' first, then the sticks'
+fn ycl() -> u32 { return ymk(jgs() + (D.s.y + 63u) / 64u); } // the list
+fn jgs() -> u32 { return (D.s.x + 63u) / 64u; }
+fn mark(li: u32, w: u32, on: bool) { let m = umask(li, on); if (li == 0u) { yb[ymk(w)] = vec4<f32>(vec4<u32>(m.x & 0xffffu, m.x >> 16u, m.y & 0xffffu, m.y >> 16u)); } }
+fn maskAt(w: u32) -> vec2<u32> { let m = vec4<u32>(yb[ymk(w)] + 0.5); return vec2<u32>(m.x | (m.y << 16u), m.z | (m.w << 16u)); }
+@compute @workgroup_size(64) fn touchJ(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { let j = 64u * wg.x + li; if (j < D.s.x) { planesOf(j); } mark(li, wg.x, j < D.s.x && nplanes(j) > 0u); }
+fn planesOf(j: u32) { // a joint's planes on the slot's move (D.a.x 0: the step's implicit Euler move over h; 1: a substep's own move, only in a substep; 2 (build 180): after a round, the slot's
   // move and the solve's own move so far, from the slot's start to xc, both: the floor's reach): the ground's and the capsules', its 3 nearest by gap
-  let j = gi.x;
-  if (j >= D.s.x) { return; }
   var dt = S.t.x;
   if (D.a.x == 1u) { if ((flags() & F_SUB) == 0u) { return; } dt = slotDt(); }
   if (D.a.x == 2u) { dt = slotDt(); }
   let o = yp(j);
-  if (Wd.n.y == 0u || trn[2u * j + 1u].w > 1.5) { yb[o] = vec4<f32>(0.0); return; } // build 208: a joint that is not in the step touches nothing. Before, a part that had left on the ground still touched it, and kept the plane's slots on the ground's way while it lay in the ground's mesh
+  if (Wd.n.y == 0u || trn[2u * j + 1u].w > 1.5) { yb[o] = vec4<f32>(0.0, 0.0, 0.0, select(0.0, yb[o].w, D.a.x == 2u)); return; } // (w: its piece, as below) build 208: a joint that is not in the step touches nothing. Before, a part that had left on the ground still touched it, and kept the plane's slots on the ground's way while it lay in the ground's mesh
   let xa = ab(xP(j)); let mv = slotMove(j, dt); let ya = xa + mv; let mg = Wd.t.x; let re = D.a.x == 2u; let xs = select(xa, ab(xC(j)), re); // xs: the solve's place (the slot's start when not a round's search)
+  let hp = max(distance(xa, ya), select(0.0, distance(xa, xs), re)); let hop = hp + woodOff(); // how far the joint may go in this slot, for the far tests (build 373: the longer of its two moves, where it was their sum)
+  let h0 = yb[o]; if (D.a.x != 0u && (bitcast<u32>(h0.x) & 7u) == 0u && hop <= yb[o + 1u].x) { return; } // build 373: nothing lies within its reach (NEAR)
   let xp = xP(j); let sG = (xp.h.z - Wd.g.x) + xp.l.z; // build 183: the joint's height over the ground from its place's high and low parts, so that the stiff push holds the f32 rounding of a height of a few mm and not of a place.
   // xa's rounding (up to 3e-8 m with the ground 0.49 m below the middle) and the ground's own (the CPU step held it in f64) times the ground's stiffness put about 1 mN on each wheel, and the end's rigid
   // correction turned that into a rigid move up to 30% off the CPU step's on the wheels
   var g0 = 1e30; var g1 = 1e30; var g2 = 1e30; var p0 = vec4<f32>(0.0); var p1 = vec4<f32>(0.0); var p2 = vec4<f32>(0.0); var k0 = 0.0; var k1 = 0.0; var k2 = 0.0; var q0 = 0.0; var q1 = 0.0; var q2 = 0.0; // q: 1 for the ground's plane
   let gk = gearOf(j); let rw = select(0.0, Wd.m.w, gk == 1u); // build 198: a wheel touches at its rim, its radius out from its joint
   var dp = 0u; // build 208: 8 for a joint that the ground lets pass (deep reads it)
-  let hop = distance(xa, ya) + select(0.0, distance(xa, xs), re) + woodOff(); // how far the joint may go in this slot, for the wood's far lines
-  let nk = (Wd.n.z + 31u) / 32u; var k = 0u; var near = 0u;
+  let nk = (Wd.n.z + 31u) / 32u; var k = 0u; var near = 0u; var clr = true; let far = max(mg, TURF_TOP) + hp + NEAR; // clr: nothing is near (NEAR)
   for (var c = 0u; ; c++) { // the ground first, then the capsules in order, then the wood's near lines in order; each kept in order of gap, ties in this order
-    var cc = c - 1u; if (c > Wd.n.x) { while (near == 0u && k < nk) { near = woodNear(k, xa, vec3<f32>(0.0), rw + mg + hop); k++; } if (near == 0u) { break; } cc = Wd.n.x + 32u * (k - 1u) + firstTrailingBit(near); near &= near - 1u; }
+    var cc = c - 1u; if (c > Wd.n.x) { while (near == 0u && k < nk) { near = woodNear(k, xa, vec3<f32>(0.0), rw + mg + hop + NEAR); k++; } if (near == 0u) { break; } cc = Wd.n.x + 32u * (k - 1u) + firstTrailingBit(near); near &= near - 1u; clr = false; }
+    else if (c > 0u) { if (lineFar(cc, xa, rw + mg + hop + NEAR)) { continue; } clr = false; } // build 373: the scene's own capsules (two trees near home) as the wood's lines
     var g = 1e30; var pl = vec4<f32>(0.0); var kk = 0.0; var qw = 0.0; var tf = vec2<f32>(0.0); var gt = 1e30;
     if (c == 0u) { // the ground: its mesh (build 198), or the flat ground outside it. pl: (normal, the joint's height over the plane at the slot's start)
-      let mp = meshPl(vec3<f32>((xp.h.x - Wd.m.x) + xp.l.x, (xp.h.y - Wd.m.y) + xp.l.y, sG), rw); // sG: the joint's height over the ground's height (build 183)
+      let mp = meshPl(vec3<f32>((xp.h.x - Wd.m.x) + xp.l.x, (xp.h.y - Wd.m.y) + xp.l.y, sG), rw, far); // sG: the joint's height over the ground's height (build 183)
+      if (select(mp.w, select(1e30, xa.z - Wd.g.x - rw, Wd.mn.z == 0u), mp.w > 1e29) <= far) { clr = false; }
       if (mp.w < 1e29) { g = mp.w + min(0.0, min(dot(mp.xyz, mv), dot(mp.xyz, xs - xa))); pl = mp; } else if (Wd.mn.z == 0u) { g = min(min(xa.z, ya.z), xs.z) - Wd.g.x - rw; pl = vec4<f32>(0.0, 0.0, 1.0, sG - rw); } // build 199: no ground outside the valley's mesh
       if (gk == 0u && g < 1e29) { tf = turfAt(pl.w, -dot(pl.xyz, mv), select(0.0, -dot(pl.xyz, xs - xa), re), give(dot(pl.xyz, vel[j].xyz), TURF_BACK)); gt = g - tf.x; g += TURF_SOIL; pl.w += TURF_SOIL; } // build 284 (test/cpu_step.js's touch): a joint of the frame meets the turf's blades first, and the hard soil TURF_SOIL under the drawn ground. A wheel and a pin stand on the drawn ground
       kk = select(Wd.g.z, legK(pl.xyz, vel[j].xyz), gk != 0u); // build 212: the ground pushes a wheel or a pin through its leg's spring
@@ -613,7 +610,8 @@ fn slotMove(j: u32, dt: f32) -> vec3<f32> { return dt * vel[j].xyz + dt * dt * (
   let mu = Wd.g.w; let mc = select(mu, 0.5 * mu, gk == 2u); let ma = select(mc, Wd.q.z, gk == 1u); let tq = trn[2u * j]; // build 176 (test/cpu_step.js's frOf): a wheel rolls along its way with the rolling friction and
   // grips across it with the frame's; the tail's pin drags at half the frame's friction (build 94); every other joint grips with the frame's
   let d0 = select(vec2<f32>(0.0), rollWay(tq, p0.xyz), gk == 1u && g0 < 1e29); let d1 = select(vec2<f32>(0.0), rollWay(tq, p1.xyz), gk == 1u && g1 < 1e29); let d2 = select(vec2<f32>(0.0), rollWay(tq, p2.xyz), gk == 1u && g2 < 1e29);
-  yb[o] = vec4<f32>(bitcast<f32>(cnt | dp | select(0u, 16u, gk != 0u)), ma, mc, 0.0); // the joint's planes, the friction along a wheel's rolling way and across it; each plane as (normal, the joint's height over it at the slot's start), (1 for the ground's plane and softOf's mark under 0 for a limb's, the rolling way in
+  if (cnt == 0u) { p0 = vec4<f32>(select(-1.0, hop + NEAR, clr && dp == 0u), 0.0, 0.0, 0.0); } // build 373: with no plane, how far it is clear (below 0: it is not)
+  yb[o] = vec4<f32>(bitcast<f32>(cnt | dp | select(0u, 16u, gk != 0u)), ma, mc, select(0.0, h0.w, re)); /* (w: after a round, the joint's piece stays, as hist wrote it: lineP takes it) */ // the joint's planes, the friction along a wheel's rolling way and across it; each plane as (normal, the joint's height over it at the slot's start), (1 for the ground's plane and softOf's mark under 0 for a limb's, the rolling way in
   // the plane's tangents, stiffness)
   yb[o + 1u] = p0; yb[o + 2u] = vec4<f32>(q0, d0, k0); yb[o + 3u] = p1; yb[o + 4u] = vec4<f32>(q1, d1, k1);
   yb[o + 5u] = p2; yb[o + 6u] = vec4<f32>(q2, d2, k2);
@@ -631,28 +629,28 @@ fn rollWay(q: vec4<f32>, n: vec3<f32>) -> vec2<f32> { // build 176 (test/cpu_ste
   var a = qrot(q, vec3<f32>(1.0, 0.0, 0.0)); a -= dot(a, n) * n; let al = length(a); if (!(al > 1e-6)) { return vec2<f32>(0.0); }
   let f = cross(n, a / al); let tb = tangents(n); return vec2<f32>(dot(f, tb[0]), dot(f, tb[1]));
 }
-@compute @workgroup_size(64) fn touchS(@builtin(global_invocation_id) gi: vec3<u32>) { // a stick's point on the nearest capsule that meets it between its joints on the slot's move (5 samples of the move), as touchJ
-  let k = gi.x;
-  if (k >= D.s.y) { return; }
+@compute @workgroup_size(64) fn touchS(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { let k = 64u * wg.x + li; if (k < D.s.y) { pointOf(k); } mark(li, jgs() + wg.x, k < D.s.y && hasPoint(k)); }
+fn pointOf(k: u32) { // a stick's point on the nearest capsule that meets it between its joints on the slot's move (5 samples of the move), as touchJ
   var dt = S.t.x;
   if (D.a.x == 1u) { if ((flags() & F_SUB) == 0u) { return; } dt = slotDt(); }
   if (D.a.x == 2u) { dt = slotDt(); } // build 180: after a round, the slot's move and the solve's own move so far (touchJ)
-  let o = ys(k);
+  let o = ys(k); let clear = select(-1.0, yb[o + 1u].x, D.a.x != 0u && yb[o + 2u].y < 0.5); if (clear > 1e29) { return; } // build 373 (NEAR): how far the step's first search found nothing near this stick. 1e30: it has no body
   yb[o + 2u] = vec4<f32>(0.0);
-  if (Wd.n.y == 0u || (mrk[k] & (B_SNAP | B_SEV | B_FREE | B_GONE)) != 0u) { return; } // (build 247: B_GONE: a stick that is not built, or of a part that left, touches nothing, as its joints do from build 208 on) // a snapped or severed stick has no body between its joints (nor one that is free for now, build 239): each half folds away at its glue's break moment over L / 2 (about 0.2 N), against about 7 N for the snap
+  if (Wd.n.y == 0u || (mrk[k] & (B_SNAP | B_SEV | B_FREE | B_GONE)) != 0u) { yb[o + 1u] = vec4<f32>(1e30, 0.0, 0.0, 0.0); return; } // (build 247: B_GONE: a stick that is not built, or of a part that left, touches nothing, as its joints do from build 208 on) // a snapped or severed stick has no body between its joints (nor one that is free for now, build 239): each half folds away at its glue's break moment over L / 2 (about 0.2 N), against about 7 N for the snap
   let lk = lnk[k]; let xi = ab(xP(lk.x)); let xj = ab(xP(lk.y)); let mi = slotMove(lk.x, dt); let mj = slotMove(lk.y, dt); let mg = Wd.t.x;
   var bg = 1e30; var bc = 0u; var bt = 0.0;
-  let xm = 0.5 * (xi + xj); let hop = mg + max(length(mi), length(mj)) + select(0.0, max(distance(ab(xC(lk.x)), xi), distance(ab(xC(lk.y)), xj)), D.a.x == 2u) + woodOff(); // how far the stick may go in this slot, for the wood's far lines
-  let nk = (Wd.n.z + 31u) / 32u; var kw = 0u; var near = 0u;
+  let xm = 0.5 * (xi + xj); let hop = max(max(length(mi), length(mj)), select(0.0, max(distance(ab(xC(lk.x)), xi), distance(ab(xC(lk.y)), xj)), D.a.x == 2u)) + woodOff(); // how far the stick may go in this slot, for the far tests
+  if (hop <= clear) { return; } let nk = (Wd.n.z + 31u) / 32u; var kw = 0u; var near = 0u; var clr = true; let hl = 0.5 * length(xj - xi);
   for (var e = 0u; ; e++) {
-    var c = e; if (e >= Wd.n.x) { while (near == 0u && kw < nk) { near = woodNear(kw, xm, 0.5 * (xj - xi), hop); kw++; } if (near == 0u) { break; } c = Wd.n.x + 32u * (kw - 1u) + firstTrailingBit(near); near &= near - 1u; }
+    var c = e; if (e >= Wd.n.x) { while (near == 0u && kw < nk) { near = woodNear(kw, xm, 0.5 * (xj - xi), mg + hop + NEAR); kw++; } if (near == 0u) { break; } c = Wd.n.x + 32u * (kw - 1u) + firstTrailingBit(near); near &= near - 1u; }
+    else if (lineFar(c, xm, hl + mg + hop + NEAR)) { continue; } clr = false; // build 373: up to build 372 each stick took 5 to 10 samples on each of the 8 capsules near home, wherever it flew
     let Lb = limbOf(c, dt); if (Lb.gone) { continue; } let i0 = xi - Lb.u; let j0 = xj - Lb.u;
     let Ar = capA(c); let A = Ar.xyz; let B = capB(c); let r = Ar.w; var dm = 1e30; var tm = 0.0;
     for (var f = 0u; f < 5u; f++) { let fr = 0.25 * f32(f); let w = segSeg(i0 + fr * (mi - Lb.du), j0 + fr * (mj - Lb.du), A, B); if (w.z < dm) { dm = w.z; tm = w.x; } }
     if (D.a.x == 2u) { let ci = ab(xC(lk.x)) - xi; let cj = ab(xC(lk.y)) - xj; for (var f = 0u; f < 5u; f++) { let fr = 0.25 * f32(f); let w = segSeg(i0 + fr * (ci - Lb.du), j0 + fr * (cj - Lb.du), A, B); if (w.z < dm) { dm = w.z; tm = w.x; } } } // the solve's move's 5 samples
     if (dm < r + mg && tm > 0.02 && tm < 0.98 && dm - r < bg) { bg = dm - r; bc = c; bt = tm; }
   }
-  if (bg > 1e29) { return; }
+  if (bg > 1e29) { yb[o + 1u] = vec4<f32>(select(-1.0, hop + NEAR, clr), 0.0, 0.0, 0.0); return; }
   let Lb = limbOf(bc, dt); let mp = (1.0 - bt) * mi + bt * mj; let rel = capRel((1.0 - bt) * fromCap(xP(lk.x), bc) + bt * fromCap(xP(lk.y), bc) - Lb.u, bc); let nv = faceOut(rel, mp); // build 184: from the joints' high and low parts
   let w = giveW(Lb, nv); let pl = vec4<f32>(nv, dot(nv, rel) - capA(bc).w - dot(nv, Lb.du)); let q = softOf(Lb, w, nv, (1.0 - bt) * vel[lk.x].xyz + bt * vel[lk.y].xyz); wodCount(-q, pl, select(mp, (1.0 - bt) * (ab(xC(lk.x)) - xi) + bt * (ab(xC(lk.y)) - xj), D.a.x == 2u));
   yb[o] = pl; yb[o + 1u] = vec4<f32>(0.0, 0.0, 0.0, giveK(w)); yb[o + 2u] = vec4<f32>(bt, 1.0, q, 0.0); // (normal, the point's height over its plane at the slot's start), (0, stiffness), (t, 1, softOf's mark of a limb)
@@ -676,8 +674,15 @@ fn shareAt(d: vec3<f32>, vm: vec3<f32>, v2: f32, k2: f32) -> f32 { // build 326 
   let n = D.k.x; let nS = D.k.y; let free = D.a.x == 3u; let mode = select(D.a.x, 0u, free); let fl0 = uflags(li);
   if (mode == 1u && (fl0 & F_SUB) == 0u) { return; }
   if (Wd.n.z > 0u) { for (var s = li; s < WODN; s += 64u) { atomicStore(&wst[WSW * s + 7u], atomicExchange(&wst[WSW * s + 11u], 0u)); } } // the search's count of the points on each limb, for the next search's planes
-  var mv = vec4<f32>(0.0); var mx = vec4<f32>(0.0); let x0 = xP(min(pcs[3u * D.s.x], D.s.x - 1u)); // x0: the plane's lowest joint, from which its places are taken, so that f32 holds them
-  for (var j = li; j < n; j += 64u) { if (!onPlane(j)) { continue; } let m = 1.0 / pos[2u * j].w; mv += vec4<f32>(m * vel[j].xyz, m); let d = dif(xP(j), x0); mx += m * vec4<f32>(d, dot(d, d)); } // build 208 (test/cpu_step.js's step): the plane's own middle
+  var mv = vec4<f32>(0.0); var mx = vec4<f32>(0.0); let main = pcs[3u * D.s.x]; let x0 = xP(min(main, D.s.x - 1u)); // x0: the plane's lowest joint, from which its places are taken, so that f32 holds them
+  for (var j = li; j < n; j += 256u) { // build 208 (test/cpu_step.js's step): the plane's own middle. Build 373: four joints a turn, so that their reads wait for memory together
+    let q = min(vec4<u32>(j, j + 64u, j + 128u, j + 192u), vec4<u32>(n - 1u)); let on = vec4<u32>(pcs[q.x], pcs[q.y], pcs[q.z], pcs[q.w]) == vec4<u32>(main); let has = vec4<u32>(j, j + 64u, j + 128u, j + 192u) < vec4<u32>(n);
+    let p0 = pos[2u * q.x]; let l0 = pos[2u * q.x + 1u]; let v0 = vel[q.x]; let p1 = pos[2u * q.y]; let l1 = pos[2u * q.y + 1u]; let v1 = vel[q.y]; let p2 = pos[2u * q.z]; let l2 = pos[2u * q.z + 1u]; let v2 = vel[q.z]; let p3 = pos[2u * q.w]; let l3 = pos[2u * q.w + 1u]; let v3 = vel[q.w];
+    if (on.x && has.x) { let m = 1.0 / p0.w; mv += vec4<f32>(m * v0.xyz, m); let d = dif(X2(p0.xyz, l0.xyz), x0); mx += m * vec4<f32>(d, dot(d, d)); }
+    if (on.y && has.y) { let m = 1.0 / p1.w; mv += vec4<f32>(m * v1.xyz, m); let d = dif(X2(p1.xyz, l1.xyz), x0); mx += m * vec4<f32>(d, dot(d, d)); }
+    if (on.z && has.z) { let m = 1.0 / p2.w; mv += vec4<f32>(m * v2.xyz, m); let d = dif(X2(p2.xyz, l2.xyz), x0); mx += m * vec4<f32>(d, dot(d, d)); }
+    if (on.w && has.w) { let m = 1.0 / p3.w; mv += vec4<f32>(m * v3.xyz, m); let d = dif(X2(p3.xyz, l3.xyz), x0); mx += m * vec4<f32>(d, dot(d, d)); }
+  }
   wa[li] = mv; wb[li] = mx;
   workgroupBarrier();
   for (var s = 32u; s > 0u; s = s >> 1u) {
@@ -686,34 +691,42 @@ fn shareAt(d: vec3<f32>, vm: vec3<f32>, v2: f32, k2: f32) -> f32 { // build 326 
   }
   let vm = wa[0].xyz / wa[0].w; let xm = wb[0].xyz / wa[0].w; let k2 = wb[0].w / wa[0].w - dot(xm, xm); let v2 = dot(vm, vm); // xm: the plane's middle from x0; k2: the square of how far its mass lies from there (shareAt)
   workgroupBarrier();
-  let C = (n + nS + 63u) / 64u; let e0 = li * C; let e1 = select(min(e0 + C, n + nS), e0, free); var cnt = 0u;
-  var fast = -1e30; var gnd = 0.0; var hard = 0.0; var dm = 1e30; var fo = -1e30; var bj = NONE; var bx = vec3<f32>(0.0); var bn = vec3<f32>(0.0); // each lane a run of the list: the joints, then the sticks; gnd: a joint's plane is the ground's; fo, bj, bx, bn (build 181; build 208: of the plane's own): the lane's fastest contact, its approach, joint, place and normal
-  for (var e = e0; e < e1; e++) { // dm: the longest slot each approaching contact allows (build 122), its height over its plane at the slot's start, or one margin within the margin, over its approach
-    if (e < n) {
-      let np = nplanes(e); cnt += np; if (np == 0u) { continue; }
-      let mine = onPlane(e);
-      for (var p = 0u; p < np; p++) {
-        if (onTurf(e, p)) { continue; } if (onLeg(e, p)) { gnd = 1.0; continue; } hard = 1.0; // build 212: a leg takes the ground softly, so its contact is no hit and its slot stays whole
-        let q = -yb[yp(e) + 2u + 2u * p].x; if (fract(max(q, 0.0)) > 0.25) { continue; } // a light limb is no hit (softOf)
-        let a = yb[yp(e) + 1u + 2u * p]; var va = -dot(a.xyz, vel[e].xyz); if (mine) { va = max(va, -dot(a.xyz, vm) * shareAt(dif(xP(e), x0) - xm, vm, v2, k2)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); } // build 208: the plane's middle's speed counts for the plane's own contacts alone. Before, a square that only lay on the ground took the plane's speed, and it made every slot an impact's while the plane flew on
-        if (mine && va > fo) { fo = va; bj = e; bx = ab(xP(e)); bn = a.xyz; }
-        fast = max(fast, va); gnd = max(gnd, yb[yp(e) + 2u + 2u * p].x); if (va > 0.0) { dm = min(dm, max(a.w, Wd.t.x) / va); }
+  let gJ = (n + 63u) / 64u; let gT = gJ + (nS + 63u) / 64u; let jg = jgs(); var cnt = 0u; // each lane a workgroup of the searches (their masks): the joints', then the sticks'
+  var fast = -1e30; var gnd = 0.0; var hard = 0.0; var dm = 1e30; var fo = -1e30; var bj = NONE; var bx = vec3<f32>(0.0); var bn = vec3<f32>(0.0); // gnd: a joint's plane is the ground's; fo, bj, bx, bn (build 181; build 208: of the plane's own): the lane's fastest contact, its approach, joint, place and normal
+  for (var w = li; w < gT && !free; w += 64u) { let joint = w < gJ; var m = maskAt(select(jg + w - gJ, w, joint)); let a0 = 64u * select(w - gJ, w, joint);
+    for (var u = nextLabel(&m); u < 64u; u = nextLabel(&m)) { // dm: the longest slot each approaching contact allows (build 122), its height over its plane at the slot's start, or one margin within the margin, over its approach
+      if (joint) {
+        let e = a0 + u; let np = nplanes(e); cnt += np;
+        let mine = onPlane(e);
+        for (var p = 0u; p < np; p++) {
+          if (onTurf(e, p)) { continue; } if (onLeg(e, p)) { gnd = 1.0; continue; } hard = 1.0; // build 212: a leg takes the ground softly, so its contact is no hit and its slot stays whole
+          let q = -yb[yp(e) + 2u + 2u * p].x; if (fract(max(q, 0.0)) > 0.25) { continue; } // a light limb is no hit (softOf)
+          let a = yb[yp(e) + 1u + 2u * p]; var va = -dot(a.xyz, vel[e].xyz); if (mine) { va = max(va, -dot(a.xyz, vm) * shareAt(dif(xP(e), x0) - xm, vm, v2, k2)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); } // build 208: the plane's middle's speed counts for the plane's own contacts alone. Before, a square that only lay on the ground took the plane's speed, and it made every slot an impact's while the plane flew on
+          if (mine && va > fo) { fo = va; bj = e; bx = ab(xP(e)); bn = a.xyz; }
+          fast = max(fast, va); gnd = max(gnd, yb[yp(e) + 2u + 2u * p].x); if (va > 0.0) { dm = min(dm, max(a.w, Wd.t.x) / va); }
+        }
+      } else {
+        let k = a0 + u;
+        cnt += 1u; hard = 1.0; let lk = lnk[k]; let mine = onPlane(lk.x);
+        let q = yb[ys(k) + 2u].z; if (fract(q) > 0.25) { continue; }
+        let t = yb[ys(k) + 2u].x; let a = yb[ys(k)]; var va = -dot(a.xyz, (1.0 - t) * vel[lk.x].xyz + t * vel[lk.y].xyz); if (mine) { va = max(va, -dot(a.xyz, vm) * shareAt((1.0 - t) * dif(xP(lk.x), x0) + t * dif(xP(lk.y), x0) - xm, vm, v2, k2)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); }
+        if (mine && va > fo) { fo = va; bj = select(lk.y, lk.x, t < 0.5); bx = (1.0 - t) * ab(xP(lk.x)) + t * ab(xP(lk.y)); bn = a.xyz; }
+        fast = max(fast, va); if (va > 0.0) { dm = min(dm, max(a.w, Wd.t.x) / va); }
       }
-    } else {
-      let k = e - n; if (!hasPoint(k)) { continue; }
-      cnt += 1u; hard = 1.0; let lk = lnk[k]; let mine = onPlane(lk.x);
-      let q = yb[ys(k) + 2u].z; if (fract(q) > 0.25) { continue; }
-      let t = yb[ys(k) + 2u].x; let a = yb[ys(k)]; var va = -dot(a.xyz, (1.0 - t) * vel[lk.x].xyz + t * vel[lk.y].xyz); if (mine) { va = max(va, -dot(a.xyz, vm) * shareAt((1.0 - t) * dif(xP(lk.x), x0) + t * dif(xP(lk.y), x0) - xm, vm, v2, k2)); } if (q > 0.0) { va += dot(a.xyz, wsV(u32(q) - 1u, 4u)); }
-      if (mine && va > fo) { fo = va; bj = select(lk.y, lk.x, t < 0.5); bx = (1.0 - t) * ab(xP(lk.x)) + t * ab(xP(lk.y)); bn = a.xyz; }
-      fast = max(fast, va); if (va > 0.0) { dm = min(dm, max(a.w, Wd.t.x) / va); }
     }
   }
   wu[li] = cnt; wa[li] = vec4<f32>(fast, gnd, dm, bitcast<f32>(bj)); wb[li] = vec4<f32>(bx, fo); wc[li] = vec4<f32>(bn, hard);
   workgroupBarrier();
+  if (cnt > 0u) { var o = ycl() + 1u; for (var l = 0u; l < li; l++) { o += wu[l]; } // the list: each lane's rows after those of the lanes before it
+    for (var w = li; w < gT; w += 64u) { let joint = w < gJ; var m = maskAt(select(jg + w - gJ, w, joint)); let a0 = 64u * select(w - gJ, w, joint);
+      for (var u = nextLabel(&m); u < 64u; u = nextLabel(&m)) { if (!joint) { yb[o] = vec4<f32>(f32(3u * D.s.x + a0 + u), 0.0, 0.0, 0.0); o++; continue; } let np = nplanes(a0 + u); for (var p = 0u; p < np; p++) { yb[o] = vec4<f32>(f32(3u * (a0 + u) + p), 0.0, 0.0, 0.0); o++; } } } }
+  workgroupBarrier();
+  for (var s = 32u; s > 0u; s = s >> 1u) { // the slot's sums: the count, the fastest approach, the ground's, the least slot; build 284 (test/cpu_step.js's hard): whether it touches something that does not give, wood or the soil; build 181: its fastest contact of the plane's own, the first one of equals
+    if (li < s) { let a = wa[li]; let b = wa[li + s]; let better = wb[li + s].w > wb[li].w; let h = max(wc[li].w, wc[li + s].w); wu[li] += wu[li + s]; wa[li] = vec4<f32>(max(a.x, b.x), max(a.y, b.y), min(a.z, b.z), select(a.w, b.w, better)); if (better) { wb[li] = wb[li + s]; wc[li] = vec4<f32>(wc[li + s].xyz, h); } else { wc[li].w = h; } }
+    workgroupBarrier();
+  }
   if (li == 0u) {
-    var stiff = false; for (var l = 0u; l < 64u; l++) { stiff = stiff || wc[l].w > 0.5; } // build 284 (test/cpu_step.js's hard): the slot touches something that does not give: wood or the soil
-    var total = 0u; var fastest = -1e30; var ground = 0.0; var dmin = 1e30;
-    for (var l = 0u; l < 64u; l++) { total += wu[l]; fastest = max(fastest, wa[l].x); ground = max(ground, wa[l].y); dmin = min(dmin, wa[l].z); }
+    let stiff = wc[0].w > 0.5; let total = wu[0]; let fastest = wa[0].x; let ground = wa[0].y; let dmin = wa[0].z; yb[ycl()] = vec4<f32>(f32(total), 0.0, 0.0, 0.0);
     let rows = min(total, 255u); var hd = yb[yh()];
     if (mode == 0u) {
       let h = S.t.x; let any = total > 0u; let hold = old[3u * D.s.x].w > 0.5 || (S.t.w > 0.5 && ground > 0.5); // the catch (Tony's call A at build 119): with the catch on, the first slot whose move reaches the ground holds the plane, and so does every slot after it until home
@@ -722,7 +735,7 @@ fn shareAt(d: vec3<f32>, vm: vec3<f32>, v2: f32, k2: f32) -> f32 { // build 326 
       let jl = u32(old[3u * D.s.x].y + 0.5); let jr = select(0u, jl - 1u, jl >= 1u && jl <= u32(Wd.t.w) && !hold); // build 180 (test/cpu_step.js's step), the floor's reach: after an impact's substeps the slot's time grows back at most twofold a slot
       if (jr > jj) { jj = jr; dt = h; for (var q = 0u; q < jj; q++) { dt = 0.5 * dt; } }
       let js = min(u32(max(S.pr.y, 0.0) + 0.5), u32(Wd.t.w)); if (js > jj && !hold && (!any || impact)) { jj = js; dt = h; for (var q = 0u; q < jj; q++) { dt = 0.5 * dt; } } // build 181 (Tony, 2026-12-17: "this time we are doing the slowmo by changing the timestep"): the slow motion's least kind, h / 2^js, which proc/clock.js sets from the time's scale, so a frame keeps its few slots. Build 182: not in a slot that rests on a contact with no impact, which keeps implicit Euler at h (build 175): the splat of build 181 slid on BDF2's short slots, its jitter read as hits, and the slow motion never let go
-      var bl = 0u; for (var l = 1u; l < 64u; l++) { if (wb[l].w > wb[bl].w) { bl = l; } } // build 181: the slot's fastest contact, for the CPU's guess at a hit's loss (proc/slowmo.js) and the camera's view of the hit (proc/nav.js). Build 208: the plane's own fastest. Before, a lost part's hit turned the camera to that part, and it held the slow motion
+      let bl = 0u; // build 181: the slot's fastest contact, for the CPU's guess at a hit's loss (proc/slowmo.js) and the camera's view of the hit (proc/nav.js). Build 208: the plane's own fastest. Before, a lost part's hit turned the camera to that part, and it held the slow motion
       let so = S.n.w * SUMV; let hit = wb[bl].w > -1e29; sum[so + 6u].y = bitcast<f32>(select(NONE, bitcast<u32>(wa[bl].w), hit)); sum[so + 6u].z = select(0.0, max(wb[bl].w, 0.0), hit); sum[so + 7u] = vec4<f32>(select(vec3<f32>(0.0), wb[bl].xyz, hit), 0.0); sum[so + 8u] = vec4<f32>(select(vec3<f32>(0.0), wc[bl].xyz, hit), 0.0); // words 25-26, 28-30, 32-34: its joint (NONE: none), its approach (m/s), its place and its plane's normal; sum2 writes 27 and 31
       let euler = any && !hold && jj == 0u && stiff; let kd = select(jj, u32(Wd.t.w) + 1u, euler); // build 175 (test/cpu_step.js's step): a slot of h whose move touches is implicit Euler, and an impact's substeps and every slot that touches nothing are BDF2. Build 284: and so is a slot that touches only what gives, the legs' wires and the turf: such a contact lasts many slots, and implicit Euler took a wreck's wobble out within 0.2 s. kd: the slot's kind, j for BDF2 at h / 2^j, fine + 1 for implicit Euler at h
       let restart = !hold && kd != u32(old[3u * D.s.x].y + 0.5); // BDF2 restarts wherever the slot's step changes (the last slot's kind: its time or its way), so w is 1 in every BDF2 slot; a held slot is BDF2's at h
@@ -736,11 +749,12 @@ fn shareAt(d: vec3<f32>, vm: vec3<f32>, v2: f32, k2: f32) -> f32 { // build 326 
   }
 }
 
+fn lastOf(j: u32) { let L = pcs[j]; if (L != pcs[3u * D.s.x] && !gone(j)) { atomicMax(&lst[L], j + 1u); } } // joint j of a piece that is not the plane (lst)
 @compute @workgroup_size(64) fn hist(@builtin(global_invocation_id) gi: vec3<u32>) { // BDF2's restart (test/cpu_step.js's step, build 122): wherever the slot's time changes, its history
   // becomes each joint moving at its own velocity over the slot's own time, with its turn's last step scaled to it. The slot's weights (tdecide) already take the slot before as this slot's time
   let j = gi.x;
   if (j >= D.s.x) { return; }
-  yb[yp(j)].w = f32(pcs[j]); // build 234: its piece, for glue0 right after this (a snapped stick's halves push within one piece alone). The free word of the joint's row of planes: glueJ takes it at the slot's end
+  lastOf(j); yb[yp(j)].w = f32(pcs[j]); // build 234: its piece, for glue0 right after this (a snapped stick's halves push within one piece alone). The free word of the joint's row of planes: glueJ takes it at the slot's end
   if ((flags() & F_RS) == 0u) { return; }
   let v = vel[j].xyz; let xm = mov(xP(j), -slotDt() * v);
   old[3u * j] = vec4<f32>(xm.h, 0.0); old[3u * j + 1u] = vec4<f32>(xm.l, 0.0); old[3u * j + 2u] = vec4<f32>(v, 0.0);
@@ -892,23 +906,34 @@ fn edgeWay(c: u32, q: u32) -> vec3<f32> { let l = lnk[q]; return (select(-1.0, 1
 }
 
 const LEAN = 1e-8; // build 239 (test/cpu_step.js's LEAN): how strongly a part's own fit leans to no turn (m^2, against its joints' places about their middle)
-@compute @workgroup_size(64) fn fitP(@builtin(global_invocation_id) gi: vec3<u32>) { // a part's own fit (build 138; test/cpu_step.js's fitCarry): the least joint of each piece that is not the plane adds up
-  // its piece's sums, fitA's terms about its own prediction, and solves fitB's fit for them. A piece's joints lie at or after its least joint. One thread takes the whole loop: a whole
-  // plane has no such piece, and the plane's own sums keep their workgroups (fitA)
-  let r = gi.x; let n = D.s.x;
-  if (r >= n || pcs[r] != r || r == pcs[3u * n] || gone(r)) { return; } // build 152: a part that left has no fit
-  let p = xC(r); // build 239: about the place of its least joint, so a lone joint's sums are exactly zero. About its prediction they were the rounding's, and it got any turn
-  var a = vec4<f32>(0.0); var b = vec4<f32>(0.0); var c = vec4<f32>(0.0); var d = vec4<f32>(0.0); var e = vec4<f32>(0.0); var f = vec4<f32>(0.0);
-  for (var j = r; j < D.k.x; j++) {
-    if (pcs[j] != r) { continue; }
-    let m = 1.0 / xc[2u * j].w; let x = dif(xC(j), p); let u = dif(xY(j), xC(j));
-    a += vec4<f32>(m, m * x); b += vec4<f32>(m * u.x * x.x, m * u.x * x.y, m * u.x * x.z, m * u.y * x.x); c += vec4<f32>(m * u.y * x.y, m * u.y * x.z, m * u.z * x.x, m * u.z * x.y); d += vec4<f32>(m * u.z * x.z, m * u);
-    e += vec4<f32>(m * x.x * x.x, m * x.y * x.y, m * x.z * x.z, m * x.x * x.y); f += vec4<f32>(m * x.x * x.z, m * x.y * x.z, 0.0, 0.0);
-  }
-  let M = a.x; let c0 = a.yzw / M; let cu = d.yzw / M; let cx = c0 + dif(p, xY(r)); let cy = cx + cu; // cx, cy: from the prediction of its least joint (fitC)
-  let X = mat3x3<f32>(vec3<f32>(e.x, e.w, f.x), vec3<f32>(e.w, e.y, f.y), vec3<f32>(f.x, f.y, e.z)) - M * outer(c0, c0) + (LEAN * M) * I3;
-  let U = mat3x3<f32>(vec3<f32>(b.x, b.w, c.z), vec3<f32>(b.y, c.x, c.w), vec3<f32>(b.z, c.y, d.x)) - M * outer(cu, c0);
+struct FS { a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: vec4<f32>, f: vec4<f32> } // a part's sums (fitA's terms)
+fn fitT(S: FS, j: u32, p: X2) -> FS { let m = 1.0 / xc[2u * j].w; let x = dif(xC(j), p); let u = dif(xY(j), xC(j)); // and joint j's terms, about p
+  return FS(S.a + vec4<f32>(m, m * x), S.b + vec4<f32>(m * u.x * x.x, m * u.x * x.y, m * u.x * x.z, m * u.y * x.x), S.c + vec4<f32>(m * u.y * x.y, m * u.y * x.z, m * u.z * x.x, m * u.z * x.y), S.d + vec4<f32>(m * u.z * x.z, m * u), S.e + vec4<f32>(m * x.x * x.x, m * x.y * x.y, m * x.z * x.z, m * x.x * x.y), S.f + vec4<f32>(m * x.x * x.z, m * x.y * x.z, 0.0, 0.0)); }
+fn fitS(S: FS, r: u32, p: X2) { // the fit of the part whose least joint is r, from its sums about p
+  let M = S.a.x; let c0 = S.a.yzw / M; let cu = S.d.yzw / M; let cx = c0 + dif(p, xY(r)); let cy = cx + cu; // cx, cy: from the prediction of its least joint (fitC)
+  let X = mat3x3<f32>(vec3<f32>(S.e.x, S.e.w, S.f.x), vec3<f32>(S.e.w, S.e.y, S.f.y), vec3<f32>(S.f.x, S.f.y, S.e.z)) - M * outer(c0, c0) + (LEAN * M) * I3;
+  let U = mat3x3<f32>(vec3<f32>(S.b.x, S.b.w, S.c.z), vec3<f32>(S.b.y, S.c.x, S.c.w), vec3<f32>(S.b.z, S.c.y, S.d.x)) - M * outer(cu, c0);
   let o = yfit(r); yb[o] = vec4<f32>(cx, 0.0); yb[o + 1u] = vec4<f32>(cy, 0.0); yb[o + 2u] = horn(X, U); // a lone joint, or joints on one line: more than one turn fits as well, and LEAN takes the least one
+}
+const SPAN: u32 = 48u; // build 373: the joints of a part that lie within so many places of its least one are one thread's work, and those of a wider part the whole workgroup's
+@compute @workgroup_size(64) fn fitP(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // a part's own fit (build 138; test/cpu_step.js's fitCarry): the sums of each piece that is not the plane, fitA's terms about the place of its least joint, and fitB's fit for them. A piece's joints lie at or after its least joint.
+  // (build 239: about the place of its least joint, so a lone joint's sums are exactly zero. About its prediction they were the rounding's, and it got any turn.) Build 152: a part that left has no fit. Up to build 372 the thread of its least joint read all joints of the frame, one after the other, twice in each step in which a part had broken off
+  let r = 64u * wg.x + li; let n = D.s.x; var past = 0u; if (r < n && pcs[r] == r && r != pcs[3u * n] && !gone(r)) { let l = atomicLoad(&lst[r]); past = select(D.k.x, min(l, D.k.x), l > 0u); }
+  let wide = past > r + SPAN; let Z = vec4<f32>(0.0);
+  if (past > r && !wide) { let p = xC(r); var S1 = FS(Z, Z, Z, Z, Z, Z); for (var j = r; j < past; j++) { if (pcs[j] == r) { S1 = fitT(S1, j, p); } } fitS(S1, r, p); }
+  var lm = umask(li, wide);
+  loop {
+    let t = nextLabel(&lm); if (t == 64u) { break; } let L = 64u * wg.x + t; let p = xC(L); var S1 = FS(Z, Z, Z, Z, Z, Z);
+    for (var j = li; j < D.k.x; j += 64u) { if (pcs[j] == L) { S1 = fitT(S1, j, p); } }
+    wa[li] = S1.a; wb[li] = S1.b; wc[li] = S1.c; wd[li] = S1.d; wk[li] = S1.e; wk[64u + li] = S1.f;
+    workgroupBarrier();
+    for (var s = 32u; s > 0u; s = s >> 1u) {
+      if (li < s) { wa[li] += wa[li + s]; wb[li] += wb[li + s]; wc[li] += wc[li + s]; wd[li] += wd[li + s]; wk[li] += wk[li + s]; wk[64u + li] += wk[64u + li + s]; }
+      workgroupBarrier();
+    }
+    if (li == 0u) { fitS(FS(wa[0], wb[0], wc[0], wd[0], wk[0], wk[64]), L, p); }
+    workgroupBarrier();
+  }
 }
 @compute @workgroup_size(64) fn fitC(@builtin(global_invocation_id) gi: vec3<u32>) { // each joint's own carry (build 138): a part's joint takes the move that its part's fit gives its place, and that fit's turn
   let j = gi.x; let n = D.s.x;
@@ -933,31 +958,35 @@ fn startQ(j: u32, b: f32) -> vec4<f32> {
   let qr = normalize(qmul(select(ctl[2], yb[ycar(j) + 1u], yb[ycar(j)].w > 0.5), trn[2u * j]));
   return normalize(qmul(qexp(b * qlog(qy[j], qr)), qr));
 }
+struct SJ { r: vec3<f32>, y: vec3<f32>, q: vec4<f32>, w: vec3<f32> } // build 373: what startD and startQ need of a joint at every b: its carried move, its way to y less that, its carried turn, and the turn from there to its prediction
+fn startJ(j: u32) -> SJ { let x = xP(j); let cr = yb[ycar(j)]; let own = cr.w > 0.5; let r = select(carried(x), cr.xyz, own); let qr = normalize(qmul(select(ctl[2], yb[ycar(j) + 1u], own), trn[2u * j])); return SJ(r, dif(xY(j), x) - r, qr, qlog(qy[j], qr)); }
+fn atD(J: SJ, b: f32) -> vec3<f32> { return J.r + b * J.y; } // startD at b
+fn atQ(J: SJ, b: f32) -> vec4<f32> { return normalize(qmul(qexp(b * J.w), J.q)); } // startQ at b
 @compute @workgroup_size(64) fn startG(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // G at the start's D.a.y points (evenly spaced, at most 7), and the rounding's spread in slot 7: each thread one link and one joint's inertia
-  let fl = uflags(li); if (((fl & F_TOUCH) != 0u) != TOUCH || rolls(fl)) { return; } // startG with contacts, startGF without
+  let fl = uflags(li); if (rolls(fl)) { return; }
   let t = wg.x * 64u + li; let hh = hstep();
   var a = vec4<f32>(0.0); var b = vec4<f32>(0.0); var a2 = vec4<f32>(0.0); var b2 = vec4<f32>(0.0); // build 208 (test/cpu_step.js's step): the plane's sums, and (a2, b2) those of what broke off: each takes its own point, as they share no link and no contact
   if (t < nLk()) {
     let k = lkAt(t); let lk = lnk[k]; let d0 = dif(xP(lk.y), xP(lk.x));
-    let pt = hasPoint(k);
+    let pt = hasPoint(k); let Ji = startJ(lk.x); let Jj = startJ(lk.y);
     for (var p = 0u; p < D.a.y; p++) {
-      let bb = f32(p) / f32(D.a.y - 1u); let si = startD(lk.x, bb); let sj = startD(lk.y, bb);
-      var E = linkE(k, d0 + sj - si, startQ(lk.x, bb), startQ(lk.y, bb));
+      let bb = f32(p) / f32(D.a.y - 1u); let si = atD(Ji, bb); let sj = atD(Jj, bb);
+      var E = linkE(k, d0 + sj - si, atQ(Ji, bb), atQ(Jj, bb));
       if (pt) { E += pointT(k, si, sj).E; }
       if (p < 4u) { a[p] += E; } else { b[p - 4u] += E; }
     }
-    b.w += noise(k, d0 + startD(lk.y, 1.0) - startD(lk.x, 1.0));
-    if (pt) { let si = startD(lk.x, 1.0); let sj = startD(lk.y, 1.0); let T = pointT(k, si, sj); let u = 1.19209290e-7 * max(length(si), length(sj)); b.w += dot(T.g, T.g) * u * u; } // a contact's push times an ulp of its point's move
+    b.w += noise(k, d0 + atD(Jj, 1.0) - atD(Ji, 1.0));
+    if (pt) { let si = atD(Ji, 1.0); let sj = atD(Jj, 1.0); let T = pointT(k, si, sj); let u = 1.19209290e-7 * max(length(si), length(sj)); b.w += dot(T.g, T.g) * u * u; } // a contact's push times an ulp of its point's move
     if (ownFit(lk.x)) { a2 = a; b2 = b; a = vec4<f32>(0.0); b = vec4<f32>(0.0); }
   }
   if (t < D.k.x) {
-    let mi = 0.5 / (pos[2u * t].w * hh * hh); let dx = dif(xP(t), xY(t)); let np = nplanes(t); var c = vec4<f32>(0.0); var d = vec4<f32>(0.0);
+    let mi = 0.5 / (pos[2u * t].w * hh * hh); let dx = dif(xP(t), xY(t)); let np = nplanes(t); var c = vec4<f32>(0.0); var d = vec4<f32>(0.0); let Jt = startJ(t); let Ca = airC(t); let xh = airD(t);
     for (var p = 0u; p < D.a.y; p++) {
-      let sd = startD(t, f32(p) / f32(D.a.y - 1u)); let dy = dx + sd; var E = mi * dot(dy, dy) + airE(t, dy, hh);
+      let sd = atD(Jt, f32(p) / f32(D.a.y - 1u)); let dy = dx + sd; let da = dy - xh; var E = mi * dot(dy, dy) + (0.5 / hh) * dot(da, Ca * da); // (airE)
       if (np > 0u) { E += planesE(t, sd); }
       if (p < 4u) { c[p] = E; } else { d[p - 4u] = E; }
     }
-    for (var p = 0u; p < np; p++) { let sd = startD(t, 1.0); let T = planeT(t, p, sd); let u = 1.19209290e-7 * length(sd); d.w += dot(T.g, T.g) * u * u; }
+    for (var p = 0u; p < np; p++) { let sd = atD(Jt, 1.0); let T = planeT(t, p, sd); let u = 1.19209290e-7 * length(sd); d.w += dot(T.g, T.g) * u * u; }
     if (ownFit(t)) { a2 += c; b2 += d; } else { a += c; b += d; }
   }
   wa[li] = a; wb[li] = b; wc[li] = a2; wd[li] = b2;
@@ -1038,18 +1067,15 @@ fn packJ(S: J6, e: f32, li: u32) { // a lane's share of its joint's sums, in 7 p
   wk[384u + li] = vec4<f32>(S.B[1].z, S.B[2].x, S.B[2].y, S.B[2].z);
 }
 @compute @workgroup_size(64) fn sweep(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // one color: whole joints packed in a workgroup, a lane a link. Each joint's first lane adds its lanes' shares in order, takes the Newton step on the joint's six unknowns, and keeps the longest of the lengths 1, 1/2, 1/4 and the fourth (the first D.a.z) that does not raise the joint's energy (build 196: its change, from the step itself)
-  if (((uflags(li) & F_TOUCH) != 0u) != TOUCH) { return; } // the slot's kind picks the pipeline: sweep with contacts, sweepF without
-  let L = swl[(D.a.x + wg.x) * 64u + li]; let J = L.x; let lead = L.y; let m = L.z; let live = m > 0u;
+  let L = swl[(D.a.x + wg.x) * 64u + li]; let J = L.x; let lead = L.y; let m = L.z; let live = m > 0u; let k = (L.w & LINK) >> 1u; let end = L.w & 1u; // build 373: a lane's own link stands in its last word (grad's laneOf). Up to build 372 it came by two more reads, one after the other, and once more in each try
+  let has = live && L.w != NONE && !past(k); let lk = lnk[k]; let O = select(lk.y, lk.x, end == 1u);
   let hh = hstep();
   let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
   var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z);
-  var q = vec4<f32>(0.0, 0.0, 0.0, 1.0); var ea = 0u; var eb = 0u;
+  var q = vec4<f32>(0.0, 0.0, 0.0, 1.0); var pts = 0.0; // pts: 1 when the lane's stick touches at a point
   if (live) {
-    q = qc[J]; ea = inc[J] + li - lead; eb = inc[J + 1u];
-    for (var e = ea; e < eb; e += m) {
-      let k = inc[e] >> 1u; if (past(k)) { continue; } let end = inc[e] & 1u; let lk = lnk[k]; let qO = qc[select(lk.y, lk.x, end == 1u)]; let d = stickC(k);
-      addLink(k, end, d, q, qO, &S6); addPoint(k, end, &S6); // build 196: the joint's energy here no more (the tries take its change, lenD)
-    }
+    q = qc[J];
+    if (has) { addLink(k, end, stickC(k), q, qc[O], &S6); if (hasPoint(k)) { pts = 1.0; addPoint(k, end, &S6); } } // build 196: the joint's energy here no more (the tries take its change, lenD)
     if (li == lead) { addPlanes(J, &S6); } // the joint's own planes, once
   }
   if (STUDY == 1u) { // build 195: the study's end after the lanes' links. The sum keeps every number of the share, so that the shader keeps all their work
@@ -1059,7 +1085,7 @@ fn packJ(S: J6, e: f32, li: u32) { // a lane's share of its joint's sums, in 7 p
   }
   // build 194: the lanes' shares go up two parts at a time (packJ's 7 parts in four rounds), and each joint's first lane adds each part over its lanes in order, as before
   let lw = live && li == lead; var p0 = vec4<f32>(0.0); var p1 = vec4<f32>(0.0); var p2 = vec4<f32>(0.0); var p3 = vec4<f32>(0.0); var p4 = vec4<f32>(0.0); var p5 = vec4<f32>(0.0); var p6 = vec4<f32>(0.0);
-  wsw[li] = vec4<f32>(S6.g1, 0.0); wsw[64u + li] = vec4<f32>(S6.g2, S6.A[0].x); // build 196: part 0's w free (the energy here went)
+  wsw[li] = vec4<f32>(S6.g1, pts); wsw[64u + li] = vec4<f32>(S6.g2, S6.A[0].x); // build 196: part 0's w free (the energy here went). Build 373: the joint's points in it, for kinkLen
   workgroupBarrier();
   if (lw) { p0 = wsw[li]; p1 = wsw[64u + li]; for (var l = li + 1u; l < li + m; l++) { p0 += wsw[l]; p1 += wsw[64u + l]; } }
   workgroupBarrier();
@@ -1082,7 +1108,7 @@ fn packJ(S: J6, e: f32, li: u32) { // a lane's share of its joint's sums, in 7 p
     let Ca = (1.0 / hh) * airC(J); // the air's damping block (build 131): its gradient C (x - xh) / hh and its block C / hh
     T.g1 += mi * dy + Ca * (dy - airD(J)); T.A += mi * I3 + Ca; T.C += D.c.z * I3;
     let st = solveJ(T);
-    wsw[li] = vec4<f32>(st[0], 0.0); wsw[64u + li] = vec4<f32>(st[1], kinkLen(J, st[0])); // build 179: the fourth length in part 1's w (build 196: part 0's w free)
+    wsw[li] = vec4<f32>(st[0], 0.0); wsw[64u + li] = vec4<f32>(st[1], kinkLen(J, st[0], p0.w > 0.5)); // build 179: the fourth length in part 1's w (build 196: part 0's w free)
   }
   workgroupBarrier();
   if (STUDY == 2u) { if (lw && dot(wsw[li] + wsw[64u + li], vec4<f32>(1.0)) == 1.0e30) { xc[2u * J].w = 0.0; } return; } // build 195: the study's end after the joints' steps
@@ -1090,7 +1116,7 @@ fn packJ(S: J6, e: f32, li: u32) { // a lane's share of its joint's sums, in 7 p
   for (var p = 0u; p < D.a.z; p++) { // build 193: the step's lengths one at a time (1, 1/2, 1/4, then the fourth), a pass each, until each joint of the workgroup takes one or has tried them all.
     // In free flight the first length takes in nearly every try (the CPU step: 648718 of 648720), so a sweep runs one pass, where it worked out all four lengths before. The sums keep their order
     var e1 = 0.0;
-    if (open) { e1 = lenD(J, ea, eb, m, lenOf(p, wsw[64u + lead].w), wsw[lead].xyz, wsw[64u + lead].xyz, q, li == lead); if (li != lead) { wsw[li] = vec4<f32>(e1, 0.0, 0.0, 0.0); } } // the lane's links at the pass's length (build 194: in part 0, and the first lane keeps its own)
+    if (open) { e1 = lenD(J, k, end, O, has, lenOf(p, wsw[64u + lead].w), wsw[lead].xyz, wsw[64u + lead].xyz, q, li == lead, pts > 0.5); if (li != lead) { wsw[li] = vec4<f32>(e1, 0.0, 0.0, 0.0); } } // the lane's links at the pass's length (build 194: in part 0, and the first lane keeps its own)
     workgroupBarrier();
     if (open && li == lead) { if (pickAt(J, li, m, hh, q, lenOf(p, wsw[64u + li].w), e1)) { wsw[64u + li].w = -1.0; } else { atomicAdd(&wopen, 1u); } } // build 194: part 1's w below 0 when the joint is done
     workgroupBarrier();
@@ -1100,15 +1126,11 @@ fn packJ(S: J6, e: f32, li: u32) { // a lane's share of its joint's sums, in 7 p
   }
 }
 fn lenOf(p: u32, a4: f32) -> f32 { return select(select(select(a4, 0.25, p == 2u), 0.5, p == 1u), 1.0, p == 0u); } // build 193: the step's length in pass p: 1, 1/2, 1/4, then the fourth (build 179)
-fn lenD(J: u32, ea: u32, eb: u32, m: u32, al: f32, dx0: vec3<f32>, dt: vec3<f32>, q: vec4<f32>, lead: bool) -> f32 { // build 196 (build 193's lenE): a lane's share of joint J's energy change at the length al of its step (dx0, dt):
-  // its links from ea by m, each term's change from the step itself (linkD), their sticks' points, and at the joint's first lane its planes (these two each as two totals: a contact's own rounding, for now)
+fn lenD(J: u32, k: u32, end: u32, O: u32, has: bool, al: f32, dx0: vec3<f32>, dt: vec3<f32>, q: vec4<f32>, lead: bool, pts: bool) -> f32 { // build 196 (build 193's lenE): a lane's share of joint J's energy change at the length al of its step (dx0, dt):
+  // its link k (has: when it has one), the term's change from the step itself (linkD), its stick's point, and at the joint's first lane its planes (these two each as two totals: a contact's own rounding, for now)
   let dx = al * dx0; let dq = qexp(al * dt);
   var E = 0.0;
-  for (var e = ea; e < eb; e += m) {
-    let k = inc[e] >> 1u; if (past(k)) { continue; } let end = inc[e] & 1u; let lk = lnk[k]; let qO = qc[select(lk.y, lk.x, end == 1u)]; let d = stickC(k);
-    E += linkD(k, end, d, dx, dq, q, qO);
-    if (hasPoint(k)) { E += pointAt(k, end, dx) - pointAt(k, end, vec3<f32>(0.0)); }
-  }
+  if (has) { E += linkD(k, end, stickC(k), dx, dq, q, qc[O]); if (pts) { E += pointAt(k, end, dx) - pointAt(k, end, vec3<f32>(0.0)); } }
   if (lead && nplanes(J) > 0u) { let P = movC(J); E += planesE(J, P + dx) - planesE(J, P); }
   return E;
 }
@@ -1137,25 +1159,31 @@ fn kinkOf(u0: vec3<f32>, t0: vec3<f32>, n: vec3<f32>, fr: vec4<f32>) -> f32 { //
   if (dot(u, u) < eps * eps || !(ut < 0.0) || !(tt > 0.0)) { return a; }
   return -ut / tt;
 }
-fn kinkLen(J: u32, dx: vec3<f32>) -> f32 { // build 179 (test/cpu_step.js's kinkLen): the fourth length of joint J's step dx: where the first of its contacts' slides turns, when that comes before a quarter of the step, else an eighth.
+fn kinkLen(J: u32, dx: vec3<f32>, pts: bool) -> f32 { // (pts, build 373: a stick of the joint touches at a point. Up to build 372 one lane read through all links of every joint for it, one after the other, in each color of each sweep) build 179 (test/cpu_step.js's kinkLen): the fourth length of joint J's step dx: where the first of its contacts' slides turns, when that comes before a quarter of the step, else an eighth.
   // Along a slide the friction is a steady force with no stiffness in its own block, so Newton's step runs far past the slide's turn where the friction is strong against the joint's inertia (build 178's
   // nosedive: a 35 mg joint pressed with some 200 N stepped some 33 m past it, and stood where it was). Its planes, and its sticks' points (its share of the step, by the point's weight on it)
-  var a = 1e30; let P = movC(J);
-  for (var p = 0u; p < nplanes(J); p++) { let c = yb[yp(J) + 1u + 2u * p]; a = min(a, kinkOf(P, dx, c.xyz, planeFr(J, p))); }
-  for (var e = inc[J]; e < inc[J + 1u]; e++) {
+  let np = nplanes(J); if (np == 0u && !pts) { return 0.125; } var a = 1e30; let P = movC(J);
+  for (var p = 0u; p < np; p++) { let c = yb[yp(J) + 1u + 2u * p]; a = min(a, kinkOf(P, dx, c.xyz, planeFr(J, p))); }
+  for (var e = select(inc[J + 1u], inc[J], pts); e < inc[J + 1u]; e++) {
     let k = inc[e] >> 1u; if (!hasPoint(k)) { continue; }
     let lk = lnk[k]; let t = yb[ys(k) + 2u].x; a = min(a, kinkOf((1.0 - t) * movC(lk.x) + t * movC(lk.y), pointW(k, inc[e] & 1u) * dx, yb[ys(k)].xyz, frameFr()));
   }
   return select(0.125, a, a < 0.25);
 }
 
-@compute @workgroup_size(64) fn grad(@builtin(global_invocation_id) gi: vec3<u32>) { // the step's gradient at each joint
-  let J = gi.x;
-  if (J >= D.s.x || ((flags() & F_TOUCH) != 0u) != TOUCH) { return; } // grad with contacts, gradF without
-  let hh = hstep(); let mi = 1.0 / (xc[2u * J].w * hh * hh);
-  let S6 = gradJ(J, qc[J]);
-  let dy = dif(xC(J), xY(J));
-  grd[2u * J] = vec4<f32>(S6.g1 + mi * dy + (1.0 / hh) * (airC(J) * (dy - airD(J))), 0.0); grd[2u * J + 1u] = vec4<f32>(S6.g2, 0.0);
+// Build 373: the kernels that add something up over the links of each joint take a lane a link, as the sweep does (particle/engine.js's gather; the workgroups after the sweep's in swl, from D.a.y on). Up to build 372 a joint's thread took its links one after the other, up to 21, and each waits for memory some three times: 0.2 ms a run of grad on the phone
+const LINK: u32 = 0xffffffu; const HOLDS: u32 = 0x40000000u; // a lane's last word: the link's entry (inc), and a bit when it is a glued stick that is no wire of the gear (glueJ)
+fn laneOf(wg: u32, li: u32) -> vec4<u32> { return swl[(D.a.y + wg) * 64u + li]; } // (the joint, its first lane, its lanes, the last word; no lanes: idle, no last word: a joint with no link)
+@compute @workgroup_size(64) fn grad(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // the step's gradient at each joint
+  if (D.a.x == 2u) { if ((uflags(li) & F_TOUCH) == 0u) { return; } } // D.a.x 2: for the end's rigid correction, which only a slot that touches takes
+  let T = laneOf(wg.x, li); let J = T.x; let live = T.z > 0u; let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0)); var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z); var pts = 0.0; // pts: how many of the joint's sticks touch at a point, for blkD
+  if (live && T.w != NONE) { let k = (T.w & LINK) >> 1u; if (!past(k)) { let end = T.w & 1u; let lk = lnk[k]; addLink(k, end, stickC(k), qc[J], qc[select(lk.y, lk.x, end == 1u)], &S6); if (hasPoint(k)) { pts = 1.0; addPoint(k, end, &S6); } } }
+  wsw[li] = vec4<f32>(S6.g1, pts); wsw[64u + li] = vec4<f32>(S6.g2, 0.0);
+  workgroupBarrier();
+  if (!live || li != T.y) { return; }
+  S6.g1 = wsw[li].xyz; S6.g2 = wsw[64u + li].xyz; for (var l = li + 1u; l < li + T.z; l++) { let a = wsw[l]; S6.g1 += a.xyz; pts += a.w; S6.g2 += wsw[64u + l].xyz; } addPlanes(J, &S6); // the joint's first lane adds them in their order, then its planes
+  let hh = hstep(); let mi = 1.0 / (xc[2u * J].w * hh * hh); let dy = dif(xC(J), xY(J));
+  grd[2u * J] = vec4<f32>(S6.g1 + mi * dy + (1.0 / hh) * (airC(J) * (dy - airD(J))), pts); grd[2u * J + 1u] = vec4<f32>(S6.g2, 0.0);
 }
 
 fn rowPt(r: u32, R: mat3x3<f32>, cx: vec3<f32>) -> array<vec4<f32>, 3> { // contact r on the carried shape: (its point from the carried shape's middle, its height at the slot's start), (normal, stiffness), (its carried move, 1 when it is a contact),
@@ -1173,10 +1201,6 @@ fn rowPt(r: u32, R: mat3x3<f32>, cx: vec3<f32>) -> array<vec4<f32>, 3> { // cont
   let mv = (1.0 - t) * carried(xP(lk.x)) + t * carried(xP(lk.y));
   return array<vec4<f32>, 3>(vec4<f32>(R * ((1.0 - t) * dif(xP(lk.x), xY(fref())) + t * dif(xP(lk.y), xY(fref())) - cx), a.w), vec4<f32>(a.xyz, yb[ys(k) + 1u].w), vec4<f32>(mv, 1.0));
 }
-fn rowIn(r: u32) -> u32 { let a = 3u * D.k.x; let b = 3u * D.s.x; if (r < a || r >= b) { return r; } return r + 64u * ((b - r + 63u) / 64u); } // build 253: a lane's row from r on: past the planes of this size's joints, the lane's first one among the sticks' points. So each lane keeps the rows that it has on the whole frame, in their order
-const OWN = 12u; // build 247: the contacts that a lane of rstop and rsolve keeps in its own list
-fn rowOn(r: u32) -> bool { let n = D.s.x; if (r < 3u * n) { let j = r / 3u; return r - 3u * j < nplanes(j) && onPlane(j); } let k = r - 3u * n; return hasPoint(k) && onPlane(lnk[k].x); } // is row r a contact of the plane (rowPt's test)
-fn rowAt(r: u32, L: u32) -> bool { let n = D.s.x; if (r < 3u * n) { let j = r / 3u; return r - 3u * j < nplanes(j) && pcs[j] == L; } let k = r - 3u * n; return hasPoint(k) && pcs[lnk[k].x] == L; } // and of piece L (rowX's test)
 fn rowFr(r: u32) -> vec4<f32> { if (r < 3u * D.s.x) { let j = r / 3u; return planeFr(j, r - 3u * j); } return frameFr(); } // build 176: contact r's friction (rowPt's order): a joint's plane's, or the frame's at a stick's point
 var<workgroup> wv: array<vec4<f32>, 2>;
 @compute @workgroup_size(64) fn rstop(@builtin(local_invocation_index) li: u32) { // the start's rigid stop (test/cpu_step.js's rigidStop): the plane's carried shape moved as a rigid body to the least G over rigid moves, the inertia's pull back
@@ -1184,17 +1208,13 @@ var<workgroup> wv: array<vec4<f32>, 2>;
   if ((uflags(li) & F_TOUCH) == 0u) { return; }
   let hh = hstep(); let R = qmat(ctl[2]); let cx = ctl[0].xyz; let cy = ctl[1].xyz; let M = ctl[8].w;
   let Ix = mat3x3<f32>(ctl[8].xyz, ctl[9].xyz, ctl[10].xyz); let Ic = R * Ix * transpose(R);
-  let NR = 3u * D.s.x + D.k.y; let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
+  let nr = u32(yb[ycl()].x + 0.5); let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0)); // nr: the slot's contacts (tdecide's list): each lane takes every 64th
   if (li == 0u) { wv[0] = vec4<f32>(0.0); wv[1] = vec4<f32>(0.0); }
-  var own: array<u32, OWN>; var no = 0u; var rest = rowIn(li); // build 247: the lane's own contacts, found once. Before, each of the 8 Newton steps read every joint's planes and every stick's point again (5336 rows on the game's frame), in one workgroup
-  for (; rest < NR; rest = rowIn(rest + 64u)) { if (rowOn(rest)) { if (no == OWN) { break; } own[no] = rest; no++; } }
   workgroupBarrier();
   for (var it = 0u; it < 8u; it++) {
-    let wt = wv[0].xyz; let wr = wv[1].xyz; var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z); var r = 0u; var e = 0u;
-    loop { // in the rows' order: the lane's list, then the rows past it (when it holds more than OWN)
-      if (e < no) { r = own[e]; } else if (e == no) { r = rest; } else { r = rowIn(r + 64u); }
-      if (r >= NR) { break; }
-      e++; let c = rowPt(r, R, cx);
+    let wt = wv[0].xyz; let wr = wv[1].xyz; var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z);
+    for (var e = li; e < nr; e += 64u) {
+      let r = u32(yb[ycl() + 1u + e].x + 0.5); let c = rowPt(r, R, cx);
       if (c[2].w < 0.5) { continue; }
       let lv = c[0].xyz; let T = tterm(c[2].xyz + wt + cross(wr, lv), c[1].xyz, c[0].w, c[1].w, rowFr(r)); // the point's move since the slot's start: carried, then shifted and turned
       let Mr = mat3x3<f32>(vec3<f32>(0.0, -lv.z, lv.y), vec3<f32>(lv.z, 0.0, -lv.x), vec3<f32>(-lv.y, lv.x, 0.0)); let HM = T.Hs * Mr; // Mr: the point's move for a turn, Mr wr = wr x lv
@@ -1234,10 +1254,12 @@ fn pfG(L: u32) -> u32 { return 9u * D.s.x + 2u * D.s.z + 3u * L; }
 var<workgroup> wlm: array<atomic<u32>, 2>; var<workgroup> wlm2: vec2<u32>; var<workgroup> wjn: u32;
 fn uleaders(li: u32, base: u32) -> vec2<u32> { // build 188: the pieces' labels (their least joints, in the step) among the joints base to base + 63, as a mask, the same for the whole workgroup: a workgroup
   // takes each of its labels in turn, so a slot runs n / 64 workgroups, where build 187 ran one for each joint (0.35 ms a step in free flight on the phone)
+  let L = base + li; return umask(li, L < D.s.x && pcs[L] == L && !gone(L));
+}
+fn umask(li: u32, on: bool) -> vec2<u32> { // (build 373) the lanes with on, as a mask, the same for the whole workgroup
   if (li < 2u) { atomicStore(&wlm[li], 0u); }
   workgroupBarrier();
-  let L = base + li;
-  if (L < D.s.x && pcs[L] == L && !gone(L)) { atomicOr(&wlm[li >> 5u], 1u << (li & 31u)); }
+  if (on) { atomicOr(&wlm[li >> 5u], 1u << (li & 31u)); }
   workgroupBarrier();
   if (li == 0u) { wlm2 = vec2<u32>(atomicLoad(&wlm[0]), atomicLoad(&wlm[1])); }
   return workgroupUniformLoad(&wlm2);
@@ -1306,14 +1328,11 @@ var<workgroup> wr6: array<vec4<f32>, 4>;
     wa[0] = vec4<f32>(S[0], 0.0); wb[0] = vec4<f32>(S[1], 0.0); wc[0] = vec4<f32>(S[2], 0.0); // S, for lane 0 below
   }
   workgroupBarrier();
-  let hh = hstep(); let r0 = xC(L); let cx = wr6[0].xyz; let M = wr6[0].w; let NR = 3u * D.s.x + D.k.y; let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0)); let wk6 = nj * D.c.z;
-  var own: array<u32, OWN>; var no = 0u; var rest = rowIn(li); for (; rest < NR; rest = rowIn(rest + 64u)) { if (rowAt(rest, L)) { if (no == OWN) { break; } own[no] = rest; no++; } } // build 247: the lane's own contacts of the piece, found once (rstop's list)
+  let hh = hstep(); let r0 = xC(L); let cx = wr6[0].xyz; let M = wr6[0].w; let nr = u32(yb[ycl()].x + 0.5); let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0)); let wk6 = nj * D.c.z;
   for (var it = 0u; it < 8u; it++) {
-    let wt = wv[0].xyz; let wr = wv[1].xyz; var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z); var r = 0u; var e = 0u;
-    loop {
-      if (e < no) { r = own[e]; } else if (e == no) { r = rest; } else { r = rowIn(r + 64u); }
-      if (r >= NR) { break; }
-      e++; let k = rowX(r, r0, cx, L);
+    let wt = wv[0].xyz; let wr = wv[1].xyz; var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z);
+    for (var e = li; e < nr; e += 64u) {
+      let r = u32(yb[ycl() + 1u + e].x + 0.5); let k = rowX(r, r0, cx, L);
       if (k[2].w < 0.5) { continue; }
       let lv = k[0].xyz; let T = tterm(k[2].xyz + wt + cross(wr, lv), k[1].xyz, k[0].w, k[1].w, rowFr(r)); // the point's move since the slot's start: now, then shifted and turned
       let Mr = mat3x3<f32>(vec3<f32>(0.0, -lv.z, lv.y), vec3<f32>(lv.z, 0.0, -lv.x), vec3<f32>(-lv.y, lv.x, 0.0)); let HM = T.Hs * Mr; // Mr: the point's move for a turn, Mr wr = wr x lv
@@ -1355,35 +1374,41 @@ var<workgroup> wr6: array<vec4<f32>, 4>;
   // rounding's spread in its last word, into pcf from pfE (the links, then the joints), for pickP's sums by piece. D.a.x 1 (build 188): a round's coarse correction, in every slot (lineP with
   // contacts, linePF without, as lineG and lineGF were); D.a.x 2: the end's rigid correction, in a slot that touches and does not hold
   let t = gi.x; let hh = hstep(); let fl = flags();
-  if (((fl & F_TOUCH) != 0u) != TOUCH || (D.a.x == 1u && rolls(fl))) { return; }
+  if (D.a.x == 1u && rolls(fl)) { return; }
   if (D.a.x == 2u && (fl & (F_TOUCH | F_HOLD)) != F_TOUCH) { return; }
   if (t < nLk()) {
     var a = vec4<f32>(0.0); var b = vec4<f32>(0.0);
-    let k = lkAt(t); let lk = lnk[k]; let d0 = stickC(k); let dd = dz[2u * lk.y].xyz - dz[2u * lk.x].xyz; let pt = hasPoint(k); let xi = movC(lk.x); let xj = movC(lk.y);
+    let k = lkAt(t); let lk = lnk[k]; let d0 = stickC(k); let di = dz[2u * lk.x].xyz; let dj = dz[2u * lk.y].xyz; let dd = dj - di; let ti = dz[2u * lk.x + 1u].xyz; let tj = dz[2u * lk.y + 1u].xyz; let qi = qc[lk.x]; let qj = qc[lk.y]; let pt = hasPoint(k); let xi = movC(lk.x); let xj = movC(lk.y);
     for (var p = 0u; p < D.a.y; p++) {
       var al = 0.0;
       if (p > 0u) { al = 1.0 / f32(1u << (p - 1u)); }
-      var E = linkE(k, d0 + al * dd, normalize(qmul(qexp(al * dz[2u * lk.x + 1u].xyz), qc[lk.x])), normalize(qmul(qexp(al * dz[2u * lk.y + 1u].xyz), qc[lk.y])));
-      if (pt) { E += pointT(k, xi + al * dz[2u * lk.x].xyz, xj + al * dz[2u * lk.y].xyz).E; }
+      var E = linkE(k, d0 + al * dd, normalize(qmul(qexp(al * ti), qi)), normalize(qmul(qexp(al * tj), qj)));
+      if (pt) { E += pointT(k, xi + al * di, xj + al * dj).E; }
       if (p < 4u) { a[p] += E; } else { b[p - 4u] += E; }
     }
     b.w += noise(k, d0);
     if (pt) { let T = pointT(k, xi, xj); let u = 1.19209290e-7 * max(length(xi), length(xj)); b.w += dot(T.g, T.g) * u * u; }
-    pcf[pfE(k)] = a; pcf[pfE(k) + 1u] = b;
+    pcf[pfE(k)] = a; pcf[pfE(k) + 1u] = vec4<f32>(b.xy, yb[yp(lk.x)].w, b.w); // (build 373: z, the piece of its first joint, as hist left it in the joint's row of planes)
   }
   if (t < D.k.x) {
     var a = vec4<f32>(0.0); var b = vec4<f32>(0.0);
-    let mi = 0.5 / (xc[2u * t].w * hh * hh); let dx = dif(xC(t), xY(t)); let xa = movC(t); let np = nplanes(t);
+    let mi = 0.5 / (xc[2u * t].w * hh * hh); let dx = dif(xC(t), xY(t)); let xa = movC(t); let np = nplanes(t); let dt = dz[2u * t].xyz; let Ca = airC(t); let xh = airD(t);
     for (var p = 0u; p < D.a.y; p++) {
       var al = 0.0;
       if (p > 0u) { al = 1.0 / f32(1u << (p - 1u)); }
-      let dy = dx + al * dz[2u * t].xyz; var E = mi * dot(dy, dy) + airE(t, dy, hh);
-      if (np > 0u) { E += planesE(t, xa + al * dz[2u * t].xyz); }
+      let dy = dx + al * dt; let da = dy - xh; var E = mi * dot(dy, dy) + (0.5 / hh) * dot(da, Ca * da); // (airE)
+      if (np > 0u) { E += planesE(t, xa + al * dt); }
       if (p < 4u) { a[p] += E; } else { b[p - 4u] += E; }
     }
     for (var p = 0u; p < np; p++) { let T = planeT(t, p, xa); let u = 1.19209290e-7 * length(xa); b.w += dot(T.g, T.g) * u * u; }
-    pcf[pfE(D.s.z + t)] = a; pcf[pfE(D.s.z + t) + 1u] = b;
+    pcf[pfE(D.s.z + t)] = a; pcf[pfE(D.s.z + t) + 1u] = vec4<f32>(b.xy, yb[yp(t)].w, b.w);
   }
+}
+struct GG { a: vec4<f32>, b: vec4<f32> } // a piece's sums along its line
+fn addG(S: GG, u: vec4<f32>, v: vec4<f32>, on: bool, L: f32) -> GG { let Z = vec4<f32>(0.0); let c = on && v.z == L; return GG(S.a + select(Z, u, c), S.b + select(Z, vec4<f32>(v.xy, 0.0, v.w), c)); } // and one term (lineP's), when it is of piece L
+fn addG4(S: GG, o: vec4<u32>, on: vec4<bool>, L: f32) -> GG { // four of them, in their order
+  let u0 = pcf[o.x]; let v0 = pcf[o.x + 1u]; let u1 = pcf[o.y]; let v1 = pcf[o.y + 1u]; let u2 = pcf[o.z]; let v2 = pcf[o.z + 1u]; let u3 = pcf[o.w]; let v3 = pcf[o.w + 1u];
+  return addG(addG(addG(addG(S, u0, v0, on.x, L), u1, v1, on.y, L), u2, v2, on.z, L), u3, v3, on.w, L);
 }
 @compute @workgroup_size(64) fn pickP(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // build 187: piece L's G along its line (lineP's terms: its links, each by its first joint, and its
   // joints), and its longest length that does not raise its own G past its own tie, into pcf at pfG(L). D.a.x 1 (build 188): a round's coarse correction, every piece (a lone joint too), the plane's
@@ -1394,10 +1419,10 @@ var<workgroup> wr6: array<vec4<f32>, 4>;
   var lm = uleaders(li, 64u * wg.x);
   loop {
   let t0 = nextLabel(&lm); if (t0 == 64u) { break; } let L = 64u * wg.x + t0; // each label of the workgroup's 64 joints in turn
-  var a = vec4<f32>(0.0); var b = vec4<f32>(0.0);
-  for (var t = li; t < nLk(); t += 64u) { let k = lkAt(t); if (pcs[lnk[k].x] == L) { a += pcf[pfE(k)]; b += pcf[pfE(k) + 1u]; } }
-  for (var j = li; j < D.k.x; j += 64u) { if (pcs[j] == L) { a += pcf[pfE(D.s.z + j)]; b += pcf[pfE(D.s.z + j) + 1u]; } }
-  wa[li] = a; wb[li] = b;
+  var S2 = GG(vec4<f32>(0.0), vec4<f32>(0.0)); let fL = f32(L); let nl = nLk(); let nj = D.k.x;
+  for (var t = li; t < nl; t += 256u) { let q = vec4<u32>(t, t + 64u, t + 128u, t + 192u); let l = min(q, vec4<u32>(nl - 1u)); S2 = addG4(S2, vec4<u32>(pfE(lkAt(l.x)), pfE(lkAt(l.y)), pfE(lkAt(l.z)), pfE(lkAt(l.w))), q < vec4<u32>(nl), fL); } // four terms a turn, in their order. Up to build 372 a turn took one, by three reads that waited for each other
+  for (var t = li; t < nj; t += 256u) { let q = vec4<u32>(t, t + 64u, t + 128u, t + 192u); let l = min(q, vec4<u32>(nj - 1u)); S2 = addG4(S2, vec4<u32>(pfE(D.s.z + l.x), pfE(D.s.z + l.y), pfE(D.s.z + l.z), pfE(D.s.z + l.w)), q < vec4<u32>(nj), fL); }
+  wa[li] = S2.a; wb[li] = S2.b;
   workgroupBarrier();
   for (var s = 32u; s > 0u; s = s >> 1u) {
     if (li < s) { wa[li] += wa[li + s]; wb[li] += wb[li + s]; }
@@ -1424,18 +1449,13 @@ var<workgroup> wr6: array<vec4<f32>, 4>;
 fn offAt(j: u32) -> u32 { return u32(yb[yp(j)].w + 0.5) >> 1u; } // how many ends at joint j let go
 fn thruAt(j: u32) -> bool { return (u32(yb[yp(j)].w + 0.5) & 1u) == 1u; } // every end at joint j let go
 fn holdOf(j: u32) -> f32 { return select(Wd.cap[11].w, Wd.cap[13].w, offAt(j) > 0u); } // how many times its strength each glued end at joint j holds
-@compute @workgroup_size(64) fn glueJ(@builtin(global_invocation_id) gi: vec3<u32>) { // a thread a joint, just before marks: from the marks at the slot's start (test/cpu_step.js's glueJ). A snapped or a severed stick counts at both of its joints, a wire of the gear at none
-  let j = gi.x;
-  if (j >= D.s.x) { return; }
-  var on = 0u; var off = 0u;
-  for (var e = inc[j]; e < inc[j + 1u]; e++) {
-    let k = inc[e] >> 1u;
-    if (k >= D.s.y || wireOf(k)) { continue; }
-    let m = mrk[k];
-    if ((m & B_GONE) != 0u) { continue; }
-    if ((m & (B_SNAP | B_SEV | (1u << (inc[e] & 1u)))) != 0u) { off++; } else { on++; }
-  }
-  yb[yp(j)].w = f32(2u * off + select(0u, 1u, off > 0u && on == 0u));
+@compute @workgroup_size(64) fn glueJ(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // a lane a link (grad), just before marks: from the marks at the slot's start (test/cpu_step.js's glueJ). A snapped or a severed stick counts at both of its joints, a wire of the gear at none
+  let T = laneOf(wg.x, li); let live = T.z > 0u; var c = 0u; // 1 for an end that holds, 65536 for one that let go
+  if (live && T.w != NONE && (T.w & HOLDS) != 0u) { let m = mrk[(T.w & LINK) >> 1u]; if ((m & B_GONE) == 0u) { c = select(1u, 65536u, (m & (B_SNAP | B_SEV | (1u << (T.w & 1u)))) != 0u); } }
+  wu[li] = c;
+  workgroupBarrier();
+  if (!live || li != T.y) { return; }
+  for (var l = li + 1u; l < li + T.z; l++) { c += wu[l]; } let off = c >> 16u; atomicStore(&lst[T.x], 0u); yb[yp(T.x)].w = f32(2u * off + select(0u, 1u, off > 0u && (c & 0xffffu) == 0u));
 }
 @compute @workgroup_size(64) fn marks(@builtin(global_invocation_id) gi: vec3<u32>) { // the breaks at the slot's end, kept until the plane goes home (spec 5.2): a glued end whose bend passes its
   // break bend (each end's own: the glue's scatter, Tony's call 3A at build 121) breaks, a stick's pull lets go of its weaker glued end past the glue's grip, and a stick snaps when a contact between its joints bends it past the
@@ -1756,10 +1776,10 @@ fn peel(s: u32) { // square s's glued edges at the slot's end (test/cpu_step.js'
 // - blkK adds up each edge's stiffness, on the turn and the shift of its later block against its earlier one, from the links that cross between the two as they are on and stand now, and writes the matrix between the two blocks
 // - blkA adds up, in a frame in pieces, each block's links to joints that take no part
 // - blkD adds up each block's own matrix (its joints' inertia, the air's damping, their contacts, and its edges) and its right side, the gradient's force on its shift and its turn
-// - the blocks are solved together exactly, a level of blocks after the other (no two of a level share an edge): each block's factor (blkP), its row (blkV), and what its going changes in the blocks that are left (blkU); then the answers, the last
+// - the blocks are solved together exactly, a level of blocks after the other (no two of a level share an edge): what its going changes in the blocks that are left (blkL); then the answers, the last
 //   level first (blkB). blkT does this for the last levels, which hold few blocks each, in one workgroup
 // - blkZ gives each joint its block's move. The line search takes the length, for each piece, as before.
-// Numbers: D.b = where in blt the joints' blocks, the blocks, the edges and the edges' lanes start; D.u = the levels, the order, the places, the targets; D.v = the pairs, and in blm the joints' part, the blocks' matrices (7 vec4s each), their right
+// Numbers: D.b = where in blt the joints' blocks, the blocks, the edges and the edges' lanes start; D.u = the levels, the answers' lanes, the places, the targets; D.v = the pairs, and in blm the joints' part, the blocks' matrices (7 vec4s each), their right
 // sides (2 each); D.w = the edges' stiffness (7 each), the matrices between two blocks (9 each), the count of blocks, the blocks' links to joints that take no part (7 each)
 const DIAG = 0x40000000u; const FRESH = 0x80000000u; // a target's word (proc/blocks.js): a block's own matrix; a place that starts from zero
 struct B3 { a: mat3x3<f32>, b: mat3x3<f32>, c: mat3x3<f32>, } // a symmetric 6 by 6 [[a, b], [b^T, c]], or its factor's inverse [[a, 0], [b, c]]
@@ -1783,21 +1803,20 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   if (b >= D.w.z) { return; }
   let o = D.b.y + 4u * b; let j0 = blt[o]; let m = min(blt[o + 1u], 32u);
   let main = pcs[3u * D.s.x]; var lab: array<u32, 32>; var bn = 0u; var bl = NONE; var at = 0u;
-  for (var i = 0u; i < m; i++) { let j = blt[j0 + i]; lab[i] = select(pcs[j], NONE, gone(j)); }
+  for (var i = 0u; i < m; i += 4u) { let q = min(vec4<u32>(i, i + 1u, i + 2u, i + 3u), vec4<u32>(m - 1u)); let j = vec4<u32>(blt[j0 + q.x], blt[j0 + q.y], blt[j0 + q.z], blt[j0 + q.w]); let g = pcG(); let l = select(vec4<u32>(pcs[j.x], pcs[j.y], pcs[j.z], pcs[j.w]), vec4<u32>(NONE), vec4<u32>(pcs[g + j.x], pcs[g + j.y], pcs[g + j.z], pcs[g + j.w]) != vec4<u32>(0u)); lab[q.x] = l.x; lab[q.y] = l.y; lab[q.z] = l.z; lab[q.w] = l.w; } // (build 373: four joints a turn)
   for (var i = 0u; i < m; i++) { let l = lab[i]; if (l == NONE) { continue; } var c = select(0u, 64u, l == main); for (var q = 0u; q < m; q++) { if (lab[q] == l) { c++; } } if (c > bn || (c == bn && l < bl)) { bn = c; bl = l; at = blt[j0 + i]; } }
   blm[b] = vec4<f32>(f32(at), f32(bn), 0.0, 0.0);
   for (var i = 0u; i < m; i++) { blm[D.v.y + blt[j0 + i]] = vec4<f32>(select(0.0, 1.0, bn > 0u && lab[i] == bl), 0.0, 0.0, 0.0); }
 }
 @compute @workgroup_size(64) fn blkK(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // the edges: whole edges packed in a workgroup, a lane a link (proc/blocks.js's lanes). A link's share is its own block at its joint in the later block, as that joint's sweep has it (addLink): a move of
-  // both blocks as one costs a link nothing, so the matrix holds the frame's stiffness against bends alone. blkKF runs in a slot without contacts, blkK in one with them
-  if (((uflags(li) & F_TOUCH) != 0u) != TOUCH) { return; }
+  // both blocks as one costs a link nothing, so the matrix holds the frame's stiffness against bends alone. blkKF, with no contact code, is free flight's
   let t = D.b.w + 3u * (64u * wg.x + li); let e = blt[t]; let lead = blt[t + 1u]; let m = blt[t + 2u]; let live = m > 0u; let w = D.b.z + 5u * e;
   var K = B3(Z3, Z3, Z3); var cb = 0u; var q0 = 0u; var q1 = 0u; var one = 0.0; // one: links with one joint alone that takes part
   if (live) {
     cb = bctr(blt[w + 1u]); q0 = blt[w + 3u]; q1 = blt[w + 4u];
     for (var q = q0 + li - lead; q < q1; q += m) {
       let k = blt[q] >> 1u; let end = blt[q] & 1u; let lk = lnk[k]; let J = select(lk.x, lk.y, end == 1u); let O = select(lk.y, lk.x, end == 1u);
-      if (!bjoin(J) || !bjoin(O)) { one += select(0.0, 1.0, bjoin(J) || bjoin(O)); continue; }
+      if (!bjoin(J) || !bjoin(O)) { one += select(0.0, 1.0, bjoin(J) || bjoin(O)); continue; } if (hasPoint(k)) { one += 1024.0; } // (build 373: and 1024 for each link with a stick's point, so that the first lane looks through them only when there is one)
       var T = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z3, Z3, Z3); addLink(k, end, stickC(k), qc[J], qc[O], &T);
       let X = blever(J, cb); let AX = T.A * X + T.B; K.a += T.A; K.b += AX; K.c += transpose(X) * AX + transpose(T.B) * X + T.C;
     }
@@ -1807,9 +1826,9 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   if (!live || li != lead) { return; }
   var p0 = wk[li]; var p1 = wk[64u + li]; var p2 = wk[128u + li]; var p3 = wk[192u + li]; var p4 = wk[256u + li]; var p5 = wk[320u + li]; var p6 = wk[384u + li]; // the edge's first lane adds its lanes' shares in order
   for (var l = li + 1u; l < li + m; l++) { p0 += wk[l]; p1 += wk[64u + l]; p2 += wk[128u + l]; p3 += wk[192u + l]; p4 += wk[256u + l]; p5 += wk[320u + l]; p6 += wk[384u + l]; }
-  K = B3(mat3x3<f32>(p0.xyz, p1.xyz, p2.xyz), mat3x3<f32>(p3.xyz, p4.xyz, p5.xyz), mat3x3<f32>(vec3<f32>(p0.w, p1.w, p2.w), vec3<f32>(p3.w, p4.w, p5.w), p6.xyz)); wr7(D.w.x + 7u * e, K); blm[D.w.x + 7u * e + 6u].w = p6.w;
+  K = B3(mat3x3<f32>(p0.xyz, p1.xyz, p2.xyz), mat3x3<f32>(p3.xyz, p4.xyz, p5.xyz), mat3x3<f32>(vec3<f32>(p0.w, p1.w, p2.w), vec3<f32>(p3.w, p4.w, p5.w), p6.xyz)); wr7(D.w.x + 7u * e, K); let pts = floor(p6.w / 1024.0); blm[D.w.x + 7u * e + 6u].w = p6.w - 1024.0 * pts;
   let ca = bctr(blt[w]); let Xd = blever(cb, ca); let Xt = transpose(Xd); var M = B4((-1.0) * K.a, (-1.0) * K.b, (-1.0) * (Xt * K.a + transpose(K.b)), (-1.0) * (Xt * K.b + K.c)); // the earlier block's turn moves the later one's center: the matrix between the two
-  if (TOUCH) { // a stick's contact point between the two blocks: its joints share its move
+  if (TOUCH && pts > 0.5) { // a stick's contact point between the two blocks: its joints share its move
     for (var q = q0; q < q1; q++) { let k = blt[q] >> 1u; let end = blt[q] & 1u; if (!hasPoint(k)) { continue; } let lk = lnk[k]; let J = select(lk.x, lk.y, end == 1u); let O = select(lk.y, lk.x, end == 1u); if (!bjoin(J) || !bjoin(O)) { continue; }
       let pw = pointW(k, end); let H = (pw * (1.0 - pw)) * pointT(k, movC(lk.x), movC(lk.y)).Hs; let XJ = blever(J, cb); let XO = transpose(blever(O, ca)); let HX = H * XJ; M.a += H; M.b += HX; M.c += XO * H; M.d += XO * HX; }
   }
@@ -1831,77 +1850,78 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   }
   blm[b].z = any; if (any > 0.5) { wr7(D.w.w + 7u * b, K); }
 }
-@compute @workgroup_size(64) fn blkD(@builtin(global_invocation_id) gi: vec3<u32>) { // each block's own matrix and right side, after grad and blkK. blkDF runs in a slot without contacts, blkD in one with them
-  let b = gi.x;
-  if (b >= D.w.z || ((flags() & F_TOUCH) != 0u) != TOUCH) { return; }
-  let md = D.v.z + 7u * b; let my = D.v.w + 2u * b; let o = D.b.y + 4u * b; let c0 = bctr(b);
-  if (blm[b].y < 0.5) { wr7(md, B3(I3, Z3, I3)); blm[my] = vec4<f32>(0.0); blm[my + 1u] = vec4<f32>(0.0); return; } // no joint of it is in the step
-  let hh = hstep(); var A = Z3; var B = Z3; var C = Z3; var f = vec3<f32>(0.0); var g = vec3<f32>(0.0);
-  for (var q = blt[o]; q < blt[o] + blt[o + 1u]; q++) {
-    let j = blt[q]; if (!bjoin(j)) { continue; }
-    let X = blever(j, c0); let Xt = transpose(X); var M = (1.0 / (xc[2u * j].w * hh * hh)) * I3 + (1.0 / hh) * airC(j);
-    if (TOUCH) {
-      let P = movC(j); for (var p = 0u; p < nplanes(j); p++) { M += planeT(j, p, P).Hs; }
-      for (var e = inc[j]; e < inc[j + 1u]; e++) { let k = inc[e] >> 1u; if (!hasPoint(k)) { continue; } let lk = lnk[k]; let pw = pointW(k, inc[e] & 1u); let H = pointT(k, movC(lk.x), movC(lk.y)).Hs; M += (pw * pw) * H;
-        let i = select(lk.y, lk.x, (inc[e] & 1u) == 1u); if (bof(i) == b && bjoin(i)) { let N = (pw * (1.0 - pw)) * H; let NX = N * blever(i, c0); A += N; B += NX; C += Xt * NX; } }
+@compute @workgroup_size(64) fn blkD(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each block's own matrix and right side, after grad and blkK, and its factor (factor). blkDF, with no contact code, is free flight's
+  // Build 373: a lane a joint or an edge of the block (proc/blocks.js's own, at D.a.x), and the block's first lane adds its lanes up in their order. Up to build 372 a block's thread took its joints and its edges one after the other: 0.12 ms a run on the phone, and 0.40 in a slot with contacts, where it also read through every link of each joint for its points
+  let o = D.a.x + 128u * wg.x + 2u * li; let it = blt[o]; let w = blt[o + 1u]; let m = (w >> 8u) & 255u; let live = m > 0u; let b = w >> 16u; let c0 = bctr(b); let on = live && blm[b].y >= 0.5; let hh = hstep();
+  var A = Z3; var B = Z3; var C = Z3; var f = vec3<f32>(0.0); var g = vec3<f32>(0.0);
+  if (on && (it & DIAG) == 0u) { let j = it;
+    if (bjoin(j)) {
+      let X = blever(j, c0); let Xt = transpose(X); var M = (1.0 / (xc[2u * j].w * hh * hh)) * I3 + (1.0 / hh) * airC(j);
+      if (TOUCH) {
+        let P = movC(j); let np = nplanes(j); for (var p = 0u; p < np; p++) { M += planeT(j, p, P).Hs; }
+        for (var e = select(inc[j + 1u], inc[j], grd[2u * j].w > 0.5); e < inc[j + 1u]; e++) { let k = inc[e] >> 1u; if (!hasPoint(k)) { continue; } let lk = lnk[k]; let pw = pointW(k, inc[e] & 1u); let H = pointT(k, movC(lk.x), movC(lk.y)).Hs; M += (pw * pw) * H; // (grd's w: grad counted the joint's points)
+          let i = select(lk.y, lk.x, (inc[e] & 1u) == 1u); if (bof(i) == b && bjoin(i)) { let N = (pw * (1.0 - pw)) * H; let NX = N * blever(i, c0); A += N; B += NX; C += Xt * NX; } }
+      }
+      let MX = M * X; A += M; B += MX; C += Xt * MX + D.c.z * I3;
+      let g1 = grd[2u * j].xyz; f = -g1; g = -(grd[2u * j + 1u].xyz + Xt * g1);
     }
-    let MX = M * X; A += M; B += MX; C += Xt * MX + D.c.z * I3;
-    let g1 = grd[2u * j].xyz; f -= g1; g -= grd[2u * j + 1u].xyz + Xt * g1;
+  } else if (on) { let e = (it & ~DIAG) >> 1u; let K = rd7(D.w.x + 7u * e); // an edge: as the later block, its stiffness as it is; as the earlier one, about its own center
+    if ((it & 1u) == 1u) { A = K.a; B = K.b; C = K.c; } else { let X = blever(bctr(blt[D.b.z + 5u * e + 1u]), c0); let KX = K.a * X + K.b; A = K.a; B = KX; C = transpose(X) * KX + transpose(K.b) * X + K.c; }
   }
-  for (var q = blt[o + 2u]; q < blt[o + 2u] + blt[o + 3u]; q++) { // its edges: as the later block, their stiffness as it is; as the earlier one, about its own center
-    let e = blt[q] >> 1u; let K = rd7(D.w.x + 7u * e);
-    if ((blt[q] & 1u) == 1u) { A += K.a; B += K.b; C += K.c; } else { let X = blever(bctr(blt[D.b.z + 5u * e + 1u]), c0); let KX = K.a * X + K.b; A += K.a; B += KX; C += transpose(X) * KX + transpose(K.b) * X + K.c; }
-  }
-  if (blm[b].z > 0.5) { let K = rd7(D.w.w + 7u * b); A += K.a; B += K.b; C += K.c; } // blkA's
-  wr7(md, B3(A, B, C)); blm[my] = vec4<f32>(f, 0.0); blm[my + 1u] = vec4<f32>(g, 0.0);
+  wk[li] = vec4<f32>(A[0], C[0].x); wk[64u + li] = vec4<f32>(A[1], C[0].y); wk[128u + li] = vec4<f32>(A[2], C[0].z); wk[192u + li] = vec4<f32>(B[0], C[1].x); wk[256u + li] = vec4<f32>(B[1], C[1].y); wk[320u + li] = vec4<f32>(B[2], C[1].z); wk[384u + li] = vec4<f32>(C[2], 0.0); wa[li] = vec4<f32>(f, 0.0); wb[li] = vec4<f32>(g, 0.0);
+  workgroupBarrier();
+  if (!live || li != (w & 255u)) { return; }
+  let md = D.v.z + 7u * b; let my = D.v.w + 2u * b;
+  if (!on) { wr7(md, B3(I3, Z3, I3)); wr7(bfac(b), B3(I3, Z3, I3)); blm[my] = vec4<f32>(0.0); blm[my + 1u] = vec4<f32>(0.0); blm[bzed(b)] = vec4<f32>(0.0); blm[bzed(b) + 1u] = vec4<f32>(0.0); return; } // no joint of it is in the step
+  var p0 = wk[li]; var p1 = wk[64u + li]; var p2 = wk[128u + li]; var p3 = wk[192u + li]; var p4 = wk[256u + li]; var p5 = wk[320u + li]; var p6 = wk[384u + li];
+  for (var l = li + 1u; l < li + m; l++) { p0 += wk[l]; p1 += wk[64u + l]; p2 += wk[128u + l]; p3 += wk[192u + l]; p4 += wk[256u + l]; p5 += wk[320u + l]; p6 += wk[384u + l]; f += wa[l].xyz; g += wb[l].xyz; }
+  var K = B3(mat3x3<f32>(p0.xyz, p1.xyz, p2.xyz), mat3x3<f32>(p3.xyz, p4.xyz, p5.xyz), mat3x3<f32>(vec3<f32>(p0.w, p1.w, p2.w), vec3<f32>(p3.w, p4.w, p5.w), p6.xyz));
+  if (blm[b].z > 0.5) { let H = rd7(D.w.w + 7u * b); K.a += H.a; K.b += H.b; K.c += H.c; } // blkA's
+  wr7(md, K); blm[my] = vec4<f32>(f, 0.0); blm[my + 1u] = vec4<f32>(g, 0.0); factor(b, K, f, g);
 }
 fn chol3(A: mat3x3<f32>) -> mat3x3<f32> { // the inverse of A's Cholesky factor, a lower triangle P with P A P^T = 1. A pivot that the rounding took to nothing keeps a millionth of its own
   let i0 = 1.0 / sqrt(max(A[0].x, 1e-30)); let l1 = A[0].y * i0; let l2 = A[0].z * i0;
   let i1 = 1.0 / sqrt(max(A[1].y - l1 * l1, 1e-6 * A[1].y + 1e-30)); let l3 = (A[1].z - l2 * l1) * i1; let i2 = 1.0 / sqrt(max(A[2].z - l2 * l2 - l3 * l3, 1e-6 * A[2].z + 1e-30));
   return mat3x3<f32>(vec3<f32>(i0, -l1 * i0 * i1, (l1 * l3 * i1 - l2) * i0 * i2), vec3<f32>(0.0, i1, -l3 * i1 * i2), vec3<f32>(0.0, 0.0, i2));
 }
-fn pivotAt(t: u32) { // the block at place t of the order goes: its factor's inverse takes its matrix's place, and its right side is multiplied by it
-  let p = blt[D.u.y + 3u * t]; let o = D.v.z + 7u * p; let M = rd7(o); let P = chol3(M.a); let W = P * M.b; let Wt = transpose(W); let R = chol3(M.c - Wt * W); let Q = (-1.0) * (R * (Wt * P)); wr7(o, B3(P, Q, R));
-  let y = D.v.w + 2u * p; let f = blm[y].xyz; let g = blm[y + 1u].xyz; blm[y] = vec4<f32>(P * f, 0.0); blm[y + 1u] = vec4<f32>(Q * f + R * g, 0.0);
+// The solve (build 373): a level of blocks goes in one dispatch. Each block's factor (its factor's inverse, 7 vec4s) and its right side times that (2) stand beside its matrix, made anew wherever the matrix changes (factor: blkD and targetAt), so they are there when its level comes, and
+// each target multiplies the rows that it needs by them itself. Up to build 372 a level took three dispatches, one after the other: the factors, the rows, the targets. On the phone each costs some 13 us, whatever it does, and they were a fifth of a step
+fn bfac(b: u32) -> u32 { return D.w.w + 7u * (D.w.z + b); } // block b's factor's inverse
+fn bzed(b: u32) -> u32 { return D.w.w + 14u * D.w.z + 2u * b; } // and its right side times that
+fn factor(b: u32, M: B3, f: vec3<f32>, g: vec3<f32>) { // both, from its matrix M and its right side (f, g) as they stand
+  let P = chol3(M.a); let W = P * M.b; let Wt = transpose(W); let R = chol3(M.c - Wt * W); let Q = (-1.0) * (R * (Wt * P)); wr7(bfac(b), B3(P, Q, R)); let z = bzed(b); blm[z] = vec4<f32>(P * f, 0.0); blm[z + 1u] = vec4<f32>(Q * f + R * g, 0.0);
 }
-fn scaleAt(s: u32) { let L = rd7(D.v.z + 7u * blt[D.u.z + 2u * s]); let o = D.w.y + 9u * s; let M = rd9(o); wr9(o, B4(L.a * M.a, L.a * M.b, L.b * M.a + L.c * M.c, L.b * M.b + L.c * M.d)); } // place s of its row, times the factor's inverse
-fn updateAt(t: u32) { // target t of the level: a block's own matrix with its right side, or the matrix between two blocks, less the products of the blocks that go
+fn scaled(L: B3, M: B4) -> B4 { return B4(L.a * M.a, L.a * M.b, L.b * M.a + L.c * M.c, L.b * M.b + L.c * M.d); } // a place of the row of a block that goes, times its factor's inverse
+fn targetAt(t: u32) { // target t of the level: a block's own matrix with its right side, or the matrix between two blocks, less the products of the blocks that go
   let q = D.u.w + 3u * t; let w = blt[q]; let id = w & 0x3fffffffu; let c1 = blt[q + 2u];
   if ((w & DIAG) != 0u) {
     let o = D.v.z + 7u * id; let y = D.v.w + 2u * id; var M = rd7(o); var f = blm[y].xyz; var g = blm[y + 1u].xyz;
-    for (var c = blt[q + 1u]; c < c1; c++) { let s = blt[D.v.x + 2u * c]; let V = rd9(D.w.y + 9u * s); let ta = transpose(V.a); let tb = transpose(V.b); let tc = transpose(V.c); let td = transpose(V.d); M.a -= ta * V.a + tc * V.c; M.b -= ta * V.b + tc * V.d; M.c -= tb * V.b + td * V.d;
-      let u = D.v.w + 2u * blt[D.u.z + 2u * s]; let yf = blm[u].xyz; let yg = blm[u + 1u].xyz; f -= ta * yf + tc * yg; g -= tb * yf + td * yg; }
-    wr7(o, M); blm[y] = vec4<f32>(f, 0.0); blm[y + 1u] = vec4<f32>(g, 0.0); return;
+    for (var c = blt[q + 1u]; c < c1; c++) { let s = blt[D.v.x + 2u * c]; let p = blt[D.u.z + 2u * s]; let V = scaled(rd7(bfac(p)), rd9(D.w.y + 9u * s)); let ta = transpose(V.a); let tb = transpose(V.b); let tc = transpose(V.c); let td = transpose(V.d); M.a -= ta * V.a + tc * V.c; M.b -= ta * V.b + tc * V.d; M.c -= tb * V.b + td * V.d;
+      let u = bzed(p); let yf = blm[u].xyz; let yg = blm[u + 1u].xyz; f -= ta * yf + tc * yg; g -= tb * yf + td * yg; }
+    wr7(o, M); blm[y] = vec4<f32>(f, 0.0); blm[y + 1u] = vec4<f32>(g, 0.0); factor(id, M, f, g); return;
   }
   let o = D.w.y + 9u * id; var M = B4(Z3, Z3, Z3, Z3); if ((w & FRESH) == 0u) { M = rd9(o); }
-  for (var c = blt[q + 1u]; c < c1; c++) { let U = rd9(D.w.y + 9u * blt[D.v.x + 2u * c]); let V = rd9(D.w.y + 9u * blt[D.v.x + 2u * c + 1u]); let ta = transpose(U.a); let tb = transpose(U.b); let tc = transpose(U.c); let td = transpose(U.d); M.a -= ta * V.a + tc * V.c; M.b -= ta * V.b + tc * V.d; M.c -= tb * V.a + td * V.c; M.d -= tb * V.b + td * V.d; }
+  for (var c = blt[q + 1u]; c < c1; c++) { let s = blt[D.v.x + 2u * c]; let r = blt[D.v.x + 2u * c + 1u]; let L = rd7(bfac(blt[D.u.z + 2u * s])); let U = scaled(L, rd9(D.w.y + 9u * s)); let V = scaled(L, rd9(D.w.y + 9u * r)); let ta = transpose(U.a); let tb = transpose(U.b); let tc = transpose(U.c); let td = transpose(U.d); M.a -= ta * V.a + tc * V.c; M.b -= ta * V.b + tc * V.d; M.c -= tb * V.a + td * V.c; M.d -= tb * V.b + td * V.d; }
   wr9(o, M);
 }
-fn backAt(t: u32) { // the answer of the block at place t, from the answers of its later neighbors: into its right side's place
-  let q = D.u.y + 3u * t; let p = blt[q]; let y = D.v.w + 2u * p; var f = blm[y].xyz; var g = blm[y + 1u].xyz;
-  for (var s = blt[q + 1u]; s < blt[q + 2u]; s++) { let V = rd9(D.w.y + 9u * s); let u = D.v.w + 2u * blt[D.u.z + 2u * s + 1u]; let ef = blm[u].xyz; let eg = blm[u + 1u].xyz; f -= V.a * ef + V.b * eg; g -= V.c * ef + V.d * eg; }
-  let L = rd7(D.v.z + 7u * p); blm[y] = vec4<f32>(transpose(L.a) * f + transpose(L.b) * g, 0.0); blm[y + 1u] = vec4<f32>(transpose(L.c) * g, 0.0);
+fn answers(li: u32, ch: u32) { // the answers of the blocks in workgroup ch of the lanes' table (proc/blocks.js's back), from those of their later neighbors, in their right sides' places: a lane takes a place of a block's row times that neighbor's answer, and the block's first lane adds its lanes up. Up to build 372 one thread took a block's whole row, up to 15 places, one after the other
+  let o = D.u.y + 128u * ch + 2u * li; let s = blt[o]; let w = blt[o + 1u]; let m = (w >> 8u) & 255u; var t = vec4<f32>(0.0); var u = vec4<f32>(0.0);
+  if (m > 0u && s != NONE) { let V = rd9(D.w.y + 9u * s); let x = D.v.w + 2u * blt[D.u.z + 2u * s + 1u]; let ef = blm[x].xyz; let eg = blm[x + 1u].xyz; t = vec4<f32>(V.a * ef + V.b * eg, 0.0); u = vec4<f32>(V.c * ef + V.d * eg, 0.0); }
+  wa[li] = t; wb[li] = u;
+  workgroupBarrier();
+  if (m > 0u && li == (w & 255u)) {
+    var rf = vec3<f32>(0.0); var rg = vec3<f32>(0.0); for (var l = li; l < li + m; l++) { rf += wa[l].xyz; rg += wb[l].xyz; }
+    let p = w >> 16u; let L = rd7(bfac(p)); let z = bzed(p); let f = blm[z].xyz - L.a * rf; let g = blm[z + 1u].xyz - (L.b * rf + L.c * rg); let x = D.v.w + 2u * p; blm[x] = vec4<f32>(transpose(L.a) * f + transpose(L.b) * g, 0.0); blm[x + 1u] = vec4<f32>(transpose(L.c) * g, 0.0);
+  }
+  workgroupBarrier();
 }
-@compute @workgroup_size(64) fn blkP(@builtin(global_invocation_id) gi: vec3<u32>) { let t = D.a.x + gi.x; if (t < D.a.y) { pivotAt(t); } } // a wide level's blocks, a thread a block (D.a: its first place, the place past its last)
-@compute @workgroup_size(64) fn blkV(@builtin(global_invocation_id) gi: vec3<u32>) { let s = D.a.x + gi.x; if (s < D.a.y) { scaleAt(s); } } // their rows, a thread a matrix
-@compute @workgroup_size(64) fn blkU(@builtin(global_invocation_id) gi: vec3<u32>) { let t = D.a.x + gi.x; if (t < D.a.y) { updateAt(t); } } // what changes by it, a thread a target
-@compute @workgroup_size(64) fn blkB(@builtin(global_invocation_id) gi: vec3<u32>) { let t = D.a.x + gi.x; if (t < D.a.y) { backAt(t); } } // a wide level's answers
+@compute @workgroup_size(64) fn blkL(@builtin(global_invocation_id) gi: vec3<u32>) { let t = D.a.x + gi.x; if (t < D.a.y) { targetAt(t); } } // a wide level on the way down, a thread a target (D.a: its first target, the one past its last)
+@compute @workgroup_size(64) fn blkB(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { answers(li, D.a.x + wg.x); } // a wide level's answers
 @compute @workgroup_size(64) fn blkT(@builtin(local_invocation_index) li: u32) { // the levels from D.a.x on, down and back up, in one workgroup: its lanes share each level's work, and storageBarrier holds them until all of it is written
-  for (var l = D.a.x; l < D.a.y; l++) {
-    let o = D.u.x + 6u * l;
-    for (var t = blt[o] + li; t < blt[o + 1u]; t += 64u) { pivotAt(t); }
-    storageBarrier();
-    for (var s = blt[o + 2u] + li; s < blt[o + 3u]; s += 64u) { scaleAt(s); }
-    storageBarrier();
-    for (var t = blt[o + 4u] + li; t < blt[o + 5u]; t += 64u) { updateAt(t); }
-    storageBarrier();
-  }
-  for (var l = D.a.y; l > D.a.x; l--) {
-    let o = D.u.x + 6u * (l - 1u);
-    for (var t = blt[o] + li; t < blt[o + 1u]; t += 64u) { backAt(t); }
-    storageBarrier();
-  }
+  for (var l = D.a.x; l < D.a.y; l++) { let o = D.u.x + 6u * l + 4u; for (var t = blt[o] + li; t < blt[o + 1u]; t += 64u) { targetAt(t); } storageBarrier(); }
+  for (var l = D.a.y; l > D.a.x; l--) { let c1 = ubl(D.a.z + 2u * l - 1u, li); for (var c = ubl(D.a.z + 2u * l - 2u, li); c < c1; c++) { answers(li, c); } storageBarrier(); }
 }
+fn ubl(o: u32, li: u32) -> u32 { if (li == 0u) { wany = blt[o]; } return workgroupUniformLoad(&wany); } // a word of the blocks' tables, the same for the whole workgroup
 @compute @workgroup_size(64) fn blkZ(@builtin(global_invocation_id) gi: vec3<u32>) { // each joint's correction: its block's move
   let i = gi.x;
   if (i >= D.s.x) { return; }
@@ -1923,7 +1943,7 @@ fn backAt(t: u32) { // the answer of the block at place t, from the answers of i
   let way = trn[2u * j + 1u].w; trn[2u * j] = qn; trn[2u * j + 1u] = vec4<f32>(select(qlog(qn, q), vec3<f32>(0.0), hold), select(select(0.0, select(1.0, max(0.0, way - slotDt() * Wd.cap[7].w), (bitcast<u32>(yb[yp(j)].x) & 16u) != 0u), deep(j)), 2.0, way > 1.5)); // build 208: w, a joint out of the ground touches it as every joint does. Build 212: a new leg's share of the weight grows
 }
 
-var<workgroup> wpl: array<u32, 256>; // the pressed points in order (press): bit 31 a stick's point (else a joint's plane), bits 28-29 the plane, the rest the joint or the stick
+var<workgroup> wpl: array<atomic<u32>, 256>; // press: a bit for each contact of the slot's list, 1 when its point is pressed into its plane
 fn pressedJ(j: u32, p: u32) -> bool { let a = yb[yp(j) + 1u + 2u * p]; return a.w + dot(a.xyz, dif(xP(j), xM(j))) < 0.0; } // joint j's plane p past its plane at the slot's end (after commit: old holds the slot's start)
 fn pressedS(k: u32) -> bool { let a = yb[ys(k)]; let t = yb[ys(k) + 2u].x; let lk = lnk[k]; return a.w + dot(a.xyz, (1.0 - t) * dif(xP(lk.x), xM(lk.x)) + t * dif(xP(lk.y), xM(lk.y))) < 0.0; }
 fn stopAlong(i: u32, j: u32, wi: f32, wj: f32, nv: vec3<f32>, vw: f32) { // one pressed point: an impulse at the point along its plane's normal, shared by its joints' weights and masses, takes away its normal motion (vw: on a limb it takes the limb's own speed along the normal, m/s)
@@ -1959,23 +1979,13 @@ fn wodPush(q: f32, f: vec3<f32>) { let o = WSW * (u32(q) - 1u) + 8u; let g = vec
   // now and in BDF2's history, which restarts along it (test/cpu_step.js's restart, build 119). BDF2 holds a motion's last change in its history: a point stopped at a plane would fly back at half its
   // speed at once, more after, and a loose joint bounces higher at each touch. One pass in order: the joints' planes in the joints' order, then the sticks' points in the sticks' order, the first 256
   if ((uflags(li) & (F_TOUCH | F_HOLD)) != F_TOUCH) { return; } // nothing to stop in a held slot (the catch)
-  let n = D.k.x; let nS = D.k.y; let C = (n + nS + 63u) / 64u; let e0 = li * C; let e1 = min(e0 + C, n + nS); var cnt = 0u; // each lane a run of the list: the joints, then the sticks
-  for (var e = e0; e < e1; e++) {
-    if (e < n) { for (var p = 0u; p < nplanes(e); p++) { if (pressedJ(e, p) && !onTurf(e, p)) { cnt++; } } }
-    else if (hasPoint(e - n) && pressedS(e - n)) { cnt++; }
-  }
-  wu[li] = cnt;
-  workgroupBarrier();
-  var r = 0u; for (var l = 0u; l < li; l++) { r += wu[l]; }
-  for (var e = e0; e < e1; e++) { // this lane's pressed points' places in the list
-    if (e < n) { for (var p = 0u; p < nplanes(e); p++) { if (pressedJ(e, p) && !onTurf(e, p)) { if (r < 256u) { wpl[r] = (p << 28u) | e; } r++; } } }
-    else if (hasPoint(e - n) && pressedS(e - n)) { if (r < 256u) { wpl[r] = 0x80000000u | (e - n); } r++; }
-  }
+  let nr = min(u32(yb[ycl()].x + 0.5), 8192u); let j3 = 3u * D.s.x; // the slot's contacts, in their order (tdecide's list)
+  for (var e = li; e < nr; e += 64u) { let r = u32(yb[ycl() + 1u + e].x + 0.5); if (r < j3) { let j = r / 3u; let p = r - 3u * j; if (pressedJ(j, p) && !onTurf(j, p)) { atomicOr(&wpl[e >> 5u], 1u << (e & 31u)); } } else if (pressedS(r - j3)) { atomicOr(&wpl[e >> 5u], 1u << (e & 31u)); } }
   workgroupBarrier();
   if (li != 0u) { return; }
-  var total = 0u; for (var l = 0u; l < 64u; l++) { total += wu[l]; }
-  for (var t = 0u; t < min(total, 256u); t++) { // in order, each in its turn
-    let c = wpl[t];
+  var done = 0u;
+  for (var e = 0u; e < nr && done < 256u; e++) { // in order, each in its turn
+    if ((atomicLoad(&wpl[e >> 5u]) & (1u << (e & 31u))) == 0u) { continue; } done++; let r = u32(yb[ycl() + 1u + e].x + 0.5); let c = select(0x80000000u | (r - j3), ((r % 3u) << 28u) | (r / 3u), r < j3);
     if ((c & 0x80000000u) == 0u) { let j = c & 0x0fffffffu; let p = (c >> 28u) & 3u; let a = yb[yp(j) + 1u + 2u * p];
       if (onLeg(j, p)) { let l = pos[2u * j + 1u]; pos[2u * j + 1u] = vec4<f32>(l.xyz, -(a.w + dot(a.xyz, dif(xP(j), xM(j)))) / a.z); } // build 212: a leg does not stop at the ground. How far the ground bends it (m, straight up), by which the draw lifts its wheel or pin
       else { stopAlong(j, j, 1.0, 0.0, a.xyz, limbV(-yb[yp(j) + 2u + 2u * p].x, a.xyz)); } }
@@ -2106,14 +2116,21 @@ fn pieDone() -> bool { // a search runs, and its last round changed no label: it
   if (i >= D.s.x || !pieDone()) { return; }
   pcs[i] = pcs[D.s.x + i];
 }
-@compute @workgroup_size(64) fn pieM(@builtin(global_invocation_id) gi: vec3<u32>) { // each new piece's mass, at its least joint: that joint adds up the joints with its new label (the search's,
-  // at D.s.x). Build 143 (Tony's call A at build 142: after a cut the plane is the heaviest of the pieces made from the plane): it runs before pieD, while each joint still holds its old piece,
+@compute @workgroup_size(64) fn pieM(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each new piece's mass, at its least joint: the joints with its new label (the search's, at D.s.x) added up. Build 373: the workgroup of its least joint takes its labels in turn, 64 lanes together, where one thread read all joints up to build 372.
+  // Build 143 (Tony's call A at build 142: after a cut the plane is the heaviest of the pieces made from the plane): it runs before pieD, while each joint still holds its old piece,
   // and it writes 1 for a new piece that holds a joint of the old plane, 0 for any other, into the search's other set of labels (from 2n), which the search needs no more once it ends
-  let i = gi.x; let n = D.s.x;
-  if (i >= n || !pieDone()) { return; }
-  var m = 0.0; var made = 0u; let old = pcs[pcH()]; // made: 1 when the new piece was made from the old plane ('of' is a word that WGSL keeps)
-  if (pcs[n + i] == i) { for (var j = 0u; j < D.k.x; j++) { if (pcs[n + j] == i) { m += 1.0 / pos[2u * j].w; if (pcs[j] == old) { made = 1u; } } } }
-  pcs[pcM() + i] = bitcast<u32>(m); pcs[2u * n + i] = made;
+  let i = 64u * wg.x + li; let n = D.s.x; let done = pieDone(); let on = i < n && done;
+  let root = on && pcs[n + i] == i; if (on && !root) { pcs[pcM() + i] = 0u; pcs[2u * n + i] = 0u; }
+  var lm = umask(li, root); let old = pcs[pcH()];
+  loop {
+    let t = nextLabel(&lm); if (t == 64u) { break; } let L = 64u * wg.x + t; var m = 0.0; var made = 0.0; // made: 1 when the new piece was made from the old plane ('of' is a word that WGSL keeps)
+    for (var j = li; j < D.k.x; j += 64u) { if (pcs[n + j] == L) { m += 1.0 / pos[2u * j].w; if (pcs[j] == old) { made = 1.0; } } }
+    wa[li] = vec4<f32>(m, made, 0.0, 0.0);
+    workgroupBarrier();
+    for (var s = 32u; s > 0u; s = s >> 1u) { if (li < s) { wa[li] += wa[li + s]; } workgroupBarrier(); }
+    if (li == 0u) { pcs[pcM() + L] = bitcast<u32>(wa[0].x); pcs[2u * n + L] = select(0u, 1u, wa[0].y > 0.5); }
+    workgroupBarrier();
+  }
 }
 @compute @workgroup_size(64) fn pieG(@builtin(global_invocation_id) gi: vec3<u32>) { // build 158, a thread a joint, when a search ends, after pieD and before pieE: a joint that is a piece of its own with no
   // built stick is no part of the structure, and it is gone from this step on. It stands where it is, with no motion and no history, as a joint of a part that left (pieL), and predict
@@ -2626,7 +2643,7 @@ fn paperOn(s: u32) -> f32 { // the share of square s's tension field that is sti
 }
 @compute @workgroup_size(64) fn airA(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // the body frame's sums by workgroup, about joint 0's place and velocity, so they round off like
   // the frame's size and its own motion, not like its place in the world: the mass, sum m d, sum m u, sum m d x u, sum m d d^T, sum m d p^T (p the rest place) and sum m p
-  let j = wg.x * 64u + li; let main = pcs[3u * D.s.x]; // build 137: the plane's own joints, about its least joint (joint 0 while the plane is whole)
+  let j = wg.x * 64u + li; let main = pcs[3u * D.s.x]; if (j < D.s.x) { lastOf(j); } // build 137: the plane's own joints, about its least joint (joint 0 while the plane is whole)
   var s0 = vec4<f32>(0.0); var s1 = vec4<f32>(0.0); var s2 = vec4<f32>(0.0); var s3 = vec4<f32>(0.0); var s4 = vec4<f32>(0.0); var s5 = vec4<f32>(0.0); var s6 = vec4<f32>(0.0);
   if (j < D.s.x && pcs[j] == main) {
     let m = 1.0 / pos[2u * j].w; let d = dif(xP(j), xP(main)); let u = vel[j].xyz - vel[main].xyz; let p = rst[j].xyz; let c = cross(d, u);
@@ -2678,23 +2695,33 @@ fn frameSet(o: u32, a: vec4<f32>, b: vec4<f32>, c: vec4<f32>, d: vec4<f32>, e: v
     adn[o + 6u] = vec4<f32>(Rt * vc - cross(Rt * om, pcn), 0.0); adn[o + 7u] = vec4<f32>(Rt * om, 0.0); adn[o + 8u] = vec4<f32>(Rt * S.wind.xyz, 0.0); // 6: the velocity of the design's own origin. The fit's joints have their rest middle at pcn, which is the origin
     // only while the plane is whole (build 137), and a body point r moves at vc + om x R (r - pcn)
 }
-@compute @workgroup_size(64) fn airM(@builtin(global_invocation_id) gi: vec3<u32>) { // each body other than the plane that has a panel in the solved form: its stall onset, as airB has the plane's, and its own frame (build 145).
-  // A thread a joint, at the body's least joint. It adds up airA's terms over its body's joints in one thread, as fitP does (a body's joints lie at or after its least joint), and makes airB's frame from them. While no such body flies (airB's count) every thread ends at once
-  let r = gi.x; let n = D.s.x;
-  if (r >= n || adn[AQ].w == 0.0 || pcs[r] != r || gone(r) || onPlane(r)) { return; }
-  let g = r + 1u; var m = 0u; var e0 = 1e9; var e1 = -1e9; var ar = 0.0;
-  for (var k = 0u; k < D.k.w; k++) { if (agr[k] != g) { continue; } m++; let x1 = apan(k, 8u).w; if (x1 > UPRIGHT) { e0 = min(e0, apan(k, 7u).w); e1 = max(e1, x1); ar += apan(k, 3u).w; } }
-  if (m == 0u) { return; }
-  let o = afr(r);
-  var s0 = vec4<f32>(0.0); var s1 = vec4<f32>(0.0); var s2 = vec4<f32>(0.0); var s3 = vec4<f32>(0.0); var s4 = vec4<f32>(0.0); var s5 = vec4<f32>(0.0); var s6 = vec4<f32>(0.0);
-  for (var j = r; j < D.k.x; j++) {
-    if (pcs[j] != r) { continue; }
-    let mj = 1.0 / pos[2u * j].w; let d = dif(xP(j), xP(r)); let u = vel[j].xyz - vel[r].xyz; let p = rst[j].xyz; let c = cross(d, u);
-    s0 += vec4<f32>(mj, mj * d); s1 += vec4<f32>(mj * u, mj * c.x); s2 += vec4<f32>(mj * c.y, mj * c.z, mj * d.x * d.x, mj * d.y * d.y); s3 += vec4<f32>(mj * d.z * d.z, mj * d.x * d.y, mj * d.x * d.z, mj * d.y * d.z);
-    s4 += vec4<f32>(mj * d.x * p, mj * d.y * p.x); s5 += vec4<f32>(mj * d.y * p.y, mj * d.y * p.z, mj * d.z * p.x, mj * d.z * p.y); s6 += vec4<f32>(mj * d.z * p.z, mj * p);
+var<workgroup> wany: u32;
+@compute @workgroup_size(64) fn airM(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each body other than the plane that has a panel in the solved form: its stall onset, as airB has the plane's, and its own frame (build 145).
+  // Each body whose least joint is one of the workgroup's 64, in turn: its panels, then airA's terms over its joints, and airB's frame from them (a body's joints lie at or after its least joint). While no such body flies (airB's count) every thread ends at once. (Up to build 372 one thread read all panels and all joints, one after the other.) A body of two joints or fewer has no paper
+  let r = 64u * wg.x + li; var on = false; if (r < D.s.x && adn[AQ].w != 0.0 && pcs[r] == r && !gone(r) && !onPlane(r)) { let l = atomicLoad(&lst[r]); on = l == 0u || l > r + 2u; }
+  var lm = umask(li, on);
+  loop {
+    let t = nextLabel(&lm); if (t == 64u) { break; } let L = 64u * wg.x + t; let g = L + 1u; var pn = vec4<f32>(1e9, 1e9, 0.0, 0.0); // the least and the largest place of its flat panels along the span (the largest with a minus), their area, its panels
+    for (var k = li; k < D.k.w; k += 64u) { if (agr[k] != g) { continue; } pn.w += 1.0; let x1 = apan(k, 8u).w; if (x1 > UPRIGHT) { pn = vec4<f32>(min(pn.xy, vec2<f32>(apan(k, 7u).w, -x1)), pn.z + apan(k, 3u).w, pn.w); } }
+    wa[li] = pn;
+    workgroupBarrier();
+    for (var s = 32u; s > 0u; s = s >> 1u) { if (li < s) { let u = wa[li + s]; wa[li] = vec4<f32>(min(wa[li].xy, u.xy), wa[li].zw + u.zw); } workgroupBarrier(); }
+    if (li == 0u) { wany = select(0u, 1u, wa[0].w > 0.5); }
+    if (workgroupUniformLoad(&wany) == 0u) { continue; }
+    var s0 = vec4<f32>(0.0); var s1 = vec4<f32>(0.0); var s2 = vec4<f32>(0.0); var s3 = vec4<f32>(0.0); var s4 = vec4<f32>(0.0); var s5 = vec4<f32>(0.0); var s6 = vec4<f32>(0.0);
+    for (var j = li; j < D.k.x; j += 64u) {
+      if (pcs[j] != L) { continue; }
+      let mj = 1.0 / pos[2u * j].w; let d = dif(xP(j), xP(L)); let u = vel[j].xyz - vel[L].xyz; let p = rst[j].xyz; let c = cross(d, u);
+      s0 += vec4<f32>(mj, mj * d); s1 += vec4<f32>(mj * u, mj * c.x); s2 += vec4<f32>(mj * c.y, mj * c.z, mj * d.x * d.x, mj * d.y * d.y); s3 += vec4<f32>(mj * d.z * d.z, mj * d.x * d.y, mj * d.x * d.z, mj * d.y * d.z);
+      s4 += vec4<f32>(mj * d.x * p, mj * d.y * p.x); s5 += vec4<f32>(mj * d.y * p.y, mj * d.y * p.z, mj * d.z * p.x, mj * d.z * p.y); s6 += vec4<f32>(mj * d.z * p.z, mj * p);
+    }
+    wk[li] = s0; wk[64u + li] = s1; wk[128u + li] = s2; wk[192u + li] = s3; wk[256u + li] = s4; wk[320u + li] = s5; wk[384u + li] = s6;
+    workgroupBarrier();
+    for (var s = 32u; s > 0u; s = s >> 1u) { if (li < s) { for (var q = 0u; q < 7u; q++) { wk[64u * q + li] += wk[64u * q + li + s]; } } workgroupBarrier(); }
+    if (li == 0u) { let o = afr(L); let w = -wa[0].y - wa[0].x; frameSet(o, wk[0], wk[64], wk[128], wk[192], wk[256], wk[320], wk[384], L);
+      adn[o + 4u].w = STALL_BASE + STALL_LOW * exp(-w * w / (max(wa[0].z, 1e-9) * STALL_SCALE)); } // (a body with no flat panel has none that reads it)
+    workgroupBarrier();
   }
-  frameSet(o, s0, s1, s2, s3, s4, s5, s6, r);
-  adn[o + 4u].w = STALL_BASE + STALL_LOW * exp(-(e1 - e0) * (e1 - e0) / (max(ar, 1e-9) * STALL_SCALE)); // (a body with no flat panel has none that reads it)
 }
 @compute @workgroup_size(64) fn airP(@builtin(global_invocation_id) gi: vec3<u32>) { // each panel: its square's normal now, and its own speed past the rigid motion, both in the body frame; then its right side
   // (the air through it at its collocation point) and its attached share at its control point
@@ -2905,22 +2932,35 @@ fn edgeOf(j: u32) -> u32 { return bitcast<u32>(adn[afr(j) + 9u].x); } // haulW's
   adn[afr(j) + 9u] = vec4<f32>(bitcast<f32>(b), 0.0, 0.0, 0.0);
 }
 const HAUL_NEAR = 0.1; const HAUL_REST = 1e-4; const HAUL_SIDE = 0.05; const HAUL_SPIN = 1e-5; // haulF: how fast a joint's weight falls with its way in the design from a part's inner edge (m), the share of a joint of the part that is no edge, the share of a joint of the plane that has no stick to a part, and the joints' own turns against their places (m^2): they fix the turn of a part of one or two joints
-@compute @workgroup_size(64) fn haulF(@builtin(global_invocation_id) gi: vec3<u32>) { // build 239 (test/cpu_air.js's homes; Tony, 2026-12-25, 12:59: "It should come by adjusting the inner edge pont and smoothing the damage out the end ... each segment pulls the outer in without breaking"): a thread a part, at the joint that is its label: how it goes home, over the plane's own motion. Its inner edge is its
+@compute @workgroup_size(64) fn haulF(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // build 239 (test/cpu_air.js's homes; Tony, 2026-12-25, 12:59: "It should come by adjusting the inner edge pont and smoothing the damage out the end ... each segment pulls the outer in without breaking"): each part, at the joint that is its label: how it goes home, over the plane's own motion. Its inner edge is its
   // joints with a stick to the plane, or if it has none those with one to another part, or all of it. It goes to its place beside the plane's own joints there, as they stand now, so a bend elsewhere on the plane does not move the goal. The part moves as one, so nothing in it bends, whatever hangs on it. Into the frame's words of its label: the inner edge's middle from
-  // that joint, its speed, the part's turn (rad/s), and the turn of the plane there, which the part's loose joints take (webT)
-  let r = gi.x; let n = D.s.x; if (r >= n || !floats() || pcs[r] != r || onPlane(r) || gone(r)) { return; }
-  var c0 = vec4<f32>(0.0); var c1 = vec4<f32>(0.0); var c2 = vec4<f32>(0.0); for (var i = r; i < D.k.x; i++) { if (pcs[i] != r) { continue; } let m = vec4<f32>(rst[i].xyz, 1.0) / pos[2u * i].w; let b = edgeOf(i); c0 += m; if ((b & 1u) != 0u) { c1 += m; } if ((b & 2u) != 0u) { c2 += m; } }
-  let E = select(select(0u, 2u, c2.w > 0.0), 1u, c1.w > 0.0); let ce = select(select(c0, c2, E == 2u), c1, E == 1u); let mid = ce.xyz / ce.w; let xr = xP(r);
-  var w = vec2<f32>(0.0); var pa = vec3<f32>(0.0); var xa = vec3<f32>(0.0); var pm = vec3<f32>(0.0); var xm = vec3<f32>(0.0); let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0)); var A = Z; var B = Z; // the sums of two best fits from the design to now: the part's (pa, xa, A), and the plane's beside it (pm, xm, B)
-  for (var i = 0u; i < D.k.x; i++) {
-    let own = pcs[i] == r; if (!own && (!onPlane(i) || gone(i))) { continue; }
-    let p = rst[i].xyz - mid; let x = dif(xP(i), xr); let b = edgeOf(i); var t = 1.0 / (1.0 + dot(p, p) / (HAUL_NEAR * HAUL_NEAR)); t = t * t; t = t * t;
-    let m = select(t * select(HAUL_SIDE, 1.0, b != 0u), select(HAUL_REST * t, 1.0, E == 0u || (b & E) != 0u), own) / pos[2u * i].w; let q = trn[2u * i]; let C = m * (outer(x, p) + HAUL_SPIN * qmat(q));
-    if (own) { w.x += m; pa += m * p; xa += m * x; A += C; } else { w.y += m; pm += m * p; xm += m * x; B += C; }
+  // that joint, its speed, the part's turn (rad/s), and the turn of the plane there, which the part's loose joints take (webT). Build 373: the workgroup of its label takes its parts in turn, 64 lanes together. Up to build 372 one thread went twice through all joints, for each part
+  if (!floats()) { return; } var lm = umask(li, 64u * wg.x + li < D.s.x && pcs[64u * wg.x + li] == 64u * wg.x + li && !onPlane(64u * wg.x + li) && !gone(64u * wg.x + li));
+  let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
+  loop {
+    let t0 = nextLabel(&lm); if (t0 == 64u) { break; } let r = 64u * wg.x + t0;
+    var c0 = vec4<f32>(0.0); var c1 = vec4<f32>(0.0); var c2 = vec4<f32>(0.0); for (var i = li; i < D.k.x; i += 64u) { if (pcs[i] != r) { continue; } let m = vec4<f32>(rst[i].xyz, 1.0) / pos[2u * i].w; let b = edgeOf(i); c0 += m; if ((b & 1u) != 0u) { c1 += m; } if ((b & 2u) != 0u) { c2 += m; } }
+    wa[li] = c0; wb[li] = c1; wc[li] = c2; workgroupBarrier();
+    for (var s = 32u; s > 0u; s = s >> 1u) { if (li < s) { wa[li] += wa[li + s]; wb[li] += wb[li + s]; wc[li] += wc[li + s]; } workgroupBarrier(); }
+    c0 = wa[0]; c1 = wb[0]; c2 = wc[0]; workgroupBarrier();
+    let E = select(select(0u, 2u, c2.w > 0.0), 1u, c1.w > 0.0); let ce = select(select(c0, c2, E == 2u), c1, E == 1u); let mid = ce.xyz / ce.w; let xr = xP(r);
+    var w = vec2<f32>(0.0); var pa = vec3<f32>(0.0); var xa = vec3<f32>(0.0); var pm = vec3<f32>(0.0); var xm = vec3<f32>(0.0); var A = Z; var B = Z; // the sums of two best fits from the design to now: the part's (pa, xa, A), and the plane's beside it (pm, xm, B)
+    for (var i = li; i < D.k.x; i += 64u) {
+      let own = pcs[i] == r; if (!own && (!onPlane(i) || gone(i))) { continue; }
+      let p = rst[i].xyz - mid; let x = dif(xP(i), xr); let b = edgeOf(i); var t = 1.0 / (1.0 + dot(p, p) / (HAUL_NEAR * HAUL_NEAR)); t = t * t; t = t * t;
+      let m = select(t * select(HAUL_SIDE, 1.0, b != 0u), select(HAUL_REST * t, 1.0, E == 0u || (b & E) != 0u), own) / pos[2u * i].w; let q = trn[2u * i]; let C = m * (outer(x, p) + HAUL_SPIN * qmat(q));
+      if (own) { w.x += m; pa += m * p; xa += m * x; A += C; } else { w.y += m; pm += m * p; xm += m * x; B += C; }
+    }
+    wa[li] = vec4<f32>(pa, w.x); wb[li] = vec4<f32>(xa, w.y); wc[li] = vec4<f32>(pm, 0.0); wd[li] = vec4<f32>(xm, 0.0); for (var q = 0u; q < 3u; q++) { wk[64u * q + li] = vec4<f32>(A[q], 0.0); wk[64u * (q + 3u) + li] = vec4<f32>(B[q], 0.0); } workgroupBarrier();
+    for (var s = 32u; s > 0u; s = s >> 1u) { if (li < s) { wa[li] += wa[li + s]; wb[li] += wb[li + s]; wc[li] += wc[li + s]; wd[li] += wd[li + s]; for (var q = 0u; q < 6u; q++) { wk[64u * q + li] += wk[64u * q + li + s]; } } workgroupBarrier(); }
+    if (li == 0u) {
+      let mo = wa[0].w; let mp = wb[0].w; pa = wa[0].xyz / mo; xa = wb[0].xyz / mo; pm = wc[0].xyz / mp; xm = wd[0].xyz / mp; A = mat3x3<f32>(wk[0].xyz, wk[64].xyz, wk[128].xyz); B = mat3x3<f32>(wk[192].xyz, wk[256].xyz, wk[320].xyz);
+      let qa = horn((1.0 / mo) * A - outer(xa, pa), Z); let qm = horn((1.0 / mp) * B - outer(xm, pm), Z);
+      let d = xm + qrot(qm, pa - pm) - xa; var dq = qmul(qm, vec4<f32>(-qa.xyz, qa.w)); if (dq.w < 0.0) { dq = -dq; } let s = length(dq.xyz); // d: the inner edge's way to its place, dq: the turn that is left
+      let o = afr(r); adn[o] = vec4<f32>(xa, 0.0); adn[o + 1u] = vec4<f32>((S.fs.x / (1.0 + S.fs.x * length(d) / S.fs.z)) * d, 0.0); adn[o + 2u] = vec4<f32>((min(S.fs.x * 2.0 * atan2(s, dq.w), S.fs.y) / max(s, 1e-12)) * dq.xyz, 0.0); adn[o + 3u] = qm;
+    }
+    workgroupBarrier();
   }
-  pa /= w.x; xa /= w.x; pm /= w.y; xm /= w.y; let qa = horn((1.0 / w.x) * A - outer(xa, pa), Z); let qm = horn((1.0 / w.y) * B - outer(xm, pm), Z);
-  let d = xm + qrot(qm, pa - pm) - xa; var dq = qmul(qm, vec4<f32>(-qa.xyz, qa.w)); if (dq.w < 0.0) { dq = -dq; } let s = length(dq.xyz); // d: the inner edge's way to its place, dq: the turn that is left
-  let o = afr(r); adn[o] = vec4<f32>(xa, 0.0); adn[o + 1u] = vec4<f32>((S.fs.x / (1.0 + S.fs.x * length(d) / S.fs.z)) * d, 0.0); adn[o + 2u] = vec4<f32>((min(S.fs.x * 2.0 * atan2(s, dq.w), S.fs.y) / max(s, 1e-12)) * dq.xyz, 0.0); adn[o + 3u] = qm;
 }
 @compute @workgroup_size(64) fn airL(@builtin(global_invocation_id) gi: vec3<u32>) { // build 213 (test/cpu_air.js's lift): the float, after airR, in a step whose input gives it a share of the weight. Each joint of the plane takes its own mass times one field: gravity's opposite, and the push and the turn that
   // bring the plane's frame (airB's) to its goal: toward it at a speed that falls near it (S.fk), and at rest there. A field that is the same for each gram bends no stick, whatever hangs on the plane
@@ -2989,32 +3029,31 @@ fn exposed(q: u32) -> f32 { // proc/air.js's: a stick's drag now over the design
   if (n == 0.0) { return select(1.0, BAREDRAG, (q & 0x40000000u) != 0u); }
   return 1.0 - f / n;
 }
-@compute @workgroup_size(64) fn airJ(@builtin(global_invocation_id) gi: vec3<u32>) { // each joint's force from the air and its damping block, into yb: its panels' forces at the point where the air applies each
-  // (between the control point, stalled, and the bound vortex's middle, attached), its sticks' cross-flow drag (half a stick each), and its covering squares' friction (a quarter each)
-  let j = gi.x;
-  if (j >= D.s.x) { return; }
-  let tb = bitcast<vec4<u32>>(ast[D.a.w + j]); var e = tb.x; let rho = D.c.w; let nu = D.e.z; let wind = S.wind.xyz;
+@compute @workgroup_size(64) fn airJ(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each joint's force from the air and its damping block, into yb: its panels' forces at the point where the air applies each
+  // (between the control point, stalled, and the bound vortex's middle, attached), its sticks' cross-flow drag (half a stick each), and its covering squares' friction (a quarter each). Build 373: a lane an entry of the joint's list (particle/engine.js's gather, at D.u.z in ast), as grad
+  let T = bitcast<vec4<u32>>(ast[D.u.z + 64u * wg.x + li]); let j = T.x; let live = T.z > 0u; let kind = T.w >> 28u; let e = T.w & 0x0fffffffu; let rho = D.c.w; let nu = D.e.z; let wind = S.wind.xyz;
   var f = vec3<f32>(0.0); var c0 = vec3<f32>(0.0); var c1 = vec3<f32>(0.0);
-  for (var i = 0u; i < tb.y; i++) {
-    let en = bitcast<vec4<u32>>(ast[e]); e++;
+  if (live && kind == 1u) {
+    let en = bitcast<vec4<u32>>(ast[e]);
     let sel = ev4(en.y); let pw = dot(apan(en.x, 1u), sel); let mw = dot(apan(en.x, 2u), sel); let r6 = adn[adyn(en.x, 6u)]; let n = adn[adyn(en.x, 2u)].xyz; // the joint's weights in the panel: its control point's, its bound vortex's middle's
-    f += (pw + adn[adyn(en.x, 1u)].w * (mw - pw)) * r6.xyz;
-    let cw = r6.w * pw; c0 += (cw * n.x) * n; c1 += cw * vec3<f32>(n.y * n.y, n.y * n.z, n.z * n.z);
-  }
-  let xj = xP(j); let vj = vel[j].xyz;
-  for (var i = 0u; i < tb.z; i++) {
-    let en = ast[e]; e++; let k = bitcast<u32>(en.x); let o = bitcast<u32>(en.y);
-    if ((mrk[k] & (B_SNAP | B_SEV)) != 0u) { continue; } // a snapped or severed stick has none
-    let d = normalize(dif(xP(o), xj)); let u = wind - 0.5 * (vj + vel[o].xyz); let p = u - dot(u, d) * d;
-    f += (exposed(bitcast<u32>(en.w)) * en.z * length(p)) * p;
-  }
-  for (var i = 0u; i < tb.w; i++) {
-    let t = bitcast<u32>(ast[e].x); e++; let cj = bitcast<vec4<u32>>(ast[D.b.y + 2u * t]); let cp = ast[D.b.y + 2u * t + 1u];
+    f = (pw + adn[adyn(en.x, 1u)].w * (mw - pw)) * r6.xyz;
+    let cw = r6.w * pw; c0 = (cw * n.x) * n; c1 = cw * vec3<f32>(n.y * n.y, n.y * n.z, n.z * n.z);
+  } else if (live && kind == 2u) {
+    let en = ast[e]; let k = bitcast<u32>(en.x); let o = bitcast<u32>(en.y);
+    if ((mrk[k] & (B_SNAP | B_SEV)) == 0u) { // a snapped or severed stick has none
+      let d = normalize(dif(xP(o), xP(j))); let u = wind - 0.5 * (vel[j].xyz + vel[o].xyz); let p = u - dot(u, d) * d;
+      f = (exposed(bitcast<u32>(en.w)) * en.z * length(p)) * p; }
+  } else if (live && kind == 3u) {
+    let t = bitcast<u32>(ast[e].x); let cj = bitcast<vec4<u32>>(ast[D.b.y + 2u * t]); let cp = ast[D.b.y + 2u * t + 1u];
     let n = normalize(cross(dif(xP(cj.z), xP(cj.x)), dif(xP(cj.w), xP(cj.y))));
     let u = wind - 0.25 * (vel[cj.x].xyz + vel[cj.y].xyz + vel[cj.z].xyz + vel[cj.w].xyz); let tv = u - dot(u, n) * n; let ut = length(tv);
-    f += (rubOf(bitcast<u32>(cp.z)) * paperOn(bitcast<u32>(cp.z)) * 0.125 * rho * ut * cp.x * 1.328 / sqrt(max(ut * cp.y / nu, 100.0))) * tv; // the square's paper that still holds (build 136: lost paper has no friction)
+    f = (rubOf(bitcast<u32>(cp.z)) * paperOn(bitcast<u32>(cp.z)) * 0.125 * rho * ut * cp.x * 1.328 / sqrt(max(ut * cp.y / nu, 100.0))) * tv; // the square's paper that still holds (build 136: lost paper has no friction)
   }
-  if (gunsOn()) { let o9 = arrayLength(&ast) - 64u; for (var p = 0u; p < 14u; p++) { let g = gunAt(p); if (g == 0u || ast[o9 + g].z == 0.0) { continue; } for (var i = 0u; i < 2u; i++) { if (ast[o9 + 2u * p + i].w == f32(j)) { let u = wind - vj; f += (ast[o9 + g].z * rho * length(u)) * u; } } } } // what flies on a thread from a place of the plane (a hawk kite) holds back its two joints (proc/weigh.js's table)
+  wa[li] = vec4<f32>(f, 0.0); wb[li] = vec4<f32>(c0, 0.0); wc[li] = vec4<f32>(c1, 0.0);
+  workgroupBarrier();
+  if (!live || li != T.y) { return; }
+  for (var l = li + 1u; l < li + T.z; l++) { f += wa[l].xyz; c0 += wb[l].xyz; c1 += wc[l].xyz; }
+  if (gunsOn()) { let o9 = arrayLength(&ast) - 64u; for (var p = 0u; p < 14u; p++) { let g = gunAt(p); if (g == 0u || ast[o9 + g].z == 0.0) { continue; } for (var i = 0u; i < 2u; i++) { if (ast[o9 + 2u * p + i].w == f32(j)) { let u = wind - vel[j].xyz; f += (ast[o9 + g].z * rho * length(u)) * u; } } } } // what flies on a thread from a place of the plane (a hawk kite) holds back its two joints (proc/weigh.js's table)
   // build 168: the props' pull comes after this kernel, in airR (builds 156 to 167 added it here, for the joint of a prop)
   let o = yair(j); yb[o] = vec4<f32>(f, c0.x); yb[o + 1u] = vec4<f32>(c0.y, c0.z, c1.x, c1.y); yb[o + 2u] = vec4<f32>(c1.z, 0.0, 0.0, 0.0);
 }

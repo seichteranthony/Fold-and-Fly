@@ -15,11 +15,11 @@ def cap(fn): # the driver writes to the process's stderr, so it goes to a file f
 snake = lambda s: re.sub(r'([A-Z])', lambda m: '_' + m.group(1).lower(), s)
 seen = set()
 for P in D['pipes']:
-    if P['kind'] == 'compute': nm = P['compute']['entry']
+    if P['kind'] == 'compute': nm = P['compute']['entry'] + ''.join('.' + k + '=' + str(v) for k, v in sorted((P['compute'].get('constants') or {}).items())) # (a kernel's own constants: sweepF is sweep with TOUCH 0)
     else: nm = P['vertex']['entry'] + '/' + (P['fragment']['entry'] if P['fragment'] else '-')
     if nm in seen or (want and not want.search(nm)): continue
     seen.add(nm)
-    if P['kind'] == 'compute': fn = lambda: dev.create_compute_pipeline(layout='auto', compute={'module': mod(P['compute']['mod']), 'entry_point': P['compute']['entry']})
+    if P['kind'] == 'compute': fn = lambda: dev.create_compute_pipeline(layout='auto', compute={'module': mod(P['compute']['mod']), 'entry_point': P['compute']['entry'], 'constants': {k: float(v) for k, v in (P['compute'].get('constants') or {}).items()}})
     else:
         V, F, S = P['vertex'], P['fragment'], P['depthStencil']
         bufs = [{'array_stride': b['arrayStride'], 'step_mode': b['stepMode'], 'attributes': [{'format': a['format'], 'offset': a['offset'], 'shader_location': a['shaderLocation']} for a in b['attributes']]} for b in (V['buffers'] or [])]

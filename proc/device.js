@@ -27,7 +27,7 @@ FBF.device = (function () {
 
   // ---- what the device's store keeps
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* this page's life alone */ } };
-  function key(G) { let h = 2166136261; const s = F.wgsl.frame; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16) + ' | ' + G.gpu.name; } // the step's code on this GPU
+  function key(G) { let h = 2166136261; const s = F.proof ? F.proof.text() : F.wgsl.frame; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16) + ' | ' + G.gpu.name; } // the step's code on this GPU
   function wants(G) { // at the page's start: 'show' the first time on a device, or when the page's address asks with ?self, 'quiet' when the step's code is new to it, or '' for none
     const ask = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('self'); if (!G.gpu.ts || !(G.St.forms > 1)) return ''; // (with no clock on the GPU nothing can be timed: every size is offered, and the pacer does what it can)
     const o = read(KEY), k = key(G); if (o && o.key === k && o.S && o.S.length) { M.t = o; rate(); tune(G.E); } M.forced = ask > 0 ? Math.min(Math.round(ask), F.spider.ranks(G.St)) : 0;

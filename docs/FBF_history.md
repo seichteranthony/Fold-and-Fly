@@ -4881,3 +4881,31 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What changed.** A new Scrap card, a trick that costs no parts. The player drags it onto a fighter while a bird warns, dives, drills, screams or holds on. He puts his gun down, flings the cap, and takes the gun up again about a second later. The bird that it meets lets go, loses its stones and must come round again, whatever its size. It is not hurt. Of a swarm one starling falls, and the samurai eagle's helmet stops the cap. With no such bird the card stays in the hand. An eagle warns from 20 m away, so he holds the cap ready until it comes. If the bird breaks off first, the card goes back to the hand. After a throw it goes to the discard pile and does not burn. About 1 card in 12 of a matchbox is one [Claude].
 
 **Checks here.** 850 of 850 unit tests, eight of them new: a throw at ten kinds of attack from a merlin to an eagle stops each. In the page on the software GPU a falcon broke off 0.6 s after the card was played, a golden eagle in its charge, and a swarm lost one starling. A card played in the last third of a second of an attack comes too late. No GPU error. Not seen on a phone.
+
+### Build 373: the full step costs less (2026-12-30)
+
+**Why.** Tony, 2026-12-25, 21:55: "Fix whatever is late first." His rule for it, 2026-12-29, 19:57: "I want to approve cuts, some stiff is first pass and needs optimization stuff more than cut." In build 362's log a wreck ran at 67 of 120 steps a second. The clock asked for half of real time there, and the phone had room for a third, because a step with all of the solve and contacts took 13.4 ms. With that log came the report of a combat test that had stopped by an error, the numbers of a flight, and his line on it (04:33): "Oh that was like a hundred birds on me too for the rate copy. It put me on wave 25000 or something".
+
+**What costs in a step.** His phone's log of build 255 is the only one with the times of single kernels. A sweep of 23 workgroups takes 0.29 ms with contacts and 0.15 without, a dispatch that has nothing to do 0.008. The driver's own count of instructions does not explain that. The number of reads that wait for one another does: one to two microseconds each. The first form of many kernels had one thread that walks a long list: all joints for the fit of a loose part, all links of a joint, all contacts of the plane. Each is right, and each keeps 63 other threads waiting.
+
+**What changed.** The same sums, by more threads at once, and no reads where nothing can be found:
+
+- A loose part cost a walk through all 1030 joints, twice a step, also in free flight. It takes the whole workgroup now, and only that part's own stretch of joints.
+- Each joint and each stick tested 8 old trunks near home and 18 triangles of the ground in each of three to four searches a step. The first search keeps how far each one is clear, and the later ones end at once.
+- The solve's levels took three dispatches each on the way down, and take one.
+- The contacts stand in one list. Up to build 372 four kernels each walked through the rows of all joints and sticks to find a few dozen contacts.
+- Links, edges and contact points have a lane each.
+
+**The same physics.** In the lab the old step and the new one ran from the same state, step after step: a dive with five engines, a crash in a crown of 300 limbs, wings cut off in the air and near the ground. The farthest joint of all of them was 1.03 um off, and no break differed. On the software GPU a step of the crash in the crown takes 1145 ms where it took 1853.
+
+**The page checks it, too.** The software GPU was right about builds 132, 133, 253 and 254 while Tony's phone got them wrong, and the spec has a rule since then: such a change goes beside the old text first. So this page brings both steps. At its first start on a GPU it runs both for a few seconds and takes the new one only when it is right and faster there. His log says which one it is and what each kernel takes, old and new.
+
+**The combat test.** He ended it by hand in the woodpecker's round. That round had no numbers yet, its line asked for them, and the error took the whole report with it. Such a round says "ended by hand" now. In the same log a pelican of level 1 let go of the plane with no damage. The lab's pelican took its 8 parts, so the report now says why it lets go.
+
+**The wave.** A save made at home wrote a -1 over the count of the waves, and the flight came back at wave 16777215. "25000 or something" may have been the front of that number. It is mended, and an old save heals.
+
+**A check on an edge.** One slot of the growth's row came out 78 um off. It was no error of the step: one cracked stick stood 23 nm from the length where it lets go, and there the CPU's own answer moves by 58 um when its start moves by 0.03 um. The check now measures that itself.
+
+**Studied and not taken.** A lighter solve in the short slots of a crash. It would save a third of each, but with one round a hit breaks other parts than with two. That would change the crashes, so it needs Tony's yes.
+
+**Checks here.** All unit tests pass (4 new in the main set, 6 for the page's choice of the step). The GPU against the CPU step: all 13 rows right. The short accept test passes, and a player's first start with the check of the step. Not seen on a phone.
