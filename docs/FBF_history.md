@@ -4727,3 +4727,19 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **Checks here.** 647 of 647 unit tests, one of them new. Rounds of the Combat test on the software GPU, on the page of this build: merlin 1, eagle 10, goose 1 and wave 99 with two props, and starlings 10, falcon 4 and wave 99 with five: all seven right, no GPU error. (Flown before the join with build 359, whose feathers touch no step of the solve.) Not seen on a phone.
 
 **Still slow**: a plane that rolls on the ground while the spider webs a chunk takes the whole solve in nearly every step (some 60 ms against 9 to 30 in the air, here). That is the second half of wave 99, once the plane is down.
+
+### Build 361: a mark for each engine you can afford, and more bend on small planes (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 09:27 UTC: "Oh, the parts counter bar right needs to mark the threshold for as many engines as you can afford. Right now it's showing 1 and that is spotty." and "The status icons are in a dumb spot they go two rows if four top right below the minimap." 09:29: "Tail and tips lost too much bend on smaller planes, and the overall tilt of the big line looks funny."
+
+**The marks on the right margin.** One mark stood for the next thing alone: now a repair, now the cabin, now an engine. So the scale jumped between them, and the mark went away where nothing was missing. And the third to the fifth engine take no paper from a whole plane, so the paper's line fell to nothing there. Now each engine that the parts on board make has its own mark with a gold ring, and the first one that they do not make yet has a plain one, where the one mark stood. `ladder` in `proc/spider.js` says what each further engine takes, with those before it and with the plane's repairs. Both lines share the marks: a pool at a mark holds just enough for it (`rule` and `level` in `render/dials.js`). The scale goes back to a mark only once a pool is 8% under it, so a repair does not make it jump. At the most engines a mark is an engine that could be lost and built anew.
+
+**The status icons** stand in two rows of four under the small viewport, left of the matches. The code is the one of the cards' test page, where Tony asked for it at 08:03. The counter of the birds' chests stood there. It is 104 px lower now, under the icons and their words.
+
+**The bend.** Build 321 bent the outer tenth of an edge, so the start plane's tail went by 1.3 cm at the full pull, where build 318 had 4.4. The part that bends is the outer tenth still, but never less than one square of paper: 4.3 cm on the tail and on the wing of the start plane. From three engines on the wing is as before.
+
+**One tip did not bend at all** while the spider built the next body: the wing's halves meet up to a square beside its middle then, and the bend was measured from there. It goes by the two tips now. A gap between the two lines at that place is closed too.
+
+**The tilt.** The line under a finger had the plane's place as the frame shows it, but its turn from the newest answer of the GPU, which is 3 to 6 steps old on a phone. A small plane rolls by several degrees in that time, so the line stood crooked to the wing. The turn goes on by the answer's age now, as the place does (`face` in `proc/touch.js`), for the touch too. In a roll of 200 degrees a second that speeds up it is 0.6 degrees off after 6 steps, where it was 12.9.
+
+**Checks here.** 650 of 650 unit tests, 3 of them new. Pictures of the page on the software GPU at 412 x 836 px and on its side: the start plane with a wing and with the tail pulled, two engines with parts for two more, all icons at once. No GPU error. Not seen on a phone.

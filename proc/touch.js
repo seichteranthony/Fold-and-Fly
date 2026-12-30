@@ -27,7 +27,7 @@ FBF.touch = (function () {
     }
     const al = Math.hypot(aft[0], aft[1], aft[2]) || 1, xs = Float64Array.from(Array.from(new Set(Array.from({ length: St.n }, (_, i) => Math.round(St.pos[i * 4] * 1e6)))).sort((a, b) => a - b), (v) => v * 1e-6); // xs: the joints' stations along the span, for the cut's plane
     return { n: sf.length, m: Float64Array.from(m), sf: Int8Array.from(sf), rb: Int8Array.from(rb), St: St, aft: Float64Array.of(aft[0] / al, aft[1] / al, aft[2] / al), id: new Int32Array(NP).fill(-1), surf: new Int8Array(NP).fill(-1), x: new Float64Array(NP), y: new Float64Array(NP), t0: new Float64Array(NP), rs: 0, x0: new Float64Array(NP), y0: new Float64Array(NP), dx: new Float64Array(NP), dy: new Float64Array(NP),
-      pull: new Float64Array(4), held: new Uint8Array(4), dirty: new Uint8Array(4), best: new Float64Array(4), at: new Int32Array(4), w: new Float64Array(3), s: new Float64Array(3), o: -1, age: 0,
+      pull: new Float64Array(4), held: new Uint8Array(4), dirty: new Uint8Array(4), best: new Float64Array(4), at: new Int32Array(4), w: new Float64Array(3), s: new Float64Array(3), o: -1, age: 0, q: new Float64Array(4),
       P: St.pos, nj: St.n, xs: xs, tap: new Float64Array(8).fill(-1), hr: Int32Array.from(hr), ht: Int32Array.from(ht), Sx: Sx || null }; // hr, ht: each handle's spar's root and tip // P, nj: the joints' rest places about the balance point; tap: 0 the finger of the touch that may be a tap (-1: none), 1 its time (ms), 2-3 its place, 4 the time of the tap before (-1: none), 5-6 that tap's place
   }
   function turn(T, q, o, x, y, z) { // a design vector into the world by the body frame's turn q[o..] (x, y, z, w), into T.w
@@ -42,7 +42,15 @@ FBF.touch = (function () {
   function seen(T, ring, fn) { // the summary that the newest frame showed, into T.o (its offset in the ring, -1: none), and its age then into T.age (s): the frame shows the plane at that summary's place
     // advanced by its age (proc/nav.js, build 139), so a touch finds the plane there too (build 141: up to it, a touch read the newest summary at its own place, up to 3 pixels to a side in a cruise). With no
     // frame's numbers (fn), the newest summary at its own place
-    const s = fn ? fn[FBF.FN.seen] : ring.newest; T.o = s >= 0 && FBF.ring.has(ring, s) ? FBF.ring.at(ring, s) : ring.newest >= 0 ? FBF.ring.at(ring, ring.newest) : -1; T.age = fn && s >= 0 && FBF.ring.has(ring, s) ? fn[FBF.FN.follow] * fn[FBF.FN.age] : 0;
+    const s = fn ? fn[FBF.FN.seen] : ring.newest; T.o = s >= 0 && FBF.ring.has(ring, s) ? FBF.ring.at(ring, s) : ring.newest >= 0 ? FBF.ring.at(ring, ring.newest) : -1; T.age = fn && s >= 0 && FBF.ring.has(ring, s) ? fn[FBF.FN.follow] * fn[FBF.FN.age] : 0; if (T.o >= 0) face(T, ring);
+  }
+  // Build 361 (Tony, 2026-12-30, 09:29 UTC: "the overall tilt of the big line looks funny"): how the frame shows the plane turned, into T.q: the summary's turn, advanced by its age as its place is. The age is 3 to 6 steps on a phone, and a small plane rolls by several degrees in that time, so the finger's line stood crooked to the wing. BACK: the steps over which the turn's rate is read; FAR: the most steps to advance by; a turn that ends or a hit is over sooner than that
+  const BACK = 3, FAR = 12;
+  function face(T, ring) {
+    const f = ring.f, o = T.o + 20, Q = T.q; for (let i = 0; i < 4; i++) Q[i] = f[o + i]; const s = ring.u[T.o + 8], n = Math.min(FAR, T.age * FBF.TIME.rate); if (!(n > 0.01)) return;
+    let k = 0; for (let b = BACK; b > 0 && !k; b--) if (s >= b && FBF.ring.has(ring, s - b)) k = b; if (!k) return; const a = FBF.ring.at(ring, s - k), p = a + 20; if (ring.u[a + 24] !== ring.u[T.o + 24] || (f[p] === 0 && f[p + 1] === 0 && f[p + 2] === 0 && f[p + 3] === 0)) return; // (pieces that changed move the plane's frame at once)
+    const [x, y, z, w] = Q, X = -f[p], Y = -f[p + 1], Z = -f[p + 2], W = f[p + 3]; let dx = w * X + x * W + y * Z - z * Y, dy = w * Y - x * Z + y * W + z * X, dz = w * Z + x * Y - y * X + z * W, dw = w * W - x * X - y * Y - z * Z; if (dw < 0) { dx = -dx; dy = -dy; dz = -dz; dw = -dw; } // the turn of those k steps, in the world
+    const l = Math.hypot(dx, dy, dz); if (l < 1e-9) return; const h = Math.atan2(l, dw) * n / k, c = Math.sin(h) / l, e = Math.cos(h); dx *= c; dy *= c; dz *= c; Q[0] = e * x + dx * w + dy * z - dz * y; Q[1] = e * y - dx * z + dy * w + dz * x; Q[2] = e * z + dx * y - dy * x + dz * w; Q[3] = e * w - dx * x - dy * y - dz * z;
   }
   function down(T, pid, x, y, W, H, vp, eye, ring, fn, t) { // a finger lands at (x, y) on a screen of W by H: true when it takes a surface. fn: the frame's numbers (main.js's G.fn), or none; t: the page's time (s)
     let p = -1; for (let i = 0; i < NP; i++) if (T.id[i] < 0) { p = i; break; }
@@ -58,7 +66,7 @@ FBF.touch = (function () {
     for (let i = 0; i < T.n; i++) { // each surface's nearest handle on the screen
       const s0 = surfOf(T, i), s = s0 === 3 ? 2 : s0; if (s < 0 || T.held[s]) continue; // (a fin's strip gives the tail's stick. The spar at the split belongs to neither half)
       if (Sx && !(Sx.on[T.hr[i]] && Sx.on[T.ht[i]])) continue; // a handle on a part that left is not where the plane's picture puts it
-      turn(T, f, q, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz); screen(T, vp, f[o + 1] + ax + T.w[0], f[o + 2] + ay + T.w[1], f[o + 3] + az + T.w[2], W, H);
+      turn(T, T.q, 0, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz); screen(T, vp, f[o + 1] + ax + T.w[0], f[o + 2] + ay + T.w[1], f[o + 3] + az + T.w[2], W, H);
       if (T.s[2] <= 1e-6) continue;
       const d = (T.s[0] - x) * (T.s[0] - x) + (T.s[1] - y) * (T.s[1] - y);
       if (d < T.best[s]) { T.best[s] = d; T.at[s] = i; }
@@ -66,11 +74,11 @@ FBF.touch = (function () {
     const R = FL.reach * Math.min(W, H); let s = -1;
     for (let i = 0; i < 3; i++) if (!T.held[i] && T.best[i] <= R * R && (s < 0 || T.best[i] < T.best[s])) s = i; // the nearest free surface in reach
     if (s < 0) return false;
-    const i = T.at[s]; turn(T, f, q, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz);
+    const i = T.at[s]; turn(T, T.q, 0, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz);
     const px = f[o + 1] + ax + T.w[0], py = f[o + 2] + ay + T.w[1], pz = f[o + 3] + az + T.w[2];
     screen(T, vp, px, py, pz, W, H); const sx = T.s[0], sy = T.s[1];
-    const way = (x, y, z) => { turn(T, f, q, x, y, z); screen(T, vp, px + 0.1 * T.w[0], py + 0.1 * T.w[1], pz + 0.1 * T.w[2], W, H); const ex = T.s[0] - sx, ey = T.s[1] - sy, l = Math.hypot(ex, ey); return T.s[2] <= 1e-6 || l < 1e-3 * Math.min(W, H) ? null : [ex / l, ey / l]; }; // a direction of the plane on the screen (none: seen along it)
-    turn(T, f, q, T.aft[0], T.aft[1], T.aft[2]); const front = T.w[0] * (px - eye[0]) + T.w[1] * (py - eye[1]) + T.w[2] * (pz - eye[2]) > 0 ? -1 : 1, d = way(0, 0, -1); // front: seen from the front, the finger has the leading edge
+    const way = (x, y, z) => { turn(T, T.q, 0, x, y, z); screen(T, vp, px + 0.1 * T.w[0], py + 0.1 * T.w[1], pz + 0.1 * T.w[2], W, H); const ex = T.s[0] - sx, ey = T.s[1] - sy, l = Math.hypot(ex, ey); return T.s[2] <= 1e-6 || l < 1e-3 * Math.min(W, H) ? null : [ex / l, ey / l]; }; // a direction of the plane on the screen (none: seen along it)
+    turn(T, T.q, 0, T.aft[0], T.aft[1], T.aft[2]); const front = T.w[0] * (px - eye[0]) + T.w[1] * (py - eye[1]) + T.w[2] * (pz - eye[2]) > 0 ? -1 : 1, d = way(0, 0, -1); // front: seen from the front, the finger has the leading edge
     if (s < 2) { T.dx[p] = d ? front * d[0] : 0; T.dy[p] = front * (d ? d[1] : 1); } // where a positive angle takes a wing's trailing edge: down
     else { const l = way(-1, 0, 0); T.dy[p] = d && d[1] < 0 ? -front : front; T.dx[p] = l && l[0] > 0 ? front : -front; T.held[3] = 1; T.pull[3] = 0; T.dirty[3] = 1; } // the stick has the screen's own two ways, so its center and its border mean the same however the plane leans: here only which way each of them goes (a positive angle takes the tail's trailing edge down, and a fin's toward -x)
     T.surf[p] = s; T.x0[p] = x; T.y0[p] = y; T.held[s] = 1; T.pull[s] = 0; T.dirty[s] = 1;
@@ -106,10 +114,10 @@ FBF.touch = (function () {
     const o = T.o, f = ring.f, q = o + 20, P = T.P, xs = T.xs, Sx = T.Sx, ax = T.age * f[o + 4], ay = T.age * f[o + 5], az = T.age * f[o + 6], cx = Sx ? Sx.c[0] : 0, cy = Sx ? Sx.c[1] : 0, cz = Sx ? Sx.c[2] : 0; // c: the plane's rest middle
     if (f[q] === 0 && f[q + 1] === 0 && f[q + 2] === 0 && f[q + 3] === 0) return NaN; // no body frame: the air does not act
     let best = Infinity, bi = -1;
-    for (let i = 0; i < T.nj; i++) { if (Sx && !Sx.on[i]) continue; turn(T, f, q, P[i * 4] - cx, P[i * 4 + 1] - cy, P[i * 4 + 2] - cz); screen(T, vp, f[o + 1] + ax + T.w[0], f[o + 2] + ay + T.w[1], f[o + 3] + az + T.w[2], W, H); if (T.s[2] <= 1e-6) continue; const d = (T.s[0] - x) * (T.s[0] - x) + (T.s[1] - y) * (T.s[1] - y); if (d < best) { best = d; bi = i; } }
+    for (let i = 0; i < T.nj; i++) { if (Sx && !Sx.on[i]) continue; turn(T, T.q, 0, P[i * 4] - cx, P[i * 4 + 1] - cy, P[i * 4 + 2] - cz); screen(T, vp, f[o + 1] + ax + T.w[0], f[o + 2] + ay + T.w[1], f[o + 3] + az + T.w[2], W, H); if (T.s[2] <= 1e-6) continue; const d = (T.s[0] - x) * (T.s[0] - x) + (T.s[1] - y) * (T.s[1] - y); if (d < best) { best = d; bi = i; } }
     const R = TAP.reach * Math.min(W, H); if (bi < 0 || best > R * R) return NaN;
     const xj = P[bi * 4]; let k = 0; while (k + 1 < xs.length && xs[k + 1] <= xj + 5e-7) k++; // the joint's station
-    const px = P[bi * 4], py = P[bi * 4 + 1], pz = P[bi * 4 + 2], side = (dx) => { turn(T, f, q, px + dx - cx, py - cy, pz - cz); screen(T, vp, f[o + 1] + ax + T.w[0], f[o + 2] + ay + T.w[1], f[o + 3] + az + T.w[2], W, H); return (T.s[0] - x) * (T.s[0] - x) + (T.s[1] - y) * (T.s[1] - y); };
+    const px = P[bi * 4], py = P[bi * 4 + 1], pz = P[bi * 4 + 2], side = (dx) => { turn(T, T.q, 0, px + dx - cx, py - cy, pz - cz); screen(T, vp, f[o + 1] + ax + T.w[0], f[o + 2] + ay + T.w[1], f[o + 3] + az + T.w[2], W, H); return (T.s[0] - x) * (T.s[0] - x) + (T.s[1] - y) * (T.s[1] - y); };
     const up = k + 1 < xs.length && (k === 0 || side(0.5 * (xs[k + 1] - xs[k])) <= side(-0.5 * (xs[k] - xs[k - 1]))); // toward +x, where the tap lies nearer that way (or no station lies the other way)
     return up ? 0.5 * (xs[k] + xs[k + 1]) : 0.5 * (xs[k - 1] + xs[k]);
   }
