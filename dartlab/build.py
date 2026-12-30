@@ -1,0 +1,41 @@
+# The dart page's build: it puts the game's own modules that the painted valley needs, build 94's fold engine and lattice (port/b94), and the dart's scripts into dartlab/shell.html and writes one HTML file, dartlab/index.html.
+# It takes the game's modules as they are and changes nothing outside this folder. Usage, from the repository's folder: python3 -I dartlab/build.py
+import hashlib, json, os
+HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE); LAB = '1'
+FALL = 1 / 3.481  # the floor falls by the dart's glide ratio: build 94's dart goes 3.481 m for each meter that it sinks
+ORDER = [('shared/build.js', ''), ('shared/consts.js', ''), ('shared/layout.js', ''), ('shared/phys.js', ''), ('shared/vec.js', ''),
+         ('particle/frame.wgsl', 'frame'), ('render/draw.wgsl', 'draw'), ('render/brush.wgsl', 'brush'), ('render/land.wgsl', 'land'), ('render/rocks.wgsl', 'rocks'), ('render/yard.wgsl', 'yard'), ('forestlab/paint.wgsl', 'paint'), ('render/small.wgsl', 'small'), ('render/glow.wgsl', 'glow'), ('render/burst.wgsl', 'burst'),
+         ('proc/cards.js', ''), ('proc/weigh.js', ''), ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/valley.js', 'fall'), ('proc/farm.js', ''), ('proc/world.js', ''), ('proc/pickups.js', ''), ('proc/loot.js', ''), ('proc/energy.js', ''), ('proc/blocks.js', ''),
+         ('particle/engine.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('render/steps.js', ''), ('render/brush.js', ''), ('render/rocks.js', ''), ('render/yard.js', ''), ('render/land.js', ''), ('proc/gpu.js', ''), ('proc/clock.js', ''), ('proc/ring.js', ''), ('proc/crewlook.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''),
+         ('forestlab/tree.js', ''), ('forestlab/woods.js', ''), ('forestlab/store.js', ''), ('forestlab/paint.js', ''), ('render/glow.js', ''), ('render/burst.js', ''), ('brushlab/tape.js', ''),
+         ('port/b94/engine.js', 'old'), ('dartlab/sheet.js', ''), ('dartlab/air.js', ''), ('dartlab/crew.js', ''), ('dartlab/dart.js', ''), ('dartlab/draw.js', ''), ('dartlab/scene.js', ''), ('dartlab/page.js', '')]
+
+
+def read(name):
+    with open(os.path.join(ROOT, name), encoding='utf-8', newline='') as f:
+        return f.read()
+
+
+def swap(text, old, new):
+    if text.count(old) != 1:
+        raise SystemExit('proc/valley.js no longer holds one time: ' + old)
+    return text.replace(old, new)
+
+
+out = ["<script>globalThis.FBF = { wgsl: {}, DARTLAB: '" + LAB + "' };</script>\n"]
+for name, key in ORDER:
+    text = read(name)
+    if key == 'fall':  # this page's floor falls faster than the game's, and the road goes down with it
+        text = swap(text, 'C.z0[j] = -0.0015 * s;', 'C.z0[j] = -%.6f * s;' % FALL)
+        text = swap(text, 'z = isNaN(z) ? zt : z + (zt - z) * Math.min(1, DS / ROAD.rise);', 'if (!isNaN(z)) z -= %.6f * DS; z = isNaN(z) ? zt : z + (zt - z) * Math.min(1, DS / ROAD.rise);' % FALL)
+    elif key == 'old':  # build 94's fold engine and flight model, in their own scope
+        text = 'FBF.old = (function () {\n' + text + '\n' + read('port/b94/flight.js') + '\nreturn { fold: FBF, fly: FLY };\n})();'
+    elif key:
+        text = 'FBF.wgsl.' + key + ' = ' + json.dumps(text) + ';'
+    if '</script' in text:
+        raise SystemExit(name + ' holds "</script"')
+    out.append('<script>\n// ---- file: ' + name + '\n' + text + '\n</script>\n')
+html = read('dartlab/shell.html').replace('<!--SCRIPTS-->\n', ''.join(out)).encode('utf-8')
+with open(os.path.join(HERE, 'index.html'), 'wb') as f:
+    f.write(html)
+print('wrote dartlab/index.html: ' + str(len(html)) + ' bytes, sha256 ' + hashlib.sha256(html).hexdigest()[:16])

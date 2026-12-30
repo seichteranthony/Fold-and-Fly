@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fold &amp; Fly: the paper dart</title>
+<style>
+:root { --ink: #1f1d1a; --paper: #f9f6ee; --veil: rgba(249, 246, 238, 0.88); }
+:root[data-dark] { --ink: #ece6da; --paper: #1a150c; --veil: rgba(26, 21, 12, 0.88); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--paper); color: var(--ink); font: 14px/1.35 system-ui, sans-serif; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+button { font: 600 13px/1.1 system-ui, sans-serif; color: var(--ink); background: var(--veil); border: 1.5px solid var(--ink); border-radius: 9px; min-height: 44px; padding: 0 8px; touch-action: manipulation; }
+button:focus-visible { outline: 3px solid #c0562a; outline-offset: 2px; }
+button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+#line { position: fixed; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top, 0px)); margin: 0; font: 12px/1.4 ui-monospace, monospace; pointer-events: none; white-space: pre-wrap; }
+#foot { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 8px calc(8px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 6px; max-width: 520px; margin: 0 auto; pointer-events: none; }
+#foot button { pointer-events: auto; } #foot[hidden], #new[hidden] { display: none; } .row { display: flex; gap: 6px; } .row button { flex: 1; } #new { min-height: 56px; font-size: 17px; background: var(--ink); color: var(--paper); }
+#say { position: fixed; left: 50%; top: 24%; transform: translate(-50%, -50%); background: var(--veil); border: 1.5px solid var(--ink); border-radius: 10px; padding: 12px 16px; font-weight: 600; text-align: center; width: max-content; max-width: 78vw; pointer-events: none; } #say:empty { display: none; }
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="The paper dart in the valley. Drag the back edge of a wing up or down, or the tail to a side, to steer it"></canvas>
+<p id="line"></p>
+<div id="say" role="status">Loading</div>
+<div id="foot" hidden>
+  <button id="new" hidden>New dart</button>
+  <div class="row"><button id="trunk">Hit a trunk</button><button id="clip">Clip a wing</button><button id="dive">Nose dive</button></div>
+  <div class="row"><button id="again">New dart</button><button id="dark" aria-pressed="false">Dark mode</button><button id="copy">Copy my numbers</button></div>
+</div>
+<!--SCRIPTS-->
+</body>
+</html>
