@@ -36,7 +36,7 @@ The [builder](maker/) has the plane with orange dots on it, for 1 to 9 engines. 
 - **The reason:** after a drag the page says the largest gain and the largest cost, each with one short reason. The measurement picks the line. A script checks that each line fits a change that the planes show (`maker/lessons_check.js`).
 - **The balance:** the builder puts clay in the nose and in the hubs, so the plane balances with each count of engines. Clay in the nose helps the plane with one engine. When a hub needs more than 7 g, the engines on the wing stand farther ahead instead. With the base layout this rule gives the game's own numbers.
 - **The arrows** show where a dot can go. An arrow goes away at the end of its number, and where the page tried the next step and that plane did not fly (Tony, 2026-12-29: "Hide invalid travel arrows when at extents.").
-- **A dot stops** where a plane with 1 to 5 engines cannot fly level: the tail is too heavy for 9 g of clay, or the nose is too heavy for the tail. The page says which one, and what to change first. When a drag goes past that place, the dot steps back until the plane flies, and it stays there (Tony, 2026-12-29, on that question: "Let it stay"). The page then also says what the plane gained and paid on the way.
+- **A dot stops** where the plane cannot fly level in one of its sizes: the tail is too heavy for 9 g of clay, or the nose is too heavy for the tail. The page says which one, and what to change first. When a drag goes past that place, the dot steps back until the plane flies, and it stays there (Tony, 2026-12-29, on that question: "Let it stay"). The page then also says what the plane gained and paid on the way.
 - **Fly it** takes the plane to the [flying page](fly/): the whole game with that plane. Its saved flights stay apart from the game's.
 - **The views:** all, top, front and side. The camera turns smoothly from one to the next, a tap on a dot goes to the best view for it, and a finger on the background turns the plane.
 - **The cabin:** it has 2 to 10 windows, and 6 on the base plane. The page tells the count, because a longer cabin changes the flight only a little: 2 bays more cost 2% of the glide.
@@ -51,6 +51,17 @@ Tony, 2026-12-30: "Biplane and vertical stacking changes too much about the game
 - **A plane from that time** that the page still has comes back with one wing and with its other numbers.
 - **The rule for a new part:** it comes out of a part that is there, along the way that the finger pulls. So there is no menu.
 
+## One design for all sizes
+
+Tony, 2026-12-30, after his first try on his phone: "I made a plane but it said only 2 engines but I made it with 3..." and "Also it should always be designing an all sizes plane."
+
+- **Each design is one plane in nine sizes,** from 1 engine to 9. A dot goes only as far as the plane still flies level in all of them, opens from one engine to two in flight, and fits the game's 8,192 parts. Else it stops, and the page says why. No plane keeps one count of engines any more.
+- **The number on top of the page picks the size that you see.** The numbers and the reasons are for that size. The clay fits all sizes.
+- **Your flight begins with that count.** Up to 2026-12-30 the Fly button did not pass it on, so each new flight began with 1 engine. A flight that goes on keeps its plane, and then grows or shrinks to that count with the game's own slides. The parts for that come with the design. The builder opens again with the count that the flight has.
+- **The start:** a plane with up to 5 engines starts on the road by the farm. With 6 and more the wing is too wide for the trees there, so the plane starts in the air over the valley.
+- **Home:** on this page the plane stands at home whole, in its own size. In the main game the spider builds it back part by part. With a swept wing and 2 or 4 engines that broke the plane, because its wing stands at other places than the small plane's.
+- **The phone's limit:** the game's self test still says how far the wing's button goes. The player's own count from the builder goes first. When the phone does not keep up with it in flight, the game takes an engine off, as in the main game.
+
 ## How a swept wing grows in flight
 
 Each part of a swept plane is one part of the straight plane, moved ahead or back. So the straight plane's slide leads it, and so does the order in which the spider builds. The engines stand in a line across the sweep. With an odd count the wing's peak is at the middle engine, and with an even count it is between the two middle ones. So one half of the wing swings ahead or back while the plane opens or closes. In the slow copy of the game swept planes went from 1 engine to 5 and back to 1 with no crack.
@@ -61,9 +72,9 @@ Tony, 2026-12-29: "We are headed toward growth to the device performance cap." T
 
 - **The plane can do it.** The base plane flies level with 13 engines. Each engine brings its own piece of the wing and of the tail, so the strength stays: with 5 engines the plane holds 4.5 times its weight, and with 13 it holds 4.8 times. It glides 5.9 m for each meter that it sinks, and 4.8 m with 5 engines. It rolls more slowly: 7° per second with 13 engines, 10° with 9 and 21° with 5.
 - **How many now:** up to 9 engines, on the builder's flying page alone. The main game stays at 5.
-- **One set of parts:** the game's step takes 8,192 sticks and squares there. All nine sizes of the base plane are 4,796 of them, and a small plane costs the phone no more than before. A plane that sweeps from the middle has more parts of its own for each size: 7,144 for all nine. The largest layout ends at 8 engines. The builder counts the parts, and its page shows only the counts of engines that the plane can reach.
+- **One set of parts:** the game's step takes 8,192 sticks and squares there. All nine sizes of the base plane are 4,796 of them, and a small plane costs the phone no more than before. A plane that sweeps from the middle has more parts of its own for each size: 7,144 for all nine. A few long swept planes have more than 8,192, so their dots stop.
 - **The same slides:** the plane opens in the middle, the cabin moves over, and two engines go on or come off in one move, as with fewer engines. In the slow copy of the game the base plane went from 5 to 7 and from 7 to 9 one by one, and from 9 to 7 and to 5 two at a time, with no crack.
-- **The balance:** each pair of outer engines moves the balance point back a little. The clay in their hubs holds it: 3 g more in each of them on the base plane. On a swept wing the outer engines stand too far back for that. Such a plane goes as far as its balance does.
+- **The balance:** each pair of outer engines moves the balance point back a little. The clay in their hubs holds it: 3 g more in each of them on the base plane. On a swept wing the outer engines stand too far back for that, so there the builder measures the planes with 7 and with 9 engines.
 - **The levers:** each engine keeps its own lever and its own band, for up to 12 engines. On a phone the levers get smaller, so all of them fit beside the big one.
 - **The cap of the device is not in here.** The game's self test finds how many engines a device can run, and another conversation works on it. This part only gives that test larger planes.
 
@@ -175,7 +186,7 @@ Each step is small and has its own test. The tests here use the small planes. To
    - Phone: nothing.
 3. **The builder page** (on its [test page](maker/) now)
    - Work: the plane with its handles, its numbers beside the base plane's, and the reasons.
-   - Test: random layouts. Each one flies level with 1 to 5 engines, or its handle stops (`maker/check.js`).
+   - Test: random layouts. Each one flies in all nine sizes, or its handle stops (`maker/check.js`).
    - Phone: how the handles feel, and how long the answer takes.
 4. **Fly your layout** (on the test page now)
    - Work: a Fly button. The spider builds the layout from the start plane.

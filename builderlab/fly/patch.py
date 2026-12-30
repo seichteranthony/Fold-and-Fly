@@ -23,10 +23,7 @@ PATCH = [
     ('proc/blocks.js', "if (was[i] === nc - 1) ok = lower(i, nc - 1);", "if (was[i] === nc - 1) ok = lower(i, nc - 1) || stir(i, nc - 1);"),
     # the plane comes from the builder's plane maker (builderlab/maker/plane.js), which build.py puts behind this file. With the game's own numbers it gives the game's frame, stick by stick. With shape A's it adds the tail cone:
     # the fuselage's lower chords run on behind the wing and rise onto the tail's pylon
-    ('proc/grow.js', "    if (o.zp === undefined) { o.zp = -24;", "    if (o.forms) { const B = FBF.plane.game(o); B.place = { zp: o.zp, keelAhead: o.keelAhead }; B.start = B.forms > 1 ? (o.start || 0) * 0.048 : 9; return B; } // (a frame of one size flies whole from the start)\n    if (o.zp === undefined) { o.zp = -24;"),
-    # a plane of the builder that keeps its count of engines (only: plane.js's game): its motors are matched to its own level flight, and it starts with the bands that keep that count going without an end
-    ('proc/motor.js', "if (!(St.forms > 1)) return o;", "if (!(St.forms > 1)) { if (B.only) { o.at = [FBF.air.cruise(Air, St, 0)]; o.needs = [needOf(o.at[0], o.props)]; } return o; }"),
-    ('proc/main.js', "G.Gr.fly.bands0 = B.bands * G.Gr.fly.eng0;", "G.Gr.fly.bands0 = Math.max(B.bands * G.Gr.fly.eng0, B.only ? F.motor.carry(ma, lf[0], G.Gr.fly.eng0) : 0);"),
+    ('proc/grow.js', "    if (o.zp === undefined) { o.zp = -24;", "    if (o.forms) { const B = FBF.plane.game(o); B.place = { zp: o.zp, keelAhead: o.keelAhead }; B.start = (o.start || 0) * 0.048; return B; }\n    if (o.zp === undefined) { o.zp = -24;"),
     # a slide that cannot fly: with both bodies out and no second engine yet, some planes are too heavy at their tails. The game lays the plate first and then lets it fall. Here she lays it once the trim says yes,
     # and with a no she lays none: she builds the engine stick by stick, as the game does then
     ('proc/slide.js', "S.now = 2; S.nx = 0; if (q.view.set) { q.laid = Math.min(", "S.now = 2; S.nx = 0; if (!q.jobs && !q.d) { V.pack = null; V.no = S.ver; V.noFor = 1; return false; } if (q.view.set && !q.jobs) { q.laid = Math.min("),
@@ -200,6 +197,8 @@ PATCH = [
     ('test/unit.js', "F.LAYOUT.step === 128 && vec * 4", "F.LAYOUT.step === 144 && vec * 4"),  # a step's inputs hold the pulls of more engines
     ('test/unit_crew.js', "wind = (K, e) => { for (let i = 0; i < 5; i++) { K[93 + i]", "wind = (K, e) => { for (let i = 0; i < 5; i++) { K[KP.EW + i]"), ('test/unit_crew.js', "K[93 + e] = i & 1;", "K[KP.EW + e] = i & 1;"), ('test/unit_crew.js', "K[93 + e] = e === 1", "K[KP.EW + e] = e === 1"), ('test/unit_crew.js', "K[94] = i & 1;", "K[KP.EW + 1] = i & 1;"),
     ('test/unit_place.js', "JSON.parse(m.get('fbf2.flight'))", "JSON.parse(m.get('fbf2.shape.flight'))"), ('test/unit_place.js', "m.set('fbf2.flight',", "m.set('fbf2.shape.flight',"),  # this page's own saves
+    ('test/unit_loot.js', "go(30); pk.fe[3] = 15;", "go(60); pk.fe[3] = 15;"),  # this page's own plane has a longer body, so the spider needs more time before the first feathers come
+    ('test/unit_slide.js', "r.fresh === 100 && r.same && r.paid === (own ? 100 : 0)", "r.fresh === 112 && r.same && r.paid === (own ? 112 : 0)"),  # this page's own plane has a longer body, so its second engine brings 112 new squares of paper, not 100
     ('test/unit_slide.js', "a.flips === '2+6+8+8'", "a.flips === '2+4+4+8'"),  # in a super build it goes from two engines to three and then to five: with the cabin not built yet, both new bodies at once make this plane too heavy at its tail
     ('test/unit_cover.js', "A.line([0.43, 0.49, -5], [0.43, 0.49, 5], 0.03)", "A.line([0.43, 0.51, -5], [0.43, 0.51, 5], 0.03)"),  # the balance point stands farther back, so the noses reach farther ahead of it
     ('test/unit_loot.js', "const w = go(mk({}), 30), quiet", "const w = go(mk({}), 50), quiet"),  # the plane with one engine stands whole after some 42 s (today 26), since its wing ends and its tail have more parts
@@ -228,12 +227,18 @@ PATCH = [
     ('proc/main.js', "G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }\n", "G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }\n    { const t = F.reshape && saved ? await F.reshape.back(G, saved, { fresh: fresh, summary0: summary0, snapNow: snapNow }) : null; if (t) { G.C.paused = false; status(t); G.said = t; } } // the flight of the plane before goes on, and the spider bends it\n"),
     ('proc/main.js', "    G.saveTime = now;\n    const p = F.store.put('flight', G.snapNewest.buf, !!sync);", "    if (F.reshape && F.reshape.waits()) return;\n    G.saveTime = now;\n    const p = F.store.put('flight', G.snapNewest.buf, !!sync); if (F.reshape) F.reshape.saved(p, !!sync);"),
     ('proc/main.js', "else { fresh(); await summary0(); }\n    G.run = true;", "else { if (F.reshape) F.reshape.home(G, 0); fresh(); await summary0(); } // (with no snapshot the plane starts at home, and there it has its new shape)\n    G.run = true;"),
-    ('proc/main.js', "F.slide.reset(); if (P[11] === 3 && G.I.live)", "F.slide.reset(); if (P[11] === 3 && F.reshape) F.reshape.home(G, s); if (P[11] === 3 && G.I.live)"),
+    ('proc/main.js', "F.slide.reset(); if (P[11] === 3 && G.I.live)", "F.slide.reset(); if (P[11] === 3 && F.reshape) { F.reshape.home(G, s); F.begin.home(G); } if (P[11] === 3 && G.I.live)"),
     ('proc/main.js', "    F.slide.reset(); if (G.Sp) { F.spider.reset(G.Sp, k);", "    if (F.reshape) F.reshape.came(G, k); F.slide.reset(); if (G.Sp) { F.spider.reset(G.Sp, k);"),
-    ('proc/main.js', "    trimWork(); F.slide.tick(TRIM_MS);", "    trimWork(); F.slide.tick(TRIM_MS); if (F.reshape) F.reshape.tick(G);"),
+    ('proc/main.js', "    trimWork(); F.slide.tick(TRIM_MS);", "    trimWork(); F.slide.tick(TRIM_MS); if (F.reshape) { F.reshape.tick(G); F.begin.tick(G); }"),
     ('proc/main.js', "F.slide.sound();", "F.slide.sound(); if (F.reshape) F.reshape.sound();"),
     ('proc/main.js', "{ const t = F.slide.say(); if (t)", "{ const t = (F.reshape && F.reshape.say()) || F.slide.say(); if (t)"),
     ('proc/main.js', "G.Sp.pk = G.Wn.pk; F.slide.on(G);", "G.Sp.pk = G.Wn.pk; F.slide.on(G); if (F.reshape) F.reshape.regrown(G);"),
+    # a flight has the count of engines that the builder shows (begin.js): the plane that stands at home, a new flight's start, and a flight that goes on. The accept test flies the game's own start plane
+    ('proc/main.js', "    const Gr = G.Gr, St = G.St; G.grow = !!on;", "    if (F.begin && G.testing) F.begin.stand(G, 1);\n    const Gr = G.Gr, St = G.St; G.grow = !!on;"),
+    ('proc/main.js', "    if (grew && G.K[0] === 0 && !G.C.paused) {", "    if (F.begin) { await F.begin.begin(G, !saved || !!why); grew = grew && !(G.Gr.count > F.begin.ROAD); }\n    if (grew && G.K[0] === 0 && !G.C.paused) {"),
+    ('proc/main.js', "G.Sp.all = F.opts.free(G);", "G.Sp.all = F.opts.free(G) || (!!F.begin && F.begin.gives());"),
+    ('proc/main.js', " : F.world.roadStart(G.Wn.Wd, G.St, (i) => !!G.Gr.built[i], G.Gr.fly.glideSky.trim);", " : F.begin && G.Gr.count > F.begin.ROAD ? G.Gr.fly.glideAir : F.world.roadStart(G.Wn.Wd, G.St, (i) => !!(G.Gr.now || G.Gr.built)[i], G.Gr.fly.glideSky.trim);"),
+    ('proc/main.js', "internals: { G: G,", "internals: { valleyStarts: valleyStarts, G: G,"),
     ('proc/lattice.js', "    if (2 * dk.length > N) {", "    if (2 * dk.length > N || (m.bent && dk.length)) {"),  # (while the shape changes, the frame's whole matrix is not one plane's, so the standing panels have their own block)
     ('proc/lattice.js', "    for (let i = 0; i < N; i++) {\n      const Ci = panels[i].C, ni", "    const row = (i) => {\n      const Ci = panels[i].C, ni"),  # DEBUG.late: the pairs come row by row (row), and no solved form is made: a new lattice after each rank, a few ms of a refresh
     ('proc/lattice.js', "Wz[i * N + j] = t[2];\n      }\n    }\n    const lu = luDecompose(A, N);", "Wz[i * N + j] = t[2];\n      }\n    }; if (!DEBUG.late) for (let i = 0; i < N; i++) row(i);\n    const lu = DEBUG.late ? null : luDecompose(A, N);"),

@@ -17,6 +17,8 @@ at = [e[0] for e in game['ORDER']].index('proc/grow.js') + 1
 game['ORDER'].insert(at, (LAYOUT, ''))
 REFIT = 'builderlab/maker/refit.js'  # a change in flight that brings parts or takes them: its sets of parts come before the frame that asks for them
 game['ORDER'].insert(at + 1, (REFIT, ''))
+BEGIN = 'builderlab/maker/begin.js'  # the size with which a flight begins: right after the layout, whose storage it reads
+game['ORDER'].insert(at + 1, (BEGIN, ''))
 RESHAPE = 'builderlab/maker/reshape.js'  # the change of shape in flight: after the game's own modules that it reads, before the page's
 game['ORDER'].insert([e[0] for e in game['ORDER']].index('proc/slide.js') + 1, (RESHAPE, ''))
 
