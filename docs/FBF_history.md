@@ -4450,3 +4450,18 @@ A plane that does not fly level with both new bodies on it goes one engine at a 
 - A plane of paper flies, breaks and draws as before.
 
 **Checks here.** 631 of 631 unit tests, three of them new. On the software GPU: a plane that grows from one engine to three has 418 of 418 squares in feathers, and three in the middle of the way. A wing cut in flight, with feathers and with paper: the feather squares puff, the paper ones fly on as sheets. No errors. Not flown on a phone.
+
+### Build 346: the large birds change slowly, and a false alarm is gone (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 04:16 UTC, with the combat test's report of build 342 (28 of 28 right): "I had a gpu problem between the tests 13, 15, 25, 27. The large birds need to shift art styles more gradually. Can we fade em to black then shitty morph the shapes in? Mind the perf."
+
+**The GPU problem.** The rounds before which it came make a new plane. The health check (`sane`) measures how far a plane stands from its start, and the start that it knew was the one of the flight before, 60 m away. So it said "The GPU gives wrong numbers" for a moment. It was seen here too, on build 344, and it is gone: `fresh()` forgets the old start.
+
+**The birds.** Up to build 344 each part of a bird jumped from cut paper to strokes in one picture, all of them within 0.25 s. Now a part's paper fades to the ink's black, and then its black shape falls together onto its strokes.
+- The times (0.35 s times the root of the span above 1 m) and the point where the paper goes (0.45) are Claude's numbers.
+- A first try had 0.55 s. The largest eagle was then gone before its paper was black.
+- Each corner of the black shape goes to the nearest point of its part's strokes. Which one is found once for each part, and not in each picture.
+
+**Cost.** On the computer here the shapes take 0.2 ms for each picture while a bird changes, 1.2 ms at the most, and nothing before and after. A bird never has more corners on the GPU than its whole paper has: 5463 for the golden eagle, 5919 for the pelican.
+
+**Checks here.** Eight rounds of the combat test on the software GPU before the join with build 345, and three after it, with no false alarm and no GPU error; visits of the golden eagle and the pelican in pictures; 634 of 634 unit tests, three of them new. Not seen on a phone.

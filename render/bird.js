@@ -122,12 +122,19 @@ FBF.bird = (function () {
   const group = (i, n, g) => Math.min(g - 1, Math.floor((n - 1 - i) * g / n)); // which of a wing's g strokes stands for its feather i of n (0 the innermost): stroke 0 the outermost
   let paper = ALL, LV = 0; // the parts of this bird that are cut paper now; how far it is on the way from level 1 to 10 (0 to 1)
   const torn = (i) => { if (!LV) return 1; const x = Math.sin((i + 1) * 12.9898) * 43758.5453, h = x - Math.floor(x); return 1 - 0.30 * LV * h * h; }; // build 245: an old bird's feathers are ragged, each worn to a length of its own
-  const cut = (b) => (paper >> b) & 1;
+  // Build 346 (Tony, 2026-12-30, 04:16Z: "The large birds need to shift art styles more gradually. Can we fade em to black then shitty morph the shapes in? Mind the perf."): how far each part is on its way into the drawing (P.wet, 0 to 1). Up to INKED its paper fades to the ink's black. From there on
+  // the paper is gone, and its black shape (melt) falls together onto the part's strokes, which grow to their width meanwhile. So the shape that the eye sees changes with no jump, and the GPU draws the same faces as before
+  const INKED = 0.45, BLACK = [22, 19, 18]; let wet = null, dark = 0, tag9 = 0; const TAG = new Uint8Array(12000);
+  const cut = (b) => { if (!((paper >> b) & 1)) return 0; tag9 = b; dark = wet ? Math.min(1, wet[b] / INKED) : 0; return 1; };
+  function stage(P, all, wets) { // the parts by their stage, into the pose P: ink those that have strokes, melt those whose black shape still falls together. fades: some paper is on its way to black. all: the parts that the bird has; wets: P.wet, or null
+    P.ink = 0; P.melt = 0; P.fades = false; P.wet = null; for (let i = 0; i < 28; i++) { const x = wets[i]; if (!(x > 0) || !((all >> i) & 1)) continue; if (x < 1) P.wet = wets; if (x < INKED) P.fades = true; else { P.ink |= 1 << i; if (x < 1) P.melt |= 1 << i; } } return P; }
+  const grown = (b) => { if (!wet || wet[b] >= 1) return 1; const m = Math.max(0, (wet[b] - INKED) / (1 - INKED)); return 0.25 + 0.75 * m * m * (3 - 2 * m); }; // how wide the strokes of the part b are, of their own width
 
   // the frame that the vertices go through: the bird's three ways in the world (x, y, z), its span and its place
+  let melts = -1; // the first vertex of the shapes that melt (melt), or -1
   const M = new Float64Array(12); let B = null, S = 1, slot = 0; // slot: the vertices' place in the table of turns (0: they go into the world here)
   function put(x, y, z, out, n, c) { // a vertex, from the bird's own frame into the buffer: its place, two ways (way's) and its color (ink's)
-    if (B.n >= B.cap) return; const f = 6 * B.n++, A = B.f, I = B.i;
+    if (B.n >= B.cap) return; if (melts >= 0 && B.n - melts < TAG.length) TAG[B.n - melts] = tag9; const f = 6 * B.n++, A = B.f, I = B.i;
     if (slot) { A[f] = x; A[f + 1] = y; A[f + 2] = z; } else { A[f] = M[9] + S * (M[0] * x + M[3] * y + M[6] * z); A[f + 1] = M[10] + S * (M[1] * x + M[4] * y + M[7] * z); A[f + 2] = M[11] + S * (M[2] * x + M[5] * y + M[8] * z); }
     I[f + 3] = out; I[f + 4] = n; I[f + 5] = c;
   }
@@ -135,7 +142,7 @@ FBF.bird = (function () {
     if (!slot) { const X = M[0] * x + M[3] * y + M[6] * z, Y = M[1] * x + M[4] * y + M[7] * z; z = M[2] * x + M[5] * y + M[8] * z; x = X; y = Y; } const l = x * x + y * y + z * z, k = l > 0 ? 127 / Math.sqrt(l) : 0;
     return ((k * x) & 255) | (((k * y) & 255) << 8) | (((k * z) & 255) << 16);
   }
-  const tone = (c) => c[0] | (c[1] << 8) | (c[2] << 16) | (slot << 24); // a color and the vertices' place in the table, in a word
+  const tone = (c) => { const k = dark; return (k > 0 ? (c[0] + (BLACK[0] - c[0]) * k) | ((c[1] + (BLACK[1] - c[1]) * k) << 8) | ((c[2] + (BLACK[2] - c[2]) * k) << 16) : c[0] | (c[1] << 8) | (c[2] << 16)) | (slot << 24); }; // a color and the vertices' place in the table, in a word
 
   // the head turns about the neck: its pitch (nose up) and its yaw (to its left), more toward the beak
   const H = { cp: 1, sp: 0, cy: 1, sy: 0, y: 0, z: 0, p: 0, w: 0 };
@@ -371,9 +378,20 @@ FBF.bird = (function () {
   }
   function draw(buf, kind, P) { // a bird's cut paper into the buffer. P: its pose: at (its place, m), R (9 numbers: its ways right, ahead and up in the world), span (m), mix, ink and lost (above), and the numbers that the parts read. Its first vertex and its count
     const L0 = frame(kind, P), L = P.low ? few(kind, L0, P.low) : L0, first = buf.n; B = buf; slot = P.slot || 0; if (slot) turn(buf, slot, P); paper = ALL & ~((P.ink || 0) | (P.lost || 0));
-    body(L); face(L, P); if (L.train && P.low !== 2) train(L, P); tail(L, P); wings(L, P); legs(L, P);
-    B = null; slot = 0; return [first, buf.n - first];
+    wet = P.wet || null; parts(L, P); B = null; slot = 0; wet = null; dark = 0; return [first, buf.n - first];
   }
+  function parts(L, P) { body(L); face(L, P); if (L.train && P.low !== 2) train(L, P); tail(L, P); wings(L, P); legs(L, P); }
+  const PX = new Float64Array(3 * 1200), P0 = new Int32Array(28), PN = new Int32Array(28), TO = new Int32Array(3), AT = new Int32Array(28), NEW = new Uint8Array(28); let pn = 0;
+  function melt(buf, kind, P, K, from, n, own) { // the black shapes of the parts P.melt into the buffer, as faces that fall together: each corner goes to the nearest point of its own part's strokes (K's pieces from..from + n), and a face whose corners would go to points that do not follow each other goes to one point, so nothing of it is left at the end. In the world's places, as the strokes. own: the bird's own lists of which point each corner goes to: one for each part, made once as the part begins to melt, and not in each frame
+    if (!P.melt || !P.wet) return [buf.n, 0]; const L = few(kind, frame(kind, P), Math.max(1, P.low || 0)), first = buf.n, f = K.f, A = buf.f, I = buf.i; B = buf; slot = 0; paper = P.melt; wet = P.wet; melts = first; parts(L, P); B = null; melts = -1; dark = 0;
+    pn = 0; PN.fill(0); for (let q = from; q < from + n; q++) { const o = q * PIECE, b = f[o + 27] | 0; if (!((P.melt >> b) & 1) || pn > 1190) continue; if (!PN[b]) P0[b] = pn; for (const e of f[o + 15] > 0.5 ? [0] : [0, 4]) { for (let i = 0; i < 3; i++) PX[3 * pn + i] = f[o + e + i]; pn++; PN[b] = pn - P0[b]; } } // (a part's strokes follow each other in K, but for the line round the head and the body, which is one)
+    AT.fill(0); for (let v = first; v + 2 < buf.n; v += 3) AT[TAG[Math.min(TAG.length - 1, v - first)]] += 3; const to = own.to || (own.to = []);
+    for (let b = 0; b < 28; b++) { const hd = PN[b] ? b : PART.body, q = to[b]; if (!AT[b]) continue; NEW[b] = !q || q.n !== AT[b] || q.pn !== PN[hd] ? 1 : 0; if (NEW[b]) to[b] = { n: AT[b], pn: PN[hd], v: new Int16Array(AT[b]) }; AT[b] = 0; }
+    for (let v = first; v + 2 < buf.n; v += 3) { const b = TAG[Math.min(TAG.length - 1, v - first)], x = Math.min(1, (P.wet[b] - INKED) / (1 - INKED)), k = x * x * (3 - 2 * x), hd = PN[b] ? b : PART.body, a0 = P0[hd], a1 = a0 + PN[hd], T = to[b].v, z = AT[b]; AT[b] += 3;
+      if (NEW[b]) { for (let c = 0; c < 3; c++) { const o = 6 * (v + c); let best = -1, bd = 1e18; for (let q = a0; q < a1; q++) { const dx = PX[3 * q] - A[o], dy = PX[3 * q + 1] - A[o + 1], dz = PX[3 * q + 2] - A[o + 2], d = dx * dx + dy * dy + dz * dz; if (d < bd) { bd = d; best = q - a0; } } TO[c] = best; }
+        if (Math.max(TO[0], TO[1], TO[2]) - Math.min(TO[0], TO[1], TO[2]) > 1) TO[1] = TO[2] = TO[0]; for (let c = 0; c < 3; c++) T[z + c] = TO[c]; }
+      for (let c = 0; c < 3; c++) { const o = 6 * (v + c), t = T[z + c]; for (let i = 0; i < 3; i++) A[o + i] += ((t < 0 ? P.at[i] : PX[3 * (a0 + t) + i]) - A[o + i]) * k; I[o + 3] = 0; } }
+    wet = null; return [first, buf.n - first]; }
 
   // ---- The strokes. A piece is 28 floats (draw.wgsl's KIn): 6 vec4s of the stroke, and the joints that the bird holds
   const PIECE = 28, WIDE = { wing: 0.040, tail: 0.034, body: 0.032, more: 0.028, leg: 0.021, eye: 0.024 }; // the brush's width at its widest, in shares of the span (Claude's numbers, near the fat strokes of Tony's sketch)
@@ -384,7 +402,7 @@ FBF.bird = (function () {
   const world = (o) => { const x = o[0], y = o[1], z = o[2]; for (let k = 0; k < 3; k++) o[k] = M[9 + k] + S * (M[k] * x + M[3 + k] * y + M[6 + k] * z); return o; };
   const FAT = Float64Array.from({ length: 65 }, (_, i) => 0.62 + 0.38 * Math.sin(Math.PI * Math.min(1, Math.pow(i / 64, 0.8)))); // how wide the brush stands along a stroke, thin at both ends
   function sweep(K, w, seed, dry, fine, from, to) { // the stroke through G's points: smooth between them, fine pieces to each stretch, w wide (m) at its middle. from, to: only the stretches between these two points
-    const n = ng; ng = 0; if (n < 2) return; let m = 0, L = 0; const a = from === undefined ? 0 : from, b = to === undefined ? n - 1 : to;
+    const n = ng; ng = 0; if (n < 2) return; if (wet) w *= grown(part); let m = 0, L = 0; const a = from === undefined ? 0 : from, b = to === undefined ? n - 1 : to;
     for (let i = a; i < b; i++) { const p0 = G[Math.max(a, i - 1)], p1 = G[i], p2 = G[i + 1], p3 = G[Math.min(b, i + 2)]; for (let k = i === a ? 0 : 1; k <= fine; k++) { const t = k / fine, t2 = t * t, t3 = t2 * t, o = Q[m++]; for (let q = 0; q < 3; q++) o[q] = 0.5 * (2 * p1[q] + (p2[q] - p0[q]) * t + (2 * p0[q] - 5 * p1[q] + 4 * p2[q] - p3[q]) * t2 + (3 * p1[q] - p0[q] - 3 * p2[q] + p3[q]) * t3); } }
     for (let i = 0; i < m; i++) { if (i) L += Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1], Q[i][2] - Q[i - 1][2]); Q[i][3] = L; }
     const wide = (u) => { const x = 64 * Math.min(1, u), i = Math.min(63, x | 0); return w * (FAT[i] + (FAT[i + 1] - FAT[i]) * (x - i)); }, f = K.f; let wa = m > 1 ? wide(0) : 0, wb = 0;
@@ -398,7 +416,7 @@ FBF.bird = (function () {
     o[0] = X0[0] + w * sx / l; o[1] = X0[1] + w * sy / l; o[2] = X0[2] + w * sz / l; return o;
   }
   function strokes(K, kind, P, eye) { // a bird's strokes into K (inks): the parts that are in the drawing now. eye: the eye's place (m), for the line round its body
-    const ink = (P.ink || 0) & ~(P.lost || 0), first = K.n; if (!ink) return [first, 0]; const L = frame(kind, P), has = (b) => ((ink >> b) & 1 ? ((part = b), 1) : 0), m = P.mix, E = X2, sd = (P.seed || 0) * 0.37; let d = 0; ng = 0;
+    const ink = (P.ink || 0) & ~(P.lost || 0), first = K.n; if (!ink) return [first, 0]; wet = P.wet || null; const L = frame(kind, P), has = (b) => ((ink >> b) & 1 ? ((part = b), 1) : 0), m = P.mix, E = X2, sd = (P.seed || 0) * 0.37; let d = 0; ng = 0;
     for (let k = 0; k < 3; k++) E[k] = 0; for (let q = 0; q < 3; q++) for (let k = 0; k < 3; k++) E[q] += (eye[k] - M[9 + k]) * M[3 * q + k] / S; const e = [E[0], E[1], E[2]];
     const NK = neckOf(L), brush = L.low ? (k, w, q, dry, fine, a, b) => sweep(k, w, q, dry, 2, a, b) : sweep, sp = Math.min(1, Math.max(0, P.spread)), pr = L.pri, se = L.sec, nf = se.n + pr.n;
     for (const side of [1, -1]) { // a wing: its leading edge out to the tip in one stroke, and then its feathers inward, each from near the shoulder out along the feathers that it stands for
@@ -431,7 +449,7 @@ FBF.bird = (function () {
       const J = l === 1 ? [[hx, hy, hz], [s * 0.024, hy + 0.040, hz - 0.044], [s * 0.026, hy + 0.098, hz - 0.056], [s * 0.030, hy + 0.116, hz - 0.082]] : l === 2 ? [[hx, hy, hz], [s * 0.026, hy + 0.030 * dy + 0.012, hz + 0.038 * dz], [s * 0.028, hy + 0.092 * dy, hz + 0.092 * dz], [s * 0.030, hy + 0.092 * dy - 0.034 * dz, hz + 0.092 * dz + 0.034 * dy]] : l === 4 ? [[hx, hy, hz], [s * 0.024, hy + 0.036, hz - 0.030], [s * 0.022, hy + 0.092, hz - 0.046], [s * 0.021, hy + 0.082, hz - 0.074]] : l === 5 ? [[hx, hy, hz], ...foot5(P, s, L.leg.toe, false, 0)] : l === 3 ? [[hx, hy, hz], [s * 0.031, hy + 0.016, hz - 0.018], [s * 0.037, hy + 0.004, hz - 0.044], [s * 0.030, hy - 0.012, hz - 0.066]] : [[hx, hy, hz - 0.006], [s * 0.022, hy - 0.026, hz - 0.012], [s * 0.020, hy - 0.066, hz - 0.004], [s * 0.022, hy - 0.092, hz - 0.012]];
       for (const p of J) world(at3(p[0], p[1], p[2])); brush(K, S * WIDE.leg * (l === 5 ? 0.52 : 1) * (L.leg.size || 1), sd + 70 + s, 0.22, 4);
       if (l === 5) { for (const w of m.legs > 1 ? [[true, 0], [false, 0.43], [false, -0.43]] : [[true, 0]]) { const q = foot5(P, s, L.leg.toe, w[0], w[1]); for (let i = 1; i < q.length; i++) world(at3(q[i][0], q[i][1], q[i][2])); brush(K, S * WIDE.leg * 0.42 * (L.leg.size || 1), sd + 80 + s + 3 * w[1], 0.22, 4); } } else if (m.legs > 1) { const f = J[2], u = J[3]; for (const p of [[f[0] - s * 0.004, f[1], f[2]], [f[0] + s * 0.020, 0.5 * (f[1] + u[1]) + (l === 2 ? 0.010 : 0), 0.5 * (f[2] + u[2])], [f[0] + s * 0.034, u[1] - (l === 2 ? 0.014 : 0), u[2]]]) world(at3(p[0], p[1], p[2])); brush(K, S * WIDE.leg, sd + 80 + s, 0.22, 4); } } }
-    return [first, K.n - first];
+    wet = null; return [first, K.n - first];
   }
   // ---- The raven's stones (build 243), and the marks that the brush makes for them. A stone in a raven's claws and in the air is cut paper, as the raven is. When it meets the plane it is in our drawing: a stroke round it and two for its shade
   const STONE = c(0x9a958c), STONE2 = c(0x7c776f), STONE3 = c(0xb7b2a6), FOOT = [0.036, -0.032, -0.078]; // FOOT: where a foot's own middle is under the belly in the pose of legs 3 (shares of the span): the stone hangs under it
@@ -496,5 +514,5 @@ FBF.bird = (function () {
       for (let k = 0; k < 3; k++) { FO[0][k] = p[k] - a[k]; FO[1][k] = r[k] - b[k] + (i === n - 1 ? 0.1 * (b[k] - a[k]) : 0); FO[2][k] = i === n - 1 ? b[k] - a[k] : 0; } E0[0] = 0; E0[1] = -2 * FE.bend[1] * (m - 0.5); E0[2] = 1; tri(a, p, r, FO[3], FO[0], FO[1], E0, col); tri(a, r, b, FO[3], FO[1], FO[2], E0, col); } }
     B = null; const ink = (o) => { const g = at3(o[0], o[1], o[2]); world(g); const x = eye[0] - g[0], y = eye[1] - g[1], z = eye[2] - g[2], l = FE.lift * S / (Math.hypot(x, y, z) || 1); g[0] += x * l; g[1] += y * l; g[2] += z * l; }; ng = 0; part = INK + 0.95;
     for (let i = 3; i < n; i++) ink(FL[i]); for (let i = n - 2; i >= 3; i--) ink(FR9[i]); sweep(K, FE.line * S, q.seed + 1, 0.16, 3); for (let i = 0; i < n - 2; i += 2) ink(FM[i]); sweep(K, FE.quill * S, q.seed + 2, 0.05, 3); }
-  return { STRIDE: STRIDE, PIECE: PIECE, feather: feather, LOOKS: LOOKS, PART: PART, ALL: ALL, MIX: MIX, roll: roll, own: own, make: make, turn: turn, TURNS: TURNS, inks: inks, draw: draw, strokes: strokes, spots: spots, beakTip: beakTip, biteAt: biteAt, GRIP: GRIP, footAt: footAt, fistAt: fistAt, palmAt: palmAt, stone: stone, stoneInk: stoneInk, splash: splash, wisp: wisp, RED: RED, INK: INK, box: box, sheet: sheet, lay: lay, coming: coming, stir: stir, DIAL: DIAL };
+  return { INKED: INKED, stage: stage, melt: melt, STRIDE: STRIDE, PIECE: PIECE, feather: feather, LOOKS: LOOKS, PART: PART, ALL: ALL, MIX: MIX, roll: roll, own: own, make: make, turn: turn, TURNS: TURNS, inks: inks, draw: draw, strokes: strokes, spots: spots, beakTip: beakTip, biteAt: biteAt, GRIP: GRIP, footAt: footAt, fistAt: fistAt, palmAt: palmAt, stone: stone, stoneInk: stoneInk, splash: splash, wisp: wisp, RED: RED, INK: INK, box: box, sheet: sheet, lay: lay, coming: coming, stir: stir, DIAL: DIAL };
 })();

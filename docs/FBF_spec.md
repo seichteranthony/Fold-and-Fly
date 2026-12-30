@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 345 against the game
+### 2.1 Build 346 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 345):
+**Built** (the new code, builds 95 to 346):
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
 - Time (8): the game clock at the options' scale, and the hit's eased slow motion.
@@ -1416,7 +1416,7 @@ The SKY RATS doc is the design reference. Its principle (SKY RATS): "Every bird 
 ### 12.9 The first birds, as built [b237]
 
 - **The look** (Tony, 2026-12-25, 17:53): birds "will change from like cartoon paper cutouts that they are drawn on, to the standard line art of our drawing." "Inside our drawing, the birds are made of strokes. They enter our drawing at first physical contact with the plane." The cutout has "a harder border", "a distinct paper color border beyond, and a contact shadow like paper close above over paper". On the drawings of both he said "Solid" (18:29).
-- **One part at a time** (Tony, 17:56): "Piecemeal is best, so just the individual feather, etc." A shot that hits a feather turns that feather alone, before any contact with the plane. A bite starts at the beak and runs over the whole bird in a quarter of a second.
+- **One part at a time** (Tony, 17:56): "Piecemeal is best, so just the individual feather, etc." A shot that hits a feather turns that feather alone, before any contact with the plane. A bite starts at the beak and runs over the whole bird in a quarter of a second. From build 346 on a large bird changes slowly: the paper of each part fades to black, then its black shape falls together onto its strokes, in 0.35 s times the root of the span in m above 1 m. A bird of up to 1 m changes at once.
 - **Back again** (Tony, 17:56): "It turns back into cutouts if you land or get really far away. It doesn't heal." A lost feather stays lost. Far away is 40 m [Claude's number].
 - **Strong and weak** (Tony, 17:53): "whatever they have the most of makes them strong Inna way, and what they have the least of makes them weak in a way. Birds will need variation and inside a type as well." A merlin has 9 strokes and a crow 10, and each bird shares them out by its own dice: the wings (speed), the tail (its turn), the body (its weight) and the legs (its hold). A merlin has 15 mixes. A lost stroke is lost strength, so a merlin with too little wing flees. The cutout does not show the mix.
 - **A big bird takes more hits** [b250; Tony, 2026-12-26, 06:52, to the question if big birds should take more hits from Pip before they fall: "Yes, make them tougher"]: a feather breaks through its section, so the push that takes a stroke off grows with the square of the bird's span. A slingshot's hit takes one off a merlin of level 1. A falcon of level 1 needs two for each, a merlin of level 10 three, and a falcon of level 10 six. A body takes as many times that as it has strokes.
