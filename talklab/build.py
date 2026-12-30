@@ -13,7 +13,7 @@ order = list(game['ORDER'])
 order.insert([n for n, _ in order].index('proc/main.js'), ('talklab/lab.js', ''))
 html = game['page'](ROOT, order)
 bid = re.search(r"id: '(b\d+)'", html).group(1)
-html = html.replace("id: '" + bid + "'", "id: '" + bid + "-talk'", 1).replace('<title>Fold → Build → Fly</title>', '<title>Fold &amp; Fly: the crew talks</title>', 1)
+html = html.replace("id: '" + bid + "'", "id: '" + bid + "-talk'", 1).replace('<title>Acorn Airway</title>', '<title>Acorn Airway: the crew talks</title>', 1)
 out = os.path.join(HERE, 'index.html')
 with open(out, 'wb') as f:
     f.write(html.encode('utf-8'))

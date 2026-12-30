@@ -1,6 +1,6 @@
-# Fold & Fly: the game spec, version 2
+# Acorn Airway: the game spec, version 2
 
-Written 2026-12-20 at build 202, and brought to build 214 on 2026-12-23. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Five crew rules (11.4, 13.3, 13.9, 13.12) and the story's premise (13.1) came in on 2026-12-24, and the spider's two scenes and the starts (4.2) on 2026-12-25. Fold & Fly is the game's name. Its former name was FOLD → BUILD → FLY. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
+Written 2026-12-20 at build 202, and brought to build 214 on 2026-12-23. The crew phase's weapons (13) and the crew of eight (11.4) came in on 2026-12-21. Five crew rules (11.4, 13.3, 13.9, 13.12) and the story's premise (13.1) came in on 2026-12-24, and the spider's two scenes and the starts (4.2) on 2026-12-25. Acorn Airway is the game's name (Tony, 2026-12-30: "The new final game name is "Acorn Airway"", and to a rename of the live game: "Rename it"). Its former names were Fold & Fly and FOLD → BUILD → FLY, and the repository, the page's address and the names of files keep them. Version 2 replaces version 1, which was written on 2026-12-02 after build 94 and amended at each build to build 202.
 
 Tony, 2026-12-19: "The spec keeps the current and future dev." So for each system this spec says how it works now at build 214, in short, and then what is still to build. The record of each build left this spec. `FBF_history.md` holds it word for word, with version 1's amendment notes and its list of the calls that later calls replaced. From build 203 on, each build adds its own record there.
 
@@ -208,7 +208,7 @@ Build nothing that depends on these until Tony sends them:
 
 ### 3.1 The pitch
 
-Fold & Fly is a comfy flight game for phones.
+Acorn Airway is a comfy flight game for phones.
 
 - The first dart is a spider's house, and the wind takes it (4.2). After that, you fold each paper dart yourself. You fly it down a valley toward a pastel sunset. Among the trees, the dart collects matchsticks, paper and rubber bands.
 - The parts build a matchstick plane, which the dart finds in a tree beside the valley. When the dart lands near that tree, the player starts in the plane on the road below it, and the plane continues to grow as it flies. Wound bands drive its props, a hamster winds them, and a spider mends the frame.
