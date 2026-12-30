@@ -88,7 +88,20 @@ Tony, 2026-12-29, on the question whether a plane may change its shape in flight
 - **The tail goes along with the wing.** The maker sets it for each shape, as on the builder's page. 115 random changes, from 1 to 5 engines, with one and with two wings: each plane on the way flies level.
 - **A hit on the way:** she lets the lever go, and she pulls home what still hangs on the plane. When a part is lost on a rank that has its old shape, that rank and all ranks outside it bend at once, and she builds the part in the new shape. Then she takes the lever again.
 - **A tap on bigger or smaller on the way** bends the rest of the wing at once, and then the plane grows or shrinks.
-- **What starts a new flight, as before:** each change of a whole number of bays, like the gap, the tail's distance, the nose, the cabin or the second wing. For these the spider has to take parts off and put parts on. That comes later.
+- **What starts a new flight, as before:** a new gap between the bodies, a new length of the wing ends or of the cabin, and a new height of the second wing. For these the spider has to take parts off and put parts on. The gap comes next.
+
+## The tail and the nose slide in flight
+
+Tony, 2026-12-29, on the question whether the wing's length, the tail and the nose change in flight next: "Change them too" and "The tail needs a slide out tool too."
+
+- **How to see it:** as with a bend, but change the dots of the tail and the nose. The button then says "Change it in flight".
+- **The tool** is a pair of rails: long matches with red heads, in paper sleeves, one on each side of each body. The body opens in front of the tail, and the whole tail runs out on them as one piece. The nose goes the same way, and its engine and the cone of the cabin go along.
+- **Out and in:** what grows springs out in half a second, as the engines' slide does. What shrinks is winched in by the spider, slowly, in 6 seconds.
+- **It is real:** the frame of the game's step holds the parts of the old plane and of the new one side by side. While the picture slides, one step of the flight takes the parts of the new plane in place of the old ones. Most parts are in both planes, so they stay as they are, with their cracks and their charge. The clay changes in the same step.
+- **All at once:** the tail's distance, its depth and the nose change in one slide. One after the other does not work: in about 30 of 160 random changes the plane between the two was too heavy at the tail.
+- **With a bend too:** the wing bends first, rank by rank, and then the tail and the nose slide. In about 3 of 100 such changes the new wing cannot fly level with the old tail. Then the flight goes on in the new plane at once.
+- **A hit:** the slide goes only on a plane that is whole. She mends the plane first. A tail that is hit while she winches it in flies on, and she mends it.
+- **Checked** (`maker/refit_check.js`): in 11 changes, with 1 to 9 engines, the new plane has each part, its weight and its speed exactly as it has them in a frame of its own.
 
 ## The four calls
 
@@ -175,8 +188,8 @@ Each step is small and has its own test. The tests here use the small planes. To
    - Work: a Fly button. The spider builds the layout from the start plane.
    - Test: eight layouts in the slow copy of the game, from 1 engine to 3 and with 5. No part cracks in level flight.
    - Phone: the same layouts with 5 engines.
-5. **Change the plane in flight** (the wing's bend is done, on the flying page: "A new bend in flight" above)
-   - Work: next a frame that holds the plane that stands and the next piece of the new layout, for the changes that need other parts.
+5. **Change the plane in flight** (the wing's bend, the tail and the nose are done, on the flying page: see the two parts above)
+   - Work: next the gap between the bodies, with the engines on it, in the same frame of two planes.
    - Test: a new sweep with 1, 2, 3 and 5 engines, and a hit on the way. No part cracks in level flight.
    - Phone: the same changes in flight with 3 engines, and the frame rate.
 6. **The builder in the game**
@@ -305,6 +318,7 @@ Where two calls differ, the later one holds.
 - **2026-12-29, on the builder's first page:** "This is good. Continue to develop it. We need a smooth switching views around to move that various properties of the plane." Then: "Also I want to support like biplane and stacked engines and stuff but that is hard to make intuitive."
 - **2026-12-29, on planes that do not grow in flight yet:** "Let them grow." Then: "We are headed toward growth to the device performance cap." Both kinds grow since then.
 - **2026-12-29, on a change of shape in flight:** "Yep." Rank by rank from the tips in, with a funny lever (the full words are under "A new bend in flight").
+- **2026-12-29, on the wing's length, the tail and the nose in flight:** "Change them too. The tail needs a slide out tool too."
 
 ## How it comes into the game
 

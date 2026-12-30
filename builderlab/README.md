@@ -24,7 +24,8 @@ The place for the plane builder, where the player sets the layout of the plane a
 | `maker/worker.js` | The page's helpers: they make and measure planes on the phone's other cores |
 | `maker/draw.js`, `maker/page.js`, `maker/shell.html` | The picture, the handles and the page |
 | `maker/build.py` | `python3 -I builderlab/maker/build.py` writes `maker/index.html` from these files and the game's own |
-| `maker/check.js`, `maker/lessons_check.js`, `maker/plane_check.js` | The builder's tests, on a tree from `fly/build.py --tree`. The last one needs no tree. It compares the plane maker with the game's own generator |
+| `maker/reshape.js`, `maker/refit.js` | A new shape in flight: the bend of the wing, and the slide of the tail and the nose |
+| `maker/check.js`, `maker/lessons_check.js`, `maker/reshape_check.js`, `maker/refit_check.js`, `maker/plane_check.js` | The builder's tests, on a tree from `fly/build.py --tree`. The last one needs no tree. It compares the plane maker with the game's own generator |
 | `fly/patch.py` | Shape A: each change to the game's files, as the old text and the new text, with its reason |
 | `fly/build.py` | `python3 -I builderlab/fly/build.py` writes `fly/index.html` from the game's own files and `patch.py`. With `--tree DIR` it writes the changed game into a new folder, for the unit tests and the tools |
 | `fly/index.html` | The game with the player's plane, or shape A |

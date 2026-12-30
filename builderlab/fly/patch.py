@@ -1,5 +1,8 @@
 # Shape A as changes to the game's own files: (file, the text there now, the new text). builderlab/fly/build.py makes them in a copy. Today's plane stays the same with the changes of the
 # formulas (its tips of 3 bays give the same numbers), so only the design's own entry makes the new shape.
+import os, re
+with open(os.path.join(ROOT, 'proc/inputs.js'), encoding='utf-8') as f:
+    CONTROLS = int(re.search(r'c: new Float64Array\((\d+)\)', f.read()).group(1))  # the count of a step's controls grows with the game, and this page puts the levers of its engines after them
 PATCH = [
     ('shared/build.js', "', title: '", "A', title: 'Shape A: "),  # the logs name this page's build b296A, and so on
     ('proc/store.js', "const PRE = 'fbf2.',", "const PRE = 'fbf2.shape.',"),  # this page keeps its saved flights apart from the game's: a flight fits its own plane alone
@@ -94,7 +97,7 @@ PATCH = [
     ('particle/engine.js', "(build 245: rkD) hold 4096'", "(build 245: rkD) hold 8192'"),
     ('particle/frame.wgsl', "var<workgroup> rkD: array<u32, 128>; // the parts that it met in the slot, a bit each (4096 parts", "var<workgroup> rkD: array<u32, 256>; // the parts that it met in the slot, a bit each (8192 parts"),
     ('particle/frame.wgsl', "rkD[li] = 0u; rkD[li + 64u] = 0u; workgroupBarrier();", "rkD[li] = 0u; rkD[li + 64u] = 0u; rkD[li + 128u] = 0u; rkD[li + 192u] = 0u; workgroupBarrier();"),
-    ('proc/frame.js', "  return { make: make, sizeOf: sizeOf,", "  return { make: (B) => { const St = make(B); if (B.straight) St.bend = FBF.plane.bend(B, St); return St; }, sizeOf: sizeOf,"),
+    ('proc/frame.js', "  return { make: make, sizeOf: sizeOf,", "  return { make: (B) => { const St = FBF.refit ? FBF.refit.sets(B, make(B)) : make(B); if (B.straight) St.bend = FBF.plane.bend(B, St); return St; }, sizeOf: sizeOf,"),
     # the spider's order on a swept plane is the straight plane's too: a joint has the zone, the hull and the ring of the straight plane's joint that it is. By its own place the wing's middle joints of the bigger planes, which the plane with one engine does not have, came last, so she closed an engine's frame on the second wing at its last three sticks, and five of them cracked
     ('proc/grown.js', "    if (St._zones) return St._zones;\n", "    if (St._zones) return St._zones; if (St.bend) { const W = St.bend, Z = zones(W.S0), of = (v) => v.constructor.from(W.fj, (j) => v[j]); return (St._zones = Object.assign({}, Z, { ringOf: (i) => Z.ringOf(W.fj[i]), own: of(Z.own), wing: of(Z.wing), zone: of(Z.zone) })); }\n"),
     ('proc/grown.js', "    const sd = (x) => (x > MID ? 1 : x < -MID ? -1 : 0);\n", "    if (St.bend) { const f = St.bend.fj, b0 = new Uint8Array(St.bend.S0.n); for (let i = 0; i < n; i++) if (built[i]) b0[f[i]] = 1; for (let i = 0; i < n; i++) if (b0[f[i]]) rj[i] = 0; }\n    const sd = (x) => (x > MID ? 1 : x < -MID ? -1 : 0);\n"),
@@ -148,10 +151,25 @@ PATCH = [
     ('proc/spider.js', "        const s = Math.max(S.free, k + 1); if (s > k + AHEAD) { S.now = 2; return; } if (!FBF.inputs.insert(I, s, 15, S.next, 0, 0)) return; if (S.sized)", "        if (S.St.deck) { const b = (f) => FBF.grown.bodies(S.St, engines(f)), t = 2 * engines(S.form); if (S.next > t && b(S.next) !== b(t) && b(t) === b(S.form)) S.next = t; if (S.next > S.form && b(S.next) !== b(S.form) && FBF.grown.props(S.St, S.on, S.mrk).length < engines(S.form)) S.next = -1; } // (on two floors, from 4 engines to 6 or more: first the high engine that needs no slide, and once it runs the plane opens)\n        if (S.next < 0 || (S.St.bend && FBF.grown.bodies(S.St, engines(S.next)) !== FBF.grown.bodies(S.St, engines(S.form)))) S.next = -1; else {\n        const s = Math.max(S.free, k + 1); if (s > k + AHEAD) { S.now = 2; return; } if (!FBF.inputs.insert(I, s, 15, S.next, 0, 0)) return; if (S.sized)"),
     ('proc/spider.js', "S.form = S.next; S.next = -1; S.hands = -1; S.handX = -1; S.pop = 0; S.ow = 0; S.pay = false; S.haul = false; continue;\n", "S.form = S.next; S.next = -1; S.hands = -1; S.handX = -1; S.pop = 0; S.ow = 0; S.pay = false; S.haul = false; continue; }\n"),
     # ---- more than five engines (plane.js's game): the frame holds the plane of each size up to LAYOUT.engines, as many as fit into its 8,192 parts. The levers, the bands and the pulls of the engines have as many places
-    ('shared/layout.js', "FBF.LAYOUT = {\n", "FBF.LAYOUT = {\n  engines: 12,   // the most places for an engine along the span\n  levers: 156,   // where the levers of the engines stand in a step's controls (proc/inputs.js's c), and their switches after them\n"),
+    ('shared/layout.js', "FBF.LAYOUT = {\n", "FBF.LAYOUT = {\n  engines: 12,   // the most places for an engine along the span\n  levers: %d,   // where the levers of the engines stand in a step's controls (proc/inputs.js's c), and their switches after them\n" % CONTROLS),
     ('shared/layout.js', "  slot: 512,     // bytes", "  slot: 1024,    // bytes"),
     ('shared/layout.js', "  step: 128,     // 32-bit words", "  step: 144,     // (128 to 143: the pulls of the entries 8 to 23 of the props' table, as the words 72 to 79 are for the first ones) 32-bit words"),
-    ('shared/layout.js', "  cpu: 168,       // f64 words", "  cpu: 264,       // (168 on: the engines' numbers, a row of LAYOUT.engines for each) f64 words"),
+    ('shared/layout.js', "  cpu: 180,       // f64 words", "  cpu: 284,       // (168 on: the engines' numbers, a row of LAYOUT.engines for each; 264 on: the game's words from 168 on, with a place beside the balance point for each engine) f64 words"),
+    ('proc/keeper.js', "ARM = 168, SP0 = 173, SO = 174, DQ = 175, DB = 176, DF = 177, WO = 178, UP = 179,", "ARM = 264, SP0 = 276, SO = 277, DQ = 278, DB = 279, DF = 280, WO = 281, UP = 282,"),
+    ('proc/keeper.js', "SP0, SO, DQ, DB, DF], COMES = [", "SP0, SO, DQ, DB, DF, ...Array.from({ length: NE - 5 }, (_, i) => ARM + 5 + i)], COMES = ["),  # the trim's numbers: the places of the engines 6 to 12 come after the others
+    ('proc/keeper.js', "173, 174, 175, 176, 177], NT = ACTS.length,", "173, 174, 175, 176, 177, ...Array.from({ length: NE - 5 }, (_, i) => FBF.LAYOUT.levers + 2 * NE + i)], NT = ACTS.length,"),
+    ('proc/inputs.js', "i < 12 ? 124 + i : 156 + i] = I.v[o + 2];", "i < 12 ? 124 + i : i < 22 ? 156 + i : CE + 2 * NE - 22 + i] = I.v[o + 2];"),
+    ('proc/trim.js', "const arms = new Float64Array(5);", "const arms = new Float64Array(FBF.LAYOUT.engines);"),
+    ('proc/trim.js', "  const NUM = 22, NEAR = [", "  const FAR = FBF.LAYOUT.engines - 5, NUM = 22 + FAR, NEAR = ["),
+    ('proc/trim.js', "0.5, 0.01, 0.01, 0.01], PART = [", "0.5, 0.01, 0.01, 0.01, ...new Array(FAR).fill(1e-3)], PART = ["),
+    ('proc/trim.js', "0.02, 0, 0.05, 0.05, 0.05];", "0.02, 0, 0.05, 0.05, 0.05, ...new Array(FAR).fill(0)];"),
+    ('proc/trim.js', "q.pull, q.off, q.dq, q.db, q.df]; }", "q.pull, q.off, q.dq, q.db, q.df, ...q.arms.slice(5)]; }"),
+    ('proc/snapshot.js', "c0 = 168 * 8,", "c0 = 264 * 8,"),  # this page's flights before build 335 had 264 words, and the new ones stand after them here too
+    ('test/unit_loot.js', "nQ = 3, m = nS + nQ, W0 = 2 * 168, more = 2 * L.cpu - W0, body", "nQ = 3, m = nS + nQ, W0 = 2 * 264, more = 2 * L.cpu - W0, body"), ('test/unit_loot.js', "nQ = 3, m = nS + nQ, W0 = 2 * 168, more = 2 * L.cpu - W0, old", "nQ = 3, m = nS + nQ, W0 = 2 * 264, more = 2 * L.cpu - W0, old"),
+    ('test/unit.js', "v = Array.from({ length: 22 }, (_, i) => 0.01 * (i + 1));", "v = Array.from({ length: 29 }, (_, i) => 0.005 * (i + 1));"), ('test/unit.js', "all === 4194303 &&", "all === 2 ** 29 - 1 &&"),
+    # a step names the size of its plane in 4 bits, and 9 engines have 17 sizes: 5 bits. (With 4, the ninth engine's step worked on the whole frame. With the parts of two planes it worked on the start plane alone)
+    ('proc/stands.js', "return c + 16 * Sx.St.sizes[c - 1].squares;", "return c + 32 * Sx.St.sizes[c - 1].squares;"), ('particle/engine.js', "const z = P[127] % 16,", "const z = P[127] % 32,"), ('particle/engine.js', "E.slotF[s % L.slots][127] % 16,", "E.slotF[s % L.slots][127] % 32,"),
+    ('particle/frame.wgsl', "let has = u32(S.rk[2].w + 0.5) >> 4u;", "let has = u32(S.rk[2].w + 0.5) >> 5u;"), ('test/accept.js', "const w = 16 * St.sizes[z].squares + z + 1,", "const w = 32 * St.sizes[z].squares + z + 1,"),
     ('proc/grow.js', "return form(plane('matchstick plane'), FORMS - 1);", "return form(plane('matchstick plane'), FBF.grow.FORMS - 1);"),
     ('proc/frame.js', "part: k.part, fm: fmOf(k) });", "part: k.part, fm: fmOf(k), sp: k.sp || 0 });"),
     ('proc/frame.js', "const fmP = new Uint32Array(nS + Q.length), fmJ = new Uint32Array(n),", "const spP = new Uint32Array(nS + Q.length), spJ = new Uint32Array(n), fmP = new Uint32Array(nS + Q.length), fmJ = new Uint32Array(n),"),  # sp: the forms in which a part stands for a while after a slide alone (plane.js's spares)
@@ -163,14 +181,13 @@ PATCH = [
     ('proc/grown.js', "while (f < 16 && !((m >> f) & 1)) f++;", "while (f < 32 && !((m >>> f) & 1)) f++;"),
     ('proc/keeper.js', "const NE = 5, EM = 67, EL = 68, EX = 73, ET = 78, EA = 83, EF = 88, EW = 93, TL = 98,", "const NE = FBF.LAYOUT.engines, EM = 67, EL = 168, EX = EL + NE, ET = EX + NE, EA = ET + NE, EF = EA + NE, EW = EF + NE, EB = EW + NE, EP = EB + NE, TL = 98,"),
     ('proc/keeper.js', "GO = 104, EB = 105, EP = 110, VZ = 115,", "GO = 104, VZ = 115,"),
-    ('proc/keeper.js', "const K = new Float64Array(168);", "const K = new Float64Array(FBF.LAYOUT.cpu);"),
     ('proc/keeper.js', "if (c[67 + e] < 0) K[MA] &= ~(1 << e); else { K[EL + e] = lim01(c[67 + e]); K[MA] |= 1 << e; } } if (c[66] & (32 << e)) K[EX + e] = c[72 + e] > 0 ? 1 : 0; }", "if (c[CE + e] < 0) K[MA] &= ~(1 << e); else { K[EL + e] = lim01(c[CE + e]); K[MA] |= 1 << e; } } if (c[66] & (1 << (NE + e))) K[EX + e] = c[CE + NE + e] > 0 ? 1 : 0; }"),
     ('proc/keeper.js', "  const TOPS = new Float64Array(NE),", "  const CE = FBF.LAYOUT.levers;\n  const TOPS = new Float64Array(NE),"),
     ('proc/keeper.js', "P[72 + i] = ent && i < ent.length && (K[EM] >> ent[i]) & 1 ? K[EF + ent[i]] - K[32] : 0; }", "P[72 + i] = ent && i < ent.length && (K[EM] >> ent[i]) & 1 ? K[EF + ent[i]] - K[32] : 0; for (let i = 8; i < 24; i++) P[120 + i] = ent && i < ent.length && (K[EM] >> ent[i]) & 1 ? K[EF + ent[i]] - K[32] : 0; }"),
     ('proc/keeper.js', "for (let i = 72; i < 80; i++) P[i] *= s; }", "for (let i = 72; i < 80; i++) P[i] *= s; for (let i = 128; i < 144; i++) P[i] *= s; }"),
-    ('proc/keeper.js', "P[19] = 0; P.fill(0, 72, 80); K[35]", "P[19] = 0; P.fill(0, 72, 80); P.fill(0, 128, 144); K[35]"),
+    ('proc/keeper.js', "P[19] = 0; P.fill(0, 72, 80);", "P[19] = 0; P.fill(0, 72, 80); P.fill(0, 128, 144);"),
     ('proc/keeper.js', "EF: EF, EA: EA, EB: EB,", "EF: EF, EW: EW, EA: EA, EB: EB,"),
-    ('proc/inputs.js', "c: new Float64Array(156) };", "c: new Float64Array(CE + 2 * NE) };"),
+    ('proc/inputs.js', "c: new Float64Array(%d) };" % CONTROLS, "c: new Float64Array(CE + 3 * NE - 5) };"),
     ('proc/inputs.js', "  function make(cap) {", "  const NE = FBF.LAYOUT.engines, CE = FBF.LAYOUT.levers;\n  function make(cap) {"),
     ('proc/inputs.js', "c[66] = c[66] | (1 << (e - 1 + 5 * i)); c[66 + e + 5 * i] = I.v[o + 2];", "c[66] = c[66] | (1 << (e - 1 + NE * i)); c[CE + e - 1 + NE * i] = I.v[o + 2];"),
     ('proc/hear.js', "NONE = 0xFFFFFFFF, NE = 5,", "NONE = 0xFFFFFFFF, NE = L.engines,"),
@@ -182,7 +199,8 @@ PATCH = [
     ('proc/air.js', "    const n = new Uint8Array(St.nS), w = new Uint32Array(St.nS).fill(0x3FFFFFFF); if (St.nQ > 1023) return w;\n", "    const n = new Uint8Array(St.nS), w = new Uint32Array(St.nS).fill(0x3FFFFFFF); if (St.nQ > 1023) return packBig(St, m, w);\n"),
     ('proc/air.js', "  function pack(St, m) {\n", """  const BIG = 0x80000000, NOSQ = 8191; // the word of a frame with more squares: bit 31, and two squares of 13 bits, at bit 0 and at bit 15 (NOSQ: none)
   const squares = (w) => (w & BIG ? [w & NOSQ, (w >>> 15) & NOSQ].filter((s) => s < NOSQ) : [w & 1023, (w >>> 10) & 1023, (w >>> 20) & 1023].filter((s) => s < 1023));
-  function packBig(St, m, w) { const L = Array.from({ length: St.nS }, () => []); for (let s = 0; s < St.nQ; s++) for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k !== FBF.frame.NONE && m.sticks[St.from[k]].cd < PHYS.build.stick.cd) L[k].push(s); }
+  const apart = (St, s, k) => (St.sets ? !St.fmP[St.nS + s] : !!St.only && !!St.only[St.nS + s] && !St.only[k]); // a square that the plane does not have: in a frame of two planes a stick can lie under more squares than its word holds
+  function packBig(St, m, w) { const L = Array.from({ length: St.nS }, () => []); for (let s = 0; s < St.nQ; s++) for (let e = 0; e < 4; e++) { const k = St.sq[s * 8 + 4 + e]; if (k !== FBF.frame.NONE && !apart(St, s, k) && m.sticks[St.from[k]].cd < PHYS.build.stick.cd) L[k].push(s); }
     L.forEach((l, k) => { if (!l.length || l.length > 2) return; for (let f = 0; f < St.forms; f++) if ((St.fmP[k] >>> f) & 1 && !l.some((s) => (St.fmP[St.nS + s] >>> f) & 1)) return; w[k] = (BIG | LIVE | l[0] | ((l.length > 1 ? l[1] : NOSQ) << 15)) >>> 0; }); return w; }
   function pack(St, m) {
 """),
@@ -217,7 +235,7 @@ PATCH = [
     ('proc/main.js', "if (el.minis && el.minis.hidden === open) el.minis.hidden = !open; let k = 0,", "if (el.minis && el.minis.hidden === open) el.minis.hidden = !open; { const z = open ? Math.round(100 * Math.min(1, (window.innerWidth - 84) / (52 * n))) : 100; if (el.minis && z !== G.minisZ) { G.minisZ = z; el.minis.style.zoom = z / 100; } } /* (the levers of many engines are smaller, so all of them stand beside the big one) */ let k = 0,"),
     ('render/dials.js', "'px,' + r1(-0.0012 * x * x) + 'px)';", "'px,' + r1(-0.0012 * x * x) + 'px)' + (n > 5 ? ' scale(' + r1(100 * tiny(n)) / 100 + ')' : '');"),
     # ---- the game's own unit tests: the numbers in them that belong to today's shape. What each test asks for stays
-    ('test/unit_crew.js', "who === 'crank' ? 6", "who === 'crank' || who === 'lever' ? 6"),  # the spider's lever (reshape.js) has few strokes too
+    ('test/unit_crew.js', "who === 'crank' ? 6", "who === 'crank' || who === 'lever' || who === 'rail' ? 6"),  # the spider's lever (reshape.js) has few strokes too
     ('test/unit.js', "nb > 150 && nb < 200 && i3.M < 0.05 &&", "nb > 150 && nb < 210 && i3.M < 0.055 &&"),  # the start plane: 202 joints and 51 g (today 192 and 48)
     ('test/unit.js', "up.every((q) => q.most <= 5 * F.spider.POP)", "up.every((q) => q.most <= 8 * F.spider.POP)"),  # from one engine straight to five: 39 parts (today 24)
     ('test/unit.js', "q.lo > -35 && q.hi < 62) && down.concat(up).every((q) => q.gap > F.spider.POP &&", "q.lo > (Math.abs(q.a - q.b) === 4 ? -46 : -36) && q.hi < 62) && down.concat(up).every((q) => q.gap > 0 &&"),  # four engines at once: 45 mm behind it (today 34)
@@ -231,7 +249,7 @@ PATCH = [
     ('test/unit.js', "bent.every(([a, b]) => a < 0.01 && b > 2)", "bent.every(([a, b]) => a < 0.01 && b > 0.5)"), ('test/unit.js', "P(join)[0][1] < P(wing0)[0][1] - 2 && end(join)[1] > end(wing0)[1] + 2,", "P(join)[0][1] < P(wing0)[0][1] - 0.5 && end(join)[1] > end(wing0)[1] + 0.5,"),  # the outer tenth of a wing with a longer bend is a smaller part of the picture: 0.8 px (today more than 2)
     ('test/unit.js', "lp.loop > 360 * D && wing", "lp.loop > 330 * D && wing"),  # a long pull on the tail: once round in the four seconds (today a little more than once)
     ('test/unit.js', "most < 1e-5 && E1.K < 1e-5 && euler === 0", "most < 1e-5 && E1.K < 1e-4 && euler === 0"),  # the plane with two engines still rocks a little on its legs after 1 s, and the longer tail makes that slower
-    ('test/unit.js', "K4[32] > 0 && I4.c.length === 156,", "K4[32] > 0 && I4.c.length === 180,"), ('test/unit.js', "< 0.4 && I.c.length === 156,", "< 0.4 && I.c.length === 180,"), ('test/unit.js', "(x - (i === 8 ? 0.2 : v[i])) < 1e-8) && I.c.length === 156);", "(x - (i === 8 ? 0.2 : v[i])) < 1e-8) && I.c.length === 180);"),  # and its controls their levers
+    ('test/unit.js', "K4[32] > 0 && I4.c.length === %d," % CONTROLS, "K4[32] > 0 && I4.c.length === %d," % (CONTROLS + 31)), ('test/unit.js', "< 0.4 && I.c.length === %d," % CONTROLS, "< 0.4 && I.c.length === %d," % (CONTROLS + 31)), ('test/unit.js', "(x - (i === 8 ? 0.2 : v[i])) < 1e-8) && I.c.length === %d);" % CONTROLS, "(x - (i === 8 ? 0.2 : v[i])) < 1e-8) && I.c.length === %d);" % (CONTROLS + 31)),  # and its controls their levers
     ('test/unit.js', "F.LAYOUT.step === 128 && vec * 4", "F.LAYOUT.step === 144 && vec * 4"),  # a step's inputs hold the pulls of more engines
     ('test/unit_crew.js', "wind = (K, e) => { for (let i = 0; i < 5; i++) { K[93 + i]", "wind = (K, e) => { for (let i = 0; i < 5; i++) { K[KP.EW + i]"), ('test/unit_crew.js', "K[93 + e] = i & 1;", "K[KP.EW + e] = i & 1;"), ('test/unit_crew.js', "K[93 + e] = e === 1", "K[KP.EW + e] = e === 1"), ('test/unit_crew.js', "K[94] = i & 1;", "K[KP.EW + 1] = i & 1;"),
     ('test/unit_place.js', "JSON.parse(m.get('fbf2.flight'))", "JSON.parse(m.get('fbf2.shape.flight'))"), ('test/unit_place.js', "m.set('fbf2.flight',", "m.set('fbf2.shape.flight',"),  # this page's own saves
@@ -239,6 +257,22 @@ PATCH = [
     ('test/unit_cover.js', "A.line([0.43, 0.49, -5], [0.43, 0.49, 5], 0.03)", "A.line([0.43, 0.51, -5], [0.43, 0.51, 5], 0.03)"),  # the balance point stands farther back, so the noses reach farther ahead of it
     ('test/unit_loot.js', "const w = go(mk({}), 30), quiet", "const w = go(mk({}), 50), quiet"),  # the plane with one engine stands whole after some 42 s (today 26), since its wing ends and its tail have more parts
     ('test/unit.js', "d.hop < 0.02 && d.v < 0.05 && d.end < 2.5 * d.sag && d1.v < 0.006 &&", "d.hop < 0.02 && d.v < 0.08 && d.end < 2.5 * d.sag && d1.v < 0.009 &&"),  # after a landing it rocks on its legs a little longer: 74 mm/s after 0.83 s, and 8.7 mm/s (a third of a millimeter) after 3 s
+    # ---- the plane before a change in flight, whose parts the frame holds too (plane.js's extra, refit.js): each paper square of its own looks for its outside among the parts of that plane, and the new plane's lattice does not know of it
+    ('proc/frame.js', "part: k.part, fm: fmOf(k), sp: k.sp || 0 });", "part: k.part, fm: fmOf(k), sp: k.sp || 0, x: k.x, only: !!k.only });"),
+    ('proc/frame.js', "PL.findIndex((r) => r !== q && r.of === q.of && r.nose) : -1)", "(q.only ? -1 : PL.findIndex((r) => r !== q && r.of === q.of && r.nose && !r.only)) : -1)"), # (each engine that stands at another place on that plane has the band spar that it has there)
+    ('proc/frame.js', "const f = fmOf(q), out = []; for (let k = 0; k < nS; k++) { const s = B.sticks[S[k][3]]; if (s.part === 'keel' && s.of === q.of && (fmOf(s) & f) === f) out.push(k); }", "const f = fmOf(q), out = [], i = q.only ? q.x.findIndex((v) => v) : -1; for (let k = 0; k < nS; k++) { const s = B.sticks[S[k][3]]; if (s.part === 'keel' && s.of === q.of && (i >= 0 ? !!s.x && !!s.x[i] : (fmOf(s) & f) === f && !(s.only))) out.push(k); }"),
+    ('proc/frame.js', "    const G = Q.map((s) => { const c = s.c.map(X),", "    const met = (a, b) => (a.only ? !!b.x && a.x.some((v, i) => (v & b.x[i]) !== 0) : (a.fm & b.fm) !== 0); // do two squares stand on one plane\n    const G = Q.map((s) => { const c = s.c.map(X),"),
+    ('proc/frame.js', "if (t === s || (Q[s].fm & Q[t].fm) === 0) continue;", "if (t === s || !met(Q[s], Q[t])) continue;"),
+    ('proc/frame.js', "if (t !== qi && (s.fm & Q[t].fm) !== 0 && Math.abs(", "if (t !== qi && met(Q[t], s) && Math.abs("),
+    ('proc/lattice.js', "    for (const sk of B.skins) if (FBF.frame.skinCorners(B, sk)) for (const id of sk.sticks) edge.add(id);\n", "    const own = new Set(); for (const s of B.sticks) if (s.only) own.add(s.id); // (a stick of the new plane takes its drag from that plane's paper alone)\n    for (const sk of B.skins) if (FBF.frame.skinCorners(B, sk)) for (const id of sk.sticks) if (!sk.only || own.has(id)) edge.add(id);\n"),
+    ('proc/lattice.js', "cen: centroid(Q), area: quadArea(q), ids: sk.sticks, cover: sk.sticks.every(", "cen: centroid(Q), area: quadArea(q), ids: sk.sticks, only: sk.only ? 1 + sk.x.findIndex((v) => v) : 0, cover: sk.cov !== undefined && sk.only ? sk.cov : sk.sticks.every("),
+    ('proc/lattice.js', "surfs = mergeCells(cells.filter((c) => !c.cover)), M =", "surfs = apart(cells.filter((c) => !c.cover)), M ="),
+    ('proc/lattice.js', "  // ---- the mesh: one panel for each lifting square (new) ----\n", "  function apart(cells) { const out = []; for (const i of [...new Set(cells.map((c) => c.only))].sort((a, b) => a - b)) for (const s of mergeCells(cells.filter((c) => c.only === i))) { s.only = i > 0; out.push(s); } return out; } // the surfaces of the plane, and past them those that only the plane before a change in flight has (refit.js)\n  // ---- the mesh: one panel for each lifting square (new) ----\n"),
+    ('proc/lattice.js', "      if (Math.abs(s.n[2]) < 0.7) return;\n      for (const p of panels) if (p.surf === si) for (const c of p.corners) { xmin", "      if (Math.abs(s.n[2]) < 0.7 || s.only) return;\n      for (const p of panels) if (p.surf === si) for (const c of p.corners) { xmin"),
+    ('proc/lattice.js', "      for (const p of panels) for (const e of ['A', 'B']) {", "      for (const p of panels) if (!surfaces[p.surf].only) for (const e of ['A', 'B']) {"),
+    ('proc/lattice.js', "      const Ci = panels[i].C, ni = panels[i].n, Mi = panels[i].M;\n      for (let j = 0; j < N; j++) {\n", "      const Ci = panels[i].C, ni = panels[i].n, Mi = panels[i].M, lone = surfaces[panels[i].surf].only;\n      for (let j = 0; j < N; j++) {\n        if (i !== j && (lone || surfaces[panels[j].surf].only)) { A[i * N + j] = Wx[i * N + j] = Wy[i * N + j] = Wz[i * N + j] = 0; continue; } // (two planes that never fly together)\n"),
+    ('proc/air.js', "if (k === FBF.frame.NONE || n[k] > 2 ||", "if (k === FBF.frame.NONE || apart(St, s, k) || n[k] > 2 ||"),
+    ('proc/air.js', "    if (m.surfaces.length > 32) throw", "    if (m.surfaces.filter((s) => !s.only).length > 32) throw"),
     # ---- the plane changes its shape in flight (builderlab/maker/reshape.js): the design's tables change a little before each submit of steps, rank by rank, and the spider does it with her lever
     ('proc/main.js', "    await build();\n    setGrow(true);", "    if (F.reshape) F.reshape.on(G, B);\n    await build();\n    setGrow(true);"),
     ('proc/main.js', "    F.engine.writeInputs(G.E, first, k);\n", "    F.engine.writeInputs(G.E, first, k); if (F.reshape && k > 0) F.reshape.send(G, G.C.k);\n"),
@@ -260,6 +294,29 @@ PATCH = [
     ('proc/trim.js', "  return { make: make, ref: ref, job: job,", "  return { corners: corners, make: make, ref: ref, job: job,"),
     ('proc/slide.js', "  function free(G, S) { const K = G.K, r = G.ring; return", "  function free(G, S) { return !(FBF.reshape && FBF.reshape.busy()) && clear(G, S); } // (no slide while the plane changes its shape)\n  function clear(G, S) { const K = G.K, r = G.ring; return"),
     ('proc/slide.js', "  return { RUN: RUN, TWO: TWO,", "  return { clear: clear, RUN: RUN, TWO: TWO,"),
+    # the slide of the tail (builderlab/maker/refit.js) is a run of proc/slide.js with a picture and a work of its own (own)
+    ('proc/slide.js', "const S2 = turn || cross ? null :", "const S2 = turn || cross || (c[154] & 512) ? null :"),
+    ('proc/slide.js', "mrk = seen(St, Sx.mrk, Sx.on, Sx.gone), o = turn ?", "mrk = seen(St, Sx.mrk, Sx.on, Sx.gone), o = (c[154] & 512) !== 0 ? FBF.refit.turn(G, s, mrk) : turn ?"),
+    ('proc/slide.js', "if (r.ends) return endWork(S, r, G, k); if (r.cross)", "if (r.own) return r.own.work(S, r, G, k); if (r.ends) return endWork(S, r, G, k); if (r.cross)"),
+    ('proc/slide.js', "function falls(r, k) { return r.ends ? 0", "function falls(r, k) { return r.ends || r.own ? 0"),
+    ('proc/slide.js', "  function half(k) { const r = V.run; return", "  function half(k) { const r = V.run; return r && r.own ? r.own.half(r, k) :"),
+    ('proc/slide.js', "    const r = V.run, q = V.pack, h = V.nose; if (h &&", "    const r = V.run, q = V.pack, h = V.nose; if (r && r.own) return r.own.now(r, k); if (h &&"),
+    ('proc/slide.js', "    const r = w.r, W = w.W, P = W.St.pos; if (W.ends)", "    const r = w.r, W = w.W, P = W.St.pos; if (r.own) { r.own.place(w, g, k, o); return; } if (W.ends)"),
+    ('proc/slide.js', "const r = w.r, W = w.W, D = W.D; const both2", "const r = w.r, W = w.W, D = W.D; if (r.own) return r.own.shows(w, e, k); const both2"),
+    ('proc/slide.js', "if (!w || w.W.ends) return 0; const W = w.W, b = W[w.t], q", "if (!w || w.W.ends || w.W.own) return 0; const W = w.W, b = W[w.t], q"),
+    ('proc/slide.js', "if (!w || w.t !== 'b' || w.W.nose || !(j >= 0)) return j;", "if (!w || w.t !== 'b' || w.W.nose || !(j >= 0)) return j;"),
+    ('proc/slide.js', "return r && !r.ends && !r.cross && !r.torn", "if (r && r.own) return r.torn ? null : r.view.room; return r && !r.ends && !r.cross && !r.torn"),
+    ('proc/slide.js', "    const r = V.run, q = V.pack; if (r && r.ends) { const one", "    const r = V.run, q = V.pack; if (r && r.own) return r.own.line(r); if (r && r.ends) { const one"),
+    ('proc/slide.js', "const w = shown(), St = V.St; if (!w || w.t !== 'b' || !St.props[i].length) return i;", "const w = shown(), St = V.St; if (St.propAll && (!St.props[i].length || (w && w.W.own))) { const u = w && w.W.own ? w.W.prop[i] : FBF.refit.alike(St, i); return u >= 0 ? u : i; } if (!w || w.t !== 'b' || !St.props[i].length) return i;"),
+    ('proc/air.js', "for (let k = 0; k < St.nS; k++) if (built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]]) dead[St.from[k]] = false;", "for (let k = 0; k < St.nS; k++) if (built[St.lnk[k * 4]] && built[St.lnk[k * 4 + 1]] && !(St.sets && !St.fmP[k])) dead[St.from[k]] = false;"),  # (a stick of the other plane alone can join two joints that both planes have)
+    ('proc/air.js', "f[en * 4 + 2] = q[2]; u[en * 4 + 3] = onS[q[0]]; en++; }", "f[en * 4 + 2] = q[2]; u[en * 4 + 3] = onS[q[0]]; words.push(en, q[0]); en++; }"), ('proc/air.js', "    let en = off.E;\n", "    let en = off.E; const words = []; // (where each stick's word lies: builderlab/maker/refit.js writes them again for a new plane)\n"), ('proc/air.js', "return { onS: onS, L: L,", "return { onS: onS, words: words, L: L,"),
+    ('proc/air.js', "const pj = []; (St.props || []).forEach(", "const pj = []; (St.propAll || St.props || []).forEach("),
+    ('proc/air.js', "(St.propTwin ? pj.findIndex((r) => r[1] === St.propTwin[e[1]]) + 1 : 0)", "(St.propAll && !St.props[e[1]].length ? t + 1 : St.propTwin ? pj.findIndex((r) => r[1] === St.propTwin[e[1]]) + 1 : 0)"),
+    ('proc/grown.js', "ent = []; St.props.forEach((fr, t) => { for (let i = 0; i < fr.length; i++) ent.push(of[t]); }); return { n: l.length", "ent = []; (St.propAll || St.props).forEach((fr, t) => { for (let i = 0; i < fr.length; i++) ent.push(of[t]); }); return { n: l.length"),
+    ('proc/grown.js', "ent = []; (St.props || []).forEach((fr, t) => { for (let i = 0; i < fr.length; i++) ent.push(of[t]); }); return { n: xs.length", "ent = []; (St.propAll || St.props || []).forEach((fr, t) => { for (let i = 0; i < fr.length; i++) ent.push(of[t]); }); return { n: xs.length"),
+    ('render/brush.js', "const pr = []; X.of = []; St.props.forEach((p, i) => {", "const pr = []; X.of = []; (brk.props || St.props).forEach((p, i) => {"),
+    ('render/slide.js', "const j = St.props[X.of[i]][0]; let on = false;", "const j = (brk.props || St.props)[X.of[i]][0]; let on = false;"),
+    ('proc/slide.js', "RUN: RUN, TWO: TWO,", "work0: work0, edges: edges, tear: tear, RUN: RUN, TWO: TWO,"),
     ('proc/spider.js', "  const rankOf = (S) => { const most = ranks(S.St);", "  const rankOf = (S) => { const own = FBF.reshape ? FBF.reshape.engines(S) : 0; if (own) return own; const most = ranks(S.St);"),
     ('proc/spider.js', "if (shut) { gates(S); lean(S); }", "if (shut) { gates(S); if (FBF.reshape && FBF.reshape.pins(S)) S.next = -1; lean(S); }"),
     ('proc/spider.js', "    if (S.slide && (S.slide.work(S, Sx, I, k)", "    if (FBF.reshape && FBF.reshape.work(S, k)) return; // she bends the wing with her lever (reshape.js)\n    if (S.slide && (S.slide.work(S, Sx, I, k)"),
@@ -271,5 +328,8 @@ PATCH = [
     let was = p(-16); for (let i = 1; i <= 5; i++) { const to = p(-16 + 20 * i); S(was[0], was[1], was[2], 2.4, to[0], to[1], to[2], 2.3, C.wood, 0.9); was = to; } const h = p(87), g0 = p(56), g1 = p(65), f = p(-13); ball(h[0], h[1], h[2], 4.8, C.red, 0.9); S(g0[0], g0[1], g0[2], 3.7, g1[0], g1[1], g1[2], 3.7, C.paper, 1); ball(f[0], f[1], f[2], 3.4, C.paper, 1);
     if (q.mid > -1e9) { const c = p(60), m = 6; let x = c[0], z = c[2]; for (let i = 1; i <= m; i++) { const u = i / m, x1 = c[0] + (q.mid - c[0]) * u, z1 = c[2] - sag * (1 - (1 - u) * (1 - u)); S(x, c[1], z, 0.55, x1, c[1], z1, 0.55, C.paper, 0.5); x = x1; z = z1; } }
   }
-  const WHO = { lever: lever, crank: crank,"""),
+  function rail(q) { // the rails on which a tail or a nose slides (refit.js), one on each side of the body: matches that stand behind each other, with a paper sleeve on the body and one on what slides. y runs the way that it goes. q.len: how far it is out (mm), q.out: how much of the rails shows (0 to 1)
+    const y0 = -34, y1 = y0 + (q.len || 0) * (q.out === undefined ? 1 : q.out) + 64 * (q.out === undefined ? 1 : q.out), m = Math.max(1, Math.ceil((y1 - y0) / 96)), d = (y1 - y0) / m; for (const s of [-1, 1]) { const x = 31 * s, z = -20; for (let i = 0; i < m; i++) { const a = y0 + i * d, b = a + d, e = x + (i % 2 ? 3.2 * s : 0); S(e, a, z, 2.1, e, b, z, 2.1, C.wood, 0.9); ball(e, b, z, 3.9, C.red, 0.9); } S(x, y0 + 14, z, 4.2, x, y0 + 26, z, 4.2, C.paper, 1); S(x, y1 - 24, z, 4.2, x, y1 - 12, z, 4.2, C.paper, 1); }
+  }
+  const WHO = { rail: rail, lever: lever, crank: crank,"""),
 ]

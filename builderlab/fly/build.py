@@ -5,7 +5,7 @@
 import hashlib, os, shutil, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(os.path.dirname(HERE))
 with open(os.path.join(HERE, 'patch.py'), encoding='utf-8') as f:
-    names = {}; exec(compile(f.read(), 'patch.py', 'exec'), names)
+    names = {'ROOT': ROOT}; exec(compile(f.read(), 'patch.py', 'exec'), names)
 PATCH = names['PATCH']
 with open(os.path.join(ROOT, 'build.py'), encoding='utf-8') as f:
     game = {}; exec(compile(f.read().split('\ndef main():')[0], 'build.py', 'exec'), game)  # the main build's own list and its way to make a page
@@ -15,6 +15,8 @@ PLANE = 'builderlab/maker/plane.js'  # the plane maker: it goes in at the end of
 LAYOUT = 'builderlab/maker/layout.js'  # the player's plane from the builder's page (builderlab/maker/): it goes in right after the generator, before the game makes its plane
 at = [e[0] for e in game['ORDER']].index('proc/grow.js') + 1
 game['ORDER'].insert(at, (LAYOUT, ''))
+REFIT = 'builderlab/maker/refit.js'  # a change in flight that brings parts or takes them: its sets of parts come before the frame that asks for them
+game['ORDER'].insert(at + 1, (REFIT, ''))
 RESHAPE = 'builderlab/maker/reshape.js'  # the change of shape in flight: after the game's own modules that it reads, before the page's
 game['ORDER'].insert([e[0] for e in game['ORDER']].index('proc/slide.js') + 1, (RESHAPE, ''))
 

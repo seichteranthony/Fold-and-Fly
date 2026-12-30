@@ -5,8 +5,8 @@ HERE = os.path.dirname(os.path.abspath(__file__)); LAB = os.path.dirname(HERE); 
 def read(*p):
     with open(os.path.join(*p), encoding='utf-8') as f:
         return f.read()
-names = {}; exec(compile(read(LAB, 'fly', 'patch.py'), 'patch.py', 'exec'), names)
-GAME = ['shared/consts.js', 'shared/phys.js', 'shared/vec.js', 'proc/grow.js', 'proc/frame.js', 'proc/lattice.js', 'proc/air.js', 'proc/energy.js', 'proc/grown.js', 'proc/trim.js']  # in the page's order
+names = {'ROOT': ROOT}; exec(compile(read(LAB, 'fly', 'patch.py'), 'patch.py', 'exec'), names)
+GAME = ['shared/consts.js', 'shared/layout.js', 'shared/phys.js', 'shared/vec.js', 'proc/grow.js', 'proc/frame.js', 'proc/lattice.js', 'proc/air.js', 'proc/energy.js', 'proc/grown.js', 'proc/trim.js']  # in the page's order
 def game(name):
     text = read(ROOT, name)
     for file, old, new in names['PATCH']:
