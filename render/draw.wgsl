@@ -265,7 +265,7 @@ struct COut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32> }
 
 // ---- The birds (build 237). Outside our drawing a bird is a cartoon on cut paper that lies over the page; each part of it that touches something of ours turns into brush strokes in the drawing (Tony, 2026-12-25: "cartoon paper cutouts ... to the standard line art of our drawing", "just the individual feather, etc.")
 // The cutout: its mesh (render/bird.js) goes into a small picture of its own (vsB, fsB), and then that picture lies over the page with its ink edge, its rim of paper and its shadow (vsQ, fsQ)
-struct BOut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>, @location(1) n: vec3<f32>, @location(2) w: vec3<f32> }
+struct BOut { @builtin(position) p: vec4<f32>, @location(0) c: vec4<f32>, @location(1) n: vec3<f32>, @location(2) w: vec3<f32>, @location(3) @interpolate(flat) cut: f32 } // cut (build 369): 1 for cut paper, 0 for what is of our drawing
 fn birdAt(g: vec4<f32>) -> vec3<f32> { // where a bird that holds on counts its places from: g.xy: two joints of the plane plus 1 (0: none), g.z: the share of the way from the first to the second, so its beak stays on the part that this frame draws
   if (g.x < 0.5) { return vec3<f32>(0.0); } let a = u32(g.x + 0.5) - 1u; let b = u32(g.y + 0.5) - 1u;
   return mix(mix(old[3u * a].xyz, pos[2u * a].xyz, cam.a.x), mix(old[3u * b].xyz, pos[2u * b].xyz, cam.a.x), g.z);
@@ -278,14 +278,15 @@ struct BTurn { x: vec4<f32>, y: vec4<f32>, z: vec4<f32> } // build 251: a bird's
   let T = birdTurn[u32(c.a * 255.0 + 0.5)]; let turn = transpose(mat3x3<f32>(T.x.xyz, T.y.xyz, T.z.xyz)); let size = length(T.x.xyz); let q = turn * q0 + vec3<f32>(T.x.w, T.y.w, T.z.w); let out = turn * out0.xyz / size; let n = turn * n0.xyz / size;
   let base0 = birdAt(g); var x = q + base0; let e = cam.eye.xyz;
   if (g.w > 0.0) { let d = distance(x, e); let px = d / cam.eye.w; let l = length(out); x += (g.w * px / max(l, 1e-6)) * out * step(0.5, l); x += (select(2.0, 10.0, dot(out, n) > 0.5) * g.w * px / d) * (x - e); }
-  let m = cam.vp * vec4<f32>(mid.xyz + base0, 1.0); var o: BOut; o.p = cam.vp * vec4<f32>(x, 1.0); if (crop.z > 0.0) { o.p = vec4<f32>((o.p.xy - (birdMid(m, mid.w) + crop.xy) * o.p.w) / crop.zw, o.p.zw); } o.c = vec4<f32>(c.rgb, g.w); o.n = n; o.w = e - x; return o;
+  let m = cam.vp * vec4<f32>(mid.xyz + base0, 1.0); var o: BOut; o.p = cam.vp * vec4<f32>(x, 1.0); if (crop.z > 0.0) { o.p = vec4<f32>((o.p.xy - (birdMid(m, mid.w) + crop.xy) * o.p.w) / crop.zw, o.p.zw); } o.c = vec4<f32>(c.rgb, g.w); o.n = n; o.w = e - x; o.cut = step(1e-9, crop.z); return o;
 }
 @fragment fn fsZ() {} // build 331: the bird itself, for the depth alone
 @fragment fn fsB(i: BOut) -> @location(0) vec4<f32> { // flat color with one step of shade, as a cartoon has it
-  if (i.c.a > 0.0) { return vec4<f32>(turned(vec3<f32>(0.10, 0.095, 0.09)), 1.0); }
+  if (i.c.a > 0.0) { return vec4<f32>(ours(vec3<f32>(0.10, 0.095, 0.09), i.cut), 1.0); }
   var n = normalize(i.n); n = select(-n, n, dot(n, i.w) >= 0.0); let l = dot(n, normalize(vec3<f32>(-0.35, -0.5, 0.8)));
-  return vec4<f32>(turned(i.c.rgb * mix(0.74, 1.04, smoothstep(0.02, 0.06, l))), 1.0);
+  return vec4<f32>(ours(i.c.rgb * mix(0.74, 1.04, smoothstep(0.02, 0.06, l)), i.cut), 1.0);
 }
+fn ours(c: vec3<f32>, cut: f32) -> vec3<f32> { if (cut > 0.5) { return kept(c); } return turned(c); }
 @group(0) @binding(24) var birdPic: texture_2d<f32>;
 @group(0) @binding(25) var birdSam: sampler;
 @group(0) @binding(26) var birdNoise: texture_2d<f32>; // smooth noise of 256 by 256 for the paper's grain and the brush's hairs: the brush lab's own (render/brush.js's noise)
@@ -325,7 +326,7 @@ fn birdRim(i: QOut, own: vec2<f32>, top: f32) -> f32 { return min(0.8 * top, i.w
   let top = 0.94 * birdTop(i); let r = birdRim(i, own, top);
   let ink = max(col.a, clamp(i.w.x - d + 0.5, 0.0, 1.0)); let a = max(ink, clamp(r - d + 0.5, 0.0, 1.0));
   let sh = 0.58 * (1.0 - smoothstep(0.0, min(top, r + i.w.z), birdOff(i, q - i.w.w * vec2<f32>(0.5, 0.87)))) + 0.22 * (1.0 - smoothstep(r - 1.0, max(r, min(top, r + 0.55 * i.w.z)), d)); // its shadow falls down and to the right, and a little lies all round where the paper is close over the page
-  var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = turned(mix(c, vec3<f32>(0.085, 0.08, 0.075), ink)); /* its own colors have changed places in the picture already (fsB, fsV) */ c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
+  var c = vec3<f32>(0.985, 0.962, 0.905) * (0.97 + 0.05 * g) * (1.0 - 0.16 * smoothstep(r - 2.2 * i.w.x, r, d) * step(i.w.x, d) * 0.5); c = kept(mix(c, vec3<f32>(0.085, 0.08, 0.075), ink)); /* its own colors have their light in the picture already (fsB) */ c = mix(c, col.rgb / max(col.a, 1e-3) * (0.93 + 0.13 * g), col.a);
   return vec4<f32>(c * a, a + (1.0 - a) * min(sh, 0.62)) * i.f;
 }
 // The splats (build 349; Tony, 2026-12-30: "to combat the numbers we handle them as splats"): a bird of which there are many, as one flat cutout out of the stored pictures of its kind (render/render.js's sheet: five sides of it by three beats of its wings). The bird's way ahead picks the side here, for each view on its own, and turns the picture as it climbs, dives or leans. Its ink edge, its rim of paper and its shadow are those of the other birds
@@ -343,9 +344,9 @@ fn splatOff(i: ManyOut, q: vec2<f32>) -> f32 { // how far a point lies from the 
   let u = vec2<f32>(0.5 + q.x / i.w.w, 0.5 - q.y / i.w.w); let h = 0.75 / (i.c.zw * vec2<f32>(textureDimensions(birdFar))); let v = clamp(u, h, 1.0 - h); let far = textureSampleLevel(birdFar, birdSam, i.c.xy + i.c.zw * v, 0.0).r; let top = FAR * i.w.w / (0.5 * i.c.z * f32(textureDimensions(birdPic).x)); return far * top + length(u - v) * i.w.w;
 }
 @fragment fn fsMany(i: ManyOut) -> @location(0) vec4<f32> {
-  let u = vec2<f32>(0.5 + i.q.x / i.w.w, 0.5 - i.q.y / i.w.w); var col = vec4<f32>(0.0); if (all(abs(u - 0.5) < vec2<f32>(0.49))) { col = textureSampleLevel(birdPic, birdSam, i.c.xy + i.c.zw * u, 0.0); } if (col.a > 0.998) { return vec4<f32>(turned(col.rgb), 1.0); }
+  let u = vec2<f32>(0.5 + i.q.x / i.w.w, 0.5 - i.q.y / i.w.w); var col = vec4<f32>(0.0); if (all(abs(u - 0.5) < vec2<f32>(0.49))) { col = textureSampleLevel(birdPic, birdSam, i.c.xy + i.c.zw * u, 0.0); } if (col.a > 0.998) { return vec4<f32>(kept(col.rgb), 1.0); }
   let d = splatOff(i, i.q); if (d > i.w.y + i.w.z + length(i.s.xy)) { return vec4<f32>(0.0); } let ink = max(col.a, clamp(i.w.x - d + 0.5, 0.0, 1.0)); let a = max(ink, clamp(i.w.y - d + 0.5, 0.0, 1.0)); let sh = 0.5 * (1.0 - smoothstep(0.0, i.w.y + i.w.z, splatOff(i, i.q - i.s.xy)));
-  let c = turned(mix(mix(vec3<f32>(0.965, 0.943, 0.887), vec3<f32>(0.085, 0.08, 0.075), ink), col.rgb / max(col.a, 1e-3), col.a)); return vec4<f32>(c * a, a + (1.0 - a) * sh);
+  let c = kept(mix(mix(vec3<f32>(0.965, 0.943, 0.887), vec3<f32>(0.085, 0.08, 0.075), ink), col.rgb / max(col.a, 1e-3), col.a)); return vec4<f32>(c * a, a + (1.0 - a) * sh);
 }
 // The strokes: ribbons that face the eye, the brush lab's own stroke (render/brush.wgsl's vsK and fsK) in plain ink. An instance is one piece of a stroke
 struct KIn {
@@ -435,6 +436,7 @@ fn close(n: vec3<f32>, dark: f32) -> vec3<f32> { // at the camp the night closes
 fn ember(c: vec3<f32>, dark: f32) -> vec3<f32> { return c * vec3<f32>(0.085, 0.085, 0.11) * select(0.9, 0.35, dark > 0.5) * cam.gnd.z; } // what the night at the camp leaves of a color, and the fire's light comes on top
 fn byDay(c: vec3<f32>, dark: f32) -> vec3<f32> { return close(turnedBy(c, dark), dark); } // a color with no fire near: the same for all of a stroke, so its corners can bring it (build 344)
 fn lit(c: vec3<f32>, dark: f32) -> vec3<f32> { return litBy(byDay(c, dark), c, dark); }
+fn kept(c: vec3<f32>) -> vec3<f32> { return litBy(close(c, cam.gnd.y), c, cam.gnd.y); } // build 369 (Tony, 2026-12-30, 11:17Z, on a white crow in dark mode: "Inverted bird colors, not so much."): the birds' cut paper keeps its own colors in dark mode. The night and a fire's light still act on it. Their brush strokes are ink of our drawing, so they turn
 fn litBy(n: vec3<f32>, c: vec3<f32>, dark: f32) -> vec3<f32> { if (cam.fire.w + cam.grate.w <= 0.0 || PX.w <= 0.0) { return n; } let f = fireOn(fromEye(PX)); return mix(n, ember(c, dark) + warm(c, f.y) * mix(vec3<f32>(0.68, 0.62, 0.59), vec3<f32>(1.0), max(CAST, f.z)), f.x); }
 fn litFigure(c: vec3<f32>, n: vec2<f32>, glow: bool) -> vec3<f32> { // a figure or a shot: inside the light its side toward the fire is warm, and the other side is in the dark. A flame and a spark (glow) are the light's own colors. n: the way out from the stroke's middle on the screen, y up
   if (glow) { return c; } let was = close(turnedBy(c, cam.gnd.y), cam.gnd.y); if (cam.fire.w + cam.grate.w <= 0.0) { return was; } let f = fireOn(fromEye(PX)); let a = cam.vp * vec4<f32>(select(cam.grate.xyz, cam.fire.xyz, cam.fire.w > 0.0), 1.0); let s = (a.xy / a.w * 0.5 + 0.5) * cam.firt.zw; let to = s - vec2<f32>(PX.x, cam.firt.w - PX.y);

@@ -65,7 +65,7 @@ FBF.birdview = (function () {
       m.col = LOOK.cols; m.pale = m.out > 0; const s = R0 * Math.min(1, 0.3 + gone / LOOK.pop) * (1 + LOOK.jump * Math.max(0, 1 - since / LOOK.pop)) * (1 - m.out / LOOK.fade); r = Math.max(r, R0); BD.coming(buf, inside(m.at, W.mid, 1.45 * R0), TURN, s, m); }
     out.push({ first: first, count: buf.n - first, from: 0, n: 0, at: L[0].at.slice(), span: 2.6 * r, seed: 3, fade: LOOK.dark * V.dark }); }
   function stone(buf, ink, q, eye, out) { // cut paper until it touches the plane, strokes after it, and the hit's own strokes where it struck
-    if (q.ink) { const n0 = ink.n; BD.stoneInk(ink, q.p, q.r, q.spin * (q.t + 1), q.seed, eye); out.push(entry(ink, n0)); }
+    if (q.ink && B.PICKS.brush) { const n0 = ink.n; BD.stoneInk(ink, q.p, q.r, q.spin * (q.t + 1), q.seed, eye); out.push(entry(ink, n0)); }
     else { const a = q.spin * q.t, c = Math.cos(a), s = Math.sin(a), m = BD.stone(buf, q.p, [1, 0, 0, 0, c, s, 0, -s, c], q.r, q.seed); out.push({ first: m[0], count: m[1], from: 0, n: 0, at: q.p.slice(), span: 14 * q.r, seed: q.seed }); }
     if (q.hit >= 0 && q.hit < LOOK.last) { const n0 = ink.n, at = flat(q.lands, q.lands.z + LOOK.over), c = at([0, 0, 0], 0, 0), z = flat(q.lands, q.lands.z + LOOK.over + 0.1)([0, 0, 0], 0, 0), k = Math.max(1, Math.hypot(c[0] - eye[0], c[1] - eye[1], c[2] - eye[2]) / LOOK.eye); BD.splash(ink, c, [z[0] - c[0], z[1] - c[1], z[2] - c[2]], q.hit / LOOK.last, k * LOOK.burst * (1 + 20 * Math.max(0, q.r - 0.019)), q.seed, true); out.push(entry(ink, n0)); } }
   const PLANK = [[217, 180, 124], [203, 164, 108], [230, 196, 142], [150, 112, 66], [94, 64, 38], [190, 62, 44]]; // a chest's boards, its lid, its shade, its edges and its two rubber bands

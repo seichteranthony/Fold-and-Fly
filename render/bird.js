@@ -124,7 +124,7 @@ FBF.bird = (function () {
   const torn = (i) => { if (!LV) return 1; const x = Math.sin((i + 1) * 12.9898) * 43758.5453, h = x - Math.floor(x); return 1 - 0.30 * LV * h * h; }; // build 245: an old bird's feathers are ragged, each worn to a length of its own
   // Build 346 (Tony, 2026-12-30, 04:16Z: "The large birds need to shift art styles more gradually. Can we fade em to black then shitty morph the shapes in? Mind the perf."): how far each part is on its way into the drawing (P.wet, 0 to 1). Up to INKED its paper fades to the ink's black. From there on
   // the paper is gone, and its black shape (melt) falls together onto the part's strokes, which grow to their width meanwhile. So the shape that the eye sees changes with no jump, and the GPU draws the same faces as before
-  const INKED = 0.45, BLACK = [22, 19, 18]; let wet = null, dark = 0, tag9 = 0; const TAG = new Uint8Array(12000);
+  const INKED = 0.45, BLACK = [22, 19, 18]; let inkNow = BLACK, wet = null, dark = 0, tag9 = 0; const TAG = new Uint8Array(12000);
   const cut = (b) => { if (!((paper >> b) & 1)) return 0; tag9 = b; dark = wet ? Math.min(1, wet[b] / INKED) : 0; return 1; };
   function stage(P, all, wets) { // the parts by their stage, into the pose P: ink those that have strokes, melt those whose black shape still falls together. fades: some paper is on its way to black. all: the parts that the bird has; wets: P.wet, or null
     P.ink = 0; P.melt = 0; P.fades = false; P.wet = null; for (let i = 0; i < 28; i++) { const x = wets[i]; if (!(x > 0) || !((all >> i) & 1)) continue; if (x < 1) P.wet = wets; if (x < INKED) P.fades = true; else { P.ink |= 1 << i; if (x < 1) P.melt |= 1 << i; } } return P; }
@@ -142,7 +142,7 @@ FBF.bird = (function () {
     if (!slot) { const X = M[0] * x + M[3] * y + M[6] * z, Y = M[1] * x + M[4] * y + M[7] * z; z = M[2] * x + M[5] * y + M[8] * z; x = X; y = Y; } const l = x * x + y * y + z * z, k = l > 0 ? 127 / Math.sqrt(l) : 0;
     return ((k * x) & 255) | (((k * y) & 255) << 8) | (((k * z) & 255) << 16);
   }
-  const tone = (c) => { const k = dark; return (k > 0 ? (c[0] + (BLACK[0] - c[0]) * k) | ((c[1] + (BLACK[1] - c[1]) * k) << 8) | ((c[2] + (BLACK[2] - c[2]) * k) << 16) : c[0] | (c[1] << 8) | (c[2] << 16)) | (slot << 24); }; // a color and the vertices' place in the table, in a word
+  const tone = (c) => { const k = dark; return (k > 0 ? (c[0] + (inkNow[0] - c[0]) * k) | ((c[1] + (inkNow[1] - c[1]) * k) << 8) | ((c[2] + (inkNow[2] - c[2]) * k) << 16) : c[0] | (c[1] << 8) | (c[2] << 16)) | (slot << 24); }; // a color and the vertices' place in the table, in a word
 
   // the head turns about the neck: its pitch (nose up) and its yaw (to its left), more toward the beak
   const H = { cp: 1, sp: 0, cy: 1, sy: 0, y: 0, z: 0, p: 0, w: 0 };
@@ -378,7 +378,7 @@ FBF.bird = (function () {
   }
   function draw(buf, kind, P) { // a bird's cut paper into the buffer. P: its pose: at (its place, m), R (9 numbers: its ways right, ahead and up in the world), span (m), mix, ink and lost (above), and the numbers that the parts read. Its first vertex and its count
     const L0 = frame(kind, P), L = P.low ? few(kind, L0, P.low) : L0, first = buf.n; B = buf; slot = P.slot || 0; if (slot) turn(buf, slot, P); paper = ALL & ~((P.ink || 0) | (P.lost || 0));
-    wet = P.wet || null; parts(L, P); B = null; slot = 0; wet = null; dark = 0; return [first, buf.n - first];
+    wet = P.wet || null; inkNow = FBF.tone && FBF.tone.dark ? FBF.tone.turn(...BLACK).map(Math.round) : BLACK; parts(L, P); B = null; slot = 0; wet = null; dark = 0; inkNow = BLACK; return [first, buf.n - first]; // (build 369: in dark mode the ink of our drawing is pale, and the cut paper keeps its own colors, so it fades to that pale ink)
   }
   function parts(L, P) { body(L); face(L, P); if (L.train && P.low !== 2) train(L, P); tail(L, P); wings(L, P); legs(L, P); }
   const PX = new Float64Array(3 * 1200), P0 = new Int32Array(28), PN = new Int32Array(28), TO = new Int32Array(3), AT = new Int32Array(28), NEW = new Uint8Array(28); let pn = 0;

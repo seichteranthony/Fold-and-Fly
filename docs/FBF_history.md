@@ -4839,3 +4839,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What changed.** The birds' call gives the number, with the value of before build 363, so the bubble looks as it did.
 
 **The check of the large waves.** The cheaper steps of builds 360 and 362 are one rule in the code. The golden eagle's hit of level 10 flown again from its log, with the rule and with the whole solve in each such step: the same 34 glued ends and 25 paper edges broke, and the planes were 1 cm apart 2.5 s later. Wave 99 from the same spot: 52 ends with the rule, 58 with the whole solve.
+
+### Build 369: the birds keep their colors in dark mode, and their change to strokes is a setting (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 11:17 UTC, on pictures of the crow's shop with a white crow in dark mode: "Inverted bird colors, not so much." And: "The bird morph to caligraphy should be a setting."
+
+**The colors.** Since build 280 dark mode turned the birds as it turns our drawing, so a crow was white on a dark paper rim. Now the cut paper of the birds, its ink edge and its pale rim keep their own colors in dark mode (`kept` and `ours` in `render/draw.wgsl`). The night and a fire's light still act on them. The swarms' stored pictures, the ravens' stones and the chests of cut paper follow the same rule. What a bird carries off the plane, and its brush strokes, are of our drawing, so they turn as before. A part on its way into strokes fades to the pale ink that dark mode has, so its black shape does not jump to white.
+
+**The setting.** "Birds that attack" in Options, Graphics: Brush strokes (the start) or Cut paper. It changes the picture alone (`PICKS.brush` in `proc/birds.js`): a part that touched the plane or was shot counts as touched as before, for its drag and its strength. It acts at once: a bird that is strokes goes back to paper as it came.
+
+**Checks here.** 834 of 834 unit tests, three of them new. Pictures on the software GPU: the crow and a merlin in dark mode, the merlin with three parts on their way into strokes, and the same flight with the setting on cut paper. No GPU error. Not seen on a phone.

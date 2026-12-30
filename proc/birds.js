@@ -16,7 +16,7 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.birds = (function () {
   'use strict';
   const F = FBF, BD = F.bird, WV = F.waves, SW = F.swarm, PART = BD.PART, G = 9.81;
-  const PICKS = { tailFrom: 3, carries: true, height: 0, turns: false }; // turns (build 243): does the raven turn into strokes with its first stone that hits
+  const PICKS = { tailFrom: 3, carries: true, height: 0, turns: false, brush: true }; // turns (build 243): does the raven turn into strokes with its first stone that hits. brush (build 369; Tony, 2026-12-30, 11:17Z: "The bird morph to caligraphy should be a setting."): do the birds show as brush strokes where they touch our drawing (Options, Graphics). It changes the picture alone: b.ink, and all that follows from it, stays
   // (tailFrom, carries, height: // the calls that Tony did not make yet: 1 the pass from which it goes for the tail (1: from the first, as build 94), 2 does it fly off with the piece, 5 the height over the ground (m) that the first minute counts from)
   const N = { // Claude's numbers, for play feel. The sizes, the speeds, the turn, the warning and the passes are build 94's
     sign: 6.4, say: 2.6, reach9: 4.5, perch: 1.5, feet: 0.139, // build 251: s that the sign with the number of a wave stays, and a bird's words; how near a bird must be to attack (m; build 94's); the crow lands on a wing that is longer than so many of its own spans, and stands with its middle so high over its feet (a share of its span; up to build 249 it stood 7 cm over the ground)
@@ -62,7 +62,7 @@ FBF.birds = (function () {
     b.kg = b.K.kg * kg; b.w = w; b.cruise = b.K.cruise * v; b.dash = b.K.dash * v; b.lift = N.lift * w / kg; b.turn = b.K.turn * (0.35 + 0.65 * t); b.neck = (b.K.firm || 1) * N.reach * b.K.span / N[b.kind].span * (0.4 + 0.6 * m.legs / o.legs) * (bits((left >> PART.legR) & 3) ? 1 : 0.5); b.pull = N.pull * b.kg * G; return b; }
 
   const soak = (b) => N.soak * Math.sqrt(Math.max(0, b.K.span - N.quick)); // build 346: s that a part of this bird takes on its way from paper to strokes and back (render/bird.js's stage). A large bird takes longer, and the smallest change at once. Build 353: 0.7 for 0.35 (Tony, 2026-12-30, 06:15Z: "Make it slower")
-  function wets(b, dt) { const w = b.wet, T = soak(b); if (!w || w.length < 28) return; for (let i = 0; i < 28; i++) { const to9 = (b.ink >> i) & 1; if (w[i] === to9) continue; const was = w[i]; w[i] = T > 0 ? (to9 ? Math.min(1, was + dt / T) : Math.max(0, was - dt / T)) : to9; if (to9 && was < BD.INKED && w[i] >= BD.INKED) tears(b, i); } } // (looks alone: what touches the plane counts as strokes at once, b.ink)
+  function wets(b, dt) { const w = b.wet, T = soak(b); if (!w || w.length < 28) return; for (let i = 0; i < 28; i++) { const to9 = PICKS.brush ? (b.ink >> i) & 1 : 0; if (w[i] === to9) continue; const was = w[i]; w[i] = T > 0 ? (to9 ? Math.min(1, was + dt / T) : Math.max(0, was - dt / T)) : to9; if (to9 && was < BD.INKED && w[i] >= BD.INKED) tears(b, i); } } // (looks alone: what touches the plane counts as strokes at once, b.ink)
   function tears(b, i) { if (S.bits.length > 32) return; const at = i < 24 ? add(b.p.slice(), b.R.slice(0, 3), (i < PART.left ? 0.3 : i < PART.tail ? -0.3 : 0) * b.K.span) : b.p; scrap(b, at); scrap(b, at); scrap(b, at); } // its cut paper tears off in a few scraps
   function turnPart(b, i) { // a part of the bird touches something of our drawing: strokes stand in its place from now on
     if ((b.ink | b.lost) & (1 << i)) return; b.ink |= 1 << i; body(b); }
