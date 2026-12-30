@@ -480,7 +480,8 @@ FBF.main = (function () {
   function cardWatch() { // the player's cards and the waves' chests, once a refresh, in the birds' game time
     const on = BW.flying && !G.testing && !!G.Gun && !!G.Sp; if (!on) { F.cardgame.rest(); F.towhand.frame(); return; } CW.St = G.St; CW.N = G.Gun; CW.S = G.Sp; CW.dt = BW.dt; CW.free = !F.opts.O.limits;
     F.cardgame.tick(CW, BW); F.weigh.tick(G.St, G.Gun, gunWhole, G.Wn.pk, G.C.k, gunHangs, G.Suds); const w = G.canvas.clientWidth, h = G.canvas.clientHeight; F.cardgame.marks((p) => { F.touch.screen(G.T, F.nav.vp, p[0], p[1], p[2], w, h); return G.T.s; }, w, h); F.towhand.frame(); }
-  function crowTap(x, y) { if (G.testing || !BW.flying || G.C.paused || !F.birdview.tap(x, y)) return false; const pk = G.Wn.pk; return F.birdview.trade({ sticks: pk.sticks, paper: pk.paper, bands: Math.max(0, pk.bands - F.birds.STEP.bands) }, BW, function (on) { G.C.paused = on; }); } // a tap on the crow, or on the goods over it, opens its trade, and the flight waits (it keeps one band at the least)
+  function crowTap(x, y) { return !G.testing && BW.flying && !G.C.paused && F.birdview.tap(x, y) && F.shopview.open(BW); } // a tap on the crow, or on the goods over it, opens its shop (render/shop.js), and the flight waits
+  const SHOP = { pause: (on) => { G.C.paused = on; }, place: () => pipPlace(), have: () => { const pk = G.Wn.pk; return { feathers: F.loot.KINDS.reduce((a, _, k) => a + (k ? pk.fe[k] : 0), 0), paper: pk.paper, sticks: pk.sticks, bands: Math.max(0, pk.bands - 1), keep: Math.max(0, F.loot.KINDS.indexOf(F.opts.O.plume)) }; } }; // what the shop needs of the game. One band stays on the plane, and the feathers of the player's own color go last
   function pickTap(x, y) { let best = -1, bd = PKR.tap * PKR.tap; for (let i = 0; i < PKR.n; i++) { const dx = PKR.x[i] - x, dy = PKR.y[i] - y, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = PKR.c[i]; } } return best; } // build 203: the marker nearest a tap, within 44 px (its cell, or -1)
 
   const grams = (N) => { const g = 1000 * N / F.PHYS.g; return (Math.abs(g) < 9.95 ? g.toFixed(1) : Math.round(g)) + ' g'; }, lasts = (t) => (!(t < 600) ? '10+ min' : t < 99.5 ? Math.round(t) + ' s' : (t / 60).toFixed(1) + ' min');
@@ -725,7 +726,6 @@ FBF.main = (function () {
     F.perf.attach(G.P, $);
     window.addEventListener('resize', resize); window.addEventListener('error', heard); window.addEventListener('unhandledrejection', heard);
     G.canvas.addEventListener('pointerdown', function (e) { // a touch: it resumes a paused flight; in a glide it takes the flap it lands near (proc/touch.js); or it goes to the logic: a throw, or home.
-      if (F.birds.S.deal) { F.birdview.shut(false); return; } // build 237: a tap beside the crow's trade closes it, and the crow stays
       if (G.testing) return; // the accept test owns the input while it runs (build 133): a finger on the screen then changed a test's flight
       if (G.show) { G.show.skip = true; return; } // build 319: a tap ends the self test's show (proc/device.js)
       if (G.C.paused) { G.C.paused = false; G.said = ''; return; }
@@ -744,7 +744,7 @@ FBF.main = (function () {
       else if (mine && t !== Infinity && G.T.tap[4] === t && !G.testing && G.I.live && flying()) { const c = pickTap(G.T.tap[5], G.T.tap[6]); if (c >= 0) { G.T.tap[4] = -1; pickSend(c); } else gunTap(G.T.tap[5], G.T.tap[6]); } // build 203: a tap on a band pickup's marker takes it (and it is no first tap of a cut)
     };
     G.canvas.addEventListener('pointerup', lift); G.canvas.addEventListener('pointercancel', lift);
-    window.addEventListener('keydown', function (e) { if (e.code === 'Space' && G.show) G.show.skip = true; else if (e.code === 'Space' && !G.testing) { if (G.C.paused) G.C.paused = false; else F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); } });
+    window.addEventListener('keydown', function (e) { if (F.birds.S.deal) { if (e.code === 'Escape') F.shopview.shut(false); } else if (e.code === 'Space' && G.show) G.show.skip = true; else if (e.code === 'Space' && !G.testing) { if (G.C.paused) G.C.paused = false; else F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); } });
     document.addEventListener('visibilitychange', function () { // a hidden page: save the flight. Build 147: count it and time it, so a report can tell a pause of the phone from a slow frame
       const t = performance.now();
       if (document.hidden) { G.hides++; G.hidAt = t; if (G.hidFirst < 0) G.hidFirst = t; G.hidLog.push([t, -1]); if (G.hidLog.length > 64) G.hidLog.shift(); save(t, true); } else if (G.hidAt >= 0) { G.hidMs += t - G.hidAt; G.hidAt = -1; if (G.hidLog.length) G.hidLog[G.hidLog.length - 1][1] = t; } // build 203: and each time hidden, for the accept test's limits (test/accept.js's vis)
@@ -752,7 +752,7 @@ FBF.main = (function () {
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
     document.addEventListener('fullscreenchange', function () { const on = !!document.fullscreenElement, b = $('full'); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.querySelector('path').setAttribute('d', on ? 'M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20' : 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15'); }); // build 232: a picture on the options' top bar, its corners outward to fill the screen and inward to leave
     F.grip.attach($('tea'), $('grip'), $('gripHand')); // build 244: the sign of a finger on the plane
-    F.birdview.attach($('ui'), G.el.pip); G.birdSeed = Math.floor(Math.random() * 1e6); // build 237: the birds' marks and the crow's trade. The seed: which birds this page's flights meet
+    F.birdview.attach($('ui'), G.el.pip); F.shopview.attach($('ui'), SHOP); G.birdSeed = Math.floor(Math.random() * 1e6); // build 237: the birds' marks. The seed: which birds this page's flights meet
     F.jump.attach($('ui'), () => (G.Crew ? G.Crew.board : null)); // Gerald's shield (proc/jump.js)
     F.says.attach(G); // the crew's talk
     F.signs.attach($('ui')); // and their status icons (proc/signs.js)

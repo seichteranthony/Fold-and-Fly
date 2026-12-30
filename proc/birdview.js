@@ -130,12 +130,12 @@ FBF.birdview = (function () {
     E.say.setAttribute('transform', 'translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ')'); if (V.said === key) return; V.said = key; // (its outline is drawn again only when the tail leans another way)
     const P = scrap(bw, bh, t, up); E.scrap[0].setAttribute('d', 'M' + P.map((v) => v[0].toFixed(1) + ' ' + v[1].toFixed(1)).join('L') + 'Z'); E.scrap[1].setAttribute('d', F.quill.stroke(P, 3.4, { seed: 9, thin: 0.35, land: 20, lift: 34, dry: 0.07, streak: 3 }));
     write(E.said[0], L[0], 0, L[1] ? -4 : 6); write(E.said[1], L[1], 0, 16); }
-  function attach(ui, pip) { // the marks' layer over the picture, and the crow's panel
+  function attach(ui, pip) { // the marks' layer over the picture
     const s = document.createElementNS(NS, 'svg'), E = V.el = { ui: ui, pip: pip, svg: s, arrow: [] }; s.id = 'birdMarks'; s.setAttribute('aria-hidden', 'true'); ui.insertBefore(s, ui.firstChild);
     for (let i = 0; i < 2; i++) { const a = make('g', {}, s); a.innerHTML = F.marks.arrow(); E.arrow.push(a); }
     E.sign = [0, 1].map((i) => words(s, i ? 18 : 21)); E.say = make('g', {}, s); E.scrap = [make('path', { fill: CREAM, 'fill-opacity': 0.94 }, E.say), make('path', { fill: INK, 'fill-opacity': 0.94 }, E.say)]; E.said = [0, 1].map(() => words(E.say, SAY));
     E.shop = document.createElement('div'); E.shop.id = 'crowMark'; E.shop.hidden = true; E.shop.innerHTML = '<i class="st"></i><i class="bd"></i>'; ui.appendChild(E.shop);
-    E.panel = document.createElement('div'); E.panel.id = 'crow'; E.panel.hidden = true; E.panel.setAttribute('role', 'dialog'); E.panel.setAttribute('aria-label', 'Trade with the crow'); ui.appendChild(E.panel); hide(true); }
+    hide(true); }
   const show = (e, on) => { const v = on ? 'inline' : 'none'; if (e.style.display !== v) e.style.display = v; };
   function hide(all) { const E = V.el; if (!E) return; for (const e of [E.say, ...E.sign, ...E.arrow]) show(e, false); if (all && !E.shop.hidden) E.shop.hidden = true; warn(false); }
   function warn(on) { const p = V.el && V.el.pip; if (V.warn !== on) { V.warn = on; if (p) p.classList.toggle('warn', on); } }
@@ -151,17 +151,6 @@ FBF.birdview = (function () {
     if (E.shop.hidden === !!shop) E.shop.hidden = !shop; if (shop) { V.shop = shop; E.shop.style.transform = 'translate(' + shop[0].toFixed(1) + 'px,' + Math.max(44, shop[1] - 46).toFixed(1) + 'px)'; } else V.shop = null; }
   function dirOf(M, p, w, h) { const x = M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], y = M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13]; return [x * w, -y * h]; } // the way on the screen to a place behind the eye
 
-  // ---- The crow's trade. NAME: its goods as the page names them
-  const NAME = { sticks: ['stick', 'sticks', 'st'], paper: ['paper', 'papers', 'pa'], bands: ['band', 'bands', 'bd'] }, said = (q) => B.KINDS.filter((k) => q[k] > 0).map((k) => q[k] + ' ' + NAME[k][q[k] === 1 ? 0 : 1]).join(', ');
   function tap(x, y) { const s = V.shop; return !!s && Math.hypot(x - s[0], y - s[1]) < 70 + 60 / Math.max(0.5, s[2]); } // does a tap take the crow, or its goods over it
-  function trade(have, W, hold) { // the panel opens over the flight. have: what the player has on board; hold(on): the game's clock waits while it is open
-    if (B.S.deal || !B.open(have)) return false; V.W = W; V.hold = hold; hold(true); V.el.panel.hidden = false; paint(); return true; }
-  function shut(buy) { const r = B.close(V.W, buy); V.el.panel.hidden = true; if (V.hold) V.hold(false); return r; }
-  function button(up, text, press, cls) { const b = document.createElement('button'); b.textContent = text; if (cls) b.className = cls; b.onclick = press; up.appendChild(b); return b; }
-  function paint() { const D = B.S.deal, p = V.el.panel; if (!D) return; p.textContent = ''; const f = B.fair(D), div = (up, cls, text) => { const e = document.createElement('div'); if (cls) e.className = cls; if (text) e.textContent = text; up.appendChild(e); return e; };
-    if (D.review) { div(p, 'h', 'Look it over'); div(p, 'say', 'You get ' + said(D.get) + '.'); div(p, 'say', 'You give ' + said(D.give) + '.'); if (f.much) div(p, 'say much', 'That is more than twice what the crow asks.'); const r = div(p, 'seg'); button(r, 'Back', function () { D.review = false; paint(); }); button(r, f.much ? 'Give it anyway' : 'Trade', function () { shut(true); }, 'buy on'); if (F.page) F.page.dress(p); return; }
-    div(p, 'h', 'The crow trades'); const table = (mine, title) => { div(p, 't', title); for (const k of B.KINDS) { const q = mine ? D.give : D.get, most = mine ? D.have[k] : D.pile[k], row = div(p, 'r'), i = document.createElement('i'); i.className = NAME[k][2]; row.appendChild(i); div(row, 'n', NAME[k][1]); div(row, 'of', String(most - q[k])); const a = button(row, '\u2212', function () { if (B.put(D, mine, k, -1)) paint(); }), c = div(row, 'v', String(q[k])), z = button(row, '+', function () { if (B.put(D, mine, k, 1)) paint(); }); a.disabled = q[k] <= 0; z.disabled = q[k] + B.STEP[k] > most; a.setAttribute('aria-label', 'Less ' + NAME[k][1]); z.setAttribute('aria-label', 'More ' + NAME[k][1]); c.classList.toggle('on', q[k] > 0); } };
-    table(false, 'Pull from its pile'); table(true, 'Play from yours'); const bar = div(p, 'bar'), fill = div(bar, 'fill'); fill.style.width = (100 * Math.min(1, f.share)).toFixed(0) + '%'; fill.classList.toggle('ok', f.ok); div(p, 'say', !(f.get > 0) ? 'Pull something that you want.' : f.ok ? 'The crow nods.' : 'It wants more for that.');
-    const r = div(p, 'seg'); button(r, 'No trade', function () { shut(false); }); const buy = button(r, 'Buy', function () { D.review = true; paint(); }, 'buy' + (f.ok ? ' on' : '')); buy.disabled = !f.ok; if (F.page) F.page.dress(p); }
-  return { V: V, LOOK: LOOK, scrap: scrap, dark: dark, draw: draw, attach: attach, marks: marks, tap: tap, trade: trade, shut: shut, paint: paint, hide: hide };
+  return { V: V, LOOK: LOOK, scrap: scrap, dark: dark, draw: draw, attach: attach, marks: marks, tap: tap, hide: hide };
 })();

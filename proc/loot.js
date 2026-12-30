@@ -40,8 +40,10 @@ FBF.loot = (function () {
   function make(P) { P.fe = new Uint32Array(N); P.box = new Uint32Array(MOST); P.nb = 0; P.opened = 0; return P; } // in the flight's inventory (proc/pickups.js's make): fe the feathers of each kind, box the pile, the oldest first, nb their count, opened how many it opened up to now
   function reset(P) { P.fe.fill(0); P.box.fill(0); P.nb = 0; P.opened = 0; }
   function first(P, sum) { const w = P.box[0]; P.box.copyWithin(0, 1, P.nb); P.box[--P.nb] = 0; P.opened++; return inside(w, sum); } // the oldest chest of the pile opens
-  function step(P, c) { // the chests that come and that open in a step (kind 26: proc/inputs.js's c[142..151]), and the loose feathers that come (build 340: c[178..182]). The feathers go into the inventory here, and the rest comes back for the keeper's pool (null: nothing opened)
-    for (let i = 0; i < c[178]; i++) P.fe[c[179 + i]]++;
+  function pay(P, n, last) { // n feathers go to the crow (proc/shop.js), the worst kinds first and the kind last after all others. Never more than there are
+    for (const k of ORDER.filter((q) => q !== last).concat(last > 0 ? [last] : [])) { const m = Math.min(n, P.fe[k]); P.fe[k] -= m; n -= m; } }
+  function step(P, c) { // the chests that come and that open in a step (kind 26: proc/inputs.js's c[142..151]), the loose feathers that come (build 340: c[178..182]), and those that the crow gets (c[183], c[184]). The feathers go into the inventory here, and the rest comes back for the keeper's pool (null: nothing opened)
+    for (let i = 0; i < c[178]; i++) P.fe[c[179 + i]]++; if (c[183] > 0) pay(P, c[183], c[184]);
     let sum = null; for (let i = 0; i < c[142]; i++) { if (P.nb === MOST) sum = first(P, sum); P.box[P.nb++] = c[143 + i]; }
     for (let i = 0; i < c[147]; i++) for (let n = c[148 + i] > 0 ? Math.min(1, P.nb) : P.nb; n > 0; n--) sum = first(P, sum);
     if (sum) for (let k = 1; k < N; k++) P.fe[k] += sum.feathers[k]; return sum;
@@ -52,5 +54,5 @@ FBF.loot = (function () {
   function save(P, u, o) { u.fill(0, o, o + WORDS); for (let k = 1; k < 16; k++) u[o + k - 1] = k < N ? P.fe[k] : 0; u[o + 15] = P.nb + 256 * P.opened; u.set(P.box, o + 16); } // into a snapshot's header, WORDS from word o: 15 kinds, the counts, the pile
   function load(P, u, o) { reset(P); for (let k = 1; k < N; k++) P.fe[k] = u[o + k - 1]; P.nb = Math.min(MOST, u[o + 15] & 255); P.opened = u[o + 15] >>> 8; P.box.set(u.subarray(o + 16, o + 16 + MOST)); }
   function older(u, o) { const w = Array.from(u.subarray(o, o + 32)); u.fill(0, o, o + WORDS); for (let k = 0; k < 7; k++) u[o + k] = w[k]; u[o + 15] = w[7]; for (let i = 0; i < MOST; i++) u[o + 16 + i] = w[8 + i] & 0x7fffff; } // what builds 262 to 327 saved: 32 words, with seven kinds, and dice of 11 bits in a chest's word
-  return { KINDS: KINDS, RANK: RANK, ORDER: ORDER, VANE: VANE, SEAM: SEAM, SLICK: SLICK, slickOf: slickOf, RUB: RUB, rubOf: rubOf, DYE: DYE, SQUARE: SQUARE, GOLDEN: GOLDEN, golden: golden, MOST: MOST, WORDS: WORDS, MAT: MAT, WIND: WIND, GALE: GALE, windOf: windOf, kindOf: kindOf, gripOf: gripOf, weightOf: weightOf, built: built, word: word, kindIn: kind9, older: older, open: open, inside: inside, none: none, make: make, reset: reset, step: step, squares: squares, best: best, dress: dress, save: save, load: load };
+  return { KINDS: KINDS, RANK: RANK, ORDER: ORDER, VANE: VANE, SEAM: SEAM, SLICK: SLICK, slickOf: slickOf, RUB: RUB, rubOf: rubOf, DYE: DYE, SQUARE: SQUARE, GOLDEN: GOLDEN, golden: golden, MOST: MOST, WORDS: WORDS, MAT: MAT, WIND: WIND, GALE: GALE, windOf: windOf, kindOf: kindOf, gripOf: gripOf, weightOf: weightOf, built: built, word: word, kindIn: kind9, older: older, open: open, inside: inside, none: none, make: make, reset: reset, pay: pay, step: step, squares: squares, best: best, dress: dress, save: save, load: load };
 })();

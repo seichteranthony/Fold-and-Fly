@@ -4859,3 +4859,17 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **A fault mended with it.** Each further hit on an eagle that already pulled away started its climb anew. Under heavy fire it rose 150 m and was gone.
 
 **Checks here.** On the software GPU. A plane with five engines loses the outermost one and flies on level at 4.4 m/s with four. The same flight from its log ends in the same state, bit for bit. A plane with two engines loses one and flies on level with the other, for the 4 s that were flown. A hard turn after the lock dodges the sword. Shot feather by feather it falls after 21 of 23 feathers, and its chest comes. 836 of 836 unit tests, two of them new. No GPU error. Not seen on a phone.
+
+### Build 371: the crow opens its shop (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 11:02 UTC: "A nice picture cards and the types graphical for sale, simple cells to pay. Feathers are worth 10x paper(trade)." 11:17, on the first picture: "Confusing about payment." 11:52, on the second one: "Build it".
+
+**What changed.** A tap on the crow opens its shop in place of the plain list of build 237. The small viewport grows as wide as the screen and stays on the crow. Under it four cards stand in slits of an old newspaper, with heaps of sticks, paper and bands beside them, and each has one price tag in feathers. The player taps a thing. Then each cell shows the whole price in one kind: feathers, paper, sticks, bands, or a card of his own. He taps one cell, and "Trade" turns gold. So there is nothing to add up. The instruments are away while the shop is open, and the flight waits. On its side the phone shows the crow on the left and the paper on the right.
+
+**The goods.** Three cards of the grade that the player holds most of and one of his highest grade below Legendary (13.10), and three heaps. The same crow always has the same, and it takes one trade a visit, as before. The cards are in the crow's trade for the first time.
+
+**The prices** [Claude's, but for the ten papers]. A feather is 10 papers, so 8 sticks or 2 bands (rounded up). A Scrap card is about 3 feathers, a Fine 12, a Prized 96 and an Heirloom 768, a quarter more or less by the crow's dice: as many times the grade before as a merge takes. A heap costs a quarter more than its worth, as before. A card can be paid with one card of the same grade, and a heap with Scrap cards.
+
+**Gone.** The old list with its rows, its scale and its second look (`open`, `put`, `fair` and `close` of `proc/birds.js`, `trade` and `paint` of `proc/birdview.js`, and their style).
+
+**Checks here.** 842 of 842 unit tests, seven of them new. Pictures from the built page on the software GPU at 360, 384 and 412 px and on its side, by day and in dark mode, with a crow that stands and one that flies. A trade in the page took and gave what the shop said. No GPU error. Not seen on a phone.

@@ -1,16 +1,16 @@
-// The page's buttons and panels in the brush's hand: the options, the status line, the crow's trade sheet, the strip of the combat test, the small viewport's frame and every button. (The instruments are render/dials.js, and the throttles render/match.js.)
+// The page's buttons and panels in the brush's hand: the options, the status line, the strip of the combat test, the small viewport's frame and every button. (The instruments are render/dials.js, and the throttles render/match.js.)
 // Tony, 2026-12-29, to a picture of it: "Build it". 2026-12-15: "stylized caligraphy black brush on white paper forms the plane and all UI elements."
 // - A button is a piece of paper with one stroke of ink round it that begins and ends at a corner, and a thread of gold inside, as the instruments have
 // - What is chosen lies under one broad pull of the brush, its words in the color of the paper. Several that exclude each other share one piece of paper
 // - A slider is a match that lies flat, and its red head is what the finger moves. A slider of two numbers has a head at each end
 // - The panel is a sheet with a folded corner
 // Each picture is an SVG in a CSS variable of its element (PICS), made once for its size and again when the size or dark mode changes: nothing here runs in a frame. So the page's own code sets a button's words and its aria-pressed as before, and shell.html's style shows the pull of ink by that state
-// A new control needs no call: it takes its look from RULES by its place in the page. A part that is made while the game runs (the crow's sheet) calls dress(part) once it stands
+// A new control needs no call: it takes its look from RULES by its place in the page. A part that is made while the game runs calls dress(part) once it stands
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.page = (function () {
   'use strict';
   const Q = FBF.quill, T = FBF.tone, P = T.PAINTS, r1 = (v) => Math.round(v * 10) / 10, WOOD = ['#e6c284', '#94652f', '#9a6a35', '#7a4d22'], DUSK = '#1d1b18'; // the match's two faces and its grain. A shadow is dark in both modes
-  const RULES = [['#opts', 'sheet'], ['#status', 'slip'], ['#crow, #arena div, #report', 'card'], ['#pip', 'frame'], ['#opts .choice, #optVanes button', 'piece'], ['#optTabs button', 'tab'], ['#opts .choice button', 'pull'], ['#tbs button, #bottom .row > button, #optTop #full, #opts .seg:not(.choice) button, #optDone, #crow button, #arenaStop', 'both']]; // where each kind of picture goes
+  const RULES = [['#opts', 'sheet'], ['#status', 'slip'], ['#arena div, #report', 'card'], ['#pip', 'frame'], ['#opts .choice, #optVanes button', 'piece'], ['#optTabs button', 'tab'], ['#opts .choice button', 'pull'], ['#tbs button, #bottom .row > button, #optTop #full, #opts .seg:not(.choice) button, #optDone, #arenaStop', 'both']]; // where each kind of picture goes
   const PICS = ['pc', 'sw', 'way', 'stick', 'head', 'mk', 'hr', 'go', 'bar', 'bl', 'has']; // the pictures: an element's own paper and its pull of ink, and those that all share: a slider's way, a match, its head, the mark before a heading, the line after it, the sign of a group that opens, the line between two choices, a pickup's blades, and the tick on the big throttle (render/marks.js)
   const path = (d, c, more) => '<path d="' + d + '" fill="' + c + '"' + (more || '') + '/>', ink = (a) => T.css(P.ink, a), shape = (L) => 'M' + L.map((p) => r1(p[0]) + ' ' + r1(p[1])).join('L') + 'Z';
   const line = (L, w, o) => Q.stroke(L, w, Object.assign({ thin: 0.45, land: 5, lift: 14, rough: 0.09, streak: 0, dry: 0, step: 2.4 }, o || {}));
