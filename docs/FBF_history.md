@@ -5194,3 +5194,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What it is now.** Eight panels share a worker group. It reads the common numbers once for all eight, and asks for eight numbers of a row at a time, so it waits less often. The two kernels for broken parts only pass the numbers on while the plane is whole. By the open driver's count that is about a third of the work. The physics is the same.
 
 **Checks here.** All unit tests in `test/unit.js`. On the software GPU: the air's check against the CPU's air, each joint's force within 0.043 uN of forces up to 23 mN; four pieces with their own air, within 0.051 uN; the first start's check beside the step of build 382, right, the farthest joint 0.08 um off, no break differs. Not seen on a phone.
+
+### Build 394: new words for both openings (2026-12-30)
+
+**Why.** Tony, 2026-12-31, 01:01 UTC: "Give me the intro text dialogue". At 01:37 he sent it back as a full rewrite of both scenes, with a narrator, with what Charlotte does in each beat, and with notes on what each line means.
+
+**What it is.** All nine lines are his script's, and so are the narrator's words. The narrator stands low in the picture with no bubble, one piece of a sentence at a time. In her house Charlotte now plucks a line and listens, feels along her wall, sets out two bowls, sweeps, pulls a web down over the crack as her door, and sits on her bed. When the wind comes her floor tilts, her lines hum and the door blows in. On the later launches she packs while the narrator speaks: she sits on the lid at those words. Then she looks round for what she forgot, pulls a last line tight, climbs aboard and says her line. The narrator's last words go on over the first seconds of the flight.
+
+**The time.** The first opening takes about 51 s up to the wind (it took about 40), since the narrator has four sentences there. The short one takes about 23 s, where Tony had it cut to about 20 (2026-12-30: "Cut it"). A tap still goes on to the next beat, and Skip to the wind.
+
+**Checks here.** `dartlab/test.js` and `test/unit.js`. On the software GPU: pictures of each beat of both openings, with no GPU error. The narrator's letters were not seen in a browser, and nothing was seen on a phone.

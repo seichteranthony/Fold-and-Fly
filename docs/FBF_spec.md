@@ -260,6 +260,15 @@ The run's loop is not built. The new code has the matchstick plane's flight alon
 **The spider's two scenes** [new: Tony, 2026-12-25, 10:00, on his call of 2026-12-20: "Replacing the slinghot start of 94 we have a wee cute spider home scene cut short by what becomes the players first flight."]:
 - **The first time**: "The spider first run watches the spider a moment in a spider house below the upside down plane, in the tunnel of the crack of the spine .  Web bed. Web kitchen. Web rocking chair. The wind blows and the spider goes with the plane ." So the dart lies upside down on the ground, and her house is in the tunnel that the crack of its center fold makes below it. [Claude's reading: the wind turns the dart right side up as it takes it, so the player's flight starts upright.]
 - **Every later time**: "The next time, the spider is excitedly packing a tightly folded upright dart, right side up thos time, like she's loading the car. "It's time, it's time! I must find them."" So now she wants to go. It runs on launch alone, with the game's title over it, as the first scene has it, and no other dart gets it [Tony, 2026-12-30, 19:50 UTC: "Short intro gets the title too. It's only run on launch."]. [Claude's readings: the dart is the one that the player just folded, and she packs her web furniture.] Whom she must find stays a mystery, and the game never explains her line (Tony, 2026-12-25, 10:31: "Keep it a mystery").
+- **Their words** [b394]: Tony's script of 2026-12-31, 01:37 UTC, for both scenes. The words themselves stand in `dartlab/house.js` and `dartlab/pack.js`. What holds between the lines, from his notes, for whoever writes her later:
+  - She talks to the house, and later she talks to the plane in the same way. She checks things, and she speaks to what she checks.
+  - "Good walls. The angles hold." is her highest praise. One day she says the same of a wing repair.
+  - She sets out two bowls and never says whom the second is for. The answer is in no scene, only in "I must find them."
+  - She does not believe in safety, she believes in margins. "That will do" is her goodnight.
+  - The first time she says "No." to the wind. Every later time she waits for it and says "Well?"
+  - Only once does she say a thing twice: "It's time, it's time!"
+  - The compass points ahead, and nobody can name what it points at.
+- **The narrator** [b394; Tony, 2026-12-30: all story scenes get one] (`dartlab/tale.js`): low in the picture, with no bubble, one piece of a sentence at a time [Claude]. In the short scene the narrator speaks while she packs, and the last words go on over the first 20 s of the flight [Claude], so that the scene stays near the 20 s that Tony cut it to.
 
 **Which start** [new: Tony, 2026-12-25, 10:00]: "If the play is away more than a week it's the paper start, else it holds your place with the match plane to resume, unless you have too little plane: too few parts to build the first plane on home restart, then you go to the paper plane. There will be a paper start button."
 - **Away for a week or less**: the game resumes the matchstick plane where it was (4.3).

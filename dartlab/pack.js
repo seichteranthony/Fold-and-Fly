@@ -1,6 +1,6 @@
 // The short intro: it opens each launch after the first one, with the title, and no other flight (docs/FBF_spec.md, 4.2). Tony, 2026-12-30: "Short intro gets the title too. It's only run on launch." Tony, 2026-12-25: "The next time, the spider is excitedly packing a tightly folded upright dart, right side up thos time, like she's loading the car. "It's time, it's time! I must find them."" And 2026-12-30: "Then do the alternative opening that's pretty close to what you have now."
-// "Cut it", to a length of about 20 seconds. The dart stands folded and upright. Her things lie in the grass behind it. She runs up a thread, pulls the chair, the pot and the bed up after her, jumps on the bed until it goes down into the crack, and ties it all down. Then she waits for the wind, and it comes.
-// Whom she must find, the game never says (Tony: "Keep it a mystery"). Her other word is Claude's draft.
+// "Cut it", to a length of about 20 seconds. The dart stands folded and upright. Her things lie in the grass behind it. She runs up a thread, pulls the chair, the pot and the bed up after her, jumps on the bed until it goes down into the crack, ties it all down, and climbs aboard. Then she waits for the wind, and it comes.
+// The words are Tony's script of 2026-12-31, 01:37 UTC. The narrator speaks while she packs, so the wind comes some 23 s after the start. Whom she must find, the game never says (Tony: "Keep it a mystery").
 // A place here is [x to the right, y to the nose, z up] in mm in the dart's own frame, so the wings slope up to the tail as they do on the sheet.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.pack = (function () {
@@ -8,15 +8,17 @@ FBF.pack = (function () {
   const PLAY = FBF.play, H = FBF.house, sm = PLAY.sm, mix = PLAY.mix, unit = H.unit, cross = H.cross, GROUND = -24.5, SIZE = 0.62, FIRST = [[90, -430, 104], [0, -60, 34]];
   const top = (x, y) => 35.8 - 0.1984 * (y + 142.8) + 0.093 * Math.max(0, Math.abs(x) - 4); // the wings' upper side at (x, y)
   const QUICK = 1.5; // how much faster the title goes than on the first launch
-  const BEATS = [ // see play.js. Some 20 s up to the wind (Tony, 2026-12-30: "Cut it")
-    { id: 'title', wait: 4.1, after: 0, glide: 1, eye: (b) => [[90 - 2 * b, -430 + 4 * b, 104 - 2 * b], [0, -60, 34]] },
-    { id: 'time', wait: 0.35, say: 'It\'s time, it\'s time! I must find them.', after: 0, glide: 1.6, eye: (b) => [[40 - b, -318 + 3 * b, 62], [0, -130, 14]] },
-    { id: 'load', wait: 3.0, after: 0, glide: 1.4, eye: (b) => [[31 - b, -290 + 3 * b, 68], [0, -114, 30]] },
-    { id: 'bed', wait: 1.8, after: 0, glide: 1.2, eye: (b) => [[26, -272 + 2 * b, 66], [0, -122, 33]] },
-    { id: 'tie', wait: 2.3, after: 0, glide: 1.4, eye: (b) => [[34 - b, -250 + 3 * b, 88], [0, -92, 28]] },
-    { id: 'well', wait: 1.1, say: 'Well?', after: 0.2, glide: 1.6, eye: (b) => [[20 - 0.6 * b, -104 + b, 62], [-2, 34, 17]] },
-    { id: 'wind', wait: 1.8, after: 0, glide: 1.4, eye: () => [[18, -106, 63], [-2, 34, 17]] },
+  const BEATS = [ // see play.js
+    { id: 'title', wait: 4.1, after: 0, glide: 1, tell: [[0.7, 'Charlotte packed the dart the way some people pack a car:']], eye: (b) => [[90 - 2 * b, -430 + 4 * b, 104 - 2 * b], [0, -60, 34]] },
+    { id: 'load', wait: 3.8, after: 0, glide: 1.6, tell: [[0.1, 'with absolute certainty that everything will fit,']], eye: (b) => [[36 - b, -310 + 5 * b, 66], [0, -122, 22 + 2 * b]] },
+    { id: 'bed', wait: 2.6, after: 0, glide: 1.2, tell: [[0.05, 'an increasing willingness to sit on the lid,']], eye: (b) => [[26, -272 + 2 * b, 66], [0, -122, 33]] },
+    { id: 'tie', wait: 2.6, after: 0, glide: 1.4, tell: [[0.05, 'and a growing suspicion that she has forgotten something']], eye: (b) => [[34 - b, -250 + 3 * b, 88], [0, -92, 28]] },
+    { id: 'aboard', wait: 2.6, after: 0, glide: 1.6, tell: [[0, 'that she will remember at exactly the wrong time.']], eye: (b) => [[26 - b, -150 + 3 * b, 70], [-4, -30, 26]] },
+    { id: 'time', wait: 0.1, say: 'It\'s time, it\'s time! I must find them.', after: 0, glide: 1.6, eye: (b) => [[22 - 0.6 * b, -118 + b, 64], [-2, 20, 20]] },
+    { id: 'well', wait: 0.9, say: 'Well?', after: 0.2, glide: 1.6, eye: (b) => [[20 - 0.6 * b, -104 + b, 62], [-2, 34, 17]] },
+    { id: 'wind', wait: 2.0, after: 0, glide: 1.4, tell: [[0.1, 'The wind came. It always did.']], eye: () => [[18, -106, 63], [-2, 34, 17]] },
     { id: 'go', wait: 9, after: 9, glide: 1, eye: () => [[18, -106, 63], [-2, 34, 17]] }];
+  const REST = ['It was not on time, because the wind does not have a time, but Charlotte was ready,', 'because Charlotte always had a time, and her time was now.', 'The dart lifted. The valley opened below.', 'Somewhere ahead, the compass pointed at something nobody could name,', 'and Charlotte went after it, because Charlotte did not need a name.', 'She needed a direction. She had one. That was enough.']; // the narrator goes on while the player flies (tale.js)
   // Her things: where each lies in the grass, where it rides on the dart, and how deep it goes into the crack when she ties it down
   const LOAD = [{ id: 'chair', a: [-24, -196, GROUND], b: [0, -96], deep: 16 }, { id: 'pot', a: [3, -206, GROUND], b: [0, -64], deep: 9 }, { id: 'bed', a: [28, -190, GROUND], b: [0, -126], deep: 9 }];
   function start(Z) { // the dart that lies ready is the one that she packs
@@ -27,15 +29,14 @@ FBF.pack = (function () {
   const ramp = [[13, -200, GROUND], [9, -146, 37]]; // the thread that she runs up
   function step(Z, dt) {
     const A = Z.home, G = Z.G, P = A.play; PLAY.step(P, dt); const id = PLAY.id(P), b = P.b, turn = (f, k) => { const q = 1 - Math.exp(-dt / (k || 0.10)); A.f = unit(mix(A.f, f, q)); }, go = (to, v) => { const d = [0, 1, 2].map((c) => to[c] - A.me[c]), l = Math.hypot(d[0], d[1], d[2]), s = v * dt; if (l < 0.7) { A.act = 'sit'; return true; } const n = Math.min(s, l); for (let c = 0; c < 3; c++) A.me[c] += d[c] / l * n; turn([d[0] / l, d[1] / l, d[2] / l]); A.ph += n / 3.1; A.act = 'walk'; return false; }, on = (x, y) => [x, y, top(x, y)], leap = (p) => { const d = p.map((v, c) => v - A.me[c]), l = Math.hypot(d[0], d[1], d[2]), n = Math.min(1, 260 * dt / (l || 1)); A.me = A.me.map((v, c) => v + d[c] * n); }; // (she never moves faster than a leap)
-    if (id === 'wind' && !A.blew) { A.blew = true; FBF.hoot.blow(3.4, 0.6); } A.gust = id === 'wind' ? sm(0.1, 1.8, b) : id === 'go' ? 1 : 0; A.hop = 0; const pull = (i, t0) => { A.load[i].u = Math.max(A.load[i].u, sm(t0, t0 + 1.0, b)); if (b > t0 && b < t0 + 1.0) { A.act = 'work'; turn(unit([LOAD[i].a[0] - A.me[0], LOAD[i].a[1] - A.me[1], 0])); } };
-    if (id !== 'title' && id !== 'time') A.climbed = true; if (PLAY.past(P, 'load')) for (const q of A.load) q.u = 1; if (PLAY.past(P, 'tie')) A.ties = 1; if (PLAY.past(P, 'bed')) A.sunk = 1; // (after a tap, what she did is done)
+    if (id === 'wind' && !A.blew) { A.blew = true; FBF.hoot.blow(3.6, 0.6); } A.gust = id === 'wind' ? sm(0.1, 1.8, b) : id === 'go' ? 1 : 0; A.hop = 0; const pull = (i, t0) => { A.load[i].u = Math.max(A.load[i].u, sm(t0, t0 + 1.0, b)); if (b > t0 && b < t0 + 1.0) { A.act = 'work'; turn(unit([LOAD[i].a[0] - A.me[0], LOAD[i].a[1] - A.me[1], 0])); } };
+    if (PLAY.past(P, 'load')) for (const q of A.load) q.u = 1; if (PLAY.past(P, 'tie')) A.ties = 1; if (PLAY.past(P, 'bed')) A.sunk = 1; // (after a tap, what she did is done)
     if (id === 'title') { const y = -214, x = 26 * Math.sin(1.35 * A.t); const v = Math.cos(1.35 * A.t); A.me = [x, y - 6, GROUND]; A.f = [Math.sign(v) || 1, 0.15, 0]; A.act = Math.abs(v) > 0.15 ? 'walk' : 'sit'; A.ph += Math.abs(v) * 26 * 1.35 * dt / 3.1; } // up and down before her things: she cannot sit still
-    else if (id === 'time') { if (!A.at) { if (go(ramp[0], 110)) A.at = 1; } else if (A.at === 1) { if (go(ramp[1], 75)) A.at = 2; } else if (go(on(9, -132), 60)) turn([0, -1, 0]); }
-    else if (id === 'load') { if (go(on(16, -98), 110)) turn([-0.3, -0.95, 0]); pull(0, 0.1); pull(1, 0.95); pull(2, 1.8); }
+    else if (id === 'load') { if (!A.at) { if (go(ramp[0], 120)) A.at = 1; } else if (A.at === 1) { if (go(ramp[1], 110)) A.at = 2; } else if (go(on(16, -98), 110)) turn([-0.3, -0.95, 0]); pull(0, 0.9); pull(1, 1.75); pull(2, 2.6); }
     else if (id === 'bed') { const q = b / 0.5, n = Math.floor(q), u = q - n; if (n < 3) { leap([3 * Math.sin(n * 2), -126, top(0, -126) + 9 - 2.6 * Math.min(4, 1.34 * (n + sm(0.8, 1, u))) + 15 * 4 * u * (1 - u)]); A.act = 'sit'; turn([0.2, 1, 0]); A.sunk = Math.max(A.sunk || 0, Math.min(1, (n + sm(0.86, 1, u)) / 3)); } else { A.sunk = 1; if (go(on(12, -112), 90)) turn([-0.7, -0.7, 0]); } } // it does not fit, so she jumps on it until it does
     else if (id === 'tie') { const k = sm(0, 2.1, b), y = -132 + 78 * k, x = 15 * Math.cos(8 * b); A.ties = Math.max(A.ties, k); if (b < 2.1) { const d = [x - A.me[0], y - A.me[1]]; leap(on(x, y)); turn([d[0], d[1], 0], 0.08); A.act = 'walk'; A.ph += Math.hypot(d[0], d[1]) / 3.1; } else if (go(on(-9, -30), 90)) turn([0, 1, 0]); }
-    else { const s = seat(G); if (go(s, 120)) { const q = id === 'well' ? (b < 3.4 ? [0.15 * Math.sin(2 * b), 1, 0] : [0.5, -0.85, 0]) : b < 1.1 && id === 'wind' ? [0.45, -0.9, 0] : [0, 1, 0]; turn(q, 0.16); } }
-    if (id === 'go') { G.lift.t = 0; G.mode = 'lift'; Z.home = null; Z.look.away = false; FBF.hoot.blow(3.2, 1); }
+    else { const s = seat(G); if (id === 'aboard') { if (go(on(-9, -30), 90)) { if (b < 1.9) turn([Math.sin(3.4 * b), -0.5, 0], 0.12); else { A.act = b < 2.7 ? 'work' : 'sit'; turn([-0.2, -1, 0]); } } if (b > 2.4 && !A.tight) { A.tight = true; FBF.hoot.tick(1.5); } } else if (go(s, 120)) { const q = id === 'well' ? (b < 3.4 ? [0.15 * Math.sin(2 * b), 1, 0] : [0.5, -0.85, 0]) : b < 1.1 && id === 'wind' ? [0.45, -0.9, 0] : [0, 1, 0]; turn(q, 0.16); } }
+    if (id === 'go') { if (FBF.tale) FBF.tale.run(REST); G.lift.t = 0; G.mode = 'lift'; Z.home = null; Z.look.away = false; FBF.hoot.blow(3.2, 1); }
   }
   function me(A) { // where she is, in the world
     const R = A.R, d = (v) => [0, 1, 2].map((c) => R[3 * c] * v[0] + R[3 * c + 1] * v[1] + R[3 * c + 2] * v[2]), on = A.me[2] > GROUND + 3, tilt = on ? unit([0, 0.195, 1]) : [0, 0, 1], k = A.f[0] * tilt[0] + A.f[1] * tilt[1] + A.f[2] * tilt[2], f = unit(A.f.map((v, i) => v - k * tilt[i])); return { o: world(A, A.me), f: d(f), n: d(tilt), s: SIZE };
@@ -43,7 +44,7 @@ FBF.pack = (function () {
   function draw(D, Z, dark, ink, stroke, putter) {
     const A = Z.home, G = Z.G, t = A.t, g = A.gust, id = PLAY.id(A.play), b = A.play.b, T = FBF.things, W0 = (p) => world(A, p), K0 = T.kit(D, W0, dark, ink, 1), C = K0.H, who = me(A), her = () => FBF.crewlook.draw('charlotte', 0, null, putter, -1, who.o, who.f, who.n, who.s, D.eye, { act: A.act, ph: A.ph, t: 0.7 * t }), L = [], sin = Math.sin, cos = Math.cos, PI = Math.PI;
     const deep = [A.ties, A.ties, A.sunk || 0]; H.shadow(D, Z, dark); grass(D, A, dark, ink, t, g);
-    if (id === 'title' || id === 'time' || id === 'load') K0.thin([ramp[0], mix(ramp[0], ramp[1], 0.5).map((v, i) => i === 2 ? v - 2 : v), ramp[1]], 0.85 * (id === 'load' ? 1 - sm(0, 0.8, b) : 1), 1.2); // the thread to the wing
+    if (id === 'title' || id === 'load') K0.thin([ramp[0], mix(ramp[0], ramp[1], 0.5).map((v, i) => i === 2 ? v - 2 : v), ramp[1]], 0.85 * (id === 'load' ? 1 - sm(1.4, 2.2, b) : 1), 1.2); // the thread to the wing
     LOAD.forEach((q, i) => { const u = A.load[i].u, B = [q.b[0], q.b[1], top(0, q.b[1]) + 0.4 - q.deep * deep[i]], c = [0, 1, 2].map((e) => q.a[e] + (B[e] - q.a[e]) * u + (e === 2 ? 34 * sin(PI * Math.min(1, u)) * (u < 1 ? 1 : 0) : 0)), sw = u > 0 && u < 1 ? 0.35 * sin(7 * t) * sin(PI * u) : 0, tip = u * 0.195, P = (x, y, z) => { const x1 = x * cos(sw) - z * sin(sw), z1 = z * cos(sw) + x * sin(sw); return [c[0] + x1, c[1] + y, c[2] + z1 - tip * y]; }, KW = T.kit(D, (p) => W0(P(p[0], p[1], p[2])), dark, ink, 1), hold = q.id === 'chair' ? 20 : q.id === 'pot' ? 9 : 8;
       L.push([c[1], () => { if (u > 0 && u < 1) { const m = A.me.slice(); m[2] += 3; const e = P(0, 0, hold); K0.thin(Array.from({ length: 7 }, (_, k) => { const s = k / 6, p = mix(m, e, s); p[2] -= 3 * sin(PI * s) * (1 - sin(PI * u)); return p; }), 0.95, 1.3); } // she pulls it up on a thread
         if (u < 0.02) K0.wet([[c[0] - 10, c[1], GROUND + 0.3], [c[0], c[1] - 1, GROUND + 0.3], [c[0] + 11, c[1], GROUND + 0.3]], 3.2, C.gray, 0.22, { kind: FBF.ink.SOFT });
@@ -62,5 +63,5 @@ FBF.pack = (function () {
     for (let i = 0; i < 8; i++) { const sd = i % 2 ? 1 : -1; T.clover(D, W1, sd * (52 + 34 * s0(i, 51)), -250 + 70 * s0(i, 52), 0, (7 + 6 * s0(i, 53)) * (1 - 0.3 * g), 6 * g, dark, ink, i); } T.fallen(D, (p) => W1([1.6 * p[0], p[1] - 160, p[2]]), dark, t, g);
     const O = Array.from({ length: 46 }, (_, i) => i).sort((a, b) => s0(b, 32) - s0(a, 32)); for (const i of O) { const sd = i % 2 ? 1 : -1, x = sd * (74 + 70 * s0(i, 31)), y = -250 + 330 * s0(i, 32), h = 18 + 60 * s0(i, 33), th = 0.55 + 0.8 * s0(i, 34), e = 0.1 + 0.5 * s0(i, 35), P = Array.from({ length: 6 }, (_, k) => { const v = k / 5, l = sd * e + 0.05 * Math.sin(1.3 * t + i), m = g * (0.75 + 0.2 * Math.sin(10 * t + 9 * s0(i, 36))); return W([x + h * l * v * v, y + h * m * v * v, GROUND + h * (v - 0.22 * e * v * v * v) * (1 - 0.3 * m * v)]); }); T.blade(D, P, 0.001 * th, dark, ink, i, true); }
   }
-  return { QUICK: QUICK, BEATS: BEATS, LOAD: LOAD, start: start, step: step, world: world, me: me, draw: draw, top: top };
+  return { REST: REST, QUICK: QUICK, BEATS: BEATS, LOAD: LOAD, start: start, step: step, world: world, me: me, draw: draw, top: top };
 })();
