@@ -770,7 +770,7 @@ FBF.main = (function () {
   const AT = {}, SLOW = [0, 0, 0, 0]; // build 399: when each part of this page's start was through (ms since the page opened), and the refreshes of more than 50 ms while the dart flew: how many and the longest, before the plane stood ready and after
   const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); F.splash.mark(k); }; // (the letters over the splash go by some of them)
   function began() { // the start in one line, for the reports
-    const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture' }, l = Object.keys(AT).sort((a, b) => AT[a] - AT[b]).map((k) => NAMES[k] + ' ' + (AT[k] / 1000).toFixed(1));
+    const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture', dart: 'the dart\'s page', made: 'its scene', drawn: 'its first picture' }, all = Object.assign({}, AT, F.paper && F.paper.at), l = Object.keys(all).sort((a, b) => all[a] - all[b]).map((k) => NAMES[k] + ' ' + (all[k] / 1000).toFixed(1));
     return F.store.tells() + '\nthe start (' + (F.splash.how() || 'the plane') + ', s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
   }
   function beats() { // while the dart flies: its refreshes
@@ -783,7 +783,7 @@ FBF.main = (function () {
   }
   async function behind(how) { // build 399 (Tony, 2026-12-30: "It locked up funny switching from dart t bigger plane"): the paper start. Up to build 396 the game asked for its GPU once the dart had come to the tree, so all of a start's work stood between the dart and the plane: some 10 s on a phone, and at a build's first start 19 s more. Now the game makes itself ready while the dart flies over it.
     // The page's own long work comes under the splash, and the opening waits for it, so the dart flies without a stop. The GPU's part comes a little at a time while she packs. It returns what the dart brought to the tree, or null, and why there is no GPU
-    let done = null; const long = new Promise((r) => { done = () => { past('work'); r(); }; }), flown = F.paper.fly(G, how, await F.store.get('flight'), () => long.then(() => { past('open'); beats(); if (G.gpu && G.gpu.most) G.gpu.most(CALM); }));
+    let done = null; const long = new Promise((r) => { done = () => { past('work'); r(); }; }), flown = F.paper.fly(G, how, await F.store.get('flight'), () => long.then(() => { past('open'); beats(); if (G.gpu && G.gpu.most) G.gpu.most(CALM); }), () => made);
     const made = stand(done).then((why) => [why, null], (e) => ['', e]); const hand = await flown; past('tree'); if (G.gpu && G.gpu.most) G.gpu.most(Infinity); let [why, e] = await made; if (G.gpu && G.gpu.gone) { e = null; why = await stand(null); } /* (the phone took the GPU back while the dart flew) */ if (e) throw e; return [hand, why];
   }
   async function boot() {

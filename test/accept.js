@@ -2246,7 +2246,7 @@ FBF.accept = (function () {
       R.sum.push('1. The step, GPU against CPU: ' + (bad.length ? 'WRONG in ' + bad.join(', ') : 'right') + '. ' + n + ' checks in ' + s.toFixed(0) + ' s.'); if (bad.length) { fail('the step on this GPU is wrong in: ' + bad.join(', ')); for (const r of R.rows) if (!r.ok) R.sum.push('   ' + r.name + ': ' + r.line.slice(0, 600)); } else known({ key: key, id: F.BUILD.id, at: new Date().toISOString().slice(0, 16).replace('T', ' ') });
     }
     done(); if (c.T) { freed(G, c.T); c.T = null; } let i = 2; for (const r of kind('show')) { c.at = ' ' + i + ' of 3'; const q = await row(c, r); R.sum.push(i++ + '. ' + q.line); if (!q.ok) fail(q.name + ': see its line'); }
-    if (!G.test) try { c.say('what this GPU is good at'); det.push(await F.facts.run(G)); } catch (e) { det.push('the GPU in small did not run: ' + (e && e.message || e)); } // build 400 (test/facts.js)
+    if (!G.test) try { c.say('what this GPU is good at'); det.push(await F.facts.run(G)); det.push(await F.facts.compiles()); } catch (e) { det.push('the GPU in small did not run: ' + (e && e.message || e)); } // build 400 (test/facts.js)
     det.push(webPlay(), F.hook.numbers());
   }
 

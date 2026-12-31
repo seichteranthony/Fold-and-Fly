@@ -200,6 +200,10 @@ FBF.engine = (function () {
       E.list = []; go('airH', S.air, Math.ceil(Air.N / 64), null, 'air'); E.airHome = E.list[0]; // home's solved form again, in a step that takes the plane home
       E.list = all;
     }  }
+  function binds(k) { // what the kernel k takes, as a bind group's layout has it
+    const ub = (b, size) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: size } });
+    return [ub(0, L.step * 4), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } })));
+  }
   async function create(gpu, St, W, Air) { // the engine for one frame: buffers, pipelines, bind groups, and the step's dispatches; W: the world's numbers (FBF.world.numbers), or none for the frame alone; Air: the air's tables (FBF.air.make), or none for an engine that never runs the air
     const dev = gpu.dev, U = GPUBufferUsage, n = St.n, nL = St.nL, B = FBF.blocks.of(St), C = B.colors;
     if (3 * n + St.nS > 8192) throw new Error('the frame can have ' + (3 * n + St.nS) + ' contacts, and the step (press) holds 8192'); if (St.nS + St.nQ > 4096) throw new Error('the frame has ' + (St.nS + St.nQ) + ' parts, and the stones of the step (build 245: rkD) hold 4096');
@@ -242,16 +246,15 @@ FBF.engine = (function () {
     // they belong to the device (gpu.kit), and each further engine on the device takes them as they are: the accept test's own engine, and the engine of another plane (proc/main.js's plant)
     const SB = L.step * 4, names = Object.keys(KERNELS); // SB: a step's inputs in bytes
     if (!gpu.kit || gpu.kit.dev !== dev) {
-      const mod = dev.createShaderModule({ code: consts() + FBF.wgsl.frame }), lay = {}, p = {}, like = gpu.like || null; // like (build 382; proc/proof.js): another step's kit, and the kernels that are the same there. This step takes those as they are
-      const ub = (b, size) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: size } });
-      for (const k of names) lay[k] = like && like.same.has(k) ? like.kit.layouts[k] : dev.createBindGroupLayout({ entries: [ub(0, SB), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } }))) });
-      const stage = (k) => FREE[k] ? { module: mod, entryPoint: FREE[k], constants: { TOUCH: 0 } } : { module: mod, entryPoint: k };
-      const made = await Promise.all(names.map((k) => (like && like.same.has(k) ? like.kit.p[k] : dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [lay[k]] }), compute: stage(k) }))));
-      names.forEach((k, i) => { p[k] = made[i]; });
-      gpu.kit = { dev: dev, mod: mod, layouts: lay, p: p };
+      const lay = {}, p = {}, kit = { dev: dev, mod: null, layouts: lay, p: p, made: false, wait: null }, like = gpu.like || null; // like (build 382; proc/proof.js): another step's kit, and the kernels that are the same there. This step takes those as they are
+      for (const k of names) lay[k] = like && like.same.has(k) ? like.kit.layouts[k] : dev.createBindGroupLayout({ entries: binds(k) });
+      const ask = async () => { const mod = kit.mod = dev.createShaderModule({ code: consts() + FBF.wgsl.frame }), stage = (k) => FREE[k] ? { module: mod, entryPoint: FREE[k], constants: { TOUCH: 0 } } : { module: mod, entryPoint: k };
+        const made = await Promise.all(names.map((k) => (like && like.same.has(k) ? like.kit.p[k] : dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [lay[k]] }), compute: stage(k) })))); names.forEach((k, i) => { p[k] = made[i]; }); kit.made = true; };
+      // gpu.later (build 415): a promise. The engine stands at once, and its kernels are asked for only when the promise comes true. No step may be recorded until kit.made. The dart's page has it so (dartlab/page.js): its plane hangs in a tree for minutes, and these pipelines were most of the 27 s for which the splash stood at a build's first start on Tony's phone
+      gpu.kit = kit; if (gpu.later) kit.wait = gpu.later.then(ask); else await ask();
     }
     const layouts = gpu.kit.layouts; E.mod = gpu.kit.mod; E.layouts = layouts; // build 195: the layouts on the engine too, for a study's pipeline (study)
-    for (const k of names) E.p[k] = gpu.kit.p[k];
+    E.p = gpu.kit.p; E.kit = gpu.kit;
     E.group = (k, swap, disp) => dev.createBindGroup({ layout: layouts[k], entries: [{ binding: 0, resource: { buffer: E.buf.params, offset: 0, size: SB } }, { binding: 1, resource: { buffer: disp || E.disp, offset: 0, size: DSIZE } }, { binding: 32, resource: { buffer: E.buf.wld } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], resource: { buffer: E.buf[swap && swap[b] ? swap[b] : b] } }))) });
     E.names = names; bindAll(E);
     E.wooded = false; E.limb = [WOODN, -1]; listsOf(E, SL[last]); // the step's dispatches
@@ -301,7 +304,7 @@ FBF.engine = (function () {
     if (count > k1) E.dev.queue.writeBuffer(E.buf.params, 0, E.mirror, 0, (count - k1) * L.slot);
   }
   const PD = {}; // a pass with no timestamps
-  function put(E, ps, d) { const bg = d.bg === E.last ? d.tw : d.bg; E.last = bg; E.dyn[1] = d.off; ps.setBindGroup(0, bg, E.dyn, 0, 2); ps.setPipeline(d.p); ps.dispatchWorkgroups(d.g); }
+  function put(E, ps, d) { const bg = d.bg === E.last ? d.tw : d.bg; E.last = bg; E.dyn[1] = d.off; ps.setBindGroup(0, bg, E.dyn, 0, 2); ps.setPipeline(d.p || E.p[d.k]); ps.dispatchWorkgroups(d.g); }
   function recordSteps(E, enc, first, count, T) { // count steps in one compute pass, each its whole chain of dispatches and its summary; T: the pass descriptors that write the timestamps ({ both }), or null
     const ps = enc.beginComputePass(T ? T.both : PD); E.last = null;
     for (let s = first; s < first + count; s++) {
@@ -368,5 +371,5 @@ FBF.engine = (function () {
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; E.sized = -1; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); for (const Z of E.by) Z.disp.destroy(); }
-  return { linkLanes: linkLanes, airLanes: airLanes, CTL: CTL, airAt: airAt, study: study, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS, FREE: FREE, consts: consts };
+  return { linkLanes: linkLanes, airLanes: airLanes, CTL: CTL, airAt: airAt, study: study, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS, FREE: FREE, consts: consts, binds: binds };
 })();

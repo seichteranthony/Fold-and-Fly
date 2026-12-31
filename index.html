@@ -398,17 +398,18 @@ FBF.paper = (function () {
   }
 
   // ---- The dart's page in its frame
-  function fly(G, how, saved, before) { // it resolves with what the dart brought to the tree, or null: skipped, or it could not play. before (build 399): what the opening waits for under the splash, the game's own long work
+  function fly(G, how, saved, before, ready) { // (ready, build 415: it gives a promise that comes true once the game stands ready behind the dart)  it resolves with what the dart brought to the tree, or null: skipped, or it could not play. before (build 399): what the opening waits for under the splash, the game's own long work
     return new Promise((res) => {
       const el = document.createElement('iframe'), ui = document.getElementById('ui'), old = saved ? count(saved) : null; el.id = 'dart'; el.title = 'The paper dart'; el.allow = 'fullscreen; autoplay; clipboard-write'; ui.classList.add('dart'); label(true);
       const end = (h, why) => { if (!run) return; const r = run; run = null; clearTimeout(r.wait); F.hear.dart(null); F.splash.wait(); /* build 399: the paper with the rotor, until the plane stands there. (Where the dart could not come, the splash still stands) */ if (why) console.warn('the dart: ' + why); label(false); ui.classList.remove('dart', 'opening'); el.classList.add('gone'); setTimeout(() => { try { if (r.stop) r.stop(); } catch (e) { /* the frame goes anyway */ } el.remove(); res(h ? Object.assign(h, { loot: old && old.loot, worn: old ? old.worn : 0 }) : null); }, 450); }; // it fades to the page's paper, and then its GPU is free
-      run = { how: how, parts: old, el: el, end: end, before: before || null, wait: 0, heard: false, stop: null, skip: null }; ui.classList.toggle('opening', how !== 'lift'); el.onload = () => { if (run && !run.heard) run.wait = setTimeout(() => end(null, 'its page did not answer'), SILENT); }; el.onerror = () => end(null, 'its page did not load'); el.src = PAGE; G.canvas.after(el);
+      run = { how: how, parts: old, el: el, end: end, before: before || null, ready: ready || null, wait: 0, heard: false, stop: null, skip: null }; ui.classList.toggle('opening', how !== 'lift'); el.onload = () => { if (run && !run.heard) run.wait = setTimeout(() => end(null, 'its page did not answer'), SILENT); }; el.onerror = () => end(null, 'its page did not load'); el.src = PAGE; G.canvas.after(el);
     });
   }
   const noise = { // the game's sound for the dart's page (dartlab/noise.js, dartlab/hoot.js), build 408. wake: a finger touched that page, which this page does not see by itself. tick, hit, look and reset: what happens there (proc/hear.js), and the music goes with it (proc/music.js)
     wake: () => { F.music.wake(); F.hear.wake(); }, ctx: () => F.hear.H.A.ctx, vol: () => Math.pow(10, F.hear.H.P.vol / 20), hit: (k, a, p) => F.hear.hit(k, a, p), look: (r, s, Sx) => F.hear.look(r, s, Sx), reset: (s) => F.hear.reset(s), dart: (o) => { F.music.tick(performance.now(), F.hear.H.on, F.hear.H.P.mVol); F.hear.dart(o); } };
+  const at = {}, came = (k) => { if (at[k] === undefined) at[k] = performance.now(); F.splash.mark(k); }; // build 415: when the dart's page asked for its host, when its scene stood, and when its first picture was whole (ms since the page opened), for the reports (proc/main.js's began)
   function host() { // what the dart's page gets when it runs in the game's frame (dartlab/page.js), or null: it runs by itself
-    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; F.splash.mark('dart'); return { how: r.how, parts: r.parts, teach: F.first.on(), sound: noise, page: F.page, hand: F.hand, covered: F.splash.on(), made: () => F.splash.mark('made'), title: F.splash.title(), open: () => { F.splash.mark('drawn'); return Promise.resolve(r.before ? r.before() : 0).then(() => F.splash.open(true)); }, // covered: the splash stands over the page until it calls open. made: its scene stands. title: the name in matches over the splash (dartlab/title.js), or null. The page sends it up
+    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; came('dart'); return { how: r.how, parts: r.parts, teach: F.first.on(), sound: noise, page: F.page, hand: F.hand, covered: F.splash.on(), made: () => came('made'), ready: () => (r.ready ? r.ready() : Promise.resolve()), title: F.splash.title(), open: () => { came('drawn'); return Promise.resolve(r.before ? r.before() : 0).then(() => F.splash.open(true)); }, // covered: the splash stands over the page until it calls open. made: its scene stands. title: the name in matches over the splash (dartlab/title.js), or null. The page sends it up
       stop: (f) => { r.stop = f; }, skip: (f) => { r.skip = f; }, mode: (m) => { if (run === r) document.getElementById('ui').classList.toggle('opening', m === 'home'); }, done: (h) => r.end(h), fail: (why) => r.end(null, why) }; // mode: the options' button leaves the title and the opening alone
   }
   const label = (on) => { const b = document.getElementById('paper'); if (b) { b.textContent = on ? 'Skip dart' : 'Paper start'; } };
@@ -419,7 +420,7 @@ FBF.paper = (function () {
   function clearing(G, s) { // no tree reaches over the plane's start on the road at the station s, and no rock lies there. s: none, then the one of the last hand-over
     if (s === undefined) { s = parseFloat(get('localStorage', PLACE)); if (!(s > 0)) return; } else put('localStorage', PLACE, String(s)); if (!G.Wn.wood) return; const V = F.world.valleyOf(G.Wn.Wd), p = F.valley.road(V, s + 5 / V.S), o = { x: p.x, y: p.y, r: 7 }; G.Wn.wood.open = o; if (F.rocks) F.rocks.clear(o);
   }
-  return { wants: wants, count: count, need: need, stood: stood, form: form, fly: fly, host: host, press: press, fresh: fresh, clearing: clearing, flies: () => !!run };
+  return { wants: wants, count: count, need: need, stood: stood, form: form, fly: fly, host: host, press: press, fresh: fresh, clearing: clearing, flies: () => !!run, at: at };
 })();
 
 </script>
@@ -703,7 +704,7 @@ FBF.splash = (function () {
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b414', title: 'The post box, the first story scene, and new flight lines', date: '2026-12-31' };
+FBF.BUILD = { id: 'b415', title: 'The splash goes sooner', date: '2026-12-31' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -4031,6 +4032,10 @@ FBF.engine = (function () {
       E.list = []; go('airH', S.air, Math.ceil(Air.N / 64), null, 'air'); E.airHome = E.list[0]; // home's solved form again, in a step that takes the plane home
       E.list = all;
     }  }
+  function binds(k) { // what the kernel k takes, as a bind group's layout has it
+    const ub = (b, size) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: size } });
+    return [ub(0, L.step * 4), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } })));
+  }
   async function create(gpu, St, W, Air) { // the engine for one frame: buffers, pipelines, bind groups, and the step's dispatches; W: the world's numbers (FBF.world.numbers), or none for the frame alone; Air: the air's tables (FBF.air.make), or none for an engine that never runs the air
     const dev = gpu.dev, U = GPUBufferUsage, n = St.n, nL = St.nL, B = FBF.blocks.of(St), C = B.colors;
     if (3 * n + St.nS > 8192) throw new Error('the frame can have ' + (3 * n + St.nS) + ' contacts, and the step (press) holds 8192'); if (St.nS + St.nQ > 4096) throw new Error('the frame has ' + (St.nS + St.nQ) + ' parts, and the stones of the step (build 245: rkD) hold 4096');
@@ -4073,16 +4078,15 @@ FBF.engine = (function () {
     // they belong to the device (gpu.kit), and each further engine on the device takes them as they are: the accept test's own engine, and the engine of another plane (proc/main.js's plant)
     const SB = L.step * 4, names = Object.keys(KERNELS); // SB: a step's inputs in bytes
     if (!gpu.kit || gpu.kit.dev !== dev) {
-      const mod = dev.createShaderModule({ code: consts() + FBF.wgsl.frame }), lay = {}, p = {}, like = gpu.like || null; // like (build 382; proc/proof.js): another step's kit, and the kernels that are the same there. This step takes those as they are
-      const ub = (b, size) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: size } });
-      for (const k of names) lay[k] = like && like.same.has(k) ? like.kit.layouts[k] : dev.createBindGroupLayout({ entries: [ub(0, SB), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } }))) });
-      const stage = (k) => FREE[k] ? { module: mod, entryPoint: FREE[k], constants: { TOUCH: 0 } } : { module: mod, entryPoint: k };
-      const made = await Promise.all(names.map((k) => (like && like.same.has(k) ? like.kit.p[k] : dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [lay[k]] }), compute: stage(k) }))));
-      names.forEach((k, i) => { p[k] = made[i]; });
-      gpu.kit = { dev: dev, mod: mod, layouts: lay, p: p };
+      const lay = {}, p = {}, kit = { dev: dev, mod: null, layouts: lay, p: p, made: false, wait: null }, like = gpu.like || null; // like (build 382; proc/proof.js): another step's kit, and the kernels that are the same there. This step takes those as they are
+      for (const k of names) lay[k] = like && like.same.has(k) ? like.kit.layouts[k] : dev.createBindGroupLayout({ entries: binds(k) });
+      const ask = async () => { const mod = kit.mod = dev.createShaderModule({ code: consts() + FBF.wgsl.frame }), stage = (k) => FREE[k] ? { module: mod, entryPoint: FREE[k], constants: { TOUCH: 0 } } : { module: mod, entryPoint: k };
+        const made = await Promise.all(names.map((k) => (like && like.same.has(k) ? like.kit.p[k] : dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [lay[k]] }), compute: stage(k) })))); names.forEach((k, i) => { p[k] = made[i]; }); kit.made = true; };
+      // gpu.later (build 415): a promise. The engine stands at once, and its kernels are asked for only when the promise comes true. No step may be recorded until kit.made. The dart's page has it so (dartlab/page.js): its plane hangs in a tree for minutes, and these pipelines were most of the 27 s for which the splash stood at a build's first start on Tony's phone
+      gpu.kit = kit; if (gpu.later) kit.wait = gpu.later.then(ask); else await ask();
     }
     const layouts = gpu.kit.layouts; E.mod = gpu.kit.mod; E.layouts = layouts; // build 195: the layouts on the engine too, for a study's pipeline (study)
-    for (const k of names) E.p[k] = gpu.kit.p[k];
+    E.p = gpu.kit.p; E.kit = gpu.kit;
     E.group = (k, swap, disp) => dev.createBindGroup({ layout: layouts[k], entries: [{ binding: 0, resource: { buffer: E.buf.params, offset: 0, size: SB } }, { binding: 1, resource: { buffer: disp || E.disp, offset: 0, size: DSIZE } }, { binding: 32, resource: { buffer: E.buf.wld } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], resource: { buffer: E.buf[swap && swap[b] ? swap[b] : b] } }))) });
     E.names = names; bindAll(E);
     E.wooded = false; E.limb = [WOODN, -1]; listsOf(E, SL[last]); // the step's dispatches
@@ -4132,7 +4136,7 @@ FBF.engine = (function () {
     if (count > k1) E.dev.queue.writeBuffer(E.buf.params, 0, E.mirror, 0, (count - k1) * L.slot);
   }
   const PD = {}; // a pass with no timestamps
-  function put(E, ps, d) { const bg = d.bg === E.last ? d.tw : d.bg; E.last = bg; E.dyn[1] = d.off; ps.setBindGroup(0, bg, E.dyn, 0, 2); ps.setPipeline(d.p); ps.dispatchWorkgroups(d.g); }
+  function put(E, ps, d) { const bg = d.bg === E.last ? d.tw : d.bg; E.last = bg; E.dyn[1] = d.off; ps.setBindGroup(0, bg, E.dyn, 0, 2); ps.setPipeline(d.p || E.p[d.k]); ps.dispatchWorkgroups(d.g); }
   function recordSteps(E, enc, first, count, T) { // count steps in one compute pass, each its whole chain of dispatches and its summary; T: the pass descriptors that write the timestamps ({ both }), or null
     const ps = enc.beginComputePass(T ? T.both : PD); E.last = null;
     for (let s = first; s < first + count; s++) {
@@ -4199,7 +4203,7 @@ FBF.engine = (function () {
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; E.sized = -1; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); for (const Z of E.by) Z.disp.destroy(); }
-  return { linkLanes: linkLanes, airLanes: airLanes, CTL: CTL, airAt: airAt, study: study, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS, FREE: FREE, consts: consts };
+  return { linkLanes: linkLanes, airLanes: airLanes, CTL: CTL, airAt: airAt, study: study, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS, FREE: FREE, consts: consts, binds: binds };
 })();
 
 </script>
@@ -4609,10 +4613,8 @@ FBF.proof = (function () {
     const take = r.ok && r.quick; S.cur = take ? New : Old; S.line = (take ? 'the new step: ' : r.ok ? 'the OLD step, since the new one is not faster here: ' : 'the OLD step: ') + r.line; S.times = r.times || ''; if (!take) G.gpu.kit = r.kit || null; keep({ key: k, ok: take, line: S.line, times: S.times });
   }
   function kin(a, b, X, Y) { // build 382: the kernels that the two steps share: the same text, with all that it calls and reads, and the same buffers. The old step takes these from the new one, so the check compiles the few that differ and no other (on Tony's phone it took 22.7 s when it compiled all of them twice). a, b: the two texts, X, Y: the two engines
-    const parts = (t) => { const c = t.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' '), M = new Map(); let d = 0, from = 0; // the declarations of a text by their names, with no comments
-      for (let i = 0; i < c.length; i++) { const h = c.charCodeAt(i); if (h === 123) d++; else if (h === 125) d--; if (d === 0 && (h === 59 || h === 125)) { const q = c.slice(from, i + 1).trim(), m = /(?:^|\s)(?:fn|struct|const|override|alias)\s+(\w+)|(?:^|\s)var(?:<[^>]*>)?\s+(\w+)/.exec(q); from = i + 1; if (m) M.set(m[1] || m[2], q.replace(/\s+/g, ' ')); } } return M; };
-    const A = parts(X.consts() + a), B = parts(Y.consts() + b), W = new Map(), words = (k) => { if (!W.has(k)) W.set(k, [...new Set(A.get(k).match(/\b[A-Za-z_]\w*/g))].filter((w) => w !== k && A.has(w))); return W.get(k); }, same = new Set(); // (build 387: the constants that the engine puts ahead of the text count as a part of it)
-    for (const k in X.KERNELS) { if (!Y.KERNELS[k] || X.KERNELS[k].join() !== Y.KERNELS[k].join() || X.FREE[k] !== Y.FREE[k]) continue; const todo = [X.FREE[k] || k], seen = new Set(todo); let eq = true; while (todo.length && eq) { const q = todo.pop(); eq = A.has(q) && A.get(q) === B.get(q); if (eq) for (const w of words(q)) if (!seen.has(w)) { seen.add(w); todo.push(w); } } if (eq) same.add(k); }
+    const A = F.gpu.own(X.consts() + a), B = F.gpu.own(Y.consts() + b), same = new Set(); // (build 387: the constants that the engine puts ahead of the text count as a part of it)
+    for (const k in X.KERNELS) if (Y.KERNELS[k] && X.KERNELS[k].join() === Y.KERNELS[k].join() && X.FREE[k] === Y.FREE[k]) { const t = A(X.FREE[k] || k); if (t && t === B(Y.FREE[k] || k)) same.add(k); }
     return same; }
   async function run(G) { // both steps from the same states, slot by slot: the old one's end is the next start of both. Where the old one flies already (later), its pipelines are there, and the new one takes those that both share
     const dev = G.gpu.dev, U = GPUBufferUsage, St = G.St, n = St.n, h = 1 / F.TIME.rate, D = F.D2R, form = Math.max(0, (St.forms || 1) - 1), im = F.grown.image(St, F.grown.whole(St, form), form), Wn = Object.assign(F.world.numbers(St), { wood: {} }), t0 = performance.now(); im.La = F.air.solved(G.Air, St, im);
@@ -6510,12 +6512,21 @@ FBF.gpu = (function () {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) throw new Error('WebGPU gave no adapter.');
     const features = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];
-    const dev = await adapter.requestDevice({ requiredFeatures: features }); // the default limits: a step's kernel binds 8 storage buffers at most, the renderer 5
+    const dev = split(await adapter.requestDevice({ requiredFeatures: features })); // the default limits: a step's kernel binds 8 storage buffers at most, the renderer 5
     const out = { err: '', n: 0, at: -1e9, say: '' }; dev.addEventListener('uncapturederror', function (e) { const m = String(e.error && e.error.message || e.error).slice(0, 300), t = performance.now(); out.n++; if (!out.err) out.err = m; if (t - out.at > STAYS) out.say = m; out.at = t; }); // build 254: the first GPU error, for the reports. Build 338: how many there were, when the newest one came, and the first one of its row (say), for the status line (proc/main.js's health)
     const ctx = canvas.getContext('webgpu'), fmt = navigator.gpu.getPreferredCanvasFormat();
     ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST | (copy ? GPUTextureUsage.COPY_SRC : 0) }); // COPY_DST (build 198): the bird camera's window lands on the screen as a copy of its own picture
     const info = adapter.info || {};
     return Object.assign(out, { adapter: adapter, dev: dev, ctx: ctx, fmt: fmt, ts: features.length > 0, name: [info.vendor, info.architecture, info.description].filter(Boolean).join(' ') || 'unknown GPU' });
+  }
+  const LONG = 8000; // characters: a shorter text stays whole (Claude's number)
+  function split(dev) { // build 415: each pipeline of this device gets a shader module of its own, with its entry point's own text and no more. The step's kernels stand in one text of 0.38 million characters and the painter's in one of 0.34. A browser works through the whole of such a text again for each pipeline that it makes from it: here 0.1 to 0.18 s for each of 360 pipelines. And it keeps what it worked out by the whole text, so one changed kernel in a new build made it do all of them again
+    // The callers go on as before: a module is a stand-in with its text, and the real ones are made when a pipeline asks for an entry point
+    const real = dev.createShaderModule.bind(dev), whole = new WeakMap();
+    dev.createShaderModule = (d) => { if (d.code.length < LONG) return real(d); const m = { label: d.label || '', getCompilationInfo: () => W.all().getCompilationInfo() }, got = new Map(); let text = null, all = null; const W = { all: () => all || (all = real(d)), at: (e) => { if (!got.has(e)) { if (!text) text = own(d.code); const t = e ? text(e) : ''; got.set(e, t ? { m: real({ label: m.label + ' ' + e, code: t }), t: t } : { m: W.all(), t: d.code }); } return got.get(e); } }; whole.set(m, W); return m; };
+    const part = (s) => { const W = s && whole.get(s.module); if (!W) return s; const q = W.at(s.entryPoint), o = Object.assign({}, s, { module: q.m }); if (s.constants) { o.constants = {}; for (const k in s.constants) if (new RegExp('\\boverride\\s+' + k + '\\b').test(q.t)) o.constants[k] = s.constants[k]; } return o; }; // (a constant that the entry point does not read is not in its text, and the browser refuses it)
+    for (const k of ['createComputePipelineAsync', 'createRenderPipelineAsync', 'createComputePipeline', 'createRenderPipeline']) { const make = dev[k].bind(dev); dev[k] = (d) => { const o = Object.assign({}, d); for (const s of ['compute', 'vertex', 'fragment']) if (d[s]) o[s] = part(d[s]); return make(o); }; }
+    return dev;
   }
   function calm(dev) { // build 399: the game stands ready behind the dart (proc/main.js's stand), and the dart must not feel it. So this device makes no pipeline until it is told how many it may make at a time: the function that comes back tells it. Infinity ends the calm, and what waits goes at once
     const wait = [], make = {}, names = ['createComputePipelineAsync', 'createRenderPipelineAsync']; let most = 0, busy = 0;
@@ -6523,7 +6534,13 @@ FBF.gpu = (function () {
     for (const k of names) { make[k] = dev[k]; dev[k] = (d) => new Promise((ok, no) => { wait.push({ k: k, d: d, ok: ok, no: no }); next(); }); }
     return (n) => { most = n; if (n === Infinity) for (const k of names) dev[k] = make[k].bind(dev); next(); };
   }
-  return { open: open, calm: calm, STAYS: STAYS };
+  function own(code) { // build 415: from a whole shader text, a function that gives an entry point's own text: it, with all that it calls and reads, in the order of the whole text and with no comments. proc/proof.js tells by it which kernels two steps share (up to build 414 with a copy of its own), and test/facts.js times it
+    const c = code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' '), M = new Map(), W = new Map(); let d = 0, from = 0; // M: the declarations by their names
+    for (let i = 0; i < c.length; i++) { const h = c.charCodeAt(i); if (h === 123) d++; else if (h === 125) d--; if (d === 0 && (h === 59 || h === 125)) { const q = c.slice(from, i + 1).trim(), m = /(?:^|\s)(?:fn|struct|const|override|alias)\s+(\w+)|(?:^|\s)var(?:<[^>]*>)?\s+(\w+)/.exec(q); from = i + 1; if (m) M.set(m[1] || m[2], q.replace(/\s+/g, ' ')); } }
+    const words = (k) => { if (!W.has(k)) W.set(k, [...new Set(M.get(k).match(/\b[A-Za-z_]\w*/g))].filter((w) => w !== k && M.has(w))); return W.get(k); };
+    return (k) => { if (!M.has(k)) return ''; const todo = [k], seen = new Set(todo); while (todo.length) for (const w of words(todo.pop())) if (!seen.has(w)) { seen.add(w); todo.push(w); } return [...M.keys()].filter((n) => seen.has(n)).map((n) => M.get(n)).join('\n'); };
+  }
+  return { open: open, calm: calm, split: split, own: own, STAYS: STAYS };
 })();
 
 </script>
@@ -19364,7 +19381,7 @@ FBF.accept = (function () {
       R.sum.push('1. The step, GPU against CPU: ' + (bad.length ? 'WRONG in ' + bad.join(', ') : 'right') + '. ' + n + ' checks in ' + s.toFixed(0) + ' s.'); if (bad.length) { fail('the step on this GPU is wrong in: ' + bad.join(', ')); for (const r of R.rows) if (!r.ok) R.sum.push('   ' + r.name + ': ' + r.line.slice(0, 600)); } else known({ key: key, id: F.BUILD.id, at: new Date().toISOString().slice(0, 16).replace('T', ' ') });
     }
     done(); if (c.T) { freed(G, c.T); c.T = null; } let i = 2; for (const r of kind('show')) { c.at = ' ' + i + ' of 3'; const q = await row(c, r); R.sum.push(i++ + '. ' + q.line); if (!q.ok) fail(q.name + ': see its line'); }
-    if (!G.test) try { c.say('what this GPU is good at'); det.push(await F.facts.run(G)); } catch (e) { det.push('the GPU in small did not run: ' + (e && e.message || e)); } // build 400 (test/facts.js)
+    if (!G.test) try { c.say('what this GPU is good at'); det.push(await F.facts.run(G)); det.push(await F.facts.compiles()); } catch (e) { det.push('the GPU in small did not run: ' + (e && e.message || e)); } // build 400 (test/facts.js)
     det.push(webPlay(), F.hook.numbers());
   }
 
@@ -19510,7 +19527,15 @@ FBF.facts = (function () {
       return 'the GPU in small (workgroups at once, and ns for each such thing in all of their threads) | ' + out.join(' | ');
     } finally { qs.destroy(); for (const b of bufs) b.destroy(); }
   }
-  return { run: run, JOBS: JOBS, HEAD: HEAD, chase: chase };
+  // What a start waits for (build 415): how long a kernel of the step takes to come, in four cases. A device of its own, so nothing that the page has made already counts. as it is: the browser may have kept it from an earlier start. In another text: the same kernel in a text of which another part changed, as in a new build. Alone: its own text without the rest (proc/gpu.js's own). Changed: the kernel itself is new, so the driver has to work it out
+  async function compiles() {
+    const F = FBF, E = F.engine, ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), dev = await ad.requestDevice(), all = E.consts() + (F.proof ? F.proof.text() : F.wgsl.frame), any = 1e6 + Math.floor(1e9 * Math.random()), out = [];
+    try { for (const k of ['predict', 'sweep', 'blkP']) { const lay = dev.createPipelineLayout({ bindGroupLayouts: [dev.createBindGroupLayout({ entries: E.binds(k) })] }), one = F.gpu.own(all)(k), into = (t) => t.replace(new RegExp('(fn ' + k + '\\([^{]*\\{)'), '$1 let any9 = ' + any + 'u; if (any9 == 5u) { return; }'), took = [];
+        for (const code of [all, all + '\nconst any9' + k + ' = ' + any + 'u;', one + '\nconst any8 = ' + any + 'u;', into(one)]) { const t0 = performance.now(), mod = dev.createShaderModule({ code: code }); await mod.getCompilationInfo(); const t1 = performance.now(); await dev.createComputePipelineAsync({ layout: lay, compute: { module: mod, entryPoint: k } }); took.push((t1 - t0).toFixed(0) + ' + ' + (performance.now() - t1).toFixed(0)); }
+        out.push(k + ' as it is ' + took[0] + ', in another text ' + took[1] + ', alone ' + took[2] + ', changed ' + took[3]); } } finally { dev.destroy(); }
+    return 'a kernel comes in (ms: its text is read + it is made) | ' + out.join(' | ');
+  }
+  return { run: run, compiles: compiles, JOBS: JOBS, HEAD: HEAD, chase: chase };
 })();
 
 </script>
@@ -22980,7 +23005,7 @@ FBF.main = (function () {
   const AT = {}, SLOW = [0, 0, 0, 0]; // build 399: when each part of this page's start was through (ms since the page opened), and the refreshes of more than 50 ms while the dart flew: how many and the longest, before the plane stood ready and after
   const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); F.splash.mark(k); }; // (the letters over the splash go by some of them)
   function began() { // the start in one line, for the reports
-    const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture' }, l = Object.keys(AT).sort((a, b) => AT[a] - AT[b]).map((k) => NAMES[k] + ' ' + (AT[k] / 1000).toFixed(1));
+    const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture', dart: 'the dart\'s page', made: 'its scene', drawn: 'its first picture' }, all = Object.assign({}, AT, F.paper && F.paper.at), l = Object.keys(all).sort((a, b) => all[a] - all[b]).map((k) => NAMES[k] + ' ' + (all[k] / 1000).toFixed(1));
     return F.store.tells() + '\nthe start (' + (F.splash.how() || 'the plane') + ', s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
   }
   function beats() { // while the dart flies: its refreshes
@@ -22993,7 +23018,7 @@ FBF.main = (function () {
   }
   async function behind(how) { // build 399 (Tony, 2026-12-30: "It locked up funny switching from dart t bigger plane"): the paper start. Up to build 396 the game asked for its GPU once the dart had come to the tree, so all of a start's work stood between the dart and the plane: some 10 s on a phone, and at a build's first start 19 s more. Now the game makes itself ready while the dart flies over it.
     // The page's own long work comes under the splash, and the opening waits for it, so the dart flies without a stop. The GPU's part comes a little at a time while she packs. It returns what the dart brought to the tree, or null, and why there is no GPU
-    let done = null; const long = new Promise((r) => { done = () => { past('work'); r(); }; }), flown = F.paper.fly(G, how, await F.store.get('flight'), () => long.then(() => { past('open'); beats(); if (G.gpu && G.gpu.most) G.gpu.most(CALM); }));
+    let done = null; const long = new Promise((r) => { done = () => { past('work'); r(); }; }), flown = F.paper.fly(G, how, await F.store.get('flight'), () => long.then(() => { past('open'); beats(); if (G.gpu && G.gpu.most) G.gpu.most(CALM); }), () => made);
     const made = stand(done).then((why) => [why, null], (e) => ['', e]); const hand = await flown; past('tree'); if (G.gpu && G.gpu.most) G.gpu.most(Infinity); let [why, e] = await made; if (G.gpu && G.gpu.gone) { e = null; why = await stand(null); } /* (the phone took the GPU back while the dart flew) */ if (e) throw e; return [hand, why];
   }
   async function boot() {

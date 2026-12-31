@@ -35,5 +35,13 @@ FBF.facts = (function () {
       return 'the GPU in small (workgroups at once, and ns for each such thing in all of their threads) | ' + out.join(' | ');
     } finally { qs.destroy(); for (const b of bufs) b.destroy(); }
   }
-  return { run: run, JOBS: JOBS, HEAD: HEAD, chase: chase };
+  // What a start waits for (build 415): how long a kernel of the step takes to come, in four cases. A device of its own, so nothing that the page has made already counts. as it is: the browser may have kept it from an earlier start. In another text: the same kernel in a text of which another part changed, as in a new build. Alone: its own text without the rest (proc/gpu.js's own). Changed: the kernel itself is new, so the driver has to work it out
+  async function compiles() {
+    const F = FBF, E = F.engine, ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), dev = await ad.requestDevice(), all = E.consts() + (F.proof ? F.proof.text() : F.wgsl.frame), any = 1e6 + Math.floor(1e9 * Math.random()), out = [];
+    try { for (const k of ['predict', 'sweep', 'blkP']) { const lay = dev.createPipelineLayout({ bindGroupLayouts: [dev.createBindGroupLayout({ entries: E.binds(k) })] }), one = F.gpu.own(all)(k), into = (t) => t.replace(new RegExp('(fn ' + k + '\\([^{]*\\{)'), '$1 let any9 = ' + any + 'u; if (any9 == 5u) { return; }'), took = [];
+        for (const code of [all, all + '\nconst any9' + k + ' = ' + any + 'u;', one + '\nconst any8 = ' + any + 'u;', into(one)]) { const t0 = performance.now(), mod = dev.createShaderModule({ code: code }); await mod.getCompilationInfo(); const t1 = performance.now(); await dev.createComputePipelineAsync({ layout: lay, compute: { module: mod, entryPoint: k } }); took.push((t1 - t0).toFixed(0) + ' + ' + (performance.now() - t1).toFixed(0)); }
+        out.push(k + ' as it is ' + took[0] + ', in another text ' + took[1] + ', alone ' + took[2] + ', changed ' + took[3]); } } finally { dev.destroy(); }
+    return 'a kernel comes in (ms: its text is read + it is made) | ' + out.join(' | ');
+  }
+  return { run: run, compiles: compiles, JOBS: JOBS, HEAD: HEAD, chase: chase };
 })();

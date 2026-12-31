@@ -5490,3 +5490,20 @@ The test has 52 rounds now, 41 with two engines and 11 with five, and takes some
 **The flight lines** (`LINES` in `proc/says.js`, `WORDS` in `proc/birds.js`, `docs/FBF_characters.md`): 54 of the crew and 33 of the birds, from Tony's file. Some birds say theirs in order. Harold has one more moment, for the lost right side. "Let go of my house." waits for a late scene.
 
 **Checks here.** 1003 of 1003 unit tests, three of them new, run in parts. The parse check: 183 of 183 scripts. The page on the software GPU, with the plane at rest near the post box: all seven lines, then the mark, then the scene, with no error of the GPU. Tony played the scene itself on his phone, from the test page. The talk from afar no phone has run.
+
+### Build 415: the splash goes sooner (2026-12-31)
+
+**Why.** Tony's log of build 403 has the parts of a start. At the build's first start the GPU was there after 1.1 s and the page's own work was through after 3.5 s, but the splash stood until 30.2 s. Each new build gives him such a start.
+
+**What it was.** The dart's page made everything before its opening, in the order in which it had grown: first the 85 kernels of the game's own step, then the picture. That step has one use there. The plane slips off its tree once the dart lies near it, minutes later. Also, each pipeline came from one of two texts of 0.38 and 0.34 million characters. A browser works through the whole of such a text again for each pipeline. It keeps the result by the whole text, so one kernel that changed made it work out all of them again.
+
+**What it is now.**
+
+- The dart's page asks for the step's kernels only after its opening has begun and the game's own plane stands ready. They come two at a time. At the tree what is missing comes at once, and the plane holds on until all is there.
+- Each pipeline gets a text of its own, with no more in it than it needs: 5.8 thousand characters on average for a kernel of the step. This holds for the game's page, too.
+
+In the lab the opening came after 59.4 s before, after 23.9 s with the first change, and after 16.9 s with both. A phone's times are others.
+
+**What the phone is asked.** The line of the start says when the dart's page answered, when its scene stood, and when its first picture was whole. And the accept test makes three kernels in four ways: as they are, in a text of which another part changed, alone, and changed. So the next log says what a start waits for.
+
+**Checks here.** The start through the dart into the flight, the plane that slips off its tree with kernels that came later, the check of the step beside that of build 400 (right in 24 slots), seven rows of the accept test with a lost GPU among them, and the picture at rest beside that of build 410. All unit tests, and a new one for the texts. Not seen on a phone.
