@@ -5519,3 +5519,11 @@ In the lab the opening came after 59.4 s before, after 23.9 s with the first cha
 **The guard** (`test/unit_fish.js`, three tests more): all grapples are there at all five levels. Each card has its face and its picture, and the test names one that lacks it. And with 51 made-up weapons of every sort, each one is in the pack, the levels are as rare as before, and a set comes in 51% of the turns (53% today).
 
 **Checks here.** The 34 files of unit tests that touch the cards, 300 tests, all passed. The others did not run again, since only `proc/cards.js` and `proc/fish.js` changed. The parse check: 183 of 183 scripts. A game with grapples in the hand and in a set ran on the test page at 360 by 800 on the software GPU, with no error. Not seen on a phone.
+
+### Build 417: the spider asks why (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 18:12 UTC, on the talk about the flag at the post box: "Spider should say why, not who."
+
+**What it is now.** Charlotte's second answer was "Who?", and then "Do you want to put the flag down?". Now it is one line: "Why? Do you want to put the flag down?". So the talk goes: "Should we put the flag down?" "Why?" "Well, so people know." "Why? Do you want to put the flag down?" "Not really. Seems a lot of work for nobody."
+
+**Checks here.** All unit tests. The one on who says what about the flag holds the new line.

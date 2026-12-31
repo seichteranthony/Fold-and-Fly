@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 416 against the game
+### 2.1 Build 417 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 416):
+**Built** (the new code, builds 95 to 417):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -387,7 +387,7 @@ Tony, 2026-12-30, 07:17 UTC: "location based quests in the valley, where the loc
 - **The talk after it** comes in the air, 12 s after the start [Claude], with 25 s between its groups [his file].
 - **The slider puzzle** (`proc/slider.js`): three by three, always solvable in ten slides. Who is stuck for 20 s sees the next right piece rock [Claude].
 - **The Mailbox** (`proc/mailbox.js`): a red post box with its flag up. Charlotte climbs to its lock, whose puzzle is the back of a letter. The letters fall out, and their paper goes into the store: 30 squares [Claude].
-- **Whose words**: the scenes' words are Tony's, and the notes for the writer in his file never show on the screen. The talk that spots the post box is Claude's draft. In the talk about the flag Chris asks "Should we put the flag down?", Charlotte asks him back, "Do you want to put the flag down?", and he answers "Not really." (Tony, 2026-12-31, 17:55 UTC).
+- **Whose words**: the scenes' words are Tony's, and the notes for the writer in his file never show on the screen. The talk that spots the post box is Claude's draft. In the talk about the flag Chris asks "Should we put the flag down?", Charlotte says "Why?" twice and never "Who?", and asks him back: "Why? Do you want to put the flag down?". He answers "Not really." (Tony, 2026-12-31, 17:55 UTC, and 18:12: "Spider should say why, not who.").
 - **The test page** `story/`: the game with saves of its own, where a scene can be played again (`story/README.md`).
 
 ## 5. The world
