@@ -1512,6 +1512,7 @@ require('./unit_mount.js')(F, test); // the mountain at the valley's head (test/
 require('./unit_small.js')(F, test); // build 337: what the small viewport asks of the GPU, all along the valley (test/unit_small.js runs alone too)
 require('./unit_paint.js')(F, test); // build 344: what the picture's programs and its page side must agree on (test/unit_paint.js runs alone too)
 require('./unit_kitchen.js')(F, test); // Remy's kitchen and his show
+require('./unit_story.js')(F, test); // the story scenes, the slider and the new flight lines (test/unit_story.js runs alone too)
 require('./unit_ants.js')(F, test); // the Hundred Ants: their count, their grab, their sticks and the gun
 require('./unit_sound.js')(F, test).catch((e) => test('the sound\'s tests run to their end', false, e.stack)).then(() => { // build 226: the sound (test/unit_sound.js runs alone too, in some seconds)
   console.log(out.join('\n')); console.log((out.length - fails) + ' of ' + out.length + ' passed in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');

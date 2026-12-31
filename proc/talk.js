@@ -7,13 +7,14 @@
 //   FBF.talk.hold(id, tall)                                  the same while a page about them is open, with tall m of them in sight, or ''
 //   FBF.talk.say(id, words)                                  one line. It is dropped while someone talks or a bird warns, since a joke may never hide a warning (docs/FBF_characters.md, "Rules for every line")
 //   FBF.talk.scene([[id, words], ...])                       lines that belong together. They wait for a bird that warns, and go on after it
+//   FBF.talk.busy(), FBF.talk.next()                         whether somebody speaks or is about to, and the tap that closes the bubble that stands (proc/story.js)
 // A body of the crew needs nothing more: it calls cast once, and any code may let it talk.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.talk = (function () {
   'use strict';
   const LENS = 40 * Math.PI / 180, MOUTH = [-0.175, -0.12], GLIDE = 0.45, OPEN = 0.3, GAP = 0.25, NAME = 1.6, TURN = 0.25, LOW = 0.01, NEAR = 0.008; // the viewport's lens on a face, and where the mouth stands in it (-1 to 1, from its middle); s in which its eye goes to the speaker and back, and from then until the bubble opens; s between two bubbles; s that the name shows; s in which the eye follows a face that turns; m that the eye stays over the ground, and how near the lens sees (m). The numbers are Claude's
   const last = (t) => Math.max(2.2, Math.min(7, 1.1 + 0.058 * t.length)); // how long a bubble stands (s): some 17 letters a second and a moment to find it
-  const C = new Map(), Q = [], S = { id: '', words: '', t: 0, end: 0, open: false, wait: false, told: '', low: 0, wide: 0, under: 0, floor: Infinity, named: 0, lead: 0 }; // Q: the bubbles still to come, [id, words, wait]. t: the page's time as this one began (s), end: as it ends. told: whose name showed. low, wide: where the bubble stands. under, floor: how far down the status icons under the viewport reach now, and how far down a bubble may reach (px)
+  const C = new Map(), Q = [], S = { id: '', words: '', t: 0, end: 0, open: false, wait: false, told: '', low: 0, wide: 0, under: 0, floor: Infinity, named: 0, lead: 0, n: 0 }; // n: how many bubbles stood to their end. Q: the bubbles still to come, [id, words, wait]. t: the page's time as this one began (s), end: as it ends. told: whose name showed. low, wide: where the bubble stands. under, floor: how far down the status icons under the viewport reach now, and how far down a bubble may reach (px)
   const o = { mouth: [0, 0, 0], way: [0, 1, 0], up: 1 }, way = [0, 1, 0], from = new Float64Array(6), cur = new Float64Array(6); let lift = 1, mix = 0, was = '', now0 = 0, gone = false, place = null, pinned = '', held = '', heldTall = 0;
   const top = [0, 0, 1], top0 = [0, 0, 1], cam = { eye: [0, 0, 0], mid: [0, 0, 0], top: [0, 0, 1] }; // the picture's up now, and as this look began
   function cast(id, c) { C.set(id, Object.assign({ name: id, tall: 0.06, side: -0.75, rise: 0.12 }, c)); }
@@ -27,11 +28,11 @@ FBF.talk = (function () {
     now0 = now; S.warn = E.warn; S.under = E.low; S.floor = E.floor; if (!E.on) { stop(); return; }
     if (S.id && (E.warn || !fits(S.words) || !here(S.id))) { if (S.wait) Q.unshift([S.id, S.words, true]); else Q.length = 0; close(); }
     if (S.id) { const c = C.get(S.id); if (S.open && (E.wide !== S.wide || FBF.bubble.top(E.low) > FBF.bubble.top(S.low))) S.open = false; /* the phone turned, or a new row of icons came: the bubble opens anew at its new place. Where icons go, it stays */ if (!S.open && now - S.t >= S.lead) { S.open = true; S.wide = E.wide; S.low = E.low; const at = c.spot || MOUTH; place = [E.left + (0.5 + 0.5 * at[0]) * E.size[0], (0.5 - 0.5 * at[1]) * E.size[1]]; const s = last(S.words); S.end = now + s; FBF.bubble.show(S.words, place, { wide: E.wide, low: E.low, out: E.out, s: s, seed: 3 + S.words.length % 7 }); if (S.told !== S.id) { S.told = S.id; FBF.bubble.name(c.name); S.named = now + NAME; } }
-      if (S.named && now > S.named) { S.named = 0; FBF.bubble.name(''); } if (S.open && now > S.end) close(); }
-    if (!S.id && Q.length && !E.warn && now - S.end > GAP) { const q = Q[0]; if (!here(q[0])) { Q.shift(); return; } if (!fits(q[1])) return; Q.shift(); S.lead = was === q[0] && mix > 0.99 ? 0 : OPEN; S.id = q[0]; S.words = q[1]; S.wait = q[2]; S.t = now; S.open = false; }
+      if (S.named && now > S.named) { S.named = 0; FBF.bubble.name(''); } if (S.open && now > S.end) { S.n++; close(); } }
+    if (!S.id && Q.length && !E.warn && now - S.end > GAP) { const q = Q[0]; if (!here(q[0])) { Q.shift(); S.n++; return; } if (!fits(q[1])) return; Q.shift(); S.lead = was === q[0] && mix > 0.99 ? 0 : OPEN; S.id = q[0]; S.words = q[1]; S.wait = q[2]; S.t = now; S.open = false; }
     if (!S.id && !Q.length) S.told = ''; }
   function eye(e, at, floor, dt) { // the viewport's eye (proc/pip.js's e: its place, its aim, its lens) on the one who speaks: it glides there from where it looked, and back. at: the plane's middle, floor: the ground's height there. True: it changed e
-    const to = S.id || (Q.length && !S.warn ? was : '') || (held && here(held) ? held : '') || (pinned && here(pinned) ? pinned : ''); if (!to && mix <= 0) { was = ''; top[0] = 0; top[1] = 0; top[2] = 1; return false; }
+    if (FBF.story && FBF.story.on()) floor = FBF.story.floor(); /* a story scene plays on ground of its own */ const to = S.id || (Q.length && !S.warn ? was : '') || (held && here(held) ? held : '') || (pinned && here(pinned) ? pinned : ''); if (!to && mix <= 0) { was = ''; top[0] = 0; top[1] = 0; top[2] = 1; return false; }
     if (to && to !== was) { for (let i = 0; i < 6; i++) from[i] = (was || mix > 0 ? cur[i] : e[i] - at[i % 3]); mix = 0; gone = false; was = to; keep(); here(to); for (let i = 0; i < 3; i++) way[i] = o.way[i]; lift = o.up; }
     if (!to && !gone) { gone = true; mix = 1; keep(); for (let i = 0; i < 6; i++) from[i] = cur[i]; } if (to && gone) { gone = false; keep(); for (let i = 0; i < 6; i++) from[i] = cur[i]; mix = 0; }
     mix = gone ? Math.max(0, mix - dt / GLIDE) : Math.min(1, mix + dt / GLIDE); const k = gone ? 1 - mix : mix, u = k * k * (3 - 2 * k); // u: from where it was (0) to where it goes (1)
@@ -46,6 +47,7 @@ FBF.talk = (function () {
   function pin(id) { pinned = id; }
   function hold(id, tall) { held = id; heldTall = tall; } // while a page about this character is open, the viewport stays with them and shows so many m of them from top to bottom (the crow's shop: render/shop.js). '': no more
   function open() { return S.open ? 0.5 + 0.5 * Math.sin(now0 * 19) * Math.sin(now0 * 7.3 + 1) : 0; } // how far the speaker's mouth is open now (0 to 1), for a body that has one
+  const busy = () => S.id !== '' || Q.length > 0, next = () => { if (S.id && S.open) S.end = Math.min(S.end, now0); }; // busy: somebody speaks, or a line still waits. next: a tap in a story scene closes the bubble that stands (proc/story.js)
   const other = (id) => S.id !== '' && S.id !== id; // somebody else speaks
-  return { cast: cast, pin: pin, hold: hold, top: top, say: say, scene: scene, stop: stop, tick: tick, eye: eye, open: open, here: here, other: other, S: S, NEAR: NEAR };
+  return { cast: cast, pin: pin, hold: hold, top: top, say: say, scene: scene, stop: stop, tick: tick, eye: eye, open: open, here: here, other: other, busy: busy, next: next, S: S, NEAR: NEAR };
 })();

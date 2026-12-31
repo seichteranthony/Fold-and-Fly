@@ -9,7 +9,8 @@ FBF.tale = (function () {
   const run = (pieces) => { L = pieces; t = 0; }, stop = () => { L = null; };
   function now(dt) { // the piece that stands, dt s later, or ''
     if (!L) return ''; t += dt; let a = 0; for (const s of L) { const b = a + FBF.play.read(s); if (t < b) return t < b - 0.15 ? s : ''; a = b; } L = null; return ''; }
+  function next() { if (!L) return; let a = 0; for (const s of L) { a += FBF.play.read(s); if (t < a) { t = a; return; } } } // a tap: the next piece
   function tell(w) { // once for each picture: the words that stand now
     if (w === said) return; said = w; if (!box) { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); box = document.createElement('div'); box.id = 'tale'; box.setAttribute('role', 'status'); document.body.appendChild(box); } if (w) box.textContent = w; box.classList.toggle('on', !!w); }
-  return { run: run, stop: stop, now: now, tell: tell };
+  return { run: run, stop: stop, now: now, tell: tell, next: next, busy: () => !!L };
 })();

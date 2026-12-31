@@ -14,7 +14,7 @@ FBF.camp = (function () {
   const SIZE = { chris: 1, pip: 1, gerald: 0.9, harold: 0.95, sister: 1, ants: 0.85, lenny: 0.9, remy: 0.85 }, INK = [0.10, 0.09, 0.085], BRN = [0.50, 0.32, 0.18], CHAR = [0.22, 0.13, 0.09], RED = [0.93, 0.26, 0.05], OCH = [1.0, 0.72, 0.16], HOT = [1.0, 0.93, 0.62], STONE = [0.60, 0.58, 0.55], HEAD = [0.72, 0.14, 0.08], SHADE = [0.030, 0.016, 0.014], GLOW = 16; // GLOW: a stroke that the fire's light does not change (draw.wgsl's fsU)
   const h1 = (x) => { const s = Math.sin(x * 12.9898 + 4.1) * 43758.5453; return s - Math.floor(s); }, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), ease = (u) => u * u * (3 - 2 * u);
   const make = () => ({ on: false, at: null, lit: 0, still: 0, clock: 0, last: 0, who: new Map(), from: [0, 0, 0], tried: -1e9, v: 0, view: { u: 0, s: 0, eye: [0, 0, 0], at: [0, 0, 0] } }); // on: they are called to the fire. at: its place in the world, or null. lit: how high it burns (0 to 1). who: each one who is away from the plane, by name. v: which Lenny is aboard (proc/crewlook.js's lemming). view: how far the view has gone to the camp (u, 0 to 1; proc/nav.js's visit), and where it stands and looks there
-  const away = (K, id) => K.who.has(id);
+  const away = (K, id) => K.who.has(id) || (!!K.cast && K.cast.has(id)); // cast: those who play a story scene now (proc/story.js), or none
   // ---- the place: the nearest dry and level ground that no part of the plane stands over, on the side of the eye
   const VO = { z: 0, kind: 0, slope: 0 }, TR = new Float64Array(96);
   function place(W, Sx, Wn, eye) { // or null
@@ -42,7 +42,7 @@ FBF.camp = (function () {
   }
   function quit(K) { K.on = false; K.who.clear(); K.still = 0; K.lit = 0; K.at = null; K.tried = -1e9; K.view.u = K.view.s = 0; } // no flight, or a jump in time: all are at their posts
   const light = (K) => (K.at && K.lit > 0 ? reachOf(CM.sticks) * Math.sqrt(K.lit) : 0); // how far its light reaches (m)
-  function where(K, id, out, way) { const M = K.who.get(id); if (!M) return false; out[0] = M.p[0]; out[1] = M.p[1]; out[2] = M.p[2] + 0.025; if (way && M.f) for (let c = 0; c < 3; c++) way[c] = M.f[c]; return true; } // his middle in the world, for the small viewport and the speech bubbles
+  function where(K, id, out, way) { const M = K.who.get(id); if (!M) return !!K.cast && FBF.story.where(id, out, way); out[0] = M.p[0]; out[1] = M.p[1]; out[2] = M.p[2] + 0.025; if (way && M.f) for (let c = 0; c < 3; c++) way[c] = M.f[c]; return true; } // his middle in the world, for the small viewport and the speech bubbles
   // ---- the picture: strokes in the world after the crew's own (proc/crew.js's put). pip(p, f, run) draws Pip with his feet at p, who looks along f (proc/gunner.js's guest)
   function strokes(K, W, Wn, eye, look, pip) {
     if (!K.at) return; const F9 = K.at, t = K.clock, gz = (x, y) => FBF.world.heightAt(Wn, x, y), put = FBF.crew.put, g = (a, ra, b, rb, c, m, far) => put(W, a, ra, b, rb, c, 1, -1, 0.6, m, far || 0), at = (a, d, z) => { const x = F9[0] + d * Math.cos(a), y = F9[1] + d * Math.sin(a); return [x, y, gz(x, y) + (z || 0)]; };
