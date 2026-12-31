@@ -364,7 +364,7 @@ FBF.paper = (function () {
     });
   }
   function host() { // what the dart's page gets when it runs in the game's frame (dartlab/page.js), or null: it runs by itself
-    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; return { how: r.how, parts: r.parts, teach: F.first.on(), quiet: !F.opts.O.sound, page: F.page, hand: F.hand, covered: F.splash.on(), open: () => Promise.resolve(r.before ? r.before() : 0).then(F.splash.open), // covered: the splash stands over the page until it calls open
+    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; F.splash.mark('dart'); return { how: r.how, parts: r.parts, teach: F.first.on(), quiet: !F.opts.O.sound, page: F.page, hand: F.hand, covered: F.splash.on(), made: () => F.splash.mark('made'), title: F.splash.title(), open: () => { F.splash.mark('drawn'); return Promise.resolve(r.before ? r.before() : 0).then(() => F.splash.open(true)); }, // covered: the splash stands over the page until it calls open. made: its scene stands. title: the name in matches over the splash (dartlab/title.js), or null. The page sends it up
       stop: (f) => { r.stop = f; }, skip: (f) => { r.skip = f; }, mode: (m) => { if (run === r) document.getElementById('ui').classList.toggle('opening', m === 'home'); }, done: (h) => r.end(h), fail: (why) => r.end(null, why) }; // mode: the options' button leaves the title and the opening alone
   }
   const label = (on) => { const b = document.getElementById('paper'); if (b) { b.textContent = on ? 'Skip dart' : 'Paper start'; } };
@@ -465,32 +465,101 @@ FBF.marks = (function () {
 
 </script>
 <script>
+// ---- file: dartlab/title.js
+// The game's name in matchsticks, over the start of both openings. Tony, 2026-12-30: "With matchstick art title text. The new final game name is "Acorn Airway"". And 2026-12-31, 14:38 UTC: "Also can you put the acorn airways drop over the loading nice and slow? As like progress bar? Once all letters are in place, the game is loaded and the animation begins. Both intros."
+// So the letters are the bar of the loading (build 405): while the game and the dart's page make themselves ready, the matches fall one after the other out of the sky and lay the name, letter by letter. The last one lands when all is loaded. Then the splash goes, the play begins, and Charlotte pulls the letters up out of the picture on her threads. The O of ACORN is an acorn.
+// - It stands on the page itself, over the splash and then over the opening, and no longer in the dart's picture: while a page loads there is no picture. All its moves are the browser's own (transform and opacity), planned ahead, so they go on while the page works.
+// - The game's page has it in proc/splash.js, which knows how far the start has come. The dart's page (page.js) sends it up as the play goes on, and has one of its own when it runs by itself.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.title = (function () {
+  'use strict';
+  const FALL = 1300, REST = 500, HOLD = 1.6, R = 0.088, UPLIFT = 0.40; // ms: one match's way down, and how long the whole name stands before the play begins; s of the play until the letters go up; a match's half width in units of its length; where the title's middle stands (a share of the half picture, up) [Claude's numbers]
+  const LETTER = { // each letter's width, and its matches from the cold end to the head, as x, y with y up from 0 to 2. A match is about 1 long
+    A: [1.24, [[0, 0, 0.29, 0.98], [0.31, 1.02, 0.6, 2]], [[1.24, 0, 0.95, 0.98], [0.93, 1.02, 0.64, 2]], [[0.22, 0.72, 1.06, 0.7]]],
+    C: [1.05, [[0.98, 1.86, 0.26, 2.0]], [[0.2, 1.95, 0.0, 1.04]], [[0.0, 0.97, 0.2, 0.05]], [[0.26, 0.0, 1.03, 0.13]]],
+    R: [1.05, [[0, 0, 0, 0.96]], [[0, 1.02, 0, 1.98]], [[0.02, 2.02, 0.86, 1.86]], [[0.92, 1.82, 0.88, 1.2]], [[0.86, 1.14, 0.06, 0.98]], [[0.34, 0.98, 1.05, 0.0]]],
+    N: [1.05, [[0, 0, 0, 0.96]], [[0, 1.02, 0, 1.98]], [[0.03, 1.94, 0.5, 1.04]], [[0.54, 0.98, 1.0, 0.06]], [[1.05, 0, 1.05, 0.96]], [[1.05, 1.02, 1.05, 1.98]]],
+    I: [0.12, [[0.06, 0, 0.06, 0.96]], [[0.06, 1.02, 0.06, 1.98]]],
+    W: [1.5, [[0, 2, 0.17, 1.03]], [[0.18, 0.98, 0.38, 0.02]], [[0.42, 0.02, 0.73, 1.02]], [[1.08, 0.02, 0.77, 1.02]], [[1.32, 0.98, 1.12, 0.02]], [[1.5, 2, 1.33, 1.03]]],
+    Y: [1.1, [[0.52, 1.0, 0.0, 1.9]], [[0.58, 1.0, 1.1, 1.9]], [[0.55, 0.0, 0.55, 0.95]]],
+    O: [1.24, [[0.1, 1.16, 0.2, 0.5]], [[0.22, 0.46, 0.6, 0.0]], [[1.02, 0.46, 0.64, 0.0]], [[1.14, 1.16, 1.04, 0.5]], [[-0.02, 1.22, 1.26, 1.22]], [[0.02, 1.3, 0.34, 1.74]], [[1.22, 1.3, 0.9, 1.74]], [[0.36, 1.78, 0.88, 1.78]], [[0.62, 1.8, 0.7, 2.16]]] }; // an acorn: the nut, the cap and its stem
+  const rnd = (i) => { const q = Math.sin(127.1 * i + 311.7) * 43758.5453; return q - Math.floor(q); }, n1 = (v) => Math.round(v * 10) / 10;
+  const LINES = ['ACORN', 'AIRWAY'], GAP = 0.34, ROW = 2.62, GLY = [], STICK = []; let WIDE = 0;
+  LINES.forEach((w, r) => { const len = [...w].reduce((s, c) => s + LETTER[c][0], 0) + GAP * (w.length - 1); WIDE = Math.max(WIDE, len); let x = -0.5 * len; for (const c of w) { const L = LETTER[c], g = { c: c, x: x, y: (1 - r) * ROW - 2.31, w: L[0], n: GLY.length, first: STICK.length, last: 0 }; GLY.push(g); for (const S of L.slice(1)) for (const s of S) { const i = STICK.length, j = (k) => 0.05 * (rnd(7 * i + k) - 0.5); STICK.push({ g: g, a: [s[0] + j(1), s[1] + j(2)], b: [s[2] + j(3), s[3] + j(4)] }); } g.last = STICK.length - 1; x += L[0] + GAP; } });
+  function place(w, h) { const k = Math.min(0.86 * w / WIDE, 0.44 * h / 4.7); return { k: k, x: 0.5 * w, y: 0.5 * h - Math.min(0.5 * h * UPLIFT, 0.43 * h - 2.4 * k) }; } // on a page of w by h px: the px of a unit, and the title's middle
+  // ---- The picture: each match by the page's own brush (render/quill.js), in the colors of the openings, which are always light
+  const TAN = '#dbb27a', BROWN = '#8a5a2e', INK = '#1f1d1a', PAPER = '#f8f5ed', RED = '#c23420', DEEP = '#8d1f12', GOLD = '#d9a23a';
+  const P = (d, c, m) => '<path d="' + d + '" fill="' + c + '"' + (m || '') + '/>', svg = (cls, x, y, w, h, s, st) => '<svg class="' + cls + '" xmlns="http://www.w3.org/2000/svg" viewBox="' + [x, y, w, h].map(n1).join(' ') + '" style="width:' + n1(w) + 'px;height:' + n1(h) + 'px;' + (st || '') + '" aria-hidden="true">' + s + '</svg>';
+  function match(i, l, w) { // the match i, l px long and w px wide, along x with its head to the right, about its middle: paper round it, the wood, its shaded side, a line of ink, and a head that stands a little apart
+    const Q = FBF.quill, h = Math.max(0.5 * l, l - 1.55 * w) - 0.5 * l, a = -0.5 * l, bow = 0.05 * l * (rnd(21 * i) - 0.5), way = (y, x0, x1) => Array.from({ length: 5 }, (_, j) => { const f = j / 4; return [x0 + (x1 - x0) * f, y + bow * 4 * f * (1 - f)]; }), r = 0.62 * w, c = h + 0.12 * w + 0.86 * r, blob = 'M' + Array.from({ length: 12 }, (_, j) => { const u = j * Math.PI / 6, q = 1 + 0.10 * (rnd(31 * i + j) - 0.5); return n1(c + 0.98 * r * q * Math.cos(u) * (Math.cos(u) < 0 ? 0.86 : 1.06)) + ' ' + n1(r * q * Math.sin(u)); }).join('L') + 'Z';
+    const wood = Q.stroke(way(0, a, h), w, { even: true, seed: i + 1, dry: 0, land: 0.5, lift: 1, rough: 0.10, streak: 0 }), side = Q.stroke(way(0.24 * w, a + 0.02 * l, h - 0.02 * l), 0.56 * w, { even: true, seed: i + 60, dry: 0.3, land: 1, lift: 0.4 * l, rough: 0.2, streak: 5 }), line = Q.stroke(way(0.46 * w, a, h), 0.20 * w, { even: true, seed: i + 120, dry: 0, land: 2, lift: 6, rough: 0.3, streak: 0 });
+    return '<path d="' + wood + blob + '" fill="' + PAPER + '" stroke="' + PAPER + '" stroke-width="' + n1(0.55 * w) + '" stroke-linejoin="round"/>' + P(wood, TAN) + P(side, BROWN, ' fill-opacity="0.92"') + P(line, INK, ' fill-opacity="0.85"') + '<path d="' + blob + '" fill="' + RED + '" stroke="' + DEEP + '" stroke-width="' + n1(0.13 * w) + '"/>' + '<ellipse cx="' + n1(c + 0.05 * r) + '" cy="' + n1(0.42 * r) + '" rx="' + n1(0.72 * r) + '" ry="' + n1(0.40 * r) + '" fill="' + DEEP + '" fill-opacity="0.6"/><ellipse cx="' + n1(c - 0.1 * r) + '" cy="' + n1(-0.42 * r) + '" rx="' + n1(0.34 * r) + '" ry="' + n1(0.15 * r) + '" fill="#ffe9dc" fill-opacity="0.9"/>'; }
+  function nut(k) { // the acorn inside the O: a wash of gold for the nut and one of brown for the cap, with its scales
+    const at = (L) => 'M' + L.map(([a, b]) => n1(a * k) + ' ' + n1(-b * k)).join('L') + 'Z', Q = FBF.quill; let s = P(at([[0.12, 1.2], [1.12, 1.2], [1.04, 0.5], [0.86, 0.22], [0.62, 0.02], [0.38, 0.22], [0.2, 0.5]]), GOLD, ' fill-opacity="0.85"') + P(at([[0.66, 1.2], [1.12, 1.2], [1.04, 0.5], [0.86, 0.22], [0.62, 0.02], [0.8, 0.5]]), BROWN, ' fill-opacity="0.35"') + P(at([[0.0, 1.24], [1.24, 1.24], [1.18, 1.44], [0.92, 1.76], [0.62, 1.84], [0.32, 1.76], [0.06, 1.44]]), BROWN, ' fill-opacity="0.8"');
+    for (let i = 0; i < 6; i++) s += P(Q.stroke([[0.12 + 0.17 * i, 1.28], [0.24 + 0.14 * i, 1.5], [0.36 + 0.10 * i, 1.72]].map(([a, b]) => [a * k, -b * k]), 0.05 * k, { seed: 40 + i, dry: 0 }), INK, ' fill-opacity="0.7"'); return P(Q.stroke([[0.26, 0.98], [0.28, 0.7], [0.38, 0.42]].map(([a, b]) => [a * k, -b * k]), 0.07 * k, { seed: 9 }), '#fff6df', ' fill-opacity="0.8"').replace(/^/, s); }
+  const CSS = '.title9{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:31}.title9 div,.title9 svg{position:absolute;display:block;overflow:visible}.title9 .t{left:0;top:0;transform-origin:0 0}.title9 .l,.title9 .g{left:0;top:0;width:0;height:0}.title9 .g{animation:sway9 4s ease-in-out infinite alternate}.title9 .n,.title9 .h{opacity:0}.title9 .h{width:1px;transform-origin:50% 100%;background:rgba(31,29,26,.75)}.title9 .m{transform:translateY(-200vh)}.title9 .f{opacity:0;background:radial-gradient(closest-side,rgba(249,246,239,.86),rgba(249,246,239,.74) 55%,rgba(249,246,239,0))}@keyframes sway9{from{transform:rotate(-.45deg)}to{transform:rotate(.45deg)}}@media (prefers-reduced-motion:reduce){.title9 .g{animation:none}}';
+  function picture(k, y) { // the whole title, k px to a unit and its middle y px under the page's top edge: the letters, each with its threads and its matches, about the title's own middle
+    const a = 0.86 * WIDE * k, b = 3.7 * k; let o = '<div class="f" style="left:' + n1(-a) + 'px;top:' + n1(-b) + 'px;width:' + n1(2 * a) + 'px;height:' + n1(2 * b) + 'px"></div>'; /* mist lies behind the name, as it does between the hills of an ink painting */ for (const g of GLY) { const x = k * (g.x + 0.5 * g.w), top = -y; let s = ''; // (each letter turns about the place where her threads leave the picture)
+      for (const e of g.w < 0.5 ? [0.5] : [0.18, 0.82]) { const b = -k * (g.y + (g.c === 'C' ? 1.9 : g.c === 'O' ? 1.75 : 1.97)) - top; s += '<div class="h" style="left:' + n1(k * g.w * (e - 0.5)) + 'px;top:-30px;height:' + n1(b + 30) + 'px"></div>'; }
+      if (g.c === 'O') s += svg('n', 0, -2 * k, 1.24 * k, 2.1 * k, nut(k), 'left:' + n1(-0.5 * k * g.w) + 'px;top:' + n1(-k * (g.y + 2) - top) + 'px');
+      for (let i = g.first; i <= g.last; i++) { const q = STICK[i], dx = q.b[0] - q.a[0], dy = q.a[1] - q.b[1], l = k * Math.hypot(dx, dy), w = 2 * R * k, a = Math.atan2(dy, dx), cx = k * (0.5 * (q.a[0] + q.b[0]) - 0.5 * g.w), cy = -k * (g.y + 0.5 * (q.a[1] + q.b[1])) - top, bw = l + 2 * w, bh = 3 * w; s += svg('m', -0.5 * bw, -0.5 * bh, bw, bh, match(i, l, w), 'left:' + n1(cx - 0.5 * bw) + 'px;top:' + n1(cy - 0.5 * bh) + 'px').replace('class="m"', 'class="m" data-a="' + a.toFixed(3) + '" data-y="' + n1(cy) + '"'); }
+      o += '<div class="l" style="left:' + n1(x) + 'px;top:' + n1(top) + 'px"><div class="g" style="animation-duration:' + (3.4 + 1.7 * rnd(g.n + 3)).toFixed(2) + 's;animation-delay:-' + (3 * rnd(g.n + 9)).toFixed(2) + 's">' + s + '</div></div>'; }
+    return o; }
+  function make(box) { // the title on the page, with no match in it yet. It goes into the element box
+    const el = document.createElement('div'), css = document.createElement('style'), W = innerWidth, H = innerHeight, at = place(W, H), t = document.createElement('div'); css.textContent = CSS; el.className = 'title9'; el.setAttribute('role', 'img'); el.setAttribute('aria-label', 'Acorn Airway'); t.className = 't'; t.innerHTML = picture(at.k, at.y); el.append(css, t); box.appendChild(el);
+    const all = (q, e) => ((e || el).querySelectorAll ? [...(e || el).querySelectorAll(q)] : []), M = all('.m'), L = all('.l'), T = { el: el, n: 0, up: up, lay: lay, finish: finish, begun: () => { const t = now() + 30; let j = T.n; while (j > 0 && on[j - 1].at > t) j--; return j; }, gone: false }, now = () => performance.now(), still = !!globalThis.matchMedia && matchMedia('(prefers-reduced-motion:reduce)').matches, run = (e, K, o) => (e && e.animate ? e.animate(K, Object.assign({ fill: 'both' }, o)) : null), on = STICK.map(() => null), done = []; let next = 0, mist = false;
+    const size = () => { const q = place(innerWidth, innerHeight), s = q.k / at.k; t.style.transform = 'translate(' + n1(q.x) + 'px,' + n1(q.y) + 'px)' + (Math.abs(s - 1) > 1e-3 ? ' scale(' + s.toFixed(4) + ')' : ''); }; size(); if (globalThis.addEventListener) addEventListener('resize', size); // the phone turned while it loads: the letters keep their places in the name
+    function drop(i, wait) { // the match i falls after wait ms, with a slow turn, and settles
+      const e = M[i], a = e ? +e.dataset.a : 0, y = e ? +e.dataset.y : 0, s = rnd(9 * i) < 0.5 ? -1 : 1, b = a + s * (1.6 + 2.2 * rnd(5 * i)), dx = 70 * (rnd(11 * i) - 0.5), D = [], f = (x, y1, r) => 'translate(' + n1(x) + 'px,' + n1(y1) + 'px) rotate(' + r.toFixed(3) + 'rad)', g = STICK[i].g;
+      D.push(still ? run(e, [{ opacity: 0, transform: f(0, 0, a) }, { opacity: 1, transform: f(0, 0, a) }], { duration: 400, delay: wait }) : run(e, [{ transform: f(dx, -y - 60, b), easing: 'cubic-bezier(.36,.02,.42,1)' }, { transform: f(0, 2.4, a - s * 0.07), offset: 0.84, easing: 'ease-in-out' }, { transform: f(0, 0, a) }], { duration: FALL, delay: wait }));
+      if (i === g.last && L[g.n]) { for (const h of all('.h', L[g.n])) D.push(run(h, [{ opacity: 0.55, transform: 'scaleY(0)' }, { opacity: 0.55, transform: 'scaleY(1)' }], { duration: 320, delay: wait + FALL - 120, easing: 'ease-out' })); for (const q of all('.n', L[g.n])) D.push(run(q, [{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: wait + FALL - 200 })); } // a whole letter gets her threads
+      on[i] = { at: now() + wait, D: D }; }
+    function lay(to, gap) { // the matches up to the number to fall, one each gap ms. Those that have not begun yet take the new pace
+      if (T.gone) return; const t0 = now(), j = T.begun(); if (!mist && to > 0) { mist = true; run(all('.f')[0], [{ opacity: 0 }, { opacity: 1 }], { duration: 2500 }); } next = Math.max(t0, j > 0 ? on[j - 1].at + gap : 0); for (let i = j; i < T.n; i++) { for (const a of on[i].D) if (a) a.cancel(); on[i] = null; } T.n = j; for (; T.n < Math.min(to, STICK.length); T.n++) { drop(T.n, next - t0); next += gap; } }
+    function finish(gap) { // all is loaded: the matches that are left, and then it resolves
+      lay(STICK.length, gap); const l = on[STICK.length - 1]; const a = l && l.D[0]; return new Promise((res) => setTimeout(res, l ? Math.max(0, l.at - now()) + FALL + REST : 0)).then(() => (a && a.finished && !T.gone ? a.finished.then(() => {}, () => {}) : 0)); } // (finished: a page that works begins them late)
+    function up() { // she lets each letter dip a little and pulls it up out of the picture. A name that is not whole yet goes the same way
+      if (T.gone) return; T.gone = true; if (globalThis.removeEventListener) removeEventListener('resize', size); const far = innerHeight / 2 + 6 * at.k; L.forEach((e, i) => run(e, still ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none', easing: 'ease-in-out' }, { transform: 'translateY(' + n1(0.3 * at.k) + 'px)', offset: 0.22, easing: 'cubic-bezier(.5,0,.9,.5)' }, { transform: 'translateY(' + n1(-far) + 'px)' }], { duration: 1150, delay: 60 * i })); run(all('.f')[0], [{ opacity: mist ? 1 : 0 }, { opacity: 0 }], { duration: 900 }); setTimeout(() => el.remove(), 1200 + 60 * L.length); }
+    return T; }
+  // ---- How far the start has come. A start has some marks that it passes, each at its own time, and the last start on this device tells about when. The matches fall at an even pace over the whole of it, and none falls before the marks are through that came before it the last time
+  function pace(last, got, now, slow, lie) { // the last start's marks in ms, with all for the whole of it; got: the marks passed in this one; now: ms since the page opened; slow: ms between two matches at the least; lie: how many have begun to fall. It returns { to: how many may fall by now, gap: ms from one to the next }
+    let cap = last.all, end = last.all, at = 0; for (const k in last) if (k !== 'all') { if (got[k] === undefined) cap = Math.min(cap, last[k]); else if (last[k] >= at) { at = last[k]; end = got[k] + last.all - last[k]; } } // (end: when this start should be through, by the latest mark)
+    const n = STICK.length; return { to: Math.min(n - 1, Math.max(1, Math.floor(n * cap / last.all))), gap: Math.max(slow, (end - now) / Math.max(1, n - lie)) }; }
+  return { make: make, pace: pace, place: place, picture: picture, STICK: STICK, GLY: GLY, HOLD: HOLD, FALL: FALL, REST: REST };
+})();
+
+</script>
+<script>
 // ---- file: proc/splash.js
 // The splash over the start of an opening. Tony, 2026-12-31, 00:21 UTC: "Take a static shot of the first geometry and animate it as a splash to cover the rest of processing then dismiss is and fade it into the scene and letters. Put a little load rotor on."
 // - The shot is the opening's own first picture, taken once from the dart's page itself (tools/splash/) and kept in two layers in assets/splash/: the land and the wood, and the dart with what lies round it. The near layer moves more than the far one, as if the eye came a little nearer, and petals fall. A page as wide as it is high or wider gets the wide shot.
 // - A start that goes on with a saved flight ('back') has one too (Tony, 2026-12-31, 01:57 UTC, to "Should I make a splash for saved flights too, and put it live?": "Make it and put it live"). Its picture is the last one of that flight: as the page hides, proc/main.js's leave draws once more, shoot takes it from the canvas, and it goes into the store as 'view' with a save of the same state. A flight saved later than its picture (the page ended with no time to hide), or a page of another shape, has the petals and the rotor alone.
 // - All of its moves are the browser's own (transform and opacity), so they go on while the page works. The rotor is the pickup's four blades (render/marks.js).
+// - The name of the game is the bar of the loading (build 405; Tony, 2026-12-31, 14:38 UTC: "Also can you put the acorn airways drop over the loading nice and slow? As like progress bar? Once all letters are in place, the game is loaded and the animation begins. Both intros."): its matches fall as the start passes its marks (dartlab/title.js), and the splash goes once the last one lies. How long each mark took is kept for the next start's pace.
 // - It comes before the rest of the page is there: build.py puts this module, and the few that it needs, right under it (FIRST). So how a start begins is worked out here, once (how: proc/paper.js's wants).
 // - The dart's page holds its play still under it until the painter has finished the first picture (dartlab/page.js), and so does the game with a saved flight (proc/main.js's under). Then open: the layers come to rest where the live picture has them, the splash fades, and the play begins with the fade, so the letters fly into it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.splash = (function () {
   'use strict';
-  const F = FBF, DIR = 'assets/splash/', WIDE = { house: 0.93, pack: 0.93, lift: 0.75 }, REST = 700, FADE = 900, LEAD = 350, SIZE = 9e5, GOOD = 0.8, NEAR = 1.25; // WIDE: the page's width over its height from which the wide shot serves (the openings' eye keeps its width up to there: dartlab/house.js's camera). ms: the layers' way to rest, the fade, and how long the fade waits for them. SIZE, GOOD: the pixels of a flight's own picture at the most, and its JPEG's quality. NEAR: how many times the page's shape its shape may be [Claude's numbers]
-  let el = null, layers = [], going = null;
+  const F = FBF, DIR = 'assets/splash/', WIDE = { house: 0.93, pack: 0.93, lift: 0.75 }, REST = 700, FADE = 900, LEAD = 350, SIZE = 9e5, GOOD = 0.8, NEAR = 1.25, SLOW = 70, KEEP = 'fbf2.start', FIRST = { page: 900, gpu: 1500, dart: 1700, made: 5000, drawn: 6500, work: 8500, all: 9000 }; // SLOW: ms between two of the name's matches at the least. FIRST: a start with no earlier one to go by: ms until the page's modules run, its GPU is there, the dart's page asks for its host, its scene stands, its first picture is whole, and the game's own long work is done.   WIDE: the page's width over its height from which the wide shot serves (the openings' eye keeps its width up to there: dartlab/house.js's camera). ms: the layers' way to rest, the fade, and how long the fade waits for them. SIZE, GOOD: the pixels of a flight's own picture at the most, and its JPEG's quality. NEAR: how many times the page's shape its shape may be [Claude's numbers]
+  let el = null, layers = [], going = null, name = null, last9 = FIRST, got = {}, whole = null, told = false; // name: the matches over an opening's splash, got: this start's marks, whole: the last matches fall, told: this start was a longer one than usual
   const shot = (how, asp) => DIR + how + (asp > WIDE[how] ? '_wide' : '_tall');
   function show(how) {
     const box = document.getElementById('splash'); if (!box || !how) { if (box) box.remove(); return; } el = box; const asp = innerWidth / Math.max(1, innerHeight), pics = how === 'back' ? [] : ['far', 'near']; let n = 0; layers = pics.map((k) => { const i = document.createElement('img'); i.className = k; i.alt = ''; i.onload = () => { if (++n === 2) box.classList.add('seen'); }; i.src = shot(how, asp) + '_' + k + '.webp'; return i; }); // (both layers come at once)
-    box.append(...layers); sky(box); box.hidden = false; if (how === 'back') last(box, asp);
+    box.append(...layers); sky(box); box.hidden = false; if (how === 'back') last(box, asp); else if (how !== 'lift' && F.title) { try { const q = JSON.parse(localStorage.getItem(KEEP)); if (q && Object.keys(FIRST).every((k) => q[k] > 0)) last9 = q; } catch (e) { /* no storage */ } name = F.title.make(document.body); mark(''); }
+  }
+  function mark(k) { // the start has come so far, and more matches may fall
+    if (!name || whole) return; if (FIRST[k] && got[k] === undefined) got[k] = performance.now(); const q = F.title.pace(last9, got, performance.now(), SLOW, name.begun()); name.lay(q.to, q.gap);
   }
   function sky(box) { // the petals and the rotor
     const air = document.createElement('div'), rotor = document.createElement('div'); air.className = 'air'; for (let i = 0; i < 7; i++) { const p = document.createElement('i'); const z = (11 + 3.1 * ((3 * i) % 7)).toFixed(0); p.style.cssText = 'left:' + (8 + 97 * ((i * 0.618) % 1)).toFixed(0) + 'vw;width:' + z + 'px;height:' + z + 'px;animation-duration:' + (7 + 1.3 * ((2 * i) % 5)).toFixed(1) + 's;animation-delay:' + (-1.9 * i).toFixed(1) + 's'; air.appendChild(p); }
     rotor.className = 'rotor'; rotor.innerHTML = '<svg viewBox="-24 -24 48 48" aria-hidden="true">' + F.marks.blades((n, a) => (n === 'ink' ? 'rgba(31,29,26,' : 'rgba(249,246,238,') + a + ')') + '</svg>'; box.append(air, rotor);
   }
-  function wait() { // build 399: from the dart to the plane that it found: the same paper with its petals and the rotor, until the picture of the plane on the road is whole (proc/main.js's under). Where the dart could not come, the splash still stands and serves
+  function wait() { if (name) name.up(); // build 399: from the dart to the plane that it found: the same paper with its petals and the rotor, until the picture of the plane on the road is whole (proc/main.js's under). Where the dart could not come, the splash still stands and serves
     if (el && !going) return; const box = document.createElement('div'); box.id = 'splash'; box.setAttribute('role', 'status'); box.setAttribute('aria-label', 'Loading'); layers = []; going = null; el = box; sky(box); document.body.appendChild(box); box.classList.add('seen'); if (box.animate) box.animate([{ opacity: 0 }, { opacity: 1 }], 300);
   }
   function say(text) { // build 400: a line under the rotor, for a wait that is longer than a start's (proc/main.js's build)
-    if (!el || going) return; const w = document.createElement('div'); w.className = 'word'; w.textContent = text; el.append(w);
+    told = true; if (!el || going) return; const w = document.createElement('div'); w.className = 'word'; w.textContent = text; el.append(w);
   }
   function last(box, asp) { // the last picture of the saved flight, when there is one that belongs to it
     const bare = () => { box.classList.add('seen'); }; if (!(F.store.when('view') >= F.store.when('flight'))) { bare(); return; } F.store.get('view').then((b) => { if (!b || going) { bare(); return; } const i = document.createElement('img'), url = URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); i.className = 'far'; i.alt = ''; i.onerror = bare; i.onload = () => { URL.revokeObjectURL(url); const q = i.naturalWidth / Math.max(1, i.naturalHeight) / asp; if (!going && q < NEAR && q > 1 / NEAR) { layers.push(i); box.prepend(i); void box.offsetWidth; } bare(); }; i.src = url; }, bare); // (offsetWidth: the page takes the picture in before it begins to show)
@@ -498,12 +567,15 @@ FBF.splash = (function () {
   function shoot(cv) { // what stands on the canvas cv, as a JPEG's bytes. It has to come in the same task as the drawing, since a canvas of the GPU is empty after that. null: there is no picture
     try { const s = Math.min(1, Math.sqrt(SIZE / (cv.width * cv.height))), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.round(s * cv.width); c.height = Math.round(s * cv.height); x.drawImage(cv, 0, 0, c.width, c.height); const d = x.getImageData(0, c.height >> 1, c.width, 1).data; if (d.every((v, i) => v === d[i & 3])) return null; const t = atob(c.toDataURL('image/jpeg', GOOD).split(',')[1]), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b.buffer; } catch (e) { return null; }
   }
-  function open() { // the splash goes. It resolves as the live picture begins to show through it, or at once with no splash
+  function open(plays) { // the splash goes. It resolves as the live picture begins to show through it, or at once with no splash. plays: an opening begins, so the name gets its last matches first, and it stays for the opening's page to send up. Else it goes with the splash
+    if (name && !plays) name.up(); else if (name && !name.gone && !going) { if (!whole) { got.all = performance.now(); if (!told) try { localStorage.setItem(KEEP, JSON.stringify(got)); } catch (e) { /* the next start goes by the first one's numbers */ } whole = name.finish(SLOW).then(shut); } return whole; } return shut();
+  }
+  function shut() {
     if (going || !el) return going || Promise.resolve(); const box = el; for (const i of layers) { i.style.transform = getComputedStyle(i).transform; i.style.animation = 'none'; } void box.offsetWidth; box.classList.add('gone'); for (const i of layers) { i.style.transition = 'transform ' + REST + 'ms cubic-bezier(0.3, 0, 0.2, 1)'; i.style.transform = 'none'; }
     going = new Promise((res) => setTimeout(() => { box.style.transition = 'opacity ' + FADE + 'ms ease-in-out'; box.style.opacity = '0'; setTimeout(() => { box.remove(); if (el === box) el = null; }, FADE + 100); res(); }, LEAD)); return going;
   }
   let how = ''; if (typeof document !== 'undefined' && document.getElementById('splash')) { const qs = new URLSearchParams(location.search); if (qs.get('feathers') === null) F.store.open(); how = F.paper.wants(qs, Date.now()); show(how); } // (a page with ?feathers keeps nothing: proc/main.js)
-  return { how: () => how, on: () => !!el && !going, open: open, wait: wait, say: say, shot: shot, show: show, shoot: shoot };
+  return { mark: mark, title: () => name, how: () => how, on: () => !!el && !going, open: open, wait: wait, say: say, shot: shot, show: show, shoot: shoot };
 })();
 
 </script>
@@ -586,7 +658,7 @@ FBF.splash = (function () {
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b404', title: 'Pip sits in his cabin, and small guns go onto slips', date: '2026-12-31' };
+FBF.BUILD = { id: 'b405', title: 'The name of the game is the loading bar', date: '2026-12-31' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -22288,7 +22360,7 @@ FBF.main = (function () {
   }
 
   const AT = {}, SLOW = [0, 0, 0, 0]; // build 399: when each part of this page's start was through (ms since the page opened), and the refreshes of more than 50 ms while the dart flew: how many and the longest, before the plane stood ready and after
-  const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); };
+  const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); F.splash.mark(k); }; // (the letters over the splash go by some of them)
   function began() { // the start in one line, for the reports
     const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture' }, l = Object.keys(AT).sort((a, b) => AT[a] - AT[b]).map((k) => NAMES[k] + ' ' + (AT[k] / 1000).toFixed(1));
     return 'the start (s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
@@ -22307,7 +22379,7 @@ FBF.main = (function () {
     const made = stand(done).then((why) => [why, null], (e) => ['', e]); const hand = await flown; past('tree'); if (G.gpu && G.gpu.most) G.gpu.most(Infinity); let [why, e] = await made; if (G.gpu && G.gpu.gone) { e = null; why = await stand(null); } /* (the phone took the GPU back while the dart flew) */ if (e) throw e; return [hand, why];
   }
   async function boot() {
-    const $ = (id) => document.getElementById(id);
+    const $ = (id) => document.getElementById(id); F.splash.mark('page');
     G.canvas = $('cv'); G.el.status = $('status');
     G.el.pip = $('pip'); G.el.pipSay = $('pipSay'); // build 198: the bird camera's window
     if (G.el.pip) { ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => G.el.pip.addEventListener(n, (e) => pipTouch(e, i))); G.el.pip.addEventListener('contextmenu', (e) => e.preventDefault()); if (window.ResizeObserver) new ResizeObserver(function () { pipPlace(); }).observe($('top')); }

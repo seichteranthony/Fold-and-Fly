@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 404 against the game
+### 2.1 Build 405 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 404):
+**Built** (the new code, builds 95 to 405):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -288,7 +288,8 @@ The run's loop is not built. The new code has the matchstick plane's flight alon
 - The scene at the tree waits for the parts of the first plane: 393 sticks and 130 squares today. With fewer, the page says what is missing, and another dart flies on with the parts. [Claude's reading of "too few parts to build the first plane".]
 - The plane starts whole in the largest size that the parts make, up to what the device carries (15.8), with its cabin from two engines on, and the parts that are left go into the stock. Home leads to the first plane.
 - It stands on the road within 60 m of the valley's own from the tree's station, where the road goes on the straightest. No tree's crown reaches over it. [Claude's]
-- **The splash** [b391; `proc/splash.js`; Tony, 2026-12-31, 00:21 UTC: "Take a static shot of the first geometry and animate it as a splash to cover the rest of processing then dismiss is and fade it into the scene and letters. Put a little load rotor on."]: while the page loads and paints the opening, a still of its first picture covers it, with a near layer and a far one that move a little, some falling petals and a small rotor. When the scene is whole the splash comes to rest on it and fades, and the title's matches fly into the fade. When an opening's first picture changes, take the still again (`tools/splash/`).
+- **The splash** [b391; `proc/splash.js`; Tony, 2026-12-31, 00:21 UTC: "Take a static shot of the first geometry and animate it as a splash to cover the rest of processing then dismiss is and fade it into the scene and letters. Put a little load rotor on."]: while the page loads and paints the opening, a still of its first picture covers it, with a near layer and a far one that move a little, some falling petals and a small rotor. When the scene is whole the splash comes to rest on it and fades. When an opening's first picture changes, take the still again (`tools/splash/`).
+  - **The name of the game is the bar of the loading** [b405; `dartlab/title.js`; Tony, 2026-12-31, 14:38 UTC: "Also can you put the acorn airways drop over the loading nice and slow? As like progress bar? Once all letters are in place, the game is loaded and the animation begins. Both intros."]: over the splash of both openings the matches fall one after the other, from above, and lay the name letter by letter as the start goes on. The last one lands when all is loaded. Then the splash goes, the opening begins, and Charlotte soon pulls the letters up on her threads [the marks, the pace and the pull: Claude].
   - **A saved flight has one too** [b395; Tony, 2026-12-31: "Make it and put it live"]: the last picture of that flight, taken as the page hides, with the petals and the rotor. The flight goes on from that very picture, with the view where it stood. With no picture that fits, the petals and the rotor stand alone [Claude].
 
 Tony's calls on the run (2026-12-02):
