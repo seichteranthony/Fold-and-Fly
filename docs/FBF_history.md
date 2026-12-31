@@ -5527,3 +5527,13 @@ In the lab the opening came after 59.4 s before, after 23.9 s with the first cha
 **What it is now.** Charlotte's second answer was "Who?", and then "Do you want to put the flag down?". Now it is one line: "Why? Do you want to put the flag down?". So the talk goes: "Should we put the flag down?" "Why?" "Well, so people know." "Why? Do you want to put the flag down?" "Not really. Seems a lot of work for nobody."
 
 **Checks here.** All unit tests. The one on who says what about the flag holds the new line.
+
+### Build 418: the hand picks the card you touch, large discards, and the log (2026-12-31)
+
+**Why.** Tony, 17:43 UTC: "When dragging cards, the discard should pop out into the mid right area and enlarge, to make discarding clearly understandable and easy. Do a look and feel pass on card selection. I keep pulling a different card than I expect." And: "the notification text box, and dialog history (not current active) should be in a scrollable log that fades opacity when not active and no new items, and hides to an icon on minimize button." 18:30, on the test page: "Put them live".
+
+**What was wrong with the hand.** It rose nearly one card's width under the finger, and since the titles lie tilted, the way up counted as a way sideways too. A thumb that leaned left got its card 37 times in 100.
+
+**What changed.** The hand lies still. The way sideways chooses, the way up pulls, and the chosen card stands out with room beside it. While a card is out, the discards stand large at the middle of the right side. `proc/log.js` holds the notices, the crew's past lines and the status line. Made small, it is a status icon, and a notice slips out of it and back.
+
+**Checks here.** 1020 unit tests, five of them new. In the page on the software GPU a made-up finger pulled, moved, placed and discarded the right cards in a battle, and a saved flight of build 386 went on. The log's look was checked in a browser with no GPU.

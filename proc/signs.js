@@ -5,13 +5,14 @@
 //   FBF.signs.add({ id, who, mark, tone, words, see(G, o) })
 //     who: a head of render/faces.js, or a function of G that gives one. mark: one of its marks. tone: 'good', 'count' or 'warn'. words: what it says, short
 //     draw, made: an icon that is no head. draw(who) gives its picture (its name comes from who), and made(q) hears once that its element is there (q.i), so the page can give it a finger. first: it stands before the others, next to the matches (build 363: render/chest.js)
+//     always: its icon shows on the ground and in a pause too. quiet: it says no words as it comes (both build 418: proc/log.js)
 //     see: is the effect there now. G is the page's state (proc/main.js). It may write how full the ring is into o.v (0 to 1), and a number into o.n
 // It costs little: the effects are asked 8 times a second, and the page changes only when an icon comes, goes or moves its ring by a hundredth.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.signs = (function () {
   'use strict';
   const SG = { beat: 0.125, stay: 0.7, say: 2.6 }; // s between two looks; how long an effect must be gone before its icon goes, so none flickers; how long its words stand. Claude's numbers
-  const L = [], S = { t: -1e9, on: false, n: 0 }; let box = null; // n: how many icons show
+  const L = [], S = { t: -1e9, on: false, n: 0, more: 0 }; let box = null; // n: how many icons show. more: px that something else takes under them (proc/log.js's slip)
   const PLACE = { all: [36, 125, 4], flat: [66, 125, 4] }, SIZE = 38, WING = 156; // px from the screen's right side and from its top, and the gap: on a phone upright, and on its side. SIZE: an icon's (its ring is 32 px wide). WING: how far from the screen's left side the plane with the engines and its chevrons reach on the upright one (render/dials.js)
   const TAKEN = PLACE.all[0] + WING + 3 * PLACE.all[2], fit = (w) => Math.min(SIZE, (w - TAKEN) / 4); // an icon's size on an upright phone w px wide
   function add(q) { L[q.first ? 'unshift' : 'push'](Object.assign({ tone: 'good', mark: '', words: '' }, q, { e: null, up: false, seen: -1e9, told: false, till: 0, face: '', look: '', v: -1, n: '' })); return q.id; }
@@ -20,18 +21,19 @@ FBF.signs = (function () {
   function words(t) { const Q = FBF.quill, k = 1.2, w = Q.width(t) * k; let s = '', u = 0; for (const ch of t) { if (ch !== ' ') s += '<path d="' + Q.glyph(ch, 1.9) + '" transform="translate(' + u.toFixed(1) + ' 0) scale(' + k + ')"/>'; u += Q.width(ch) * k; } return '<svg xmlns="http://www.w3.org/2000/svg" width="' + w.toFixed(1) + '" height="16" aria-hidden="true"><g fill="rgb(var(--ink))" stroke="rgb(var(--paper))" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke">' + s + '</g></svg>'; } // in the page's own hand, with paper round it
   function number(t) { const Q = FBF.quill, k = 1.15, w = Q.width(t) * k; let s = '', u = 12 - 0.5 * w; for (const ch of t) { s += '<path d="' + Q.glyph(ch, 2.1) + '" transform="translate(' + u.toFixed(1) + ' 7) scale(' + k + ')"/>'; u += Q.width(ch) * k; } return '<g fill="rgb(var(--ink))" stroke="rgb(var(--paper))" stroke-width="4.4" stroke-linejoin="round" paint-order="stroke">' + s + '</g>'; } // at the icon's lower right
   function room(w, h, R) { // what the icons take of the place under the viewport on a screen of w by h px, into R: how far down they and a line of their words reach (px from the top; 0: no icon shows), and how far to the left (px from the right side). The crew's bubbles stand clear of it (proc/says.js)
-    const p = h <= 600 ? PLACE.flat : PLACE.all, g = p[2], s = h <= 600 ? SIZE : fit(w), r = Math.ceil(S.n / 4); R[0] = r ? p[1] + Math.ceil(r * (s + g) - g) + 19 : 0; R[1] = r ? p[0] + Math.ceil(Math.min(4, S.n) * (s + g) - g) : 0; return R; }
+    const p = h <= 600 ? PLACE.flat : PLACE.all, g = p[2], s = h <= 600 ? SIZE : fit(w), r = Math.ceil(S.n / 4); R[0] = r ? p[1] + Math.ceil(r * (s + g) - g) + 19 + S.more : 0; R[1] = r ? p[0] + Math.ceil(Math.min(4, S.n) * (s + g) - g) : 0; return R; }
+  function slot(id) { let n = 0; for (const q of L) { if (q.id === id) return n % 4; if (q.up) n++; } return 0; } // which place of a row an icon has, from the right side
   function look() { S.t = -1e9; } // the next drawn frame asks all effects, however short ago the last look was
   const picture = (q, who) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-21 -21 42 42" width="38" height="38" aria-hidden="true">' + (q.draw ? q.draw(who) : FBF.faces.badge(who, q.mark, q.tone, q.id === 'tired')) + '</svg>';
   function attach(ui) { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); box = document.createElement('div'); box.id = 'signs'; box.setAttribute('role', 'status'); ui.insertBefore(box, ui.querySelector('#opts')); }
   function open(q, who, now) { if (!q.e) { q.e = document.createElement('div'); q.e.innerHTML = '<div class="i"></div><div class="w"></div>'; q.i = q.e.firstChild; q.w = q.e.lastChild; q.w.innerHTML = words(q.words); box.appendChild(q.e); let at = null; for (const z of L) if (z.e) { if (at) at.after(z.e); else box.prepend(z.e); at = z.e; } if (q.made) q.made(q); } // (they keep the order of the effects)
     const look = q.draw ? '' : FBF.faces.style(); if (q.face !== who || q.look !== look) { q.face = who; q.look = look; /* another critter, or another style in the options (build 376) */ q.i.innerHTML = picture(q, who); q.ring = q.i.querySelector('.v'); q.num = q.i.querySelector('.n'); q.v = -1; q.n = ''; }
-    if (!q.up) { q.up = true; q.e.className = 'sg ' + q.tone; q.e.hidden = false; q.e.setAttribute('aria-label', q.words); if (q.tone === 'warn' || !q.told) { for (const z of L) if (z.till) { z.till = 0; z.w.classList.remove('on'); } /* one line of words */ q.told = true; q.till = now + SG.say; q.w.classList.add('on'); } S.n++; } }
+    if (!q.up) { q.up = true; q.e.className = 'sg ' + q.tone; q.e.hidden = false; q.e.setAttribute('aria-label', q.words); if (!q.quiet && (q.tone === 'warn' || !q.told)) { for (const z of L) if (z.till) { z.till = 0; z.w.classList.remove('on'); } /* one line of words */ q.told = true; q.till = now + SG.say; q.w.classList.add('on'); } S.n++; } }
   function shut(q) { S.n--; q.up = false; q.till = 0; q.w.classList.remove('on'); q.e.hidden = true; }
   const O = { v: 1, n: '' };
   function tick(now, on, G) { // once a drawn frame. now: the page's time (s). on: does a flight show
     if (!box || now - S.t < SG.beat && on === S.on) return; S.t = now; S.on = on;
-    for (const q of L) { O.v = 1; O.n = ''; if (on && q.see(G, O)) { q.seen = now; open(q, typeof q.who === 'function' ? q.who(G) : q.who, now); const v = Math.round(100 * Math.max(0, Math.min(1, O.v))) / 100, n = String(O.n); if (v !== q.v) { q.v = v; q.ring.setAttribute('stroke-dashoffset', (FBF.faces.ROUND * (1 - v)).toFixed(1)); } if (n !== q.n) { q.n = n; q.num.innerHTML = n ? number(n) : ''; } } else if (q.up && (!on || now - q.seen > SG.stay)) shut(q);
+    for (const q of L) { O.v = 1; O.n = ''; if ((on || q.always) && q.see(G, O)) { q.seen = now; open(q, typeof q.who === 'function' ? q.who(G) : q.who, now); const v = Math.round(100 * Math.max(0, Math.min(1, O.v))) / 100, n = String(O.n); if (v !== q.v) { q.v = v; q.ring.setAttribute('stroke-dashoffset', (FBF.faces.ROUND * (1 - v)).toFixed(1)); } if (n !== q.n) { q.n = n; q.num.innerHTML = n ? number(n) : ''; } } else if (q.up && (!on || q.always || now - q.seen > SG.stay)) shut(q);
       if (q.till && now > q.till) { q.till = 0; q.w.classList.remove('on'); } } }
 
   // ---- The effects of today's crew, in the order of their places. Harold and Remy change nothing in the flight yet, so they have none. A gun's effects come with the guns
@@ -43,5 +45,5 @@ FBF.signs = (function () {
   add({ id: 'tired', who: 'sister', mark: 'warn', tone: 'warn', words: 'Sister is tired', see: (G, o) => { const B = crew(G); if (!B || !sat(B, 'sister') || !B.nun.tired) return false; o.v = B.nun.f; return true; } }); // the ring empties as she rests
   add({ id: 'hold', who: 'ants', mark: 'hold', words: 'The Ants hold a part', see: (G) => !!crew(G) && FBF.ants.holds(crew(G)) });
   add({ id: 'few', who: 'ants', tone: 'count', words: 'The Ants come back', see: (G, o) => { const B = crew(G); if (!B || !sat(B, 'ants') || FBF.ants.holds(B) || B.hive.n >= FBF.ants.AN.most) return false; o.n = Math.floor(B.hive.n); o.v = B.hive.n / FBF.ants.AN.most; return true; } });
-  return { SG: SG, WING: WING, S: S, L: L, add: add, attach: attach, tick: tick, room: room, look: look, words: words, picture: picture, number: number };
+  return { SG: SG, WING: WING, S: S, L: L, add: add, attach: attach, tick: tick, room: room, slot: slot, look: look, words: words, picture: picture, number: number };
 })();

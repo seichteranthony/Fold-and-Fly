@@ -1484,6 +1484,7 @@ require('./unit_rocket.js')(F, test); // the firecracker rocket
 require('./unit_frame.js')(F, test); // the following cam's frame, upright and on its side
 require('./unit_camp.js')(F, test); // the campfire and its light
 require('./unit_signs.js')(F, test); // the crew's status icons
+require('./unit_log.js')(F, test); // the log
 require('./unit_harold.js')(F, test); // Harold's voice
 require('./unit_crew.js')(F, test); // the crew aboard
 require('./unit_sister.js')(F, test); require('./unit_jump.js')(F, test); // Sister at work

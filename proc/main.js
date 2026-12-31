@@ -250,7 +250,7 @@ FBF.main = (function () {
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
     F.perf.show(G.P, G, fn); if (F.splash.on()) under();
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(G.fault + t); } } // the throws' line, and in a cruise the spider's (build 156)
-    superShow(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null); F.tags.show(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, flying() && !G.testing && BW.flying ? G.Gun.list : null, F.birdview.V.chase, performance.now()); F.jump.show(G.Crew, flying() && !G.testing && !G.C.paused && G.Crew ? G.Crew.board : null, G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight); F.says.tick(BW, performance.now() / 1000); F.signs.tick(performance.now() / 1000, flying() && !G.testing && !G.arena && !G.C.paused, G); // the crew talks (proc/says.js)
+    superShow(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null); F.tags.show(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, flying() && !G.testing && BW.flying ? G.Gun.list : null, F.birdview.V.chase, performance.now()); F.jump.show(G.Crew, flying() && !G.testing && !G.C.paused && G.Crew ? G.Crew.board : null, G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight); F.says.tick(BW, performance.now() / 1000); F.signs.tick(performance.now() / 1000, flying() && !G.testing && !G.arena && !G.C.paused, G); F.log.tick(performance.now() / 1000, !G.testing && !G.arena, flying() && !G.C.paused, !!G.fault); // the crew talks (proc/says.js)
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.apipShown) { G.apipShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
     if (G.snapEvery && G.snapNewest && fn[FN.now] - G.saveTime > F.SNAP.save * 1000) save(fn[FN.now]); // rare: a save every 10 s
   }
@@ -642,7 +642,7 @@ FBF.main = (function () {
   function save(now, sync) { // the newest whole snapshot into storage: the store copies it at once, then writes a chunk a frame; sync: every chunk now (the page hides)
     if (!G.up || !G.snapNewest || !F.store.ready() || G.arena || G.testing) return; // (up, build 399: the plane that waits behind the dart is not the player's flight, whose parts the dart carries on. arena, build 267: the combat test flies planes of its own, and the player's flight stays saved. Build 269: the accept test too)
     G.saveTime = now;
-    const p = F.store.put('flight', G.snapNewest.buf, !!sync); p.then((ok) => { const e = F.store.error(); if (!ok && e && !G.noRoom) { G.noRoom = true; status('This flight cannot be kept (' + e + '), so the next start is a new one.'); } }); // (build 408: up to build 407 nothing said so)
+    const p = F.store.put('flight', G.snapNewest.buf, !!sync); p.then((ok) => { const e = F.store.error(); if (!ok && e && !G.noRoom) { G.noRoom = true; F.log.add('', 'This flight cannot be kept (' + e + '), so the next start is a new one.'); } }); // (build 408: up to build 407 nothing said so)
     const at = F.place.note(G, SK.t), crew = F.crew.save(G.Crew); const eye = F.rig.keep(); if (sync) { F.store.put('place', at, true); F.store.put('crew', crew, true); F.store.put('eye', eye, true); } else p.then((ok) => ok && F.store.put('place', at)).then((ok) => ok && F.store.put('crew', crew)).then((ok) => { if (ok) F.store.put('eye', eye); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js). And what the crew keeps (proc/crew.js), and where the view stands (proc/rig.js)
   }
   function leave() { // the page hides. After the save of what there is (above), the game draws once more, without a step, and asks for a snapshot of that same state. The picture is for the splash over the next start (proc/splash.js), and the flight goes on from there: up to build 394 it went on from up to 2 s earlier
@@ -666,7 +666,7 @@ FBF.main = (function () {
   function watchLoss(dev) { dev.lost.then(function (info) { if (G.gpu && G.gpu.dev === dev && !G.expectLoss) recover('the device was lost: ' + (info.message || info.reason)); }); }
   async function recover(why) { // a new device, then the flight from its newest snapshot, paused until a touch
     G.run = false; G.lostCount++;
-    status('The GPU reset (' + why + '). The flight goes back to its newest snapshot.');
+    F.log.add('', 'The GPU reset (' + why + '). The flight goes back to its newest snapshot.');
     const snap = G.snapNewest ? G.snapNewest.buf : null;
     G.gpu = await F.gpu.open(G.canvas, G.test);
     await build();
@@ -823,7 +823,7 @@ FBF.main = (function () {
     F.birdview.attach($('ui'), G.el.pip); F.tags.attach($('ui'), G.el.pip); F.shopview.attach($('ui'), SHOP); F.fishview.attach($('ui')); G.birdSeed = Math.floor(Math.random() * 1e6); // build 237: the birds' marks. The seed: which birds this page's flights meet
     F.jump.attach($('ui'), () => (G.Crew ? G.Crew.board : null)); // Gerald's shield (proc/jump.js)
     F.says.attach(G); // the crew's talk
-    F.first.attach($('ui')); G.waypoint = F.waypoint.make($('ui'), $('ui').firstChild); F.signs.attach($('ui')); // and their status icons (proc/signs.js)
+    F.first.attach($('ui')); G.waypoint = F.waypoint.make($('ui'), $('ui').firstChild); F.signs.attach($('ui')); F.log.attach($('ui'), $('bottom'), G.el.status); // and their status icons (proc/signs.js)
     F.cardgame.attach($('ui'), $('cardDeck'), $('cardBin')); F.towhand.attach($('ui'), { U: () => G.Tow, W: BW, gun: () => { const p = G.Tow.foot; return planeSees(p[0], p[1], p[2] + 0.03); }, see: (p) => { F.touch.screen(G.T, F.nav.vp, p[0], p[1], p[2], G.canvas.clientWidth, G.canvas.clientHeight); return G.T.s; }, live: () => BW.flying && !G.testing && !G.C.paused && G.I.live && !!G.T && G.T.o >= 0, tell: (t) => F.cardgame.tell(t), shot: (U) => TX.say('shot', U.at) }); // the grapple
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
     if ($('grows')) $('grows').onclick = F.device.again; // build 410 (Tony's call B): the show of the growing plane
