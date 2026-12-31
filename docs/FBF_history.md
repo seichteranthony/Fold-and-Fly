@@ -5403,3 +5403,26 @@ The test has 52 rounds now, 41 with two engines and 11 with five, and takes some
 **Not in it.** The dart's own flight is not saved: a page that opens again while the first dart flies starts that dart again.
 
 **Checks here.** All of `test/unit.js`, 998 tests, 13 of them new (`test/unit_store.js`, one in `test/unit_paper.js`, four in `test/unit_sound.js`), and `dartlab/test.js` with two new checks. In node with the software GPU, on the built page, each opening with the storage that the one before it left: the first start through the dart's hand-over to the plane, 11 s of it, away, and open again, with a storage that three test pages had filled; a flight that build 401 had saved; and the reset with its second tap, and the start after it. The dart's flight into a trunk and the whole scene at the tree were played through the generator and measured. Not seen or heard in a browser or on a phone.
+
+### Build 409: one ground, and a lazy stream (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 14:53 UTC: "Some areas of terrain generation have bad edge rendering or overlaps, particularly flying down steppe areas, there is some funny look close at the edge. My expectation is we are wasting a lot of draw and dinking around about ground geometry that is under other geometry. Do a clean up pass about what we generate, store, and process for navigating the map, and mind transitional edges." At 14:55: "Also the river needs love, close up its like a bowl but near it looks flat. Give it some water flowing shape to it and make the LODs blend a little better overall." And at 14:56: "Also river looks flowing too fast. It's a lazy stream, not racing worms on a track."
+
+**What was wrong at the edges.** Five things, all found in pictures of build 403 and 405:
+- The ground was made twice. The step, the trees and the rocks had the formula's (`baseZ` in `proc/valley.js`), and the picture had rows of its own, softened over 17 rows. They differed by 0.2 m on average and by up to 16 m on a wall. A mesh of 16 m with the first one was painted under the plane, over the picture's own land, with a band round it that had no stipple. Where the first one had a farm's terraces, they came and went with the plane.
+- Where a crevasse goes over into a wide place in a bend, rows of the one lay over rows of the other.
+- With the nose down the stipple stopped before the picture's lower edge: its tiles left out the ground within half of the eye's height round the point under it. The same held for the ground in front of a low eye, as in the dart's openings.
+- Beside a bridge a stripe of ground 4 m long had no stipple, and its points lay on one line: the search for a point's column took six steps at the most, and the road's columns lie farther apart there.
+- The washes had their place from the sum of all steps along a row, so where a bank of the road began they were pulled out into streaks.
+
+**One ground** (`proc/ground.js`, new). Its rows are the only ground now. `at` reads the very triangles that draw, and `fill` puts them into the step's mesh. Gone: the picture's own softening and carving in `render/land.js`, the second ground's mesh and its two passes, the terraces and the noise of 0.18 m in `baseZ`, the farm's and the stops' own levels, and the old drawing's tiles and corners that were made and never drawn while the brush draws (`R.brushed`).
+
+**What is hidden** (`veil`, `hidden` in `render/land.js`). His expectation holds in part. 54 to 65% of the land's pieces in a view's sides lay behind other land. But a px was painted twice only in 7 to 45% of the picture, since the depth comes first. Now two lines along each wall say for each direction how high the eye sees rock there, and a piece under that stays out.
+
+**The river** (`waterOn`, `streamAt`, `flowAt`, `vsWv` in `render/land.wgsl`, `wiggles` in `render/land.js`, `vsRw` in `render/rocks.wgsl`; the numbers are Claude's). Spec 5.2 has its shape and its pace. At the valley's start it had a corner, where the mountain's stream met the valley's. It runs through smoothly now (`proc/mount.js`).
+
+**The levels of detail** (`ptAt`). The points that a coarser part leaves out go over to its triangles before it begins, with their normals, their paint and their row's numbers.
+
+**What it costs, in node here, build 405 and then this one.** The step's mesh 1.2 and 0.2 ms a move, a new row 0.09 and 0.05 ms, 256 m of valley 220 and 104 KB, the painter's tables 11.7 and 8.2 MB, a read of the ground 1.7 and 1.6 to 1.9 us. The search for what is hidden takes 0.04 ms for a list of pieces, and a picture sends 72 pieces in place of 113 on a flight down the valley.
+
+**Checks here.** 986 unit tests, two of them new (`test/unit_ground.js`), run in parts. `test/unit_farm.js`, `test/unit_road.js` and one test of the ground's mesh ask the one ground now. A depth picture in node of 200 views in 20 valleys: no piece that shows was left out. On the software GPU, with the game's own page: flights in a wide valley, a canyon, a crevasse and at the start, and some thirty stills beside build 405's, with no GPU error. The stills of the dart's openings are new, since the grass reaches the picture's lower edge there now. Not seen on a phone.

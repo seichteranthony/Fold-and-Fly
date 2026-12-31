@@ -7,7 +7,6 @@
 //  - the floor's width from the balance of the sides' erosion and the bed's (Limaye and Lamb 2014), and it widens downstream as the drainage area to the power 0.3 (a 2022 study in Earth Surface Dynamics)
 //  - a steep wall outside each of the valley's bends and a gentle one inside it, with terraces on the gentle side only (unpaired: Dury; the Kentucky River's slip-off slopes)
 //  - the stream as a sine-generated curve, about 11 of its widths a bend (Langbein and Leopold 1966; a bend's radius 2 to 3 widths, Leopold and Wolman 1960)
-//  - a farm's bench terraces on slopes of 7 to 25 degrees: one riser height of 1.5 m, so a bench's width follows the slope (FAO's bench terraces)
 //  - the bed falls 1.5 m a km (the Colorado through the Grand Canyon: about 2,200 feet in 280 miles)
 // The world's scale (Tony's call 1A: "put a scaler in the setting, we might 2x everything later") multiplies every size: the valley's own numbers stand at scale 1, and a point (x, y) of the
 // world reads the valley at ((x - ox) / S, (y - oy) / S), its height times S. The plane keeps its own size.
@@ -94,7 +93,7 @@ FBF.valley = (function () {
   }
   function build(V, c) {
     const P = c > 0 ? V.chunks[c - 1].end : { x: 0, y: 0, t: 0, pu: 0, side: 0, run: 0 }, i0 = c * CH, F = (n) => new Float64Array(n);
-    const C = { i0: i0, ax: F(CH), ay: F(CH), th: F(CH), k: F(CH), D: F(CH), Wl: F(CH), Wr: F(CH), w: F(CH), cc: F(CH), ph: F(CH), farm: F(CH), trees: F(CH), z0: F(CH),
+    const C = { i0: i0, ax: F(CH), ay: F(CH), th: F(CH), sn: F(CH), cs: F(CH), k: F(CH), D: F(CH), Wl: F(CH), Wr: F(CH), w: F(CH), cc: F(CH), ph: F(CH), farm: F(CH), trees: F(CH), z0: F(CH),
       ru: F(CH), rz: F(CH), rk: new Uint8Array(CH), rs: new Int8Array(CH), rt: F(CH), rc: F(CH), rw: F(CH), bl: F(CH), br: F(CH), rh: F(CH), hs: F(CH), cv: F(CH), // the road (proc/road.js): its middle, its height, its kind, its side, how far it moves across the valley a meter of it, the cosine of that turn, half the stream's width across the valley, how steep the banks beside it are, how much of the canyon's ledge it wants to climb to, and the crevasse's share
       Xl: new Float32Array(CH * NZ1), Xr: new Float32Array(CH * NZ1), Xnl: new Float32Array(CH * NZ1), Xnr: new Float32Array(CH * NZ1), end: null };
     let x = P.x, y = P.y, t = P.t, pu = P.pu, side = P.side, run = P.run; const X = new Float64Array(NZ1), terr = [], m = new Float64Array(NZ1), mn = new Float64Array(NZ1);
@@ -103,8 +102,8 @@ FBF.valley = (function () {
     for (let q = q0; q <= q1; q++) Dq[q - q0] = rawD(V, Math.max(0, q * DQ));
     for (let j = 0; j < CH; j++) {
       const i = i0 + j, s = i * DS; weights(V, s);
-      const arg = 2 * Math.PI * s / AX.L + AX.ph, th = AX.turn * Math.sin(arg); C.th[j] = th; C.k[j] = V.kmax * Math.cos(arg);
-      if (i > 0) { x += Math.sin(th) * DS; y += Math.cos(th) * DS; } C.ax[j] = x; C.ay[j] = y;
+      const arg = 2 * Math.PI * s / AX.L + AX.ph, th = AX.turn * Math.sin(arg), sn = Math.sin(th), cs = Math.cos(th); C.th[j] = th; C.sn[j] = sn; C.cs[j] = cs; C.k[j] = V.kmax * Math.cos(arg);
+      if (i > 0) { x += sn * DS; y += cs * DS; } C.ax[j] = x; C.ay[j] = y;
       let W = 0, w = 0, om = 0, asym = 0, farm = 0, tr = 0; X.fill(0); terr.length = 0;
       for (let q = 0; q < 3; q++) { if (PK[q] < 0) continue; const T = V.places[PK[q]].T, f = WT[q]; W += f * T.W; w += f * T.w; om += f * T.omega; asym += f * T.asym; farm += f * T.farm; tr += f * T.trees;
         for (let z = 0; z < NZ1; z++) X[z] += f * T.X[z]; for (const [h, b] of T.terraces) terr.push(h, b * f); }
@@ -147,55 +146,44 @@ FBF.valley = (function () {
   }
   function slice(V, i) { const c = Math.floor(i / CH); return chunk(V, c); } // the chunk that holds slice i (made on the way)
   function deserts(V, i, xu, yu) { const C = V.chunks[i >> 7], j = i & 127; return C.z0[j] + 1.5 + C.D[j] + 0.9 * fbm(xu / 70, yu / 70, V.seed + 21, 3) + 4 * fbm(xu / 450, yu / 450, V.seed + 23, 2); } // dunes, and the plateau's broad swells
-  function baseZ(V, i, u, zd, out) { // slice i's cross-section at u (m, + to the left of the axis): the floor with its stream, a wall on each side, then the desert at the height zd. Into out
-    const C = V.chunks[i >> 7], j = i & 127, side = u >= 0 ? 1 : -1, W = side > 0 ? C.Wl[j] : C.Wr[j], X = side > 0 ? C.Xl : C.Xr, Xn = side > 0 ? C.Xnl : C.Xnr, o = j * NZ1, a = Math.abs(u), s = i * DS, zf = C.z0[j];
+  function baseZ(V, i, u, zd, out) { // the formula of slice i's cross-section at u (m, + to the left of the axis): the floor with its stream, a wall on each side, then the desert at the height zd. Into out. The ground is made from it (proc/ground.js), and the road's plan reads it before there is any (proc/road.js's bare)
+    const C = V.chunks[i >> 7], j = i & 127, side = u >= 0 ? 1 : -1, W = side > 0 ? C.Wl[j] : C.Wr[j], X = side > 0 ? C.Xl : C.Xr, o = j * NZ1, a = Math.abs(u), zf = C.z0[j];
     const D = zd - zf - 1.5, dd = Math.abs(u - C.cc[j]) * Math.cos(C.ph[j]), w = C.w[j];
-    if (a <= W) { // the floor: an apron rises 1.5 m in its last 12 m to the wall, the floodplain leans to the stream, and the channel is a parabola
-      if (dd < w / 2) { out.z = zf - (w / 9) * (1 - (2 * dd / w) * (2 * dd / w)); out.kind = KIND.water; out.slope = 0; return out; }
-      out.z = zf + 1.5 * smooth(W - 12, W, a) + Math.min(1.2, 0.004 * dd) + 0.18 * fbm(u / 5, s / 5, V.seed + 9, 2) * (s > SITE.s + 80 && s < SITE.s + 255 && V.laid > 1 ? 1 - FBF.farm.graded(s - SITE.s, site(V).h * (u - C.ru[j])) : 1); out.kind = KIND.floor; out.slope = 0; return out;
+    if (a <= W) { // the floor: an apron rises 1.5 m in its last 12 m to the wall, and the floodplain leans to the stream
+      if (dd < w / 2) { out.z = zf; out.kind = KIND.water; out.slope = 0; return out; }
+      out.z = zf + 1.5 * smooth(W - 12, W, a) + Math.min(1.2, 0.004 * dd); out.kind = KIND.floor; out.slope = 0; return out;
     }
     const r = a - W;
     if (r >= X[o + NZ]) { out.z = zd; out.kind = KIND.rim; out.slope = 0; return out; } // the desert: no trees up there (Tony)
     let lo = 0, hi = NZ; while (hi - lo > 1) { const mm = (lo + hi) >> 1; if (X[o + mm] <= r) lo = mm; else hi = mm; }
     const q = (r - X[o + lo]) / Math.max(1e-9, X[o + hi] - X[o + lo]), zz = (lo + q) / NZ, z = zf + 1.5 + zz * D; // the wall's share of the height, times the depth here
-    const run = (X[o + hi] - X[o + lo]) / (D / NZ), slope = Math.atan(1 / Math.max(1e-6, run)) / D2R;
-    const natural = Math.atan(1 / Math.max(1e-6, (Xn[o + hi] - Xn[o + lo]) / (D / NZ))) / D2R; // the slope without the terraces
-    const kh = clamp(C.k[j] / V.kmax, -1, 1), inner = smooth(0.15, 0.6, side * kh);
-    if (C.farm[j] > 0.01 && inner > 0 && slope > 7 && slope < 25 && natural > 7) { // a farm's bench terraces on the gentle inner wall: one riser height, so the bench's width follows the slope
-      const Hr = 1.5, U = 0.75, tn = Math.tan(slope * D2R), b = Math.max(1, Hr * (1 / tn - U)), rr = U * Hr / (b + U * Hr);
-      const zh = (z - zf - 1.5) / Hr, nfl = Math.floor(zh), fr = zh - nfl, zt = zf + 1.5 + Hr * (nfl + (1 - rr) / 2 + smooth(1 - rr, 1, fr)); // cut and fill equal
-      const wgt = C.farm[j] * inner * smooth(7, 10, slope) * (1 - smooth(22, 25, slope));
-      out.z = z + (zt - z) * wgt; out.kind = wgt > 0.5 ? KIND.farm : KIND.wall; out.slope = slope; return out;
-    }
-    out.z = z; out.kind = slope > 55 ? KIND.cliff : (slope < 4 ? KIND.bench : KIND.wall); out.slope = slope; return out;
+    const slope = Math.atan(D / NZ / Math.max(1e-6, X[o + hi] - X[o + lo])) / D2R; out.z = z; out.kind = slope > 55 ? KIND.cliff : (slope < 4 ? KIND.bench : KIND.wall); out.slope = slope; return out;
   }
   const H0 = { z: 0, kind: 0, slope: 0 }, H1 = { z: 0, kind: 0, slope: 0 };
   function nearest(V, xu, yu) { const up = before(V, xu, yu); return up < 0 ? Math.max(HEAD, Math.min(0, Math.round(up / DS))) : near(V, xu, yu); }
-  function near(V, xu, yu) { // the slice nearest to the valley's point (xu, yu) (unscaled): the axis's y rises at every slice (its turn stays under 90 degrees), so a search by y, then near it
-    let lo = 0, step = 64; // find a slice whose y passes yu, by chunks first
-    while (true) { const C = slice(V, lo + step); if (C.ay[lo + step - C.i0] > yu) break; lo += step; if (lo > 4e6) break; }
-    let hi = lo + step; while (hi - lo > 1) { const mm = (lo + hi) >> 1, C = slice(V, mm); if (C.ay[mm - C.i0] <= yu) lo = mm; else hi = mm; }
-    const C0 = slice(V, lo), dx = xu - C0.ax[lo - C0.i0], R = Math.min(400, Math.ceil(0.6 * Math.abs(dx) / DS) + 3); // a point off the axis lies nearest to a slice up to about 0.6 of its offset away
-    let best = lo, bd = Infinity;
-    for (let i = Math.max(0, lo - R); i <= lo + R; i++) { const C = slice(V, i), j = i - C.i0, ex = xu - C.ax[j], ey = yu - C.ay[j], d = ex * ex + ey * ey; if (d < bd) { bd = d; best = i; } }
-    return best;
+  const DX = 300; function near(V, xu, yu) { // the slice nearest to the valley's point (xu, yu) (unscaled): the axis's y rises at every slice (its turn stays under 90 degrees), so a search by y, then near it
+    let lo = V.hint, step = 32, C = slice(V, lo); while (lo > 0 && C.ay[lo & 127] > yu) { lo = Math.max(0, lo - step); step *= 2; C = slice(V, lo); } let hi = lo + step; C = slice(V, hi); while (C.ay[hi & 127] <= yu && hi < 4e6) { lo = hi; step *= 2; hi = lo + step; C = slice(V, hi); } // from the last answer on, back or ahead: most places that are asked for lie near the one before. Up to build 405 each search began at the valley's start, so it took longer the farther a flight had come
+    while (hi - lo > 1) { const mm = (lo + hi) >> 1; if (V.chunks[mm >> 7].ay[mm & 127] <= yu) lo = mm; else hi = mm; } V.hint = lo; C = V.chunks[lo >> 7]; const dx = xu - C.ax[lo & 127];
+    const gap = (i) => { const C = slice(V, i), ex = xu - C.ax[i & 127], ey = yu - C.ay[i & 127]; return ex * ex + ey * ey; };
+    if (dx < DX && dx > -DX) { let i = lo; for (let n = 0; n < 8; n++) { C = slice(V, i); const j = i & 127, ex = xu - C.ax[j], ey = yu - C.ay[j], sn = C.sn[j], cs = C.cs[j], d = Math.round((ex * sn + ey * cs) / (DS * Math.max(0.3, 1 + C.k[j] * (ey * sn - ex * cs)))); if (d === 0) { const g = ex * ex + ey * ey, a = i > 0 ? gap(i - 1) : Infinity; return a <= g ? i - 1 : gap(i + 1) < g ? i + 1 : i; } i = Math.max(0, i + d); if (i === 0 && d < 0) break; } } // by the way that the point lies past a slice's plane: most places take two steps. Up to build 405 each took some 30 slices
+    const R = Math.min(400, Math.ceil(0.6 * Math.abs(dx) / DS) + 3); let best = lo, bd = Infinity; for (let i = Math.max(0, lo - R); i <= lo + R; i++) { const d = gap(i); if (d < bd) { bd = d; best = i; } } return best; // a point far off the axis lies nearest to a slice up to about 0.6 of its offset away
   }
   function before(V, xu, yu) { const th = first(V).th[0]; return xu * Math.sin(th) + yu * Math.cos(th); } // the station of a point before the valley's start (under 0). The head's axis is straight, so it takes no search
-  function headU(V, xu, yu, s, out, low) { // the height in the valley's head, at the station s under 0: its slices as everywhere, with the crests and the outer sides of the mountain where the desert would lie, and the rock's own shape
+  function crag(V, xu, yu, s, out) { // the land's own shape in the valley's head, at the station s under 0: its slices as everywhere, with the crests and the outer sides of the mountain where the desert would lie, the rock's own shape, and the road (proc/ground.js's head has its rows from it)
     const M = FBF.mount, A = first(V), th = A.th[0], f = Math.max(HEAD, s / DS), i0 = Math.min(-1, Math.floor(f)), g = f - i0, t = -f * DS, u1 = yu * Math.sin(th) - xu * Math.cos(th), u = u1 + M.bend(V, t) * Math.exp(-u1 * u1 / 8100), zp = deserts(V, 0, xu, yu), zd = M.top(V, t, u, zp), C = slice(V, i0), j = i0 - C.i0, W = u >= 0 ? C.Wl[j] : C.Wr[j];
     baseZ(V, i0, u, zd, H0); baseZ(V, i0 + 1, u, zd, H1); HERE.s = s; HERE.u = u; out.z = H0.z + (H1.z - H0.z) * g; out.kind = g < 0.5 ? H0.kind : H1.kind; out.slope = g < 0.5 ? H0.slope : H1.slope; if (Math.abs(u) > W || t >= M.SPRING) {
     out.z += M.rough(V, t, u, W, out.z - (Math.abs(u) < 400 ? C.z0[j] * (1 - Math.min(1, Math.max(0, (t - 440) / 100))) : 0)); if (out.kind !== KIND.water && out.kind !== KIND.road && out.z - A.z0[0] > M.TREES) out.kind = out.slope > 38 ? KIND.cliff : KIND.rim; }
-    return low === 'bare' || t > M.ROAD ? out : FBF.road.into(V, s, u, out, low);
+    return t > M.ROAD ? out : FBF.road.into(V, s, u, out);
   }
-  function heightU(V, xu, yu, out, low) { // the valley's own height (unscaled) at (xu, yu), with its kind and slope, into out. low: as a plane under a tunnel's roof or a bridge's deck meets it, or 'bare': the land with no road in it. HERE holds the station and the place across the valley that it found
+  function find(V, xu, yu) { // the station of the valley's point (xu, yu) and its way across the valley (m, + to the left of the axis), into HERE
+    const up = before(V, xu, yu); if (up < 0) { const th = first(V).th[0]; HERE.s = up; HERE.u = yu * Math.sin(th) - xu * Math.cos(th); return HERE; }
+    const i = near(V, xu, yu), C = slice(V, i), j = i & 127, x = xu - C.ax[j], y = yu - C.ay[j]; HERE.s = Math.max(0, i * DS + x * C.sn[j] + y * C.cs[j]); HERE.u = y * C.sn[j] - x * C.cs[j]; return HERE; // the left normal of the heading (sin th, cos th)
+  }
+  function heightU(V, xu, yu, out, low) { // the ground's height (unscaled) at the valley's point (xu, yu), with its kind and slope, into out: the triangles that the picture draws (proc/ground.js). low: as a plane under a tunnel's roof or a bridge's deck meets it. HERE holds the station and the place across the valley
     if (!(xu - xu === 0 && yu - yu === 0)) { out.z = NaN; out.kind = 0; out.slope = 0; return out; } // build 362: no number in, none out. The search below went on without an end for such a place, and the page took all of the phone's memory
-    const up = before(V, xu, yu); if (up < 0) return headU(V, xu, yu, up, out, low);
-    const i = nearest(V, xu, yu), C = slice(V, i), j = i - C.i0, th = C.th[j], nx = -Math.cos(th), ny = Math.sin(th); // the left normal of the heading (sin th, cos th)
-    const u = (xu - C.ax[j]) * nx + (yu - C.ay[j]) * ny, along = (xu - C.ax[j]) * Math.sin(th) + (yu - C.ay[j]) * Math.cos(th), s = Math.max(0, i * DS + along);
-    const f = s / DS, i0 = Math.floor(f), g = f - i0, zd = deserts(V, i0, xu, yu);
-    slice(V, i0 + 1); baseZ(V, i0, u, zd, H0); baseZ(V, i0 + 1, u, zd, H1); HERE.s = s; HERE.u = u;
-    out.z = H0.z + (H1.z - H0.z) * g; out.kind = g < 0.5 ? H0.kind : H1.kind; out.slope = g < 0.5 ? H0.slope : H1.slope;
-    return low === 'bare' ? out : FBF.road.into(V, s, u, out, low);
+    const { s, u } = find(V, xu, yu); if (s < 0) { crag(V, xu, yu, s, out); out.z = FBF.ground.at(V, xu, yu, s, u, H0).z; return s < -FBF.mount.ROAD ? out : FBF.road.into(V, s, HERE.u, out, low, true); }
+    FBF.ground.at(V, xu, yu, s, u, out); if (out.kind === KIND.wall && out.slope > 7 && out.slope < 25) { const i = Math.round(s / DS), C = slice(V, i), j = i - C.i0; if (C.farm[j] * smooth(0.15, 0.6, (u >= 0 ? 1 : -1) * clamp(C.k[j] / V.kmax, -1, 1)) > 0.5) out.kind = KIND.farm; } // the gentle slopes inside a farm's bend are its fields
+    return FBF.road.into(V, s, u, out, low, true);
   }
   const HERE = { s: 0, u: 0 };
   function site(V) { // build 202: the flight's start (station SITE.s): the road's middle there and its heading, and the road's side away from the stream (h: 1 left of the axis, -1 right of it), all unscaled
@@ -224,5 +212,5 @@ FBF.valley = (function () {
   function water(V, x, y, z) { // build 226: how far the world's point (x, y, z) stands from the stream's water (m): across to its near bank, and up from the floor (proc/hear.js)
     const xu = (x - V.ox) / V.S, yu = (y - V.oy) / V.S, i = nearest(V, xu, yu), C = slice(V, i), j = i - C.i0, th = C.th[j], u = (yu - C.ay[j]) * Math.sin(th) - (xu - C.ax[j]) * Math.cos(th); return V.S * Math.hypot(Math.max(0, Math.abs(u - C.cc[j]) - 0.5 * C.w[j]), Math.max(0, (z - V.base) / V.S - C.z0[j])); }
   function placeAt(V, s) { let k = 0; if (s < 0) s = 0; /* the head is the first place's */ while (place(V, k).b <= s) k++; return place(V, k); }
-  return { HEAD: HEAD, first: first, vnoise: vnoise, make: make, height: height, land: land, HERE: HERE, slice: slice, baseZ: baseZ, deserts: deserts, smax: smax, smin: smin, NZ1: NZ1, axis: axis, placeAt: placeAt, road: road, site: site, point: point, water: water, station: station, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
+  return { HEAD: HEAD, first: first, crag: crag, find: find, landU: heightU,  vnoise: vnoise, make: make, height: height, land: land, HERE: HERE, slice: slice, baseZ: baseZ, deserts: deserts, smax: smax, smin: smin, NZ1: NZ1, axis: axis, placeAt: placeAt, road: road, site: site, point: point, water: water, station: station, TYPES: TYPES, KIND: KIND, ROAD: ROAD, SITE: SITE, DS: DS, CH: CH, fbm: fbm, hash2: hash2 };
 })();

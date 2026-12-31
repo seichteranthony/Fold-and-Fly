@@ -141,12 +141,10 @@ FBF.render = (function () {
     // down each side. 9 floats a vertex: place, normal, color. Into out (made when none): 6 N^2 + 24 N vertices
     const N = M.N, n = (6 * N * N + 24 * N) * 9, o = out || new Float32Array(n); let k = 0;
     const put = (x, y, z, nx, ny, nz, c) => { o[k++] = x; o[k++] = y; o[k++] = z; o[k++] = nx; o[k++] = ny; o[k++] = nz; o[k++] = c[0]; o[k++] = c[1]; o[k++] = c[2]; };
-    const colOf = M.mode > 0 && M.kind ? (x, y) => kindColor(M.kind[Math.min(M.kn - 1, Math.max(0, Math.round(y - M.y0))) * M.kn + Math.min(M.kn - 1, Math.max(0, Math.round(x - M.x0)))]) : () => GC; // the nearest metre's kind (proc/world.js's patch)
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) for (let t = 0; t < 2; t++) {
       const T = FBF.world.tri(M, i, j, t === 1), ux = T[3] - T[0], uy = T[4] - T[1], uz = T[5] - T[2], wx = T[6] - T[0], wy = T[7] - T[1], wz = T[8] - T[2];
       let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const nl = Math.hypot(nx, ny, nz); nx /= nl; ny /= nl; nz /= nl;
-      const c = colOf((T[0] + T[3] + T[6]) / 3, (T[1] + T[4] + T[7]) / 3);
-      put(T[0], T[1], g + T[2], nx, ny, nz, c); put(T[3], T[4], g + T[5], nx, ny, nz, c); put(T[6], T[7], g + T[8], nx, ny, nz, c);
+      put(T[0], T[1], g + T[2], nx, ny, nz, GC); put(T[3], T[4], g + T[5], nx, ny, nz, GC); put(T[6], T[7], g + T[8], nx, ny, nz, GC);
     }
     const N1 = N + 1, H = (i, j) => g + M.h[j * N1 + i], X = (i) => M.x0 + i * M.dg, Y = (j) => M.y0 + j * M.dg, sc = [GC[0] * 0.7, GC[1] * 0.7, GC[2] * 0.7];
     const wall = (xa, ya, za, xb, yb, zb, nx, ny) => { put(xa, ya, za, nx, ny, 0, sc); put(xb, yb, zb, nx, ny, 0, sc); put(xb, yb, zb - SKIRT, nx, ny, 0, sc); put(xa, ya, za, nx, ny, 0, sc); put(xb, yb, zb - SKIRT, nx, ny, 0, sc); put(xa, ya, za - SKIRT, nx, ny, 0, sc); };
@@ -162,8 +160,8 @@ FBF.render = (function () {
     if (Wv.length) R.dev.queue.writeBuffer(R.wbuf, 0, Wv); R.valley = !!(R.E.W && R.E.W.mesh && R.E.W.mesh.mode > 0);
   }
   function ground(R) { // build 199: the ground mesh moved (proc/main.js's patchApply): its triangles and its skirt again, and the view's mode (home's flat ground, or the valley's terrain round the mesh)
-    const W = R.E.W; if (!W || !W.mesh || !R.gp) return;
-    R.pv = patchVerts(W.mesh, W.ground, R.pv); R.dev.queue.writeBuffer(R.wbuf, 0, R.pv, 0, R.gp * 9); R.valley = W.mesh.mode > 0;
+    const W = R.E.W; if (!W || !W.mesh || !R.gp) return; R.valley = W.mesh.mode > 0; if (R.brushed) { R.old = true; return; } // the painted land shows the same ground (render/land.js), so this drawing's own triangles wait until it draws again. Up to build 405 they were made anew each 4 m of a flight, 14,000 corners of them, and no picture had them
+    R.pv = patchVerts(W.mesh, W.ground, R.pv); R.dev.queue.writeBuffer(R.wbuf, 0, R.pv, 0, R.gp * 9); R.old = false;
   }
   function field(W) { const S = W.mesh ? W.mesh.N * W.mesh.dg / 2 : 6; return W.glide ? { X: 2000, B: 2000, reach: 2000, lines: 100, near: S } : { X: S, B: S, reach: S, lines: 0, near: S }; } // the ground's field: behind home by B, ahead by the reach, and X to each side. The throws' worlds:
   // the mesh, 16 m on a side around the fork (build 198; a square 12 m on a side before). With a cruise in the world (build 135): 2 km each way, so the floor's picture reaches the horizon, with lines out to 100 m, past where they fade.
@@ -187,7 +185,7 @@ FBF.render = (function () {
     const u = R.aimU, f = R.aimF; u[0] = k; u[1] = Math.max(0, k - R.aimK); u[2] = aim.cut || k < R.aimK || k - R.aimK > FBF.LAYOUT.sumSlots - 2 ? 1 : 0; u[3] = FBF.LAYOUT.sumSlots; f[4] = aim.at[0]; f[5] = aim.at[1]; f[6] = aim.at[2]; f[7] = aim.w; f[8] = aim.J[0]; f[9] = aim.J[1]; f[10] = aim.J[2]; u[11] = aim.k; u[12] = aim.set < 0 ? 0xFFFFFFFF : aim.set; u[13] = aim.two === k ? 1 : 0; R.aimK = k; // (build 241: the balance point's jumps, up to the step aim.k, and the newest set)
     R.dev.queue.writeBuffer(R.aimu, 0, f); const cp = enc.beginComputePass(); cp.setPipeline(R.aimPipe); cp.setBindGroup(0, R.abg); cp.dispatchWorkgroups(1); cp.end();
   }
-  function draw(R, enc, vp, fn, ts, aim) { stage(R, enc, vp, fn, aim); R.color.clearValue = R.dark ? NIGHT : DAY; R.desc.timestampWrites = ts; paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg, 0); } // one picture: what it needs, then its own pass
+  function draw(R, enc, vp, fn, ts, aim) { R.brushed = false; stage(R, enc, vp, fn, aim); R.color.clearValue = R.dark ? NIGHT : DAY; R.desc.timestampWrites = ts; paint(R, enc.beginRenderPass(R.desc), R.bg, R.wbg, R.pbg, 0); } // one picture: what it needs, then its own pass
   function stage(R, enc, vp, fn, aim, late) { // what a picture needs before its pass, whoever paints it (this file, or the brush: render/brush.js): the camera's numbers, with the sticks blended at fn[FBF.FN.alpha] between the two newest steps, the shadow's picture and the birds' pictures. aim (build 208): the game's view follows the plane (proc/nav.js's aim), or none. late (build 344): the caller draws the shadow's picture itself, from the paper's corners that its kernel has (render/brush.js)
     const c = R.camData;
     for (let i = 0; i < 16; i++) c[i] = vp[i];
@@ -197,7 +195,7 @@ FBF.render = (function () {
     c[32] = fn[FBF.FN.eye]; c[33] = fn[FBF.FN.eye + 1]; c[34] = fn[FBF.FN.eye + 2]; c[35] = 0.5 * R.h / Math.tan(0.5 * fn[FBF.FN.eye + 3]); // the eye, and the pixels a meter takes at a meter from it
     const W = R.E.W, fl = W && W.glide && fn[FBF.FN.follow] > 0.5 && !R.valley; // in a cruise the floor's picture follows the plane, W.glide m under its smoothed height (proc/nav.js), and never under the ground itself: a plane that near sees the ground.
     // Build 199: not in the valley, whose ground stays where it is (Tony's "A, ish")
-    if (R.valley && W) terrainUpdate(R, fn[FBF.FN.eye], fn[FBF.FN.eye + 1]); // build 199: the valley's tiles round the eye
+    if (!R.brushed && R.old) ground(R); if (R.valley && W && !R.brushed) terrainUpdate(R, fn[FBF.FN.eye], fn[FBF.FN.eye + 1]); // build 199: the valley's tiles round the eye
     c[36] = fl ? fn[FBF.FN.floor] : 0; c[37] = fl ? fn[FBF.FN.floor + 1] : 0; c[38] = fl ? Math.max(0, fn[FBF.FN.floor + 2] - W.Wd.W.glide - W.ground) : 0; c[39] = R.reach; // and the lines' reach, for their fade toward the field's end
     if (FBF.tone) R.dark = FBF.tone.dark; c[41] = R.dark || 0; c[43] = 2 * R.E.nS + (R.E.St ? R.E.St.nQ : 0); /* build 347: where the squares' counts start in mrk (feathers) */ // dark mode (render/tone.js); a lab has its own switch
     c[40] = R.gn; // build 198: the ground's vertices at the world's start (draw.wgsl's vsW shifts them alone)

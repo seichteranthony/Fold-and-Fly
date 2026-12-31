@@ -23,7 +23,7 @@ FBF.world = (function () {
   // contacts (particle/frame.wgsl's meshPl, test/cpu_step.js's touch) and the renderer's ground (render/render.js) take these same triangles. Its heights are its rise over the ground's height
   // (the world's ground), so a world that moves its ground moves its mesh. Outside the mesh the ground is flat at its height
   const MESH = { N: 64, dg: 0.25 }; // 16 m a side (Claude's numbers): the throws, the dives and the rolls stay in it. particle/frame.wgsl's World holds (N + 1)^2 heights
-  function mesh() { const N = MESH.N; return { x0: -N * MESH.dg / 2, y0: -N * MESH.dg / 2, dg: MESH.dg, N: N, h: new Float32Array((N + 1) * (N + 1)), lay: new Float32Array((N + 1) * (N + 1)), mode: 0, ix: -2, iy: -2 }; } // lay: the same corners without the farmyard's buildings (proc/farm.js), for the painted ground: render/yard.js paints them // flat, its middle at home.
+  function mesh() { const N = MESH.N; return { x0: -N * MESH.dg / 2, y0: -N * MESH.dg / 2, dg: MESH.dg, N: N, h: new Float32Array((N + 1) * (N + 1)), mode: 0, ix: -2, iy: -2 }; } // flat, its middle at home.
   // mode (build 199): 0 home's flat ground, which also lies flat at the ground's height outside the mesh; 1 the valley's, with no ground outside the mesh (the step), and the valley's own there (the page).
   // ix, iy: its corner in cells of PATCH m (home: -2, -2)
   // Build 199 (Tony's world, spec 4.2 and 4.7): the valley is the cruise's ground. The world is one valley (proc/valley.js), and home's lab (the tree's fork, the flat ground, the throws) stands
@@ -52,19 +52,14 @@ FBF.world = (function () {
     return { v: [0, 0, 0], q: qq, c: [Math.fround(R.x), Math.fround(R.y), Math.fround(R.z - st.low + 0.0005)], trim: trim, valley: true, road: true, at: R };
   }
   const VH = { z: 0, kind: 0, slope: 0 };
-  const NN = { z: 0, kind: 0, slope: 0 }, LN = (z, kind) => { NN.z = z; NN.kind = kind; NN.slope = 0; return NN; };
+  const NN = { z: 0, kind: 0, slope: 0 };
   function patch(Wn, ix, iy, mode) { // build 199: the ground mesh with its corner at cell (ix, iy) and of this mode (0 home's flat ground, 1 the valley's, 2 the valley's as a plane under a tunnel's roof or a bridge's deck meets it: proc/road.js): its heights over the ground's height. The valley's
-    // heights come every metre and the mesh's corners take them by straight lines between (Claude's: the valley's detail is coarser than a metre, and 17 by 17 reads cost about 0.4 ms)
+    // heights are the triangles of the one ground that the picture draws too (proc/ground.js), read at each corner. Up to build 405 a formula of its own gave them at each metre, and the picture had another ground
     const M = Wn.mesh, N = M.N, d = M.dg, x0 = ix * PATCH, y0 = iy * PATCH, Wd = Wn.Wd || Wn, g = Wn.ground; M.x0 = x0; M.y0 = y0; M.ix = ix; M.iy = iy; M.mode = mode;
-    if (!(mode > 0)) { M.h.fill(0); M.lay.fill(0); return M; }
-    const V = valleyOf(Wd), span = N * d, n = Math.round(span) + 1, Hs = new Float64Array(n * n), Ss = new Float64Array(n * n), Us = new Float64Array(n * n), H9 = FBF.valley.HERE, Rd = FBF.road; let road = false;
-    if (!M.kind || M.kind.length !== n * n) M.kind = new Uint8Array(n * n); M.kn = n; // the kind of each metre's read, for the picture's colors (proc/valley.js's KIND)
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i, r = FBF.valley.land(V, x0 + i, y0 + j, VH, 'bare'); Hs[k] = (r.z - V.base) / V.S; Ss[k] = H9.s; Us[k] = H9.u; if (Rd.near(V, H9.s, H9.u)) { road = true; Rd.into(V, H9.s, H9.u, LN(Hs[k], r.kind), false); r.kind = NN.kind; } M.kind[k] = r.kind; }
-    const per = Math.round(1 / d), b0 = V.base - g; // the land comes from the metres' reads. The road has sharper edges than a metre, so each corner of the mesh near it takes the road's own shape (build 381)
-    for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
-      const a = Math.min(n - 2, Math.floor(i / per)), b = Math.min(n - 2, Math.floor(j / per)), fu = i / per - a, fv = j / per - b, k = b * n + a, w0 = (1 - fv) * (1 - fu), w1 = (1 - fv) * fu, w2 = fv * (1 - fu), w3 = fv * fu, at = (F) => w0 * F[k] + w1 * F[k + 1] + w2 * F[k + n] + w3 * F[k + n + 1], q = j * (N + 1) + i, z = at(Hs);
-      M.h[q] = M.lay[q] = Math.fround(b0 + V.S * z); if (!road) continue; const s = at(Ss), u = at(Us); if (!Rd.near(V, s, u)) continue; Rd.into(V, s, u, LN(z, 1), false); M.h[q] = Math.fround(b0 + V.S * NN.z); if (NN.kind !== FBF.valley.KIND.bridge) M.lay[q] = M.h[q]; if (mode === 2) M.h[q] = Math.fround(b0 + V.S * Rd.into(V, s, u, LN(z, 1), true).z);
-    }
+    if (!(mode > 0)) { M.h.fill(0); return M; }
+    const V = valleyOf(Wd), S = V.S, b0 = V.base - g, Vy = FBF.valley, Rd = FBF.road; FBF.ground.fill(V, M, b0, M.h);
+    const w = 0.5 * N * d, s = Vy.station(V, x0 + w, y0 + w), r = 1.5 * w / S + 4, B = Rd.bridges(V, s - r - 30, s + r + 30).length > 0 || (mode === 2 && Rd.tunnels(V, s - r, s + r).length > 0); // the road over the water is no part of the ground, and under a tunnel's roof the ground is the tunnel's floor
+    if (B) for (let j = 0, q = 0; j <= N; j++) for (let i = 0; i <= N; i++, q++) { const H = Vy.find(V, (x0 + i * d - V.ox) / S, (y0 + j * d - V.oy) / S); if (!Rd.near(V, H.s, H.u)) continue; NN.z = (M.h[q] - b0) / S; const z = NN.z; Rd.into(V, H.s, H.u, NN, mode === 2, true); if (NN.z !== z) M.h[q] = b0 + S * NN.z; }
     FBF.farm.raise(V, M, g); if (FBF.stops) FBF.stops.raise(V, M, g); // the farmyard's buildings, and the gas stations'
     return M;
   }

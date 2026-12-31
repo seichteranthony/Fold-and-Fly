@@ -12,7 +12,7 @@ struct Land {
   fl: vec4<f32>,  // the floor's height under the eye, the depth there, 1 the sun or 2 the moon, how much color (0 to 1: it comes with the height)
   no: vec4<f32>,  // the major lines, the middle column, the floor's columns a side, the drawn rows
   lit: vec4<f32>, // the way to the sun over the ground (a unit vector), the tangent of its height, how much day it is (0 to 1)
-  gr: vec4<f32>,  // the ground mesh under the plane (proc/world.js's patch): its corner, 1 where it is there, the ground's height
+  mo: vec4<f32>,  // where the finer land goes over into the coarser one (ptAt), by the rows from the eye: from which row on, and one over how many rows, before the second step of the columns, and the same before the third
   st: vec4<f32>,  // the first row that the valley has; the stipple: the least px between two points, the most points, the eye's height over the ground
   an: vec4<f32>,  // where the strokes hang (hang): a station and a way across the valley (m), and the cosine and the sine of a turn. All 0, 0, 1, 0: on the ground. The eye's own: with the camera
   av: vec4<f32>,  // the season (0 cherry blossom, 1 summer, 2 autumn, 3 winter, and round again), how much night it is (0 to 1: land.js's night); the world's scale: the world's meters in one of the valley's; px of the picture a px of the washes' own picture
@@ -24,6 +24,7 @@ struct Land {
   gl: vec4<f32>,  // the yard's lamp: its place and how far its light reaches (m)
   gv: array<vec4<f32>, 12>, // two a strip: from where to where its middle runs, then the radius of a ring round there (0: none) and how far it goes to each side
   pt: array<vec4<f32>, 4>, // two a tunnel's end near the eye (works.js): its place on the road and 1 (0: none), then the way into the rock and the world's scale
+  kc: array<vec4<f32>, 37>, // for each column of a side (by its number from the middle one, 73 of them), the two that stay next to it when every second one draws, the inner one times 128 and the outer one; then the same for every fourth (land.js's kept)
 }
 fn gravelAt(p: vec2<f32>) -> f32 { // how far (m) p lies from the edge of the farmyard's gravel: under 0 on it
   if (distance(p, lnd.gc.xy) > lnd.gc.z) { return 1e3; } var d = 1e3; for (var i = 0u; i < u32(lnd.gc.w); i++) { let G = lnd.gv[2u * i]; let r = lnd.gv[2u * i + 1u]; let e = G.zw - G.xy; let t = clamp(dot(p - G.xy, e) / max(dot(e, e), 1e-6), 0.0, 1.0); d = min(d, abs(distance(p, G.xy + t * e) - r.x) - r.y); } return d;
@@ -145,37 +146,44 @@ fn ring(k: u32) -> u32 { let m = k - u32(lnd.kk.x); let n = u32(lnd.sg.w); retur
 fn pieceAt(id: u32, vi: u32) -> vec2<u32> { // the ring's row and the column
   if (id >= 262144u) { let q = (id >> 8u) - 1024u; return vec2<u32>(u32(lnd.sg.w) + (q & 63u) * 10u + ((10u - (vi >> 4u)) << (q >> 6u)), (id & 255u) * 12u + (vi & 15u)); }
   let r = (id >> 8u) * 10u + (vi >> 4u); let c = (id & 255u) * 12u + (vi & 15u); let off = abs(f32(r) - lnd.kl.z); if (off < lnd.sg.x) { return vec2<u32>(ring(drawnRow(r)), c); }
-  let far = off >= lnd.sg.x + lnd.sg.y; let st = select(2u, 4u, far); let mid = i32(lnd.no.y); let d = i32(c & (0u - st)) - mid; var e = abs(d); if (e == 44) { e = 45; } else if (e == 60) { e = 59; } else if (e == select(10, 12, far)) { e = 11; } else if (e == 6) { e = 7; } return vec2<u32>(ring(drawnRow(r)), u32(mid + select(e, -e, d < 0)));
+  let far = off >= lnd.sg.x + lnd.sg.y; let st = select(2u, 4u, far); let mid = i32(lnd.no.y); let d = i32(c & (0u - st)) - mid; var e = abs(d); if (e == 20 || e == 28) { e += 1; } else if (e == 10) { e = 9; } else if (far && (e == 4 || e == 44)) { e += 2; } return vec2<u32>(ring(drawnRow(r)), u32(mid + select(e, -e, d < 0)));
 }
+// Tony, 2026-12-31: "make the LODs blend a little better overall." Where the land gets coarser, the points that will not draw there any more go over to where the coarser land lies, over the rows just before it (lnd.mo). So nothing jumps when the eye comes nearer. The coarser land begins that many rows from the drawn rows' middle one, which goes on by four rows at a time, and the way over ends four rows earlier
+struct Pt { k: u32, c: u32, p: vec3<f32>, m: f32, i: vec3<u32>, w: vec3<f32>, r: vec2<u32> } // the row in the tables and the column of a corner of a piece, and where it lies; how far it has gone over, to which three points of the tables (lva) and how much of each; and the two rows whose numbers it takes by as much
+fn pointOf(k: u32, c: u32) -> vec3<f32> { return lva[k * u32(lnd.sg.z) + c].xyz; }
+fn ptAt(id: u32, vi: u32) -> Pt {
+  let at = pieceAt(id, vi); let nc = u32(lnd.sg.z); var o = Pt(at.x, at.y, pointOf(at.x, at.y), 0.0, vec3<u32>(0u), vec3<f32>(0.0), vec2<u32>(at.x)); if (id >= 262144u) { return o; } // (the mountain's rows are as fine as their block)
+  let r = (id >> 8u) * 10u + (vi >> 4u); let k = drawnRow(r); let far = abs(f32(k) - lnd.up.w); let off = abs(f32(r) - lnd.kl.z); if (off >= lnd.sg.x + lnd.sg.y) { return o; } let two = off >= lnd.sg.x; let m = min(select((far - lnd.mo.x) * lnd.mo.y, (far - lnd.mo.z) * lnd.mo.w, two), 1.0); if (m <= 0.0) { return o; }
+  let mid = u32(lnd.no.y); let d = max(at.y, mid) - min(at.y, mid); let i = d + select(0u, 73u, two); let v = u32(lnd.kc[i >> 2u][i & 3u]); let left = at.y >= mid; let a = select(mid - (v & 127u), mid + (v >> 7u), left); let b = select(mid - (v >> 7u), mid + (v & 127u), left); let t = f32(at.y - a) / f32(max(b - a, 1u)); // the two columns round it that stay
+  let h = select(1u, 2u, two); if (select((k & 1u) == 0u, (k & 3u) == 2u, two) || k < u32(lnd.st.x) + h) { if (a == b) { return o; } o.i = vec3<u32>(at.x * nc + a, at.x * nc + b, 0u); o.w = vec3<f32>(1.0 - t, t, 0.0); } // a row that stays
+  else { let ka = ring(k - h); let kb = ring(k + h); o.r = vec2<u32>(ka, kb); if (t > 0.5) { o.i = vec3<u32>(kb * nc + b, ka * nc + b, ka * nc + a); o.w = vec3<f32>(0.5, t - 0.5, 1.0 - t); } else { o.i = vec3<u32>(ka * nc + a, kb * nc + a, kb * nc + b); o.w = vec3<f32>(0.5, 0.5 - t, t); } } // one that lies between two of them, on the triangle that will draw there
+  o.m = m; o.p = mix(o.p, o.w.x * lva[o.i.x].xyz + o.w.y * lva[o.i.y].xyz + o.w.z * lva[o.i.z].xyz, m); return o;
+}
+fn wayOf(o: Pt) -> f32 { let w = lva[o.k * u32(lnd.sg.z) + o.c].w; if (o.m <= 0.0) { return w; } return mix(w, o.w.x * lva[o.i.x].w + o.w.y * lva[o.i.y].w + o.w.z * lva[o.i.z].w, o.m); } // how far it lies across the valley
+fn slopeOf(o: Pt) -> vec4<f32> { let q = lqa[o.k * u32(lnd.sg.z) + o.c]; if (o.m <= 0.0) { return q; } return mix(q, o.w.x * lqa[o.i.x] + o.w.y * lqa[o.i.y] + o.w.z * lqa[o.i.z], o.m); } // its normal, its share of the wall, its way along the ground
+fn rowOf(o: Pt, j: u32) -> vec4<f32> { let r = lra[8u * o.k + j]; if (o.r.x == o.r.y) { return r; } return mix(r, 0.5 * (lra[8u * o.r.x + j] + lra[8u * o.r.y + j]), o.m); } // its row's numbers
 struct LaOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) l: vec3<f32> } // where its paint lies in the washes' picture that comes in, and in the one that goes out
-@vertex fn vsLa(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> LaOut { let q = pieceAt(id, vi); let P = vec4<f32>(lva[q.x * u32(lnd.sg.z) + q.y].xyz, 1.0); return LaOut(cam.vp * P, into(lnd.kp, P), into(lnd.kq, P)); }
+@vertex fn vsLa(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> LaOut { let P = vec4<f32>(ptAt(id, vi).p, 1.0); return LaOut(cam.vp * P, into(lnd.kp, P), into(lnd.kq, P)); }
 @fragment fn fsLa(i: LaOut) -> @location(0) vec4<f32> { PX = i.p; return vec4<f32>(tone(keyAt(i.k, i.l).rgb), 1.0); } // the land: its paint
-// The few pieces that the plane's shadow falls on, and the ground mesh, lay the shadow over it
+// The few pieces that the plane's shadow falls on lay the shadow over it, and those at a tunnel's end leave its mouth open
 struct LsOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) s: vec4<f32>, @location(2) l: vec3<f32>, @location(4) g: vec3<f32> } // s: its place on the plane's shadow's picture, 1 or more where it lies over the plane, how dark the shadow is there
 fn landAt(P: vec3<f32>) -> LsOut { let q = vec4<f32>(P, 1.0); var o: LsOut; o.g = P; o.p = cam.vp * q; o.k = into(lnd.kp, q); o.l = into(lnd.kq, q); o.s = vec4<f32>(dot(P, cam.shu.xyz) + cam.shu.w, dot(P, cam.shv.xyz) + cam.shv.w, 1.0 + dot(P, cam.sun.xyz) - cam.shc.x, 0.25 * cam.shc.z / 0.7 * mix(0.20, 0.55, smoothstep(12.0, 60.0, distance(P, cam.eye.xyz))) * step(0.5, cam.sun.w)); return o; }
-@vertex fn vsLg(@location(0) p: vec3<f32>) -> LsOut { return landAt(p); } // the ground mesh under the plane, the triangles that the wheels touch
 fn shaded(k: vec3<f32>, l: vec3<f32>, s: vec4<f32>) -> vec4<f32> { // the paint with the plane's own shadow over it: a soft edge, and darker as it gets smaller, so it shows the height from far up too
   var c = keyAt(k, l).rgb; let q = s.xy; if (s.z < 1.0 && s.w > 0.0 && min(q.x, q.y) > 0.0 && max(q.x, q.y) < 1.0) { let e = 0.0035; c *= exp(-s.w * (textureSampleLevel(smap, ssam, q + vec2<f32>(e, e), 0.0).r + textureSampleLevel(smap, ssam, q + vec2<f32>(-e, e), 0.0).r + textureSampleLevel(smap, ssam, q + vec2<f32>(e, -e), 0.0).r + textureSampleLevel(smap, ssam, q - vec2<f32>(e, e), 0.0).r) * P_GREY); }
   return vec4<f32>(tone(c), 1.0);
 }
-@fragment fn fsLs(i: LsOut) -> @location(0) vec4<f32> { PX = i.p; PG = vec4<f32>(i.g, 1.0); if (bored(i.g)) { discard; return vec4<f32>(0.0); } return shaded(i.k, i.l, i.s); }
-struct LhOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) s: vec4<f32>, @location(2) l: vec3<f32>, @location(3) w: vec2<f32>, @location(4) g: vec3<f32> }
-@vertex fn vsLh(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> LhOut { let q = pieceAt(id, vi); let P = lva[q.x * u32(lnd.sg.z) + q.y].xyz; let o = landAt(P); return LhOut(o.p, o.k, o.s, o.l, fromHole(P.xy), P); }
-fn fromHole(w: vec2<f32>) -> vec2<f32> { return select(vec2<f32>(9.0), (w - lnd.gr.xy - 8.0) * 0.16666667, lnd.gr.z > 0.5); } // build 344: the corners bring how far a place lies from the hole's middle, in halves of the hole
+struct LhOut { @builtin(position) p: vec4<f32>, @location(0) k: vec3<f32>, @location(1) s: vec4<f32>, @location(2) l: vec3<f32>, @location(4) g: vec3<f32> }
+@vertex fn vsLh(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> LhOut { let P = ptAt(id, vi).p; let o = landAt(P); return LhOut(o.p, o.k, o.s, o.l, P); }
 fn bored(p: vec3<f32>) -> bool { // does the point lie in the mouth of a tunnel? The land leaves off there, so one sees and flies in, and also where the stone front stands (5.3 m to each side, 7.5 m high). proc/road.js's TUBE: 3.6 m to each side, and its arch begins 2.2 m up
   for (var i = 0u; i < 4u; i += 2u) { let P = lnd.pt[i]; if (P.w < 0.5) { continue; } let D = lnd.pt[i + 1u]; let v = (p - P.xyz) / D.z; let a = dot(v.xy, D.xy); let b = abs(v.y * D.x - v.x * D.y); if (a > -0.75 && a < 0.5 && b < 5.2 && v.z > 0.3 && v.z < 7.3) { return true; } if (a > -0.6 && a < 6.0 && v.z > select(-1.0, 0.06, a < 0.1) && b < 3.6 && (v.z < 2.2 || b * b + (v.z - 2.2) * (v.z - 2.2) < 12.96)) { return true; } } return false;
 }
 fn opened(p: vec3<f32>) -> bool { return (lnd.pt[0].w > 0.5 && distance(p, lnd.pt[0].xyz) < 8.0 * lnd.pt[1].z) || (lnd.pt[2].w > 0.5 && distance(p, lnd.pt[2].xyz) < 8.0 * lnd.pt[3].z); } // is it the end of one of the two tunnels that stand open?
-fn inHole(h: vec2<f32>) -> bool { return max(abs(h.x), abs(h.y)) < 1.0; } // the ground mesh under the plane draws itself (vsNr). Along its border both draw, so no gap shows where one lies lower, as at the stream
-@fragment fn fsLh(i: LhOut) -> @location(0) vec4<f32> { PX = i.p; PG = vec4<f32>(i.g, 1.0); if (inHole(i.w) || bored(i.g)) { discard; return vec4<f32>(0.0); } return shaded(i.k, i.l, i.s); } // the few pieces round the ground mesh. The others have no discard, so the GPU skips what they hide
-@vertex fn vsDp(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> @builtin(position) vec4<f32> { let q = pieceAt(id, vi); return cam.vp * vec4<f32>(lva[q.x * u32(lnd.sg.z) + q.y].xyz, 1.0); } // the land's depth alone
+@fragment fn fsLh(i: LhOut) -> @location(0) vec4<f32> { PX = i.p; PG = vec4<f32>(i.g, 1.0); if (bored(i.g)) { discard; return vec4<f32>(0.0); } return shaded(i.k, i.l, i.s); } // the others have no discard, so the GPU skips what they hide
+@vertex fn vsDp(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> @builtin(position) vec4<f32> { return cam.vp * vec4<f32>(ptAt(id, vi).p, 1.0); } // the land's depth alone
 @fragment fn fsDp() {}
-struct DhOut { @builtin(position) p: vec4<f32>, @location(0) w: vec2<f32>, @location(1) g: vec3<f32> }
-@vertex fn vsDh(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> DhOut { let q = pieceAt(id, vi); let P = lva[q.x * u32(lnd.sg.z) + q.y].xyz; return DhOut(cam.vp * vec4<f32>(P, 1.0), fromHole(P.xy), P); }
-@fragment fn fsDh(i: DhOut) { if (inHole(i.w) || bored(i.g)) { discard; } }
-struct DnOut { @builtin(position) p: vec4<f32>, @location(0) g: vec3<f32> }
-@vertex fn vsDn(@location(0) p: vec3<f32>) -> DnOut { return DnOut(cam.vp * vec4<f32>(p, 1.0), p); }
-@fragment fn fsDn(i: DnOut) { if (bored(i.g)) { discard; } }
+struct DhOut { @builtin(position) p: vec4<f32>, @location(0) g: vec3<f32> }
+@vertex fn vsDh(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> DhOut { let P = ptAt(id, vi).p; return DhOut(cam.vp * vec4<f32>(P, 1.0), P); }
+@fragment fn fsDh(i: DhOut) { if (bored(i.g)) { discard; } }
 // ---- The mist: it lies on the valley's floor and thins upward, so each ridge's foot is lost in it and its top stands clear
 fn mistAt(w: vec3<f32>, zf: f32, n: f32, thin: f32) -> vec2<f32> { // how much mist lies between the eye and w, and how much of the far haze
   let v = w - cam.eye.xyz; let d = length(v); let H = lnd.mst.y; let hp = max(0.0, w.z - zf + lnd.mst.w * (n - 0.5)); let he = max(0.0, cam.eye.z - lnd.fl.x); let a = exp(-hp / H); let b = exp(-he / H); let m = select((a - b) * H / (he - hp), a, abs(he - hp) < 0.5) * mix(0.25, 2.1, smoothstep(0.42, 0.68, n));
@@ -197,11 +205,11 @@ struct VlOut {
   @location(5) l: vec4<f32>, // how far along the ground this side's four edges lie
   @location(6) s: vec4<f32>, // and how strong each is
   @location(7) k: vec4<f32>, // the sky's color at the horizon behind it, and how far it lies outside the shadow (m)
-  @location(8) q: vec2<f32>, // what the road is there (roadOff), and a meter across the valley as m across the road
+  @location(8) q: vec3<f32>, // what the road is there (roadOff), a meter across the valley as m across the road, and how the stream bends (1: all of a bend to the left)
 }
 @vertex fn vsVl(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> VlOut {
-  let nc = u32(lnd.sg.z); let at = pieceAt(id, vi); let k = at.x; let c = at.y; let P = lva[k * nc + c]; let Q = lqa[k * nc + c]; let R = lra[8u * k]; let S = lra[8u * k + 1u]; let T = lra[8u * k + 2u]; let left = f32(c) >= lnd.no.y; let h = 8u * k + select(5u, 3u, left); var o: VlOut;
-  o.p = cam.vp * vec4<f32>(P.xyz, 1.0); o.w = P.xyz; o.n = vec4<f32>(Q.xy, sqrt(max(0.0, 1.0 - dot(Q.xy, Q.xy))), T.w); o.a = vec4<f32>(R.x, P.w, Q.w, Q.z); o.r = vec4<f32>(R.yzw, S.x); o.e = vec4<f32>(S.yzw, select(T.y, T.x, left)); o.l = lra[h]; o.s = lra[h + 1u]; o.q = lra[8u * k + 7u].xy; o.k = vec4<f32>(skyLow(P.xyz - cam.eye.xyz), 0.0); if (k >= u32(lnd.sg.w)) { o.k.w = mix(litAt(u32(lnd.sg.w), P.xyz), litOn(o.n.xyz), clamp(-R.x / 80.0, 0.0, 1.0)); } else { o.k.w = litAt(k, P.xyz); } return o;
+  let at = ptAt(id, vi); let k = at.k; let P = vec4<f32>(at.p, wayOf(at)); let Q = slopeOf(at); let R = rowOf(at, 0u); let S = rowOf(at, 1u); let T = rowOf(at, 2u); let left = f32(at.c) >= lnd.no.y; let h = select(5u, 3u, left); var o: VlOut;
+  o.p = cam.vp * vec4<f32>(P.xyz, 1.0); o.w = P.xyz; o.n = vec4<f32>(Q.xy, sqrt(max(0.0, 1.0 - dot(Q.xy, Q.xy))), T.w); o.a = vec4<f32>(R.x, P.w, Q.w, Q.z); o.r = vec4<f32>(R.yzw, S.x); o.e = vec4<f32>(S.yzw, select(T.y, T.x, left)); o.l = rowOf(at, h); o.s = rowOf(at, h + 1u); o.q = rowOf(at, 7u).xyz; o.k = vec4<f32>(skyLow(P.xyz - cam.eye.xyz), 0.0); if (k >= u32(lnd.sg.w)) { o.k.w = mix(litAt(u32(lnd.sg.w), P.xyz), litOn(o.n.xyz), clamp(-R.x / 80.0, 0.0, 1.0)); } else { o.k.w = litAt(k, P.xyz); } return o;
 }
 struct Sh { on: f32, rim: f32, glow: f32 } // how much a place lies in the valley's shadow, the wet edge inside the shadow's line, and the warm light just outside it
 fn shadeOf(k: f32, m: f32, n: f32) -> Sh { let l = k / m + 70.0 * bru.s.x * (n - 0.5); let D = lnd.lit.w; let S = bru.s.x; var o: Sh; o.on = 1.0 - D * smoothstep(-2.0 * S, 2.0 * S, l); o.rim = D * step(l, 0.0) * exp(min(l, 0.0) / (15.0 * S)); o.glow = D * step(0.0, l) * exp(-max(l, 0.0) / (70.0 * S)); return o; }
@@ -241,7 +249,8 @@ fn landPaint(i: VlOut) -> vec3<f32> {
   let mt = smoothstep(10.0, 110.0, -s); if (mt > 0.0) { let I = mountInk(i, n, A, big, wash, steep, b1.x, m); grey = mix(grey, I[0].x, mt); green = mix(green, I[0].y, mt); ochre = mix(ochre, I[0].z, mt); rust = mix(rust, I[1].x, mt); rose = mix(rose, I[1].y, mt); }
   // the floor: the stream is blue, darkest along its banks, the road is bare paper, and green lies between them
   let floorE = i.e.w; let onFloor = 1.0 - smoothstep(floorE - 1.5 - 16.0 * mt, floorE + 1.0 + 5.0 * mt, abs(u) + 1.5 * (A.r - 0.5)); let rx = (u - i.r.z) * i.q.y; let rh = i.n.w * i.q.y; let worn = i.q.x; let out = max(worn, 0.0); var way = 0.0; if (abs(rx) < rh + 2.0 + mw) { let soft = 0.6 * mw + 0.45 * out; way = (1.0 - smoothstep(-soft, soft, roadOff(s, rx, rh, worn))) * (1.0 - smoothstep(78.0, 96.0, -s)); } // how much of the road lies there
-  if (onFloor > 0.0) { let bed = abs(u - i.r.x) / max(i.r.y, 0.1); let wet = 1.0 - smoothstep(1.0 - 0.6 * mw, 1.0 + 0.6 * mw, bed); let yard = gravelAt(i.w.xy) / lnd.av.z; let rd = 1.0 - smoothstep(-0.6 * mw, 0.6 * mw, yard); let dry = onFloor * (1.0 - max(wet, max(rd, way))); let bank = exp(-max(0.0, bed - 1.0) * i.r.y / 4.5);
+  var St = vec3<f32>(i.r.xy, i.q.z); if (onFloor > 0.0 && abs(u - i.r.x) < i.r.y + 7.0 + mw) { St = streamAt(s, St); }
+  if (onFloor > 0.0) { let bed = abs(u - St.x) / max(St.y, 0.1); let wet = 1.0 - smoothstep(1.0 - 0.6 * mw, 1.0 + 0.6 * mw, bed); let yard = gravelAt(i.w.xy) / lnd.av.z; let rd = 1.0 - smoothstep(-0.6 * mw, 0.6 * mw, yard); let dry = onFloor * (1.0 - max(wet, max(rd, way))); let bank = exp(-max(0.0, bed - 1.0) * St.y / 4.5);
     let glen = 1.0 - smoothstep(330.0, 450.0, -s); let on = onFloor * (1.0 - mt * smoothstep(0.10, 0.35, steep)) * mix(wet, 1.0, glen); grey = mix(grey, 0.0, on); blue = mix(blue, 0.0, on); green = mix(green, 0.0, on); ochre = mix(ochre, 0.0, on); rust = mix(rust, 0.0, on); rose = mix(rose, 0.0, on);
     let low = dry * glen; green += low * (0.62 * b1.x + 0.55 * bank * (0.4 + A.b)); ochre += low * (0.40 * b2.x + 0.25 * b2.y + 0.12); ochre += on * rd * 0.14; } if (way > 0.0) { let q = 1.0 - way; grey *= q; blue *= q; green *= q; ochre = ochre * q + 0.14 * way; rust *= q; rose *= q; } // the road is bare paper wherever it runs, also on a wall
   let lamp = lnd.av.y * exp(-3.0 * pow(distance(i.w.xy, lnd.gl.xy) / lnd.gl.z, 2.0)); // the pool of light under the yard's lamp at night
@@ -252,7 +261,7 @@ fn landPaint(i: VlOut) -> vec3<f32> {
   let Wn = seasons(); let wd = wooded(i.w.xy); grey += 0.22 * (1.0 - 0.7 * Wn.w) * wd.x * (0.5 + A.r);
   let gran = grainOn(hq, m, face);  var c = mixPaint(grey * gran, blue * gran, green * gran, ochre * gran, rust * gran, rose) * exp(-(0.42 * Wn.x * wd.y * P_ROSE + 0.55 * Wn.z * smoothstep(0.35, 0.65, 0.5 * A.g + 0.5 * big.r) * max(wd.x, wd.y) * (0.6 * P_OCHRE + 0.5 * P_RUST)) * (0.3 + A.b) - 0.62 * lamp * (0.7 + 0.6 * A.r) * vec3<f32>(0.02, 0.24, 0.78)); // the paint settles in the paper's hollows. What lies under the trees: blossom, then the leaves of autumn
   if (way > 0.0 && worn != 0.0) { c = roadOn(c, way, s, rx, worn, m, mw, face); }
-  if (onFloor > 0.0) { c = waterOn(c, onFloor * smoothstep(1.3, 0.7, (i.w.z - zf) / lnd.av.z), s, u - i.r.x, max(i.r.y, 0.1), m, mw, face, thin * (0.30 * sh.on + 0.30 * sh.rim), wd.x * (1.0 - 0.7 * Wn.w)); }
+  if (onFloor > 0.0) { c = waterOn(c, onFloor * smoothstep(1.3, 0.7, (i.w.z - zf) / lnd.av.z), s, u - St.x, max(St.y, 0.1), St.z, m, mw, face, thin * (0.30 * sh.on + 0.30 * sh.rim), wd.x * (1.0 - 0.7 * Wn.w)); }
   let hz = textureSampleLevel(ltex, lsam, vec2<f32>(s, u) / vec2<f32>(420.0, 260.0) + vec2<f32>(0.0, 0.002 * lnd.fw.w), 0.0).r; return veil(c, mistAt(i.w, zf, hz, 1.0), i.k.rgb);
 }
 const P_MUD = vec3<f32>(0.70, 0.99, 1.24); const P_SAND = vec3<f32>(0.15, 0.30, 0.62); const P_SILT = vec3<f32>(0.60, 0.57, 0.52); const P_CLAY = vec3<f32>(0.34, 0.56, 0.78);
@@ -267,17 +276,28 @@ fn roadOn(c: vec3<f32>, on: f32, s: f32, x: f32, worn: f32, m: f32, mw: f32, fac
 // ---- The river's own water. Tony, 2026-12-26: "The river needs some love." Up to brush game 7 it was a thin grey wash near the ground, so it read as a second road. Now it is water at every height: one wet wash of blue, dark where it pooled along the banks, with long soft streaks down the stream, and bare paper where the light lies on it.
 // Blue stays the river's alone (Tony, 2026-12-25: "Too much blue off the river."). It gets deeper as the eye climbs, as every color does. How much of it is there near the ground is Claude's pick
 const P_DEEP = vec3<f32>(1.32, 0.98, 0.62);
-fn waterOn(c: vec3<f32>, on: f32, s: f32, x: f32, hw: f32, m: f32, mw: f32, face: f32, dark: f32, wood: f32) -> vec3<f32> { // over the land's paint c. x: m from the stream's middle, hw: half its width, dark: the grey of a shadow on it, wood: how much of a crown hangs over it
-  let cov = smoothstep(0.10, 0.45, wood); /* under a crown only some color of it winds on, with no edge */ let e0 = hw - abs(x); if (e0 < -0.6 - 2.0 * mw) { return c; } let W = paint2(vec2<f32>(s, x), vec2<f32>(64.0, 7.0), max(m, 0.026), face); let e = e0 + 0.30 * (W.g - 0.5); let wet = on * smoothstep(-0.6 * mw - 0.01 - 0.35 * cov, 0.6 * mw + 0.01 + 0.7 * cov, e); if (wet <= 0.0) { return c; } // its edge wanders by a hand
-  let in0 = clamp(e / hw, 0.0, 1.0); let up = smoothstep(0.0, 0.55, lnd.fl.w); let pool = exp(-max(e, 0.0) / (0.16 * hw + 0.6 * mw)) * (0.45 + 1.1 * W.b); let rim = exp(-max(e, 0.0) / max(0.10, 1.6 * mw)) * (0.35 + 0.9 * W.r) * (1.0 - cov); // the dark where the wash pooled, and the thin line where it dried
-  let streak = smoothstep(0.52, 0.72, W.r) * smoothstep(0.0, 0.25, in0); let light = smoothstep(0.50, 0.66, W.b + 0.10 * in0) * smoothstep(0.10, 0.45, in0); // a second pull of the same blue down the stream, and the paper that stays bare
-  let blue = mix(0.26, 0.50, up) * (0.50 + 0.60 * pool + 0.70 * streak) * (1.0 - 0.85 * light); let deep = mix(0.20, 0.38, up) * (pool * 0.8 + rim); return mix(c, WHITE * exp(-(blue * P_BLUE + deep * P_DEEP + dark * P_GREY + 0.30 * wood * (0.4 + W.b) * P_GREEN)), wet);
+// Tony, 2026-12-31: "close up its like a bowl but near it looks flat. Give it some water flowing shape to it". Up to build 405 both banks had the same broad dark rim, which reads as the two sides of a bowl, and from farther off it was under a px wide. Now the water has the shape that a stream has, and the same one from any height. It runs deep and dark under the outer bank of each bend, goes over to the other side between two bends, and lies pale and shallow on the inside. Long pulls of the brush run with it: they stand close where the water is fast and wide apart where it is slow (flowAt). Claude's numbers
+fn streamAt(s: f32, by: vec3<f32>) -> vec3<f32> { // the stream at the station s: its middle, half its width, its bend. From the four rows round it, so its banks are as smooth far off, where only every fourth row draws. by: as the triangle has it (the mountain's rows lie elsewhere)
+  let k = s / 4.0; if (k < f32(u32(lnd.st.x)) + 1.0) { return by; } let a = floor(k); let f = k - a; let k0 = 8u * ring(u32(a) - 1u); let k1 = 8u * ring(u32(a)); let k2 = 8u * ring(u32(a) + 1u); let k3 = 8u * ring(u32(a) + 2u); let A = lra[k0].yz; let B = lra[k1].yz; let C = lra[k2].yz; let D = lra[k3].yz;
+  return vec3<f32>(B + 0.5 * f * (C - A + f * (2.0 * A - 5.0 * B + 4.0 * C - D + f * (3.0 * (B - C) + D - A))), mix(lra[k1 + 7u].z, lra[k2 + 7u].z, f));
+}
+fn flowAt(v: f32, bend: f32) -> f32 { return v + 0.32 * bend * (1.0 - v * v); } // which line of the current runs at v, the share of the way from the stream's middle to its left bank: from -1 to 1 like v, and close together at the outer bank
+fn waterOn(c: vec3<f32>, on: f32, s: f32, x: f32, hw: f32, bend: f32, m: f32, mw: f32, face: f32, dark: f32, wood: f32) -> vec3<f32> { // over the land's paint c. x: m from the stream's middle, hw: half its width, dark: the grey of a shadow on it, wood: how much of a crown hangs over it
+  let cov = smoothstep(0.10, 0.45, wood); /* under a crown only some color of it winds on, with no edge */ let e0 = hw - abs(x); if (e0 < -0.6 - 2.0 * mw) { return c; } let v = clamp(x / hw, -1.0, 1.0); let q = flowAt(v, bend); let ml = log2(max(m, 0.004) / 0.03);
+  let lv = max(0.0, log2(max(mw * 256.0 / (2.9 * hw), 1.0)) + 0.5 * log2(1.0 / clamp(face, 0.06, 1.0))); let P = textureSampleLevel(ltex, lsam, vec2<f32>(s / 74.0, 0.34 * q), lv); let N = paint2(vec2<f32>(s, q * hw), vec2<f32>(38.0, 3.4), max(m, 0.015), face); // the long pulls, a few to the stream's width, that stay the same from any distance; and the fine ones between them, which come in near the eye
+  let e = e0 + 0.30 * (N.g - 0.5); let wet = on * smoothstep(-0.6 * mw - 0.01 - 0.35 * cov, 0.6 * mw + 0.01 + 0.7 * cov, e); if (wet <= 0.0) { return c; } // its edge wanders by a hand
+  let up = smoothstep(0.0, 0.55, lnd.fl.w); let fine = 1.0 - smoothstep(0.5, 3.5, ml); let turn = abs(bend); let side = -v * sign(bend); // side: 1 at the outer bank, -1 at the inner one
+  let mid = 0.52 * turn; let off = side - mid; let deep = exp(-off * off / select(0.42, mix(0.34, 0.16, turn), off > 0.0)); let shoal = smoothstep(0.10, 1.0, -side) * turn; // where the channel runs, and the shallow water inside the bend
+  let run = smoothstep(0.40, 0.66, P.r + 0.16 * (N.r - 0.5) * fine); let glint = smoothstep(0.56, 0.70, P.b + 0.22 * (N.b - 0.5) * fine) * (1.0 - 0.6 * deep * turn); // the darker pulls and the ones where the light lies on it
+  let rim = exp(-max(e, 0.0) / max(0.07, 1.4 * mw)) * (0.35 + 0.9 * N.r) * (1.0 - cov) * mix(0.6, select(0.10, 1.0, side > 0.0), turn); // the thin line where the wash dried: at the bank that the water cuts, and hardly where it lies shallow
+  let ink = (0.30 + 0.62 * deep) * (0.62 + 0.62 * run) * (1.0 - 0.80 * glint) * (1.0 - 0.62 * shoal); let blue = mix(0.34, 0.58, up) * ink; let cold = mix(0.20, 0.36, up) * (0.62 * deep * turn * (0.4 + run) + 0.7 * rim);
+  return mix(c, WHITE * exp(-(blue * P_BLUE + cold * P_DEEP + dark * P_GREY + 0.30 * wood * (0.4 + N.b) * P_GREEN)), wet);
 }
 
 // ---- The outlines: where the land turns away from the eye, its far side stands out past its edge by a stroke's width, in ink
 struct HuOut { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @location(1) k: vec3<f32>, @location(2) g: vec3<f32> }
 @vertex fn vsHu(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> HuOut {
-  let nc = u32(lnd.sg.z); let at = pieceAt(id, vi); let k = at.x; let c = at.y; let P = lva[k * nc + c]; let Q = lqa[k * nc + c]; let R = lra[8u * k]; let S = lra[8u * k + 1u]; let T = lra[8u * k + 2u]; var o: HuOut; let v = cam.eye.xyz - P.xyz; let d = length(v); let n = vec3<f32>(Q.xy, sqrt(max(0.0, 1.0 - dot(Q.xy, Q.xy))));
+  let nc = u32(lnd.sg.z); let at = ptAt(id, vi); let k = at.k; let c = at.c; let P = vec4<f32>(at.p, wayOf(at)); let Q = slopeOf(at); let R = rowOf(at, 0u); let S = rowOf(at, 1u); var o: HuOut; let v = cam.eye.xyz - P.xyz; let d = length(v); let n = vec3<f32>(Q.xy, sqrt(max(0.0, 1.0 - dot(Q.xy, Q.xy))));
   let nw = textureSampleLevel(ltex, lsam, hang(vec2<f32>(R.x, Q.w)) / vec2<f32>(150.0, 110.0), 2.0); var h = clamp(1.1 * cam.eye.w / d, 2.6 * bru.s.x, 13.0 * bru.s.x) * smoothstep(0.22, 0.60, nw.r) * smoothstep(0.02, 0.12, Q.z) * smoothstep(900.0, 600.0, d) * smoothstep(0.985, 0.90, n.z); // it swells and thins, and in places it leaves off
   let mid = u32(lnd.no.y); let fc = u32(lnd.no.z); let side = select(mid - fc, mid + fc, c > mid); if (max(c, mid) - min(c, mid) <= fc || distance(P.xyz, lva[k * nc + side].xyz) < 0.02) { h = 0.0; } // the road, its bank and its cut have their own strokes. Their faces are narrower than an outline, so it would turn them over
   let q = cam.vp * vec4<f32>(P.xyz, 1.0); let t = (cam.vp * vec4<f32>(P.xyz + n * 0.02 * d, 1.0)); let e = toPx(t) - toPx(q); let l = length(e); o.p = q; if (q.w > 0.5 && t.w > 0.5 && l > 1e-3) { o.p = q + vec4<f32>(e / l * h * vec2<f32>(2.0, -2.0) / bru.v.xy * q.w, 0.0, 0.0); }
@@ -285,10 +305,6 @@ struct HuOut { @builtin(position) p: vec4<f32>, @location(0) c: vec3<f32>, @loca
 }
 @fragment fn fsHu(i: HuOut) -> @location(0) vec4<f32> { PX = i.p; let S = bru.s.x; if (i.k.z < 0.6 * S || bored(i.g)) { discard; return vec4<f32>(0.0); } let W = laidAt(i.p); return vec4<f32>(mix(W.rgb, tone(i.c), W.a), 1.0); }
 
-@group(0) @binding(47) var<storage, read> lgr: array<f32>; // the ground mesh's heights, 4 cells a meter, 65 by 65 corners
-fn meshZ(p: vec2<f32>) -> f32 { // the ground mesh's height under p, or -1e9 outside it
-  let m = p - lnd.gr.xy; if (lnd.gr.z < 0.5 || m.x <= 0.0 || m.y <= 0.0 || m.x >= 16.0 || m.y >= 16.0) { return -1e9; } let g = 4.0 * m; let i = min(vec2<u32>(floor(g)), vec2<u32>(63u)); let f = g - vec2<f32>(i); let b = i.y * 65u + i.x; return lnd.gr.w + mix(mix(lgr[b], lgr[b + 1u], f.x), mix(lgr[b + 65u], lgr[b + 66u], f.x), f.y);
-}
 // ---- The major lines: long strokes of a full brush on the valley's own edges. Tony, 2026-12-25, on the first ones: "Your strokes are a little rough and don't flow or have brush effect starts and finishes." So each line is a smooth curve through its rows, and one stroke after the other runs along it: pressed at its start, and dry and thin where it lifts off, over the start of the next
 struct LnOut {
   @builtin(position) p: vec4<f32>,
@@ -308,7 +324,7 @@ const FEW = 65536u; const BACK = 131072u; const FAR0 = 1048576u; // (an instance
   let ka = select(ring(drawnRow(r)), n0 + ((q0 + 1u) << lv), head); let kb = select(ring(drawnRow(r + 1u)), n0 + (q0 << lv), head); if (ka == kb) { return o; } let a = lea[ka * NLN + e]; let b = lea[kb * NLN + e]; if (max(a.w, b.w) < 0.08) { return o; }
   let kp = select(ring(drawnRow(select(r - 1u, r, r == 0u))), n0 + min((q0 + 2u) << lv, 200u), head); let kn = select(ring(drawnRow(min(r + 2u, last))), n0 + ((max(q0, 1u) - 1u) << lv), head); let P = lea[kp * NLN + e].xyz; let N = lea[kn * NLN + e].xyz; let sa = lra[8u * ka].x; let sb = lra[8u * kb].x; let sp = lra[8u * kp].x; let sn = lra[8u * kn].x; let ds = sb - sa; let ta = (b.xyz - P) * (ds / max(sb - sp, 1.0)); let tb = (N - a.xyz) * (ds / max(sn - sa, 1.0));
   let t = f32(vi >> 1u) * select(0.25, 0.5, few); let side = f32(vi & 1u) * 2.0 - 1.0; let t2 = t * t; let t3 = t2 * t; let ba = b.xyz - a.xyz; let h1 = 3.0 * t2 - 2.0 * t3; var q = a.xyz + h1 * ba + (t3 - 2.0 * t2 + t) * ta + (t3 - t2) * tb; let dq = ((6.0 * t - 6.0 * t2) * ba + (3.0 * t2 - 4.0 * t + 1.0) * ta + (3.0 * t2 - 2.0 * t) * tb) / ds;
-  let bank = e >= 8u; if (bank && e < 10u) { let z = meshZ(q.xy); if (abs(z - q.z) < 0.5) { q.z = z + 0.015; } } let S = bru.s.x; let v = cam.eye.xyz - q; let d = length(v); let near = min(1.0, d * 0.025); let W = lineW(e); let c0 = cam.vp * vec4<f32>(q.xy, q.z + select(0.25, 0.05, bank) * near, 1.0); if (c0.w < 0.3) { return o; }
+  let bank = e >= 8u; let S = bru.s.x; let v = cam.eye.xyz - q; let d = length(v); let near = min(1.0, d * 0.025); let W = lineW(e); let c0 = cam.vp * vec4<f32>(q.xy, q.z + select(0.25, 0.05, bank) * near, 1.0); if (c0.w < 0.3) { return o; }
   let to = min(near * (1.0 + 3.0 * max(0.9 * W, 2.4 * S * d / cam.eye.w)) / d, 0.3); let c = vec4<f32>(c0.xy * (1.0 - to), c0.z * (1.0 - to) + eyeZ() * to, c0.w * (1.0 - to)); if (c.w < 0.3) { return o; } // the point goes that far toward the eye
   let g = slope(c0, dq); let ppm = max(length(g), 1e-3); let x = g / ppm; let ks = mix(a.w, b.w, t) * select(1.0, 0.62 * (1.0 - smoothstep(55.0, 130.0, d)), e >= 12u);
   let h = clamp(0.8 * W * cam.eye.w / d, 2.1 * S * W, 13.0 * S * W) * sqrt(clamp(ks, 0.0, 1.0)) * mix(0.72, 1.0, 1.0 - x.x * x.x); let room = 1.9 * h + max(1.5 * S, 1.1); o.p = c + vec4<f32>(vec2<f32>(-x.y, x.x) * (side * room) * vec2<f32>(2.0, -2.0) / bru.v.xy * c.w, 0.0, 0.0); let s = mix(sa, sb, t) - select(lnd.an.x, 0.0, e >= 10u); let fe = f32(e); // the road's strokes lie on the road (Tony, 2026-12-26: "Road detail strokes should be fixed"), also where the land's strokes hang on the camera
@@ -326,7 +342,7 @@ const FEW = 65536u; const BACK = 131072u; const FAR0 = 1048576u; // (an instance
   discard; return vec4<f32>(0.0);
 }
 
-// ---- The water's wiggles. Tony, 2026-12-25, 18:52: "Add some wiggles to the river that follow the stroke rule and the river." and 19:56: "The river marks should wiggle." Short wavy strokes of thin ink between the stream's banks. Each runs along the stream through its bends, and hangs as every stroke of the land does (hang): on the camera with the still strokes, and else on the water, which drifts down the valley.
+// ---- The water's wiggles. Tony, 2026-12-25, 18:52: "Add some wiggles to the river that follow the stroke rule and the river." and 19:56: "The river marks should wiggle." Short wavy strokes of thin ink between the stream's banks. Each runs along the stream through its bends, and it belongs to the water, which drifts slowly down the valley, also with the still strokes: up to build 405 those took it along with the camera, so it raced over the stream as fast as the plane flew.
 // There are seven sizes of them, each twice as long as the last. A size shows where its strokes come out at the right length on the screen, so they come and go softly, one size into the next. None goes round a tight bend
 struct WvOut {
   @builtin(position) p: vec4<f32>,
@@ -338,11 +354,11 @@ struct WvOut {
 const WVS = 36u; // the pieces of a stroke
 @group(0) @binding(54) var<storage, read> wva: array<vec4<f32>>; // 2 a stroke (land.js's wiggles): the station where it starts, its length (m), its place between the banks (0 the left one), how much of it shows; its length (px), how far it swings (shares of the stream's width), two numbers of its own
 struct Wv { m: vec3<f32>, d: vec3<f32>, r: vec4<f32> } // the point of the stream at the share g from its left bank, the way across it from bank to bank, and its row's numbers
-fn wvRow(k: f32, g: f32) -> Wv { let i = ring(u32(max(k, lnd.st.x))); let nl = u32(lnd.no.x); let a = lea[i * nl + 8u].xyz; let b = lea[i * nl + 9u].xyz; return Wv(mix(a, b, g), b - a, lra[8u * i]); }
+fn wvRow(k: f32, g: f32) -> Wv { let i = ring(u32(max(k, lnd.st.x))); let nl = u32(lnd.no.x); let a = lea[i * nl + 8u].xyz; let b = lea[i * nl + 9u].xyz; let q = 1.0 - 2.0 * g; let v = q - 0.32 * lra[8u * i + 7u].z * (1.0 - q * q); return Wv(mix(a, b, 0.5 - 0.5 * v), b - a, lra[8u * i]); } // (it runs along a line of the current, as the wash's pulls do: flowAt)
 @vertex fn vsWv(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> WvOut {
   var o: WvOut; o.p = vec4<f32>(2.0, 2.0, 2.0, 1.0); let S = bru.s.x; let N = wva[2u * ii]; let K = wva[2u * ii + 1u]; let s0 = N.x; let L = N.y; let g = N.z; let px = K.x; let amp = K.y; let h1 = K.z; let h2 = K.w;
   let t = f32(vi >> 1u) / f32(WVS); let side = f32(vi & 1u) * 2.0 - 1.0; let s = s0 + t * L; let k = s / 4.0; let f = fract(k); let R0 = wvRow(floor(k) - 1.0, g); let R1 = wvRow(floor(k), g); let R2 = wvRow(floor(k) + 1.0, g); let R3 = wvRow(floor(k) + 2.0, g);
-  let w0 = 6.2831853 * (1.2 + 1.1 * h1); let e = 0.012; var q: array<vec3<f32>, 2>; let go = lnd.fw.w * (3.4 + 1.6 * h2); let sway = 0.85 + 0.30 * sin(0.45 * go + 7.0 * h1); // its waves run down the stream and change their shape on the way
+  let w0 = 6.2831853 * (1.2 + 1.1 * h1); let e = 0.012; var q: array<vec3<f32>, 2>; let go = lnd.fw.w * (0.42 + 0.22 * h2); let sway = 0.80 + 0.35 * sin(0.8 * go + 7.0 * h1); // its waves go along with the water and change their shape slowly on the way. Tony, 2026-12-31: "river looks flowing too fast. It's a lazy stream, not racing worms on a track." Up to build 405 they ran down each stroke eight times as fast
   for (var n = 0; n < 2; n++) { let x = f + f32(n) * e * L / 4.0; let tt = t + f32(n) * e; let x2 = x * x; let x3 = x2 * x; let ta = 0.5 * (R2.m - R0.m); let tb = 0.5 * (R3.m - R1.m); let ph = w0 * tt + 6.2831853 * h2 - go; q[n] = (2.0 * x3 - 3.0 * x2 + 1.0) * R1.m + (x3 - 2.0 * x2 + x) * ta + (3.0 * x2 - 2.0 * x3) * R2.m + (x3 - x2) * tb + mix(R1.d, R2.d, x) * amp * (sway * sin(ph) + 0.34 * sin(1.7 * (ph + 1.7 * go) + 9.0 * h1)); }
   let c = lnPt(q[0], 10u); let c1 = lnPt(q[1], 10u); if (min(c.w, c1.w) < 0.3) { return o; } let gx = toPx(c1) - toPx(c); let x = gx / max(length(gx), 1e-3); let y = vec2<f32>(-x.y, x.x); let d = length(cam.eye.xyz - q[0]);
   let h = clamp(0.19 * cam.eye.w * lnd.av.z / d, 0.80 * S, 2.6 * S) * mix(0.75, 1.0, 1.0 - x.x * x.x); let room = 1.9 * h + 2.0 * S; o.p = c + vec4<f32>(y * side * room * vec2<f32>(2.0, -2.0) / bru.v.xy * c.w, 0.0, 0.0); o.y = side * room; o.t = vec2<f32>(t, h); o.h = vec3<f32>(px, (40.0 * fract(h1 + 3.0 * h2) + 7.0 * h1 + 0.1) * select(1.0, -1.0, fract(h1 * 7.3 + 0.2) > 0.62), N.w); // under 0: a stroke of light
@@ -355,20 +371,22 @@ fn wvRow(k: f32, g: f32) -> Wv { let i = ring(u32(max(k, lnd.st.x))); let nl = u
 }
 
 // ---- The ground near the eye. The place's station and its way across come from the rows round it
-struct At { s: f32, u: f32, k: f32 } // the station, the way across the valley, and the row (with its part)
+struct At { s: f32, u: f32, k: f32, c: u32 } // the station, the way across the valley, the row (with its part), and the column before it in that row
 struct Two { a: u32, b: u32, f: f32 } // the two rows round a place, by the places that they have in the tables, and its part from the one to the other
-fn rowsAt(kf: f32) -> Two { let n = u32(lnd.sg.w); if (kf < 0.0) { let q = min(-kf, 199.0); return Two(n + u32(q), n + u32(q) + 1u, fract(q)); } let k = u32(kf); return Two(ring(k), ring(k + 1u), fract(kf)); } // under 0: on the mountain
+fn rowsAt(kf: f32) -> Two { let n = u32(lnd.sg.w); if (kf < 0.0) { let q = min(-kf, 199.0); return Two(n + u32(q) + 1u, n + u32(q), 1.0 - fract(q)); } let k = u32(kf); return Two(ring(k), ring(k + 1u), fract(kf)); } // under 0: on the mountain
 fn whereAt(p: vec2<f32>) -> At {
-  let nc = u32(lnd.sg.z); let mid = u32(lnd.no.y); var kf = lnd.up.w; if (kf >= 0.0) { kf = max(kf, 1.0); } var o: At; for (var n = 0; n < 4; n++) { let k = rowsAt(kf).a; let A = lva[k * nc + mid]; let th = lra[8u * k + 2u].z; let v = p - A.xy; let ds = dot(v, vec2<f32>(sin(th), cos(th))) / lnd.av.z; o.u = A.w + dot(v, vec2<f32>(-cos(th), sin(th))) / lnd.av.z; o.s = lra[8u * k].x + ds; kf = o.s / 4.0; } o.k = kf; return o;
+  let nc = u32(lnd.sg.z); let mid = u32(lnd.no.y); var kf = lnd.up.w; if (kf >= 0.0) { kf = max(kf, 1.0); } var o: At; for (var n = 0; n < 4; n++) { let k = rowsAt(kf).a; let A = lva[k * nc + mid]; let th = lra[8u * k + 2u].z; let v = p - A.xy; let ds = dot(v, vec2<f32>(sin(th), cos(th))) / lnd.av.z; o.u = A.w + dot(v, vec2<f32>(-cos(th), sin(th))) / lnd.av.z; o.s = lra[8u * k].x + ds; kf = o.s / 4.0; }
+  // far from the axis the rows turn (proc/ground.js's lies), and there the place lies beside the piece of a row and not on its plane
+  o.k = kf; let k0 = rowsAt(kf).a; o.c = colAt(k0, o.u); let th = lra[8u * k0 + 2u].z; let T = vec2<f32>(sin(th), cos(th)); let M = lva[k0 * nc + mid].xy; if (max(abs(dot(lva[k0 * nc + o.c].xy - M, T)), abs(dot(lva[k0 * nc + o.c + 1u].xy - M, T))) < 0.02) { return o; }
+  for (var n = 0; n < 5; n++) { let k = rowsAt(kf).a; let c = colAt(k, o.u); let A = lva[k * nc + c]; let B = lva[k * nc + c + 1u]; let t2 = lra[8u * k + 2u].z; let W = vec2<f32>(sin(t2), cos(t2)); let e = B.xy - A.xy; let v = p - A.xy; let d = e.x * W.y - e.y * W.x; if (abs(d) < 1e-6) { break; } let t = (v.x * W.y - v.y * W.x) / d; let ds = dot(v - t * e, W) / lnd.av.z; o.u = A.w + t * (B.w - A.w); o.s = lra[8u * k].x + ds; kf = o.s / 4.0; o.c = c; } o.k = kf; return o;
 }
 fn litNear(kf: f32, P: vec3<f32>, n: vec3<f32>) -> f32 { if (kf < 0.0) { return mix(litAt(ring(0u), P), litOn(n), clamp(-kf / 20.0, 0.0, 1.0)); } let k = u32(kf); return mix(litAt(ring(k), P), litAt(ring(k + 1u), P), fract(kf)); } // litAt between two rows
 fn colAt(k: u32, u: f32) -> u32 { let nc = u32(lnd.sg.z); var lo = 0u; var hi = nc - 2u; let up = lva[k * nc + nc - 1u].w > lva[k * nc].w; for (var n = 0; n < 8; n++) { let m = (lo + hi + 1u) >> 1u; let w = lva[k * nc + m].w; if (select(w >= u, w <= u, up)) { lo = m; } else { hi = m - 1u; } if (lo >= hi) { break; } } return lo; }
 struct Gr { p: vec3<f32>, n: vec3<f32>, way: f32, share: f32 } // a place on the ground, its normal, its way along the ground from the axis, its share of the wall
-fn groundAt(p: vec2<f32>, a: At) -> Gr {
-  let nc = u32(lnd.sg.z); let R2 = rowsAt(a.k); let ka = R2.a; let kb = R2.b; let c = colAt(ka, a.u); let fr = R2.f; let u0 = lva[ka * nc + c].w; let u1 = lva[ka * nc + c + 1u].w; let t = clamp((a.u - u0) / (u1 - u0), 0.0, 1.0); var o: Gr;
-  let P = mix(mix(lva[ka * nc + c].xyz, lva[ka * nc + c + 1u].xyz, t), mix(lva[kb * nc + c].xyz, lva[kb * nc + c + 1u].xyz, t), fr); let Q = mix(mix(lqa[ka * nc + c], lqa[ka * nc + c + 1u], t), mix(lqa[kb * nc + c], lqa[kb * nc + c + 1u], t), fr); o.p = P; o.n = vec3<f32>(Q.xy, sqrt(max(0.0, 1.0 - dot(Q.xy, Q.xy)))); o.way = Q.w; o.share = Q.z;
-  let z = meshZ(p); if (z > -1e8) { o.p = vec3<f32>(p, z); }
-  return o;
+fn groundAt(a: At) -> Gr { // the place on the very triangle that draws there: a piece between two rows splits from its first corner in the one to its last one in the other
+  let nc = u32(lnd.sg.z); let R2 = rowsAt(a.k); let f = R2.f; let ka = R2.a * nc; let kb = R2.b * nc; var c = 0u; { var hi = nc - 2u; for (var n = 0; n < 8 && c < hi; n++) { let m = (c + hi + 1u) >> 1u; if (mix(lva[ka + m].w, lva[kb + m].w, f) <= a.u) { c = m; } else { hi = m - 1u; } } } // the column between the two rows. Up to build 405 the search began at the first row's column and took six steps at the most. Beside a bridge the road's columns lie more than that apart from row to row, so there all points of a stripe came to lie on one line
+  let u0 = lva[ka + c].w; let u1 = lva[ka + c + 1u].w; let v0 = lva[kb + c].w; let v1 = lva[kb + c + 1u].w; let up = a.u <= u0 + f * (v1 - u0); let t = select(clamp((mix(u1, v1, f) - a.u) / max(u1 - u0, 1e-6), 0.0, 1.0 - f), clamp((a.u - mix(u0, v0, f)) / max(v1 - v0, 1e-6), 0.0, f), up);
+  let i0 = select(ka + c + 1u, kb + c, up); let w = select(vec3<f32>(t, f, 1.0 - f - t), vec3<f32>(1.0 - f, t, f - t), up); let P = w.x * lva[ka + c].xyz + w.y * lva[kb + c + 1u].xyz + w.z * lva[i0].xyz; let Q = w.x * lqa[ka + c] + w.y * lqa[kb + c + 1u] + w.z * lqa[i0]; return Gr(P, vec3<f32>(Q.xy, sqrt(max(0.0, 1.0 - dot(Q.xy, Q.xy)))), Q.w, Q.z);
 }
 // ---- The stipple: "Stipple point washes anchored with the ground (rotation too)", with "dense and dark areas", and "tiny lines that provide a slight grass look to the ground" (Tony, Dec 24). Each point belongs to a cell of a grid on the ground, so it never slides. There is a grid for each size of cell, 1 cm to 8 m, each twice the last.
 // A point shows where the ground is dark enough for its own number, and where its grid's cells come out at the right size on the screen. So points come and go one by one, and their number a square centimeter of the screen depends on the darkness alone
@@ -381,9 +399,9 @@ fn hash3(a: i32, b: i32, c: i32) -> vec4<f32> { var v = vec4<u32>(bitcast<u32>(a
 @compute @workgroup_size(1) fn zeroC() { atomicStore(&dtn[0], 0u); atomicStore(&dtn[1], 1u); atomicStore(&dtn[2], 0u); atomicStore(&dtn[3], 0u); atomicStore(&dtn[4], 0u); }
 @compute @workgroup_size(8, 8) fn stipC(@builtin(workgroup_id) wi: vec3<u32>, @builtin(local_invocation_id) li: vec3<u32>) { // a thread a cell, a group a tile
   let G = grd[wi.x]; let cx = G.x + i32(li.x); let cy = G.y + i32(li.y); let R = hash3(cx, cy, G.z); let g = exp2(f32(G.z)); let p = (vec2<f32>(f32(cx), f32(cy)) + 0.06 + 0.88 * R.xy) * g; let S = bru.s.x;
-  { let v = p - cam.eye.xy; let h = max(lnd.st.w, 0.2); let d = sqrt(dot(v, v) + h * h); let x = log2(lnd.st.y * S * d / cam.eye.w / sqrt(clamp(h / d, 0.10, 1.0)) / g); let F = normalize(lnd.fw.xy); let R2 = normalize(lnd.rt.xy); let a = dot(v, F); // a first look, as if the ground were flat: most cells end here
-    if (a < -2.0 * g || d > 135.0 || abs(x) > 1.7 || abs(dot(v, R2)) > (1.25 + max(0.0, lnd.kl.x * sign(dot(v, R2)))) * length(lnd.rt.xy) * max(a, 0.0) + 0.35 * h + 2.0 * g || R.z > 1.35 * max(0.12, 1.35 - abs(x)) * exp2(-2.0 * x)) { return; } }
-  let A = whereAt(p); if (A.k < -198.0) { return; } let Gd = groundAt(p, A); let P = Gd.p; if (bored(P)) { return; } let c = cam.vp * vec4<f32>(P, 1.0); if (c.w < 0.05 || abs(c.x) > (1.04 + max(0.0, lnd.kl.x * sign(c.x))) * c.w || abs(c.y) > 1.04 * c.w) { return; }
+  { let v = p - cam.eye.xy; let h = max(lnd.st.w, 0.2); let d = sqrt(dot(v, v) + h * h); let x = log2(lnd.st.y * S * d / cam.eye.w / sqrt(clamp(h / d, 0.10, 1.0)) / g); let F = normalize(lnd.fw.xy); let R2 = vec2<f32>(F.y, -F.x); let wide = abs(dot(lnd.rt.xy, R2)) + abs(dot(lnd.up.xy, R2)); let a = dot(v, F); // a first look, as if the ground were flat: most cells end here
+    if (a < -2.0 * g - h * max(0.0, -lnd.fw.z) || d > 135.0 || abs(x) > 1.7 || abs(dot(v, R2)) > (1.25 + max(0.0, lnd.kl.x * sign(dot(v, R2)))) * wide * (max(a, 0.0) + h) + 2.0 * g || R.z > 1.35 * max(0.12, 1.35 - abs(x)) * exp2(-2.0 * x)) { return; } }
+  let A = whereAt(p); if (A.k < -198.0) { return; } let Gd = groundAt(A); let P = Gd.p; if (bored(P)) { return; } let c = cam.vp * vec4<f32>(P, 1.0); if (c.w < 0.05 || abs(c.x) > (1.04 + max(0.0, lnd.kl.x * sign(c.x))) * c.w || abs(c.y) > 1.04 * c.w) { return; }
   let v = cam.eye.xyz - P; let d = length(v); let need = lnd.st.y * S * d / cam.eye.w / sqrt(clamp(abs(dot(Gd.n, v)) / d, 0.10, 1.0)); let x = log2(need / g); let part = max(0.0, 1.0 - abs(x)) * exp2(-2.0 * x) * (1.0 - smoothstep(45.0, 130.0, d)); if (part <= 0.0) { return; }
   // how dark the ground is here
   let R2 = rowsAt(A.k); let k = R2.a; let W0 = lra[8u * k]; let W1 = lra[8u * R2.b]; let fr = R2.f; let r = mix(W0, W1, fr); let left = A.u > 0.0; let h = 8u * k + select(5u, 3u, left); let el = lra[h]; let es = lra[h + 1u]; let w = abs(Gd.way);
