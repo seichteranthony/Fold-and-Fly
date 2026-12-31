@@ -5367,3 +5367,11 @@ The test has 52 rounds now, 41 with two engines and 11 with five, and takes some
 **The status icons** (`proc/signs.js`). On a phone under 400 px wide the sign took a part of their room, so they were smaller there. It is gone from there, so they have the same size and place as on a wider phone (38 px, two rows of four) [Claude]. Only a screen under 356 px wide makes them smaller.
 
 **Checks here.** 984 of 984 unit tests, one of them new. Pictures at 360 by 800 in light and in dark mode, and at 800 by 360. Not seen on a phone.
+
+### Build 407: how a card is placed (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 15:02 UTC: "The cards placement is super confusing. Current: put the visual representation of the card om the spot. Not intuitive. Desired: when drawing up to the plane, shrink the card to a simple tilted square with low detail icon, so the player clearly understands they're placing the card at the circle. Empty circles are blue, invalid circles don't draw, burn card placed circles are red, and discard circles are orange." After the cards' test page, 15:58: "Put the card update live."
+
+**What changed.** A card that the finger pulls over the plane shrinks to a small tilted square with its icon, just above the finger. It lies down in the circle that would take it. Before, a large see-through card had to be moved until its picture lay on the place. A circle is blue where the place is empty, orange where what stands goes to the discard pile, and red where a card burns up. Red is for a burn card in the finger and for one that stands [Claude's reading]. The critters' slips show the same circles.
+
+**Checks here.** 985 unit tests, one of them new. In the page on the software GPU a finger dragged a mousetrap to an empty mount, a gatling over it, a small slingshot to Pip and a party popper to Pip, and each circle had its color. Not seen on a phone.
