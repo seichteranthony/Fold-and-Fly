@@ -4,7 +4,7 @@
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.works = (function () {
   'use strict';
-  const SLOTS = 10, FM = 960, LM = 400, PIECE = 48, SEG = 8, AHEAD = 640, BEHIND = 180, OPEN = 170; // the places; a place's room (corners of faces, pieces of lines); how long a piece of a tunnel is and how long its parts are; how far before and behind the eye the pieces stand; and from how near a tunnel's end is open and no longer a dark spot (m of the valley's own). Claude's numbers
+  const SLOTS = 10, FM = 960, LM = 480, PIECE = 48, SEG = 8, AHEAD = 640, BEHIND = 180, OPEN = 170; // the places; a place's room (corners of faces, pieces of lines); how long a piece of a tunnel is and how long its parts are; how far before and behind the eye the pieces stand; and from how near a tunnel's end is open and no longer a dark spot (m of the valley's own). Claude's numbers
   const FW = 12, LW = 24, BORE = 17, BED = 18, PLUG = 19; // the numbers of a corner and of a line (yard.js), and the paints of a tunnel's rock, of its floor and of the dark in its end from afar (yard.wgsl's yardOf)
   const rnd = (k) => { const x = Math.sin(k * 12.9898 + 4.1414) * 43758.5453; return x - Math.floor(x); };
   function around(n) { // a tunnel's inside from the foot of its right wall over the arch to the foot of its left: points [side, up], n of them round the arch
@@ -21,7 +21,7 @@ FBF.works = (function () {
       for (const [e, d] of [[0, -T.half], [0, T.half], [1, T.half], [0, -T.half], [1, T.half], [1, -T.half]]) { const s = e ? s1 : s0; put(at(s, d, 0), BED, [0, 0, 1], deep(s), s, d); }
       if (s0 !== A) line(P.map(([d, z]) => [s0, 0.985 * d, z]), 0.09, 2.4, { much: 0.62 }); // where one part of the rock meets the next: the rings tell how fast one flies
       for (let q = 0; q < 7; q++) { const r = rnd(s0 * 1.7 + q * 9.3), i = 1 + Math.floor(rnd(s0 + q * 5.1) * (n - 2)), f = rnd(s0 * 3.1 + q), u = s0 + (0.1 + 0.5 * r) * (s1 - s0), l = 1.2 + 2.6 * rnd(s0 + 2.3 * q), pt = (s, g) => { const t = (s - s0) / (s1 - s0), A0 = P[i], A1 = P[Math.min(n - 1, i + 1)], B0 = Q[i], B1 = Q[Math.min(n - 1, i + 1)], mix = (x, y, c) => x + (y - x) * c; return [s, 0.985 * mix(mix(A0[0], A1[0], g), mix(B0[0], B1[0], g), t), mix(mix(A0[1], A1[1], g), mix(B0[1], B1[1], g), t)]; }; quill([pt(u, f), pt(Math.min(s1, u + 0.55 * l), Math.min(1, f + 0.05)), pt(Math.min(s1, u + l), Math.min(1, f + 0.02))], 0.06, 0.9); } }
-    const run = (d) => { const L = []; for (let k = 0; k <= m; k++) L.push([a + (b - a) * k / m, d, 0.03]); return L; }; for (const d of [-1.75, 1.75]) line(run(d), 0.13, 3.5, { much: 0.9 }); // the road's edges go on inside
+    const run = (d) => { const L = []; for (let k = 0; k <= m; k++) L.push([a + (b - a) * k / m, d, 0.03]); return L; }; for (const d of [-1, 1]) line(run(0.5 * d * FBF.valley.ROAD.w), 0.13, 3.5, { much: 0.9 }); // the road's edges go on inside
     for (const d of [-0.72, 0.72]) for (let s = a + 1; s < b - 6; s += 12) quill([[s, d, 0.03], [s + 3, d, 0.03], [s + 5 + 2 * rnd(s + d), d, 0.03]], 0.09, 1.6); for (const d of [-T.half, T.half]) line(run(d).map((q) => [q[0], 0.985 * q[1], q[2]]), 0.10, 3, { much: 0.7 });
     for (const [end, out] of [[A, -1], [B, 1]]) if (end === a || end === b) mouth(V, K, end, out); return K;
   }

@@ -5127,3 +5127,23 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **Two older rules give way**, both by his words of this day: nothing pointed to the plane in the tree (2026-12-02), and a landing within 50 m of it counted (2026-12-21).
 
 **Checks here.** All unit tests in `test/unit.js`. On the software GPU, with the game's own page: the take-off, the call to land, the station, the dumpster's way and the arms, with no GPU error. Not seen on a phone, and nobody has landed by hand at a mark.
+
+### Build 389: a wider road that washes out and turns to mud (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 00:19 UTC: "One check and improvement pass, and put it onto main. Also make the roads slightly wider. Like another half lane so it's wide enough for two cars to pass, just. Make the road less consistent, it's got areas less clearly defined and a shifting surface coloration in those areas like it's washed out gravel. Some segments are two irregular brown mud lines wheel tracks."
+
+**What it is.**
+
+- **Wider.** The gravel is 5.25 m wide, half a lane more than the 3.5 m of before: on the ground, on the bridges (seven logs in place of five) and in the tunnels, whose bore stays 7.2 m wide.
+- **Less even.** One slow noise along the valley runs from mud over plain gravel to washed-out gravel (`wear` in `proc/road.js`). About a quarter of the way is washed out, a quarter is two wheel tracks of mud, and half is plain.
+
+**What the check found, and mended.** The farmyard's front fence, its orchard and its shop moved by 0.4 to 0.8 m for the wider road.
+
+- **A wheel at a bridge's edge fell through the deck.** The road's slant did not know the valley's own bends, so the ground's idea of a deck and of the road's edge was up to 23 cm off at a crossing. In 72 km of six valleys the ground was not level under one side of the road at 75 places of 105,702. Now there are none.
+- **A bridge's deck sank where the stream runs along under it.** It was level for a fixed way from the middle, and a deck over a bent stream reached farther. Now it is level wherever the water lies under it, so a plane has 2.1 m of room under each of the 11 bridges of three valleys (1.4 m before, at the worst place).
+- **The stream's bank, the water's strokes and the road's own lines ran over the planks.** Now they end at the deck.
+- **Rocks reached over the road's edge**: 251 of 22,000 in three valleys. Now none does.
+- **The road's lines and the stream's banks had a gap of 0.6 m** where the valley meets the mountain. Now they go on.
+- **A long bridge had more lines than its place on the GPU holds** (426 of 400), so its last strokes were missing. A place holds 480 now.
+
+**Checks here.** All unit tests in `test/unit.js` pass, three of them new, but for one of build 387 that fails on its own main too: `test/unit_proof.js` still expects that a changed constant takes every kernel out of the shared ones, and since build 387 it takes out only those that read it. The parse check passes. On the software GPU: the road at 24 places of the first valley, each kind of road by day, at night and in two seasons, all four bridges, the tunnels and the farmyard. In the built page the start plane landed at the edge of a bridge and stood on its deck, and flew into a tunnel, with no GPU error. A picture takes the same time as on build 385 on plain gravel, on mud and at a bridge. Close over washed-out gravel it took 2 to 7 ms more of about 30 there, because its colors come from four more looks into the paint's picture. Not seen on a phone.

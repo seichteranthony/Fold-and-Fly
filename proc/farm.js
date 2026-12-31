@@ -17,7 +17,7 @@ FBF.farm = (function () {
     { n: 'porch', k: 'lean', x: 92, y: 19.1, L: 11.4, D: 2.4, t: 0, hi: 1, eave: 2.55, ridge: 3.2, roof: 0.25, look: ['screen', 'dark'], posts: 5 }, // along the front, toward the road, with screens between its posts: a plane cannot fly in
     { n: 'wing', k: 'gable', x: 93.6, y: 21.2, L: 3.2, D: 4.2, t: 1, eave: 4.9, ridge: 7.0, roof: 0.3, look: ['white', 'dark'], z: 1 }, // a cross gable over the door
     { n: 'garage', k: 'gable', x: 102.6, y: 26.6, L: 8.0, D: 7.4, t: 1, eave: 3.0, ridge: 5.6, roof: 0.4, look: ['white', 'dark'] },
-    { n: 'shop', k: 'gable', x: 113, y: 56, L: 21.6, D: 13.4, t: 0, eave: 4.9, ridge: 7.3, roof: 0.35, look: ['steel', 'zinc'] }, // 70 by 44 feet, with doors that a tractor passes
+    { n: 'shop', k: 'gable', x: 113, y: 55.4, L: 21.6, D: 13.4, t: 0, eave: 4.9, ridge: 7.3, roof: 0.35, look: ['steel', 'zinc'] }, // 70 by 44 feet, with doors that a tractor passes
     { n: 'bay', k: 'lean', x: 127.2, y: 57, L: 11.4, D: 6.8, t: 1, hi: -1, eave: 3.3, ridge: 4.5, roof: 0.3, look: ['open', 'zinc'], posts: 3 }, // the machines' bay: its front is an opening, in the dark
     { n: 'pump house', k: 'gable', x: 97.4, y: 42.6, L: 3.0, D: 2.4, t: 0, eave: 2.1, ridge: 3.0, roof: 0.2, look: ['white', 'dark'] },
     { n: 'barn', k: 'gambrel', x: 166, y: 43, L: 16.4, D: 10.8, t: 0, eave: 4.0, ridge: 9.2, kx: 0.62, kz: 7.2, roof: 0.45, look: ['red', 'zinc'] }, // 54 by 35 feet, with a loft for hay
@@ -31,11 +31,11 @@ FBF.farm = (function () {
   const COURT = { x: 118.5, y: 34, r: 9.6, w: 3.7 };
   const GRAVEL = [{ a: [114.6, 0.4], b: [116.2, 24], w: 2.3, r: 0 }, { a: [COURT.x, COURT.y], b: [COURT.x, COURT.y], w: COURT.w, r: COURT.r }, { a: [108.6, 27], b: [114.5, 27], w: 2.6, r: 0 }, { a: [106.5, 46.6], b: [124.5, 46.6], w: 2.4, r: 0 }, { a: [128.5, 36], b: [180, 34.2], w: 1.8, r: 0 }]; // the drive, the court, before the garage, before the shop, and the lane to the barn and the corral
   const FENCES = [ // [the corners, the rails, its height, m between two posts, 1 with a gate at its end]
-    [[[-15, 8.6], [72, 8.6], [72, 61], [-15, 61]], 3, 1.25, 4.35], [[[78, 8.6], [111, 8.6]], 3, 1.25, 3.3], [[[119.4, 8.6], [205, 8.6]], 3, 1.25, 4], // the hay field, and along the road before the house and the orchard
+    [[[-15, 9.4], [72, 9.4], [72, 61], [-15, 61]], 3, 1.25, 4.35], [[[78, 9.4], [111, 9.4]], 3, 1.25, 3.3], [[[119.4, 9.4], [205, 9.4]], 3, 1.25, 4], // the hay field, and along the road before the house and the orchard
     [[[176, 37.6], [176, 58], [202, 58], [202, 31], [184, 31]], 5, 1.6, 2.6], [[[189, 31], [189, 58]], 5, 1.6, 2.6] // the corral's two pens beside the barn, with rails close enough for stock, open at the lane's end
   ];
   const TREES = []; // [x, y, kind (forestlab/woods.js: 0 cherry, 1 elm, 3 oak), height (m), the share of it with no limbs]
-  for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) TREES.push([131 + 5.6 * i + 0.5 * Math.sin(7 * i + 3 * r), 12.6 + 5.6 * r + 0.4 * Math.sin(5 * i + r), 0, 4.3 + 0.7 * Math.sin(3 * i + 5 * r), 0.27]); // the cherry orchard: rows 18 feet apart
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) TREES.push([131 + 5.6 * i + 0.5 * Math.sin(7 * i + 3 * r), 13 + 5.6 * r + 0.4 * Math.sin(5 * i + r), 0, 4.3 + 0.7 * Math.sin(3 * i + 5 * r), 0.27]); // the cherry orchard: rows 18 feet apart
   for (let i = 0; i < 4; i++) TREES.push([75.6 + 0.5 * Math.sin(9 * i), 36 + 7.2 * i, 1, 13 + Math.sin(4 * i), 0.16]); // the windbreak: elms up the valley from the house
   TREES.push([83.4, 41.5, 3, 11.5, 0.24]); // the oak behind the house
   function apart(G, x, y) { // how far (m) the place (x, y) lies from the edge of the strip G of gravel: under 0 on it

@@ -28,7 +28,7 @@ FBF.valley = (function () {
   const KINDS = ['crevasse', 'farm', 'canyon', 'wide'], FIRST = 'farm'; // the valley starts in a farm's wide floor (Claude's pick: room for the road and the house that come next)
   const KIND = { water: 0, floor: 1, wall: 2, cliff: 3, bench: 4, farm: 5, rim: 6, road: 7, bridge: 8, house: 9 }; // what a point is, for its color (build 202: the road, its bridges, the house)
   // Build 202 (Tony, 2026-12-18: "a gravel road next to near but not locked to the river bottom. It will tunnel through where the canyon goes too narrow"; his call A at 11:49: a flight starts
-  // under a tree that hangs over the road, near a house). Claude's numbers: the gravel 3.5 m wide (one lane), its shoulders blend into the ground over 1.2 m, its edge 1.5 m or more from the
+  // under a tree that hangs over the road, near a house). Claude's numbers: the gravel 5.25 m wide (build 389; Tony, 2026-12-31: "slightly wider. Like another half lane so it's wide enough for two cars to pass, just." It was one lane of 3.5 m), its shoulders blend into the ground over 1.2 m, its edge 1.5 m or more from the
   // stream's bank and 2 m inside the floor's edge where the floor has room; where it has none, the road leaves the floor (proc/road.js: its climbs, its ledges and its tunnels).
   // The road is laid a chunk behind the stream, so its plan sees the stream's bends ahead. Its line on each side of the stream keeps outside the stream's bends: the channel's bank with the gap
   // and the road's half-width, the farthest such point within 40 m either way (about half a bend), softened over 12 m (a Gaussian), plus up to 4 m of its own wander and kept 2 m inside the
@@ -36,7 +36,7 @@ FBF.valley = (function () {
   // not follow each bend. Its side of the stream follows a slow wave (2.5 km), and it keeps
   // a side for 600 m or more (so the start's run is clear), and it changes side only where the floor's width changes by less than 0.2 m a m. A change of side is a crossing: an S of two 15 m turns and a straight at up to 56 degrees off the valley's way, from one line to
   // the other, over a bridge where it meets the channel
-  const ROAD = { w: 3.5, gap: 1.5, margin: 2, belt: 40, soft: 12, knee: 2, wig: 4, side: 1100, run: 350, first: 600, steady: 0.2, R: 15, cross: 56 * D2R, bed: 0.15, grade: 0.09, pocket: 100 };
+  const ROAD = { w: 5.25, gap: 1.5, margin: 2, belt: 40, soft: 12, knee: 2, wig: 4, side: 1100, run: 350, first: 600, steady: 0.2, R: 15, cross: 56 * D2R, bed: 0.15, grade: 0.09, pocket: 100 };
   const SITE = { s: 120 }; // build 202 (Claude's number): the flight's start at station 120 (proc/world.js's VAL.s0). The farmyard stands along the road from there on, on the side away from the stream (proc/farm.js; up to build 300 one gable stood beside the start)
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), smooth = (e0, e1, x) => { const t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); };
   const smax = (a, b, k) => Math.max(a, b) + k * Math.log1p(Math.exp(-Math.abs(a - b) / k)), smin = (a, b, k) => Math.min(a, b) - k * Math.log1p(Math.exp(-Math.abs(a - b) / k)); // a max and a min with a soft corner (never under the max, never over the min)
