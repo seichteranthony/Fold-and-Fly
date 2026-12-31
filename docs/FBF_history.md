@@ -5279,3 +5279,17 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What it is now.** The game makes itself ready behind the dart. The part that would stop the dart's flight, the page's own long work, comes under the splash. The GPU's pipelines come two at a time after that, while she packs and while the dart flies. At the tree only the plane of the collected parts, the land there and the first whole picture are left, and the splash's paper with its rotor stands for that moment. The check of the step is gone from the page, since his log says that the new step is right and faster on his phone. A test that is tapped too early waits for the plane.
 
 **Checks here** (the page from a web server, on the software GPU, whose times are no measure): the fault of his log came with build 396 in the same words, and no more with this one. The dart to the tree, a skipped dart, a GPU that goes while the dart flies, a tap on the accept test before the plane stands, and a start with a saved flight all reach the flight. While the dart flies, no piece of the page's own work is longer than 0.15 s here. All unit tests, and three new ones. Not seen on a phone.
+
+### Build 400: the small kernels wait less (2026-12-30)
+
+**Why.** Tony's log of build 396 has the time of each kernel of the step on his phone. In calm flight the exact solve, the sweep and the breaks' decisions are the large ones, as expected. But two small ones stood out: `blkA` with 0.43 ms and `over` with 0.18 ms, which have five and one workgroups. So nearly all of the GPU slept while a few threads did one thing after the other.
+
+**What it was.** `blkA` is there for a plane in pieces. It adds up what holds a block to a joint of another piece. It also asked at each link to a part that is not built yet, and there are 107 to 197 of those round every whole plane. Each of them added a zero, with the full arithmetic of a link. `over` looks at each paper square for the speed at which its seams let go. One worker group did all 805 squares of the frame, thirteen for each thread, and most of the work went to the squares that are not built.
+
+**What it is now.** A link that holds nothing does not count. The squares have a thread each, and a second small kernel picks the one seam that lets go. Two other small ones got a shorter way: the blocks' own pieces, and the glue's flow, which was written back in each step even where nothing had changed.
+
+**The check beside the old step** is back in the page, since the kernels changed, but it never stands between the dart and the plane. A start with the dart flies on the proven step, and the check comes at the next start or with the accept test.
+
+**What the phone is asked next.** The table of times says how long a kernel takes, and not why. So the accept test now runs twenty tiny kernels that do one thing each: sums, roots, barriers, reads side by side and scattered, reads that wait for each other, writes, empty dispatches. With those numbers the next kernels can be planned and not guessed.
+
+**Checks here.** On the software GPU the new step ends with the same bits as the old one in 24 slots of flight, ground, wood and breaks. The accept test's rows for overspeed, growth and the broken nose are right against the CPU. A start through the dart, then the accept test: the check runs there and the page goes on with the new step. All unit tests. Not seen on a phone.

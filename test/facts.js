@@ -1,0 +1,39 @@
+// The GPU of this device in numbers (build 400), for the accept test's report. The step's kernels are made cheaper by what the phone says of them, and the times of whole kernels do not say why one takes long: whether it computes, waits for the memory, or has one thread's work after the other's.
+// So small kernels do one thing each, many times. Each pass has the GPU's own clock around it and takes MS or more, since a browser rounds that clock to 0.07 ms. All of it is under half a second of the GPU. It touches nothing of the game: its own buffers, and they go at the end.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.facts = (function () {
+  'use strict';
+  const MS = 1.6, MOST = 4096, HEAD = 'const A: vec4<f32> = vec4<f32>(0.99, 0.98, 0.97, 0.96); const B: vec4<f32> = vec4<f32>(0.01, 0.02, 0.03, 0.04);\n@group(0) @binding(0) var<storage, read> r: array<vec4<f32>>; @group(0) @binding(1) var<storage, read_write> w: array<vec4<f32>>; @group(0) @binding(2) var<storage, read> c: array<u32>; var<workgroup> g: array<vec4<f32>, 64>; var<workgroup> a1: atomic<u32>;\n';
+  const main = (body) => '@compute @workgroup_size(64) fn main(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) id: vec3<u32>) { let k = 64u * id.x + li; var v = vec4<f32>(f32(li)) * B; ' + body.replace(/ROW/g, '16384u * id.x + li') + ' if (v.x > 1e30) { w[k & 255u] = v; } }';
+  const loop = (n, s) => 'for (var i = 0u; i < ' + n + 'u; i++) { ' + s + ' }', times = (n, s) => Array.from({ length: n }, (_, i) => s.replace(/#/g, i)).join(' ');
+  const JOBS = [ // what each kernel does (n things a thread), the thing's name, and the counts of workgroups that it runs with
+    ['a sum of four after another', 1024, main(loop(128, times(8, 'v = v * A + B;'))), [1, 6, 24, 96]],
+    ['a single sum after another', 1024, main('var x = v.x; ' + loop(128, times(8, 'x = x * 0.99 + 0.01;')) + ' v.x = x;'), [1, 24]],
+    ['a root', 256, main('var x = v.x + 1.0; ' + loop(32, times(8, 'x = inverseSqrt(x + 0.5);')) + ' v.x = x;'), [1, 24]],
+    ['a barrier with a word passed on', 128, main(loop(32, times(4, 'g[li] = v; workgroupBarrier(); v = v + g[(li + #u + 1u) & 63u]; workgroupBarrier();'))), [1, 24]],
+    ['a read of four, 64 KB in all', 256, main(loop(64, times(4, 'v += r[((k + 64u * (4u * i + #u)) * 1u) & 4095u];'))), [1, 24, 96]],
+    ['a read of four, 1 MB in all, threads side by side', 256, main(loop(64, times(4, 'v += r[(ROW + 64u * (4u * i + #u)) & 65535u];'))), [24, 96]],
+    ['1 MB, each thread somewhere else', 256, main(loop(64, times(4, 'v += r[(ROW + 257u * li + 64u * (4u * i + #u)) & 65535u];'))), [24, 96]],
+    ['8 MB, side by side', 256, main(loop(64, times(4, 'v += r[(ROW + 64u * (4u * i + #u)) & 524287u];'))), [96]],
+    ['1 MB from a buffer that it may write, side by side', 256, main(loop(64, times(4, 'v += w[(ROW + 64u * (4u * i + #u)) & 65535u];'))), [24, 96]],
+    ['a write of four, 1 MB, side by side', 256, main(loop(64, times(4, 'w[(ROW + 64u * (4u * i + #u)) & 65535u] = v;'))), [24, 96]],
+    ['a read that waits for the one before, 16 KB', 256, main('var p = li * 61u; ' + loop(64, times(4, 'p = c[p & 4095u];')) + ' v.x = f32(p);'), [1, 24]],
+    ['a read that waits for the one before, 4 MB', 256, main('var p = (k * 7919u) & 1048575u; ' + loop(64, times(4, 'p = c[p];')) + ' v.x = f32(p);'), [1, 24]],
+  ];
+  function chase(n, m) { // a list whose each word names the next one: the first m words go round among themselves, and so does the whole of it
+    const c = new Uint32Array(n), go = (from, to) => { const k = to - from, p = Uint32Array.from({ length: k }, (_, i) => from + i); let s = 12345; for (let i = k - 1; i > 0; i--) { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; const j = s % (i + 1), t = p[i]; p[i] = p[j]; p[j] = t; } for (let i = 0; i < k; i++) c[p[i]] = p[(i + 1) % k]; }; go(0, m); go(m, n); return c;
+  }
+  async function run(G) {
+    const gpu = G.gpu, dev = gpu.dev, U = GPUBufferUsage, info = gpu.adapter && gpu.adapter.info || {}, L = dev.limits, has = [...(gpu.adapter ? gpu.adapter.features : [])].filter((f) => /timestamp|f16|subgroup|chromium/.test(f)).sort(), out = ['this GPU can: ' + (has.join(', ') || 'none of what the step could use') + (info.subgroupMaxSize ? ' (' + info.subgroupMinSize + ' to ' + info.subgroupMaxSize + ' threads a wave)' : '') + ', ' + (L.maxComputeWorkgroupStorageSize / 1024) + ' KB for a workgroup']; if (!gpu.ts) return out[0];
+    const bufs = [], buf = (size, usage) => { const b = dev.createBuffer({ size: size, usage: usage }); bufs.push(b); return b; }, r = buf(8 << 20, U.STORAGE), w = buf(1 << 20, U.STORAGE), c = buf(4 << 20, U.STORAGE | U.COPY_DST), N = JOBS.reduce((a, j) => a + j[3].length, 0) + 4, qs = dev.createQuerySet({ type: 'timestamp', count: 2 * N }), qr = buf(16 * N, U.QUERY_RESOLVE | U.COPY_SRC), qb = buf(16 * N, U.MAP_READ | U.COPY_DST); dev.queue.writeBuffer(c, 0, chase(1 << 20, 4096));
+    try {
+      const lay = dev.createBindGroupLayout({ entries: ['read-only-storage', 'storage', 'read-only-storage'].map((t, i) => ({ binding: i, visibility: GPUShaderStage.COMPUTE, buffer: { type: t } })) }), make = (code) => dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [lay] }), compute: { module: dev.createShaderModule({ code: HEAD + code }), entryPoint: 'main' } }), groups = [0, 1].map(() => dev.createBindGroup({ layout: lay, entries: [r, w, c].map((b, i) => ({ binding: i, resource: { buffer: b } })) }));
+      const pipes = await Promise.all(JOBS.map((j) => make(j[2])).concat([make(main('w[li] = v;'))])), list = []; JOBS.forEach((j, i) => { for (const n of j[3]) list.push({ p: pipes[i], n: n, j: j, turn: 1 }); }); const small = pipes[JOBS.length]; list.push({ p: small, n: 1, name: 'a dispatch of one workgroup', turn: 1 }, { p: small, n: 1, name: 'with other bindings each time', turn: 2 }); const spin = list[2]; // (a first pass of plain work brings the clock up, and a last one says whether it fell)
+      const time = async (reps) => { const enc = dev.createCommandEncoder(), all = [spin].concat(list, [spin]); all.forEach((q, i) => { const p = enc.beginComputePass({ timestampWrites: { querySet: qs, beginningOfPassWriteIndex: 2 * i, endOfPassWriteIndex: 2 * i + 1 } }); p.setPipeline(q.p); const m = i === 0 || i === all.length - 1 ? 24 : reps[i - 1]; for (let k = 0; k < m; k++) { if (k === 0 || q.turn > 1) p.setBindGroup(0, groups[k % q.turn]); p.dispatchWorkgroups(q.n); } p.end(); }); enc.resolveQuerySet(qs, 0, 2 * all.length, qr, 0); enc.copyBufferToBuffer(qr, 0, qb, 0, 16 * all.length); dev.queue.submit([enc.finish()]); await qb.mapAsync(GPUMapMode.READ); const v = new BigUint64Array(qb.getMappedRange().slice(0)); qb.unmap(); const us = all.map((q, i) => Number(v[2 * i + 1] - v[2 * i]) / 1e3 / (i === 0 || i === all.length - 1 ? 24 : reps[i - 1])); return { us: us.slice(1, -1), first: us[0], last: us[us.length - 1] }; };
+      const first9 = list.map((q) => (q.n > 24 ? 1 : 4)), probe = await time(first9), reps = probe.us.map((t) => Math.max(1, Math.min(MOST, Math.ceil(1000 * MS / Math.max(0.4, t))))), a = await time(reps), b = await time(reps), us = a.us.map((t, i) => Math.min(t, b.us[i]));
+      let i = 0; for (const j of JOBS) { out.push(j[0] + ': ' + j[3].map((n) => { const t = us[i++]; return n + ' ' + (1000 * t / j[1]).toFixed(1); }).join(', ')); } out.push('us, ' + list.slice(i).map((q) => q.name + ' ' + us[i++].toFixed(1)).join(', '), 'the same work first and last: ' + [a.first, a.last, b.first, b.last].map((t) => t.toFixed(0)).join(', ') + ' us');
+      return 'the GPU in small (workgroups at once, and ns for each such thing in all of their threads) | ' + out.join(' | ');
+    } finally { qs.destroy(); for (const b of bufs) b.destroy(); }
+  }
+  return { run: run, JOBS: JOBS, HEAD: HEAD, chase: chase };
+})();

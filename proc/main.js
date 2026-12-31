@@ -56,9 +56,9 @@ FBF.main = (function () {
     } else { G.cpTs = null; G.rpTs = undefined; G.vsTs = undefined; G.wpTs = undefined; }
     if (G.snaps.length === 0) G.snaps.push(F.snapshot.make(G.E), F.snapshot.make(G.E)); // two, so the newest stays whole while the next one fills
   }
-  async function build(long) { // the engine and the renderer on the current device. long: see stand
+  async function build(long) { // the engine and the renderer on the current device. long: see stand, only behind the dart
     const gpu = G.gpu, same = () => { if (G.gpu !== gpu) throw new Error('the GPU reset while its plane was made'); }; // (build 399: a start that a lost GPU cut off must not go on beside the one after it)
-    if (F.proof) await F.proof.settle(G, status); /* build 373: at the first start on a GPU the new step goes beside the old one (proc/proof.js) */ const made = F.engine.create(G.gpu, G.St, G.Wn, G.Air); if (long) long(); const E = await made; same(); G.E = E;
+    if (F.proof && !F.proof.later()) await F.proof.settle(G, (t) => { status(t); F.splash.say('First start of a new build. A short check of the physics, once.'); }, !!long); /* build 373: at the first start on a GPU the new step goes beside the old one (proc/proof.js) */ const made = F.engine.create(G.gpu, G.St, G.Wn, G.Air); if (long) long(); const E = await made; same(); G.E = E;
     F.engine.setHome(G.E, G.grow ? G.Gr.img : (G.Gr && G.Gr.big) || null); // build 156: a new device's engine takes home's image again
     const R = await F.render.ready(F.render.create(G.gpu, G.E)); same(); G.R = R;
     makeParts();

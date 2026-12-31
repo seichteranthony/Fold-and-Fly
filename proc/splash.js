@@ -21,6 +21,9 @@ FBF.splash = (function () {
   function wait() { // build 399: from the dart to the plane that it found: the same paper with its petals and the rotor, until the picture of the plane on the road is whole (proc/main.js's under). Where the dart could not come, the splash still stands and serves
     if (el && !going) return; const box = document.createElement('div'); box.id = 'splash'; box.setAttribute('role', 'status'); box.setAttribute('aria-label', 'Loading'); layers = []; going = null; el = box; sky(box); document.body.appendChild(box); box.classList.add('seen'); if (box.animate) box.animate([{ opacity: 0 }, { opacity: 1 }], 300);
   }
+  function say(text) { // build 400: a line under the rotor, for a wait that is longer than a start's (proc/main.js's build)
+    if (!el || going) return; const w = document.createElement('div'); w.className = 'word'; w.textContent = text; el.append(w);
+  }
   function last(box, asp) { // the last picture of the saved flight, when there is one that belongs to it
     const bare = () => { box.classList.add('seen'); }; if (!(F.store.when('view') >= F.store.when('flight'))) { bare(); return; } F.store.get('view').then((b) => { if (!b || going) { bare(); return; } const i = document.createElement('img'), url = URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); i.className = 'far'; i.alt = ''; i.onerror = bare; i.onload = () => { URL.revokeObjectURL(url); const q = i.naturalWidth / Math.max(1, i.naturalHeight) / asp; if (!going && q < NEAR && q > 1 / NEAR) { layers.push(i); box.prepend(i); void box.offsetWidth; } bare(); }; i.src = url; }, bare); // (offsetWidth: the page takes the picture in before it begins to show)
   }
@@ -32,5 +35,5 @@ FBF.splash = (function () {
     going = new Promise((res) => setTimeout(() => { box.style.transition = 'opacity ' + FADE + 'ms ease-in-out'; box.style.opacity = '0'; setTimeout(() => { box.remove(); if (el === box) el = null; }, FADE + 100); res(); }, LEAD)); return going;
   }
   let how = ''; if (typeof document !== 'undefined' && document.getElementById('splash')) { const qs = new URLSearchParams(location.search); if (qs.get('feathers') === null) F.store.open(); how = F.paper.wants(qs, Date.now()); show(how); } // (a page with ?feathers keeps nothing: proc/main.js)
-  return { how: () => how, on: () => !!el && !going, open: open, wait: wait, shot: shot, show: show, shoot: shoot };
+  return { how: () => how, on: () => !!el && !going, open: open, wait: wait, say: say, shot: shot, show: show, shoot: shoot };
 })();

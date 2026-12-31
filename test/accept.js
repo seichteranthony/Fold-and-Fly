@@ -963,7 +963,7 @@ FBF.accept = (function () {
     const ratio = (O, b, m) => { const q = b >> 2, e = b & 3, u = [0, 1, 2].map((d) => 0.25 * [0, 1, 2, 3].reduce((a, t) => a + Math.fround(O.v[St.sq[q * 8 + t] * 3 + d]), 0)); return Math.hypot(...u) / (C.overspeed.speed * F.loot.windOf(O.cnt[nS + q]) * zipOf(O, q, m === undefined ? O.brk[nS + q] & ~(1 << e) : m) * F.frame.seam(St.die[nS + 2 * q + (e >> 1)], e & 1, O.cnt[nS + q])); }; // m: the square's peeled edges before the slot (by default, the CPU step's without this seam)
     for (const [name, charge, counts, loose] of [['the charge full', full, false, false], ['the charge empty', 0, false, false], ['the charge full, each square built 1 to 3 times', full, true, false], ['the charge full, every fifth square with one to three edges peeled (build 191: the zip)', full, false, true]]) {
       const O = F.cpuStep.make(St); fly(O); O.over = charge; if (counts) for (let q = 0; q < St.nQ; q++) O.cnt[nS + q] = 1 + (q % 3); if (loose) for (let q = 0; q < St.nQ; q += 5) O.brk[nS + q] = [1, 3, 7][(q / 5) % 3];
-      const g = await slot(O, ['over']), b = F.cpuStep.over(O, h, true, [0, 0, 0]), fl = flagged(O, g); let gb = -1, differ = 0, cdiff = 0;
+      const g = await slot(O, ['over', 'over1']), b = F.cpuStep.over(O, h, true, [0, 0, 0]), fl = flagged(O, g); let gb = -1, differ = 0, cdiff = 0;
       for (let q = 0; q < St.nQ; q++) { const x = g.m[nS + q] ^ O.brk[nS + q]; if (x) { differ++; if (g.m[nS + q] & ~O.brk[nS + q] & 15) gb = 4 * q + Math.log2(g.m[nS + q] & ~O.brk[nS + q] & 15); } }
       for (let p = 0; p < E.m; p++) if (g.m[E.m + p] !== O.cnt[p]) cdiff++;
       const tie = differ === 2 && b >= 0 && gb >= 0 && Math.abs(ratio(O, gb, O.brk[nS + (gb >> 2)]) - ratio(O, b)) <= 1e-6 * ratio(O, b), right = (differ === 0 || tie) && g.over === O.over && cdiff === 0 && (charge === full ? b >= 0 : b < 0) && fl.d === 0;
@@ -992,7 +992,7 @@ FBF.accept = (function () {
     upload(E, O); const Pm = E.slotF[1], Uu = E.slotU[1]; Pm.fill(0); Pm[0] = h; Pm[1] = 1; Uu[12] = n; Uu[13] = E.m; Uu[14] = 1; Uu[15] = 1; F.engine.writeInputs(E, 1, 1); dev.queue.writeBuffer(E.buf.yb, 2 * n * 16, new Float32Array([h, h * 2 / 3, 0, 0]));
     { const w = new Float32Array(n * 8); for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { w[i * 8 + c] = Math.fround(O.x[i * 3 + c]); w[i * 8 + 4 + c] = Math.fround(O.x[i * 3 + c] - w[i * 8 + c]); } w[i * 8 + 3] = 1; } dev.queue.writeBuffer(E.buf.pos, 0, w); } // every joint at 1 kg, so that the masses come from masJ alone
     const enc = dev.createCommandEncoder(), out = [['mrk', E.mrkWords * 4], ['lne', St.nL * 48], ['pos', n * 32]].map(([k, z]) => [E.buf[k], dev.createBuffer({ size: z, usage: U.MAP_READ | U.COPY_DST }), z]);
-    F.engine.recordList(E, enc, 1, [E.masJ].concat(['glue0', 'glueJ', 'marks', 'over'].map((nm) => E.list.find((d) => d.k === nm))), 1, false); for (const [a, b, z] of out) enc.copyBufferToBuffer(a, 0, b, 0, z); dev.queue.submit([enc.finish()]);
+    F.engine.recordList(E, enc, 1, [E.masJ].concat(['glue0', 'glueJ', 'marks', 'over', 'over1'].map((nm) => E.list.find((d) => d.k === nm))), 1, false); for (const [a, b, z] of out) enc.copyBufferToBuffer(a, 0, b, 0, z); dev.queue.submit([enc.finish()]);
     const got = []; for (const [, b] of out) { await b.mapAsync(GPUMapMode.READ); got.push(b.getMappedRange().slice(0)); b.destroy(); } const gm = new Uint32Array(got[0]), gl = new Float32Array(got[1]), gp = new Float32Array(got[2]);
     let mass = 0, shares = 0, marks = 0, ties = 0, flags = 0, fTies = 0, loose = 0, one = 0, let2 = 0, shape = 0, need = 0; for (let i = 0; i < n; i++) if (Math.abs(1 / gp[i * 8 + 3] / O.m[i] - 1) > 1e-5) mass++;
     for (let t = nS; t < St.nL; t++) if (gl[t * 12 + 4] !== Math.fround(EN.share(St, O.brk, t))) shares++;
@@ -2206,7 +2206,7 @@ FBF.accept = (function () {
     const where = 'page: ' + location.protocol + ' | accept run ' + runs + ' since the page opened | GPU resets on this page before this run: ' + G.lostCount;
     for (const id of ['report', 'copy', 'dl', 'hideReport']) document.getElementById(id).hidden = true;
     let back = null, crew = null; G.run = false; try { await M.idle(); if (G.dress) { G.dress = ''; await M.plant(M.GAME); G.run = false; } /* (build 343: a page that was opened with ?feathers goes back to paper, which the checks are made for) */ if (G.plane === M.GAME) { crew = F.crew.save(G.Crew); back = (await M.snapNow()).buf.slice(0); M.save(performance.now(), true); } } catch (e) { back = null; } // the player's flight waits here and in the storage, and comes back after the test. While a test runs, the page saves nothing (proc/main.js's save)
-    try { await chain(opt || {}, R); }
+    try { if (F.proof && F.proof.later()) { await F.proof.settle(G, M.status); await M.plant(M.GAME); G.run = false; } /* build 400: a page that began with the dart flies on the old step, and here is the time for the check of the new one */ await chain(opt || {}, R); }
     catch (e) { R.pass = false; R.errs.push('the chain of the checks stopped, and what came after is not run: ' + (e && e.stack || e)); }
     cover(null); G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity; G.followLog = false; G.expectLoss = false; G.run = false; try { await M.idle(); if (G.plane !== M.GAME) await M.plant(M.GAME); else await M.regrow(true); if (back) { M.restoreFrom(back); F.crew.load(G.Crew, crew); } /* (build 385: with those who were aboard) */ } catch (q) { R.pass = false; R.errs.push('the game\'s plane did not come back: ' + (q && q.message || q)); }
     G.C.paused = !!back && M.flying(); G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G); busy = false;
@@ -2244,6 +2244,7 @@ FBF.accept = (function () {
       R.sum.push('1. The step, GPU against CPU: ' + (bad.length ? 'WRONG in ' + bad.join(', ') : 'right') + '. ' + n + ' checks in ' + s.toFixed(0) + ' s.'); if (bad.length) { fail('the step on this GPU is wrong in: ' + bad.join(', ')); for (const r of R.rows) if (!r.ok) R.sum.push('   ' + r.name + ': ' + r.line.slice(0, 600)); } else known({ key: key, id: F.BUILD.id, at: new Date().toISOString().slice(0, 16).replace('T', ' ') });
     }
     done(); if (c.T) { freed(G, c.T); c.T = null; } let i = 2; for (const r of kind('show')) { c.at = ' ' + i + ' of 3'; const q = await row(c, r); R.sum.push(i++ + '. ' + q.line); if (!q.ok) fail(q.name + ': see its line'); }
+    if (!G.test) try { c.say('what this GPU is good at'); det.push(await F.facts.run(G)); } catch (e) { det.push('the GPU in small did not run: ' + (e && e.message || e)); } // build 400 (test/facts.js)
     det.push(webPlay(), F.hook.numbers());
   }
 
