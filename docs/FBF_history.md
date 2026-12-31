@@ -5156,7 +5156,7 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 
 **The matchbox.** It comes as often as the small slingshot, about 1 card in 8 each. The grapples count as one gun among the others, so they fell from half of the random Scrap guns to a third, and from 19 to 13 of 100 cards. Tony was told so before he said "Put it live".
 
-**Checks here.** Some 951 unit tests, five of them new, all right. In 18 trial fights each it broke off 22 attacks of a swarm (the small slingshot none), 38 of a merlin (39), 5 of a raven (0), 1 of a falcon (7) and none of a bald eagle (2). With a shorter load it beat the slingshot at everything, so it got 8 s. In the page on the software GPU one load knocked 10 starlings out of a level 3 swarm, with no GPU error. Not seen on a phone.
+**Checks here.** 943 unit tests, five of them new, all right. In 18 trial fights each it broke off 22 attacks of a swarm (the small slingshot none), 38 of a merlin (39), 5 of a raven (0), 1 of a falcon (7) and none of a bald eagle (2). With a shorter load it beat the slingshot at everything, so it got 8 s. In the page on the software GPU one load knocked 10 starlings out of a level 3 swarm, with no GPU error. Not seen on a phone.
 
 ### Build 391: the splash (2026-12-31)
 
@@ -5259,3 +5259,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 - At the landing: 18 to 31 px. Now 15 to 22 px. A hit takes many short steps, and a picture holds four at the most, so the plane's time slows down for some pictures there, as it does in the game.
 
 **Checks here.** Four sizes of the plane (20, 60, 120 and 457 sticks) fell, and the largest ran on to the end of the scene, with no fault of the GPU. Pictures of the fall look as before. `dartlab/test.js` has one test more. All of `test/unit.js` but one test of `test/unit_proof.js`, which fails alone without this change too. No phone has shown it.
+
+### Build 398: the clothespin crossbow (2026-12-31)
+
+**Why.** Tony, 2026-12-31: "Draw it" (01:57 UTC), on the drawing "Build it" (02:08), and after the cards' test page "Put it live" (03:24). It is the clothespin crossbow of the weapon rules, the third medium gun beside the medium slingshot and the gatling.
+
+**What changed.** A new Fine gun on a mount, 6 sticks and 2 bands. A clothespin holds the bands back and claps open for the shot. It shoots matchstick bolts with paper feathers. A fighter aims at a wing, and a bolt through a wing cuts one or two flight feathers off and flies on. The feathers fall and can be collected, and the bird carries less. It waits loaded in its pin. The clicky pen goes onto it. Eight of them merge into a random gun of the next tier, because it has no next size yet. The weapon rules' reload from the engines' charge is not in it: the fighter pulls it by hand [Claude's calls].
+
+**The matchbox.** It is one more of the Fine cards, each about 1 card in 120. So most of them come from a merge of small guns.
+
+**Checks here.** 963 unit tests, five of them new. In 18 trial visits each it cut 74 feathers off falcons (the medium slingshot 12), 53 off merlins (13), 34 off ravens (1), 38 off bald eagles (0) and 26 off golden eagles (0). It does not stop a golden eagle: that one hit the plane 71 of 72 times. In the page on the software GPU it went up, loaded and shot a feather off a raven, with no GPU error. Not seen on a phone.
