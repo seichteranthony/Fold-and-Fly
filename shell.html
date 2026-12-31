@@ -14,14 +14,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 .ready .mark .au { opacity: 1; } /* what is ready is gold (render/marks.js) */
 .ready .mark .in { opacity: 0; }
 #pip { width: 160px; height: 120px; border: solid transparent; border-width: 0 0 2.5px 2.5px; background: var(--pc) 0 0 / 100% 100% no-repeat border-box; pointer-events: auto; position: relative; overflow: hidden; box-sizing: content-box; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; cursor: pointer; } /* build 198: the bird camera's window (build 94's, Tony's at build 67): its frame. The GPU draws the picture inside it (proc/pip.js) */
-#sky { position: absolute; left: calc(50vw - 60px); top: calc(2px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: auto; touch-action: manipulation; } /* the sun and moon sign (render/tone.js; Tony, 2026-12-15: "Put a sun moon icon up top center"): at the top, in the room between the round piece and the buttons, so no other part moves */
+#sky { --sky: 44px; position: absolute; width: 44px; height: 44px; min-height: 0; padding: 0; border: 0; border-radius: 50%; background: none; pointer-events: auto; touch-action: manipulation; } /* the sun and moon sign (render/tone.js; Tony, 2026-12-15: "Put a sun moon icon up top center"). Since build 406 it is the perf ball's mirror image across the compass: render/dials.js says where it stands and how large it is drawn (--sky), and a finger has 44 px */
 #sky[hidden] { display: none; }
-#sky .pane, #sky > svg { position: absolute; left: 0; top: 0; width: 44px; height: 44px; }
+#sky .pane, #sky > svg { position: absolute; left: calc(22px - 0.5 * var(--sky)); top: calc(22px - 0.5 * var(--sky)); width: var(--sky); height: var(--sky); }
+#sky .pane svg { width: 100%; height: 100%; }
 #sky .pane { transition: transform 0.55s cubic-bezier(0.45, 1.5, 0.5, 1); }
 #sky.moon .pane { transform: rotate(180deg); }
 #sky:active { transform: scale(0.93); }
-@media (max-width: 399px) and (min-height: 601px) { #sky { left: min(147px, calc(100vw - 213px)); top: calc(124px + env(safe-area-inset-top, 0px)); } } /* a narrower phone has no room there: it goes under the buttons' left end, with the crew's status icons right of it (proc/signs.js) */
-@media (max-height: 600px) { #sky { left: calc(50vw - 22px); } }
 #pipSay { position: absolute; left: 8px; bottom: 6px; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 15px/17px 'Fold Brush', system-ui, sans-serif; opacity: 0; transition: opacity 0.4s; } /* whom it looks at, for a moment after a double tap */
 #pipSay.on { opacity: 1; transition: none; }
 #grow { position: absolute; left: 0; right: 0; bottom: calc(15% + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 21px/26px 'Fold Brush', Georgia, 'Times New Roman', serif; } /* build 319: the self test's words (proc/device.js) */

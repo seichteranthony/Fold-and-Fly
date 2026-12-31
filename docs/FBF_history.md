@@ -5357,3 +5357,13 @@ The test has 52 rounds now, 41 with two engines and 11 with five, and takes some
 **Her chair** (`CHAIR` and `rocker` in `dartlab/house.js`, `LOAD`, `ARC` and `carry` in `dartlab/pack.js`). In her house its back went 2 to 3 mm through the left wing. It stands 5.9 mm nearer to the middle now, with 2 mm to spare over a whole swing, and the line that she plucks went along. On the dart her threads pulled it 16 mm down through the wings, though it is wider than the crack. Now it stands on the wings under her threads, and on its way up it swings over the wing's back edge. The stills of her house for the splash are new.
 
 **Checks here.** 982 of 982 unit tests, three of them new, and one in `dartlab/test.js`: no part of the chair goes through the paper, in her house and on the dart. Pictures of both openings on the software GPU, and of the name at 360 by 800 and 800 by 360. The fall of the matches ran against a stand-in for the browser's animations, not in a browser. Not seen on a phone.
+
+### Build 406: the dark mode button sits opposite the perf ball (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 15:27 UTC: "The dark mode button should go exactly mirrored across the compass from the perf ball, at the top edge."
+
+**Its place** (`seat` in `render/dials.js`). The sun and moon sign stands as far right of the compass's middle as the ball stands left of it, at the same height, and it is drawn as large as the ball: 15.2 px in radius on an upright phone and 11.4 px on its side. Its gold ring touches the top edge, as the ball's does. Up to build 405 it had three places of its own, one of them among the crew's status icons on a narrow phone. Now one rule holds for each screen, and a finger still has 44 px.
+
+**The status icons** (`proc/signs.js`). On a phone under 400 px wide the sign took a part of their room, so they were smaller there. It is gone from there, so they have the same size and place as on a wider phone (38 px, two rows of four) [Claude]. Only a screen under 356 px wide makes them smaller.
+
+**Checks here.** 984 of 984 unit tests, one of them new. Pictures at 360 by 800 in light and in dark mode, and at 800 by 360. Not seen on a phone.
