@@ -1488,6 +1488,7 @@ require('./unit_crew.js')(F, test); // the crew aboard
 require('./unit_sister.js')(F, test); require('./unit_jump.js')(F, test); // Sister at work
 require('./unit_cards.js')(F, test); // the crew's cards
 require('./unit_shop.js')(F, test); // the crow's shop
+require('./unit_fish.js')(F, test); // go fish round the campfire
 require('./unit_weigh.js')(F, test); // the guns' weight
 require('./unit_suds.js')(F, test); // the soap bubble maker
 require('./unit_lamp.js')(F, test); // the candle lantern
