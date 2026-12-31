@@ -1518,6 +1518,6 @@ require('./unit_paint.js')(F, test); // build 344: what the picture's programs a
 require('./unit_kitchen.js')(F, test); // Remy's kitchen and his show
 require('./unit_story.js')(F, test); // the story scenes, the slider and the new flight lines (test/unit_story.js runs alone too)
 require('./unit_ants.js')(F, test); // the Hundred Ants: their count, their grab, their sticks and the gun
-require('./unit_sound.js')(F, test).catch((e) => test('the sound\'s tests run to their end', false, e.stack)).then(() => { // build 226: the sound (test/unit_sound.js runs alone too, in some seconds)
+require('./unit_sound.js')(F, test).catch((e) => test('the sound\'s tests run to their end', false, e.stack)).then(() => require('./unit_store.js')(test)).then(() => { // build 226: the sound (test/unit_sound.js runs alone too, in some seconds). And the save's storage (test/unit_store.js runs alone too)
   console.log(out.join('\n')); console.log((out.length - fails) + ' of ' + out.length + ' passed in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s');
   process.exit(fails ? 1 : 0); });

@@ -143,6 +143,7 @@ button:disabled { opacity: 0.55; }
 #arena div { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 11px 15px 13px 16px; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); font: 400 16.5px/1.2 'Fold Brush', system-ui, sans-serif; }
 #arena span { flex: 1; }
 #opts .seg button { flex: 1 1 auto; padding: 0 5px; min-height: 36px; }
+#opts #reset { flex: 0 0 96px; } /* its place and size stay when its word changes to "Tap again" (proc/main.js) */
 #opts .choice { gap: 0; background: var(--pc) 0 0 / 100% 100% no-repeat; padding: 0 4px; } /* several that exclude each other: one piece of paper */
 #opts .choice button { background: none; }
 #opts .choice button[aria-pressed=false] + button[aria-pressed=false] { background: var(--bar) 0 50% / 3px 20px no-repeat; }
@@ -245,7 +246,7 @@ button:disabled { opacity: 0.55; }
     <div id="optTop"><button id="full" aria-label="Full screen"><i class="mark" data-mark="full"></i></button><div id="optTabs" role="tablist"></div></div>
     <div id="optBody">
       <section data-tab="Game" hidden>
-        <div class="seg"><button id="home" disabled>Home</button><button id="paper">Paper start</button></div>
+        <div class="seg"><button id="home" disabled>Home</button><button id="paper">Paper start</button><button id="reset">Reset</button></div>
         <div class="seg"><button id="hidePanels" aria-pressed="false">Hide status</button><button id="sendBird" disabled>Send a bird</button></div>
         <div class="seg"><button id="accept">Accept test</button><button id="combat">Combat test</button><button id="weapons">Weapons test</button></div>
         <div class="rate"><b id="perfFps"></b><span id="perfBuild"></span></div>
