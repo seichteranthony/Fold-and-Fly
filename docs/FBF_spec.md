@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 400 against the game
+### 2.1 Build 401 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 400):
+**Built** (the new code, builds 95 to 401):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -2382,7 +2382,7 @@ These rules came from faults that the builds found. Keep them.
   - **Its report** has a line for each round: when the mark ended and the damage came, what the plane lost, how it flies on, and the frames, the game's speed and the GPU's time a step in that fight. A line over each plane's rounds says how many of them were right, and how fast they ran [b357].
 - **The weapons test** (`test/weapons.js`, the page's Weapons test button) [b386; Tony, 2026-12-30, 20:28 UTC: "We need a weapons accept test for all weapons."]: each card of the deck does its work once on the screen, at real time, one after another. The rounds and their numbers are Claude's.
   - **A round**: the card goes from the hand onto the plane as the player's finger puts it there, and the spider puts the thing up. A bird comes that it is for, and the test does what the player's finger does: it sends the fighter to his gun, taps the bubble maker, shoots the grapple and works its reel, its brake or its beat. Once the work was seen, the round is over. The cards cost no parts there.
-  - **Its rounds**: one for each of the 40 cards. The three slingshots, the mousetrap, the gatling, the rocket, the bubble maker, the lantern, the Stirling engine, the owl, the scare tape, the gear hook, the pins, the glue board, the kite, the sixteen grapples, the four tricks, the three guns of the other fighters, the elastic and the clicky pen. 39 of them fly with two engines and the cabin. What stands on a mount or guards the wing flies with five engines too, and so does the Ants' stink cloud, which needs their window in the whole cabin (three or five engines): 10 rounds.
+  - **Its rounds**: one for each of the 42 cards. The three slingshots, the thimble catapult and the clothespin crossbow [b390, b398], the mousetrap, the gatling, the rocket, the bubble maker, the lantern, the Stirling engine, the owl, the scare tape, the gear hook, the pins, the glue board, the kite, the sixteen grapples, the four tricks, the three guns of the other fighters, the elastic and the clicky pen. 41 of them fly with two engines and the cabin. What stands on a mount or guards the wing flies with five engines too, and so does the Ants' stink cloud, which needs their window in the whole cabin (three or five engines): 11 rounds.
   - **What a round must show**: the thing goes up, and it does its own work: a gun takes health off a bird, the owl keeps the starlings from biting, the hook saves the wheels, a grapple pulls with nine tenths of its own pull or more. The plane must fly on. A card with no round of its own is called wrong.
   - **Its report** has a line for each round: when the thing stood, what it did, how the plane flies on, and the frames, the game's speed and the GPU's time a step.
 - **What both of these tests give back** [b386]: the player's flight with its parts, its chests, its crew and its cards. Each round of the combat test has Pip's small slingshot alone.

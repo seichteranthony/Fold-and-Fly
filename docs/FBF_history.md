@@ -5293,3 +5293,17 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What the phone is asked next.** The table of times says how long a kernel takes, and not why. So the accept test now runs twenty tiny kernels that do one thing each: sums, roots, barriers, reads side by side and scattered, reads that wait for each other, writes, empty dispatches. With those numbers the next kernels can be planned and not guessed.
 
 **Checks here.** On the software GPU the new step ends with the same bits as the old one in 24 slots of flight, ground, wood and breaks. The accept test's rows for overspeed, growth and the broken nose are right against the CPU. A start through the dart, then the accept test: the check runs there and the page goes on with the new step. All unit tests. Not seen on a phone.
+
+### Build 401: the weapons test's shooting rounds (2026-12-31)
+
+**Why.** The Weapons test of build 386 is there to show that every weapon works (Tony, 2026-12-30: "We need a weapons accept test for all weapons."). The thimble catapult (build 390) and the clothespin crossbow (build 398) came after it, each with a round of its own. Flown here on build 400, the thimble's round is right. The crossbow's was wrong with two engines and with five: 4 bolts and no hit in 53 s.
+
+**The cause** is the rounds and not the guns. A shot can miss by bad luck, and a round had time for two to four of them. The raven of level 4, the bird of most guns, hangs steeply over the plane, where a gun on a mount hardly aims: on the CPU its feathers held in 3 of 5 flights. The rounds of the spitball straw, the medium slingshot and the large slingshot had the same luck when they flew once more here: each was right in one flight and wrong in the next.
+
+**What changed.**
+- The bird of a gun that shoots is a falcon of level 8, which circles near the plane. The large slingshot, with two or three shots in a round, gets a goose of level 4: she is large and slow.
+- When the bird is gone and no shot was right yet, another one comes (`again` in `test/weapons.js`), for 90 s at the most. A round that goes well is as short as before.
+
+The test has 52 rounds now, 41 with two engines and 11 with five, and takes some 15 minutes.
+
+**Checks here.** All 52 rounds flew on the software GPU. The rounds of the guns that shoot flew 19 times more after the last change, on both planes, and all were right. In one of them the crossbow missed its first falcon and hit the second. 967 of 967 unit tests. Not seen on a phone.
