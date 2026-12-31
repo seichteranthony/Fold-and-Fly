@@ -1,13 +1,13 @@
 // Go fish round the campfire (spec 13.12): the rules of the game alone. render/fishview.js draws it, and proc/main.js says when it may begin.
 // Tony, 2026-12-31, 14:05 UTC: "Next we are playing go fish with all the weapon cards on the campfire wait." 15:27: "It's fast cards. 2 of a kind wins a set. The winner is whoever has the most sets when you take off. The pool is alll weapons not the current deck. This is how you see what might be out there.
 // Rarities apply for draws but for the purpose of this game, card levels are ignored and any of a type can merge with itself at any level. Higher level cards break ties. Basically on a paid tie, whovevers' pairs makes more points worth by card levels inside. This is for fun, around the campfire, while we admire the plane coming slowly back together after a bad crash.
-// The "Play Cards" button only appears when the repair will take at least 2 more minutes to complete."
+// 17:34, on when: "Just put the button on any time the campfire is up and the engines are off.l. The game and night end when the engines are turned on." (Build 411 showed the button only while the repair took 2 more minutes, his first rule, so it hardly ever came.)
 // So it has cards of its own: nothing goes into the player's deck or out of it, and nothing is saved.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.fish = (function () {
   'use strict';
-  const C = FBF.cards, GF = { hand: 5, pairs: 26, seats: 3, least: 120, recall: { pip: 0.75, ants: 0.7, sister: 0.65, chris: 0.6, harold: 0.5, gerald: 0.5, remy: 0.5, lenny: 0.1 } };
-  // least: the button shows while the repair takes so much longer (s of real time): Tony's. The others are Claude's numbers. hand: the cards that each one is dealt, and draws again with an empty hand. pairs: how many pairs a pack holds. seats: so many critters play, so his turn comes round fast, and the others look on. recall: how often each one remembers who asked for a card that he holds himself. Pip is the bookmaker, and a hundred ants forget little
+  const C = FBF.cards, GF = { hand: 5, pairs: 26, seats: 3, recall: { pip: 0.75, ants: 0.7, sister: 0.65, chris: 0.6, harold: 0.5, gerald: 0.5, remy: 0.5, lenny: 0.1 } };
+  // Claude's numbers. hand: the cards that each one is dealt, and draws again with an empty hand. pairs: how many pairs a pack holds. seats: so many critters play, so his turn comes round fast, and the others look on. recall: how often each one remembers who asked for a card that he holds himself. Pip is the bookmaker, and a hundred ants forget little
   const YOU = 'you';
   // ---- the pack. Each kind of card comes in twos, so no card is left without a mate. The kind is rolled as a matchbox rolls it, and so is the level of each of the two
   const scraps = () => Object.keys(C.KINDS).filter((k) => { const K = C.KINDS[k], z = K.sizes[0]; return z && z.gun && !K.tow; }); // the Scrap guns, those that the fighters bring themselves too: they are weapons as well, though no matchbox has them
