@@ -24,6 +24,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: rgb(var(--ba
 #pipSay { position: absolute; left: 8px; bottom: 6px; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 15px/17px 'Fold Brush', system-ui, sans-serif; opacity: 0; transition: opacity 0.4s; } /* whom it looks at, for a moment after a double tap */
 #pipSay.on { opacity: 1; transition: none; }
 #grow { position: absolute; left: 0; right: 0; bottom: calc(15% + env(safe-area-inset-bottom, 0px)); text-align: center; pointer-events: none; color: rgb(var(--ink)); text-shadow: var(--halo); font: 400 21px/26px 'Fold Brush', Georgia, 'Times New Roman', serif; } /* build 319: the self test's words (proc/device.js) */
+#ui.grows > :not(#grow) { display: none !important; } /* build 410: its show has the page to itself */
 #grow b { display: block; font: 400 46px/50px 'Fold Brush', Georgia, 'Times New Roman', serif; }
 #pip[hidden] { display: block; visibility: hidden; } /* build 214: it keeps its place, so no button moves when it comes and goes */
 #bottom { position: absolute; left: calc(6px + env(safe-area-inset-left, 0px)); right: 6px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px; pointer-events: none; } /* one line: the throttles and the buttons, over it the status and under it a test's report */
@@ -120,7 +121,7 @@ button:disabled { opacity: 0.55; }
 #splash .word { position: absolute; left: 12px; right: 12px; bottom: calc(9% - 32px + env(safe-area-inset-bottom, 0px)); text-align: center; color: #1f1d1a; font: 400 17px/1.2 'Fold Brush', Georgia, 'Times New Roman', serif; text-shadow: 0 0 5px #f8f5ed, 0 0 5px #f8f5ed; transition: opacity 0.3s; } #splash.gone .word { opacity: 0; }
 @media (prefers-reduced-motion: reduce) { #splash .far, #splash .near, #splash.seen .air i { animation: none; } #splash .rotor svg { animation-duration: 4s; } }
 #dart { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: rgb(var(--base)); transition: opacity 0.4s; } #dart.gone { opacity: 0; } /* build 383 (proc/paper.js): the dart's page over the game's canvas. Only the options stand over it, and nothing does while an opening plays */
-#ui.dart > :not(#bottom):not(#opts), #ui.dart #bottom > :not(#helm), #ui.dart #levers, #ui.dart #engs, #ui.dart #warps, #ui.opening #bottom, #ui.opening #opts, #ui.dart #home, #ui.dart #hidePanels, #ui.dart #accept, #ui.dart #sendBird, #ui.dart #combat, #ui.dart #weapons { display: none; }
+#ui.dart > :not(#bottom):not(#opts), #ui.dart #bottom > :not(#helm), #ui.dart #levers, #ui.dart #engs, #ui.dart #warps, #ui.opening #bottom, #ui.opening #opts, #ui.dart #home, #ui.dart #hidePanels, #ui.dart #accept, #ui.dart #sendBird, #ui.dart #grows, #ui.dart #combat, #ui.dart #weapons { display: none; }
 #opts h3 { display: flex; align-items: center; gap: 6px; margin: 13px 0 6px; font: 400 19px/20px 'Fold Brush', system-ui, sans-serif; }
 #opts h3::before { content: ''; flex: none; width: 9px; height: 12px; background: var(--mk) center / 9px 12px no-repeat; }
 #opts h3::after, #opts summary::after { content: ''; flex: 1; height: 4px; margin-left: 4px; background: var(--hr) 0 0 / 100% 100% no-repeat; }
@@ -248,7 +249,7 @@ button:disabled { opacity: 0.55; }
     <div id="optBody">
       <section data-tab="Game" hidden>
         <div class="seg"><button id="home" disabled>Home</button><button id="paper">Paper start</button><button id="reset">Reset</button></div>
-        <div class="seg"><button id="hidePanels" aria-pressed="false">Hide status</button><button id="sendBird" disabled>Send a bird</button></div>
+        <div class="seg"><button id="hidePanels" aria-pressed="false">Hide status</button><button id="sendBird" disabled>Send a bird</button><button id="grows">Largest plane</button></div>
         <div class="seg"><button id="accept">Accept test</button><button id="combat">Combat test</button><button id="weapons">Weapons test</button></div>
         <div class="rate"><b id="perfFps"></b><span id="perfBuild"></span></div>
         <canvas id="perfGraph" width="720" height="144" role="img" aria-label="The time of each of the last 240 frames"></canvas>
