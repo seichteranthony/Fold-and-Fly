@@ -94,7 +94,7 @@ FBF.device = (function () {
   function see(X, now) { // the view: it opens ahead of the wing, looks past the plane at the farm, and swings behind the plane at the end, where the game's own view begins (proc/nav.js)
     const G = X.G, asp = G.canvas.width / G.canvas.height, v = X.v || { a: 1, b: 1, t: 0, ms: 1 }, back = X.home && X.i0 > 0 ? Math.min((now - v.t) / v.ms, 1 - (X.i - 2) / X.i0) : -1, w = soft(X.home ? back : (now - v.t) / v.ms); // (on the way back it goes no farther than the pictures are)
     const p = soft(!X.end ? 0 : X.home ? X.base + (1 - X.base) * Math.max(0, Math.min(1, back)) : X.base * Math.min(1, (now - X.t1) / X.hold)), turn = (1 - p) * X.turn, c = standsIn(X, 1).c, A = F.nav.need(asp, standsIn(X, v.a), turn, c), B = v.b === v.a ? A : F.nav.need(asp, standsIn(X, v.b), turn, c);
-    F.nav.lead([A[0] + w * (B[0] - A[0]), A[1] + w * (B[1] - A[1]), X.nose + turn]);
+    F.nav.lead([...A.map((v, i) => v + w * (B[i] - v)), X.nose + turn]);
   }
   function words(X, r, end) { // how many engines, in the page's letters
     if (!X.el) { const e = X.el = document.createElement('div'); e.id = 'grow'; e.innerHTML = '<b></b><span></span>'; document.getElementById('ui').appendChild(e); } const n = F.spider.ranks(X.G.St), w = kind(); X.el.firstChild.textContent = r + (r === 1 ? ' engine' : ' engines'); X.el.lastChild.textContent = !end ? 'How large can it grow on this ' + w + '?' : r < n ? 'That is the most for this ' + w + '.' : 'This ' + w + ' carries the largest plane.';

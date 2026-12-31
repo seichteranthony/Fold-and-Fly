@@ -5307,3 +5307,19 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 The test has 52 rounds now, 41 with two engines and 11 with five, and takes some 15 minutes.
 
 **Checks here.** All 52 rounds flew on the software GPU. The rounds of the guns that shoot flew 19 times more after the last change, on both planes, and all were right. In one of them the crossbow missed its first falcon and hit the second. 967 of 967 unit tests. Not seen on a phone.
+
+### Build 402: the campfire shows the worst repair, and the tail stays in view on its side (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 14:05 UTC: "Adjust the camera so that in horizontal view mode, the tail stays on screen and reachable, similar to the wings. / The tutorial box is not in the tight spot. Let's hug the throttles with that. / Campfire is meant to still showcase the plane being repaired in the background. The fire location and rotation. Should be chose so that the worst repair is in view." And at 14:22: "Perf ball should move top left.  Powers justify right to fill the void."
+
+**The campfire** (`worst`, `place`, `stand` and `look` in `proc/camp.js`). Up to build 401 the fire took the ground nearest to the eye and looked at the plane's middle, and on a phone on its side the plane was over the picture's upper edge. Now the marks of the plane as it stands name the worst repair: of the parts that the spider's form asks for and that are lost, snapped, cracked or peeled, the place with the most of them within some 12 cm. A lost part counts 1, a damaged one 0.4 [Claude]. Where a whole wing is gone it is the place where that wing begins, since the spider works there. The fire takes the allowed ground nearest to it, and the view looks over the fire at it, past the trees and with no other part of the plane before it. The eye stands as near as the picture allows with the repair in its upper part and the ground before the fire in its lower part, for each shape of the screen. A whole plane shows its middle, as before.
+
+**Its light.** At the camp the fire's light reaches 2.7 times as far on what stands up as on the ground (`UPRIGHT` in `render/draw.wgsl`) [Claude's number]. So the paper and the bare sticks at the repair glow, and the ground keeps its small dark circle.
+
+**The following cam on its side** (`stand`, `tall` and `cover` in `proc/nav.js`). The wing tips alone set the distance up to build 401, so at 800 by 360 the tail ended at 112 to 138% of the height with one to three engines. Now the picture's height counts too, for a level plane and one with its nose 10 degrees up [Claude]: the plane's top keeps 5% free, and its tail keeps 5% over the hand of cards. The page tells the view what its own things cover. No wing tip lies behind the small viewport or the compass. The tail ends at 74% of the height now, and the wings reach over 32 to 76% of the width. On a phone upright the distance is the same as before, and only the start plane's picture stands some 4% higher in a climb, so its tail is over the cards.
+
+**The tutorial's slip** (`spot` and `seat` in `proc/first.js`): right beside the throttles, over the cards and the buttons, and no higher than a throttle. Where the throttles of five engines leave no room it lies right over them.
+
+**The perf ball and the powers.** The speed's round piece lies in the corner at the top left that the compass leaves free, and its number stands beside it. The powers stand at the screen's right edge where it was, under the parts' lines, which reach 14 px farther down.
+
+**Checks here.** 971 of 971 unit tests, four of them new. Pictures of the built page on the software GPU: five planes in flight and five campfires with damage at a wing, the middle and the tail, at 360 by 800 and 800 by 360. The places of the buttons are worked out from the style sheet, not seen in a browser. Not seen on a phone.

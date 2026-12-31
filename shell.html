@@ -215,9 +215,11 @@ button:disabled { opacity: 0.55; }
 #ui.cards #bottom { bottom: var(--hand, 40px); right: calc(32px + env(safe-area-inset-right, 0px)); flex-wrap: wrap-reverse; align-items: flex-start; align-content: flex-start; gap: 4px; }
 #ui.cards #bottom .row { order: 2; flex: 1 1 44px; display: flex; flex-flow: row-reverse wrap-reverse; justify-content: flex-start; align-items: flex-start; align-content: flex-start; gap: 5px 6px; pointer-events: none; }
 #ui.cards #helm { order: 1; } #ui.cards #levers { gap: 4px; }
-#ui.cards #bottom .row > * { pointer-events: auto; } #ui.cards #bottom .row > :not(#pie) { position: relative; bottom: var(--lift, 48px); transition: bottom 0.16s ease-out; }
+#ui.cards #bottom .row > * { pointer-events: auto; } #ui.cards #bottom .row > * { position: relative; bottom: var(--lift, 48px); transition: bottom 0.16s ease-out; }
 #cardPair { display: none; } #ui.cards #cardPair { order: 2; display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; align-items: flex-start; gap: 5px 6px; } #ui.cards #bottom .row > button:not(.bare) { order: 4; }
-#ui.cards #pie { position: absolute; right: -32px; bottom: var(--over, 56px); margin: 0; pointer-events: none; } #ui.cards #pie .n { transform: translate(37px, -22px); } #ui.cards #pool { bottom: calc(var(--hand, 40px) + var(--over, 56px) + 58px); } /* the speed's round piece stands in the corner on the cards, its number over it, and the pool ends over both */
+#ui.cards #pool { bottom: calc(var(--hand, 40px) + var(--over, 56px) + 44px); } /* the pool ends over the powers */
+#ui.cards #super, #ui.cards #super[hidden] + #wind { margin-right: -28px; } /* build 402 (Tony, 2026-12-31, 14:22 UTC: "Perf ball should move top left.  Powers justify right to fill the void."): the first power stands at the screen's edge, under the pool, where the speed's round piece was. What goes on a line over it stays left of the pool */
+@media (max-width: 411px) { #ui.cards:has(#minis:not([hidden]) > .mini:nth-child(5):not([hidden])) :is(#super, #super[hidden] + #wind) { margin-right: 0; } } /* beside five throttles a narrow phone has no room, so the buttons stand over them, and the pool runs beside those */
 #ui.cards #status, #ui.cards #report { order: 7; }
 #bottom #cardDeck, #bottom #cardBin { position: relative; width: 44px; height: 46px; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; opacity: 1; pointer-events: auto; }
 #bottom #cardBin { width: 36px; }
@@ -302,7 +304,7 @@ button:disabled { opacity: 0.55; }
   <div id="bottom">
     <div id="status"></div>
     <div id="helm"><div id="side"><button id="engs" class="bare" hidden aria-pressed="true" aria-label="The engines' throttles"><i class="mark" data-mark="prop"></i></button></div><div id="levers" hidden><div id="lever" role="slider" aria-label="Throttle"><i class="has" id="leverHas"></i><span id="leverNum" class="num"></span></div><div id="minis" hidden></div></div><button id="optBtn">Options</button></div>
-    <div class="row"><button id="super" class="bare" hidden disabled aria-label="Super build"><i class="mark" data-mark="gear"></i><span id="superPc"></span></button><button id="wind" class="bare" hidden disabled aria-label="Super wind"><i class="mark" data-mark="coil"></i><span id="windPc"></span></button><span id="cardPair"><button id="cardDeck" hidden aria-label="Draw a card"></button><button id="cardBin" hidden aria-label="Discard a card"></button></span><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button><div id="pie" hidden role="img" aria-label="The speed of the game against the real time, and what the GPU does with its time"></div></div>
+    <div class="row"><button id="super" class="bare" hidden disabled aria-label="Super build"><i class="mark" data-mark="gear"></i><span id="superPc"></span></button><button id="wind" class="bare" hidden disabled aria-label="Super wind"><i class="mark" data-mark="coil"></i><span id="windPc"></span></button><span id="cardPair"><button id="cardDeck" hidden aria-label="Draw a card"></button><button id="cardBin" hidden aria-label="Discard a card"></button></span><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button></div>
     <pre id="report" hidden></pre>
   </div>
 </div>
