@@ -14,7 +14,7 @@ FBF.device = (function () {
   // Claude's numbers. ROOM: the ms of a second that the GPU may work for the steps and the pictures (proc/pacer.js's cut). WARM: Tony's phone gets 1.35 to 1.4 times slower once it is warm (the logs of builds 246 and 247). A test may find it warm already, and more engines come first (his call 2A), so the rule asks for a part of that, and watch does the rest. PIP: the small viewport's share beside a picture
   const ROOM = 920, WARM = 1.2, SLOW = 30, PIP = 1.12, MORE = 1.05, CALM = 10, LOST = 0.05;
   const ROUNDS = 3, REPS = 4; // the solve is timed so often, REPS times in a row. The fastest of ROUNDS counts, since noise only adds
-  const M = { t: null, forced: 0, cap: 99, slow: 99, at: 0, lost: 0, eng: 0, last: '' }; // t: the device's table (S: the ms of a slot by rank, D: of a picture, how: of the exact solve by the size's number). forced: ?self=N. cap, slow: what this visit's flights found: the most engines, and the rank from which on the pictures go to 30. at, lost, eng: watch's
+  const M = { t: null, forced: 0, cap: 99, slow: 99, at: 0, lost: 0, eng: 0, last: '', old: false }; // old (build 399): the table is of an older step of this device. t: the device's table (S: the ms of a slot by rank, D: of a picture, how: of the exact solve by the size's number). forced: ?self=N. cap, slow: what this visit's flights found: the most engines, and the rank from which on the pictures go to 30. at, lost, eng: watch's
 
   // ---- the rule
   const dOf = (t, r) => { let k = Math.min(r, t.D.length); while (k > 1 && !(t.D[k - 1] > 0)) k--; const d = t.D[k - 1]; return (d > 0 ? d : 5) * Math.pow(MORE, r - k); }; // the ms of a picture with a plane of rank r: its own, or a little more than that of the largest one that was drawn
@@ -28,10 +28,11 @@ FBF.device = (function () {
   // ---- what the device's store keeps
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* this page's life alone */ } };
   function key(G) { let h = 2166136261; const s = F.proof ? F.proof.text() : F.wgsl.frame; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16) + ' | ' + G.gpu.name; } // the step's code on this GPU
-  function wants(G) { // at the page's start: 'show' the first time on a device, or when the page's address asks with ?self, 'quiet' when the step's code is new to it, or '' for none
+  const gpuOf = (k) => String(k).split(' | ')[1];
+  function wants(G, hurry) { // hurry (build 399): the dart has come to its tree, and the player waits for the plane there. Then the numbers of an older step of this device serve, and the quiet measure comes at a later start, under its splash. At the page's start: 'show' the first time on a device, or when the page's address asks with ?self, 'quiet' when the step's code is new to it, or '' for none
     const ask = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('self'); if (!G.gpu.ts || !(G.St.forms > 1)) return ''; // (with no clock on the GPU nothing can be timed: every size is offered, and the pacer does what it can)
-    const o = read(KEY), k = key(G); if (o && o.key === k && o.S && o.S.length) { M.t = o; rate(); } M.forced = ask > 0 ? Math.min(Math.round(ask), F.spider.ranks(G.St)) : 0;
-    if (ask !== null) return 'show'; if (G.test || (o && o.key === k && (M.t || o.tries > 1))) return ''; return read(SEEN) ? 'quiet' : 'show'; // tries: a device that lost its GPU twice in the test is not asked again
+    const o = read(KEY), k = key(G); if (o && o.S && o.S.length && gpuOf(o.key) === gpuOf(k)) { M.t = o; M.old = o.key !== k; rate(); } M.forced = ask > 0 ? Math.min(Math.round(ask), F.spider.ranks(G.St)) : 0;
+    if (ask !== null) return 'show'; if (G.test || (o && o.key === k && (M.t || o.tries > 1))) return ''; return !read(SEEN) ? 'show' : hurry && M.t ? '' : 'quiet'; // tries: a device that lost its GPU twice in the test is not asked again
   }
 
   function rate() { const t = M.t, r = holds(); if (F.opts.first) F.opts.first(r > 0 && t.S[r - 1] > 0 && beat(t, r, 60) > 1 ? 0 : 60); } // the options' start: a fixed 60 pictures a second (Tony's own), or Auto on a device that draws its largest plane at 30
@@ -127,7 +128,7 @@ FBF.device = (function () {
         measure(q, t, now, X ? Math.max(3, 14 - G.Q.drawMs) : 14, q.r === 1 ? 350 : 100);
         if (X) { if (X.job && run(X.job, 5)) X.job = null; if (play(X, t, now) && (q.done || X.skip)) break; } else if (q.done) break; }
       if (X) keep(SEEN, 1); if (!q.done) { keep(KEY, { key: t.key, tries: 0 }); return true; } // a tap ended the show: the next page start measures the rest, quietly
-      M.t = t; if (!M.forced) keep(KEY, t); rate();
+      M.t = t; M.old = false; if (!M.forced) keep(KEY, t); rate();
     } finally { shut(q); G.onStep = null; if (X) { G.show = null; F.nav.lead(null); if (X.el) X.el.remove(); await I.idle(); G.I.live = true; F.inputs.clear(G.I); await I.regrow(true); const B = F.hook.brush(); if (B && X.list.length) F.brush.swap(B.X, X.list[0].im.mrk, X.list[0].table); } Object.assign(G.Q, F.pacer.make(), { fixed: F.opts.O.fps, timed: !!G.gpu.ts }); }
     return true;
   }
@@ -143,7 +144,7 @@ FBF.device = (function () {
     M.cap = Math.max(1, r - 1); M.last = 'at the most ' + M.cap + ' engines, since the GPU kept up with ' + (100 * (1 - lost)).toFixed(0) + '% of ' + r;
   }
   function line(hz) { // for the accept test's report
-    const t = M.t; if (!t) return 'the self test: not run' + (M.last ? ' | ' + M.last : ''); const two = (a) => a.map((v) => (v > 0 ? v.toFixed(2) : '?')).join(' '); return 'the self test: at the most ' + holds() + ' engines | ms of the GPU by engines: two steps of a calm flight ' + two(t.S) + ', a picture ' + two(t.D) + ' | a second of flight at ' + SLOW + ' and at ' + Math.round(hz) + ' pictures: ' + t.S.map((_, i) => load(t, i + 1, SLOW).toFixed(0) + ' and ' + load(t, i + 1, hz).toFixed(0)).join(', ') + ' of ' + ROOM + ' ms | the exact solve of the blocks (ms), by the plane\'s size: ' + Object.keys(t.how || {}).map((c) => c + ': ' + (+t.how[c]).toFixed(3)).join(', ') + (M.last ? ' | in flight: ' + M.last : '');
+    const t = M.t; if (!t) return 'the self test: not run' + (M.last ? ' | ' + M.last : ''); const two = (a) => a.map((v) => (v > 0 ? v.toFixed(2) : '?')).join(' '); return 'the self test' + (M.old ? ' (of an older step)' : '') + ': at the most ' + holds() + ' engines | ms of the GPU by engines: two steps of a calm flight ' + two(t.S) + ', a picture ' + two(t.D) + ' | a second of flight at ' + SLOW + ' and at ' + Math.round(hz) + ' pictures: ' + t.S.map((_, i) => load(t, i + 1, SLOW).toFixed(0) + ' and ' + load(t, i + 1, hz).toFixed(0)).join(', ') + ' of ' + ROOM + ' ms | the exact solve of the blocks (ms), by the plane\'s size: ' + Object.keys(t.how || {}).map((c) => c + ': ' + (+t.how[c]).toFixed(3)).join(', ') + (M.last ? ' | in flight: ' + M.last : '');
   }
   return { M: M, load: load, fits: fits, most: most, beat: beat, least: least, holds: holds, wants: wants, test: test, watch: watch, line: line, kind: kind, pictures: pictures, stands: stands, form: form, WARM: WARM, ROOM: ROOM, SLOW: SLOW, PARTS: PARTS };
 })();

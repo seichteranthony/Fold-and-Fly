@@ -15,5 +15,11 @@ FBF.gpu = (function () {
     const info = adapter.info || {};
     return Object.assign(out, { adapter: adapter, dev: dev, ctx: ctx, fmt: fmt, ts: features.length > 0, name: [info.vendor, info.architecture, info.description].filter(Boolean).join(' ') || 'unknown GPU' });
   }
-  return { open: open, STAYS: STAYS };
+  function calm(dev) { // build 399: the game stands ready behind the dart (proc/main.js's stand), and the dart must not feel it. So this device makes no pipeline until it is told how many it may make at a time: the function that comes back tells it. Infinity ends the calm, and what waits goes at once
+    const wait = [], make = {}, names = ['createComputePipelineAsync', 'createRenderPipelineAsync']; let most = 0, busy = 0;
+    const next = () => { while (wait.length && busy < most) { const w = wait.shift(), end = (f) => (r) => { busy--; next(); f(r); }; busy++; make[w.k].call(dev, w.d).then(end(w.ok), end(w.no)); } };
+    for (const k of names) { make[k] = dev[k]; dev[k] = (d) => new Promise((ok, no) => { wait.push({ k: k, d: d, ok: ok, no: no }); next(); }); }
+    return (n) => { most = n; if (n === Infinity) for (const k of names) dev[k] = make[k].bind(dev); next(); };
+  }
+  return { open: open, calm: calm, STAYS: STAYS };
 })();

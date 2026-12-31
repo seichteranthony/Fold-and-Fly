@@ -12,8 +12,14 @@ FBF.splash = (function () {
   const shot = (how, asp) => DIR + how + (asp > WIDE[how] ? '_wide' : '_tall');
   function show(how) {
     const box = document.getElementById('splash'); if (!box || !how) { if (box) box.remove(); return; } el = box; const asp = innerWidth / Math.max(1, innerHeight), pics = how === 'back' ? [] : ['far', 'near']; let n = 0; layers = pics.map((k) => { const i = document.createElement('img'); i.className = k; i.alt = ''; i.onload = () => { if (++n === 2) box.classList.add('seen'); }; i.src = shot(how, asp) + '_' + k + '.webp'; return i; }); // (both layers come at once)
+    box.append(...layers); sky(box); box.hidden = false; if (how === 'back') last(box, asp);
+  }
+  function sky(box) { // the petals and the rotor
     const air = document.createElement('div'), rotor = document.createElement('div'); air.className = 'air'; for (let i = 0; i < 7; i++) { const p = document.createElement('i'); const z = (11 + 3.1 * ((3 * i) % 7)).toFixed(0); p.style.cssText = 'left:' + (8 + 97 * ((i * 0.618) % 1)).toFixed(0) + 'vw;width:' + z + 'px;height:' + z + 'px;animation-duration:' + (7 + 1.3 * ((2 * i) % 5)).toFixed(1) + 's;animation-delay:' + (-1.9 * i).toFixed(1) + 's'; air.appendChild(p); }
-    rotor.className = 'rotor'; rotor.innerHTML = '<svg viewBox="-24 -24 48 48" aria-hidden="true">' + F.marks.blades((n, a) => (n === 'ink' ? 'rgba(31,29,26,' : 'rgba(249,246,238,') + a + ')') + '</svg>'; el.append(...layers, air, rotor); el.hidden = false; if (how === 'back') last(box, asp);
+    rotor.className = 'rotor'; rotor.innerHTML = '<svg viewBox="-24 -24 48 48" aria-hidden="true">' + F.marks.blades((n, a) => (n === 'ink' ? 'rgba(31,29,26,' : 'rgba(249,246,238,') + a + ')') + '</svg>'; box.append(air, rotor);
+  }
+  function wait() { // build 399: from the dart to the plane that it found: the same paper with its petals and the rotor, until the picture of the plane on the road is whole (proc/main.js's under). Where the dart could not come, the splash still stands and serves
+    if (el && !going) return; const box = document.createElement('div'); box.id = 'splash'; box.setAttribute('role', 'status'); box.setAttribute('aria-label', 'Loading'); layers = []; going = null; el = box; sky(box); document.body.appendChild(box); box.classList.add('seen'); if (box.animate) box.animate([{ opacity: 0 }, { opacity: 1 }], 300);
   }
   function last(box, asp) { // the last picture of the saved flight, when there is one that belongs to it
     const bare = () => { box.classList.add('seen'); }; if (!(F.store.when('view') >= F.store.when('flight'))) { bare(); return; } F.store.get('view').then((b) => { if (!b || going) { bare(); return; } const i = document.createElement('img'), url = URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); i.className = 'far'; i.alt = ''; i.onerror = bare; i.onload = () => { URL.revokeObjectURL(url); const q = i.naturalWidth / Math.max(1, i.naturalHeight) / asp; if (!going && q < NEAR && q > 1 / NEAR) { layers.push(i); box.prepend(i); void box.offsetWidth; } bare(); }; i.src = url; }, bare); // (offsetWidth: the page takes the picture in before it begins to show)
@@ -23,8 +29,8 @@ FBF.splash = (function () {
   }
   function open() { // the splash goes. It resolves as the live picture begins to show through it, or at once with no splash
     if (going || !el) return going || Promise.resolve(); const box = el; for (const i of layers) { i.style.transform = getComputedStyle(i).transform; i.style.animation = 'none'; } void box.offsetWidth; box.classList.add('gone'); for (const i of layers) { i.style.transition = 'transform ' + REST + 'ms cubic-bezier(0.3, 0, 0.2, 1)'; i.style.transform = 'none'; }
-    going = new Promise((res) => setTimeout(() => { box.style.transition = 'opacity ' + FADE + 'ms ease-in-out'; box.style.opacity = '0'; setTimeout(() => { box.remove(); el = null; }, FADE + 100); res(); }, LEAD)); return going;
+    going = new Promise((res) => setTimeout(() => { box.style.transition = 'opacity ' + FADE + 'ms ease-in-out'; box.style.opacity = '0'; setTimeout(() => { box.remove(); if (el === box) el = null; }, FADE + 100); res(); }, LEAD)); return going;
   }
   let how = ''; if (typeof document !== 'undefined' && document.getElementById('splash')) { const qs = new URLSearchParams(location.search); if (qs.get('feathers') === null) F.store.open(); how = F.paper.wants(qs, Date.now()); show(how); } // (a page with ?feathers keeps nothing: proc/main.js)
-  return { how: () => how, on: () => !!el && !going, open: open, shot: shot, show: show, shoot: shoot };
+  return { how: () => how, on: () => !!el && !going, open: open, wait: wait, shot: shot, show: show, shoot: shoot };
 })();

@@ -22,7 +22,7 @@ FBF.main = (function () {
     show: null, left: null, fullAt: -1e9, stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
     Sp: null, Gr: null, grow: false, spSaid: '', spKey: -1, spUnfit: 0, plane: '', // Sp: the spider (build 156, proc/spider.js); Gr: the growth (proc/grown.js: the start's image, its ranks, its flight); grow: home makes the start plane
-    stopAt: Infinity, run: false, expectLoss: false, lostCount: 0, badStamps: 0, nonFinite: 0, lostSolve: 0, onAnswer: null, onSnap: null, onStep: null, el: {},
+    stopAt: Infinity, run: false, up: false, first: null, /* up (build 399): the page's start is through, so the plane stands and the flight is the player's. first: the test that was asked for before that */ expectLoss: false, lostCount: 0, badStamps: 0, nonFinite: 0, lostSolve: 0, onAnswer: null, onSnap: null, onStep: null, el: {},
     test: location.hash.indexOf('test') >= 0 || location.search.indexOf('bench') >= 0, grabWant: null, // test mode; a test's request to read the next drawn frame back
     skel: false, hides: 0, hidMs: 0, hidAt: -1, hidFirst: -1, hidLog: [], // build 147: the Skeleton button's view (the sticks alone); and how often and how long the phone hid the page, for the accept test's report
     views: [], // build 179: the accept test's views of its checks' engines, the newest on top (look)
@@ -56,11 +56,11 @@ FBF.main = (function () {
     } else { G.cpTs = null; G.rpTs = undefined; G.vsTs = undefined; G.wpTs = undefined; }
     if (G.snaps.length === 0) G.snaps.push(F.snapshot.make(G.E), F.snapshot.make(G.E)); // two, so the newest stays whole while the next one fills
   }
-  async function build() { // the engine and the renderer on the current device
-    if (F.proof) await F.proof.settle(G, status); /* build 373: at the first start on a GPU the new step goes beside the old one (proc/proof.js) */ G.E = await F.engine.create(G.gpu, G.St, G.Wn, G.Air);
-   
+  async function build(long) { // the engine and the renderer on the current device. long: see stand
+    const gpu = G.gpu, same = () => { if (G.gpu !== gpu) throw new Error('the GPU reset while its plane was made'); }; // (build 399: a start that a lost GPU cut off must not go on beside the one after it)
+    if (F.proof) await F.proof.settle(G, status); /* build 373: at the first start on a GPU the new step goes beside the old one (proc/proof.js) */ const made = F.engine.create(G.gpu, G.St, G.Wn, G.Air); if (long) long(); const E = await made; same(); G.E = E;
     F.engine.setHome(G.E, G.grow ? G.Gr.img : (G.Gr && G.Gr.big) || null); // build 156: a new device's engine takes home's image again
-    G.R = await F.render.ready(F.render.create(G.gpu, G.E));
+    const R = await F.render.ready(F.render.create(G.gpu, G.E)); same(); G.R = R;
     makeParts();
     resize();
   }
@@ -202,6 +202,7 @@ FBF.main = (function () {
     return k;
   }
   const MOST9 = 120; // Claude's number: 2 s at 60 pictures a second
+  const CALM = 2; // build 399: how many pipelines the game makes at a time while the dart flies over it (Claude's number)
   const LOOK = { az: -2.2, el: 0.45, fill: 0.8, gap: 30, w: 5 }; // build 179, Claude's: a check's camera behind the plane and to its left (as M1's throws) and 26 degrees up, the plane's reach across FILL of the view's
   // narrower half, and at most a draw every GAP ms. Build 180: its anchor (the plane's middle and reach) follows the check's aim on a critically damped spring of W rad/s (as proc/nav.js's ease), so it never shakes
   function look(v) { // build 179: while the game's own loop waits (G.run false), the newest view of an accept test's check (accept.js's watch): its engine's newest step, drawn with a still camera that
@@ -634,7 +635,7 @@ FBF.main = (function () {
     restoreFrom(G.snap0);
   }
   function save(now, sync) { // the newest whole snapshot into storage: the store copies it at once, then writes a chunk a frame; sync: every chunk now (the page hides)
-    if (!G.snapNewest || !F.store.ready() || G.arena || G.testing) return; // (arena, build 267: the combat test flies planes of its own, and the player's flight stays saved. Build 269: the accept test too)
+    if (!G.up || !G.snapNewest || !F.store.ready() || G.arena || G.testing) return; // (up, build 399: the plane that waits behind the dart is not the player's flight, whose parts the dart carries on. arena, build 267: the combat test flies planes of its own, and the player's flight stays saved. Build 269: the accept test too)
     G.saveTime = now;
     const p = F.store.put('flight', G.snapNewest.buf, !!sync);
     const at = F.place.note(G, SK.t), crew = F.crew.save(G.Crew); const eye = F.rig.keep(); if (sync) { F.store.put('place', at, true); F.store.put('crew', crew, true); F.store.put('eye', eye, true); } else p.then((ok) => ok && F.store.put('place', at)).then((ok) => ok && F.store.put('crew', crew)).then((ok) => { if (ok) F.store.put('eye', eye); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js). And what the crew keeps (proc/crew.js), and where the view stands (proc/rig.js)
@@ -648,7 +649,7 @@ FBF.main = (function () {
   }
   let under9 = 0; // the pictures drawn under the splash so far
   function under() { // the splash stands over a start that goes on with a saved flight, until the picture under it is whole and the GPU has shown it. MOST9: so many pictures at the most
-    if (++under9 < 3 || !(F.hook.whole() || G.fault || under9 > MOST9)) return; under9 = -Infinity; const go = () => { F.splash.open(); }; G.gpu.dev.queue.onSubmittedWorkDone().then(go, go);
+    if (++under9 < 3 || !(F.hook.whole() || G.fault || under9 > MOST9)) return; under9 = -Infinity; const go = () => { past('seen'); F.splash.open(); }; G.gpu.dev.queue.onSubmittedWorkDone().then(go, go);
   }
   async function readState() { // the GPU state a snapshot keeps, read back (tests only)
     const dev = G.gpu.dev, b = dev.createBuffer({ size: F.engine.stateSize(G.E), usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), enc = dev.createCommandEncoder();
@@ -723,7 +724,7 @@ FBF.main = (function () {
       // Build 205: lf, the level flight of the plane with each count of engines and its cabin (proc/air.js's cruise), for those bands and for what each engine must pull then (needs) // build 203: margs, the motor's numbers; eng0 and bands0, the start's pool (the design's bands for each of the start plane's engines)
       valleyStarts(); // build 199: the game's cruise starts in the valley // build 164: the engine. Each prop's motor is matched to the whole design's glide with flat strips (its strands, its prop), with the design's bands. A cruise starts at the lever at which a full band pulls the level pull at the start plane's speed
   }
-  async function plant(name, form) { // form (build 357): the flights start with the plane whole in this form (proc/grow.js's forms: 2 two engines and the cabin, 8 five and the cabin), as the player's plane stands once it has grown so far, and not with the start plane (the combat test's planes; Tony, 2026-12-30: "Combat tests should run at 2 props and cab and at 5 props and cab."). build 157: the page's plane. A stage of the family (proc/grow.js) becomes the engine's frame, with its blocks, its air, its growth (the start plane: its middle), its
+  async function plant(name, form, long) { // long: see stand. form (build 357): the flights start with the plane whole in this form (proc/grow.js's forms: 2 two engines and the cabin, 8 five and the cabin), as the player's plane stands once it has grown so far, and not with the start plane (the combat test's planes; Tony, 2026-12-30: "Combat tests should run at 2 props and cab and at 5 props and cab."). build 157: the page's plane. A stage of the family (proc/grow.js) becomes the engine's frame, with its blocks, its air, its growth (the start plane: its middle), its
     // jobs and a new engine and renderer on the device, and the flight stands at home in the start plane, paused, as a warm-up leaves it. The game plants its plane (GAME) at its start. The
     // accept test plants the big daddy for its own flights, and the game's plane again at its end. The plane before goes with its GPU buffers, its snapshots and its input log: none of
     // them fits another frame. The engine's pipelines stay (particle/engine.js keeps them with the device)
@@ -734,11 +735,11 @@ FBF.main = (function () {
     G.Air = F.air.make(B, G.St); G.Tr = F.trim.make(G.St, G.Air); G.Wn.glide = F.trim.glide(G.Tr, G.Wn.Wd); G.Sx = F.stands.make(G.St); G.Sm = F.slowmo.make(G.St); G.T = F.touch.make(G.St, G.Sx); G.Gun = F.gunner.team.make(G.St); F.gunner.team.hear(G.Gun, F.hear.gun); G.Fire = F.fire.make(G.St); G.Gun.S.fire = G.Fire; G.Gun.S.boom = blastHere; G.Crew = F.crew.make(G.St); G.Camp = F.camp.make(); F.nav.visit(G.Camp.view); G.Suds = F.suds.make(G.St); G.Lamp = F.lamp.make(G.St); G.Stir = F.stirling.make(G.St); G.Owl = F.owl.make(G.St); G.Tape = F.tape.make(G.St); G.Hook = F.gearhook.make(G.St); G.Pins = F.pins.make(G.St); G.Kite = F.hawkkite.make(G.St); G.Pop = F.popper.make(); G.Spark = F.sparkler.make(); G.Cap = F.bottlecap.make(); G.Glue = F.glueboard.make(G.St); G.Tow = F.tow.make(G.St); F.nav.plane(G.St, G.Sx, G.Wn); F.pip.plane(G.St, G.Sx); // build 131: the air's tables for the GPU, and the glide's start at the rigid trim (Tony's call A, 2026-12-11)
     PL = B; growth(name, form);
     if (again) { // the plane before: its engine, its renderer and the frame loop's small buffers
-      F.engine.destroy(G.E); F.render.destroy(G.R); G.E = null; G.R = null;
-      for (const st of G.stages) { st.buf.destroy(); st.sum.destroy(); } for (const rs of G.reads) rs.buf.destroy(); G.snapStage.destroy(); if (G.qs) { G.qs.destroy(); G.qres.destroy(); G.qs = null; G.qres = null; }
+      F.engine.destroy(G.E); if (G.R) F.render.destroy(G.R); G.E = null; G.R = null; // (build 399: a start that was cut off may have no picture yet)
+      for (const st of G.stages) { st.buf.destroy(); st.sum.destroy(); } for (const rs of G.reads) rs.buf.destroy(); if (G.snapStage) G.snapStage.destroy(); if (G.qs) { G.qs.destroy(); G.qres.destroy(); G.qs = null; G.qres = null; }
       G.snaps = []; G.snapNewest = null; G.snapPending = null; G.snapPendingK = -1; G.snap0 = null; G.snapAt = -1; G.grow = false; G.Sp = null;
     }
-    await build();
+    if (long) F.hook.ahead(G); await build(long);
     setGrow(true); // build 156: the game starts with the start plane
     G.plane = name; F.inputs.clear(G.I); // no input of a flight before acts on this plane
     await warmup();
@@ -757,6 +758,25 @@ FBF.main = (function () {
     try { await idle(); const h = F.paper.count((await snapNow()).buf), wave = F.birds.S.wave; F.inputs.clear(G.I); G.back = P; valleyStarts(); clear(); await handOver(h); F.birds.S.wave = wave; status(P.say); } finally { G.run = true; } return true;
   }
 
+  const AT = {}, SLOW = [0, 0, 0, 0]; // build 399: when each part of this page's start was through (ms since the page opened), and the refreshes of more than 50 ms while the dart flew: how many and the longest, before the plane stood ready and after
+  const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); };
+  function began() { // the start in one line, for the reports
+    const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture' }, l = Object.keys(AT).sort((a, b) => AT[a] - AT[b]).map((k) => NAMES[k] + ' ' + (AT[k] / 1000).toFixed(1));
+    return 'the start (s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
+  }
+  function beats() { // while the dart flies: its refreshes
+    let last = 0; const beat = (t) => { if (AT.tree !== undefined) return; const d = t - last, i = AT.ready === undefined ? 0 : 2; if (last && d > 50 && !document.hidden) { SLOW[i]++; SLOW[i + 1] = Math.max(SLOW[i + 1], d); } last = document.hidden ? 0 : t; requestAnimationFrame(beat); }; requestAnimationFrame(beat);
+  }
+  async function stand(long) { // build 399: the GPU, and on it the game's plane with its picture and each path rehearsed once: all that a flight needs. It returns why there is no GPU, or ''. long (only behind the dart): it is told once the page's own long work is done. The pipelines are left then, and they come few at a time (proc/gpu.js's calm)
+    status('Opening the GPU...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
+    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { if (long) long(); return 'No WebGPU here: ' + e.message; }
+    past('gpu'); const gpu = G.gpu; if (long) gpu.most = F.gpu.calm(gpu.dev); await Promise.race([plant(GAME, undefined, long), gpu.dev.lost.then(() => { gpu.gone = true; })]); if (!gpu.gone) past('ready'); return '';
+  }
+  async function behind(how) { // build 399 (Tony, 2026-12-30: "It locked up funny switching from dart t bigger plane"): the paper start. Up to build 396 the game asked for its GPU once the dart had come to the tree, so all of a start's work stood between the dart and the plane: some 10 s on a phone, and at a build's first start 19 s more. Now the game makes itself ready while the dart flies over it.
+    // The page's own long work comes under the splash, and the opening waits for it, so the dart flies without a stop. The GPU's part comes a little at a time while she packs. It returns what the dart brought to the tree, or null, and why there is no GPU
+    let done = null; const long = new Promise((r) => { done = () => { past('work'); r(); }; }), flown = F.paper.fly(G, how, await F.store.get('flight'), () => long.then(() => { past('open'); beats(); if (G.gpu && G.gpu.most) G.gpu.most(CALM); }));
+    const made = stand(done).then((why) => [why, null], (e) => ['', e]); const hand = await flown; past('tree'); if (G.gpu && G.gpu.most) G.gpu.most(Infinity); let [why, e] = await made; if (G.gpu && G.gpu.gone) { e = null; why = await stand(null); } /* (the phone took the GPU back while the dart flew) */ if (e) throw e; return [hand, why];
+  }
   async function boot() {
     const $ = (id) => document.getElementById(id);
     G.canvas = $('cv'); G.el.status = $('status');
@@ -798,7 +818,7 @@ FBF.main = (function () {
     F.cardgame.attach($('ui'), $('cardDeck'), $('cardBin')); F.towhand.attach($('ui'), { U: () => G.Tow, W: BW, gun: () => { const p = G.Tow.foot; return planeSees(p[0], p[1], p[2] + 0.03); }, see: (p) => { F.touch.screen(G.T, F.nav.vp, p[0], p[1], p[2], G.canvas.clientWidth, G.canvas.clientHeight); return G.T.s; }, live: () => BW.flying && !G.testing && !G.C.paused && G.I.live && !!G.T && G.T.o >= 0, tell: (t) => F.cardgame.tell(t), shot: (U) => TX.say('shot', U.at) }); // the grapple
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
     if ($('paper')) $('paper').onclick = function () { F.paper.press(G); }; // build 383: Paper start, or Skip dart while the dart flies
-    $('accept').onclick = function () { F.accept.run({}); }; $('combat').onclick = function () { F.combat.run({}); }; $('weapons').onclick = function () { F.weapons.run({}); }; // build 267: the birds' fights on their own (test/combat.js), and build 386: a round for each weapon (test/weapons.js)
+    const test = (id, run) => { $(id).onclick = () => { if (G.up) run({}); else { G.first = run; if (G.show) G.show.skip = true; status('The test starts as soon as the plane stands.'); } }; }; test('accept', F.accept.run); test('combat', F.combat.run); test('weapons', F.weapons.run); // (build 399: a test before the plane stands waits for it. The accept test of build 396 took the plane away while its picture was still made, and stopped there with an error.) build 267: the birds' fights on their own (test/combat.js), and build 386: a round for each weapon (test/weapons.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.warps.attach($('warps'), $('opts')); F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate
     G.el.skel = $('skel'); G.el.skel.onclick = function () { G.skel = !G.skel; G.el.skel.textContent = G.skel ? 'Paper' : 'Skeleton'; }; // build 147: the sticks alone, with no paper over them (Tony: "leave a switch so we can see full skeleton xray")
@@ -816,14 +836,12 @@ FBF.main = (function () {
     G.el.home = $('home'); G.el.home.onclick = function () { if (!G.testing && !G.C.paused && G.K[0] !== 0) F.inputs.push(G.I, 4, 0, 0, 0, performance.now()); }; // home from any flight (build 135): a cruise has no other end
     const qs = new URLSearchParams(location.search); if (qs.get('feathers') !== null) G.dress = F.loot.RANK[F.loot.RANK.length - 1]; // build 343 (Tony, 2026-12-30: "Add it"): the page's address with ?feathers starts each flight with the plane all in feathers, the golden eagle's (build 358; a merlin's before), to feel at once what a plane gets to square by square
     if (!G.dress) await F.store.open(); // (that page keeps nothing: the player's own flight stays saved as it is)
-    let hand = null; const back = F.splash.how() === 'back'; if (F.splash.how() && !back) hand = globalThis.FIRSTPLANE ? { sticks: 560, paper: 260, bands: 12, blades: 6, s: 1523 } : await F.paper.fly(G, F.splash.how(), await F.store.get('flight')); /* (FIRSTPLANE: the first flight's test page with no dart, first/build.py) */ // build 383: the paper start (proc/paper.js), before the game asks for the GPU. hand: what the dart brought to the tree. back: the saved flight goes on, under its own splash (under)
-    if (!back) F.splash.open(); // (that test page opens no dart, so the splash goes here)
-    status('Opening the GPU...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
-    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { F.splash.open(); status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
-    await plant(GAME); // build 157: the game's plane
+    { const V = F.world.VAL; if (V.want !== undefined) V.scale = V.want; } // build 399: the valley at the options' scale from the start. Up to build 396 it was made at its own scale first, and again at the first moment at home (scaleApply)
+    const how0 = F.splash.how(), dart = !!how0 && how0 !== 'back' && !globalThis.FIRSTPLANE; let hand = null, why0 = ''; if (dart) [hand, why0] = await behind(how0); else { if (how0 && how0 !== 'back') hand = { sticks: 560, paper: 260, bands: 12, blades: 6, s: 1523 }; why0 = await stand(null); } /* (FIRSTPLANE: the first flight's test page with no dart, first/build.py) */ // build 383: the paper start (proc/paper.js). Build 399: the game stands ready behind it. hand: what the dart brought to the tree. back: the saved flight goes on, under its own splash (under)
+    if (why0) { F.splash.open(); status(why0); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     watchLoss(G.gpu.dev);
     if (hand) { scaleApply(); G.back = F.place.onRoad(G.Wn, hand.s); valleyStarts(); F.paper.clearing(G, G.back.s); }
-    let grew = false; { const how = F.device.wants(G); if (how) { if (how === 'show') F.splash.open(); /* (the self test shows its own pictures) */ resize(); scaleApply(); capsSync(); /* the world at the options' scale, as the first frame at home makes it */ try { grew = (await F.device.test(G, how)) && how === 'show'; } catch (e) { console.warn('the self test: ' + (e && e.message || e)); } } } // build 319: what this device carries, before the first flight (proc/device.js)
+    let grew = false; { const how = F.device.wants(G, dart); if (how) { if (how === 'show') F.splash.open(); /* (the self test shows its own pictures) */ resize(); scaleApply(); capsSync(); /* the world at the options' scale, as the first frame at home makes it */ try { grew = (await F.device.test(G, how)) && how === 'show'; } catch (e) { console.warn('the self test: ' + (e && e.message || e)); } } } // build 319: what this device carries, before the first flight (proc/device.js)
     const saved = hand ? undefined : F.snapshot.older(await F.store.get('flight')), why = saved ? F.snapshot.check(saved, G.E) : 'none';
     const kept = F.place.read(await F.store.get('place')); if (kept) SK.t = kept.sky; // the sky goes on from where it was, and with it the season
     const Y = F.render.SKY; if (qs.get('night') !== null) SK.t = Math.floor(SK.t / (Y.day + Y.night)) * (Y.day + Y.night) + 0.9 * Y.day; // build 283: the page's address with ?night opens a minute before the moon comes, to look at the night without 8 minutes of waiting
@@ -834,11 +852,11 @@ FBF.main = (function () {
     if (!hand && (!saved || why)) { G.C.paused = false; status(saved ? 'A saved flight did not fit (' + why + '), so a new flight starts.' : F.keeper.say(G.K, G.Wn, G.ring)); G.said = saved ? '' : F.keeper.say(G.K, G.Wn, G.ring); }
     if (grew && !hand && G.K[0] === 0 && !G.C.paused) { // build 319: the plane that grew on the road stands there in its first size, and the flight has begun: the first touch, and its steps up to the first answer, with no picture from home between
       await setOff(); }
-    G.snapEvery = true; G.run = true;
-    requestAnimationFrame(frame);
+    G.snapEvery = true; G.run = true; G.up = true; past('run');
+    requestAnimationFrame(frame); if (G.first) { const run = G.first; G.first = null; F.splash.open(); run({}); return; }
     const at = qs.get('accept'); if (at !== null) F.accept.run(at === '' ? {} : { rows: at === 'all' ? at : at.split(',') }); // build 269: the accept test by the page's address, or some of its rows
   }
   function grab() { return new Promise(function (res) { G.grabWant = { res: res }; }); } // the next drawn frame, read back (tests only)
   if (G.test) window.__fbf = { G: G, grab: grab }; // the test hook, as build 94's #test
-  return { G: G, boot: boot, GAME: GAME, internals: { G: G, GAME: GAME, sky: SK, birds: birdsWatch, world: BW, crowTap: crowTap, WHOLE: F.grow.WHOLE, plant: plant, warp: warp, flying: flying, setGrow: setGrow, regrow: regrow, submit: submit, idle: idle, fresh: fresh, summary0: summary0, restoreFrom: restoreFrom, snapNow: snapNow, readState: readState, recover: recover, status: status, save: save } };
+  return { G: G, boot: boot, GAME: GAME, internals: { G: G, GAME: GAME, sky: SK, birds: birdsWatch, world: BW, crowTap: crowTap, WHOLE: F.grow.WHOLE, plant: plant, began: began, warp: warp, flying: flying, setGrow: setGrow, regrow: regrow, submit: submit, idle: idle, fresh: fresh, summary0: summary0, restoreFrom: restoreFrom, snapNow: snapNow, readState: readState, recover: recover, status: status, save: save } };
 })();

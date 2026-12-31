@@ -5269,3 +5269,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **The matchbox.** It is one more of the Fine cards, each about 1 card in 120. So most of them come from a merge of small guns.
 
 **Checks here.** 963 unit tests, five of them new. In 18 trial visits each it cut 74 feathers off falcons (the medium slingshot 12), 53 off merlins (13), 34 off ravens (1), 38 off bald eagles (0) and 26 off golden eagles (0). It does not stop a golden eagle: that one hit the plane 71 of 72 times. In the page on the software GPU it went up, loaded and shot a feather off a raven, with no GPU error. Not seen on a phone.
+
+### Build 399: from the dart to the plane (2026-12-30)
+
+**Why.** Tony, 20:51: "It locked up funny switching from dart t bigger plane". His accept log of build 396 stopped after 3 seconds with an error: the test wanted to clear away a picture that was not there yet. And at 21:21, on my first answer: "Maybe I was impatient. Either way front load that with dart loading."
+
+**What it was.** The dart came first (build 383), and the game asked for the GPU only once the dart was at the tree. So a whole start stood at that place: the plane's numbers, some 185 pipelines, the self test's quiet part, and at a build's first start the check of the step, which took 19.2 seconds on his phone. The page showed an empty paper in that time, with all of its buttons live. He tapped the accept test there, the test took the plane away while its picture was still made, and both ended in an error.
+
+**What it is now.** The game makes itself ready behind the dart. The part that would stop the dart's flight, the page's own long work, comes under the splash. The GPU's pipelines come two at a time after that, while she packs and while the dart flies. At the tree only the plane of the collected parts, the land there and the first whole picture are left, and the splash's paper with its rotor stands for that moment. The check of the step is gone from the page, since his log says that the new step is right and faster on his phone. A test that is tapped too early waits for the plane.
+
+**Checks here** (the page from a web server, on the software GPU, whose times are no measure): the fault of his log came with build 396 in the same words, and no more with this one. The dart to the tree, a skipped dart, a GPU that goes while the dart flies, a tap on the accept test before the plane stands, and a start with a saved flight all reach the flight. While the dart flies, no piece of the page's own work is longer than 0.15 s here. All unit tests, and three new ones. Not seen on a phone.
