@@ -764,7 +764,7 @@ FBF.main = (function () {
   }
 
   const AT = {}, SLOW = [0, 0, 0, 0]; // build 399: when each part of this page's start was through (ms since the page opened), and the refreshes of more than 50 ms while the dart flew: how many and the longest, before the plane stood ready and after
-  const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); };
+  const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); F.splash.mark(k); }; // (the letters over the splash go by some of them)
   function began() { // the start in one line, for the reports
     const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture' }, l = Object.keys(AT).sort((a, b) => AT[a] - AT[b]).map((k) => NAMES[k] + ' ' + (AT[k] / 1000).toFixed(1));
     return F.store.tells() + '\nthe start (' + (F.splash.how() || 'the plane') + ', s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
@@ -783,7 +783,7 @@ FBF.main = (function () {
     const made = stand(done).then((why) => [why, null], (e) => ['', e]); const hand = await flown; past('tree'); if (G.gpu && G.gpu.most) G.gpu.most(Infinity); let [why, e] = await made; if (G.gpu && G.gpu.gone) { e = null; why = await stand(null); } /* (the phone took the GPU back while the dart flew) */ if (e) throw e; return [hand, why];
   }
   async function boot() {
-    const $ = (id) => document.getElementById(id);
+    const $ = (id) => document.getElementById(id); F.splash.mark('page');
     G.canvas = $('cv'); G.el.status = $('status');
     G.el.pip = $('pip'); G.el.pipSay = $('pipSay'); // build 198: the bird camera's window
     if (G.el.pip) { ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => G.el.pip.addEventListener(n, (e) => pipTouch(e, i))); G.el.pip.addEventListener('contextmenu', (e) => e.preventDefault()); if (window.ResizeObserver) new ResizeObserver(function () { pipPlace(); }).observe($('top')); }

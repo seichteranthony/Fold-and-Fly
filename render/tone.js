@@ -16,7 +16,7 @@ FBF.tone = (function () {
   function set(on) { T.dark = on ? 1 : 0; paint(); mark(); if (FBF.page) FBF.page.turn(); if (FBF.shopview) FBF.shopview.paint(); try { localStorage.setItem(KEY, T.dark ? '1' : '0'); } catch (e) { /* for this page's life */ } }
 
   // ---- The sign: a round pane under a gold ring, half day and half night. A tap turns it over, and the half on top is the one that the game is in
-  const SIZE = 44, R = 17.5; let el = null;
+  const SIZE = 44, R = 17.5; let el = null; T.box = SIZE; T.rim = R + 2.3; // px: its picture and the finger's room, its pane's radius, and its gold ring's outer one (box and rim). Where it stands and how large it is drawn is render/dials.js's (seat)
   function face() { // the sun over its half of light paper, and the moon and three stars, upside down until the pane turns, over the ink. Both halves keep their own colors
     const Q = FBF.quill, D = FBF.dials.pen, r1 = (v) => Math.round(v * 100) / 100, at = (r, a, y) => [r1(r * Math.sin(a * Math.PI / 180)), r1((y || 0) - r * Math.cos(a * Math.PI / 180))], fill = (d, c, a) => '<path d="' + d + '" fill="' + c + '"' + (a ? ' fill-opacity="' + a + '"' : '') + '/>';
     const wave = 'C-11 -3 -6 2.6 0 0C6 -2.6 11 3 ' + R + ' 0', Y = -8.4; let s = '<circle r="' + R + '" fill="#fbf7ea"/>' + fill('M' + -R + ' 0' + wave + 'A' + R + ' ' + R + ' 0 0 1 ' + -R + ' 0Z', '#1b1d2b');

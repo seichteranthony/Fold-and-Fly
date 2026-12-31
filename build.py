@@ -18,7 +18,7 @@ ORDER = [  # the modules, in the order in which the page runs them; a .wgsl file
     ('proc/main.js', ''),
 ]
 FIRST = [  # the splash over an opening's start, with what it needs. They stand at the top of the page, so the splash is there while the rest still loads
-    ('proc/store.js', ''), ('proc/paper.js', ''), ('render/quill.js', ''), ('render/marks.js', ''), ('proc/splash.js', ''),
+    ('proc/store.js', ''), ('proc/paper.js', ''), ('render/quill.js', ''), ('render/marks.js', ''), ('dartlab/title.js', ''), ('proc/splash.js', ''),
 ]
 MARK, TOP = '<!--SCRIPTS-->\n', '<!--FIRST-->\n'  # the places of the modules in shell.html
 

@@ -17,6 +17,7 @@ The whole game with the crew's cards and the places for the guns, for Tony to tr
 - The soap dropper: `proc/soap.js`, its throw in `proc/bottlecap.js` (THROWS), and what the soap does in `proc/birds.js` (dry, lather, body, tires). Its tests: `node test/unit_soap.js`.
 - The clicky pen: its card, where it goes and how often it pays for a gun in `proc/cards.js` (takes, tie, play, bonus), what its spring adds in `proc/gunner.js` (click, from `PHYS.pen`), and how a gun of pen parts looks in `proc/clickypen.js` and `proc/gunlook.js`. Its tests: `node test/unit_clickypen.js`.
 - The grapples (`proc/tow.js`) are joined in: their own page is `grapplelab/`.
+- How a card is placed: the small tilted square is `token` in `proc/cardview.js`, and the circles and their colors are `TOKEN`, `tint` and `marks` in `proc/cardhand.js` (blue: empty, orange: something is discarded, red: a card burns).
 - A picture of all cards with no page: `node tools/cards_picture.js OUT.svg`.
 - The tests: `node test/unit_cards.js`.
 - Build: `python3 -I build.py ID`, then `python3 -I cardlab/build.py ID`.
