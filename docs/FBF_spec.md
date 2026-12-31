@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 415 against the game
+### 2.1 Build 416 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 415):
+**Built** (the new code, builds 95 to 416):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -2259,6 +2259,7 @@ Tony, 18:25: "C may come with a mini game while the spider repairs on the ground
   - Not in it: the bets and the other mini games.
 - **Go fish** [b411; `proc/fish.js`, `render/fishview.js`; Tony, 2026-12-31: "Next we are playing go fish with all the weapon cards on the campfire wait."]. His rules: "It's fast cards. 2 of a kind wins a set. The winner is whoever has the most sets when you take off. The pool is alll weapons not the current deck. This is how you see what might be out there. Rarities apply for draws but for the purpose of this game, card levels are ignored and any of a type can merge with itself at any level. Higher level cards break ties. Basically on a paid tie, whovevers' pairs makes more points worth by card levels inside. This is for fun, around the campfire, while we admire the plane coming slowly back together after a bad crash. The "Play Cards" button only appears when the repair will take at least 2 more minutes to complete." On when, after build 411, 17:34: "Just put the button on any time the campfire is up and the engines are off.l. The game and night end when the engines are turned on."
   - **The pool**: every kind of card (13.8, 13.10), the fighters' own guns too, by a matchbox's dice for the kind and for the level. Each kind comes in twos, 26 pairs to a pack, and an empty pool gets a new pack [Claude]. Nothing goes into the player's deck or out of it, and nothing is saved.
+  - **Each new card is in the pool by itself** [b416; Tony, 2026-12-31, 18:13: "Assure that this will work with the rest of the weapons as we add them. Also add the grapple cards too."]: the pool knows no card by name. It takes all that `KINDS` in `proc/cards.js` holds: a gun of any levels, a fighter's own gun, a grapple, a trick or a part for a gun, also one that no matchbox has. The 16 grapples are in it from build 411 on, at all five levels: about 3 of a pack's 26 pairs, as often as in a matchbox, where they count as one gun together.
   - **A turn** [Claude, as go fish is played]: five cards each, all different. Who asks names a kind that he holds. A hit takes the card, lays the set down and goes on. A miss fishes one card. What fits is laid down at once, and who fishes the kind that he asked for goes on too. An empty hand draws five again.
   - **A tie**: the levels of the cards in the sets, 1 point for Scrap up to 5 for Legendary [the points are Claude's].
   - **Who plays** [Claude]: the player and three of those who sit at the fire, others in each game. A critter's turn takes about a second. Each one remembers who asked for what as well as he can: Pip best, a Lenny hardly.

@@ -398,17 +398,18 @@ FBF.paper = (function () {
   }
 
   // ---- The dart's page in its frame
-  function fly(G, how, saved, before) { // it resolves with what the dart brought to the tree, or null: skipped, or it could not play. before (build 399): what the opening waits for under the splash, the game's own long work
+  function fly(G, how, saved, before, ready) { // (ready, build 415: it gives a promise that comes true once the game stands ready behind the dart)  it resolves with what the dart brought to the tree, or null: skipped, or it could not play. before (build 399): what the opening waits for under the splash, the game's own long work
     return new Promise((res) => {
       const el = document.createElement('iframe'), ui = document.getElementById('ui'), old = saved ? count(saved) : null; el.id = 'dart'; el.title = 'The paper dart'; el.allow = 'fullscreen; autoplay; clipboard-write'; ui.classList.add('dart'); label(true);
       const end = (h, why) => { if (!run) return; const r = run; run = null; clearTimeout(r.wait); F.hear.dart(null); F.splash.wait(); /* build 399: the paper with the rotor, until the plane stands there. (Where the dart could not come, the splash still stands) */ if (why) console.warn('the dart: ' + why); label(false); ui.classList.remove('dart', 'opening'); el.classList.add('gone'); setTimeout(() => { try { if (r.stop) r.stop(); } catch (e) { /* the frame goes anyway */ } el.remove(); res(h ? Object.assign(h, { loot: old && old.loot, worn: old ? old.worn : 0 }) : null); }, 450); }; // it fades to the page's paper, and then its GPU is free
-      run = { how: how, parts: old, el: el, end: end, before: before || null, wait: 0, heard: false, stop: null, skip: null }; ui.classList.toggle('opening', how !== 'lift'); el.onload = () => { if (run && !run.heard) run.wait = setTimeout(() => end(null, 'its page did not answer'), SILENT); }; el.onerror = () => end(null, 'its page did not load'); el.src = PAGE; G.canvas.after(el);
+      run = { how: how, parts: old, el: el, end: end, before: before || null, ready: ready || null, wait: 0, heard: false, stop: null, skip: null }; ui.classList.toggle('opening', how !== 'lift'); el.onload = () => { if (run && !run.heard) run.wait = setTimeout(() => end(null, 'its page did not answer'), SILENT); }; el.onerror = () => end(null, 'its page did not load'); el.src = PAGE; G.canvas.after(el);
     });
   }
   const noise = { // the game's sound for the dart's page (dartlab/noise.js, dartlab/hoot.js), build 408. wake: a finger touched that page, which this page does not see by itself. tick, hit, look and reset: what happens there (proc/hear.js), and the music goes with it (proc/music.js)
     wake: () => { F.music.wake(); F.hear.wake(); }, ctx: () => F.hear.H.A.ctx, vol: () => Math.pow(10, F.hear.H.P.vol / 20), hit: (k, a, p) => F.hear.hit(k, a, p), look: (r, s, Sx) => F.hear.look(r, s, Sx), reset: (s) => F.hear.reset(s), dart: (o) => { F.music.tick(performance.now(), F.hear.H.on, F.hear.H.P.mVol); F.hear.dart(o); } };
+  const at = {}, came = (k) => { if (at[k] === undefined) at[k] = performance.now(); F.splash.mark(k); }; // build 415: when the dart's page asked for its host, when its scene stood, and when its first picture was whole (ms since the page opened), for the reports (proc/main.js's began)
   function host() { // what the dart's page gets when it runs in the game's frame (dartlab/page.js), or null: it runs by itself
-    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; F.splash.mark('dart'); return { how: r.how, parts: r.parts, teach: F.first.on(), sound: noise, page: F.page, hand: F.hand, covered: F.splash.on(), made: () => F.splash.mark('made'), title: F.splash.title(), open: () => { F.splash.mark('drawn'); return Promise.resolve(r.before ? r.before() : 0).then(() => F.splash.open(true)); }, // covered: the splash stands over the page until it calls open. made: its scene stands. title: the name in matches over the splash (dartlab/title.js), or null. The page sends it up
+    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; came('dart'); return { how: r.how, parts: r.parts, teach: F.first.on(), sound: noise, page: F.page, hand: F.hand, covered: F.splash.on(), made: () => came('made'), ready: () => (r.ready ? r.ready() : Promise.resolve()), title: F.splash.title(), open: () => { came('drawn'); return Promise.resolve(r.before ? r.before() : 0).then(() => F.splash.open(true)); }, // covered: the splash stands over the page until it calls open. made: its scene stands. title: the name in matches over the splash (dartlab/title.js), or null. The page sends it up
       stop: (f) => { r.stop = f; }, skip: (f) => { r.skip = f; }, mode: (m) => { if (run === r) document.getElementById('ui').classList.toggle('opening', m === 'home'); }, done: (h) => r.end(h), fail: (why) => r.end(null, why) }; // mode: the options' button leaves the title and the opening alone
   }
   const label = (on) => { const b = document.getElementById('paper'); if (b) { b.textContent = on ? 'Skip dart' : 'Paper start'; } };
@@ -419,7 +420,7 @@ FBF.paper = (function () {
   function clearing(G, s) { // no tree reaches over the plane's start on the road at the station s, and no rock lies there. s: none, then the one of the last hand-over
     if (s === undefined) { s = parseFloat(get('localStorage', PLACE)); if (!(s > 0)) return; } else put('localStorage', PLACE, String(s)); if (!G.Wn.wood) return; const V = F.world.valleyOf(G.Wn.Wd), p = F.valley.road(V, s + 5 / V.S), o = { x: p.x, y: p.y, r: 7 }; G.Wn.wood.open = o; if (F.rocks) F.rocks.clear(o);
   }
-  return { wants: wants, count: count, need: need, stood: stood, form: form, fly: fly, host: host, press: press, fresh: fresh, clearing: clearing, flies: () => !!run };
+  return { wants: wants, count: count, need: need, stood: stood, form: form, fly: fly, host: host, press: press, fresh: fresh, clearing: clearing, flies: () => !!run, at: at };
 })();
 
 </script>
@@ -703,7 +704,7 @@ FBF.splash = (function () {
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b413', title: 'Cards at every campfire, and the engines end the night', date: '2026-12-31' };
+FBF.BUILD = { id: 'b416', title: 'The deck at the fire takes each new weapon', date: '2026-12-31' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -4031,6 +4032,10 @@ FBF.engine = (function () {
       E.list = []; go('airH', S.air, Math.ceil(Air.N / 64), null, 'air'); E.airHome = E.list[0]; // home's solved form again, in a step that takes the plane home
       E.list = all;
     }  }
+  function binds(k) { // what the kernel k takes, as a bind group's layout has it
+    const ub = (b, size) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: size } });
+    return [ub(0, L.step * 4), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } })));
+  }
   async function create(gpu, St, W, Air) { // the engine for one frame: buffers, pipelines, bind groups, and the step's dispatches; W: the world's numbers (FBF.world.numbers), or none for the frame alone; Air: the air's tables (FBF.air.make), or none for an engine that never runs the air
     const dev = gpu.dev, U = GPUBufferUsage, n = St.n, nL = St.nL, B = FBF.blocks.of(St), C = B.colors;
     if (3 * n + St.nS > 8192) throw new Error('the frame can have ' + (3 * n + St.nS) + ' contacts, and the step (press) holds 8192'); if (St.nS + St.nQ > 4096) throw new Error('the frame has ' + (St.nS + St.nQ) + ' parts, and the stones of the step (build 245: rkD) hold 4096');
@@ -4073,16 +4078,15 @@ FBF.engine = (function () {
     // they belong to the device (gpu.kit), and each further engine on the device takes them as they are: the accept test's own engine, and the engine of another plane (proc/main.js's plant)
     const SB = L.step * 4, names = Object.keys(KERNELS); // SB: a step's inputs in bytes
     if (!gpu.kit || gpu.kit.dev !== dev) {
-      const mod = dev.createShaderModule({ code: consts() + FBF.wgsl.frame }), lay = {}, p = {}, like = gpu.like || null; // like (build 382; proc/proof.js): another step's kit, and the kernels that are the same there. This step takes those as they are
-      const ub = (b, size) => ({ binding: b, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', hasDynamicOffset: true, minBindingSize: size } });
-      for (const k of names) lay[k] = like && like.same.has(k) ? like.kit.layouts[k] : dev.createBindGroupLayout({ entries: [ub(0, SB), ub(1, DSIZE), { binding: 32, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform', minBindingSize: WSIZE } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], visibility: GPUShaderStage.COMPUTE, buffer: { type: READ.has(b) ? 'read-only-storage' : 'storage' } }))) });
-      const stage = (k) => FREE[k] ? { module: mod, entryPoint: FREE[k], constants: { TOUCH: 0 } } : { module: mod, entryPoint: k };
-      const made = await Promise.all(names.map((k) => (like && like.same.has(k) ? like.kit.p[k] : dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [lay[k]] }), compute: stage(k) }))));
-      names.forEach((k, i) => { p[k] = made[i]; });
-      gpu.kit = { dev: dev, mod: mod, layouts: lay, p: p };
+      const lay = {}, p = {}, kit = { dev: dev, mod: null, layouts: lay, p: p, made: false, wait: null }, like = gpu.like || null; // like (build 382; proc/proof.js): another step's kit, and the kernels that are the same there. This step takes those as they are
+      for (const k of names) lay[k] = like && like.same.has(k) ? like.kit.layouts[k] : dev.createBindGroupLayout({ entries: binds(k) });
+      const ask = async () => { const mod = kit.mod = dev.createShaderModule({ code: consts() + FBF.wgsl.frame }), stage = (k) => FREE[k] ? { module: mod, entryPoint: FREE[k], constants: { TOUCH: 0 } } : { module: mod, entryPoint: k };
+        const made = await Promise.all(names.map((k) => (like && like.same.has(k) ? like.kit.p[k] : dev.createComputePipelineAsync({ layout: dev.createPipelineLayout({ bindGroupLayouts: [lay[k]] }), compute: stage(k) })))); names.forEach((k, i) => { p[k] = made[i]; }); kit.made = true; };
+      // gpu.later (build 415): a promise. The engine stands at once, and its kernels are asked for only when the promise comes true. No step may be recorded until kit.made. The dart's page has it so (dartlab/page.js): its plane hangs in a tree for minutes, and these pipelines were most of the 27 s for which the splash stood at a build's first start on Tony's phone
+      gpu.kit = kit; if (gpu.later) kit.wait = gpu.later.then(ask); else await ask();
     }
     const layouts = gpu.kit.layouts; E.mod = gpu.kit.mod; E.layouts = layouts; // build 195: the layouts on the engine too, for a study's pipeline (study)
-    for (const k of names) E.p[k] = gpu.kit.p[k];
+    E.p = gpu.kit.p; E.kit = gpu.kit;
     E.group = (k, swap, disp) => dev.createBindGroup({ layout: layouts[k], entries: [{ binding: 0, resource: { buffer: E.buf.params, offset: 0, size: SB } }, { binding: 1, resource: { buffer: disp || E.disp, offset: 0, size: DSIZE } }, { binding: 32, resource: { buffer: E.buf.wld } }].concat(KERNELS[k].map((b) => ({ binding: BIND[b], resource: { buffer: E.buf[swap && swap[b] ? swap[b] : b] } }))) });
     E.names = names; bindAll(E);
     E.wooded = false; E.limb = [WOODN, -1]; listsOf(E, SL[last]); // the step's dispatches
@@ -4132,7 +4136,7 @@ FBF.engine = (function () {
     if (count > k1) E.dev.queue.writeBuffer(E.buf.params, 0, E.mirror, 0, (count - k1) * L.slot);
   }
   const PD = {}; // a pass with no timestamps
-  function put(E, ps, d) { const bg = d.bg === E.last ? d.tw : d.bg; E.last = bg; E.dyn[1] = d.off; ps.setBindGroup(0, bg, E.dyn, 0, 2); ps.setPipeline(d.p); ps.dispatchWorkgroups(d.g); }
+  function put(E, ps, d) { const bg = d.bg === E.last ? d.tw : d.bg; E.last = bg; E.dyn[1] = d.off; ps.setBindGroup(0, bg, E.dyn, 0, 2); ps.setPipeline(d.p || E.p[d.k]); ps.dispatchWorkgroups(d.g); }
   function recordSteps(E, enc, first, count, T) { // count steps in one compute pass, each its whole chain of dispatches and its summary; T: the pass descriptors that write the timestamps ({ both }), or null
     const ps = enc.beginComputePass(T ? T.both : PD); E.last = null;
     for (let s = first; s < first + count; s++) {
@@ -4199,7 +4203,7 @@ FBF.engine = (function () {
   function copyState(E, enc, dst, off) { let o = off; for (const k of STATE) { enc.copyBufferToBuffer(E.buf[k], 0, dst, o, SIZE(E, k)); o += SIZE(E, k); } }
   function restoreState(E, bytes, off) { E.rig = true; E.sized = -1; let o = off; for (const k of STATE) { E.dev.queue.writeBuffer(E.buf[k], 0, bytes, o, SIZE(E, k)); o += SIZE(E, k); } }
   function destroy(E) { for (const k in E.buf) E.buf[k].destroy(); for (const Z of E.by) Z.disp.destroy(); }
-  return { linkLanes: linkLanes, airLanes: airLanes, CTL: CTL, airAt: airAt, study: study, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS, FREE: FREE, consts: consts };
+  return { linkLanes: linkLanes, airLanes: airLanes, CTL: CTL, airAt: airAt, study: study, sqrAt: sqrAt, setMesh: setMesh, setCaps: setCaps, setWood: setWood, setLimb: setLimb, sendLimbs: sendLimbs, WOODN: WOODN, WSW: WSW, create: create, load: load, setHome: setHome, setMade: setMade, writeInputs: writeInputs, recordSteps: recordSteps, recordList: recordList, recordSummary: recordSummary, copySummaries: copySummaries, restoreSummary: restoreSummary, copyState: copyState, restoreState: restoreState, stateSize: stateSize, stateAt: stateAt, destroy: destroy, KERNELS: KERNELS, FREE: FREE, consts: consts, binds: binds };
 })();
 
 </script>
@@ -4609,10 +4613,8 @@ FBF.proof = (function () {
     const take = r.ok && r.quick; S.cur = take ? New : Old; S.line = (take ? 'the new step: ' : r.ok ? 'the OLD step, since the new one is not faster here: ' : 'the OLD step: ') + r.line; S.times = r.times || ''; if (!take) G.gpu.kit = r.kit || null; keep({ key: k, ok: take, line: S.line, times: S.times });
   }
   function kin(a, b, X, Y) { // build 382: the kernels that the two steps share: the same text, with all that it calls and reads, and the same buffers. The old step takes these from the new one, so the check compiles the few that differ and no other (on Tony's phone it took 22.7 s when it compiled all of them twice). a, b: the two texts, X, Y: the two engines
-    const parts = (t) => { const c = t.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' '), M = new Map(); let d = 0, from = 0; // the declarations of a text by their names, with no comments
-      for (let i = 0; i < c.length; i++) { const h = c.charCodeAt(i); if (h === 123) d++; else if (h === 125) d--; if (d === 0 && (h === 59 || h === 125)) { const q = c.slice(from, i + 1).trim(), m = /(?:^|\s)(?:fn|struct|const|override|alias)\s+(\w+)|(?:^|\s)var(?:<[^>]*>)?\s+(\w+)/.exec(q); from = i + 1; if (m) M.set(m[1] || m[2], q.replace(/\s+/g, ' ')); } } return M; };
-    const A = parts(X.consts() + a), B = parts(Y.consts() + b), W = new Map(), words = (k) => { if (!W.has(k)) W.set(k, [...new Set(A.get(k).match(/\b[A-Za-z_]\w*/g))].filter((w) => w !== k && A.has(w))); return W.get(k); }, same = new Set(); // (build 387: the constants that the engine puts ahead of the text count as a part of it)
-    for (const k in X.KERNELS) { if (!Y.KERNELS[k] || X.KERNELS[k].join() !== Y.KERNELS[k].join() || X.FREE[k] !== Y.FREE[k]) continue; const todo = [X.FREE[k] || k], seen = new Set(todo); let eq = true; while (todo.length && eq) { const q = todo.pop(); eq = A.has(q) && A.get(q) === B.get(q); if (eq) for (const w of words(q)) if (!seen.has(w)) { seen.add(w); todo.push(w); } } if (eq) same.add(k); }
+    const A = F.gpu.own(X.consts() + a), B = F.gpu.own(Y.consts() + b), same = new Set(); // (build 387: the constants that the engine puts ahead of the text count as a part of it)
+    for (const k in X.KERNELS) if (Y.KERNELS[k] && X.KERNELS[k].join() === Y.KERNELS[k].join() && X.FREE[k] === Y.FREE[k]) { const t = A(X.FREE[k] || k); if (t && t === B(Y.FREE[k] || k)) same.add(k); }
     return same; }
   async function run(G) { // both steps from the same states, slot by slot: the old one's end is the next start of both. Where the old one flies already (later), its pipelines are there, and the new one takes those that both share
     const dev = G.gpu.dev, U = GPUBufferUsage, St = G.St, n = St.n, h = 1 / F.TIME.rate, D = F.D2R, form = Math.max(0, (St.forms || 1) - 1), im = F.grown.image(St, F.grown.whole(St, form), form), Wn = Object.assign(F.world.numbers(St), { wood: {} }), t0 = performance.now(); im.La = F.air.solved(G.Air, St, im);
@@ -6510,12 +6512,21 @@ FBF.gpu = (function () {
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
     if (!adapter) throw new Error('WebGPU gave no adapter.');
     const features = adapter.features.has('timestamp-query') ? ['timestamp-query'] : [];
-    const dev = await adapter.requestDevice({ requiredFeatures: features }); // the default limits: a step's kernel binds 8 storage buffers at most, the renderer 5
+    const dev = split(await adapter.requestDevice({ requiredFeatures: features })); // the default limits: a step's kernel binds 8 storage buffers at most, the renderer 5
     const out = { err: '', n: 0, at: -1e9, say: '' }; dev.addEventListener('uncapturederror', function (e) { const m = String(e.error && e.error.message || e.error).slice(0, 300), t = performance.now(); out.n++; if (!out.err) out.err = m; if (t - out.at > STAYS) out.say = m; out.at = t; }); // build 254: the first GPU error, for the reports. Build 338: how many there were, when the newest one came, and the first one of its row (say), for the status line (proc/main.js's health)
     const ctx = canvas.getContext('webgpu'), fmt = navigator.gpu.getPreferredCanvasFormat();
     ctx.configure({ device: dev, format: fmt, alphaMode: 'opaque', usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_DST | (copy ? GPUTextureUsage.COPY_SRC : 0) }); // COPY_DST (build 198): the bird camera's window lands on the screen as a copy of its own picture
     const info = adapter.info || {};
     return Object.assign(out, { adapter: adapter, dev: dev, ctx: ctx, fmt: fmt, ts: features.length > 0, name: [info.vendor, info.architecture, info.description].filter(Boolean).join(' ') || 'unknown GPU' });
+  }
+  const LONG = 8000; // characters: a shorter text stays whole (Claude's number)
+  function split(dev) { // build 415: each pipeline of this device gets a shader module of its own, with its entry point's own text and no more. The step's kernels stand in one text of 0.38 million characters and the painter's in one of 0.34. A browser works through the whole of such a text again for each pipeline that it makes from it: here 0.1 to 0.18 s for each of 360 pipelines. And it keeps what it worked out by the whole text, so one changed kernel in a new build made it do all of them again
+    // The callers go on as before: a module is a stand-in with its text, and the real ones are made when a pipeline asks for an entry point
+    const real = dev.createShaderModule.bind(dev), whole = new WeakMap();
+    dev.createShaderModule = (d) => { if (d.code.length < LONG) return real(d); const m = { label: d.label || '', getCompilationInfo: () => W.all().getCompilationInfo() }, got = new Map(); let text = null, all = null; const W = { all: () => all || (all = real(d)), at: (e) => { if (!got.has(e)) { if (!text) text = own(d.code); const t = e ? text(e) : ''; got.set(e, t ? { m: real({ label: m.label + ' ' + e, code: t }), t: t } : { m: W.all(), t: d.code }); } return got.get(e); } }; whole.set(m, W); return m; };
+    const part = (s) => { const W = s && whole.get(s.module); if (!W) return s; const q = W.at(s.entryPoint), o = Object.assign({}, s, { module: q.m }); if (s.constants) { o.constants = {}; for (const k in s.constants) if (new RegExp('\\boverride\\s+' + k + '\\b').test(q.t)) o.constants[k] = s.constants[k]; } return o; }; // (a constant that the entry point does not read is not in its text, and the browser refuses it)
+    for (const k of ['createComputePipelineAsync', 'createRenderPipelineAsync', 'createComputePipeline', 'createRenderPipeline']) { const make = dev[k].bind(dev); dev[k] = (d) => { const o = Object.assign({}, d); for (const s of ['compute', 'vertex', 'fragment']) if (d[s]) o[s] = part(d[s]); return make(o); }; }
+    return dev;
   }
   function calm(dev) { // build 399: the game stands ready behind the dart (proc/main.js's stand), and the dart must not feel it. So this device makes no pipeline until it is told how many it may make at a time: the function that comes back tells it. Infinity ends the calm, and what waits goes at once
     const wait = [], make = {}, names = ['createComputePipelineAsync', 'createRenderPipelineAsync']; let most = 0, busy = 0;
@@ -6523,7 +6534,13 @@ FBF.gpu = (function () {
     for (const k of names) { make[k] = dev[k]; dev[k] = (d) => new Promise((ok, no) => { wait.push({ k: k, d: d, ok: ok, no: no }); next(); }); }
     return (n) => { most = n; if (n === Infinity) for (const k of names) dev[k] = make[k].bind(dev); next(); };
   }
-  return { open: open, calm: calm, STAYS: STAYS };
+  function own(code) { // build 415: from a whole shader text, a function that gives an entry point's own text: it, with all that it calls and reads, in the order of the whole text and with no comments. proc/proof.js tells by it which kernels two steps share (up to build 414 with a copy of its own), and test/facts.js times it
+    const c = code.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' '), M = new Map(), W = new Map(); let d = 0, from = 0; // M: the declarations by their names
+    for (let i = 0; i < c.length; i++) { const h = c.charCodeAt(i); if (h === 123) d++; else if (h === 125) d--; if (d === 0 && (h === 59 || h === 125)) { const q = c.slice(from, i + 1).trim(), m = /(?:^|\s)(?:fn|struct|const|override|alias)\s+(\w+)|(?:^|\s)var(?:<[^>]*>)?\s+(\w+)/.exec(q); from = i + 1; if (m) M.set(m[1] || m[2], q.replace(/\s+/g, ' ')); } }
+    const words = (k) => { if (!W.has(k)) W.set(k, [...new Set(M.get(k).match(/\b[A-Za-z_]\w*/g))].filter((w) => w !== k && M.has(w))); return W.get(k); };
+    return (k) => { if (!M.has(k)) return ''; const todo = [k], seen = new Set(todo); while (todo.length) for (const w of words(todo.pop())) if (!seen.has(w)) { seen.add(w); todo.push(w); } return [...M.keys()].filter((n) => seen.has(n)).map((n) => M.get(n)).join('\n'); };
+  }
+  return { open: open, calm: calm, split: split, own: own, STAYS: STAYS };
 })();
 
 </script>
@@ -14172,8 +14189,8 @@ FBF.birds = (function () {
   }
   const next = (b, won) => { b.side = -b.side; b.bold = false; to(b, b.pass >= b.K.passes && !b.K.loot ? 'leave' : 'circle'); if (won && b.st === 'circle' && TAUNT[b.kind] && !S.said) S.said = { b: b, text: taunt(b), t: 0 }; };
   const taunt = (b) => { const n = WORDS.order[b.kind]; if (n) { b.bragged = Math.min(n, (b.bragged || 0) + 1); return TAUNT[b.kind][b.bragged - 1]; } return TAUNT[b.kind][b.pass + 1 >= PICKS.tailFrom && hashOf(b, 31) < 0.6 ? 2 : hashOf(b, 32) < 0.5 ? 0 : 1]; }; // order: a kind whose lines come one after the other, and the last of them that comes again
-  // What a bird says after a bite (build 251; Tony's SKY RATS doc 2.1, his own words, as build 94 had them). The last one is for the bird that goes for the tail next. After a pass that the pilot dodged it says nothing
-  const TAUNT = { goose: ['Honk!', 'Honk!', 'Honk!'], peacock: ['What a lovely gust!', 'Do you like my fan?', 'Look at me!'], jay: ['Got you! Hands off your ears!', 'That was easy!', 'Nice tail! One more scream, and I bite it.'], owl: ['Hoo! I heard that!', 'Too loud! Mine now!', 'Hoo hoo! Hush!'], woodpecker: ['Nice and dry!', 'This one is mine!', 'Knock knock!'], magpie: ['Ooh, what is this bit?', 'Pretty! Mine now!', 'What else do you have?'], pelican: ['Mine now!', 'Nice wheels!', 'Nice wheels!'], merlin: ['Still here!', 'You missed a spot!', 'Nice tail. Shame if something happened to it.'] };
+  // What a bird says after a bite (build 251). The words are Tony's and Opus 4.6's (their scenes file of 2026-12-31). The last one is for the bird that goes for the tail next. After a pass that the pilot dodged it says nothing
+  const TAUNT = { goose: ['Honk.', 'Honk.', 'Honk.'], peacock: ['Look at me.', 'LOOK. AT. ME.', 'I WILL WAIT.'], jay: ['THAT WAS ME.', 'I AM HELPING.', 'THERE IS MORE WHERE THAT CAME FROM.'], owl: ['That noise.', 'And that one.', 'Better.'], woodpecker: ['Solid. Very solid.', "I'll take this one.", 'Good grain.'], magpie: ['What IS that?', 'And this?', "I need this. You don't."], pelican: ['Oh, wheels.', 'These are mine now.', 'These are mine now.'], merlin: ['Bit more. Bit more.', 'One for the collection.', 'Tail next. I save those.'] };
   const WHO = { goose: 'a goose', peacock: 'a peacock', jay: 'a MockingJay', owl: 'an owl', magpie: 'a magpie', woodpecker: 'a woodpecker', pelican: 'a pelican', merlin: 'a merlin', raven: 'a raven', falcon: 'a falcon', starlings: 'a flock of starlings', bald: 'a bald eagle', eagle: 'the golden eagle', samurai: 'the samurai eagle', crow: 'a crow' }, big = (s) => s[0].toUpperCase() + s.slice(1), called = (b) => big(WHO[b.kind].replace(/^(a flock of|an?|the) /, '')) + (b.level > 1 && !WV.BOSS[b.kind] ? ', level ' + b.level : ''); // called: its name on its health bar in the small viewport (render/tags.js)
   function sign(W) { // what the page writes over the flight (build 251; build 94's sign and spec 12.3): [who comes, and a line that flashes: how many seconds until the nearest bird is close enough to attack, and that the woods hide the plane]
     const g = S.fight, H = heads().filter((b) => !b.limp && (LIVE[b.st] || b.st === 'row' || b.st === 'seek')), foes = H.filter((b) => b.kind !== 'crow'), king = (b) => !!WV.BOSS[b.kind], who = (b) => WHO[b.kind] + (b.level > 1 && !king(b) ? ' of level ' + b.level : ''); let a = '', t = 0; if (!H.length) return NO9;
@@ -14530,8 +14547,8 @@ FBF.birds = (function () {
   const near9 = (W, p) => { const Zs = sizes(W), d = sub(p, W.mid); return Math.hypot(Math.max(0, Math.abs(dot(d, W.right)) - Zs.wide), Math.max(0, Math.abs(dot(d, W.ahead)) - Zs.nose), d[2]); }; // how far a place is from the room that the plane fills (m)
   const thief = (but) => S.list.find((b) => b !== but && b.K.loot && !b.loot && !b.want && !b.limp && (b.st === 'in' || b.st === 'circle')); // a magpie with empty claws
   const chestAt = (b) => [0, 1, 2].map((i) => b.p[i] - 0.035 * b.K.span * b.R[3 + i] - (0.10 * b.K.span + N.box[0]) * b.R[6 + i]); // the middle of the chest under its feet
-  const ONE = { owl: 'Hoo? Where did you go?', jay: 'Eek! Too close!', peacock: 'Hmpf! Nobody looks at me.', nest: 'HONK! This is my nest now.', bump: 'Honk! Not one bump, please.', gift: 'Honk! What a gentle flight. It is yours!', egg: 'HONK! MY EGG!' }; // the lines that stand alone
-  const CHEST = ['Shiny! Mine now!', 'Hey! Give it back!', 'Finders keepers!'], tells = (b, i) => { S.said = { b: b, text: CHEST[i], t: 0 }; }; // as it has the chest, as the plane has it back, and as it gets away
+  const ONE = { owl: '... hello?', jay: 'I HAVE SOMEWHERE TO BE.', peacock: 'Nobody looked.', nest: 'This is mine now.', bump: 'Gently.', gift: "Don't drop it.", egg: 'MY EGG.' }; // the lines that stand alone
+  const CHEST = ['Mine now. Thank you.', 'That was mine.', 'BYE.'], tells = (b, i) => { S.said = { b: b, text: CHEST[i], t: 0 }; }; // as it has the chest, as the plane has it back, and as it gets away
   function stash(W, b) { b.loot = F.loot.word(b.kind, b.level, false, 0, Math.floor(1024 * F.valley.hash2(b.seed, W.k & 0xffff, 97))); b.paid = true; } // the chest that a magpie brings is its own, so it leaves no other one
   function spill(b) { if (b.loot) S.loose.push({ p: chestAt(b), v: b.v.slice(), w: b.loot, by: null, sp: 0, t: 0 }); b.loot = 0; } // it lets the chest go
   const FLY9 = { x: 0, y: 0, z: 0, sp: 0 };
@@ -14623,7 +14640,7 @@ FBF.birds = (function () {
   function hushes(W) { // does a jay scream now? The page asks it for Pip, Sister and the spider (proc/main.js), and the hamster winds in the steps, so they get it as an input: for how many steps from now, or that it is over
     let left = 0; for (const b of S.list) if (b.st === 'scream' && !b.limp && !b.gone) left = Math.max(left, b.wail - b.t); if ((left > 0) === S.hush) return; S.hush = left > 0; W.push(29, S.hush ? Math.ceil(left * F.TIME.rate) : 0, 0, 0); }
   // Build 349: and it bites. Its scream ends, and it comes at the plane at once, as a merlin does, while the crew still takes its hands off its ears. Two screams and two bites are a visit. A jay that fled from the nose bites no more
-  const LOUDER = ['Did you hear that?', 'I can do louder!'];
+  const LOUDER = ['THAT IS WHAT LEADERSHIP SOUNDS LIKE.', 'YOU ARE WELCOME.'];
   function jay(b, dt, W, rel, dist) {
     const st = b.st; if (!LOUD[st]) { b.crest = Math.max(0, (b.crest || 0) - 2 * dt); b.cone = Math.max(0, (b.cone || 0) - 3 * dt); merlin(b, dt, W, rel, dist); return; }
     const [D, near, most, more] = N.post, D2 = Math.PI / 180, lv = lv9(b), h = azOf(W.ahead), Zs = sizes(W), u = ease(b.fear), d = (D * b.K.room + Zs.nose) * (1 - (1 - near) * u), E9 = eyeOf(W), w9 = VIEW.side * Math.tan(0.5 * E9[6]) * E9[7] * (d + Math.hypot(W.mid[0] - E9[0], W.mid[1] - E9[1])), A = Math.min(most, Math.max(0.6 * most, Math.atan(w9 / d) / D2)); let e = b.off9; // (A: nearer to the nose on a phone held upright, whose picture is narrow)
@@ -14784,7 +14801,7 @@ FBF.birds = (function () {
     turnPart(b, i); const r = wound(W, b, [[i]], [0, 0, -Math.min(push, (1 + 1e-9) * (tough(b, i) - (b.worn[i] || 0)))]); if (r.off && grips && b.st === 'hold') { b.fist = null; b.aim = null; to(b, 'past'); } return { off: r.off, p: p }; }
 
   function pose(b) { const am = b.amp * b.wings, f = am * Math.sin(b.ph) + (b.st === 'sit' ? 0.05 + 0.6 * (b.spread - 0.1) : b.st === 'fury' ? 0.55 : b.spread < 0.2 ? -1.05 : b.st === 'drill' ? 0.75 : b.st === 'hold' && b.legs === 5 ? 0.55 : 0.12); return BD.stage({ at: b.p, R: b.R, span: b.K.span, spread: b.spread, rock: b.load > 0 ? b.r : b.loot ? N.box[0] : 0, flap: f, hand: 0.45 * am * Math.sin(b.ph - 1.1) - (b.st === 'drill' ? 0.2 : 0), twist: -0.25 * am * Math.cos(b.ph), fan: b.fan, tailUp: b.st === 'hold' || b.st === 'line' ? -0.35 : b.st === 'drill' ? -0.55 : 0, legs: b.legs, nod: b.nod, look: b.look, open: b.open, bag: b.K.gear ? Math.max(b.has ? 0.6 : b.bites ? 0.35 : 0, b.st === 'hold' || b.st === 'line' ? b.bag || 0 : 0) : 0, grip: b.grip || 0, foot: b.foot || 1, point: b.point, back: b.back, tilt: b.legs === 5 ? Math.asin(clamp(b.fw[2], -1, 1)) : 0, down: b.legs === 2 ? [-b.R[2], -b.R[5], -b.R[8]] : undefined, crest: b.crest || 0, cone: b.cone || 0, train: b.train || 0, mix: b.mix, level: b.level, lost: b.lost, seed: b.seed % 97 }, b.all & ~b.lost, b.wet); }
-  const WORDS = { taunt: TAUNT, chest: CHEST, louder: LOUDER, one: ONE, order: {} }; // every line of the birds' own attacks in one place
+  const WORDS = { taunt: TAUNT, chest: CHEST, louder: LOUDER, one: ONE, order: { magpie: 3, pelican: 2, woodpecker: 2, owl: 3, jay: 3, peacock: 3 } }; // every line of the birds' own attacks in one place. order: a kind with a first, a second and a third line says them in that order, and so many it has
   return { WORDS: WORDS, dry: dry, lather: lather, suds: suds, called: called, headAt: headAt, wingAt: wingAt, wad: wad, stink: stink, sick: sick, looks: looks, armed: armed, tows: tows, flockAt: flockAt, startle: startle, threat: threat, knock: knock, SENT: SENT, power: power, knots: knots, pecks: pecks, many: many, N: N, PICKS: PICKS, PLUME: PLUME, S: S, height: height, heads: heads, front: front, comings: comings, sign: sign, wave: wave, stands: stands, VAL: VAL, LIVE: LIVE, reset: reset, tick: tick, wets: wets, pace: pace, flaps: flaps, send: send, call: call, targets: targets, lives: lives, hit: hit, cut: cut, blows: blows, inWay: inWay, guard: guard, foil: foil, lead: lead, blast: blast, target: target, ringOf: ringOf, gripAt: gripAt, pose: pose, tipOf: tipOf, goods: goods, open: open, holds: holds, chestAt: chestAt, under: under, trunk: trunk, loudest: loudest, engine: engine, hears: hears, heavy: heavy, clings: clings, roof: roof, skin: skin, root: root, rump: rump, fists: fists, wanes: wanes, roost: roost, eggAt: eggAt, axes: axes, nestR: nestR, papers: papers, mouth: mouth, gape: gape, freed: freed, close: close, body: body, born: born, sized: sized };
 })();
 
@@ -15064,13 +15081,14 @@ FBF.cards = (function () {
   // What a matchbox rolls. Tony, 2026-12-26: "So a chance of good stuff always, but probably we just merge to the big stuff. Gated by low chance on flat rolls." So each card rolls the same in every wave. Its rank steps up with half the chance that would give a rank as often as its merge does (one in twice the merge's
   // count: 1 in 8 is Fine or more, 1 in 128 Prized), so most big guns come from merges. A rank that has no gun yet ends the climb, and the guns of a rank are as likely as each other
   const chance = (r) => 1 / (2 * COUNT[r]); // chance: of a step from rank r to the next
-  function roll(D, dice) { let r = 0; while (r < COUNT.length && kindsAt(r + 1).length && dice() < chance(r)) r++; if (!r) for (const k of ['elastic', 'popper', 'sparkler', 'cap', 'pen', 'soap']) if (dice() < META) return card(D, k, 0, null); return card(D, any(r, dice), r, dice); }
+  const LOOSE = ['elastic', 'popper', 'sparkler', 'cap', 'pen', 'soap']; // the Scrap cards that are no guns, the tricks and the parts for a gun, as the dice try them one after the other. A new one goes here, or no matchbox has it
+  function roll(D, dice) { let r = 0; while (r < COUNT.length && kindsAt(r + 1).length && dice() < chance(r)) r++; if (!r) for (const k of LOOSE) if (dice() < META) return card(D, k, 0, null); return card(D, any(r, dice), r, dice); }
   function chest(D, wave, dice) { // the matchbox that a beaten wave leaves (Tony, 2026-12-19: "new cards come from wave chests"): two cards, three from wave 5 on and four from wave 12 on [Claude's numbers]
     return Array.from({ length: wave < 5 ? 2 : wave < 12 ? 3 : 4 }, () => { const c = roll(D, dice); gain(D, c); return c; }); }
   const good = (c) => !!c && c.id > 0 && !!KINDS[c.kind] && !!KINDS[c.kind].sizes[c.rank] && Array.isArray(c.parts) && c.parts.length === KINDS[c.kind].slots.length && c.parts.every((p, i) => !!PARTS[KINDS[c.kind].slots[i]][p]) && (!c.pack || (Array.isArray(c.pack) && c.pack.every((q) => good(q) && !q.pack && q.rank === c.rank)));
   function read(s) { // a saved deck, or null. A card that this build does not know is left out
     let o = null; try { o = JSON.parse(s); } catch (e) { return null; } if (!o || o.v !== 1 || !(o.id > 0)) return null; const D = make(); D.id = o.id; D.met = o.met || [FIGHTERS[0].id]; /* (a deck of build 374 or before: only Pip had his slingshot) */ for (const k of ['deck', 'hand', 'pile']) D[k] = (o[k] || []).filter(good); D.pile.push(...(o.lit || []).filter((q) => q && good(q.c)).map((q) => q.c)); /* what burnt as the page closed */ D.on = (o.on || []).filter((q) => q && good(q.c) && q.who && sizeOf(q.c).slot === q.slot && fits(sizeOf(q.c), q.at || '')); return D; }
-  return { FIGHTERS: FIGHTERS, uses: uses, holder: holder, HAND: HAND, GRADE: GRADE, COUNT: COUNT, PARTS: PARTS, KINDS: KINDS, sizeOf: sizeOf, said: said, partsOf: partsOf, spec: spec, make: make, bring: bring, start: start, card: card, placed: placed, inHand: inHand, fits: fits, draw: draw, toss: toss, gain: gain, play: play, home: home, meta: meta, trick: trick, burn: burn, light: light, out: out, tie: tie, takes: takes, META: META, oneWay: oneWay, turned: turned, lost: lost, spent: spent, sell: sell, any: any, allOf: allOf, mates: mates, stack: stack, order: order, chance: chance, roll: roll, chest: chest, read: read, save: JSON.stringify };
+  return { FIGHTERS: FIGHTERS, uses: uses, holder: holder, HAND: HAND, GRADE: GRADE, COUNT: COUNT, PARTS: PARTS, KINDS: KINDS, sizeOf: sizeOf, said: said, partsOf: partsOf, spec: spec, make: make, bring: bring, start: start, card: card, placed: placed, inHand: inHand, fits: fits, draw: draw, toss: toss, gain: gain, play: play, home: home, meta: meta, trick: trick, burn: burn, light: light, out: out, tie: tie, takes: takes, META: META, oneWay: oneWay, turned: turned, lost: lost, spent: spent, sell: sell, any: any, allOf: allOf, mates: mates, stack: stack, order: order, chance: chance, LOOSE: LOOSE, roll: roll, chest: chest, read: read, save: JSON.stringify };
 })();
 
 </script>
@@ -15088,9 +15106,10 @@ FBF.fish = (function () {
   // Claude's numbers. hand: the cards that each one is dealt, and draws again with an empty hand. pairs: how many pairs a pack holds. seats: so many critters play, so his turn comes round fast, and the others look on. recall: how often each one remembers who asked for a card that he holds himself. Pip is the bookmaker, and a hundred ants forget little
   const YOU = 'you';
   // ---- the pack. Each kind of card comes in twos, so no card is left without a mate. The kind is rolled as a matchbox rolls it, and so is the level of each of the two
-  const scraps = () => Object.keys(C.KINDS).filter((k) => { const K = C.KINDS[k], z = K.sizes[0]; return z && z.gun && !K.tow; }); // the Scrap guns, those that the fighters bring themselves too: they are weapons as well, though no matchbox has them
+  // Nothing here knows a card by name, so a new one is in the pack from the build that adds it (Tony, 2026-12-31, 18:13: "Assure that this will work with the rest of the weapons as we add them. Also add the grapple cards too."; test/unit_fish.js adds some of each sort)
+  const lot = (r) => Object.keys(C.KINDS).filter((k) => { const K = C.KINDS[k]; return K.sizes[r] && !K.tow && !(r === 0 && C.LOOSE.includes(k)); }); // the cards of a level that share the guns' place in the pack: the guns of the matchboxes, and all that no matchbox has, such as the fighters' own guns. They are weapons as well. The grapples have a place of their own there, as in a matchbox, and so have the tricks (LOOSE)
   function level(kind, dice) { const L = C.KINDS[kind].sizes.map((z, r) => (z ? r : -1)).filter((r) => r >= 0); let i = 0; while (i + 1 < L.length && dice() < C.chance(L[i])) i++; return L[i]; }
-  function two(D, dice) { let a = C.roll(D, dice); if (a.rank === 0 && C.sizeOf(a).gun && !C.KINDS[a.kind].tow) { const L = scraps(); a = C.card(D, L[Math.min(L.length - 1, Math.floor(L.length * dice()))], 0, dice); } return [a, C.card(D, a.kind, level(a.kind, dice), dice)]; }
+  function two(D, dice) { let a = C.roll(D, dice); const r = a.rank, L = lot(r), tow = !!C.KINDS[a.kind].tow; if (C.sizeOf(a).gun && L.length && (!tow || (!L.some((k) => !C.KINDS[k].own && C.KINDS[k].sizes[r].gun) && dice() * (L.length + 1) >= 1))) a = C.card(D, L[Math.min(L.length - 1, Math.floor(L.length * dice()))], r, dice); return [a, C.card(D, a.kind, level(a.kind, dice), dice)]; } // (at a level where a matchbox has grapples alone, they are one card among those that it has not)
   const mix = (L, dice) => { for (let i = L.length - 1; i > 0; i--) { const j = Math.floor((i + 1) * dice()), c = L[i]; L[i] = L[j]; L[j] = c; } return L; };
   function pack(G) { const L = []; for (let i = 0; i < GF.pairs; i++) L.push(...two(G.D, G.dice)); G.pool = mix(L, G.dice); G.packs++; }
   // ---- the table
@@ -15119,7 +15138,7 @@ FBF.fish = (function () {
   function best(G) { const T = table(G), t = T[0]; if (!t || !t.sets) return null; const L = T.filter((q) => q.sets === t.sets && q.points === t.points); return { ids: L.map((q) => q.id), sets: t.sets, points: t.points, close: L.length === 1 && T.length > 1 && T[1].sets === t.sets }; } // the one who leads, or those who do. close: only the levels tell him from the next one
   // ---- the critters who play: when more sit at the fire than play, others in each game, and with others between them, so that each one's cards have room. L: [who, the way that he sits in]
   function pick(L, dice) { const S = L.slice().sort((a, b) => a[1] - b[1]), n = S.length, m = GF.seats; if (n <= m) return S.map((q) => q[0]); const o = Math.floor(n * dice()) % n; return Array.from({ length: m }, (_, i) => (o + Math.floor(i * n / m)) % n).sort((a, b) => a - b).map((i) => S[i][0]); }
-  return { GF: GF, YOU: YOU, deal: deal, join: join, who: who, ask: ask, pass: pass, think: think, points: points, table: table, best: best, pick: pick, scraps: scraps, level: level };
+  return { GF: GF, YOU: YOU, deal: deal, join: join, who: who, ask: ask, pass: pass, think: think, points: points, table: table, best: best, pick: pick, lot: lot, two: two, level: level };
 })();
 
 </script>
@@ -19364,7 +19383,7 @@ FBF.accept = (function () {
       R.sum.push('1. The step, GPU against CPU: ' + (bad.length ? 'WRONG in ' + bad.join(', ') : 'right') + '. ' + n + ' checks in ' + s.toFixed(0) + ' s.'); if (bad.length) { fail('the step on this GPU is wrong in: ' + bad.join(', ')); for (const r of R.rows) if (!r.ok) R.sum.push('   ' + r.name + ': ' + r.line.slice(0, 600)); } else known({ key: key, id: F.BUILD.id, at: new Date().toISOString().slice(0, 16).replace('T', ' ') });
     }
     done(); if (c.T) { freed(G, c.T); c.T = null; } let i = 2; for (const r of kind('show')) { c.at = ' ' + i + ' of 3'; const q = await row(c, r); R.sum.push(i++ + '. ' + q.line); if (!q.ok) fail(q.name + ': see its line'); }
-    if (!G.test) try { c.say('what this GPU is good at'); det.push(await F.facts.run(G)); } catch (e) { det.push('the GPU in small did not run: ' + (e && e.message || e)); } // build 400 (test/facts.js)
+    if (!G.test) try { c.say('what this GPU is good at'); det.push(await F.facts.run(G)); det.push(await F.facts.compiles()); } catch (e) { det.push('the GPU in small did not run: ' + (e && e.message || e)); } // build 400 (test/facts.js)
     det.push(webPlay(), F.hook.numbers());
   }
 
@@ -19510,7 +19529,15 @@ FBF.facts = (function () {
       return 'the GPU in small (workgroups at once, and ns for each such thing in all of their threads) | ' + out.join(' | ');
     } finally { qs.destroy(); for (const b of bufs) b.destroy(); }
   }
-  return { run: run, JOBS: JOBS, HEAD: HEAD, chase: chase };
+  // What a start waits for (build 415): how long a kernel of the step takes to come, in four cases. A device of its own, so nothing that the page has made already counts. as it is: the browser may have kept it from an earlier start. In another text: the same kernel in a text of which another part changed, as in a new build. Alone: its own text without the rest (proc/gpu.js's own). Changed: the kernel itself is new, so the driver has to work it out
+  async function compiles() {
+    const F = FBF, E = F.engine, ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }), dev = await ad.requestDevice(), all = E.consts() + (F.proof ? F.proof.text() : F.wgsl.frame), any = 1e6 + Math.floor(1e9 * Math.random()), out = [];
+    try { for (const k of ['predict', 'sweep', 'blkP']) { const lay = dev.createPipelineLayout({ bindGroupLayouts: [dev.createBindGroupLayout({ entries: E.binds(k) })] }), one = F.gpu.own(all)(k), into = (t) => t.replace(new RegExp('(fn ' + k + '\\([^{]*\\{)'), '$1 let any9 = ' + any + 'u; if (any9 == 5u) { return; }'), took = [];
+        for (const code of [all, all + '\nconst any9' + k + ' = ' + any + 'u;', one + '\nconst any8 = ' + any + 'u;', into(one)]) { const t0 = performance.now(), mod = dev.createShaderModule({ code: code }); await mod.getCompilationInfo(); const t1 = performance.now(); await dev.createComputePipelineAsync({ layout: lay, compute: { module: mod, entryPoint: k } }); took.push((t1 - t0).toFixed(0) + ' + ' + (performance.now() - t1).toFixed(0)); }
+        out.push(k + ' as it is ' + took[0] + ', in another text ' + took[1] + ', alone ' + took[2] + ', changed ' + took[3]); } } finally { dev.destroy(); }
+    return 'a kernel comes in (ms: its text is read + it is made) | ' + out.join(' | ');
+  }
+  return { run: run, compiles: compiles, JOBS: JOBS, HEAD: HEAD, chase: chase };
 })();
 
 </script>
@@ -21580,18 +21607,17 @@ FBF.talk = (function () {
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.says = (function () {
   'use strict';
-  const F = FBF, T = F.talk, LINES = {
-    pip: { three: 'Three to one.', five: 'Five to one, against us.', more: 'The numbers are being quite rude.', come: 'I have revised my estimate. Downward.', after: 'I can explain why that failed. It will not improve matters.' },
-    chris: { wind: 'ALL GODS ARE BASTARDS!', light: "Wheel's light.", port: 'Hard to port!', starboard: 'Hard to starboard!', hit: 'The ship remains broadly ship-shaped.', many: 'No cause for alarm. I have several.', out: 'Gentlemen, it has been a glide.' },
-    charlotte: { broke: 'You can all die after I finish repairing this.', again: 'If you break it again, you can learn to fly without wings.', pull: 'I told you not to pull that.' },
-    gerald: { gone: 'Remember me as I was. Briefly.' }, lenny: { come: 'Back again. Same Lenny. Ask anyone.', gone: 'I did not have it.' },
-    sister: { mine: 'This one is mine. Do not help.', bell: 'Hold still. The Bell has rung.', sit: 'Sit up straight. Not you, bird. You may lie down.', dear: 'Come closer, dear. You are too thin, but you will do.', again: 'AGAIN!', inside: 'Everyone go inside, please.', rested: 'The Weather turns us. Be grateful.' },
-    harold: { glare: 'Bit of glare today.', hello: 'Hey there, Weather.', bad: "That's not bad.", dive: "That falcon's the guy at the pond with the big dive and no fish, let him wear himself out, then tag him.", miss: 'You missed. You are a falcon. That is your whole job.', flock: "Flock like that's a rain cloud, looks like one big thing, it's just a lot of little drops, so you shoot one drop.", left: 'And there goes the left wing, folks. Way back. Gone.', right: "We'll be playin' the rest of this one with the right.",
-      city: "So we're looking for a city that might not exist, to reclaim a civilization that might not have existed, from birds who might not have stolen it?", guns: 'Cool. Can we get guns?', swing: "See, day like this, it's a porch swing, you push it a little, it comes back a little, man, nobody ever won an argument with a porch swing.", radio: "Eleven fifty-two, clear skies, no hawks to speak of. If you're just joining us, we're still up here.", pond: "You know what that is? That's a pond, man, big one, somebody left the lights on at the bottom.", seat: "Folks up here all want something. City, acorn, whatever. Me, I got a seat and it's got a window. Well, it's got a hole. Same view.",
-      supper: 'See you at supper.', kite: "Fella's a kite, man, there's no use askin' a kite if it's true, you just let out some string.", truck: "He's a dog with his head out the truck window, man, he ain't drivin', but he's sure havin' the drive.", hot: 'It was hot, you know.', felt: 'The whole time. I felt every bit of it.', calm: "I just figured, somebody looks over and sees a frog that's not scared, maybe they shoot a little straighter.", cap: 'Hey there, Cap. Bit of a short hop, that one.' },
-    ants: { hold: '"We." "Have." "The." "Wing."' },
-    remy: { hello: 'Hello, everybody, and welcome back!', roof: "Now, if your ceiling has also come off, don't panic. Simply cover the pot.", war: 'Not my department.', rate: "How would you rate today's meal, one to five?", thanks: 'Management thanks you for your service.', used: 'I used to like it, you know. The cooking.' },
-    crow: { deal: "If it shines, it's mine. If it explodes, it's extra." },
+  const F = FBF, T = F.talk, LINES = { // Tony's and Opus 4.6's flight lines (their scenes file of 2026-12-31), each at the moment of the line that it took the place of. Harold's side: the right half is gone. Charlotte's pull is the older line: "Let go of my house." waits for a late scene of the story (story/README.md)
+    pip: { three: 'Three of them. I had hoped for fewer.', five: 'Five now. The odds are what they are.', more: 'More. I had not finished counting the last ones.', come: 'I should update my numbers. Down.', after: 'I had the numbers. The numbers were right.' },
+    chris: { wind: 'RIGHT THEN. HERE WE GO.', light: "This one's thin. I'll make it work.", port: 'Hard left! As I was about to say!', starboard: 'Right turn! My idea! You are welcome!', hit: 'We are lighter. That is one way to look at it.', many: 'More birds. The sky has opinions about us.', out: 'No power! Gliding! On PURPOSE!' },
+    charlotte: { broke: 'I heard that. I am coming.', again: 'That had better not be the same wing.', pull: 'I told you not to pull that.' },
+    gerald: { gone: 'Tell them I was here. Tell them I\u2014' }, lenny: { come: 'Right. Where were we?', gone: "That one's real." },
+    sister: { mine: 'Thank you.', bell: 'Dear Sun. A foot.', sit: 'You will sit DOWN.', dear: 'Come closer, dear.', again: 'More. Please.', inside: 'I am going to rest now. Nobody move.', rested: 'That was a good rest. Thank you for waiting.' },
+    harold: { glare: "Afternoon. I'm on fire.", hello: "It's fine. What's the view like?", bad: "I like those numbers. They're honest.", dive: "He'll show off first. Shoot him after.", miss: 'Close one. Nice dive, though.', flock: 'Pick one and the rest go quiet.', left: 'And the left side is gone, folks.', side: 'And the right side is gone, folks.', right: "Still flying. Can't complain.", city: "I still don't know what we're looking for.", guns: 'Guns would help with the not knowing.', swing: 'Good air today, though.',
+      radio: 'Evening, everyone. The sky is still on.', pond: 'Same stars. Same valley. Same us.', seat: 'Worst seat. Best show.', supper: 'See you at supper, Gerald.', kite: 'Course you are. Sit down.', truck: "He's not late. He's confirming.", hot: 'Nobody move. Let me count.', felt: 'All here. All here.', calm: "I'm going to sit down now.", cap: 'Oh. There you are. Everyone hungry?' },
+    ants: { hold: 'We. Hold. It.' },
+    remy: { hello: 'Good evening to everyone watching.', roof: 'Bit of a draft. Never cook near a hole.', war: 'We have company. That is not my area.', rate: 'How would we rate that? One to five?', thanks: 'Thank you. From me. Not the management. Me.', used: 'It was better before anyone watched.' },
+    crow: { deal: 'I have what you need. I know, I know.' },
   };
   const N = { rest: 25, again: 180, broke: 8, calm: 2.5, pull: 0.95, held: 0.6, many: 4, light: 0.25, empty: 0.02, turn: 50, within: 4, show: 40, quiet: 15, next: 1, owe: 20, wild: 0.4, less: 0.7, sway: 8, wait: 15, soon: 6, still: 45, low: 0.5, sit: 6, back: 3, wing: 0.25 }; // s of quiet after a line, and until the same one may come again; the parts that a break takes before she speaks, and the s after it in which nothing more breaks; the share of a flap's full pull that a finger holds, and for how long (s); so many birds are several; a band under this share is light, and one under that is empty; the player's turn: so many degrees within so many s; how long after its start the show may still say hello, how long it is off before Remy says what he used to like, and from when to when after a lemming's own last words his thanks may come (s); wild: how tired Sister is as her voices begin (0 to 1), less: so much of the quiet after a line goes while she is all tired, and sway: how long after she tired out her line for it may still come (s); Harold: wait, how long after another's line his answer to it may come, and soon, after a bird's miss or a lost wing (s); still, the quiet before he talks for no reason (s); low, the share of the plane's parts under which it lies shattered, sit, how long it lies there before his calm slips, and back, how long after that he is easy again (s); wing, the share of the left half under which it is gone. The numbers are Claude's
   let G = null; const M = MOMENT(), told = new Map(), E = { on: false, warn: false, wide: 0, left: 0, size: [160, 120], low: 0, out: 0, floor: Infinity };
@@ -21926,6 +21952,288 @@ FBF.warps = (function () {
 
 </script>
 <script>
+// ---- file: dartlab/play.js
+// A small play: beats that follow one another, each with its own time, its own place for the eye and what Charlotte says in it. Both openings run on it (house.js and pack.js).
+// A beat is { id, wait, say, after, glide, eye, tell }. tell: the narrator's pieces in it (tale.js), each [s into the beat, words]. wait: s before she speaks. after: s that the beat goes on once she has spoken. glide: s in which the eye comes to this beat's place. eye(b): that place and what it looks at, b s into the beat.
+// A tap goes on to the next beat, and the page's Skip goes on to the wind.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.play = (function () {
+  'use strict';
+  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const last = (w) => Math.max(1.7, Math.min(7, 1.1 + 0.056 * w.length)); // how long a line stands (s): some 16 letters a second, and a moment to find it
+  const read = (w) => Math.max(1.6, 0.5 + 0.05 * w.length); // how long a piece of the narrator's stands (s): some 20 letters a second, as subtitles have it
+  const long = (b) => Math.max(b.wait + (b.say ? last(b.say) : 0) + b.after, ...(b.tell || []).map(([s, w]) => s + read(w)));
+  function make(L) { return { L: L, i: 0, b: 0, t: 0, from: null, told: -1, e: null, a: null }; }
+  function step(P, dt) { // dt s of the screen. False once the last beat is over
+    P.t += dt; P.b += dt; while (P.b >= long(P.L[P.i])) { if (P.i + 1 >= P.L.length) return false; to(P, P.i + 1, P.b - long(P.L[P.i])); } return true;
+  }
+  function to(P, i, b) { P.i = i; P.b = b || 0; if (P.e) P.from = [P.e.slice(), P.a.slice()]; }
+  function next(P) { const n = Math.min(P.L.length - 1, P.i + 1); if (n > P.i) to(P, n); }
+  function skip(P) { const n = P.L.findIndex((b) => b.id === 'wind'); if (n > P.i) to(P, n); }
+  const id = (P) => P.L[P.i].id, at = (P, name) => P.L.findIndex((b) => b.id === name), past = (P, name) => P.i > at(P, name); // which beat runs, and whether one is over
+  function eye(P) { // the eye's place and aim now: it glides from where it was as the beat began
+    const B = P.L[P.i], q = B.eye(P.b), k = P.from ? sm(0, B.glide, P.b) : 1; P.e = P.from ? mix(P.from[0], q[0], k) : q[0].slice(); P.a = P.from ? mix(P.from[1], q[1], k) : q[1].slice(); return P;
+  }
+  function words(P) { const B = P.L[P.i]; return B.say && P.b >= B.wait && P.b < B.wait + last(B.say) ? B.say : ''; } // what she says now
+  function tale(P) { const q = (P.L[P.i].tell || []).filter(([s, w]) => P.b >= s && P.b < s + read(w) - 0.15).pop(); return q ? q[1] : ''; } // what the narrator says now
+  return { read: read, tale: tale, make: make, step: step, next: next, skip: skip, id: id, past: past, eye: eye, words: words, last: last, long: long, sm: sm, mix: mix };
+})();
+
+</script>
+<script>
+// ---- file: dartlab/tale.js
+// The narrator of the openings. Tony's script of 2026-12-31, 01:37 UTC, has a narrator before each opening and one after the short one, and he wants a narrator over all story scenes (2026-12-30).
+// Charlotte speaks in a bubble (speech.js). The narrator has no mouth, so these words stand low in the picture with no line round them, one piece of a sentence at a time.
+// A beat holds its pieces in `tell` (play.js). run: pieces that go on by themselves after the wind took the dart, while the player already flies.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.tale = (function () {
+  'use strict';
+  const CSS = "#tale{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:min(430px,92vw);padding:16px 26px;font:600 17px/1.3 system-ui,sans-serif;color:var(--ink);text-align:center;text-wrap:balance;pointer-events:none;opacity:0;transition:opacity .22s;background:radial-gradient(closest-side,var(--veil) 72%,transparent)}#tale.on{opacity:1}.game #tale{font:400 21px/1.25 'Fold Brush',system-ui,sans-serif}";
+  let box = null, said = '', L = null, t = 0;
+  const run = (pieces) => { L = pieces; t = 0; }, stop = () => { L = null; };
+  function now(dt) { // the piece that stands, dt s later, or ''
+    if (!L) return ''; t += dt; let a = 0; for (const s of L) { const b = a + FBF.play.read(s); if (t < b) return t < b - 0.15 ? s : ''; a = b; } L = null; return ''; }
+  function next() { if (!L) return; let a = 0; for (const s of L) { a += FBF.play.read(s); if (t < a) { t = a; return; } } } // a tap: the next piece
+  function tell(w) { // once for each picture: the words that stand now
+    if (w === said) return; said = w; if (!box) { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); box = document.createElement('div'); box.id = 'tale'; box.setAttribute('role', 'status'); document.body.appendChild(box); } if (w) box.textContent = w; box.classList.toggle('on', !!w); }
+  return { run: run, stop: stop, now: now, tell: tell, next: next, busy: () => !!L };
+})();
+
+</script>
+<script>
+// ---- file: proc/slider.js
+// The slider puzzle on a lock (story/README.md). Tony, 2026-12-30, 07:17 UTC: "Simple puzzles from the square slider solver to open a locked box".
+// Three by three pieces of one picture with one gap. A tap on a piece slides it into the gap, and with it the pieces between the two. When the picture is whole, the last piece comes in and the lock opens.
+// - Every mix comes from the whole picture by slides alone, so each one can be solved, and in MIX slides at the least [the number: Claude's].
+// - One who is stuck sees the next right piece rock (N.help). The way to the end is searched here, from what lies on the screen now (path).
+// The rules (make, tap, whole, path, mix) know nothing of the page. The view (open, shut) is one element over the game, with the strokes of the page's own brush.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.slider = (function () {
+  'use strict';
+  const SIDE = 3, ALL = SIDE * SIDE, MIX = 10, N = { help: 20, wrong: 6, last: 0.9 }; // help: so many s with no slide that brings the end nearer, and then a piece rocks. wrong: or after so many slides away from it. last: s from the last slide until the lock is open
+  const whole = (b) => b.every((v, i) => v === (i + 1) % ALL); // b[i]: the piece at the place i (row by row), from 1 on, and 0 is the gap. Whole: 1 to 8, and the gap at the end
+  const make = () => Array.from({ length: ALL }, (_, i) => (i + 1) % ALL);
+  function tap(b, i) { // the piece at i goes into the gap, and those between them go along. Gives how many moved: 0 when they are not in one row or column
+    const g = b.indexOf(0), r = Math.floor(i / SIDE), c = i % SIDE, R = Math.floor(g / SIDE), C = g % SIDE; if (i === g || (r !== R && c !== C)) return 0; const d = r === R ? Math.sign(c - C) : SIDE * Math.sign(r - R); let n = 0; for (let k = g; k !== i; k += d) { b[k] = b[k + d]; n++; } b[i] = 0; return n; }
+  const round = (g) => { const L = []; if (g >= SIDE) L.push(g - SIDE); if (g < ALL - SIDE) L.push(g + SIDE); if (g % SIDE) L.push(g - 1); if (g % SIDE < SIDE - 1) L.push(g + 1); return L; }; // the places beside the gap
+  const off = (b) => { let s = 0; for (let i = 0; i < ALL; i++) if (b[i]) { const t = b[i] - 1; s += Math.abs(Math.floor(i / SIDE) - Math.floor(t / SIDE)) + Math.abs(i % SIDE - t % SIDE); } return s; }; // at least so many slides are left
+  function path(b0) { // the shortest way to the whole picture: the places to tap, one after the other. Deeper and deeper, and no way that is too long already
+    const b = b0.slice(), L = []; let most = off(b); const go = (g, was, n) => { const f = n + off(b); if (f > most) return f; if (f === n) return -1; let least = 99; for (const i of round(g)) { if (i === was) continue; b[g] = b[i]; b[i] = 0; L.push(i); const q = go(i, g, n + 1); if (q < 0) return -1; L.pop(); b[i] = b[g]; b[g] = 0; least = Math.min(least, q); } return least; };
+    while (most < 99) { const q = go(b.indexOf(0), -1, 0); if (q < 0) return L; most = q; } return null; }
+  function mix(dice) { // a new mix that needs MIX slides. dice: gives 0 to 1
+    for (let k = 0; k < 99; k++) { const b = make(); let g = ALL - 1, was = -1; for (let i = 0; i < MIX + 8; i++) { const L = round(g).filter((q) => q !== was), n = L[Math.floor(dice() * L.length)]; b[g] = b[n]; b[n] = 0; was = g; g = n; const w = i + 1 >= MIX ? path(b) : null; if (w && w.length === MIX) return b; } } const b = make(); for (const i of [5, 4, 1, 0, 3, 4, 7, 6, 3, 4]) tap(b, i); return b; }
+
+  // ---- The view. o: say (the words over it), picture (an SVG of 300 by 300, as text), dice, click(n) (a piece slid), done() (the lock is open)
+  const SIZE = 88, GAP = 4, PAD = 17, FULL = SIDE * SIZE + (SIDE - 1) * GAP + 2 * PAD, S = { o: null, b: null, el: null, tiles: [], idle: 0, best: 0, bad: 0, over: 0, hint: -1 };
+  const CSS = '#slider{position:absolute;left:50%;top:50%;width:' + FULL + 'px;transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .28s;touch-action:manipulation}#slider.on{opacity:1;pointer-events:auto}#slider p{margin:0 auto 10px;width:max-content;max-width:100%;box-sizing:border-box;padding:9px 15px;font:400 19px/1.25 \'Fold Brush\',system-ui,sans-serif;color:rgb(var(--ink));background:var(--pc) 0 0/100% 100% no-repeat;text-align:center;text-wrap:balance}#slider .lock{position:relative;width:' + FULL + 'px;height:' + FULL + 'px}#slider .lock>svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}#slider button{position:absolute;left:' + PAD + 'px;top:' + PAD + 'px;width:' + SIZE + 'px;height:' + SIZE + 'px;min-height:0;padding:0;background:none;border:0;transition:transform .13s cubic-bezier(.3,.1,.3,1);touch-action:manipulation;-webkit-tap-highlight-color:transparent}#slider button svg{display:block;width:100%;height:100%;pointer-events:none}#slider button.last{opacity:0;pointer-events:none;transition:opacity .35s}#slider.whole button.last{opacity:1}#slider button.rock svg{animation:slrock .5s ease-in-out 2}@keyframes slrock{0%,100%{transform:none}25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}@media (max-height:600px){#slider{transform:translate(-50%,-50%) scale(.78)}}';
+  const at = (i) => 'translate(' + (i % SIDE) * (SIZE + GAP) + 'px,' + Math.floor(i / SIDE) * (SIZE + GAP) + 'px)';
+  function plate() { // the iron plate that the pieces lie in, with a rivet at each corner
+    const Q = FBF.quill, m = FULL - 3, box = (a, r) => { const L = [], b = FULL - a; for (const [x, y, k] of [[b - r, a + r, -90], [b - r, b - r, 0], [a + r, b - r, 90], [a + r, a + r, 180]]) for (let i = 0; i <= 6; i++) { const t = (k + 15 * i) * Math.PI / 180; L.push([x + r * Math.cos(t), y + r * Math.sin(t)]); } L.push(L[0], L[1], L[2]); return L; }, d = (L) => 'M' + L.map((p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('L') + 'Z'; let s = '<path d="' + d(box(3, 13)) + '" fill="#8f2417"/><path d="' + d(box(PAD - 4, 5)) + '" fill="#2a1a15"/><path d="' + Q.stroke(box(3, 13), 5, { seed: 4, thin: 0.45, land: 20, lift: 40, dry: 0.05, rough: 0.12 }) + '" fill="rgb(var(--ink))"/>';
+    for (const x of [9, m - 6]) for (const y of [9, m - 6]) s += '<circle cx="' + x + '" cy="' + y + '" r="3.4" fill="#c9a24a" stroke="#1d1b18" stroke-width="1.3"/>'; return '<svg viewBox="0 0 ' + FULL + ' ' + FULL + '" aria-hidden="true">' + s + '</svg>'; }
+  function tile(k, picture) { // the piece k (from 1): its own ninth of the picture on a square of paper with a line of ink round it
+    const c = (k - 1) % SIDE, r = Math.floor((k - 1) / SIDE), Q = FBF.quill; return '<svg viewBox="0 0 100 100" aria-hidden="true"><clipPath id="sl' + k + '"><rect x="1.5" y="1.5" width="97" height="97" rx="7"/></clipPath><rect x="1.5" y="1.5" width="97" height="97" rx="7" fill="#f7f0dd"/><g clip-path="url(#sl' + k + ')"><g transform="translate(' + -100 * c + ' ' + -100 * r + ')">' + picture + '</g></g><path d="' + Q.stroke('M7 2C35 1 70 2 93 2C98 3 98 5 98 9C99 40 98 70 98 92C97 98 95 98 91 98C60 99 30 98 8 98C2 97 2 95 2 91C1 60 2 30 2 8C2 3 4 2 9 2', 3.2, { seed: k, thin: 0.5, land: 12, lift: 30, dry: 0.04 }) + '" fill="#1d1b18"/></svg>'; }
+  function lay() { S.tiles.forEach((e, k) => { if (k < ALL - 1) { const i = S.b.indexOf(k + 1); e.style.transform = at(i); e.setAttribute('aria-label', 'Piece ' + (k + 1) + ', row ' + (Math.floor(i / SIDE) + 1) + ', column ' + (i % SIDE + 1)); } }); }
+  function open(o) { // over the game, once
+    if (S.o || typeof document === 'undefined') return; S.o = o; S.b = mix(o.dice || Math.random); S.idle = 0; S.bad = 0; S.over = 0; S.hint = -1; S.best = path(S.b).length; const ui = document.getElementById('ui'); if (!S.el) { const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); }
+    if (S.el) S.el.remove(); const e = S.el = document.createElement('div'); e.id = 'slider'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', o.say); e.innerHTML = '<p></p><div class="lock">' + plate() + '</div>'; const p = e.firstChild, box = e.lastChild; p.textContent = o.say; S.tiles = [];
+    for (let k = 1; k <= ALL; k++) { const t = document.createElement('button'); t.innerHTML = tile(k, o.picture); if (k === ALL) { t.className = 'last'; t.style.transform = at(ALL - 1); t.setAttribute('aria-hidden', 'true'); t.tabIndex = -1; } else t.addEventListener('pointerdown', (v) => { v.preventDefault(); push(k); }); if (k < ALL) t.addEventListener('keydown', (v) => { if (v.key === 'Enter' || v.key === ' ') { v.preventDefault(); push(k); } }); box.appendChild(t); S.tiles.push(t); }
+    lay(); ui.insertBefore(e, ui.querySelector('#opts')); if (FBF.page && p.getBoundingClientRect) { const r = p.getBoundingClientRect(); if (r.width > 9) p.style.setProperty('--pc', FBF.page.pics('slip', Math.round(r.width), Math.round(r.height), 11).pc); } requestAnimationFrame(() => { if (S.el === e) e.classList.add('on'); }); }
+  function push(k) { // a tap on the piece k
+    if (!S.o || S.over) return; const n = tap(S.b, S.b.indexOf(k)); if (!n) return; if (S.hint >= 0) { S.tiles[S.hint].classList.remove('rock'); S.hint = -1; } lay(); if (S.o.click) S.o.click(n);
+    if (whole(S.b)) { S.over = 1e-6; S.el.classList.add('whole'); return; } const l = path(S.b).length; if (l < S.best) { S.best = l; S.idle = 0; S.bad = 0; } else S.bad += n; }
+  function tick(dt) { // a drawn frame, dt s of the page's time
+    if (!S.o) return; if (S.over) { S.over += dt; if (S.over > N.last) { const o = S.o; shut(); o.done(); } return; }
+    S.idle += dt; if ((S.idle > N.help || S.bad > N.wrong) && S.hint < 0) { const L = path(S.b); S.hint = S.b[L[0]] - 1; S.tiles[S.hint].classList.add('rock'); S.wait = 1.2; } else if (S.hint >= 0 && (S.wait -= dt) < 0) { const e = S.tiles[S.hint]; e.classList.remove('rock'); S.hint = -1; S.idle = N.help - 4; S.bad = 0; } } // it rocks again 4 s later
+  function shut() { const e = S.el; S.o = null; if (e) { e.classList.remove('on'); setTimeout(() => { if (!S.o || S.el !== e) e.remove(); }, 350); } }
+  return { SIDE: SIDE, MIX: MIX, N: N, S: S, make: make, tap: tap, whole: whole, path: path, mix: mix, open: open, push: push, tick: tick, shut: shut, on: () => !!S.o };
+})();
+
+</script>
+<script>
+// ---- file: proc/story.js
+// The story scenes at the stops of the valley (story/README.md): a place beside the road, the narrator, what the crew says there, a puzzle, and the talk in the air after it.
+// Tony, 2026-12-30, 07:17 UTC: "location based quests in the valley, where the location is a small puzzle with some story dialog around it." The scenes are his and Opus 4.6's (their scenes file of 2026-12-31), word for word. "All story scenes get a narrator voice", and 2026-12-31, 00:39: "we land within 30m to activate the scenes."
+// A scene joins with add(d) and nothing else has to know of it (proc/mailbox.js is the first):
+//   id, cast: who plays it. views: { name: { at: [r, e, z], w, up } }. make(): its own state. tick(q, dt, K) and strokes(q, K, g): its things. after: the talk in the air, in groups with 25 s between them
+//   spot: what the crew says when it sees the place from afar. Tony, 2026-12-31, 17:55 UTC: "We need dialog spotting the mailbox, and about whether we should go see, then the mark appears." So its pip stands there only after that talk, and no landing starts the scene before it
+//   beats: a list, one after the other. Each has any of: view, tell (the narrator's pieces), talk ([[who, words], ...]), do (a name in d.does), cue ([[s, name], ...]), least (s that it takes), puzzle (true: d.does opens it and calls K.go), mark (a scene that broke off begins again here), over (one who flies off now has seen it all)
+// Places. In the box's own frame: x along the road, y to the road, z up (K.box). In the picture's frame: r to its right, e to the eye, z up (K.pic). So the crew stands where the eye sees it, from whatever side it looks.
+// - The place is a straight and level stretch beside the road, clear of tunnels, bridges, gas stations and the farm. It is kept with the save, so a page that opens again, Home, a warp and a new device find it where it stood (Tony, 2026-12-31, 03:24 UTC: "My quest keeps resetting before I can reach the mailbox."). Only one who is far past it (ST.pass) finds it again farther on.
+// - The crew leaves the plane for the scene as it does for the campfire (proc/camp.js's cast), so nobody is there twice. No new bird comes while it plays. The throttle ends it, and the next landing there goes on from its last mark.
+// - What it changes in the game goes through the ways that are there: paper by the cards' own payment (kind 21).
+// - All of it is a picture. The plane does not touch what stands there [Claude].
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.story = (function () {
+  'use strict';
+  const KEY = 'fbf2.fishlab.story', F = FBF, ST = { far: 300, sees: 200, hail: 8, pass: 250, rest: 1.2, go: 2.2, back: 1.5, glide: 0.5, side: 2.95, first: 12, quiet: 25, gone: 90, dy: 0.06 }; // far: m down the road to the next place. sees: from so near the crew sees it (m). hail: s that the talk about it waits for one who is not on the wing. pass: so far past it, it stands farther on (75 up to the first try on Tony's phone: a plane that came in high was past it before it could turn). rest: s at rest until the scene begins. go, back: s of the view's way there and back. glide: s in which the view goes from one look to the next. side: how far from the road's middle it stands (m of the valley's own). first, quiet: s in the air before the talk after it, and between two groups (25: Tony's). gone: from so far off a place that is done is kept no more (m)
+  const L = [], S = { d: null, P: null, on: false, i: -1, t: 0, rest: 0, q: null, X: null, clock: 0, near: 0, look: 0, lines: null, cues: 0, go: false, lever: 0, cam: null, to: null, air: 0, still: 0, talk: null, view: { u: 0, s: 0, eye: [0, 0, 0], at: [0, 0, 0] }, cast: new Map(), D: null, tap: null };
+  // done: the scenes that were seen. mark: where one that broke off goes on. said: how many groups of its talk in the air were heard. at: the station where it stands. spot: the ones that the crew saw from afar and talked about
+  const load = () => { if (S.D) return S.D; let v = null; try { v = JSON.parse(localStorage.getItem(KEY)); } catch (e) { /* no save */ } return (S.D = Object.assign({ done: {}, mark: {}, said: {}, at: {}, spot: {} }, v && v.done ? v : null)); }, save = () => { try { localStorage.setItem(KEY, JSON.stringify(S.D)); } catch (e) { /* this page's life */ } };
+  const add = (d) => { L.push(d); }, next = () => L.find((d) => !load().done[d.id]) || null, ready = () => !F.first || (!F.first.on() && !F.first.S.step), told = () => !S.d.spot || !!load().spot[S.d.id]; // the first flight comes before any story. told: the crew has talked about going there
+  // ---- where it stands
+  function find(V, s0) { // a place from the station s0 on, or null: its foot, the way along the road (x) and the way to it (y)
+    const Rd = F.road, C = [0, 0, 0], M = [0, 0, 0], o = {}; let s = s0; for (let k = 0; k < 40; k++) { s = F.quests.open(V, s); if (F.stops && F.stops.near(V, s, 30).length) { s += 40; continue; } Rd.at(V, s, o); const h = o.u >= o.cc ? 1 : -1; Rd.spot(V, s, h * ST.side, 0, o, C); if (F.farm && F.farm.keeps(V, C[0], C[1])) { s += 30; continue; } Rd.spot(V, s, 0, 0, o, M); const l = Math.hypot(M[0] - C[0], M[1] - C[1]) || 1, y = [(M[0] - C[0]) / l, (M[1] - C[1]) / l]; return { V: V, s: s, o: C, x: [-y[1], y[0]], y: y, z: C[2] }; } return null; }
+  function watch(X) { // where the next scene stands now. A place that is done stays until the plane is far off
+    const V = X.valley(), D = load(); if (!V) { S.P = S.q = null; return; } const s = F.valley.station(V, X.mid[0], X.mid[1]), over = !!S.d && !!D.done[S.d.id]; const past = (at) => s - at > ST.pass / V.S || at - s > 4000; if (S.P && (S.P.V !== V || (over ? far(X) > ST.gone : past(S.P.s)))) S.P = S.q = null; if (S.P) { S.P.z = X.ground(S.P.o[0], S.P.o[1]); return; }
+    S.d = next(); if (!S.d || !ready()) return; const id = S.d.id, had = D.at[id], stands = had !== undefined && !past(had); S.P = find(V, stands ? had : s + (globalThis.STORYNEAR ? 12 : ST.far / V.S)); if (S.P) { if (!stands) { D.at[id] = S.P.s; save(); } S.P.z = X.ground(S.P.o[0], S.P.o[1]); S.q = S.d.make(D.mark[S.d.id] || ''); } }
+  const far = (X) => (S.P ? Math.hypot(S.P.o[0] - X.mid[0], S.P.o[1] - X.mid[1]) : Infinity), Q = { p: [0, 0, 0], d: 0 };
+  function where(X) { // the pip
+    if (X.home || S.on || !S.P || !S.d || load().done[S.d.id] || !ready() || !told()) return null; Q.p[0] = S.P.o[0]; Q.p[1] = S.P.o[1]; Q.p[2] = S.P.z + 0.72; Q.d = far(X); return Q; }
+  if (F.quests) F.quests.add('story', where);
+  // ---- the two frames
+  const G9 = [0, 0, 0], K = { S: S, go: () => { S.go = true; }, dt: 0,
+    box: (x, y, z, o) => { const P = S.P; o = o || [0, 0, 0]; o[0] = P.o[0] + x * P.x[0] + y * P.y[0]; o[1] = P.o[1] + x * P.x[1] + y * P.y[1]; o[2] = P.z + z; return o; }, // z over the foot of the box
+    pic: (r, e, z, o) => { const c = Math.cos(S.look), s = Math.sin(S.look), P = S.P, x = e * s + r * c, y = e * c - r * s; o = o || [0, 0, 0]; o[0] = P.o[0] + x * P.x[0] + y * P.y[0]; o[1] = P.o[1] + x * P.x[1] + y * P.y[1]; o[2] = (S.X ? S.X.ground(o[0], o[1]) : P.z) + z; return o; }, // z over the ground there. look: how far the eye stands round the box from its door (rad)
+    ways: () => { const P = S.P, c = Math.cos(S.look), s = Math.sin(S.look); return { r: [c * P.x[0] - s * P.y[0], c * P.x[1] - s * P.y[1], 0], e: [s * P.x[0] + c * P.y[0], s * P.x[1] + c * P.y[1], 0] }; },
+    send: (id, way, face) => { const M = S.cast.get(id); if (M) { M.way = way; M.face = face; } }, // on foot: way is a list of { p, u } in the world, u: which way is up there. face: what the feet's owner looks at in the end, a place, or a way with 3 numbers in f
+    say: (what, p) => { if (S.X && S.X.noise) S.X.noise(what, p || S.P.o); }, pay: (paper) => { if (S.X && S.X.pay) S.X.pay(0, paper, 0); }, plane: () => (S.X ? S.X.mid : [0, 0, 0]) };
+  // ---- the cast on their feet
+  const SPEED = { chris: 0.24, pip: 0.22, charlotte: 0.17 }, HIGH = { chris: 0.037, pip: 0.040, charlotte: 0.008 }; // m/s, and how high the mouth is over the feet (m)
+  const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  function walk(dt) { for (const [id, M] of S.cast) { M.t += dt; if (M.way && M.way.length) { const g = M.way[0], d = sub(g.p, M.p), l = Math.hypot(d[0], d[1], d[2]), step = SPEED[id] * dt; if (l <= step) { M.p = g.p.slice(); M.u = g.u || [0, 0, 1]; M.way.shift(); } else { for (let c = 0; c < 3; c++) M.p[c] += d[c] / l * step; M.u = g.u || [0, 0, 1]; if (!g.u && S.X) M.p[2] = S.X.ground(M.p[0], M.p[1]); } M.ph += 34 * step / (id === 'charlotte' ? 0.1 : 0.12); M.moves = true; if (l > 1e-5) turn(M, d, dt); continue; }
+      M.moves = false; const T = F.talk.S.id, who = T && T !== id && S.cast.get(T), to = M.face && M.face.f ? M.face.f : sub(who ? who.p : M.face || K.pic(0, 0.5, 0, G9), M.p); turn(M, to, dt); } }
+  function turn(M, d, dt) { const n = dot(d, M.u), f = [d[0] - n * M.u[0], d[1] - n * M.u[1], d[2] - n * M.u[2]]; if (Math.hypot(f[0], f[1], f[2]) < 1e-6) return; const g = unit(f), k = 1 - Math.exp(-dt / 0.12), v = [0, 1, 2].map((c) => M.f[c] + k * (g[c] - M.f[c])), m = dot(v, M.u), w = v.map((a, c) => a - m * M.u[c]); M.f = Math.hypot(w[0], w[1], w[2]) > 0.05 ? unit(w) : g; }
+  function mouth(id, out, way) { // for the small viewport and the bubbles (proc/camp.js's where)
+    const M = S.cast.get(id); if (!M) return false; for (let c = 0; c < 3; c++) out[c] = M.p[c] + HIGH[id] * M.u[c] + 0.008 * M.f[c]; if (way) { const up = M.u[2] > 0.7, w = up ? M.f : M.u; for (let c = 0; c < 3; c++) way[c] = w[c]; } return true; }
+  const arrived = () => [...S.cast.values()].every((M) => !M.way || !M.way.length);
+  // ---- the view
+  function side(X) { // from which side the eye looks: past the plane, if it stands near
+    const P = S.P, a = [X.mid[0] - P.o[0], X.mid[1] - P.o[1]], m = [a[0] * P.x[0] + a[1] * P.x[1], a[0] * P.y[0] + a[1] * P.y[1]], R = X.place ? X.place.R : 0; let best = 0, least = Infinity; [0.55, -0.55, 0.95, -0.95, 0.2, -0.2, 1.35, -1.35].forEach((q, i) => { const e = [1.3 * Math.sin(q), 1.3 * Math.cos(q)], u = Math.max(0, Math.min(1, (m[0] * e[0] + m[1] * e[1]) / 1.69)), d = Math.hypot(m[0] - u * e[0], m[1] - u * e[1]) - R, c = 0.12 * i + 8 * Math.max(0, 0.35 - d); if (c < least) { least = c; best = q; } }); return best; }
+  function look(dt, X) {
+    const V = S.view, half = X.place ? X.place.half : 0.4; V.s = Math.max(0, Math.min(1, V.s + (S.on ? dt / ST.go : -dt / ST.back))); V.u = V.s * V.s * (3 - 2 * V.s); if (!S.cam || !S.to || !S.P) { if (!S.on) V.u = V.s = 0; return; } const C = S.cam, k = 1 - Math.exp(-dt / ST.glide); for (let c = 0; c < 3; c++) C.at[c] += k * (S.to.at[c] - C.at[c]); C.w += k * (S.to.w - C.w); C.up += k * (S.to.up - C.up); C.r += k * ((S.to.r || 0) - C.r); // r: how far the eye stands to the side of what it looks at (rad)
+    const d = C.w / Math.tan(half), a = K.pic(C.at[0], C.at[1], 0, V.at), ce = Math.cos(C.up), w = K.ways(), cr = Math.cos(C.r), sr = Math.sin(C.r); a[2] = S.P.z + C.at[2]; for (let c = 0; c < 3; c++) V.eye[c] = a[c] + d * ce * (cr * w.e[c] + sr * w.r[c]); V.eye[2] = Math.max(a[2] + d * Math.sin(C.up), X.ground(V.eye[0], V.eye[1]) + ST.dy); }
+  // ---- the scene
+  function begin(X) { const d = S.d; S.on = true; S.talk = null; S.lever = X.lever; S.still = 0; S.look = side(X); S.X = X; const m = load().mark[d.id]; let i = m ? Math.max(0, d.beats.findIndex((b) => b.mark === m)) : 0; const v = Object.assign({ r: 0 }, d.views[d.beats[i].view] || d.views.wide); S.cam = { at: v.at.slice(), w: v.w, up: v.up, r: v.r || 0 }; S.to = v; const a = Math.atan2(X.mid[1] - S.P.o[1], X.mid[0] - S.P.o[0]);
+    d.cast.forEach((id, k) => { const r = 0.75 + 0.05 * k, x = S.P.o[0] + r * Math.cos(a + 0.1 * (k - 1)), y = S.P.o[1] + r * Math.sin(a + 0.1 * (k - 1)); S.cast.set(id, { p: [x, y, X.ground(x, y)], f: [-Math.cos(a), -Math.sin(a), 0], u: [0, 0, 1], way: null, face: null, ph: 2 * k, t: 3 * k, moves: false }); }); const C = X.camp && X.camp(); if (C) C.cast = S.cast; if (d.does.come && m) d.does.come(S.q, K, true); tap(true); enter(i, X); }
+  function enter(i, X) { S.i = i; S.t = 0; S.cues = 0; S.go = false; S.lines = null; const b = S.d.beats[i]; if (!b) { end(X); return; } if (b.mark) { load().mark[S.d.id] = b.mark; save(); } if (b.view) S.to = Object.assign({ r: 0 }, S.d.views[b.view]); if (b.tell) F.tale.run(b.tell); if (b.do) S.d.does[b.do](S.q, K); if (b.talk) S.lines = { L: b.talk, n: F.talk.S.n, at: 0 }; }
+  const pagesOf = (w) => F.bubble.pages(w).length;
+  function speak(R) { // the lines of a beat, or of a group in the air. True once all of them were said. One that was cut off (the options opened over it) comes again
+    if (F.talk.busy()) return false; let n = F.talk.S.n - R.n, i = R.at; while (i < R.L.length && n >= pagesOf(R.L[i][1])) { n -= pagesOf(R.L[i][1]); i++; } R.at = i; R.n = F.talk.S.n; if (i >= R.L.length) return true; F.talk.scene(R.L.slice(i)); return false; }
+  function step(dt, X) { // the beat that plays now
+    const b = S.d.beats[S.i]; S.t += dt; while (b.cue && S.cues < b.cue.length && S.t >= b.cue[S.cues][0]) S.d.does[b.cue[S.cues++][1]](S.q, K); const said = !S.lines || (S.view.s > 0.95 && speak(S.lines)); /* (nobody speaks before the eye is there) */ if (S.i < 0 || !S.on) return; if (said && !F.tale.busy() && S.t >= (b.least || 0) && (!b.puzzle || S.go) && (!b.walk || arrived()) && S.cues >= (b.cue ? b.cue.length : 0)) enter(S.i + 1, X); }
+  function end(X) { load().done[S.d.id] = 1; S.D.said[S.d.id] = 0; delete S.D.mark[S.d.id]; delete S.D.at[S.d.id]; save(); quit(X); }
+  function quit(X) { S.on = false; S.i = -1; S.cast.clear(); const C = X && X.camp && X.camp(); if (C) C.cast = null; F.talk.stop(); F.tale.stop(); if (F.slider) F.slider.shut(); tap(false); S.rest = 0; }
+  function tick(X) { // a drawn frame of a flight. X: proc/main.js's FX
+    S.X = X; const dt = X.dt; K.dt = dt; S.clock += dt; if (X.home) { if (S.on) quit(X); S.P = null; S.q = null; S.view.s = S.view.u = 0; S.air = S.near = 0; S.talk = null; words(''); return; } if (!(Math.abs(S.clock - (S.seen || 0)) < 0.25) || !S.P) { S.seen = S.clock; if (!S.on) watch(X); }
+    if (!S.on && S.P && S.d && !load().done[S.d.id] && ready() && told()) { S.rest = X.rest && far(X) <= F.quests.REACH && !X.birds() ? S.rest + dt : 0; if (S.rest > ST.rest) begin(X); }
+    if (S.on) { X.hold(); S.still = X.rest ? 0 : S.still + dt; if (S.still > 0.6 || X.lever > S.lever + 0.05) { if (S.d.beats[S.i].over) end(X); else quit(X); } } if (S.on) { walk(dt); step(dt, X); } if (S.q && S.d) S.d.tick(S.q, dt, K); if (F.slider) F.slider.tick(dt); look(dt, X); if (F.tale) words(F.tale.now(dt)); if (!S.on) air(dt, X); }
+  function talks(D) { // the talk that is under way, to its end
+    const T = S.talk, id = T.d.id; if (!speak(T.R)) return; if (T.spot) D.spot[id] = 1; else { D.said[id] = (D.said[id] || 0) + 1; S.air = ST.first - ST.quiet; } S.talk = null; S.near = 0; save(); }
+  const here = (G) => G.every(([id]) => F.talk.here(id)), say = (d, L, spot) => { S.talk = { d: d, spot: spot, R: { L: L, n: F.talk.S.n, at: 0 } }; };
+  function sight(dt, X) { // the crew sees the next place: true while that holds the other talk back. In the air or at rest, with no bird near and not at the campfire
+    const d = S.d; if (!S.P || !d || load().done[d.id] || told() || !ready()) { S.near = 0; return false; } const C = X.camp && X.camp(); S.near = far(X) > ST.sees || X.birds() || (C && C.on) ? 0 : F.talk.busy() ? S.near : S.near + dt; if (!(S.near > 0)) return false; if (S.near > 1 && !F.talk.busy() && (S.near > ST.hail || here(d.spot))) say(d, d.spot, true); return true; }
+  function air(dt, X) { // the talk before a scene, and the one after it: in the air, with no bird near, a group and then 25 s of quiet
+    const D = load(); if (S.talk) { talks(D); return; } if (sight(dt, X)) return; const d = L.find((q) => D.done[q.id] && q.after && (D.said[q.id] || 0) < q.after.length); if (!d) { S.air = 0; return; } S.air = X.rest || X.high < 0.8 || X.birds() || F.talk.busy() ? Math.min(S.air, 0) : S.air + dt; if (S.air < ST.first) return; const G = d.after[D.said[d.id] || 0]; if (here(G)) say(d, G, false); }
+  const words = (w) => { if (F.tale && typeof document !== 'undefined') F.tale.tell(w); };
+  // ---- a tap anywhere but on the controls goes on: to the narrator's next piece, or to the next bubble
+  const CSS = "#storyTap{position:absolute;inset:0;pointer-events:auto;touch-action:none}#storyTap[hidden]{display:none}body #tale{bottom:calc(205px + env(safe-area-inset-bottom,0px));color:rgb(var(--ink));background:radial-gradient(closest-side,rgba(var(--paper),.92) 70%,rgba(var(--paper),0));font:400 21px/1.25 'Fold Brush',system-ui,sans-serif;max-width:min(400px,92vw);padding:22px 34px}@media (max-height:600px){body #tale{bottom:calc(96px + env(safe-area-inset-bottom,0px))}}";
+  function tap(on) { if (typeof document === 'undefined') return; if (!S.tap) { const ui = document.getElementById('ui'); if (!ui) return; const st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st); const e = S.tap = document.createElement('div'); e.id = 'storyTap'; e.addEventListener('pointerdown', (v) => { v.preventDefault(); if (F.tale.busy()) F.tale.next(); else F.talk.next(); }); ui.insertBefore(e, ui.firstChild); } S.tap.hidden = !on; }
+  // ---- the picture: strokes in the world after the crew's own (proc/crew.js's put). pip: proc/gunner.js's guest
+  const Q9 = {};
+  function strokes(W, eye, look9, pip) { if (!S.P || !S.q || !S.d) return; const put = F.crew.put, g = (a, ra, b, rb, c, m, far9) => put(W, a, ra, b, rb, c, 1, -1, 0.6, m || 1, far9 || 0); if (Math.hypot(eye[0] - S.P.o[0], eye[1] - S.P.o[1]) > 140) return; S.d.strokes(S.q, K, g, eye);
+    for (const [id, M] of S.cast) { const talks = F.talk.S.id === id && F.talk.S.open; if (id === 'pip') { pip(M.p, M.f, M.moves ? 1 : 0); continue; } Q9.t = M.t; Q9.ph = M.ph; Q9.hat = 1; Q9.nap = false; Q9.yaw = 0; Q9.thread = M.hang ? 1000 * Math.max(0.004, M.hang - M.p[2]) : 0; Q9.open = talks ? F.talk.open() : 0; Q9.act = id === 'charlotte' ? (M.hang ? 'hang' : M.moves ? 'walk' : M.works ? 'work' : 'stand') : M.moves ? 'run' : talks ? 'shout' : 'stand'; F.crewlook.draw(id, look9 || 0, W, put, -1, M.p, M.f, M.u, 1, eye, Q9); } }
+  function attach() { if (S.tap === null) { tap(false); } }
+  return { ST: ST, KEY: KEY, S: S, K: K, L: L, add: add, tick: tick, strokes: strokes, where: mouth, find: find, load: load, attach: attach, on: () => S.on, floor: () => S.P.z - 0.01, calls: () => !S.on && (!!S.talk || S.near > 0 || S.air > ST.first - 7), hails: () => !S.on && (S.near > 0 || !!(S.talk && S.talk.spot)), speaks: () => (S.on ? 2 : S.talk && F.talk.busy() ? 1 : 0) };
+})();
+
+</script>
+<script>
+// ---- file: proc/mailbox.js
+// The first story scene (story/README.md): the post box beside the gravel road, with its flag up. The words are Tony's and Opus 4.6's (their scenes file of 2026-12-31, scene 1), word for word, with his changes to the talk about the flag. How it looks and what the crew does between the lines is Claude's.
+// "It's a box. On a stick." A child's red post box at the valley's scale of a half: 0.58 m high beside a hamster of 7 cm. Its lock is the slider puzzle (proc/slider.js), and the picture on it is a letter.
+// Charlotte climbs to the lock. It opens, the letters fall down to the others, and they carry them to the plane: PAPER squares for the store.
+// The consultant's notes of the scene stay out of the game. The flag stays up.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+(function () {
+  'use strict';
+  const PAPER = 30, F = FBF, INK = [0.10, 0.09, 0.085], RED = [0.72, 0.16, 0.10], DEEP = [0.52, 0.10, 0.07], PALE = [0.83, 0.30, 0.20], DARK = [0.10, 0.05, 0.045], WOOD = [0.52, 0.36, 0.22], GRAIN = [0.34, 0.22, 0.13], FLAG = [0.93, 0.70, 0.20], BRASS = [0.80, 0.62, 0.26], BONE = [0.94, 0.91, 0.82], LINE = [0.35, 0.33, 0.36], SEAL = [0.70, 0.13, 0.09], GRASS = [0.36, 0.42, 0.20], SHADE = [0.055, 0.05, 0.045];
+  const W = 0.052, FLOOR = 0.462, WALL = 0.050, Y0 = -0.115, Y1 = 0.115, N = 7; // half its width, its floor's height, how high its sides stand under the arch, its back and its door (m), and how many letters
+  const LIE = [[-0.045, 0.125, 0.4], [0.055, 0.115, -0.7], [-0.140, 0.105, 1.2], [0.145, 0.120, 0.2], [0.000, 0.170, -0.2], [-0.085, 0.250, 0.9], [0.105, 0.255, -1.1]], AT = { chris: [-0.088, 0.180], pip: [0.088, 0.188], charlotte: [0.012, 0.245] }; // where the letters lie and where the crew stands, in the picture's frame
+  const ease = (u) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const edge = (t) => { const a = Math.PI * t; return [W * Math.cos(a), FLOOR + WALL + W * Math.sin(a)]; }; // the arch, from its right foot (0) to its left one (1)
+  const wide = (z) => (z <= FLOOR + WALL ? W : Math.sqrt(Math.max(0, W * W - (z - FLOOR - WALL) ** 2)));
+
+  const does = {
+    come: (q, K, now) => { for (const id in AT) { const p = K.pic(AT[id][0], AT[id][1], 0); K.send(id, [{ p: p }], K.pic(0.1 * AT[id][0], 0.04, 0.02)); if (now) { const M = K.S.cast.get(id); M.p = p.slice(); M.way = null; } } },
+    climb: (q, K) => { const y = [K.S.P.y[0], K.S.P.y[1], 0]; K.send('charlotte', [{ p: K.box(0, 0.05, 0.002) }, { p: K.box(0, 0.022, 0.02), u: y }, { p: K.box(0, 0.022, FLOOR - 0.012), u: y }, { p: K.box(0, Y1, FLOOR - 0.006), u: [0, 0, -1] }, { p: K.box(0.026, Y1 + 0.008, FLOOR + 0.022), u: y }], { f: [0, 0, 1] }); for (const id of ['chris', 'pip']) K.S.cast.get(id).face = K.box(0, Y1, FLOOR); },
+    puzzle: (q, K) => { const M = K.S.cast.get('charlotte'); M.works = true; F.slider.open({ say: 'Slide the pieces until the letter is whole.', picture: picture(), click: () => K.say('tick', K.box(0, Y1, FLOOR + 0.05)), done: () => { M.works = false; K.go(); } }); },
+    open: (q, K) => { const u = [0, 0, 1]; q.want = 1; q.t = 0; q.fell = true; K.say('stop', K.box(0, Y1, FLOOR)); K.send('charlotte', [{ p: K.box(0.045, Y1 + 0.006, FLOOR + 0.06), u: [K.S.P.y[0], K.S.P.y[1], 0] }, { p: K.box(0, 0.07, FLOOR + WALL + W + 0.003), u: u }], K.box(0, 0.3, 0.2)); q.letters.forEach((l, i) => { l.t = -0.45 - 0.16 * i; l.st = 'falls'; }); },
+    down: (q, K) => { const M = K.S.cast.get('charlotte'), y = [K.S.P.y[0], K.S.P.y[1], 0], a = K.pic(AT.charlotte[0], AT.charlotte[1], 0), top = K.box(0, Y1 + 0.02, FLOOR + WALL + W); K.send('charlotte', [{ p: top, u: [0, 0, 1] }], null); q.rope = { M: M, z: top[2], y: y, to: a }; },
+    take: (q, K) => { q.letters.forEach((l, i) => { l.t = -0.2 * i; l.st = 'goes'; }); },
+    leave: (q, K) => { q.want = 0; const m = K.plane(), o = K.S.P.o, a = Math.atan2(m[1] - o[1], m[0] - o[0]); let k = 0; for (const id of ['charlotte', 'chris', 'pip']) { const b = a + 0.12 * (k - 1), p = [o[0] + (1.1 + 0.07 * k) * Math.cos(b), o[1] + (1.1 + 0.07 * k) * Math.sin(b), 0]; K.send(id, [{ p: p }], m.slice()); k++; } }
+  };
+  const VIEWS = { wide: { at: [0, 0.02, 0.30], w: 0.265, up: 0.10 }, foot: { at: [0, 0.15, 0.16], w: 0.210, up: 0.20 }, lock: { at: [0, 0.10, 0.50], w: 0.135, up: 0.04 }, fall: { at: [0, 0.13, 0.18], w: 0.205, up: 0.22 }, flag: { at: [0, 0.10, 0.24], w: 0.215, up: 0.06 } };
+  const BEATS = [
+    { view: 'wide', tell: ['The post box had been standing there for some time.', 'This was not unusual. Post boxes are very good at standing.', 'It is, in a sense, all they do.', 'The flag was up, which in the language of post boxes means:', 'I have something for you.', 'Nobody had come to hear it say so.'], cue: [[7, 'come']] },
+    { view: 'foot', walk: true, least: 0.6 },
+    { talk: [['charlotte', "It's a box. On a stick."], ['pip', 'The flag is a signal. Up means there is something inside.'], ['chris', 'So open it.'], ['charlotte', 'It is not ours.'], ['chris', 'Nobody else is here.']] },
+    { view: 'lock', do: 'climb', walk: true, least: 1 },
+    { do: 'puzzle', puzzle: true, least: 0.5 },
+    { mark: 'open', view: 'fall', do: 'open', least: 2.9 },
+    { do: 'down', least: 1.6 },
+    { view: 'foot', talk: [['pip', 'Paper. With marks.'], ['charlotte', 'Good weight. Better than ours.'], ['pip', 'The marks are all different. I think they are words.'], ['chris', 'Can we use the paper?'], ['charlotte', 'It is good paper.'], ['pip', 'Someone wrote these.'], ['chris', "And the someone walked off. So it's paper."]] },
+    { least: 2.2 }, // her pause: "The pause is for the writer."
+    { talk: [['charlotte', 'Take the paper.']] },
+    { view: 'fall', do: 'take', least: 3.2 },
+    { mark: 'flag', view: 'flag', talk: [['chris', 'Should we put the flag down?'], ['charlotte', 'Why?'], ['chris', 'Well, so people know.'], ['charlotte', 'Who?'], ['charlotte', 'Do you want to put the flag down?'], ['chris', 'Not really. Seems a lot of work for nobody.']] }, // (Tony, 2026-12-31, 17:55 UTC: he asks, and the spider asks him back)
+    { least: 1.4 }, // and then he thinks of something
+    { talk: [['chris', 'Well, should we leave something in?'], ['charlotte', 'Who for?'], ['pip', 'What did you have in mind?'], ['chris', "Nothing, just. Seems unfair if someone solved that puzzle and didn't even get good paper."]] },
+    { view: 'wide', do: 'leave', over: true, tell: ['The post box stood in the sun and said nothing,', 'because that is also something post boxes are very good at.', 'The flag stayed up.', 'It had nowhere else to be.'], least: 6 }
+  ];
+  // what they say when they see it from afar [Claude's draft, to Tony's ask of 2026-12-31, 17:55 UTC]. Nobody says yet what it is: that is the scene's first line
+  const SPOT = [['chris', "There's something red by the road."], ['pip', 'It stands very straight. Somebody put it there.'], ['charlotte', 'Do we need it?'], ['chris', "We don't know what it is."], ['charlotte', "Then we don't need it."], ['pip', 'We could go and see, and not need it up close.'], ['chris', 'Good plan. Land beside it.']];
+  const AFTER = [
+    [['chris', 'Do you think they all wrote to each other?'], ['charlotte', 'What?'], ['chris', 'The humans. Do you think they all had boxes?'], ['pip', 'The system would require a network.'], ['chris', 'A lot of boxes.'], ['pip', 'Millions, perhaps.']],
+    [['chris', 'Millions of boxes and nobody to open them.']],
+    [['charlotte', 'The paper is holding well.']]
+  ];
+  function make(mark) { const q = { door: 0, want: 0, t: 0, clock: 0, fell: false, paid: false, rope: null, letters: LIE.map((p, i) => ({ i: i, st: 'in', t: 0, p: [0, 0, 0], yaw: p[2], tip: 0, k: 1 })) }; if (mark === 'flag') { q.want = 1; q.door = 1.95; q.fell = q.paid = true; for (const l of q.letters) l.st = 'gone'; } return q; }
+  function tick(q, dt, K) {
+    q.clock += dt; const v = q.want ? 5.5 : 3; q.door += Math.max(-v * dt, Math.min(v * dt, 1.95 * q.want - q.door));
+    const R = q.rope; if (R && R.M.way && !R.M.way.length) { const M = R.M; if (!M.hang) { M.hang = R.z; M.v = 0; } M.v = Math.min(0.55, M.v + 0.9 * dt); M.u = R.y; M.f = [0, 0, -1]; const z = Math.max(K.S.P.z + 0.012, M.p[2] - M.v * dt); M.p[2] = z; M.face = { f: [0, 0, -1] }; if (z <= K.S.P.z + 0.013) { M.hang = 0; M.u = [0, 0, 1]; M.f = [R.y[0], R.y[1], 0]; q.rope = null; K.send('charlotte', [{ p: R.to }], K.pic(0, 0.1, 0)); } } // she lets herself down on a thread
+    for (const l of q.letters) { if (l.st === 'in' || l.st === 'lies' || l.st === 'gone') continue; const was = l.t; l.t += dt; if (l.t < 0) continue; const to = K.pic(LIE[l.i][0], LIE[l.i][1], 0.003 + 0.0016 * l.i);
+      if (l.st === 'falls') { const a = K.box(0.012 * (l.i % 3 - 1), Y1 + 0.02, FLOOR + 0.02), T = 1.15, u = Math.min(1, l.t / T), sw = Math.sin(6.5 * u + l.i) * (1 - u); for (let c = 0; c < 2; c++) l.p[c] = a[c] + (to[c] - a[c]) * ease(1.15 * u) + 0.03 * sw * (c ? K.S.P.x[1] : K.S.P.x[0]); l.p[2] = a[2] + (to[2] - a[2]) * Math.pow(u, 1.7); l.tip = 0.9 * sw; l.yaw = LIE[l.i][2] + 2.2 * (1 - u); l.k = Math.min(1, 0.4 + 3 * u); if (u >= 1) { l.st = 'lies'; l.tip = 0; if (l.i % 2 === 0) K.say('leaf', l.p); } }
+      else { const m = K.plane(), D = Math.hypot(m[0] - to[0], m[1] - to[1]), T = 0.9 + 0.05 * D, u = l.t / T, e = ease(u); if (was < 0) K.say('leaf', to); for (let c = 0; c < 3; c++) l.p[c] = to[c] + (m[c] - to[c]) * e; l.p[2] += 4 * (0.25 + 0.12 * D) * u * (1 - u); l.yaw += 5 * dt; l.tip = 0.5 * Math.sin(9 * u); if (u >= 1) { l.st = 'gone'; if (!q.paid && q.letters.every((o) => o.st === 'gone')) { q.paid = true; K.pay(PAPER); } } } } }
+
+  // ---- The picture. g: a stroke in the world (proc/story.js)
+  const A9 = [0, 0, 0], B9 = [0, 0, 0];
+  function strokes(q, K, g) {
+    const s = (x, y, z, r, X, Y, Z, R, c, m, far) => g(K.box(x, y, z, A9), r, K.box(X, Y, Z, B9), R, c, m, far), pen = (x, y, z, X, Y, Z, w, c, far) => s(x, y, z, w, X, Y, Z, w, c || INK, 1, far === undefined ? -0.012 : far);
+    for (let i = 0; i < 4; i++) s(-0.018 - 0.004 * i, 0.012 * i - 0.018, 0.001, 0.0042, 0.075 - 0.012 * i, 0.012 * i - 0.022, 0.001, 0.0020, SHADE, 0.5, 0.003); // its shadow
+    s(0, 0, -0.02, 0.0175, 0, 0, FLOOR - 0.008, 0.0165, INK, 1, 0.003); s(0, 0, -0.02, 0.0158, 0, 0, FLOOR - 0.008, 0.0148, WOOD, 6.1, -0.001); for (const [x, y, a, b] of [[-0.006, 0.012, 0.03, 0.20], [0.005, 0.013, 0.12, 0.33], [-0.002, 0.014, 0.27, 0.43], [0.012, 0.004, 0.05, 0.25], [-0.013, 0.003, 0.15, 0.4]]) s(x, y, a, 0.0011, x + 0.002, y, b, 0.0006, GRAIN, 1, -0.010); // the post
+    for (let i = 0; i < 9; i++) { const a = 0.7 * i, x = 0.026 * Math.cos(a), y = 0.026 * Math.sin(a), h = 0.03 + 0.018 * ((i * 7) % 4) / 3; s(x, y, -0.004, 0.0022, x + 0.35 * h * Math.cos(a + 0.4), y + 0.35 * h * Math.sin(a + 0.4), h, 0.0005, GRASS, 1, -0.002); } // grass at its foot
+    const M = 15, len = (x, z, r, c, m, far, a, b) => s(x, a === undefined ? Y0 + r : a, z, r, x, b === undefined ? Y1 - r : b, z, r, c, m, far);
+    s(-W, 0, FLOOR - 0.006, 0.006, W, 0, FLOOR - 0.006, 0.006, GRAIN, 1, 0); // the board under it
+    for (let i = 0; i <= 5; i++) for (const e of [-1, 1]) { const z = FLOOR + 0.006 + (WALL - 0.004) * i / 5; len(e * (W - 0.008), z, 0.0098, INK, 1, 0.012); len(e * (W - 0.008), z, 0.0085, e > 0 ? RED : DEEP, 1); } // its two sides
+    for (let i = 0; i <= M; i++) { const [x, z] = edge(i / M), k = 1 - 0.155; len(k * x, FLOOR + WALL + k * (z - FLOOR - WALL), 0.0098, INK, 1, 0.012); len(k * x, FLOOR + WALL + k * (z - FLOOR - WALL), 0.0085, i > 3 && i < 8 ? PALE : i < 11 ? RED : DEEP, 1); } // its round top, lighter where the sky lies on it
+    for (let i = 0; i < 9; i++) len(-W + 0.01 + (2 * W - 0.02) * i / 8, FLOOR + 0.006, 0.0068, DEEP, 1); // its floor
+    for (const y of [Y0 + 0.004, Y1 - 0.004]) { let p = [W, FLOOR]; for (let i = 0; i <= 14; i++) { const n = edge(i / 14); pen(p[0], y, p[1], n[0], y, n[1], 0.0019); p = n; } pen(p[0], y, p[1], -W, y, FLOOR, 0.0019); pen(-W, y, FLOOR, W, y, FLOOR, 0.0019); } // ink round both ends
+    for (let i = 0; i < 9; i++) { const z = FLOOR + 0.007 + (WALL + W - 0.012) * i / 8, w = Math.max(0.004, wide(z) - 0.007); s(-w, Y0 + 0.002, z, 0.0074, w, Y0 + 0.002, z, 0.0074, DEEP, 1); if (q.door > 0.02) s(-w, Y1 - 0.010, z, 0.0070, w, Y1 - 0.010, z, 0.0070, DARK, 1, -0.002); } // its back, and the dark inside while it is open
+    // the door: it turns about its lower edge
+    const c = Math.cos(q.door), n = Math.sin(q.door), D = (x, h, o) => [x, Y1 + 0.003 + h * n + (o || 0) * c, FLOOR + 0.003 + h * c - (o || 0) * n], d = (x, h, r, X, H, R, col, far, o) => { const a = D(x, h, o), b = D(X, H, o); s(a[0], a[1], a[2], r, b[0], b[1], b[2], R, col, 1, far); }, HI = WALL + W - 0.006;
+    for (let i = 0; i < 11; i++) { const h = 0.004 + (HI - 0.006) * i / 10, w = Math.max(0.003, wide(FLOOR + 0.003 + h) - 0.005); d(-w, h, 0.0058, w, h, 0.0058, i > 8 ? PALE : RED, -0.002); } { let p = [W, 0]; for (let i = 0; i <= 14; i++) { const e = edge(i / 14), m = [e[0], e[1] - FLOOR - 0.003]; d(p[0], p[1], 0.0021, m[0], m[1], 0.0021, INK, -0.010, 0.002); p = m; } d(p[0], p[1], 0.0021, -W, 0, 0.0021, INK, -0.010, 0.002); d(-W, 0, 0.0021, W, 0, 0.0021, INK, -0.010, 0.002); }
+    const L0 = 0.030, L = 0.0098; for (let i = -1; i <= 1; i++) d(-0.0165, L0 + 0.011 * i + 0.012, 0.0066, 0.0165, L0 + 0.011 * i + 0.012, 0.0066, DARK, -0.012, 0.004); for (let i = 0; i < 9; i++) { if (i === 5 && !q.fell) continue; const x = (i % 3 - 1) * L * 1.12, h = L0 + 0.012 + (Math.floor(i / 3) - 1) * L * 1.12; d(x - 0.0014, h, 0.0040, x + 0.0014, h, 0.0040, BRASS, -0.016, 0.005); } // its lock: nine small squares, one of them missing until it opens
+    d(0, HI - 0.006, 0.0042, 0, HI + 0.004, 0.0042, INK, -0.008, 0.006); d(0, HI - 0.006, 0.0028, 0, HI + 0.004, 0.0028, BRASS, -0.012, 0.006); // the grip
+    // the flag on its side, up
+    const w = 0.02 * Math.sin(1.7 * q.clock), X = W + 0.006, T = FLOOR + WALL + 0.105; pen(X, 0.02, FLOOR + 0.030, X, 0.02 + 0.1 * w, T, 0.0036, INK, 0.001); pen(X, 0.02, FLOOR + 0.030, X, 0.02 + 0.1 * w, T, 0.0024, BRASS, -0.002); s(X, 0.02, FLOOR + 0.03, 0.0065, X, 0.02, FLOOR + 0.03, 0.0065, INK, 1, -0.004); s(X, 0.02, FLOOR + 0.03, 0.0045, X, 0.02, FLOOR + 0.03, 0.0045, BRASS, 1, -0.008);
+    for (const pass of [0, 1]) for (let i = 0; i < 9; i++) { const z = T - 0.003 - 0.0052 * i, e = 0.062 + 0.003 * Math.sin(3.1 * q.clock + 0.3 * i); s(X, 0.022 + 0.1 * w, z, pass ? 0.0030 : 0.0050, X + 0.06 * w * (1 + i), 0.022 - e, z, pass ? 0.0030 : 0.0050, pass ? FLAG : INK, 1, pass ? -0.006 : 0.002); }
+    for (const l of q.letters) if (l.st !== 'in' && l.st !== 'gone' && l.t >= 0) letter(g, l);
+    for (const l of q.letters) if (l.st === 'lies') letter(g, l);
+  }
+  function letter(g, l) { // an envelope at l.p, turned by yaw on the ground and tipped, k times its size: its paper, its ink and its marks
+    const k = l.k, a = [Math.cos(l.yaw), Math.sin(l.yaw), 0], t = Math.sin(l.tip), c = Math.cos(l.tip), b = [-a[1] * c, a[0] * c, t], n = [a[1] * t, -a[0] * t, c], H = 0.034 * k, V = 0.0215 * k, P = (u, v, o) => [0, 1, 2].map((i) => l.p[i] + u * H * a[i] + v * V * b[i] + (o || 0) * n[i]), ln = (u, v, U, W9, w, col, far) => g(P(u, v, 0.0008), w, P(U, W9, 0.0008), w, col, 1, far);
+    for (let i = 0; i < 5; i++) { const v = -0.8 + 0.4 * i; g(P(-0.87, v), 0.0052 * k, P(0.87, v), 0.0052 * k, BONE, 1, 0); } for (const [u, v, U, W9] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) ln(u, v, U, W9, 0.0010, INK, -0.004);
+    if (l.i % 2) { ln(-1, 1, 0, -0.1, 0.0008, INK, -0.005); ln(1, 1, 0, -0.1, 0.0008, INK, -0.005); g(P(0, -0.1, 0.001), 0.0042 * k, P(0, -0.1, 0.001), 0.0042 * k, SEAL, 1, -0.008); } // from behind: its flap and a seal
+    else { for (let i = 0; i < 3; i++) ln(-0.45 + 0.1 * ((l.i + i) % 3), 0.15 - 0.42 * i, 0.25 + 0.14 * ((l.i * i) % 3), 0.15 - 0.42 * i + 0.05, 0.0007, LINE, -0.006); g(P(0.72, 0.6, 0.001), 0.0044 * k, P(0.76, 0.6, 0.001), 0.0044 * k, [[0.30, 0.45, 0.62], [0.62, 0.35, 0.25], [0.35, 0.50, 0.32]][l.i % 3], 1, -0.008); } // from ahead: its marks and a stamp
+  }
+  function picture() { // the letter on the lock, 300 by 300: the back of an envelope with a red seal, in the page's own brush
+    const Q = F.quill, ln = (d, w, seed) => '<path d="' + Q.stroke(d, w, { seed: seed, thin: 0.42, land: 10, lift: 26, dry: 0.03, rough: 0.12 }) + '" fill="#1d1b18"/>'; return '<rect width="300" height="300" fill="#d9c9a4"/><path d="M22 58C100 54 200 55 279 57C281 120 280 190 278 246C200 249 100 249 23 246C20 190 20 120 22 58Z" fill="#fbf6e6"/><path d="M22 58C60 96 105 140 150 172C196 140 240 96 279 57C200 55 100 54 22 58Z" fill="#efe4c6"/>' + ln('M22 58C100 53 200 54 279 57C282 120 281 190 278 246C200 250 100 250 23 246C19 190 19 120 22 58', 8, 3) + ln('M24 60C62 98 106 142 150 174', 7, 5) + ln('M278 59C240 98 195 142 150 174', 7, 6) + ln('M25 244C54 218 84 192 112 166', 5, 7) + ln('M276 244C246 218 216 192 188 166', 5, 8) +
+      '<path d="M150 134C176 133 190 148 189 170C189 192 174 205 151 205C127 205 112 191 112 169C112 147 126 134 150 134Z" fill="#a3271a"/><path d="M150 146C168 145 178 155 178 170C178 185 167 194 151 194C134 194 123 184 123 169C123 154 134 146 150 146Z" fill="#c43c28"/>' + ln('M136 158C140 166 145 175 151 183C156 174 161 166 166 157', 5, 9) + ln('M112 169C112 147 126 134 150 134C176 133 190 148 189 170C189 192 174 205 151 205C127 205 112 191 112 169', 4, 10); }
+  F.story.add({ id: 'mailbox', cast: ['charlotte', 'chris', 'pip'], views: VIEWS, spot: SPOT, beats: BEATS, after: AFTER, does: does, make: make, tick: tick, strokes: strokes, picture: picture, PAPER: PAPER });
+})();
+
+</script>
+<script>
 // ---- file: proc/main.js
 // The processing layer's core, on the page's thread (Tony's call 2A): input, the clock, the logic, navigation, snapshots and saves.
 // Each frame it records the physics steps due, the summaries' copy and the draw into one command buffer, and submits it once.
@@ -22237,7 +22545,7 @@ FBF.main = (function () {
   function campWatch(dt0) { // the campfire (proc/camp.js): who may leave his post on the plane, and what calls them back: the throttle, a bird that fights, or a fire on the plane. A gun that nobody is at stays as it is
     const K = G.Camp, W = G.Crew, B = W.board, list = G.Gun.list, C = W.chris, id = (N) => N.id, busy = B.jump.job ? F.jump.lemming(B) : null; F.gunner.team.aboard(G.Gun, F.board.there(B), B.lost); for (const k in POSTS) delete POSTS[k]; if (C.j >= 0 && !C.way && !C.hop && C.goal < 0) POSTS.chris = C.at.slice();
     for (const M of B.list) if ((STAY[M.id] = !!M.on && M !== busy && !(M.id === 'sister' && B.nun.job)) && M.came && M.j >= 0 && !M.hop) POSTS[M.id] = F.crew.world(W, M.p, 0, [0, 0, 1], PLACE).slice(); for (const N of list) if (N.seat && !N.run && !(N.fuse >= 0) && (!N.who || (POSTS[id(N)] && N.seat.g))) POSTS[id(N)] = [N.at[0], N.at[1], N.at[2] - 0.034];
-    F.camp.tick(K, dt0 > 0 && dt0 < 1 ? dt0 : 0, !(dt0 >= 0 && dt0 < 1), W, G.Sx, G.Wn, { rest: CX.rest, bird: CX.bird || (!!G.Fire && G.Fire.on.size > 0), go: F.keeper.top(G.K) > 0.01 || !!(F.story && F.story.on()), engines: F.keeper.top(G.K) > 0.01, night: F.render.nightOf(G.R), eye: F.nav.eye, posts: POSTS, stay: STAY, form: G.Sp ? G.Sp.form : 0, sees: F.nav.sees() }); W.out = F.camp.away(K, 'chris'); W.gone = F.camp.away(K, 'charlotte'); W.call = !!F.story && F.story.calls(); B.nun.out = F.camp.away(K, 'sister'); if (B.nun.out) K.who.get('sister').veil = B.nun.veil.on; for (const N of list) N.away = F.camp.away(K, id(N)); for (const M of B.list) M.out = F.camp.away(K, M.id); K.v = Math.max(0, B.lost - 1); }
+    F.camp.tick(K, dt0 > 0 && dt0 < 1 ? dt0 : 0, !(dt0 >= 0 && dt0 < 1), W, G.Sx, G.Wn, { rest: CX.rest, bird: CX.bird || (!!G.Fire && G.Fire.on.size > 0), go: F.keeper.top(G.K) > 0.01 || !!(F.story && (F.story.on() || F.story.hails())), engines: F.keeper.top(G.K) > 0.01, night: F.render.nightOf(G.R), eye: F.nav.eye, posts: POSTS, stay: STAY, form: G.Sp ? G.Sp.form : 0, sees: F.nav.sees() }); W.out = F.camp.away(K, 'chris'); W.gone = F.camp.away(K, 'charlotte'); W.call = !!F.story && F.story.calls(); B.nun.out = F.camp.away(K, 'sister'); if (B.nun.out) K.who.get('sister').veil = B.nun.veil.on; for (const N of list) N.away = F.camp.away(K, id(N)); for (const M of B.list) M.out = F.camp.away(K, M.id); K.v = Math.max(0, B.lost - 1); }
   function blastHere(b, V) { // a rocket's cracker went off (proc/rocket.js). Is it near enough to our own plane? Then the next read of the places, some steps on, puts it where the plane was beside it
     const Fi = G.Fire, r = G.ring, a = r.newest >= 0 ? F.ring.at(r, r.newest) : -1; if (!Fi || a < 0 || !G.I.live) return; if (b.on !== 'wing' && Math.hypot(b.p[0] - r.f[a + 1], b.p[1] - r.f[a + 2], b.p[2] - r.f[a + 3]) > reachNow() + F.rocket.way(b.W) / F.fire.PEEL) return; const t0 = G.C.target, v = [V[0], V[1], V[2]];
     Fi.wait = () => { const d = Fi.step / F.TIME.rate - t0, p = b.p.map((x, i) => x + d * v[i]); let n = -1, m = 1e9; for (let q = 0; q < Fi.m; q++) if (Fi.has[q]) { const l = Math.hypot(Fi.c[3 * q] - p[0], Fi.c[3 * q + 1] - p[1], Fi.c[3 * q + 2] - p[2]); if (l < m) { m = l; n = q; } } if (n < 0) return; for (let i = 0; i < 3; i++) if (!(Math.abs(Fi.v[3 * n + i]) > 0)) Fi.v[3 * n + i] = v[i]; F.fire.burst(Fi, n, [0, 1, 2].map((i) => p[i] - Fi.c[3 * n + i]), b.W, G.C.k, fireSend); }; }
@@ -22699,7 +23007,7 @@ FBF.main = (function () {
   const AT = {}, SLOW = [0, 0, 0, 0]; // build 399: when each part of this page's start was through (ms since the page opened), and the refreshes of more than 50 ms while the dart flew: how many and the longest, before the plane stood ready and after
   const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); F.splash.mark(k); }; // (the letters over the splash go by some of them)
   function began() { // the start in one line, for the reports
-    const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture' }, l = Object.keys(AT).sort((a, b) => AT[a] - AT[b]).map((k) => NAMES[k] + ' ' + (AT[k] / 1000).toFixed(1));
+    const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture', dart: 'the dart\'s page', made: 'its scene', drawn: 'its first picture' }, all = Object.assign({}, AT, F.paper && F.paper.at), l = Object.keys(all).sort((a, b) => all[a] - all[b]).map((k) => NAMES[k] + ' ' + (all[k] / 1000).toFixed(1));
     return F.store.tells() + '\nthe start (' + (F.splash.how() || 'the plane') + ', s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
   }
   function beats() { // while the dart flies: its refreshes
@@ -22712,7 +23020,7 @@ FBF.main = (function () {
   }
   async function behind(how) { // build 399 (Tony, 2026-12-30: "It locked up funny switching from dart t bigger plane"): the paper start. Up to build 396 the game asked for its GPU once the dart had come to the tree, so all of a start's work stood between the dart and the plane: some 10 s on a phone, and at a build's first start 19 s more. Now the game makes itself ready while the dart flies over it.
     // The page's own long work comes under the splash, and the opening waits for it, so the dart flies without a stop. The GPU's part comes a little at a time while she packs. It returns what the dart brought to the tree, or null, and why there is no GPU
-    let done = null; const long = new Promise((r) => { done = () => { past('work'); r(); }; }), flown = F.paper.fly(G, how, await F.store.get('flight'), () => long.then(() => { past('open'); beats(); if (G.gpu && G.gpu.most) G.gpu.most(CALM); }));
+    let done = null; const long = new Promise((r) => { done = () => { past('work'); r(); }; }), flown = F.paper.fly(G, how, await F.store.get('flight'), () => long.then(() => { past('open'); beats(); if (G.gpu && G.gpu.most) G.gpu.most(CALM); }), () => made);
     const made = stand(done).then((why) => [why, null], (e) => ['', e]); const hand = await flown; past('tree'); if (G.gpu && G.gpu.most) G.gpu.most(Infinity); let [why, e] = await made; if (G.gpu && G.gpu.gone) { e = null; why = await stand(null); } /* (the phone took the GPU back while the dart flew) */ if (e) throw e; return [hand, why];
   }
   async function boot() {

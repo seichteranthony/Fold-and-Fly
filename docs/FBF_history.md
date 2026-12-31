@@ -5507,3 +5507,15 @@ In the lab the opening came after 59.4 s before, after 23.9 s with the first cha
 **What the phone is asked.** The line of the start says when the dart's page answered, when its scene stood, and when its first picture was whole. And the accept test makes three kernels in four ways: as they are, in a text of which another part changed, alone, and changed. So the next log says what a start waits for.
 
 **Checks here.** The start through the dart into the flight, the plane that slips off its tree with kernels that came later, the check of the step beside that of build 400 (right in 24 slots), seven rows of the accept test with a lost GPU among them, and the picture at rest beside that of build 410. All unit tests, and a new one for the texts. Not seen on a phone.
+
+### Build 416: the deck at the fire takes each new weapon (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 18:13 UTC, on go fish: "Assure that this will work with the rest of the weapons as we add them. Also add the grapple cards too."
+
+**What was so already.** The 16 grapples were in the pack from build 411 on. A pack of 26 pairs has about 3.5 pairs of them. In 91% of the games one shows within 15 turns, and in all games within 60. A new gun for the matchboxes came into the pack by itself, too.
+
+**What would have stayed out** (`lot` and `two` in `proc/fish.js`): a fighter's own gun over Scrap, a trick or a part for a gun that nobody wrote into the matchboxes' list, and a trick over Scrap. Now the pack takes each card of `KINDS`: what no matchbox gives shares the guns' place at its level. For the cards of today nothing changes. The matchboxes' list has a name of its own (`LOOSE` in `proc/cards.js`), with the same cards in the same order.
+
+**The guard** (`test/unit_fish.js`, three tests more): all grapples are there at all five levels. Each card has its face and its picture, and the test names one that lacks it. And with 51 made-up weapons of every sort, each one is in the pack, the levels are as rare as before, and a set comes in 51% of the turns (53% today).
+
+**Checks here.** The 34 files of unit tests that touch the cards, 300 tests, all passed. The others did not run again, since only `proc/cards.js` and `proc/fish.js` changed. The parse check: 183 of 183 scripts. A game with grapples in the hand and in a set ran on the test page at 360 by 800 on the software GPU, with no error. Not seen on a phone.

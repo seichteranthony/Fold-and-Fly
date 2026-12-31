@@ -704,7 +704,7 @@ FBF.splash = (function () {
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b415', title: 'The splash goes sooner', date: '2026-12-31' };
+FBF.BUILD = { id: 'b416', title: 'The deck at the fire takes each new weapon', date: '2026-12-31' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -15081,13 +15081,14 @@ FBF.cards = (function () {
   // What a matchbox rolls. Tony, 2026-12-26: "So a chance of good stuff always, but probably we just merge to the big stuff. Gated by low chance on flat rolls." So each card rolls the same in every wave. Its rank steps up with half the chance that would give a rank as often as its merge does (one in twice the merge's
   // count: 1 in 8 is Fine or more, 1 in 128 Prized), so most big guns come from merges. A rank that has no gun yet ends the climb, and the guns of a rank are as likely as each other
   const chance = (r) => 1 / (2 * COUNT[r]); // chance: of a step from rank r to the next
-  function roll(D, dice) { let r = 0; while (r < COUNT.length && kindsAt(r + 1).length && dice() < chance(r)) r++; if (!r) for (const k of ['elastic', 'popper', 'sparkler', 'cap', 'pen', 'soap']) if (dice() < META) return card(D, k, 0, null); return card(D, any(r, dice), r, dice); }
+  const LOOSE = ['elastic', 'popper', 'sparkler', 'cap', 'pen', 'soap']; // the Scrap cards that are no guns, the tricks and the parts for a gun, as the dice try them one after the other. A new one goes here, or no matchbox has it
+  function roll(D, dice) { let r = 0; while (r < COUNT.length && kindsAt(r + 1).length && dice() < chance(r)) r++; if (!r) for (const k of LOOSE) if (dice() < META) return card(D, k, 0, null); return card(D, any(r, dice), r, dice); }
   function chest(D, wave, dice) { // the matchbox that a beaten wave leaves (Tony, 2026-12-19: "new cards come from wave chests"): two cards, three from wave 5 on and four from wave 12 on [Claude's numbers]
     return Array.from({ length: wave < 5 ? 2 : wave < 12 ? 3 : 4 }, () => { const c = roll(D, dice); gain(D, c); return c; }); }
   const good = (c) => !!c && c.id > 0 && !!KINDS[c.kind] && !!KINDS[c.kind].sizes[c.rank] && Array.isArray(c.parts) && c.parts.length === KINDS[c.kind].slots.length && c.parts.every((p, i) => !!PARTS[KINDS[c.kind].slots[i]][p]) && (!c.pack || (Array.isArray(c.pack) && c.pack.every((q) => good(q) && !q.pack && q.rank === c.rank)));
   function read(s) { // a saved deck, or null. A card that this build does not know is left out
     let o = null; try { o = JSON.parse(s); } catch (e) { return null; } if (!o || o.v !== 1 || !(o.id > 0)) return null; const D = make(); D.id = o.id; D.met = o.met || [FIGHTERS[0].id]; /* (a deck of build 374 or before: only Pip had his slingshot) */ for (const k of ['deck', 'hand', 'pile']) D[k] = (o[k] || []).filter(good); D.pile.push(...(o.lit || []).filter((q) => q && good(q.c)).map((q) => q.c)); /* what burnt as the page closed */ D.on = (o.on || []).filter((q) => q && good(q.c) && q.who && sizeOf(q.c).slot === q.slot && fits(sizeOf(q.c), q.at || '')); return D; }
-  return { FIGHTERS: FIGHTERS, uses: uses, holder: holder, HAND: HAND, GRADE: GRADE, COUNT: COUNT, PARTS: PARTS, KINDS: KINDS, sizeOf: sizeOf, said: said, partsOf: partsOf, spec: spec, make: make, bring: bring, start: start, card: card, placed: placed, inHand: inHand, fits: fits, draw: draw, toss: toss, gain: gain, play: play, home: home, meta: meta, trick: trick, burn: burn, light: light, out: out, tie: tie, takes: takes, META: META, oneWay: oneWay, turned: turned, lost: lost, spent: spent, sell: sell, any: any, allOf: allOf, mates: mates, stack: stack, order: order, chance: chance, roll: roll, chest: chest, read: read, save: JSON.stringify };
+  return { FIGHTERS: FIGHTERS, uses: uses, holder: holder, HAND: HAND, GRADE: GRADE, COUNT: COUNT, PARTS: PARTS, KINDS: KINDS, sizeOf: sizeOf, said: said, partsOf: partsOf, spec: spec, make: make, bring: bring, start: start, card: card, placed: placed, inHand: inHand, fits: fits, draw: draw, toss: toss, gain: gain, play: play, home: home, meta: meta, trick: trick, burn: burn, light: light, out: out, tie: tie, takes: takes, META: META, oneWay: oneWay, turned: turned, lost: lost, spent: spent, sell: sell, any: any, allOf: allOf, mates: mates, stack: stack, order: order, chance: chance, LOOSE: LOOSE, roll: roll, chest: chest, read: read, save: JSON.stringify };
 })();
 
 </script>
@@ -15105,9 +15106,10 @@ FBF.fish = (function () {
   // Claude's numbers. hand: the cards that each one is dealt, and draws again with an empty hand. pairs: how many pairs a pack holds. seats: so many critters play, so his turn comes round fast, and the others look on. recall: how often each one remembers who asked for a card that he holds himself. Pip is the bookmaker, and a hundred ants forget little
   const YOU = 'you';
   // ---- the pack. Each kind of card comes in twos, so no card is left without a mate. The kind is rolled as a matchbox rolls it, and so is the level of each of the two
-  const scraps = () => Object.keys(C.KINDS).filter((k) => { const K = C.KINDS[k], z = K.sizes[0]; return z && z.gun && !K.tow; }); // the Scrap guns, those that the fighters bring themselves too: they are weapons as well, though no matchbox has them
+  // Nothing here knows a card by name, so a new one is in the pack from the build that adds it (Tony, 2026-12-31, 18:13: "Assure that this will work with the rest of the weapons as we add them. Also add the grapple cards too."; test/unit_fish.js adds some of each sort)
+  const lot = (r) => Object.keys(C.KINDS).filter((k) => { const K = C.KINDS[k]; return K.sizes[r] && !K.tow && !(r === 0 && C.LOOSE.includes(k)); }); // the cards of a level that share the guns' place in the pack: the guns of the matchboxes, and all that no matchbox has, such as the fighters' own guns. They are weapons as well. The grapples have a place of their own there, as in a matchbox, and so have the tricks (LOOSE)
   function level(kind, dice) { const L = C.KINDS[kind].sizes.map((z, r) => (z ? r : -1)).filter((r) => r >= 0); let i = 0; while (i + 1 < L.length && dice() < C.chance(L[i])) i++; return L[i]; }
-  function two(D, dice) { let a = C.roll(D, dice); if (a.rank === 0 && C.sizeOf(a).gun && !C.KINDS[a.kind].tow) { const L = scraps(); a = C.card(D, L[Math.min(L.length - 1, Math.floor(L.length * dice()))], 0, dice); } return [a, C.card(D, a.kind, level(a.kind, dice), dice)]; }
+  function two(D, dice) { let a = C.roll(D, dice); const r = a.rank, L = lot(r), tow = !!C.KINDS[a.kind].tow; if (C.sizeOf(a).gun && L.length && (!tow || (!L.some((k) => !C.KINDS[k].own && C.KINDS[k].sizes[r].gun) && dice() * (L.length + 1) >= 1))) a = C.card(D, L[Math.min(L.length - 1, Math.floor(L.length * dice()))], r, dice); return [a, C.card(D, a.kind, level(a.kind, dice), dice)]; } // (at a level where a matchbox has grapples alone, they are one card among those that it has not)
   const mix = (L, dice) => { for (let i = L.length - 1; i > 0; i--) { const j = Math.floor((i + 1) * dice()), c = L[i]; L[i] = L[j]; L[j] = c; } return L; };
   function pack(G) { const L = []; for (let i = 0; i < GF.pairs; i++) L.push(...two(G.D, G.dice)); G.pool = mix(L, G.dice); G.packs++; }
   // ---- the table
@@ -15136,7 +15138,7 @@ FBF.fish = (function () {
   function best(G) { const T = table(G), t = T[0]; if (!t || !t.sets) return null; const L = T.filter((q) => q.sets === t.sets && q.points === t.points); return { ids: L.map((q) => q.id), sets: t.sets, points: t.points, close: L.length === 1 && T.length > 1 && T[1].sets === t.sets }; } // the one who leads, or those who do. close: only the levels tell him from the next one
   // ---- the critters who play: when more sit at the fire than play, others in each game, and with others between them, so that each one's cards have room. L: [who, the way that he sits in]
   function pick(L, dice) { const S = L.slice().sort((a, b) => a[1] - b[1]), n = S.length, m = GF.seats; if (n <= m) return S.map((q) => q[0]); const o = Math.floor(n * dice()) % n; return Array.from({ length: m }, (_, i) => (o + Math.floor(i * n / m)) % n).sort((a, b) => a - b).map((i) => S[i][0]); }
-  return { GF: GF, YOU: YOU, deal: deal, join: join, who: who, ask: ask, pass: pass, think: think, points: points, table: table, best: best, pick: pick, scraps: scraps, level: level };
+  return { GF: GF, YOU: YOU, deal: deal, join: join, who: who, ask: ask, pass: pass, think: think, points: points, table: table, best: best, pick: pick, lot: lot, two: two, level: level };
 })();
 
 </script>
