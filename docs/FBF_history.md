@@ -5113,3 +5113,17 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What it is now.** A few blocks that hang together make a pack, and one worker group of the GPU keeps all of a pack's numbers in its own small and fast memory. The packs need 7 jobs in a row for the largest plane, 5 for one with two to four engines, and 3 for the start plane. The physics is the same: the solve is exact in any order.
 
 **Checks here.** All unit tests in `test/unit.js`, three of them new. On the software GPU: the solve of each size of the plane beside the exact one, within 0.03 um of moves up to 90 um; the first start's check beside the step of build 382, right, the farthest joint 0.06 um off, no break differs. Its times say nothing of a phone. Not seen on a phone.
+
+### Build 388: the first flight (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 23:03 UTC: "Next we do the tutorials and first flight guidance that tells us to land when we've been far enough, and we pick up critters. Immediately encounter a bird, and then produce arms from an errant dumpster." It stood on a test page of its own first. 2026-12-31, 00:15 UTC: "Pip keeps his slingshot" and "The dumpster needs to be at like, a building. Put it at a rural gas station." 00:39 UTC: "Put it in".
+
+**What it is.** A player's first dart and first flight have one line of words at a time (spec 4.7). At the first mark on the road Gerald and Harold come aboard, and a merlin comes. The next mark stands at a gas station. After a landing there its dumpster gets loose, rolls to the plane and throws out the arms. It happens once for each player.
+
+**The marks.** Tony, 00:39 UTC: "We will need like a waypoint. There was one labeled plane [distance]. Remove the label "plane"" and "And put pips like that down for each next quest, we land within 30m to activate the scenes." The mark was on the dart's own page, over the plane in the tree. It has the distance alone now, and the game has it too. 30 m holds for each of them, so the dart has to land within 30 m of the tree, and not 50 m.
+
+**The gas stations** stand along the road in every flight (spec 5.3). The dumpster stands against the pole of the sign, between the pole and the pumps, turned as in the picture that Tony answered to.
+
+**Two older rules give way**, both by his words of this day: nothing pointed to the plane in the tree (2026-12-02), and a landing within 50 m of it counted (2026-12-21).
+
+**Checks here.** All unit tests in `test/unit.js`. On the software GPU, with the game's own page: the take-off, the call to land, the station, the dumpster's way and the arms, with no GPU error. Not seen on a phone, and nobody has landed by hand at a mark.

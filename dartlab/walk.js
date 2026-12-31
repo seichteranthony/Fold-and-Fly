@@ -1,5 +1,5 @@
 // The scene at the tree. Tony, 2026-12-30: "Then we will land the dart nearby and do like an expedition through the grass cutscene like jungle style where the blades of grass part and you can see the plane drift down from the tree and crash lightly nose into the dirt, ready for gear, minor repairs, and a crew to trickle in." and "the spider emerges from blades near a sort of cliff overlooking, so you get a good view of it coming down and grinding to rest. The props fall separately, and a spooky owl hoot hoots as the gear and props fall."
-// The dart lies still within 50 m of the tree. Then: Charlotte's way through the grass, the lip of the ledge, the parts that let go, the plane's fall in the game's own step, and the plane at rest.
+// The dart lies still within 30 m of the tree. Then: Charlotte's way through the grass, the lip of the ledge, the parts that let go, the plane's fall in the game's own step, and the plane at rest.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.walk = (function () {
   'use strict';

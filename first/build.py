@@ -1,4 +1,4 @@
-# The first flight's test page (spec 4.7): the whole game with the first flight's guidance on, as a player has it who never played. It is the game's own page and the dart's own page from the sources of today, with FIRSTFLIGHT set and with saves of their own, so a try here changes nothing in the player's game.
+# The first flight's test page (spec 4.7): the whole game with the first flight's guidance on, as a player has it who never played. It is the game's own page and the dart's own page from the sources of today, with saves of their own, so a try here changes nothing in the player's game.
 # It writes first/index.html and first/dart.html. Usage, from the repository's folder: python3 -I first/build.py
 import hashlib, os, subprocess, sys, tempfile, shutil
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(HERE)
@@ -23,7 +23,7 @@ try:  # the dart's page as it would be now. The one that the live game opens sta
 finally:
     with open(os.path.join(ROOT, 'dartlab/index.html'), 'wb') as f: f.write(old)
 # ?again: all of this page's saves go, so it begins with Charlotte's house. ?plane: they go, and a plane of its own stands on the road, as if a dart had brought its parts
-HEAD = '''<script>globalThis.FIRSTFLIGHT = 1; (() => { const q = new URLSearchParams(location.search), again = q.has('again'), plane = q.has('plane'); if (!again && !plane) return; try { for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (k.startsWith('first.')) s.removeItem(k); } catch (e) { /* no saves here */ } history.replaceState(null, '', location.pathname); globalThis.FIRSTPLANE = plane; })();</script>
+HEAD = '''<script>(() => { const q = new URLSearchParams(location.search), again = q.has('again'), plane = q.has('plane'); if (!again && !plane) return; try { for (const s of [localStorage, sessionStorage]) for (const k of Object.keys(s)) if (k.startsWith('first.')) s.removeItem(k); } catch (e) { /* no saves here */ } history.replaceState(null, '', location.pathname); globalThis.FIRSTPLANE = plane; })();</script>
 '''
 i = game.index('<script>')
 game = game[:i] + HEAD + game[i:]

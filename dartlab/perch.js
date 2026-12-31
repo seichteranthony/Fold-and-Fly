@@ -8,7 +8,7 @@ FBF.perch = (function () {
   const F = FBF, T = F.TIME, L = F.LAYOUT, D2R = Math.PI / 180, GAP = 24, P = { // Claude's numbers, but for every (Tony's)
     every: 750, tall: 7.0, kind: 3, bare: 0.36,        // m; the tree: its height (m), its kind (3 an oak), the share of its trunk with no limb
     out: 12, aside: 4, high: 1.35, wide: 5.2, deep: 5, // m: how far the tree stands before the ledge's lip and to its right; how high the lip stands over the ground below it; how wide the ledge is, and how far it reaches back
-    room: 9.5, within: 50,                              // m to each side with no other tree; how near the dart must land (Tony's 50 m)
+    room: 9.5, within: F.quests.REACH,                              // m to each side with no other tree; how near the dart must land (Tony's 30 m of 2026-12-31, for each quest; 50 m before)
     edge: 0.9, up: 0.95, goal: [4.5, -1], sits: [-0.20, 0], push: 2.2, pace: 0.7         // rad: how it hangs up there, its nose down and its right wing low. m/s: how fast it slips off. The scene's clock
   };
   const spot = (V, s, u) => { const DS = F.valley.DS, q = Math.round(s / (V.S * DS)) * DS, p = F.valley.point(V, q, u / V.S), h = s - q * V.S; return [p.x + h * Math.sin(p.th), p.y + h * Math.cos(p.th), p.th]; };

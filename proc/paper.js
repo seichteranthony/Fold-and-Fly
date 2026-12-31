@@ -36,7 +36,7 @@ FBF.paper = (function () {
     });
   }
   function host() { // what the dart's page gets when it runs in the game's frame (dartlab/page.js), or null: it runs by itself
-    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; return { how: r.how, parts: r.parts, teach: !!F.first && F.first.on(), quiet: !F.opts.O.sound, page: F.page, hand: F.hand,
+    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; return { how: r.how, parts: r.parts, teach: F.first.on(), quiet: !F.opts.O.sound, page: F.page, hand: F.hand,
       stop: (f) => { r.stop = f; }, skip: (f) => { r.skip = f; }, mode: (m) => { if (run === r) document.getElementById('ui').classList.toggle('opening', m === 'home'); }, done: (h) => r.end(h), fail: (why) => r.end(null, why) }; // mode: the options' button leaves the title and the opening alone
   }
   const label = (on) => { const b = document.getElementById('paper'); if (b) { b.textContent = on ? 'Skip dart' : 'Paper start'; } };
