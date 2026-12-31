@@ -2896,66 +2896,63 @@ fn inv4(m: array<vec4<f32>, 4>) -> array<vec4<f32>, 4> { // the inverse of a sma
   adn[ax(k, 2u)] = vec4<f32>(o + R * (M - 0.5 * l), 0.0); adn[ax(k, 3u)] = vec4<f32>(o + R * (M + 0.5 * l), 0.0); // its bound vortex's ends
   adn[ax(k, 4u)] = vec4<f32>(R * ahs(k, 0u).xyz, 0.0); adn[ax(k, 5u)] = vec4<f32>(R * ahs(k, 1u).xyz, 0.0); // its legs' ways
 }
+// Build 393: a panel's flow is a sum over all panels, so these four kernels read a whole matrix in each step. Eight panels share a workgroup (four in airN and airV), and a panel's lanes share its row. The numbers of the columns come into the workgroup's own memory once for all eight, and each turn asks for eight numbers of the row at once, so one wait does
+// for them all. Then a panel's first lane adds its lanes up. Up to build 392 (from build 195) each panel had a workgroup of its own, up to 405 of them, and most of its work was the way of its 64 lanes' sums. While the plane is the only body, airN and airV have nothing to add: their first workgroups pass the panels' numbers on, a thread a panel
+const COLS = 1024u; // (particle/engine.js holds a design to 768 panels: the last turn of the columns may ask for 256 more)
+var<workgroup> wcol: array<vec2<u32>, COLS>; // a column's number (airG: its right side; airK: its washing circulation) and its body
+fn alone(li: u32) -> bool { if (li == 0u) { wany = select(0u, 1u, bodies()); } return workgroupUniformLoad(&wany) == 0u; } // no other body has a panel that lifts, the same for the whole workgroup
+fn eight(o: u32) -> vec3<f32> { return wa[o].xyz + wa[o + 1u].xyz + wa[o + 2u].xyz + wa[o + 3u].xyz + wa[o + 4u].xyz + wa[o + 5u].xyz + wa[o + 6u].xyz + wa[o + 7u].xyz; }
 @compute @workgroup_size(64) fn airN(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // build 146: each panel's right side with the other bodies' normal wash at its
-  // collocation point, from their circulations in the step before: one round of each body's solve a step. A workgroup a panel: its lanes share the other panels, and add their flow in
-  // workgroup memory (spec 14.4: a long loop goes to many threads). A panel that does not lift keeps its own right side (0)
-  let i = wg.x; let N = D.a.x; var v = vec3<f32>(0.0);
-  let on = i < N && bodies() && adn[adyn(i, 7u)].z == 0.0;
-  if (on) { let g = agr[i]; let P = adn[ax(i, 0u)].xyz; let si = bitcast<u32>(ahs(i, 2u).x); for (var j = li; j < D.k.w; j += 64u) { if (agr[j] != g && agr[j] != NONE && adn[adyn(j, 7u)].z == 0.0) { v += agv[j] * shoe(P, j, si); } } }
+  // collocation point, from their circulations in the step before: one round of each body's solve a step. A panel that does not lift keeps its own right side (0)
+  let np = D.k.w;
+  if (alone(li)) { let q = 64u * wg.x + li; if (q < np) { adn[ax(q, 6u)] = vec4<f32>(adn[ax(q, 6u)].xyz, adn[adyn(q, 0u)].w); } return; }
+  let i = 4u * wg.x + (li >> 4u); var v = vec3<f32>(0.0); let on = i < np && adn[adyn(i, 7u)].z == 0.0;
+  if (on) { let g = agr[i]; let P = adn[ax(i, 0u)].xyz; let si = bitcast<u32>(ahs(i, 2u).x); for (var j = li & 15u; j < np; j += 16u) { if (agr[j] != g && agr[j] != NONE && adn[adyn(j, 7u)].z == 0.0) { v += agv[j] * shoe(P, j, si); } } }
   wa[li] = vec4<f32>(v, 0.0);
   workgroupBarrier();
-  for (var s = 32u; s > 0u; s = s >> 1u) {
-    if (li < s) { wa[li] += wa[li + s]; }
-    workgroupBarrier();
-  }
-  if (li == 0u && i < N) { adn[ax(i, 6u)] = vec4<f32>(adn[ax(i, 6u)].xyz, adn[adyn(i, 0u)].w - select(0.0, dot(wa[0].xyz, adn[adyn(i, 2u)].xyz), on)); }
+  if ((li & 15u) == 0u && i < np) { adn[ax(i, 6u)] = vec4<f32>(adn[ax(i, 6u)].xyz, adn[adyn(i, 0u)].w - select(0.0, dot(eight(li) + eight(li + 8u), adn[adyn(i, 2u)].xyz), on)); }
 }
-@compute @workgroup_size(64) fn airG(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each panel's circulation: the solved form's row times the right sides; and the share of it
-  // that washes the others (a stalled panel's circulation induces only its attached share, build 72). Build 195: a workgroup a panel, as airV: each lane adds every 64th column of the row, side by side
-  // with the other lanes, and the lanes' sums add up in a tree. Up to build 194 a thread a panel ran along its whole row, and on the phone it waited on its reads (0.24 ms with eight at a time)
-  let k = wg.x; let N = D.a.x;
-  if (k >= N) { return; }
-  var g = 0.0; let row = k * N;
-  for (var j = li; j < D.k.w; j += 64u) { g += asv[row + j] * adn[ax(j, 6u)].w; } // the right sides with the other bodies' flow (build 146: airN)
+@compute @workgroup_size(64) fn airG(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each panel's circulation: the solved form's row times the right sides with the other bodies' flow (airN); and the share of it
+  // that washes the others (a stalled panel's circulation induces only its attached share, build 72)
+  let np = D.k.w; let k = 8u * wg.x + (li >> 3u); let c = li & 7u; let row = k * D.a.x;
+  for (var j = li; j < np; j += 256u) { let a = adn[ax(j, 6u)].w; let b = adn[ax(j + 64u, 6u)].w; let d = adn[ax(j + 128u, 6u)].w; let e = adn[ax(j + 192u, 6u)].w;
+    wcol[j].x = bitcast<u32>(a); wcol[j + 64u].x = bitcast<u32>(select(0.0, b, j + 64u < np)); wcol[j + 128u].x = bitcast<u32>(select(0.0, d, j + 128u < np)); wcol[j + 192u].x = bitcast<u32>(select(0.0, e, j + 192u < np)); }
+  workgroupBarrier();
+  var g = 0.0;
+  if (k < np) { for (var j = c; j < np; j += 64u) { let o = row + j; let s0 = asv[o]; let s1 = asv[o + 8u]; let s2 = asv[o + 16u]; let s3 = asv[o + 24u]; let s4 = asv[o + 32u]; let s5 = asv[o + 40u]; let s6 = asv[o + 48u]; let s7 = asv[o + 56u];
+    g += bitcast<f32>(wcol[j].x) * s0 + bitcast<f32>(wcol[j + 8u].x) * s1 + bitcast<f32>(wcol[j + 16u].x) * s2 + bitcast<f32>(wcol[j + 24u].x) * s3 + bitcast<f32>(wcol[j + 32u].x) * s4 + bitcast<f32>(wcol[j + 40u].x) * s5 + bitcast<f32>(wcol[j + 48u].x) * s6 + bitcast<f32>(wcol[j + 56u].x) * s7; } } // (past the last panel a column's number is 0)
   wa[li] = vec4<f32>(g, 0.0, 0.0, 0.0);
   workgroupBarrier();
-  for (var s = 32u; s > 0u; s = s >> 1u) {
-    if (li < s) { wa[li] += wa[li + s]; }
-    workgroupBarrier();
-  }
-  if (li != 0u) { return; }
-  var G = wa[0].x;
+  if (c != 0u || k >= np) { return; }
+  var G = eight(li).x;
   let fill = adn[adyn(k, 2u)].w; G = select(G, 0.0, fill == 0.0 || adn[adyn(k, 7u)].z != 0.0); agv[k] = G; // agv: for the next step's flow between the bodies // a panel with no paper left has none, also in the steps while it waits to leave the solved form (build 136); nor has a panel of a part that left the plane (build 137)
   adn[adyn(k, 3u)] = vec4<f32>(G, G * adn[adyn(k, 1u)].w * fill, 0.0, 0.0);
 }
 @compute @workgroup_size(64) fn airV(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // build 146: the other bodies' flow at each lifting panel's bound vortex's middle,
-  // from this step's washing circulations (airG), in the world. A workgroup a panel, as airN
-  let i = wg.x; let N = D.a.x; var w = vec3<f32>(0.0);
-  let on = i < N && bodies() && adn[adyn(i, 7u)].z == 0.0;
-  if (on) { let g = agr[i]; let P = adn[ax(i, 1u)].xyz; let si = bitcast<u32>(ahs(i, 2u).x); for (var j = li; j < D.k.w; j += 64u) { if (agr[j] != g && agr[j] != NONE && adn[adyn(j, 7u)].z == 0.0) { w += adn[adyn(j, 3u)].y * shoe(P, j, si); } } }
+  // from this step's washing circulations (airG), in the world. Its lanes as in airN
+  let np = D.k.w;
+  if (alone(li)) { let q = 64u * wg.x + li; if (q < np) { adn[ax(q, 6u)] = vec4<f32>(vec3<f32>(0.0), adn[ax(q, 6u)].w); } return; }
+  let i = 4u * wg.x + (li >> 4u); var w = vec3<f32>(0.0); let on = i < np && adn[adyn(i, 7u)].z == 0.0;
+  if (on) { let g = agr[i]; let P = adn[ax(i, 1u)].xyz; let si = bitcast<u32>(ahs(i, 2u).x); for (var j = li & 15u; j < np; j += 16u) { if (agr[j] != g && agr[j] != NONE && adn[adyn(j, 7u)].z == 0.0) { w += adn[adyn(j, 3u)].y * shoe(P, j, si); } } }
   wa[li] = vec4<f32>(w, 0.0);
   workgroupBarrier();
-  for (var s = 32u; s > 0u; s = s >> 1u) {
-    if (li < s) { wa[li] += wa[li + s]; }
-    workgroupBarrier();
-  }
-  if (li == 0u && i < N) { adn[ax(i, 6u)] = vec4<f32>(select(vec3<f32>(0.0), wa[0].xyz, on), adn[ax(i, 6u)].w); }
+  if ((li & 15u) == 0u && i < np) { adn[ax(i, 6u)] = vec4<f32>(select(vec3<f32>(0.0), eight(li) + eight(li + 8u), on), adn[ax(i, 6u)].w); }
 }
+fn wash(j: u32, g: u32) -> f32 { let v = wcol[j]; return select(0.0, bitcast<f32>(v.x), v.y == g); } // build 145: the wash of its own group's panels
 @compute @workgroup_size(64) fn airK(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each panel's Kutta-Joukowski force on its bound vortex (build 94's pass 1): the air at its
-  // middle with every panel's wash. Build 195: a workgroup a panel, as airG: the lanes add the wash of every 64th panel side by side, then in a tree
-  let k = wg.x; let N = D.a.x;
-  if (k >= N) { return; }
-  let g = agr[k]; let row = k * N; var w = vec3<f32>(0.0);
-  for (var j = li; j < D.k.w; j += 64u) { w += select(0.0, adn[adyn(j, 3u)].y, agr[j] == g) * amx[row + j].xyz; } // build 145: the wash of its own group's panels
+  // middle with every panel's wash. Its lanes as in airG
+  let np = D.k.w; let k = 8u * wg.x + (li >> 3u); let c = li & 7u; let row = k * D.a.x;
+  for (var j = li; j < np; j += 256u) { let a = adn[adyn(j, 3u)].y; let b = adn[adyn(j + 64u, 3u)].y; let d = adn[adyn(j + 128u, 3u)].y; let e = adn[adyn(j + 192u, 3u)].y; let ga = agr[j]; let gb = agr[j + 64u]; let gd = agr[j + 128u]; let ge = agr[j + 192u];
+    wcol[j] = vec2<u32>(bitcast<u32>(a), ga); wcol[j + 64u] = select(vec2<u32>(0u), vec2<u32>(bitcast<u32>(b), gb), j + 64u < np); wcol[j + 128u] = select(vec2<u32>(0u), vec2<u32>(bitcast<u32>(d), gd), j + 128u < np); wcol[j + 192u] = select(vec2<u32>(0u), vec2<u32>(bitcast<u32>(e), ge), j + 192u < np); }
+  workgroupBarrier();
+  var w = vec3<f32>(0.0);
+  if (k < np) { let g = agr[k]; for (var j = c; j < np; j += 64u) { let o = row + j; let a0 = amx[o].xyz; let a1 = amx[o + 8u].xyz; let a2 = amx[o + 16u].xyz; let a3 = amx[o + 24u].xyz; let a4 = amx[o + 32u].xyz; let a5 = amx[o + 40u].xyz; let a6 = amx[o + 48u].xyz; let a7 = amx[o + 56u].xyz;
+    w += wash(j, g) * a0 + wash(j + 8u, g) * a1 + wash(j + 16u, g) * a2 + wash(j + 24u, g) * a3 + wash(j + 32u, g) * a4 + wash(j + 40u, g) * a5 + wash(j + 48u, g) * a6 + wash(j + 56u, g) * a7; } }
   wa[li] = vec4<f32>(w, 0.0);
   workgroupBarrier();
-  for (var s = 32u; s > 0u; s = s >> 1u) {
-    if (li < s) { wa[li] += wa[li + s]; }
-    workgroupBarrier();
-  }
-  if (li != 0u) { return; }
+  if (c != 0u || k >= np) { return; }
   let b = fbase(k);
-  var u = frU(b, apan(k, 4u).xyz) - adn[adyn(k, 1u)].xyz + wa[0].xyz;
+  var u = frU(b, apan(k, 4u).xyz) - adn[adyn(k, 1u)].xyz + eight(li);
   u += transpose(frR(b)) * adn[ax(k, 6u)].xyz; // build 146: and the other bodies' flow (airV), in its body's frame
   let KJ = (D.c.w * adn[adyn(k, 3u)].x) * cross(u, apan(k, 6u).xyz);
   adn[adyn(k, 4u)] = vec4<f32>(KJ, dot(KJ, adn[adyn(k, 0u)].xyz)); adn[adyn(k, 5u)] = vec4<f32>(dot(KJ, apan(k, 7u).xyz), 0.0, 0.0, 0.0);

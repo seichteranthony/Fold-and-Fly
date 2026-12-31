@@ -820,7 +820,7 @@ FBF.accept = (function () {
             if (flp.added === 9) { const k = nS + adds[6]; O4.brk[k] |= 1; dev.queue.writeBuffer(E.buf.mrk, k * 4, new Uint32Array([g3.m[k] | 1])); } // build 149: the flap on the stick with no glue loses its last glue line, on the GPU and on the CPU step. In the next step it starts as a loose square from its sheet
             g3 = await stepGPU(71, null); F.cpuStep.step(O4, inp);
             const a1 = new Float32Array(await grab('pap', 0, E.papBytes)), go = new Float32Array(await grab('old', 0, n * 48 + 16)), gt = new Float32Array(await grab('trn', 0, n * 32));
-            const Ox = { St: St, x: new Float64Array(n * 3), xm: new Float64Array(n * 3), q: new Float64Array(n * 4), brk: g3.m, pc: { lab: q0 }, pap: Float64Array.from(a0) };
+            const Ox = { St: St, x: new Float64Array(n * 3), xm: new Float64Array(n * 3), q: new Float64Array(n * 4), brk: g3.m, pc: { lab: q0 }, pap: Float64Array.from(a0), cnt: O.cnt };
             for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { Ox.x[i * 3 + c] = g3.p[i * 8 + c] + g3.p[i * 8 + 4 + c]; Ox.xm[i * 3 + c] = go[i * 12 + c] + go[i * 12 + 4 + c]; } for (let c = 0; c < 4; c++) Ox.q[i * 4 + c] = gt[i * 8 + c]; }
             F.cpuStep.paper(Ox, go[n * 12], inp.acc, null);
             for (let s = 0; s < St.nQ; s++) {
@@ -871,7 +871,7 @@ FBF.accept = (function () {
                 const p4 = await pass(50); sh.back = loose.every((s) => p4.v[2 * s] === 50 && p4.v[2 * s + 1] === 50) && p4.o[0] === 0 && p4.o[2] === 0; // the flight at an older step: each time starts again
                 if (sh.cand >= 0) { // the leave, as the step's input: the GPU's step against the CPU step's paper() from the GPU's own state
                   const sL = sh.cand, q1 = new Uint32Array(await grab('pcs', 0, n * 4)), gL = await stepGPU(72, null, n + sL), aL = new Float32Array(await grab('pap', 0, E.papBytes)), goL = new Float32Array(await grab('old', 0, n * 48 + 16)), gtL = new Float32Array(await grab('trn', 0, n * 32));
-                  const OL = { St: St, x: new Float64Array(n * 3), xm: new Float64Array(n * 3), q: new Float64Array(n * 4), brk: gL.m, pc: { lab: q1 }, pap: Float64Array.from(a1) };
+                  const OL = { St: St, x: new Float64Array(n * 3), xm: new Float64Array(n * 3), q: new Float64Array(n * 4), brk: gL.m, pc: { lab: q1 }, pap: Float64Array.from(a1), cnt: O.cnt };
                   for (let i = 0; i < n; i++) { for (let c = 0; c < 3; c++) { OL.x[i * 3 + c] = gL.p[i * 8 + c] + gL.p[i * 8 + 4 + c]; OL.xm[i * 3 + c] = goL[i * 12 + c] + goL[i * 12 + 4 + c]; } for (let c = 0; c < 4; c++) OL.q[i * 4 + c] = gtL[i * 8 + c]; }
                   CS.paper(OL, goL[n * 12], inp.acc, null, n + sL);
                   sh.K = aL[sL * PP + 3]; sh.cK = OL.pap[sL * PP + 3]; for (let t = 0; t < PP; t++) if (t !== 3 && aL[sL * PP + t] !== 0) sh.rows++; // only its kind stays

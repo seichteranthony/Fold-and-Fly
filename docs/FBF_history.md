@@ -5184,3 +5184,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **What it is now.** The workers add up in pairs, and then the pairs in pairs. So 16 shares take 4 turns. The same change went into four more parts of the step that add up in this way. The physics is the same. The numbers move in their last digits only.
 
 **Checks here.** All unit tests in `test/unit.js`. On the software GPU: the first start's check beside the step of build 382, right, the farthest joint 0.12 um off, no break differs; the growth's check and the nosedive of the accept test, right. Not seen on a phone.
+
+### Build 393: the air in eights (2026-12-30)
+
+**Why.** With the exact solve and the sweep cheaper, the air was the next large part of a step in calm flight: 0.79 ms on Tony's phone, and four of its sixteen kernels took most of that.
+
+**What it was.** The wing pushes on the air as a whole, so the flow at each panel of paper is a sum over all other panels, up to 405. Each panel had a worker group of its own. It read its row of the matrix, and then spent more than half of its work on adding up what its 64 workers had. Two of the four kernels add the flow of parts that broke off. In calm flight there are none, and those two did all of the adding up for nothing.
+
+**What it is now.** Eight panels share a worker group. It reads the common numbers once for all eight, and asks for eight numbers of a row at a time, so it waits less often. The two kernels for broken parts only pass the numbers on while the plane is whole. By the open driver's count that is about a third of the work. The physics is the same.
+
+**Checks here.** All unit tests in `test/unit.js`. On the software GPU: the air's check against the CPU's air, each joint's force within 0.043 uN of forces up to 23 mN; four pieces with their own air, within 0.051 uN; the first start's check beside the step of build 382, right, the farthest joint 0.08 um off, no break differs. Not seen on a phone.
