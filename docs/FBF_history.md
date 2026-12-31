@@ -5103,3 +5103,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **Both tests have one frame** (`test/arena.js`), which was the combat test's own. Its rounds are the same, but Pip has his small slingshot alone in each of them, whatever the player's cards are. The options have the three tests in one row now.
 
 **Checks here.** 930 of 930 tests in `test/unit.js`, nine of them new. On the software GPU, with the game's own page: each of the 39 rounds with two engines and each of the 10 with five came out right at least once on the way to this build, with no GPU error. That was on build 383 with these changes. On build 385 with them, five rounds were flown again. The rounds take some 14 minutes of flight together. Six rounds of the combat test on the new frame came out right, two of them with the same end again from their log. A plane of five engines with a crew of two and a medium slingshot: a combat test of build 382 took both of the crew and the gun off it, and after one round of either test of this build all of it stood as before. The look of the options with three buttons in a row was not seen in a browser or on a phone, and neither was the test.
+
+### Build 387: the blocks in packs (2026-12-30)
+
+**Why.** Tony, 2026-12-25: "Fix whatever is late first." With build 385 the heavy steps near trees became fewer. The largest cost that every step has, also in free flight, was then one part of the math: the exact solve of the plane's blocks. It keeps the long parts of the plane stiff in one step, and it took a quarter of a step in calm flight.
+
+**What it was.** The plane falls into some 270 blocks of joints, and the solve takes them out one level after the other, 27 levels down and 27 back. Each level was a job of its own for the GPU, and each job waited for the one before it. The GPU spent most of that time on waiting for its main memory: with fewer jobs of more levels each the phone was slower still, since such a job read and wrote the main memory as well.
+
+**What it is now.** A few blocks that hang together make a pack, and one worker group of the GPU keeps all of a pack's numbers in its own small and fast memory. The packs need 7 jobs in a row for the largest plane, 5 for one with two to four engines, and 3 for the start plane. The physics is the same: the solve is exact in any order.
+
+**Checks here.** All unit tests in `test/unit.js`, three of them new. On the software GPU: the solve of each size of the plane beside the exact one, within 0.03 um of moves up to 90 um; the first start's check beside the step of build 382, right, the farthest joint 0.06 um off, no break differs. Its times say nothing of a phone. Not seen on a phone.

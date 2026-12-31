@@ -1788,10 +1788,10 @@ fn peel(s: u32) { // square s's glued edges at the slot's end (test/cpu_step.js'
 // - blkK adds up each edge's stiffness, on the turn and the shift of its later block against its earlier one, from the links that cross between the two as they are on and stand now, and writes the matrix between the two blocks
 // - blkA adds up, in a frame in pieces, each block's links to joints that take no part
 // - blkD adds up each block's own matrix (its joints' inertia, the air's damping, their contacts, and its edges) and its right side, the gradient's force on its shift and its turn
-// - the blocks are solved together exactly, a level of blocks after the other (no two of a level share an edge): what its going changes in the blocks that are left (blkL); then the answers, the last
-//   level first (blkB). blkT does this for the last levels, which hold few blocks each, in one workgroup
+// - the blocks are solved together exactly, in packs (build 387): a workgroup holds all matrices of a few blocks that hang together, takes one block after the other out of them, and says what that takes from the blocks of the packs above
+//   (blkP); then the answers, the highest pack first (blkU)
 // - blkZ gives each joint its block's move. The line search takes the length, for each piece, as before.
-// Numbers: D.b = where in blt the joints' blocks, the blocks, the edges and the edges' lanes start; D.u = the levels, the answers' lanes, the places, the targets; D.v = the pairs, and in blm the joints' part, the blocks' matrices (7 vec4s each), their right
+// Numbers: D.b = where in blt the joints' blocks, the blocks, the edges and the edges' lanes start; D.v = in blm (from its second number on) the joints' part, the blocks' matrices (7 vec4s each), their right
 // sides (2 each); D.w = the edges' stiffness (7 each), the matrices between two blocks (9 each), the count of blocks, the blocks' links to joints that take no part (7 each)
 const DIAG = 0x40000000u; const FRESH = 0x80000000u; // a target's word (proc/blocks.js): a block's own matrix; a place that starts from zero
 struct B3 { a: mat3x3<f32>, b: mat3x3<f32>, c: mat3x3<f32>, } // a symmetric 6 by 6 [[a, b], [b^T, c]], or its factor's inverse [[a, 0], [b, c]]
@@ -1800,8 +1800,6 @@ const Z3 = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
 fn rd7(o: u32) -> B3 { let p = blm[o]; let q = blm[o + 1u]; let r = blm[o + 2u]; let s = blm[o + 3u]; let t = blm[o + 4u]; let u = blm[o + 5u]; let v = blm[o + 6u];
   return B3(mat3x3<f32>(p.xyz, q.xyz, r.xyz), mat3x3<f32>(s.xyz, t.xyz, u.xyz), mat3x3<f32>(vec3<f32>(p.w, q.w, r.w), vec3<f32>(s.w, t.w, u.w), v.xyz)); }
 fn wr7(o: u32, M: B3) { blm[o] = vec4<f32>(M.a[0], M.c[0].x); blm[o + 1u] = vec4<f32>(M.a[1], M.c[0].y); blm[o + 2u] = vec4<f32>(M.a[2], M.c[0].z); blm[o + 3u] = vec4<f32>(M.b[0], M.c[1].x); blm[o + 4u] = vec4<f32>(M.b[1], M.c[1].y); blm[o + 5u] = vec4<f32>(M.b[2], M.c[1].z); blm[o + 6u] = vec4<f32>(M.c[2], 0.0); }
-fn rd9(o: u32) -> B4 { let p = blm[o]; let q = blm[o + 1u]; let r = blm[o + 2u]; let s = blm[o + 3u]; let t = blm[o + 4u]; let u = blm[o + 5u]; let v = blm[o + 6u]; let w = blm[o + 7u]; let x = blm[o + 8u];
-  return B4(mat3x3<f32>(p.xyz, q.xyz, r.xyz), mat3x3<f32>(s.xyz, t.xyz, u.xyz), mat3x3<f32>(v.xyz, w.xyz, x.xyz), mat3x3<f32>(vec3<f32>(p.w, q.w, r.w), vec3<f32>(s.w, t.w, u.w), vec3<f32>(v.w, w.w, x.w))); }
 fn wr9(o: u32, M: B4) { blm[o] = vec4<f32>(M.a[0], M.d[0].x); blm[o + 1u] = vec4<f32>(M.a[1], M.d[0].y); blm[o + 2u] = vec4<f32>(M.a[2], M.d[0].z); blm[o + 3u] = vec4<f32>(M.b[0], M.d[1].x); blm[o + 4u] = vec4<f32>(M.b[1], M.d[1].y); blm[o + 5u] = vec4<f32>(M.b[2], M.d[1].z);
   blm[o + 6u] = vec4<f32>(M.c[0], M.d[2].x); blm[o + 7u] = vec4<f32>(M.c[1], M.d[2].y); blm[o + 8u] = vec4<f32>(M.c[2], M.d[2].z); }
 fn bof(j: u32) -> u32 { return blt[D.b.x + j]; } // joint j's block
@@ -1871,7 +1869,7 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
     } } }
   blm[b].z = any; if (any > 0.5) { wr7(D.w.w + 7u * b, K); }
 }
-@compute @workgroup_size(64) fn blkD(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each block's own matrix and right side, after grad and blkK, and its factor (factor). blkDF, with no contact code, is free flight's
+@compute @workgroup_size(64) fn blkD(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each block's own matrix and right side, after grad and blkK. blkDF, with no contact code, is free flight's
   // Build 373: a lane a joint or an edge of the block (proc/blocks.js's own, at D.a.x), and the block's first lane adds its lanes up in their order. Up to build 372 a block's thread took its joints and its edges one after the other: 0.12 ms a run on the phone, and 0.40 in a slot with contacts, where it also read through every link of each joint for its points
   if (spare(li)) { return; }
   let o = D.a.x + 128u * wg.x + 2u * li; let it = blt[o]; let w = blt[o + 1u]; let m = (w >> 8u) & 255u; let live = m > 0u; let b = w >> 16u; let c0 = bctr(b); let on = live && blm[b].y >= 0.5; let hh = hstep();
@@ -1894,57 +1892,98 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   workgroupBarrier();
   if (!live || li != (w & 255u)) { return; }
   let md = D.v.z + 7u * b; let my = D.v.w + 2u * b;
-  if (!on) { wr7(md, B3(I3, Z3, I3)); wr7(bfac(b), B3(I3, Z3, I3)); blm[my] = vec4<f32>(0.0); blm[my + 1u] = vec4<f32>(0.0); blm[bzed(b)] = vec4<f32>(0.0); blm[bzed(b) + 1u] = vec4<f32>(0.0); return; } // no joint of it is in the step
+  if (!on) { wr7(md, B3(I3, Z3, I3)); blm[my] = vec4<f32>(0.0); blm[my + 1u] = vec4<f32>(0.0); return; } // no joint of it is in the step
   var p0 = wk[li]; var p1 = wk[64u + li]; var p2 = wk[128u + li]; var p3 = wk[192u + li]; var p4 = wk[256u + li]; var p5 = wk[320u + li]; var p6 = wk[384u + li];
   for (var l = li + 1u; l < li + m; l++) { p0 += wk[l]; p1 += wk[64u + l]; p2 += wk[128u + l]; p3 += wk[192u + l]; p4 += wk[256u + l]; p5 += wk[320u + l]; p6 += wk[384u + l]; f += wa[l].xyz; g += wb[l].xyz; }
   var K = B3(mat3x3<f32>(p0.xyz, p1.xyz, p2.xyz), mat3x3<f32>(p3.xyz, p4.xyz, p5.xyz), mat3x3<f32>(vec3<f32>(p0.w, p1.w, p2.w), vec3<f32>(p3.w, p4.w, p5.w), p6.xyz));
   if (blm[b].z > 0.5) { let H = rd7(D.w.w + 7u * b); K.a += H.a; K.b += H.b; K.c += H.c; } // blkA's
-  wr7(md, K); blm[my] = vec4<f32>(f, 0.0); blm[my + 1u] = vec4<f32>(g, 0.0); factor(b, K, f, g);
+  wr7(md, K); blm[my] = vec4<f32>(f, 0.0); blm[my + 1u] = vec4<f32>(g, 0.0);
 }
 fn chol3(A: mat3x3<f32>) -> mat3x3<f32> { // the inverse of A's Cholesky factor, a lower triangle P with P A P^T = 1. A pivot that the rounding took to nothing keeps a millionth of its own
   let i0 = 1.0 / sqrt(max(A[0].x, 1e-30)); let l1 = A[0].y * i0; let l2 = A[0].z * i0;
   let i1 = 1.0 / sqrt(max(A[1].y - l1 * l1, 1e-6 * A[1].y + 1e-30)); let l3 = (A[1].z - l2 * l1) * i1; let i2 = 1.0 / sqrt(max(A[2].z - l2 * l2 - l3 * l3, 1e-6 * A[2].z + 1e-30));
   return mat3x3<f32>(vec3<f32>(i0, -l1 * i0 * i1, (l1 * l3 * i1 - l2) * i0 * i2), vec3<f32>(0.0, i1, -l3 * i1 * i2), vec3<f32>(0.0, 0.0, i2));
 }
-// The solve (build 373): a level of blocks goes in one dispatch. Each block's factor (its factor's inverse, 7 vec4s) and its right side times that (2) stand beside its matrix, made anew wherever the matrix changes (factor: blkD and targetAt), so they are there when its level comes, and
-// each target multiplies the rows that it needs by them itself. Up to build 372 a level took three dispatches, one after the other: the factors, the rows, the targets. On the phone each costs some 13 us, whatever it does, and they were a fifth of a step
-fn bfac(b: u32) -> u32 { return D.w.w + 7u * (D.w.z + b); } // block b's factor's inverse
-fn bzed(b: u32) -> u32 { return D.w.w + 14u * D.w.z + 2u * b; } // and its right side times that
-fn factor(b: u32, M: B3, f: vec3<f32>, g: vec3<f32>) { // both, from its matrix M and its right side (f, g) as they stand
-  let P = chol3(M.a); let W = P * M.b; let Wt = transpose(W); let R = chol3(M.c - Wt * W); let Q = (-1.0) * (R * (Wt * P)); wr7(bfac(b), B3(P, Q, R)); let z = bzed(b); blm[z] = vec4<f32>(P * f, 0.0); blm[z + 1u] = vec4<f32>(Q * f + R * g, 0.0);
+// The solve (build 387; proc/blocks.js's packs): each block's row (its own matrix and the places to its later neighbors) is a part of one pack, and a pack's matrices fit into a workgroup's own memory. There the pack's blocks go, a level after the other with a barrier between: the rows' places times the
+// inverse of their block's factor, and then what that takes from the pack's other matrices. What it takes from the blocks of the packs above goes out, to a place of its own, and those packs add it up as they come in. So nothing waits for the GPU's main memory between two levels, and the solve takes 3 to 7 dispatches.
+// Up to build 386 (from build 373) each of the 26 or 27 levels of blocks was a dispatch down and one back up, and each of them waited for the one before: 0.92 to 1.20 ms a solve on Tony's phone, a quarter of a step in calm flight.
+// All matrices of a pack stand as wr9 has a place: [[a, b], [c, d]]. A block's own is symmetric, so its c is free, and holds its right side: the force in the first column and the moment in the second. So the same code takes from both kinds, and no lane waits for another kind's. Its factor's inverse [[P, 0], [Q, R]] stands as a = P, b = Q, d = R, and
+// beside it the right side times that, and in the end the block's answer
+const OWNS = 0x80000000u; const FACS = 0x40000000u; const TURN = 0x10000u; // in a matrix's word: a block's own; one that no block of the pack changes, so its factor comes at once
+var<workgroup> pm: array<array<vec4<f32>, 9>, PACK>; // the pack's matrices, 9 vec4s each
+var<workgroup> pw: array<u32, PACK>; // each one's word: a block's own: the block (14 bits), how many places of its row have their neighbor in the pack (8), how many outside (8, after those); a place: its block's own matrix (8), its later neighbor's in the pack (8), or 255 for one outside, and TURN when its edge stands the other way (blkK's row is that neighbor's)
+var<workgroup> pl: array<vec4<u32>, DEEP>; // the pack's levels: each one's first matrix, the one past its last, its first target's words, the word past them
+struct Nine { p: vec4<f32>, q: vec4<f32>, r: vec4<f32>, s: vec4<f32>, t: vec4<f32>, u: vec4<f32>, v: vec4<f32>, w: vec4<f32>, x: vec4<f32>, }
+fn open9(n: Nine) -> B4 { return B4(mat3x3<f32>(n.p.xyz, n.q.xyz, n.r.xyz), mat3x3<f32>(n.s.xyz, n.t.xyz, n.u.xyz), mat3x3<f32>(n.v.xyz, n.w.xyz, n.x.xyz), mat3x3<f32>(vec3<f32>(n.p.w, n.q.w, n.r.w), vec3<f32>(n.s.w, n.t.w, n.u.w), vec3<f32>(n.v.w, n.w.w, n.x.w))); }
+fn shut9(M: B4) -> Nine { return Nine(vec4<f32>(M.a[0], M.d[0].x), vec4<f32>(M.a[1], M.d[0].y), vec4<f32>(M.a[2], M.d[0].z), vec4<f32>(M.b[0], M.d[1].x), vec4<f32>(M.b[1], M.d[1].y), vec4<f32>(M.b[2], M.d[1].z), vec4<f32>(M.c[0], M.d[2].x), vec4<f32>(M.c[1], M.d[2].y), vec4<f32>(M.c[2], M.d[2].z)); }
+fn in9(o: u32) -> Nine { return Nine(blm[o], blm[o + 1u], blm[o + 2u], blm[o + 3u], blm[o + 4u], blm[o + 5u], blm[o + 6u], blm[o + 7u], blm[o + 8u]); }
+fn out9(o: u32, n: Nine) { blm[o] = n.p; blm[o + 1u] = n.q; blm[o + 2u] = n.r; blm[o + 3u] = n.s; blm[o + 4u] = n.t; blm[o + 5u] = n.u; blm[o + 6u] = n.v; blm[o + 7u] = n.w; blm[o + 8u] = n.x; }
+fn pk9(i: u32) -> Nine { let m = &pm[i]; return Nine((*m)[0], (*m)[1], (*m)[2], (*m)[3], (*m)[4], (*m)[5], (*m)[6], (*m)[7], (*m)[8]); }
+fn put9(i: u32, n: Nine) { let m = &pm[i]; (*m)[0] = n.p; (*m)[1] = n.q; (*m)[2] = n.r; (*m)[3] = n.s; (*m)[4] = n.t; (*m)[5] = n.u; (*m)[6] = n.v; (*m)[7] = n.w; (*m)[8] = n.x; }
+fn low3(L: mat3x3<f32>, v: vec3<f32>) -> vec3<f32> { return vec3<f32>(L[0].x * v.x, L[0].y * v.x + L[1].y * v.y, L[0].z * v.x + L[1].z * v.y + L[2].z * v.z); } // L v for a lower triangle L
+fn low33(L: mat3x3<f32>, M: mat3x3<f32>) -> mat3x3<f32> { return mat3x3<f32>(low3(L, M[0]), low3(L, M[1]), low3(L, M[2])); }
+fn up3(L: mat3x3<f32>, v: vec3<f32>) -> vec3<f32> { return vec3<f32>(L[0].x * v.x + L[0].y * v.y + L[0].z * v.z, L[1].y * v.y + L[1].z * v.z, L[2].z * v.z); } // L^T v
+fn factors(M: B4) -> Nine { // a block's own matrix with its right side: its factor's inverse, and the right side times that
+  let P = chol3(M.a); let W = low33(P, M.b); let R = chol3(M.d - transpose(W) * W); let Q = (-1.0) * low33(R, transpose(W) * P); return shut9(B4(P, Q, mat3x3<f32>(low3(P, M.c[0]), Q * M.c[0] + low3(R, M.c[1]), vec3<f32>(0.0)), R));
 }
-fn scaled(L: B3, M: B4) -> B4 { return B4(L.a * M.a, L.a * M.b, L.b * M.a + L.c * M.c, L.b * M.b + L.c * M.d); } // a place of the row of a block that goes, times its factor's inverse
-fn targetAt(t: u32) { // target t of the level: a block's own matrix with its right side, or the matrix between two blocks, less the products of the blocks that go
-  let q = D.u.w + 3u * t; let w = blt[q]; let id = w & 0x3fffffffu; let c1 = blt[q + 2u];
-  if ((w & DIAG) != 0u) {
-    let o = D.v.z + 7u * id; let y = D.v.w + 2u * id; var M = rd7(o); var f = blm[y].xyz; var g = blm[y + 1u].xyz;
-    for (var c = blt[q + 1u]; c < c1; c++) { let s = blt[D.v.x + 2u * c]; let p = blt[D.u.z + 2u * s]; let V = scaled(rd7(bfac(p)), rd9(D.w.y + 9u * s)); let ta = transpose(V.a); let tb = transpose(V.b); let tc = transpose(V.c); let td = transpose(V.d); M.a -= ta * V.a + tc * V.c; M.b -= ta * V.b + tc * V.d; M.c -= tb * V.b + td * V.d;
-      let u = bzed(p); let yf = blm[u].xyz; let yg = blm[u + 1u].xyz; f -= ta * yf + tc * yg; g -= tb * yf + td * yg; }
-    wr7(o, M); blm[y] = vec4<f32>(f, 0.0); blm[y + 1u] = vec4<f32>(g, 0.0); factor(id, M, f, g); return;
+fn task(o: u32) -> vec4<u32> { return vec4<u32>(blt[o], blt[o + 1u], blt[o + 2u], blt[o + 3u]); } // (its target, with 256 for a block's own matrix, 512 for its factor after it, and 65536 x its pairs; the first two pairs; where the others start)
+fn takes(r: vec4<u32>) -> Nine { // what the blocks that go take from a target, over its pairs of two places U and V of a block's row: U^T V. From a block's own (there V is U) also U^T times the right side of the block that goes, in its c
+  let own = (r.x & 256u) != 0u; let n = r.x >> 16u; var w = r.y; var A = Z3; var B = Z3; var C = Z3; var E = Z3; var F = vec3<f32>(0.0);
+  for (var k = 0u; k < n; k++) {
+    if (k == 1u) { w = r.z; } else if (k > 1u) { w = blt[r.w + k - 2u]; }
+    let U = open9(pk9(w & 255u)); let V = open9(pk9((w >> 8u) & 255u)); let z = &pm[w >> 16u]; let f = (*z)[6].xyz; let g = (*z)[7].xyz; let ta = transpose(U.a); let tb = transpose(U.b); let tc = transpose(U.c); let td = transpose(U.d);
+    A += ta * V.a + tc * V.c; B += ta * V.b + tc * V.d; E += tb * V.b + td * V.d; F += ta * f + tc * g; C[0] += tb * select(V.a[0], f, own) + td * select(V.c[0], g, own); C[1] += tb * V.a[1] + td * V.c[1]; C[2] += tb * V.a[2] + td * V.c[2];
   }
-  let o = D.w.y + 9u * id; var M = B4(Z3, Z3, Z3, Z3); if ((w & FRESH) == 0u) { M = rd9(o); }
-  for (var c = blt[q + 1u]; c < c1; c++) { let s = blt[D.v.x + 2u * c]; let r = blt[D.v.x + 2u * c + 1u]; let L = rd7(bfac(blt[D.u.z + 2u * s])); let U = scaled(L, rd9(D.w.y + 9u * s)); let V = scaled(L, rd9(D.w.y + 9u * r)); let ta = transpose(U.a); let tb = transpose(U.b); let tc = transpose(U.c); let td = transpose(U.d); M.a -= ta * V.a + tc * V.c; M.b -= ta * V.b + tc * V.d; M.c -= tb * V.a + td * V.c; M.d -= tb * V.b + td * V.d; }
-  wr9(o, M);
+  if (own) { C = mat3x3<f32>(F, C[0], vec3<f32>(0.0)); } return shut9(B4(A, B, C, E));
 }
-fn answers(li: u32, ch: u32) { // the answers of the blocks in workgroup ch of the lanes' table (proc/blocks.js's back), from those of their later neighbors, in their right sides' places: a lane takes a place of a block's row times that neighbor's answer, and the block's first lane adds its lanes up. Up to build 372 one thread took a block's whole row, up to 15 places, one after the other
-  let o = D.u.y + 128u * ch + 2u * li; let s = blt[o]; let w = blt[o + 1u]; let m = (w >> 8u) & 255u; var t = vec4<f32>(0.0); var u = vec4<f32>(0.0);
-  if (m > 0u && s != NONE) { let V = rd9(D.w.y + 9u * s); let x = D.v.w + 2u * blt[D.u.z + 2u * s + 1u]; let ef = blm[x].xyz; let eg = blm[x + 1u].xyz; t = vec4<f32>(V.a * ef + V.b * eg, 0.0); u = vec4<f32>(V.c * ef + V.d * eg, 0.0); }
-  wa[li] = t; wb[li] = u;
-  workgroupBarrier();
-  if (m > 0u && li == (w & 255u)) {
-    var rf = vec3<f32>(0.0); var rg = vec3<f32>(0.0); for (var l = li; l < li + m; l++) { rf += wa[l].xyz; rg += wb[l].xyz; }
-    let p = w >> 16u; let L = rd7(bfac(p)); let z = bzed(p); let f = blm[z].xyz - L.a * rf; let g = blm[z + 1u].xyz - (L.b * rf + L.c * rg); let x = D.v.w + 2u * p; blm[x] = vec4<f32>(transpose(L.a) * f + transpose(L.b) * g, 0.0); blm[x + 1u] = vec4<f32>(transpose(L.c) * g, 0.0);
+fn backs(li: u32, deep: u32) { // the pack's answers, its last level first: a block's answer stands in its right side's place, and then each row of a lower level that has a place for that block takes its part off its own right side. A row's later neighbors are all neighbors of each other, so no two of them stand on one level, and no two lanes write one right side
+  for (var l = deep; l > 0u; l--) {
+    let b = pl[l - 1u];
+    for (var i = b.x + li; i < b.y; i += 64u) { let w = pw[i]; if (w < OWNS) { continue; }
+      let L = open9(pk9(i)); let f = vec4<f32>(up3(L.a, L.c[0]) + transpose(L.b) * L.c[1], 0.0); let g = vec4<f32>(up3(L.d, L.c[1]), 0.0); pm[i][6] = f; pm[i][7] = g; let o = D.v.w + 2u * (w & 16383u); blm[o] = f; blm[o + 1u] = g; }
+    workgroupBarrier();
+    if (l == 1u) { break; }
+    for (var i = li; i < b.x; i += 64u) { let w = pw[i]; let c = (w >> 8u) & 255u; if (w >= OWNS || c < b.x || c >= b.y) { continue; }
+      let V = open9(pk9(i)); let x = &pm[c]; let f = (*x)[6].xyz; let g = (*x)[7].xyz; let y = &pm[w & 255u]; (*y)[6] -= vec4<f32>(V.a * f + V.b * g, 0.0); (*y)[7] -= vec4<f32>(V.c * f + V.d * g, 0.0); }
+    workgroupBarrier();
   }
-  workgroupBarrier();
 }
-@compute @workgroup_size(64) fn blkL(@builtin(global_invocation_id) gi: vec3<u32>) { if (rests()) { return; } let t = D.a.x + gi.x; if (t < D.a.y) { targetAt(t); } } // a wide level on the way down, a thread a target (D.a: its first target, the one past its last)
-@compute @workgroup_size(64) fn blkB(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { if (urests(li)) { return; } answers(li, D.a.x + wg.x); } // a wide level's answers
-@compute @workgroup_size(64) fn blkT(@builtin(local_invocation_index) li: u32) { // the levels from D.a.x on, down and back up, in one workgroup: its lanes share each level's work, and storageBarrier holds them until all of it is written
+@compute @workgroup_size(64) fn blkP(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // a level of packs on the way down, a workgroup a pack (D.a.x: the first one's head in blt). The one at the top goes back up at once
   if (urests(li)) { return; }
-  for (var l = D.a.x; l < D.a.y; l++) { let o = D.u.x + 6u * l + 4u; for (var t = blt[o] + li; t < blt[o + 1u]; t += 64u) { targetAt(t); } storageBarrier(); }
-  for (var l = D.a.y; l > D.a.x; l--) { let c1 = ubl(D.a.z + 2u * l - 1u, li); for (var c = ubl(D.a.z + 2u * l - 2u, li); c < c1; c++) { answers(li, c); } storageBarrier(); }
+  let h = D.a.x + 8u * wg.x; let w0 = blt[h]; let m = w0 & 255u; let deep = (w0 >> 8u) & 255u; let s0 = blt[h + 1u]; let l0 = blt[h + 2u];
+  if (li < deep) { pl[li] = task(l0 + 4u * li); }
+  for (var i = li; i < m; i += 64u) { // the matrices as blkD and blkK have them, with what the packs below took from them (two of these a turn, so that one wait does for both)
+    let s = s0 + 4u * i; let a = blt[s]; let w = blt[s + 2u]; let own = w >= OWNS; let b = select(a + 7u, D.v.w + 2u * (w & 16383u), own); pw[i] = w;
+    var n = Nine(blm[a], blm[a + 1u], blm[a + 2u], blm[a + 3u], blm[a + 4u], blm[a + 5u], blm[a + 6u], blm[b], blm[b + 1u]); if (own) { let q = n.v; n.v = vec4<f32>(n.w.xyz, q.x); n.w = vec4<f32>(n.x.xyz, q.y); n.x = vec4<f32>(0.0, 0.0, 0.0, q.z); } else if ((w & TURN) != 0u) { let M = open9(n); n = shut9(B4(transpose(M.a), transpose(M.c), transpose(M.b), transpose(M.d))); }
+    let c1 = blt[s + 5u]; for (var c = blt[s + 1u]; c < c1; c += 2u) { let y = in9(blt[c]); let z = in9(blt[c + 1u]); n.p += y.p + z.p; n.q += y.q + z.q; n.r += y.r + z.r; n.s += y.s + z.s; n.t += y.t + z.t; n.u += y.u + z.u; n.v += y.v + z.v; n.w += y.w + z.w; n.x += y.x + z.x; }
+    if (own && (w & FACS) != 0u) { n = factors(open9(n)); }
+    put9(i, n);
+  }
+  workgroupBarrier();
+  for (var l = 0u; l < deep; l++) {
+    let b = pl[l]; let first = task(b.z + 4u * li); // (the targets' words come while the rows are at work)
+    for (var i = b.x + li; i < b.y; i += 64u) { let w = pw[i]; if (w >= OWNS) { continue; } let L = open9(pk9(w & 255u)); let M = open9(pk9(i)); put9(i, shut9(B4(low33(L.a, M.a), low33(L.a, M.b), L.b * M.a + low33(L.d, M.c), L.b * M.b + low33(L.d, M.d)))); } // the level's rows
+    workgroupBarrier();
+    for (var t = b.z + 4u * li; t < b.w; t += 256u) { var r = first; if (t >= b.z + 256u) { r = task(t); } // and what they take from the pack's later blocks
+      let y = takes(r); let i = r.x & 255u; let z = pk9(i); var n = Nine(z.p - y.p, z.q - y.q, z.r - y.r, z.s - y.s, z.t - y.t, z.u - y.u, z.v - y.v, z.w - y.w, z.x - y.x); if ((r.x & 512u) != 0u) { n = factors(open9(n)); } put9(i, n); }
+    workgroupBarrier();
+  }
+  if ((w0 >> 16u) != 0u) { backs(li, deep); return; }
+  let g0 = blt[h + 3u]; let n = blt[h + 4u]; let c0 = blt[h + 5u]; let k0 = blt[h + 6u];
+  for (var t = li; t < n; t += 64u) { let y = takes(task(g0 + 4u * t)); out9(c0 + 9u * t, Nine(-y.p, -y.q, -y.r, -y.s, -y.t, -y.u, -y.v, -y.w, -y.x)); } // what they take from the blocks of the packs above
+  for (var i = li; i < m; i += 64u) { out9(k0 + 9u * i, pk9(i)); } // and the pack's matrices wait for the way back
 }
-fn ubl(o: u32, li: u32) -> u32 { if (li == 0u) { wany = blt[o]; } return workgroupUniformLoad(&wany); } // a word of the blocks' tables, the same for the whole workgroup
+@compute @workgroup_size(64) fn blkU(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // a level of packs on the way back: their matrices, and off each right side what the answers outside of the pack make of its row
+  if (urests(li)) { return; }
+  let h = D.a.x + 8u * wg.x; let w0 = blt[h]; let m = w0 & 255u; let deep = (w0 >> 8u) & 255u; let s0 = blt[h + 1u]; let l0 = blt[h + 2u]; let k0 = blt[h + 6u];
+  if (li < deep) { pl[li] = task(l0 + 4u * li); }
+  for (var i = li; i < m; i += 64u) { let s = s0 + 4u * i; let w = blt[s + 2u]; let x = D.v.w + 2u * blt[s + 3u]; let f = blm[x].xyz; let g = blm[x + 1u].xyz; var n = in9(k0 + 9u * i); pw[i] = w;
+    if (w < OWNS && ((w >> 8u) & 255u) == 255u) { let V = open9(n); n.v = vec4<f32>(V.a * f + V.b * g, 0.0); n.w = vec4<f32>(V.c * f + V.d * g, 0.0); } put9(i, n); }
+  workgroupBarrier();
+  for (var i = li; i < m; i += 64u) { let w = pw[i]; if (w < OWNS) { continue; } let j0 = i + 1u + ((w >> 14u) & 255u); let j1 = j0 + ((w >> 22u) & 255u); var f = pm[i][6]; var g = pm[i][7]; for (var j = j0; j < j1; j++) { f -= pm[j][6]; g -= pm[j][7]; } pm[i][6] = f; pm[i][7] = g; }
+  workgroupBarrier();
+  backs(li, deep);
+}
 @compute @workgroup_size(64) fn blkZ(@builtin(global_invocation_id) gi: vec3<u32>) { // each joint's correction: its block's move
   if (rests()) { return; }
   let i = gi.x;
