@@ -1451,6 +1451,7 @@ require('./unit_combat.js')(F, test); // build 267: the combat test's own rules 
 require('./unit_weapons.js')(F, test); // the weapons test's own rules (test/unit_weapons.js runs alone too)
 require('./unit_place.js')(F, test); // where a flight is, kept beside its snapshot (test/unit_place.js runs alone too)
 require('./unit_paper.js')(F, test); // the paper start (test/unit_paper.js runs alone too)
+require('./unit_splash.js')(F, test); // the splash over an opening's start (test/unit_splash.js runs alone too)
 require('./unit_warps.js')(F, test); // the warps in the options, and the places of the buttons (test/unit_warps.js runs alone too)
 require('./unit_first.js')(F, test); // the first flight (test/unit_first.js runs alone too)
 require('./unit_lives.js')(F, test); // the birds' health on the altimeter (test/unit_lives.js runs alone too)

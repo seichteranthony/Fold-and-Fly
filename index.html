@@ -107,6 +107,17 @@ button:disabled { opacity: 0.55; }
 #optTabs button[aria-selected=true] { background: var(--sw) 0 0 / 100% 100% no-repeat; color: rgb(var(--sheet)); }
 #optBody { overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 #opts[hidden] { display: none; }
+/* the splash over the start of an opening (proc/splash.js). Its colors are the opening's own: the dart's page is always light. All that moves here moves by transform and opacity, so it goes on while the page works */
+#splash { position: fixed; z-index: 30; inset: 0; overflow: hidden; background: #f8f5ed; touch-action: none; } #splash[hidden] { display: none; } #splash.gone { pointer-events: none; }
+#splash img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s; will-change: transform; } #splash.seen img { opacity: 1; }
+#splash .far { animation: far 9s ease-in-out infinite alternate; } #splash .near { animation: near 9s ease-in-out infinite alternate; }
+@keyframes far { from { transform: scale(1.03); } to { transform: scale(1.005); } }
+@keyframes near { from { transform: translate(-1.1%, 0.5%) scale(1.12); } to { transform: translate(0.5%, 0) scale(1.015); } }
+#splash .air i { position: absolute; top: -30px; opacity: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M11 20C5 16 2.5 11 4.5 6.5 5.6 4 8.4 3.2 10 4.6L11 6.4 12.3 4.4C14.2 3 17 4.2 17.8 6.8 19 11.4 16 16.4 11 20Z' fill='%23f6b9c4' fill-opacity='.86'/%3E%3Cpath d='M11 19.4C10.4 15.6 10.6 12.4 11.2 9.4' fill='none' stroke='%23d98a9b' stroke-width='.9' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 100% 100%; } #splash.seen .air i { animation-name: petal; animation-timing-function: linear; animation-iteration-count: infinite; }
+@keyframes petal { 0% { opacity: 0; transform: translate(0, 0) rotate(0deg); } 8% { opacity: 1; } 30% { transform: translate(-11vw, 32vh) rotate(150deg); } 55% { transform: translate(-9vw, 60vh) rotate(215deg); } 88% { opacity: 1; } 100% { opacity: 0; transform: translate(-30vw, 112vh) rotate(430deg); } }
+#splash .rotor { position: absolute; left: calc(50% - 24px); bottom: calc(9% + env(safe-area-inset-bottom, 0px)); width: 48px; height: 48px; transition: opacity 0.3s; } #splash.gone .rotor { opacity: 0; } #splash .rotor svg { display: block; width: 100%; height: 100%; animation: rotor 1.1s linear infinite; }
+@keyframes rotor { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #splash .far, #splash .near, #splash.seen .air i { animation: none; } #splash .rotor svg { animation-duration: 4s; } }
 #dart { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: rgb(var(--base)); transition: opacity 0.4s; } #dart.gone { opacity: 0; } /* build 383 (proc/paper.js): the dart's page over the game's canvas. Only the options stand over it, and nothing does while an opening plays */
 #ui.dart > :not(#bottom):not(#opts), #ui.dart #bottom > :not(#helm), #ui.dart #levers, #ui.dart #engs, #ui.dart #warps, #ui.opening #bottom, #ui.opening #opts, #ui.dart #home, #ui.dart #hidePanels, #ui.dart #accept, #ui.dart #sendBird, #ui.dart #combat, #ui.dart #weapons { display: none; }
 #opts h3 { display: flex; align-items: center; gap: 6px; margin: 13px 0 6px; font: 400 19px/20px 'Fold Brush', system-ui, sans-serif; }
@@ -217,6 +228,264 @@ button:disabled { opacity: 0.55; }
 </style>
 </head>
 <body>
+<div id="splash" role="status" aria-label="Loading" hidden></div>
+<script>
+// ---- file: proc/store.js
+// The save's storage: localStorage, the one store that opens on Tony's phone page (a content: page in Chrome, where IndexedDB fails
+// to open its backing store). Build 94's save used it there too. A save is binary: 15 bits go in each character, so every character
+// is a plain one (0x20 to 0x801F). It writes in chunks of 64 KB, one chunk a frame (spec 14.4), into the slot that the newest save
+// does not use. The header goes last and names the slot, its size and a checksum, so a save cut short leaves the one before it whole.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.store = (function () {
+  'use strict';
+  const PRE = 'fbf2.', CB = 61440, CC = 32768; // bytes and characters in a whole chunk: 4096 groups of 15 bytes, 8 characters each
+  const U16 = new Uint16Array(CC), dec = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-16le', { ignoreBOM: true }) : null;
+  const W = { buf: new Uint8Array(0), len: 0, key: '', slot: 'a', i: 0, chunks: 0, sum: 0, busy: false, res: null, longest: 0, total: 0, last: null };
+  let ok = false, err = '';
+  function ls() { return globalThis.localStorage; }
+  function open() { // whether localStorage takes a write here
+    try { const s = ls(); s.setItem(PRE + 'probe', '1'); s.removeItem(PRE + 'probe'); ok = true; } catch (e) { ok = false; err = (e && e.name ? e.name + ': ' : '') + String(e && e.message || e); }
+    return Promise.resolve(ok);
+  }
+  function encode(src, a, b, out) { // bytes a .. b - 1 into 15-bit characters; returns the count
+    let acc = 0, nb = 0, o = 0;
+    for (let i = a; i < b; i++) { acc = (acc << 8) | src[i]; nb += 8; if (nb >= 15) { nb -= 15; out[o++] = ((acc >>> nb) & 0x7fff) + 0x20; acc &= (1 << nb) - 1; } }
+    if (nb > 0) out[o++] = ((acc << (15 - nb)) & 0x7fff) + 0x20;
+    return o;
+  }
+  function decode(s, dst, a, len) { // a chunk's characters back into len bytes at dst[a]
+    let acc = 0, nb = 0, o = a;
+    const end = a + len;
+    for (let i = 0; i < s.length && o < end; i++) { acc = (acc << 15) | (s.charCodeAt(i) - 0x20); nb += 15; while (nb >= 8 && o < end) { nb -= 8; dst[o++] = (acc >>> nb) & 0xff; } acc &= (1 << nb) - 1; }
+    return o - a;
+  }
+  function fnv(h, src, a, b) { for (let i = a; i < b; i++) h = Math.imul(h ^ src[i], 16777619) >>> 0; return h; } // FNV-1a, 32 bits
+  const chunkKey = (key, slot, i) => PRE + key + '.' + slot + i;
+  function header(key) { try { const h = JSON.parse(ls().getItem(PRE + key) || 'null'); return h && h.v === 1 ? h : null; } catch (e) { return null; } }
+  function chars(u16, n) { // a string of n characters from u16
+    if (dec) return dec.decode(u16.subarray(0, n));
+    let s = ''; for (let i = 0; i < n; i += 8192) s += String.fromCharCode.apply(null, u16.subarray(i, Math.min(n, i + 8192))); return s;
+  }
+  function writeChunk() {
+    const t = performance.now(), a = W.i * CB, b = Math.min(W.len, a + CB), n = encode(W.buf, a, b, U16);
+    W.sum = fnv(W.sum, W.buf, a, b);
+    try { ls().setItem(chunkKey(W.key, W.slot, W.i), chars(U16, n)); } catch (e) { stop(false, (e && e.name ? e.name + ': ' : '') + String(e && e.message || e)); return; }
+    W.i++;
+    const dt = performance.now() - t; W.total += dt; if (dt > W.longest) W.longest = dt;
+  }
+  function stop(good, why) {
+    if (!good) err = why;
+    W.busy = false; W.last = { ok: good, bytes: W.len, chunks: W.chunks, longest: W.longest, total: W.total, slot: W.slot };
+    const r = W.res; W.res = null; if (r) r(good);
+  }
+  function done() { // the header last: from here on a load reads this slot
+    try {
+      ls().setItem(PRE + W.key, JSON.stringify({ v: 1, slot: W.slot, bytes: W.len, chunks: W.chunks, sum: W.sum, by: FBF.BUILD.id, at: Date.now() }));
+      for (let i = W.chunks; ls().getItem(chunkKey(W.key, W.slot, i)) !== null; i++) ls().removeItem(chunkKey(W.key, W.slot, i)); // the chunks of an older, longer save in this slot
+    } catch (e) { stop(false, (e && e.name ? e.name + ': ' : '') + String(e && e.message || e)); return; }
+    stop(true, '');
+  }
+  function tick() { // one chunk a frame
+    if (!W.busy) return;
+    writeChunk();
+    if (!W.busy) return;
+    if (W.i < W.chunks) requestAnimationFrame(tick); else done();
+  }
+  function finish() { while (W.busy && W.i < W.chunks) writeChunk(); if (W.busy) done(); } // the rest of a save at once (the page hides)
+  function put(key, src, now) { // src: an ArrayBuffer, copied at once; now: write every chunk before returning (the page hides)
+    if (!ok) return Promise.resolve(false);
+    if (W.busy) { if (!now) return Promise.resolve(false); finish(); }
+    const bytes = new Uint8Array(src);
+    if (W.buf.length < bytes.length) W.buf = new Uint8Array(bytes.length);
+    W.buf.set(bytes); W.len = bytes.length; W.key = key;
+    const h = header(key); W.slot = h && h.slot === 'a' ? 'b' : 'a';
+    W.i = 0; W.chunks = Math.max(1, Math.ceil(W.len / CB)); W.sum = 2166136261; W.longest = 0; W.total = 0; W.busy = true;
+    const p = new Promise(function (r) { W.res = r; });
+    if (now) finish(); else requestAnimationFrame(tick);
+    return p;
+  }
+  function get(key) { // the newest whole save, or undefined
+    if (!ok) return Promise.resolve(undefined);
+    try {
+      const h = header(key); if (!h) return Promise.resolve(undefined);
+      const out = new Uint8Array(h.bytes);
+      for (let i = 0; i < h.chunks; i++) { const s = ls().getItem(chunkKey(key, h.slot, i)), a = i * CB, n = Math.min(CB, h.bytes - a); if (s === null || decode(s, out, a, n) !== n) return Promise.resolve(undefined); }
+      return Promise.resolve(fnv(2166136261, out, 0, out.length) === h.sum ? out.buffer : undefined);
+    } catch (e) { err = String(e && e.message || e); return Promise.resolve(undefined); }
+  }
+  function by(key) { const h = ok && header(key); return h && h.by || ''; } // build 256: the build that wrote the newest whole save. '': build 255 or one before it, or no save
+  function when(key) { const h = ok && header(key); return h ? h.at || Date.now() : 0; } // when the newest whole save was written (ms), or 0 with none. A save from before build 383 has no time and counts as new
+  return { open: open, put: put, by: by, when: when, get: get, ready: () => ok, error: () => err, last: () => W.last, busy: () => W.busy, encode: encode, decode: decode, CB: CB };
+})();
+
+</script>
+<script>
+// ---- file: proc/paper.js
+// The paper start (spec 4.2 and 10). Tony, 2026-12-30, 20:32 UTC, to "Should I put the new dart and both intros in the live game?": "Put them in" and "Put a skip button in options for the dart."
+// The dart, both openings and the scene at the tree are a page of their own (dartlab/), and they stay that. The game opens it in a frame over its canvas, before it asks for the GPU itself. So one device works at a time, and the dart's changes to the shared modules (its valley falls away, its magnet reaches farther) end with the frame.
+// - When (wants): the first start of all, a start with no saved flight, and a start more than a week after the last save (Tony, 2026-12-25: "If the play is away more than a week it's the paper start, else it holds your place with the match plane to resume"). And the button beside Home (ask; Tony, 2026-12-25: "There will be a paper start button").
+// - Which opening: Charlotte's house until it was seen, then the short one, once for each launch (Tony, 2026-12-30: "It's only run on launch"). A later paper start of the same visit begins with the wind.
+// - A paper start loses nothing (4.2): the parts of the saved flight, on the plane and in the stock, go into the plane that waits in the tree (count). With too few parts for the first plane, another dart flies.
+// - At the tree the dart's page hands over what there is (done), and proc/main.js's handOver starts the plane of those parts on the road below the tree. Skip dart (skip) leaves the dart with nothing changed: the saved flight goes on, or the start plane stands at the house.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.paper = (function () {
+  'use strict';
+  const F = FBF, PAGE = 'dartlab/index.html', WEEK = 7 * 864e5, PLAYED = 'fbf2.dart', PLACE = 'fbf2.road', HOUSE = 'acorn.house', ASK = 'fbf2.paper', PACKED = 'fbf2.packed', SILENT = 9000; // PAGE's own mark for her house is HOUSE. ASK and PACKED live as long as this visit. SILENT: ms after the page loaded in which the dart has to answer (Claude's number)
+  const get = (box, k) => { try { return globalThis[box].getItem(k); } catch (e) { return null; } }, put = (box, k, v) => { try { if (v === null) globalThis[box].removeItem(k); else globalThis[box].setItem(k, v); } catch (e) { /* this page's life alone */ } };
+  let run = null; // the dart while it flies: how it began, the parts it got, its frame, and heard: its page has asked for its host
+
+  function wants(qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), or '' (the plane). proc/splash.js asks it once, before the rest of the page is there
+    const asked = get('sessionStorage', ASK) === '1'; put('sessionStorage', ASK, null); if (/test/.test(location.hash) || /lab\/(index\.html)?$/.test(location.pathname)) return ''; for (const k of ['accept', 'self', 'night', 'bench', 'feathers']) if (qs.get(k) !== null) return '';
+    const open = () => { const h = get('localStorage', HOUSE) === '1' ? 'pack' : 'house'; put('sessionStorage', PACKED, '1'); return h; }; if (asked) return get('sessionStorage', PACKED) === '1' && get('localStorage', HOUSE) === '1' ? 'lift' : open();
+    put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || get('localStorage', PLAYED) !== '1' || now - at > WEEK ? open() : ''; // (at: 0 with no saved flight)
+  }
+  function count(buf) { // the parts of a saved flight: those of its plane as the GPU held it at that step (build 384; the newest read of it, before, could be some parts behind), and its stock. null: it is none that this build reads
+    buf = F.snapshot.older(buf); if (!buf || F.snapshot.check(buf, null)) return null; const u = new Uint32Array(buf, 0, F.LAYOUT.head), nS = u[5], m = u[4], pk = F.pickups.make(), g = F.snapshot.gpuPart(buf), M = new Uint32Array(buf, g.byteOffset + F.engine.stateAt({ n: u[3], nS: nS }, 'mrk'), 2 * m), o = { sticks: 0, paper: 0, worn: 0, bands: 0, blades: 0, loot: u.slice(32, 32 + F.loot.WORDS) }; F.snapshot.picks(buf, pk); // M: each part's mark, then its count of builds, which says what a square is made of
+    if (F.snapshot.where(buf).K[0] !== 0) for (let p = 0; p < m; p++) if (p < nS) { if ((M[p] & 96) === 0) o.sticks++; } else if (M[p] !== 255) { o.paper++; const k = F.loot.kindOf(M[m + p]); if (k > 0) { o.loot[k - 1] += F.loot.SQUARE; o.worn++; } } // (at home there is no plane but the free one.) worn (build 384): the squares of feathers. They count for the size of the next plane, which starts in paper. Their feathers come back, and handOver takes that paper off the stock again
+    o.sticks += pk.sticks; o.paper += pk.paper; o.bands = pk.bands; o.blades = pk.blades; return o;
+  }
+  function need(St) { const im = F.grown.image(St, F.grown.start(St), 0); return stood(St, im); } // the sticks and the squares of the first plane
+  function stood(St, im) { let a = 0, b = 0; for (let p = 0; p < St.nS + St.nQ; p++) if (im.mrk[p] === 0) { if (p < St.nS) a++; else b++; } return [a, b]; }
+  function form(St, h, most) { // the largest whole plane with its cabin that the parts h make and this device carries (proc/grow.js's forms), or 0: the first plane
+    let f = 0; for (let r = 2; r <= F.spider.ranks(St) && !(most > 0 && r > most); r++) { const g = 2 * (r - 1); let a = 0, b = 0; for (let p = 0; p < St.nS + St.nQ; p++) if ((St.fmP[p] >> g) & 1) { if (p < St.nS) a++; else b++; } if (a <= h.sticks && b <= h.paper) f = g; } return f;
+  }
+
+  // ---- The dart's page in its frame
+  function fly(G, how, saved) { // it resolves with what the dart brought to the tree, or null: skipped, or it could not play
+    return new Promise((res) => {
+      const el = document.createElement('iframe'), ui = document.getElementById('ui'), old = saved ? count(saved) : null; el.id = 'dart'; el.title = 'The paper dart'; el.allow = 'fullscreen; autoplay; clipboard-write'; ui.classList.add('dart'); label(true);
+      const end = (h, why) => { if (!run) return; const r = run; run = null; clearTimeout(r.wait); F.splash.open(); /* (where the dart could not come, the splash still stands) */ if (why) console.warn('the dart: ' + why); if (!why) put('localStorage', PLAYED, '1'); label(false); ui.classList.remove('dart', 'opening'); el.classList.add('gone'); setTimeout(() => { try { if (r.stop) r.stop(); } catch (e) { /* the frame goes anyway */ } el.remove(); res(h ? Object.assign(h, { loot: old && old.loot, worn: old ? old.worn : 0 }) : null); }, 450); }; // it fades to the page's paper, and then its GPU is free
+      run = { how: how, parts: old, el: el, end: end, wait: 0, heard: false, stop: null, skip: null }; ui.classList.toggle('opening', how !== 'lift'); el.onload = () => { if (run && !run.heard) run.wait = setTimeout(() => end(null, 'its page did not answer'), SILENT); }; el.onerror = () => end(null, 'its page did not load'); el.src = PAGE; G.canvas.after(el);
+    });
+  }
+  function host() { // what the dart's page gets when it runs in the game's frame (dartlab/page.js), or null: it runs by itself
+    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; return { how: r.how, parts: r.parts, teach: F.first.on(), quiet: !F.opts.O.sound, page: F.page, hand: F.hand, covered: F.splash.on(), open: F.splash.open, // covered: the splash stands over the page until it calls open
+      stop: (f) => { r.stop = f; }, skip: (f) => { r.skip = f; }, mode: (m) => { if (run === r) document.getElementById('ui').classList.toggle('opening', m === 'home'); }, done: (h) => r.end(h), fail: (why) => r.end(null, why) }; // mode: the options' button leaves the title and the opening alone
+  }
+  const label = (on) => { const b = document.getElementById('paper'); if (b) { b.textContent = on ? 'Skip dart' : 'Paper start'; } };
+  function press(G) { // the button in the options: it skips a dart that flies, and else it starts one. The flight is saved first, and the page starts again, so the dart gets the GPU for itself
+    if (run) { if (!(run.skip && run.skip())) run.end(null); return; } /* at the tree the plane is there already, so there a skip goes on to it (dartlab/page.js) */ if (G.testing || !G.run || G.arena) return; F.main.internals.save(performance.now(), true); put('sessionStorage', ASK, '1'); location.reload();
+  }
+  function clearing(G, s) { // no tree reaches over the plane's start on the road at the station s, and no rock lies there. s: none, then the one of the last hand-over
+    if (s === undefined) { s = parseFloat(get('localStorage', PLACE)); if (!(s > 0)) return; } else put('localStorage', PLACE, String(s)); if (!G.Wn.wood) return; const V = F.world.valleyOf(G.Wn.Wd), p = F.valley.road(V, s + 5 / V.S), o = { x: p.x, y: p.y, r: 7 }; G.Wn.wood.open = o; if (F.rocks) F.rocks.clear(o);
+  }
+  return { wants: wants, count: count, need: need, stood: stood, form: form, fly: fly, host: host, press: press, clearing: clearing, flies: () => !!run };
+})();
+
+</script>
+<script>
+// ---- file: render/quill.js
+// The page's own brush: the strokes of everything that is drawn on the page and not by the painter (the instruments of render/dials.js), as filled shapes for SVG. Nothing here runs in a frame: each part is made once.
+// Tony, 2026-12-15: "the final visual of this game is stylized caligraphy black brush on white paper forms the plane and all UI elements." And on the instruments of build 256, 2026-12-26: "The elements are there but the final result is not."
+// - A stroke is as wide as a flat brush leaves it that is held at one angle (NIB): thin along the brush's edge and thick across it. So a curve swells and thins by itself, and every ring, line, letter and digit has the same hand
+// - It lands, and it lifts off in bristles: toward its end the shape splits into thin hairs of different lengths, and light streaks run in it where the brush is dry
+// - The digits and letters are strokes too: each has its strokes in one box, and the page's font is made of the same ones (render/hand.js)
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.quill = (function () {
+  'use strict';
+  const NIB = -38 * Math.PI / 180, r2 = (v) => Math.round(v * 100) / 100; // the brush's angle on the paper (from the right, down is +)
+  const rnd = (seed) => { let s = (seed * 2654435761 + 1013904223) >>> 0; return () => { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 3266489917) >>> 0; return (s >>> 8) / 16777216; }; };
+  const CN = Math.cos(NIB), SN = Math.sin(NIB), nib = (dx, dy, thin) => thin + (1 - thin) * Math.abs(dy * CN - dx * SN) / (Math.sqrt(dx * dx + dy * dy) || 1); // the share of its width that the brush leaves on a way along dx, dy
+  function curve(d) { // a path of M, L and C (numbers apart by spaces or commas) as points
+    const out = [], q = d.match(/[MLC]|-?[\d.]+/g); let i = 0, c = 'M', x = 0, y = 0; const n = () => parseFloat(q[i++]);
+    while (i < q.length) { if (/[MLC]/.test(q[i])) c = q[i++]; if (c === 'M') { x = n(); y = n(); out.push([x, y]); c = 'L'; } else if (c === 'L') { const a = n(), b = n(); for (let k = 1; k <= 8; k++) out.push([x + (a - x) * k / 8, y + (b - y) * k / 8]); x = a; y = b; }
+      else { const a = n(), b = n(), e = n(), f = n(), g = n(), h = n(); for (let k = 1; k <= 14; k++) { const t = k / 14, u = 1 - t; out.push([u * u * u * x + 3 * u * u * t * a + 3 * u * t * t * e + t * t * t * g, u * u * u * y + 3 * u * u * t * b + 3 * u * t * t * f + t * t * t * h]); } x = g; y = h; } } return out;
+  }
+  function even(P, step) { // the same line with its points evenly apart
+    let L = 0; const A = [0]; for (let i = 1; i < P.length; i++) A.push(L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const n = Math.max(4, Math.ceil(L / step)), out = []; let j = 0;
+    for (let i = 0; i <= n; i++) { const s = L * i / n; while (j < P.length - 2 && A[j + 1] < s) j++; const w = A[j + 1] > A[j] ? (s - A[j]) / (A[j + 1] - A[j]) : 0; out.push([P[j][0] + (P[j + 1][0] - P[j][0]) * w, P[j][1] + (P[j + 1][1] - P[j][1]) * w]); } out.L = L; return out;
+  }
+  // One stroke along P (points, or a path), w px wide at the most. o: thin (the share of w that is left along the brush's edge), land and lift (px of the way over which it comes down and goes up), dry (the share of its way that is left at its end when it splits into hairs), rough (how uneven its edges are), streak (light streaks for each 100 px), press (t => a share), seed, even (true: no thick and thin), step (px between two points of its edge; none: by its width)
+  function stroke(P, w, o) {
+    o = o || {}; const Q = even(typeof P === 'string' ? curve(P) : P, o.step || Math.max(0.6, Math.min(2.2, w * 0.45))), n = Q.length, L = Q.L, R = rnd(o.seed || 1), thin = o.thin === undefined ? 0.28 : o.thin, land = Math.min(0.45 * L, o.land === undefined ? 1.3 * w : o.land), lift = Math.min(0.6 * L, o.lift === undefined ? 3 * w : o.lift), rough = o.rough === undefined ? 0.13 : o.rough, dry = o.dry === undefined ? 0.16 : o.dry;
+    const N = [], H = [], U = []; let ra = 0, rb = 0; const A = [], B = [];
+    for (let i = 0; i < n; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; N.push([-dy / l, dx / l]); const s = L * i / (n - 1), e = Math.max(0, L - s), k = o.even ? 1 : nib(dx, dy, thin); let p = (s < land ? 0.25 + 0.75 * Math.sin(0.5 * Math.PI * s / land) : 1) * (e < lift ? Math.pow(e / lift, 0.55) : 1); if (o.press) p *= o.press(i / (n - 1)); H.push(0.5 * w * k * p); U.push(i / (n - 1)); }
+    { const S = H.slice(); for (let i = 0; i < n; i++) { let a = 0, b = 0; for (let k = -3; k <= 3; k++) if (i + k >= 0 && i + k < n) { a += S[i + k]; b++; } H[i] = a / b; } }
+    const cut = dry > 0 && w > 1.6 ? Math.max(3, Math.round((1 - dry) * (n - 1))) : n - 1, at = (i, h) => r2(Q[i][0] + N[i][0] * h) + ' ' + r2(Q[i][1] + N[i][1] * h);
+    for (let i = 0; i <= cut; i++) { ra += 0.55 * (R() - 0.5 - 0.6 * ra); rb += 0.55 * (R() - 0.5 - 0.6 * rb); A.push(at(i, H[i] * (1 + 2 * rough * ra))); B.push(at(i, -H[i] * (1 + 2 * rough * rb))); }
+    let d = 'M' + A.concat(B.reverse()).join('L') + 'Z';
+    if (cut < n - 1) { const K = Math.max(3, Math.min(9, Math.round(1.1 * w))); for (let k = 0; k < K; k++) { const u = -1 + 2 * (k + 0.5) / K, h = 1.12 / K, thinOut = 0.5 + 0.9 * R(), i0 = Math.max(0, cut - 3), i1 = Math.min(n - 1, cut + Math.round((n - 1 - cut) * (0.35 + 0.65 * R()) * (1 - 0.25 * u * u))); if (i1 - i0 < 2) continue; const a = [], b = []; for (let i = i0; i <= i1; i++) { const g = i1 > cut ? Math.pow(1 - Math.max(0, i - cut) / (i1 - cut + 1), thinOut) : 1, m = H[Math.min(i, n - 1)] + 0.25 * (H[cut] - H[i]); a.push(at(i, m * (u + h * g))); b.push(at(i, m * (u - h * g))); } d += 'M' + a.concat(b.reverse()).join('L') + 'Z'; } } // the hairs
+    const streaks = Math.round((o.streak === undefined ? 3 : o.streak) * L / 100 * Math.min(1, w / 4)); for (let k = 0; k < streaks; k++) { const i0 = Math.floor((0.12 + 0.75 * R()) * cut), l = Math.round((4 + 18 * R()) / (L / (n - 1))), i1 = Math.min(cut - 1, i0 + l), u = 1.3 * (R() - 0.5), h = 0.05 + 0.07 * R(); if (i1 - i0 < 3) continue; const a = [], b = []; for (let i = i0; i <= i1; i++) { const g = Math.sin(Math.PI * (i - i0) / (i1 - i0)); a.push(at(i, H[i] * (u - h * g))); b.push(at(i, H[i] * (u + h * g))); } d += 'M' + a.concat(b.reverse()).join('L') + 'Z'; } // the light streaks run round the other way, so they are holes
+    return d;
+  }
+  const GLYPH = { // the digits and letters in a box 10 high: how far to the next one, then the strokes
+    0: [6.6, 'M4.6 0.9C2.4 0.2 0.5 2.6 0.5 5.4C0.5 8.2 1.7 10 3.2 9.9C5 9.8 6 7.4 5.9 4.6C5.8 2 4.8 0.4 3.2 0.6'], 1: [4.4, 'M0.7 2.7C1.7 2.2 2.5 1.2 3 0.1C2.9 3.4 2.7 6.8 2.4 10.1'], 2: [6.4, 'M0.7 2.7C1 0.6 4.8 -0.6 5.1 2.2C5.3 4.8 1.6 7.2 0.4 9.4C1.9 8.6 3.6 9.9 6 9'], 3: [6.2, 'M0.8 1.4C1.8 -0.3 5 -0.2 4.8 2.3C4.7 4 3.1 4.6 2.1 4.7C4.2 4.5 5.6 5.6 5.4 7.4C5.2 10 1.8 10.7 0.3 8.6'], 4: [6.6, 'M3.6 0C2.7 2.6 1.3 5 0.2 6.7C2.1 7 4.3 6.7 6.3 6.3', 'M4.6 3.6C4.5 6 4.2 8 3.9 10.3'],
+    5: [6.2, 'M1.7 0.7C1.6 2 1.3 3.2 1.1 4.5C2.7 3.5 5.3 4 5.2 6.9C5.1 9.8 1.8 10.7 0.2 8.8', 'M1.6 0.8C2.8 1 4.4 0.8 5.8 0.2'], 6: [6.4, 'M4.9 0.2C2.4 1.4 0.5 4.2 0.6 6.9C0.7 9.4 2.4 10.2 3.6 9.9C5.4 9.4 5.8 7 4.6 5.8C3.4 4.8 1.4 5.8 0.8 7.6'], 7: [6, 'M0.4 1C2 1.3 4.2 1 5.9 0.5C4.4 3.4 2.9 6.6 2.5 10.2'], 8: [6.4, 'M5.1 1.6C4 -0.4 1 0 1.1 2.2C1.2 4.4 5.3 5 5.3 7.5C5.1 10.4 0.6 10.5 0.5 7.8C0.5 5.6 4.6 4.2 5.1 1.6'], 9: [6.4, 'M5.1 2.4C4.6 0.2 1.6 -0.4 0.9 2C0.3 4.4 2.2 5.6 3.6 4.8C4.6 4.2 5 3 5.1 2.2C5.2 5 4.3 8 2.8 10.2'],
+    '.': [2.8, 'M1 8.9C1.3 9.2 1.5 9.5 1.6 9.9'], '+': [6.4, 'M0.7 5.9C2.2 5.8 3.8 5.7 5.4 5.4', 'M3.2 3.4C3.1 4.9 3 6.4 2.8 8.1'], '\u2212': [6.4, 'M0.7 5.8C2.1 6 3.8 5.7 5.4 5.4'], '/': [4.6, 'M3.9 0.6C2.9 4 1.7 7.4 0.5 10.6'], ' ': [3], m: [8.6, 'M0.5 5C1 6.4 0.9 8.2 0.7 10C1.2 7.6 2.3 5 3.4 5.3C4.5 5.7 4 8.2 3.9 10C4.4 7.6 5.5 5 6.6 5.4C7.7 5.9 6.9 8.6 7.8 10'], '%': [9, 'M6.6 0.4C4.9 3.8 3.2 7 1.7 10.2', 'M2.9 1C1.4 0.2 0.3 1.6 0.6 3C1 4.5 3 4.3 3.2 2.8C3.3 2 3.1 1.4 2.5 1.1', 'M7.2 6.2C5.8 5.6 4.8 7 5 8.3C5.4 9.9 7.4 9.7 7.6 8.2C7.7 7.3 7.4 6.6 6.8 6.3'], s: [5, 'M4 5.6C3 4.6 1 5 1.1 6.3C1.2 7.7 4 7.4 3.9 8.8C3.7 10.2 1.4 10.3 0.4 9.3'],
+    N: [7, 'M1.1 0.6C1.2 4 1 7 0.8 10', 'M1 0.3C2.4 3.6 4 7 5.6 9.9', 'M6 -0.2C5.7 3 5.6 6.6 5.6 9.6'], E: [6.2, 'M5.4 0.4C3.8 1 2.1 0.9 1 0.8C1.1 4 0.9 7 0.9 9.5C2.6 9.3 4.2 9.7 5.8 9', 'M1 5C2.4 4.9 3.4 5 4.7 4.5'], S: [6.2, 'M5.3 1.6C4.2 -0.4 1.1 0 1 2.4C0.9 4.8 5.4 5 5.3 7.6C5.2 10.5 1.6 10.6 0.4 8.3'], W: [8.6, 'M0.2 0.3C0.9 4 1.4 7 2.2 9.9', 'M4.3 2C3.6 4.6 2.8 7 2.2 9.7', 'M4.2 2.2C4.8 5 5.4 7.6 6.2 9.9', 'M8.3 -0.1C7.5 3 6.8 6.4 6.2 9.6'],
+    // The rest of the alphabet (build 270), for the words on the page: render/hand.js makes a font of it
+    A: [7, 'M3.6 0.2C2.6 3.6 1.5 7 0.2 10', 'M3.6 0.2C4.4 3.6 5.2 7 6.6 9.9', 'M1.4 6.6C2.8 6.6 4 6.4 5.4 6'], B: [6.4, 'M1.2 0.6C1.2 4 1 7 0.9 9.8', 'M1 0.9C3 -0.4 5.2 0.6 4.8 2.6C4.5 4 2.8 4.7 1.6 4.8C4 4.4 5.9 5.6 5.5 7.6C5.1 9.8 2.6 10.3 0.8 9.5'], C: [6.4, 'M5.6 1.6C4.4 -0.4 0.8 0.6 0.6 5C0.5 9.4 3.6 11 5.9 8.4'], D: [7, 'M1.2 0.5C1.2 4 1 7 0.9 9.8', 'M0.8 0.7C3.8 -0.4 6.4 1.6 6.2 4.9C6 8.4 3.2 10.4 0.7 9.6'], F: [5.8, 'M1.2 0.6C1.2 4 1 7 0.8 10.1', 'M1 0.8C2.4 1 4 0.9 5.6 0.3', 'M1.1 5C2.3 5 3.4 4.9 4.6 4.5'], G: [7, 'M5.7 1.6C4.4 -0.4 0.8 0.6 0.6 5C0.5 9.6 3.8 10.8 5.6 8.4', 'M3.6 5.7C4.6 5.8 5.4 5.7 6.2 5.5C6 7 5.9 8.6 5.7 10'], H: [7.2, 'M1.2 0.4C1.2 4 1 7 0.8 10', 'M6.1 0C5.9 3.4 5.8 6.8 5.8 10.1', 'M1.1 5.2C2.6 5.1 4.2 5 5.9 4.7'], I: [3, 'M1.6 0.3C1.5 3.6 1.4 7 1.2 10'], J: [5.2, 'M4 0.3C4 3.6 4.2 7 3.6 8.8C2.9 10.6 1 10.2 0.4 8.4'], K: [6.6, 'M1.2 0.4C1.2 4 1 7 0.8 10', 'M5.8 0.3C4.4 2.4 2.8 4.2 1.2 5.4C2.8 6 4.2 8.4 6.2 9.9'], L: [5.8, 'M1.3 0.3C1.2 3.6 1 7 0.9 9.5C2.6 9.3 4 9.6 5.6 8.9'], M: [8.6, 'M1.4 0.5C1.2 4 0.8 7 0.5 10', 'M1.3 0.4C2.2 3.2 3.2 5.8 4.1 8.4C5 5.6 6 3 7 0.3', 'M7 0.3C7.2 3.6 7.5 7 7.9 10'], O: [7, 'M3.9 0.4C1.6 0.2 0.5 2.8 0.5 5.4C0.5 8.2 1.8 10 3.4 9.9C5.4 9.7 6.4 7.4 6.2 4.6C6 2 5 0.5 3.2 0.7'], P: [6.2, 'M1.2 0.5C1.2 4 1 7 0.8 10.1', 'M0.9 0.9C3 -0.4 5.6 0.6 5.2 3C4.9 5 2.8 5.6 1.2 5.4'], Q: [7.2, 'M3.9 0.4C1.6 0.2 0.5 2.8 0.5 5.4C0.5 8.2 1.8 10 3.4 9.9C5.4 9.7 6.4 7.4 6.2 4.6C6 2 5 0.5 3.2 0.7', 'M3.8 7.2C4.6 8.4 5.4 9.6 6.8 10.4'], R: [6.6, 'M1.2 0.5C1.2 4 1 7 0.8 10', 'M0.9 0.9C3 -0.4 5.4 0.6 5 2.9C4.7 4.6 2.8 5.2 1.4 5.2C3 5.6 4.4 8.2 6.3 9.8'], T: [6.4, 'M0.2 1.2C2.2 1.3 4.6 0.9 6.6 0.3', 'M3.5 1C3.3 4 3.1 7.2 2.6 10.1'], U: [7, 'M1 0.3C0.9 3.4 0.3 8.8 2.4 9.7C4.6 10.4 5.5 7.4 5.8 0.2'], V: [6.4, 'M0.4 0.3C1.2 3.6 2 7 2.9 9.9C4 6.8 5 3.4 6.1 0'], X: [6.4, 'M0.6 0.4C2.2 3.4 4 7 6 9.9', 'M5.8 0.1C4 3.2 2.2 6.8 0.3 10'], Y: [6.2, 'M0.5 0.4C1.2 2.4 2 4.2 3 5.4C4 3.8 5 2 5.9 0', 'M3 5.3C2.9 7 2.8 8.6 2.6 10.1'], Z: [6.2, 'M0.6 1C2.4 1.2 4 0.9 5.6 0.5C3.8 3.6 1.8 6.8 0.4 9.6C2.2 9.1 4 9.8 6 9'],
+    a: [5.9, 'M4.6 5.5C3 4.2 0.8 5.6 0.7 7.8C0.7 10 2.8 10.4 4.4 7.6', 'M4.8 5C4.4 7 4.1 9 5.5 9.7'], b: [5.9, 'M1.4 0.2C1.2 3.6 0.9 7 0.9 9.6', 'M1 7.4C1.8 5 4.4 4.4 5 6.4C5.4 8.6 3 10.6 0.9 9.4'], c: [5, 'M4.5 5.7C3.2 4.3 0.9 5.6 0.7 7.7C0.6 9.9 3 10.4 4.7 9'], d: [6, 'M4.6 5.8C3.2 4.3 0.8 5.8 0.7 7.9C0.8 10.2 3 10.2 4.4 8', 'M5.2 0.2C4.9 3.4 4.3 8 5.6 9.7'], e: [5.2, 'M0.9 7.7C2.6 7.7 4.4 7 4.3 5.8C4.1 4.3 1.2 4.8 0.8 7.4C0.5 10 2.8 10.6 4.8 8.9'], f: [4.1, 'M4.4 0.9C3 -0.3 2.1 1.2 1.9 3.4C1.7 6 1.6 8 1.2 10.2', 'M0.2 4.9C1.5 4.9 2.6 4.8 3.8 4.4'], g: [5.9, 'M4.6 5.5C3.1 4.3 0.8 5.5 0.7 7.6C0.7 9.6 2.9 9.9 4.3 7.8', 'M4.8 5C4.7 8 4.9 11 4.1 12.6C3.1 14 1 13.7 0.3 12.3'], h: [6, 'M1.4 0.2C1.3 3.6 1 7 0.8 10', 'M0.9 7.6C1.8 5.4 4 4.2 4.4 6C4.6 7.4 4 9.4 5.4 9.8'], i: [2.9, 'M1.3 5C1.2 6.6 0.8 8.8 1.9 9.8', 'M1.5 2C1.6 2.4 1.8 2.8 1.9 3.2'], j: [3.2, 'M1.9 5C1.9 8 2.1 11 1.3 12.6C0.8 13.6 -0.2 13.6 -0.8 12.8', 'M2.1 2C2.2 2.4 2.4 2.8 2.5 3.2'], k: [5.6, 'M1.4 0.2C1.3 3.6 1 7 0.8 10', 'M4.6 4.8C3.4 6 2.2 6.9 1.1 7.4C2.6 7.8 3.6 9.2 5.3 9.8'], l: [2.8, 'M1.5 0.2C1.3 3.4 0.7 8.4 1.9 9.8'], n: [6, 'M0.7 5C1.1 6.4 1 8.2 0.8 10', 'M0.9 7.8C1.7 5.6 3.8 4.2 4.3 6C4.6 7.4 4 9.2 5.5 9.8'], o: [5.6, 'M3 4.9C1.4 4.6 0.5 6.2 0.6 7.7C0.7 9.6 1.9 10.2 3 9.8C4.6 9.2 5 7.4 4.5 6C4.2 5.1 3.4 4.8 2.6 5.1'], p: [5.9, 'M0.8 5C1.2 7.6 1 10.6 0.8 13.4', 'M1 7.2C1.9 5 4.4 4.4 4.9 6.4C5.3 8.6 2.8 10.6 1 9.2'], q: [5.9, 'M4.6 5.6C3.1 4.3 0.8 5.5 0.7 7.6C0.7 9.8 2.9 10 4.3 7.8', 'M4.9 5C4.7 7.8 4.6 10.6 4.7 13.4'], r: [4.3, 'M0.7 5C1.1 6.4 1 8.2 0.8 10', 'M0.9 7.6C1.5 5.8 2.6 4.6 4 5.2'], t: [4, 'M2.1 2C1.9 4.4 0.9 8.6 2 9.7C2.7 10.1 3.4 9.7 3.8 9.2', 'M0.2 4.9C1.4 4.9 2.6 4.8 3.7 4.4'], u: [6, 'M0.9 4.9C0.7 6.8 0.3 9.6 2 9.8C3.4 9.9 4.2 8.2 4.5 6.4', 'M4.7 4.9C4.5 6.8 4.2 9 5.6 9.7'], v: [5.1, 'M0.4 5C1 6.8 1.6 8.4 2.2 9.9C2.9 8.4 4.2 6.4 4.5 4.7'], w: [7.4, 'M0.4 5C0.8 6.9 1.1 8.4 1.7 9.9C2.4 8.4 3 7 3.4 5.6', 'M3.4 5.6C3.8 7.2 4.2 8.6 4.8 9.9C5.5 8.4 6.6 6.4 6.7 4.7'], x: [5.3, 'M0.7 5C2 6.4 3.4 8.6 4.9 9.7', 'M4.5 4.9C3.2 6.6 1.8 8.4 0.4 9.9'], y: [5.6, 'M0.7 5C0.8 6.8 1 8.6 2.4 8.6C3.6 8.6 4.2 7 4.5 5.2', 'M4.7 4.8C4.6 7.8 4.6 10.8 3.6 12.4C2.7 13.6 1 13.4 0.3 12.2'], z: [5.2, 'M0.7 5.3C2 5.5 3.2 5.2 4.5 4.9C3.2 6.6 1.6 8.2 0.4 9.7C1.9 9.3 3.4 10 4.9 9.3'], '\'': [2.2, 'M1.4 0.2C1.3 1 1.1 1.8 0.8 2.5'],
+    ',': [2.6, 'M1.4 8.9C1.6 10 1.2 11 0.5 11.8'], ':': [2.8, 'M1.2 5.4C1.4 5.7 1.5 6 1.6 6.4', 'M1 8.9C1.3 9.2 1.5 9.5 1.6 9.9'], '-': [4.2, 'M0.5 6.6C1.5 6.4 2.6 6.3 3.7 6'], '\u2013': [5.8, 'M0.5 6.6C2 6.3 3.6 6.4 5.3 6'], '\u00b7': [3, 'M1 5.9C1.3 6.2 1.6 6.6 1.7 7'], "'": [2.2, 'M1.5 -0.4C1.6 0.8 1.3 1.9 0.8 2.7'], '\u2019': [2.2, 'M1.5 -0.4C1.6 0.8 1.3 1.9 0.8 2.7'], '"': [3.8, 'M1.4 -0.3C1.4 0.8 1.2 1.8 0.9 2.6', 'M3 -0.4C3 0.7 2.8 1.7 2.5 2.5'], ';': [2.8, 'M1.2 5.4C1.4 5.7 1.5 6 1.6 6.4', 'M1.4 8.9C1.6 10 1.2 11 0.5 11.8'], '!': [3, 'M1.7 0.2C1.6 2.6 1.4 5 1.2 7.2', 'M1 8.9C1.2 9.2 1.3 9.5 1.4 9.9'], '?': [5.4, 'M0.6 2.4C1 0 4.6 -0.2 4.7 2.2C4.7 4.2 2.4 4.6 2.2 7.2', 'M2 8.9C2.2 9.2 2.3 9.5 2.4 9.9'], '(': [3.4, 'M2.9 -0.2C0.4 2.6 0.2 7.6 2.5 11.2'], ')': [3.4, 'M0.6 -0.2C3 2.6 3.2 7.6 0.8 11.2'], '\u00b0': [4, 'M2.2 0.3C0.6 0.1 0.2 2.8 1.7 3C3.3 3 3.5 0.6 1.9 0.4'], '\u21bb': [8, 'M6.4 3C5 1 1.6 1.2 0.9 4.4C0.3 8 3.4 10 5.6 8.8C7 8 7.3 6.6 7 5.4', 'M6.8 0.6C6.9 1.6 6.8 2.8 6.6 3.8C5.6 3.6 4.7 3.5 3.8 3.6'],
+  };
+  const made = new Map(); // each one is made once
+  function glyph(c, w) { const g = GLYPH[c], k = c + (w || ''); let d = made.get(k); if (d !== undefined) return d; d = g && g.length > 1 ? g.slice(1).map((d, i) => stroke(d, w || 2.05, { thin: 0.26, land: 0.9, lift: 1.6, dry: 0, rough: 0.08, streak: 0, seed: c.charCodeAt(0) + 31 * i })).join('') : ''; made.set(k, d); return d; }
+  const width = (t) => { let x = 0; for (const c of t) x += (GLYPH[c] || GLYPH[' '])[0]; return x; };
+  return { stroke: stroke, curve: curve, even: even, nib: nib, glyph: glyph, GLYPH: GLYPH, width: width, rnd: rnd };
+})();
+
+</script>
+<script>
+// ---- file: render/marks.js
+// The small signs on the page by the brush: the gear, the band's coil and the prop on the buttons, the corners of the full screen, the arrow to a bird off the screen, the blades of a pickup, and the tick of what the engines give.
+// Tony, 2026-12-29, 16:16 UTC: "Did you do the power and engine hide buttons and options button? and look for more that needs refined or represented." Up to build 314 the buttons had the brush's paper, and the signs on them were thin lines of one width
+// - Each is a few strokes of render/quill.js, made once as the page loads. A button's sign that is ready turns to gold leaf with a rim of ink, as the chevron of the next engine does (render/dials.js)
+// - shell.html holds a place for each: an element with data-mark. attach() draws them there. An SVG for a style's picture (render/page.js's SHARED) takes its colors from ink(paint, share) as they are now
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.marks = (function () {
+  'use strict';
+  const Q = FBF.quill, D = Math.PI / 180, INK = 'rgb(var(--ink))', PAPER = 'rgb(var(--paper))', LEAF = 'url(#glA)', at = (r, a) => [r * Math.sin(a * D), -r * Math.cos(a * D)], arc = (r, a, b, n) => Array.from({ length: n + 1 }, (_, i) => at(typeof r === 'function' ? r(i / n) : r, a + (b - a) * i / n));
+  const fill = (d, c, more) => '<path d="' + d + '" fill="' + c + '"' + (more || '') + '/>', svg = (x, y, w, h, s, W, H) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + [x, y, w, h].join(' ') + '" width="' + (W || w) + '" height="' + (H || h) + '" aria-hidden="true">' + s + '</svg>';
+  const rim = (d) => '<path d="' + d + '" fill="' + PAPER + '" stroke="' + PAPER + '" stroke-width="3.6" stroke-opacity="0.92" stroke-linejoin="round"/>'; // the paper round a sign that stands on the game with no button's paper under it (the prop from build 366 on, and the two powers from build 384 on). It is a part of the drawing, so a sign that spins costs no filter
+  const both = (d) => rim(d) + fill(d, INK, ' class="in"') + '<path class="au" d="' + d + '" fill="' + LEAF + '" stroke="' + INK + '" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke"/>'; // in ink, and in gold for when it is ready
+  function gear() { // eight teeth, each one press of the brush, on a ring of one stroke, and a drop of ink in the middle
+    let d = Q.stroke(arc((t) => 6.6 + 0.35 * Math.sin(7 * t), 20, 388, 44), 3.1, { seed: 31, thin: 0.6, land: 3, lift: 7, dry: 0.08, streak: 0 }); for (let i = 0; i < 8; i++) { const a = 45 * i + 4 * Math.sin(5 * i); d += Q.stroke([at(6.4, a), at(i % 3 ? 11 : 11.6, a)], i % 2 ? 4 : 4.4, { seed: i + 2, even: true, land: 0, lift: 1.4, dry: 0, rough: 0.14, streak: 0 }); }
+    return svg(-12, -12, 24, 24, both(d + Q.stroke(arc(0.9, 0, 400, 12), 2.2, { seed: 5, even: true, dry: 0, streak: 0 }))); }
+  function coil() { // a rubber band that is wound up: one stroke from its middle out, thicker as it goes, and it lifts off in hairs
+    return svg(-12, -12, 24, 24, both(Q.stroke(arc((t) => 1.2 + 9.2 * Math.pow(t, 0.92), 60, 60 + 360 * 2.6, 120), 3.1, { seed: 14, thin: 0.5, land: 3, lift: 13, dry: 0.09, rough: 0.1, streak: 0, press: (t) => 0.6 + 0.4 * t }))); }
+  const LOBE = (k) => 'M' + 0.4 * k + ' ' + -9.2 * k + 'C' + 7 * k + ' ' + -6.4 * k + ' ' + 5.2 * k + ' ' + -1.7 * k + ' 0 0C' + -5.2 * k + ' ' + 1.7 * k + ' ' + -7 * k + ' ' + 6.4 * k + ' ' + -0.4 * k + ' ' + 9.2 * k; // the game's prop: one S
+  function prop() { // an engine: the prop's circle in one stroke, and its S
+    const d = Q.stroke(arc((t) => 10.1 + 0.4 * Math.sin(6 * t), 28, 392, 48), 2, { seed: 77, thin: 0.45, land: 4, lift: 10, dry: 0.14, streak: 0 }) + Q.stroke(LOBE(0.98), 3.9, { seed: 78, dry: 0, thin: 0.55, land: 3, lift: 3, streak: 0 }); return svg(-12, -12, 24, 24, rim(d) + fill(d, INK) + '<circle r="1.5" fill="' + LEAF + '" stroke="' + INK + '" stroke-width="0.9"/>'); }
+  function full() { let d = ''; for (const [x, y] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) d += Q.stroke([[3.4 * x, 8.6 * y], [8.7 * x, 8.5 * y], [8.5 * x, 3 * y]], 3, { seed: 40 + 2 * x + y, thin: 0.55, land: 2, lift: 4, dry: 0, rough: 0.12, streak: 0 }); return svg(-12, -12, 24, 24, fill(d, INK), 20, 20); } // the four corners of a sheet
+  const ARROW = Q.stroke([[-10, -12.5], [2, -5.6], [17, 0.3]], 7.4, { seed: 3, thin: 0.7, land: 9, lift: 5, dry: 0, rough: 0.1, streak: 0 }) + Q.stroke([[-11, 12], [1, 6], [17.6, -0.6]], 6.6, { seed: 8, thin: 0.7, land: 10, lift: 4, dry: 0, rough: 0.1, streak: 0 }); // two strokes that meet at the way to go
+  const arrow = () => '<path d="' + ARROW + '" fill="none" stroke="' + PAPER + '" stroke-width="5.4" stroke-linejoin="round"/><path d="' + ARROW + '" stroke="' + INK + '" stroke-width="2.2" stroke-linejoin="round" paint-order="stroke"/>'; // its color is its group's
+  function blades(ink) { // a pickup's blades: two of the prop's S, of tan wood in a black line, with red tips and a rim of paper. ink(name of a paint, share): a color as it is now
+    const S = LOBE(1.95), one = (a, w, c, o) => '<path transform="rotate(' + a + ')" d="' + Q.stroke(S, w, Object.assign({ even: true, dry: 0, land: 4, lift: 4, streak: 0, rough: 0.07, seed: 6 + a }, o)) + '" fill="' + c + '"/>', tip = (a) => [0, 180].map((b) => '<path transform="rotate(' + (a + b) + ')" d="' + Q.stroke([[0.7, -18], [6.6, -13.4]], 5.2, { even: true, dry: 0, land: 3, lift: 1, streak: 0, seed: 9 }) + '" fill="#b5321c"/>').join('');
+    return one(0, 13.5, ink('paper', 0.95)) + one(90, 13.5, ink('paper', 0.95)) + [90, 0].map((a) => one(a, 9.6, ink('ink', 1)) + one(a, 5.6, '#cfa063') + tip(a)).join('') + '<circle r="3.4" fill="' + ink('ink', 1) + '"/><circle r="1.3" fill="#eebb42"/>'; }
+  const dash = (ink) => '<path d="' + Q.stroke([[1.5, 4.6], [18, 3.8], [36.5, 3.4]], 4.4, { even: true, seed: 12, land: 5, lift: 12, dry: 0.14, rough: 0.12, streak: 1 }) + '" fill="#2f7ba0" stroke="' + ink('paper', 0.9) + '" stroke-width="1.8" stroke-linejoin="round" paint-order="stroke"/>'; // what the engines give now, on the big throttle's way
+  const MARK = { gear: gear, coil: coil, prop: prop, full: full };
+  function attach() { for (const e of document.querySelectorAll('[data-mark]')) if (!e.firstChild && MARK[e.dataset.mark]) e.innerHTML = MARK[e.dataset.mark](); }
+  return { MARK: MARK, arrow: arrow, blades: blades, dash: dash, attach: attach };
+})();
+
+</script>
+<script>
+// ---- file: proc/splash.js
+// The splash over the start of an opening. Tony, 2026-12-31, 00:21 UTC: "Take a static shot of the first geometry and animate it as a splash to cover the rest of processing then dismiss is and fade it into the scene and letters. Put a little load rotor on."
+// - The shot is the opening's own first picture, taken once from the dart's page itself (tools/splash/) and kept in two layers in assets/splash/: the land and the wood, and the dart with what lies round it. The near layer moves more than the far one, as if the eye came a little nearer, and petals fall. A page as wide as it is high or wider gets the wide shot.
+// - All of its moves are the browser's own (transform and opacity), so they go on while the page works. The rotor is the pickup's four blades (render/marks.js).
+// - It comes before the rest of the page is there: build.py puts this module, and the few that it needs, right under it (FIRST). So how a start begins is worked out here, once (how: proc/paper.js's wants).
+// - The dart's page holds its play still under it until the painter has finished the first picture (dartlab/page.js). Then open: the layers come to rest where the live picture has them, the splash fades, and the play begins with the fade, so the letters fly into it.
+var FBF = globalThis.FBF || (globalThis.FBF = {});
+FBF.splash = (function () {
+  'use strict';
+  const F = FBF, DIR = 'assets/splash/', WIDE = { house: 0.93, pack: 0.93, lift: 0.75 }, REST = 700, FADE = 900, LEAD = 350; // WIDE: the page's width over its height from which the wide shot serves (the openings' eye keeps its width up to there: dartlab/house.js's camera). ms: the layers' way to rest, the fade, and how long the fade waits for them [Claude's numbers]
+  let el = null, layers = [], going = null;
+  const shot = (how, asp) => DIR + how + (asp > WIDE[how] ? '_wide' : '_tall');
+  function show(how) {
+    const box = document.getElementById('splash'); if (!box || !how) { if (box) box.remove(); return; } el = box; let n = 0; layers = ['far', 'near'].map((k) => { const i = document.createElement('img'); i.className = k; i.alt = ''; i.onload = () => { if (++n === 2) box.classList.add('seen'); }; i.src = shot(how, innerWidth / Math.max(1, innerHeight)) + '_' + k + '.webp'; return i; }); // (both layers come at once)
+    const air = document.createElement('div'), rotor = document.createElement('div'); air.className = 'air'; for (let i = 0; i < 7; i++) { const p = document.createElement('i'); const z = (11 + 3.1 * ((3 * i) % 7)).toFixed(0); p.style.cssText = 'left:' + (8 + 97 * ((i * 0.618) % 1)).toFixed(0) + 'vw;width:' + z + 'px;height:' + z + 'px;animation-duration:' + (7 + 1.3 * ((2 * i) % 5)).toFixed(1) + 's;animation-delay:' + (-1.9 * i).toFixed(1) + 's'; air.appendChild(p); }
+    rotor.className = 'rotor'; rotor.innerHTML = '<svg viewBox="-24 -24 48 48" aria-hidden="true">' + F.marks.blades((n, a) => (n === 'ink' ? 'rgba(31,29,26,' : 'rgba(249,246,238,') + a + ')') + '</svg>'; el.append(layers[0], layers[1], air, rotor); el.hidden = false;
+  }
+  function open() { // the splash goes. It resolves as the live picture begins to show through it, or at once with no splash
+    if (going || !el) return going || Promise.resolve(); const box = el; for (const i of layers) { i.style.transform = getComputedStyle(i).transform; i.style.animation = 'none'; } void box.offsetWidth; box.classList.add('gone'); for (const i of layers) { i.style.transition = 'transform ' + REST + 'ms cubic-bezier(0.3, 0, 0.2, 1)'; i.style.transform = 'none'; }
+    going = new Promise((res) => setTimeout(() => { box.style.transition = 'opacity ' + FADE + 'ms ease-in-out'; box.style.opacity = '0'; setTimeout(() => { box.remove(); el = null; }, FADE + 100); res(); }, LEAD)); return going;
+  }
+  let how = ''; if (typeof document !== 'undefined' && document.getElementById('splash')) { const qs = new URLSearchParams(location.search); if (qs.get('feathers') === null) F.store.open(); how = F.paper.wants(qs, Date.now()); show(how); } // (a page with ?feathers keeps nothing: proc/main.js)
+  return { how: () => how, on: () => !!el && !going, open: open, shot: shot, show: show };
+})();
+
+</script>
 <canvas id="cv"></canvas>
 <div id="ui">
   <canvas id="tea" aria-hidden="true"></canvas>
@@ -296,7 +565,7 @@ button:disabled { opacity: 0.55; }
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b390', title: 'The thimble catapult', date: '2026-12-31' };
+FBF.BUILD = { id: 'b391', title: 'The splash', date: '2026-12-31' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -11989,96 +12258,6 @@ FBF.snapshot = (function () {
 
 </script>
 <script>
-// ---- file: proc/store.js
-// The save's storage: localStorage, the one store that opens on Tony's phone page (a content: page in Chrome, where IndexedDB fails
-// to open its backing store). Build 94's save used it there too. A save is binary: 15 bits go in each character, so every character
-// is a plain one (0x20 to 0x801F). It writes in chunks of 64 KB, one chunk a frame (spec 14.4), into the slot that the newest save
-// does not use. The header goes last and names the slot, its size and a checksum, so a save cut short leaves the one before it whole.
-var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.store = (function () {
-  'use strict';
-  const PRE = 'fbf2.', CB = 61440, CC = 32768; // bytes and characters in a whole chunk: 4096 groups of 15 bytes, 8 characters each
-  const U16 = new Uint16Array(CC), dec = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-16le', { ignoreBOM: true }) : null;
-  const W = { buf: new Uint8Array(0), len: 0, key: '', slot: 'a', i: 0, chunks: 0, sum: 0, busy: false, res: null, longest: 0, total: 0, last: null };
-  let ok = false, err = '';
-  function ls() { return globalThis.localStorage; }
-  function open() { // whether localStorage takes a write here
-    try { const s = ls(); s.setItem(PRE + 'probe', '1'); s.removeItem(PRE + 'probe'); ok = true; } catch (e) { ok = false; err = (e && e.name ? e.name + ': ' : '') + String(e && e.message || e); }
-    return Promise.resolve(ok);
-  }
-  function encode(src, a, b, out) { // bytes a .. b - 1 into 15-bit characters; returns the count
-    let acc = 0, nb = 0, o = 0;
-    for (let i = a; i < b; i++) { acc = (acc << 8) | src[i]; nb += 8; if (nb >= 15) { nb -= 15; out[o++] = ((acc >>> nb) & 0x7fff) + 0x20; acc &= (1 << nb) - 1; } }
-    if (nb > 0) out[o++] = ((acc << (15 - nb)) & 0x7fff) + 0x20;
-    return o;
-  }
-  function decode(s, dst, a, len) { // a chunk's characters back into len bytes at dst[a]
-    let acc = 0, nb = 0, o = a;
-    const end = a + len;
-    for (let i = 0; i < s.length && o < end; i++) { acc = (acc << 15) | (s.charCodeAt(i) - 0x20); nb += 15; while (nb >= 8 && o < end) { nb -= 8; dst[o++] = (acc >>> nb) & 0xff; } acc &= (1 << nb) - 1; }
-    return o - a;
-  }
-  function fnv(h, src, a, b) { for (let i = a; i < b; i++) h = Math.imul(h ^ src[i], 16777619) >>> 0; return h; } // FNV-1a, 32 bits
-  const chunkKey = (key, slot, i) => PRE + key + '.' + slot + i;
-  function header(key) { try { const h = JSON.parse(ls().getItem(PRE + key) || 'null'); return h && h.v === 1 ? h : null; } catch (e) { return null; } }
-  function chars(u16, n) { // a string of n characters from u16
-    if (dec) return dec.decode(u16.subarray(0, n));
-    let s = ''; for (let i = 0; i < n; i += 8192) s += String.fromCharCode.apply(null, u16.subarray(i, Math.min(n, i + 8192))); return s;
-  }
-  function writeChunk() {
-    const t = performance.now(), a = W.i * CB, b = Math.min(W.len, a + CB), n = encode(W.buf, a, b, U16);
-    W.sum = fnv(W.sum, W.buf, a, b);
-    try { ls().setItem(chunkKey(W.key, W.slot, W.i), chars(U16, n)); } catch (e) { stop(false, (e && e.name ? e.name + ': ' : '') + String(e && e.message || e)); return; }
-    W.i++;
-    const dt = performance.now() - t; W.total += dt; if (dt > W.longest) W.longest = dt;
-  }
-  function stop(good, why) {
-    if (!good) err = why;
-    W.busy = false; W.last = { ok: good, bytes: W.len, chunks: W.chunks, longest: W.longest, total: W.total, slot: W.slot };
-    const r = W.res; W.res = null; if (r) r(good);
-  }
-  function done() { // the header last: from here on a load reads this slot
-    try {
-      ls().setItem(PRE + W.key, JSON.stringify({ v: 1, slot: W.slot, bytes: W.len, chunks: W.chunks, sum: W.sum, by: FBF.BUILD.id, at: Date.now() }));
-      for (let i = W.chunks; ls().getItem(chunkKey(W.key, W.slot, i)) !== null; i++) ls().removeItem(chunkKey(W.key, W.slot, i)); // the chunks of an older, longer save in this slot
-    } catch (e) { stop(false, (e && e.name ? e.name + ': ' : '') + String(e && e.message || e)); return; }
-    stop(true, '');
-  }
-  function tick() { // one chunk a frame
-    if (!W.busy) return;
-    writeChunk();
-    if (!W.busy) return;
-    if (W.i < W.chunks) requestAnimationFrame(tick); else done();
-  }
-  function finish() { while (W.busy && W.i < W.chunks) writeChunk(); if (W.busy) done(); } // the rest of a save at once (the page hides)
-  function put(key, src, now) { // src: an ArrayBuffer, copied at once; now: write every chunk before returning (the page hides)
-    if (!ok) return Promise.resolve(false);
-    if (W.busy) { if (!now) return Promise.resolve(false); finish(); }
-    const bytes = new Uint8Array(src);
-    if (W.buf.length < bytes.length) W.buf = new Uint8Array(bytes.length);
-    W.buf.set(bytes); W.len = bytes.length; W.key = key;
-    const h = header(key); W.slot = h && h.slot === 'a' ? 'b' : 'a';
-    W.i = 0; W.chunks = Math.max(1, Math.ceil(W.len / CB)); W.sum = 2166136261; W.longest = 0; W.total = 0; W.busy = true;
-    const p = new Promise(function (r) { W.res = r; });
-    if (now) finish(); else requestAnimationFrame(tick);
-    return p;
-  }
-  function get(key) { // the newest whole save, or undefined
-    if (!ok) return Promise.resolve(undefined);
-    try {
-      const h = header(key); if (!h) return Promise.resolve(undefined);
-      const out = new Uint8Array(h.bytes);
-      for (let i = 0; i < h.chunks; i++) { const s = ls().getItem(chunkKey(key, h.slot, i)), a = i * CB, n = Math.min(CB, h.bytes - a); if (s === null || decode(s, out, a, n) !== n) return Promise.resolve(undefined); }
-      return Promise.resolve(fnv(2166136261, out, 0, out.length) === h.sum ? out.buffer : undefined);
-    } catch (e) { err = String(e && e.message || e); return Promise.resolve(undefined); }
-  }
-  function by(key) { const h = ok && header(key); return h && h.by || ''; } // build 256: the build that wrote the newest whole save. '': build 255 or one before it, or no save
-  function when(key) { const h = ok && header(key); return h ? h.at || Date.now() : 0; } // when the newest whole save was written (ms), or 0 with none. A save from before build 383 has no time and counts as new
-  return { open: open, put: put, by: by, when: when, get: get, ready: () => ok, error: () => err, last: () => W.last, busy: () => W.busy, encode: encode, decode: decode, CB: CB };
-})();
-
-</script>
-<script>
 // ---- file: proc/place.js
 // Where a flight is, kept beside its snapshot (Tony, 2026-12-26, on what a flight that resumes keeps: its season, "And time of day.  And distance down the valley, and position relative to the river center, and a check to put us above the ground if we are below somehow.").
 // The snapshot holds the whole flight, and a build that changes its format cannot read it. This save holds six numbers with a version of its own, so it outlives the snapshot: the sky's time (with it the day's hour and the season, forestlab/woods.js),
@@ -19481,58 +19660,6 @@ FBF.grove = (function () {
 
 </script>
 <script>
-// ---- file: render/quill.js
-// The page's own brush: the strokes of everything that is drawn on the page and not by the painter (the instruments of render/dials.js), as filled shapes for SVG. Nothing here runs in a frame: each part is made once.
-// Tony, 2026-12-15: "the final visual of this game is stylized caligraphy black brush on white paper forms the plane and all UI elements." And on the instruments of build 256, 2026-12-26: "The elements are there but the final result is not."
-// - A stroke is as wide as a flat brush leaves it that is held at one angle (NIB): thin along the brush's edge and thick across it. So a curve swells and thins by itself, and every ring, line, letter and digit has the same hand
-// - It lands, and it lifts off in bristles: toward its end the shape splits into thin hairs of different lengths, and light streaks run in it where the brush is dry
-// - The digits and letters are strokes too: each has its strokes in one box, and the page's font is made of the same ones (render/hand.js)
-var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.quill = (function () {
-  'use strict';
-  const NIB = -38 * Math.PI / 180, r2 = (v) => Math.round(v * 100) / 100; // the brush's angle on the paper (from the right, down is +)
-  const rnd = (seed) => { let s = (seed * 2654435761 + 1013904223) >>> 0; return () => { s = (Math.imul(s ^ (s >>> 15), 2246822519) + 3266489917) >>> 0; return (s >>> 8) / 16777216; }; };
-  const CN = Math.cos(NIB), SN = Math.sin(NIB), nib = (dx, dy, thin) => thin + (1 - thin) * Math.abs(dy * CN - dx * SN) / (Math.sqrt(dx * dx + dy * dy) || 1); // the share of its width that the brush leaves on a way along dx, dy
-  function curve(d) { // a path of M, L and C (numbers apart by spaces or commas) as points
-    const out = [], q = d.match(/[MLC]|-?[\d.]+/g); let i = 0, c = 'M', x = 0, y = 0; const n = () => parseFloat(q[i++]);
-    while (i < q.length) { if (/[MLC]/.test(q[i])) c = q[i++]; if (c === 'M') { x = n(); y = n(); out.push([x, y]); c = 'L'; } else if (c === 'L') { const a = n(), b = n(); for (let k = 1; k <= 8; k++) out.push([x + (a - x) * k / 8, y + (b - y) * k / 8]); x = a; y = b; }
-      else { const a = n(), b = n(), e = n(), f = n(), g = n(), h = n(); for (let k = 1; k <= 14; k++) { const t = k / 14, u = 1 - t; out.push([u * u * u * x + 3 * u * u * t * a + 3 * u * t * t * e + t * t * t * g, u * u * u * y + 3 * u * u * t * b + 3 * u * t * t * f + t * t * t * h]); } x = g; y = h; } } return out;
-  }
-  function even(P, step) { // the same line with its points evenly apart
-    let L = 0; const A = [0]; for (let i = 1; i < P.length; i++) A.push(L += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const n = Math.max(4, Math.ceil(L / step)), out = []; let j = 0;
-    for (let i = 0; i <= n; i++) { const s = L * i / n; while (j < P.length - 2 && A[j + 1] < s) j++; const w = A[j + 1] > A[j] ? (s - A[j]) / (A[j + 1] - A[j]) : 0; out.push([P[j][0] + (P[j + 1][0] - P[j][0]) * w, P[j][1] + (P[j + 1][1] - P[j][1]) * w]); } out.L = L; return out;
-  }
-  // One stroke along P (points, or a path), w px wide at the most. o: thin (the share of w that is left along the brush's edge), land and lift (px of the way over which it comes down and goes up), dry (the share of its way that is left at its end when it splits into hairs), rough (how uneven its edges are), streak (light streaks for each 100 px), press (t => a share), seed, even (true: no thick and thin), step (px between two points of its edge; none: by its width)
-  function stroke(P, w, o) {
-    o = o || {}; const Q = even(typeof P === 'string' ? curve(P) : P, o.step || Math.max(0.6, Math.min(2.2, w * 0.45))), n = Q.length, L = Q.L, R = rnd(o.seed || 1), thin = o.thin === undefined ? 0.28 : o.thin, land = Math.min(0.45 * L, o.land === undefined ? 1.3 * w : o.land), lift = Math.min(0.6 * L, o.lift === undefined ? 3 * w : o.lift), rough = o.rough === undefined ? 0.13 : o.rough, dry = o.dry === undefined ? 0.16 : o.dry;
-    const N = [], H = [], U = []; let ra = 0, rb = 0; const A = [], B = [];
-    for (let i = 0; i < n; i++) { const a = Q[Math.max(0, i - 1)], b = Q[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; N.push([-dy / l, dx / l]); const s = L * i / (n - 1), e = Math.max(0, L - s), k = o.even ? 1 : nib(dx, dy, thin); let p = (s < land ? 0.25 + 0.75 * Math.sin(0.5 * Math.PI * s / land) : 1) * (e < lift ? Math.pow(e / lift, 0.55) : 1); if (o.press) p *= o.press(i / (n - 1)); H.push(0.5 * w * k * p); U.push(i / (n - 1)); }
-    { const S = H.slice(); for (let i = 0; i < n; i++) { let a = 0, b = 0; for (let k = -3; k <= 3; k++) if (i + k >= 0 && i + k < n) { a += S[i + k]; b++; } H[i] = a / b; } }
-    const cut = dry > 0 && w > 1.6 ? Math.max(3, Math.round((1 - dry) * (n - 1))) : n - 1, at = (i, h) => r2(Q[i][0] + N[i][0] * h) + ' ' + r2(Q[i][1] + N[i][1] * h);
-    for (let i = 0; i <= cut; i++) { ra += 0.55 * (R() - 0.5 - 0.6 * ra); rb += 0.55 * (R() - 0.5 - 0.6 * rb); A.push(at(i, H[i] * (1 + 2 * rough * ra))); B.push(at(i, -H[i] * (1 + 2 * rough * rb))); }
-    let d = 'M' + A.concat(B.reverse()).join('L') + 'Z';
-    if (cut < n - 1) { const K = Math.max(3, Math.min(9, Math.round(1.1 * w))); for (let k = 0; k < K; k++) { const u = -1 + 2 * (k + 0.5) / K, h = 1.12 / K, thinOut = 0.5 + 0.9 * R(), i0 = Math.max(0, cut - 3), i1 = Math.min(n - 1, cut + Math.round((n - 1 - cut) * (0.35 + 0.65 * R()) * (1 - 0.25 * u * u))); if (i1 - i0 < 2) continue; const a = [], b = []; for (let i = i0; i <= i1; i++) { const g = i1 > cut ? Math.pow(1 - Math.max(0, i - cut) / (i1 - cut + 1), thinOut) : 1, m = H[Math.min(i, n - 1)] + 0.25 * (H[cut] - H[i]); a.push(at(i, m * (u + h * g))); b.push(at(i, m * (u - h * g))); } d += 'M' + a.concat(b.reverse()).join('L') + 'Z'; } } // the hairs
-    const streaks = Math.round((o.streak === undefined ? 3 : o.streak) * L / 100 * Math.min(1, w / 4)); for (let k = 0; k < streaks; k++) { const i0 = Math.floor((0.12 + 0.75 * R()) * cut), l = Math.round((4 + 18 * R()) / (L / (n - 1))), i1 = Math.min(cut - 1, i0 + l), u = 1.3 * (R() - 0.5), h = 0.05 + 0.07 * R(); if (i1 - i0 < 3) continue; const a = [], b = []; for (let i = i0; i <= i1; i++) { const g = Math.sin(Math.PI * (i - i0) / (i1 - i0)); a.push(at(i, H[i] * (u - h * g))); b.push(at(i, H[i] * (u + h * g))); } d += 'M' + a.concat(b.reverse()).join('L') + 'Z'; } // the light streaks run round the other way, so they are holes
-    return d;
-  }
-  const GLYPH = { // the digits and letters in a box 10 high: how far to the next one, then the strokes
-    0: [6.6, 'M4.6 0.9C2.4 0.2 0.5 2.6 0.5 5.4C0.5 8.2 1.7 10 3.2 9.9C5 9.8 6 7.4 5.9 4.6C5.8 2 4.8 0.4 3.2 0.6'], 1: [4.4, 'M0.7 2.7C1.7 2.2 2.5 1.2 3 0.1C2.9 3.4 2.7 6.8 2.4 10.1'], 2: [6.4, 'M0.7 2.7C1 0.6 4.8 -0.6 5.1 2.2C5.3 4.8 1.6 7.2 0.4 9.4C1.9 8.6 3.6 9.9 6 9'], 3: [6.2, 'M0.8 1.4C1.8 -0.3 5 -0.2 4.8 2.3C4.7 4 3.1 4.6 2.1 4.7C4.2 4.5 5.6 5.6 5.4 7.4C5.2 10 1.8 10.7 0.3 8.6'], 4: [6.6, 'M3.6 0C2.7 2.6 1.3 5 0.2 6.7C2.1 7 4.3 6.7 6.3 6.3', 'M4.6 3.6C4.5 6 4.2 8 3.9 10.3'],
-    5: [6.2, 'M1.7 0.7C1.6 2 1.3 3.2 1.1 4.5C2.7 3.5 5.3 4 5.2 6.9C5.1 9.8 1.8 10.7 0.2 8.8', 'M1.6 0.8C2.8 1 4.4 0.8 5.8 0.2'], 6: [6.4, 'M4.9 0.2C2.4 1.4 0.5 4.2 0.6 6.9C0.7 9.4 2.4 10.2 3.6 9.9C5.4 9.4 5.8 7 4.6 5.8C3.4 4.8 1.4 5.8 0.8 7.6'], 7: [6, 'M0.4 1C2 1.3 4.2 1 5.9 0.5C4.4 3.4 2.9 6.6 2.5 10.2'], 8: [6.4, 'M5.1 1.6C4 -0.4 1 0 1.1 2.2C1.2 4.4 5.3 5 5.3 7.5C5.1 10.4 0.6 10.5 0.5 7.8C0.5 5.6 4.6 4.2 5.1 1.6'], 9: [6.4, 'M5.1 2.4C4.6 0.2 1.6 -0.4 0.9 2C0.3 4.4 2.2 5.6 3.6 4.8C4.6 4.2 5 3 5.1 2.2C5.2 5 4.3 8 2.8 10.2'],
-    '.': [2.8, 'M1 8.9C1.3 9.2 1.5 9.5 1.6 9.9'], '+': [6.4, 'M0.7 5.9C2.2 5.8 3.8 5.7 5.4 5.4', 'M3.2 3.4C3.1 4.9 3 6.4 2.8 8.1'], '\u2212': [6.4, 'M0.7 5.8C2.1 6 3.8 5.7 5.4 5.4'], '/': [4.6, 'M3.9 0.6C2.9 4 1.7 7.4 0.5 10.6'], ' ': [3], m: [8.6, 'M0.5 5C1 6.4 0.9 8.2 0.7 10C1.2 7.6 2.3 5 3.4 5.3C4.5 5.7 4 8.2 3.9 10C4.4 7.6 5.5 5 6.6 5.4C7.7 5.9 6.9 8.6 7.8 10'], '%': [9, 'M6.6 0.4C4.9 3.8 3.2 7 1.7 10.2', 'M2.9 1C1.4 0.2 0.3 1.6 0.6 3C1 4.5 3 4.3 3.2 2.8C3.3 2 3.1 1.4 2.5 1.1', 'M7.2 6.2C5.8 5.6 4.8 7 5 8.3C5.4 9.9 7.4 9.7 7.6 8.2C7.7 7.3 7.4 6.6 6.8 6.3'], s: [5, 'M4 5.6C3 4.6 1 5 1.1 6.3C1.2 7.7 4 7.4 3.9 8.8C3.7 10.2 1.4 10.3 0.4 9.3'],
-    N: [7, 'M1.1 0.6C1.2 4 1 7 0.8 10', 'M1 0.3C2.4 3.6 4 7 5.6 9.9', 'M6 -0.2C5.7 3 5.6 6.6 5.6 9.6'], E: [6.2, 'M5.4 0.4C3.8 1 2.1 0.9 1 0.8C1.1 4 0.9 7 0.9 9.5C2.6 9.3 4.2 9.7 5.8 9', 'M1 5C2.4 4.9 3.4 5 4.7 4.5'], S: [6.2, 'M5.3 1.6C4.2 -0.4 1.1 0 1 2.4C0.9 4.8 5.4 5 5.3 7.6C5.2 10.5 1.6 10.6 0.4 8.3'], W: [8.6, 'M0.2 0.3C0.9 4 1.4 7 2.2 9.9', 'M4.3 2C3.6 4.6 2.8 7 2.2 9.7', 'M4.2 2.2C4.8 5 5.4 7.6 6.2 9.9', 'M8.3 -0.1C7.5 3 6.8 6.4 6.2 9.6'],
-    // The rest of the alphabet (build 270), for the words on the page: render/hand.js makes a font of it
-    A: [7, 'M3.6 0.2C2.6 3.6 1.5 7 0.2 10', 'M3.6 0.2C4.4 3.6 5.2 7 6.6 9.9', 'M1.4 6.6C2.8 6.6 4 6.4 5.4 6'], B: [6.4, 'M1.2 0.6C1.2 4 1 7 0.9 9.8', 'M1 0.9C3 -0.4 5.2 0.6 4.8 2.6C4.5 4 2.8 4.7 1.6 4.8C4 4.4 5.9 5.6 5.5 7.6C5.1 9.8 2.6 10.3 0.8 9.5'], C: [6.4, 'M5.6 1.6C4.4 -0.4 0.8 0.6 0.6 5C0.5 9.4 3.6 11 5.9 8.4'], D: [7, 'M1.2 0.5C1.2 4 1 7 0.9 9.8', 'M0.8 0.7C3.8 -0.4 6.4 1.6 6.2 4.9C6 8.4 3.2 10.4 0.7 9.6'], F: [5.8, 'M1.2 0.6C1.2 4 1 7 0.8 10.1', 'M1 0.8C2.4 1 4 0.9 5.6 0.3', 'M1.1 5C2.3 5 3.4 4.9 4.6 4.5'], G: [7, 'M5.7 1.6C4.4 -0.4 0.8 0.6 0.6 5C0.5 9.6 3.8 10.8 5.6 8.4', 'M3.6 5.7C4.6 5.8 5.4 5.7 6.2 5.5C6 7 5.9 8.6 5.7 10'], H: [7.2, 'M1.2 0.4C1.2 4 1 7 0.8 10', 'M6.1 0C5.9 3.4 5.8 6.8 5.8 10.1', 'M1.1 5.2C2.6 5.1 4.2 5 5.9 4.7'], I: [3, 'M1.6 0.3C1.5 3.6 1.4 7 1.2 10'], J: [5.2, 'M4 0.3C4 3.6 4.2 7 3.6 8.8C2.9 10.6 1 10.2 0.4 8.4'], K: [6.6, 'M1.2 0.4C1.2 4 1 7 0.8 10', 'M5.8 0.3C4.4 2.4 2.8 4.2 1.2 5.4C2.8 6 4.2 8.4 6.2 9.9'], L: [5.8, 'M1.3 0.3C1.2 3.6 1 7 0.9 9.5C2.6 9.3 4 9.6 5.6 8.9'], M: [8.6, 'M1.4 0.5C1.2 4 0.8 7 0.5 10', 'M1.3 0.4C2.2 3.2 3.2 5.8 4.1 8.4C5 5.6 6 3 7 0.3', 'M7 0.3C7.2 3.6 7.5 7 7.9 10'], O: [7, 'M3.9 0.4C1.6 0.2 0.5 2.8 0.5 5.4C0.5 8.2 1.8 10 3.4 9.9C5.4 9.7 6.4 7.4 6.2 4.6C6 2 5 0.5 3.2 0.7'], P: [6.2, 'M1.2 0.5C1.2 4 1 7 0.8 10.1', 'M0.9 0.9C3 -0.4 5.6 0.6 5.2 3C4.9 5 2.8 5.6 1.2 5.4'], Q: [7.2, 'M3.9 0.4C1.6 0.2 0.5 2.8 0.5 5.4C0.5 8.2 1.8 10 3.4 9.9C5.4 9.7 6.4 7.4 6.2 4.6C6 2 5 0.5 3.2 0.7', 'M3.8 7.2C4.6 8.4 5.4 9.6 6.8 10.4'], R: [6.6, 'M1.2 0.5C1.2 4 1 7 0.8 10', 'M0.9 0.9C3 -0.4 5.4 0.6 5 2.9C4.7 4.6 2.8 5.2 1.4 5.2C3 5.6 4.4 8.2 6.3 9.8'], T: [6.4, 'M0.2 1.2C2.2 1.3 4.6 0.9 6.6 0.3', 'M3.5 1C3.3 4 3.1 7.2 2.6 10.1'], U: [7, 'M1 0.3C0.9 3.4 0.3 8.8 2.4 9.7C4.6 10.4 5.5 7.4 5.8 0.2'], V: [6.4, 'M0.4 0.3C1.2 3.6 2 7 2.9 9.9C4 6.8 5 3.4 6.1 0'], X: [6.4, 'M0.6 0.4C2.2 3.4 4 7 6 9.9', 'M5.8 0.1C4 3.2 2.2 6.8 0.3 10'], Y: [6.2, 'M0.5 0.4C1.2 2.4 2 4.2 3 5.4C4 3.8 5 2 5.9 0', 'M3 5.3C2.9 7 2.8 8.6 2.6 10.1'], Z: [6.2, 'M0.6 1C2.4 1.2 4 0.9 5.6 0.5C3.8 3.6 1.8 6.8 0.4 9.6C2.2 9.1 4 9.8 6 9'],
-    a: [5.9, 'M4.6 5.5C3 4.2 0.8 5.6 0.7 7.8C0.7 10 2.8 10.4 4.4 7.6', 'M4.8 5C4.4 7 4.1 9 5.5 9.7'], b: [5.9, 'M1.4 0.2C1.2 3.6 0.9 7 0.9 9.6', 'M1 7.4C1.8 5 4.4 4.4 5 6.4C5.4 8.6 3 10.6 0.9 9.4'], c: [5, 'M4.5 5.7C3.2 4.3 0.9 5.6 0.7 7.7C0.6 9.9 3 10.4 4.7 9'], d: [6, 'M4.6 5.8C3.2 4.3 0.8 5.8 0.7 7.9C0.8 10.2 3 10.2 4.4 8', 'M5.2 0.2C4.9 3.4 4.3 8 5.6 9.7'], e: [5.2, 'M0.9 7.7C2.6 7.7 4.4 7 4.3 5.8C4.1 4.3 1.2 4.8 0.8 7.4C0.5 10 2.8 10.6 4.8 8.9'], f: [4.1, 'M4.4 0.9C3 -0.3 2.1 1.2 1.9 3.4C1.7 6 1.6 8 1.2 10.2', 'M0.2 4.9C1.5 4.9 2.6 4.8 3.8 4.4'], g: [5.9, 'M4.6 5.5C3.1 4.3 0.8 5.5 0.7 7.6C0.7 9.6 2.9 9.9 4.3 7.8', 'M4.8 5C4.7 8 4.9 11 4.1 12.6C3.1 14 1 13.7 0.3 12.3'], h: [6, 'M1.4 0.2C1.3 3.6 1 7 0.8 10', 'M0.9 7.6C1.8 5.4 4 4.2 4.4 6C4.6 7.4 4 9.4 5.4 9.8'], i: [2.9, 'M1.3 5C1.2 6.6 0.8 8.8 1.9 9.8', 'M1.5 2C1.6 2.4 1.8 2.8 1.9 3.2'], j: [3.2, 'M1.9 5C1.9 8 2.1 11 1.3 12.6C0.8 13.6 -0.2 13.6 -0.8 12.8', 'M2.1 2C2.2 2.4 2.4 2.8 2.5 3.2'], k: [5.6, 'M1.4 0.2C1.3 3.6 1 7 0.8 10', 'M4.6 4.8C3.4 6 2.2 6.9 1.1 7.4C2.6 7.8 3.6 9.2 5.3 9.8'], l: [2.8, 'M1.5 0.2C1.3 3.4 0.7 8.4 1.9 9.8'], n: [6, 'M0.7 5C1.1 6.4 1 8.2 0.8 10', 'M0.9 7.8C1.7 5.6 3.8 4.2 4.3 6C4.6 7.4 4 9.2 5.5 9.8'], o: [5.6, 'M3 4.9C1.4 4.6 0.5 6.2 0.6 7.7C0.7 9.6 1.9 10.2 3 9.8C4.6 9.2 5 7.4 4.5 6C4.2 5.1 3.4 4.8 2.6 5.1'], p: [5.9, 'M0.8 5C1.2 7.6 1 10.6 0.8 13.4', 'M1 7.2C1.9 5 4.4 4.4 4.9 6.4C5.3 8.6 2.8 10.6 1 9.2'], q: [5.9, 'M4.6 5.6C3.1 4.3 0.8 5.5 0.7 7.6C0.7 9.8 2.9 10 4.3 7.8', 'M4.9 5C4.7 7.8 4.6 10.6 4.7 13.4'], r: [4.3, 'M0.7 5C1.1 6.4 1 8.2 0.8 10', 'M0.9 7.6C1.5 5.8 2.6 4.6 4 5.2'], t: [4, 'M2.1 2C1.9 4.4 0.9 8.6 2 9.7C2.7 10.1 3.4 9.7 3.8 9.2', 'M0.2 4.9C1.4 4.9 2.6 4.8 3.7 4.4'], u: [6, 'M0.9 4.9C0.7 6.8 0.3 9.6 2 9.8C3.4 9.9 4.2 8.2 4.5 6.4', 'M4.7 4.9C4.5 6.8 4.2 9 5.6 9.7'], v: [5.1, 'M0.4 5C1 6.8 1.6 8.4 2.2 9.9C2.9 8.4 4.2 6.4 4.5 4.7'], w: [7.4, 'M0.4 5C0.8 6.9 1.1 8.4 1.7 9.9C2.4 8.4 3 7 3.4 5.6', 'M3.4 5.6C3.8 7.2 4.2 8.6 4.8 9.9C5.5 8.4 6.6 6.4 6.7 4.7'], x: [5.3, 'M0.7 5C2 6.4 3.4 8.6 4.9 9.7', 'M4.5 4.9C3.2 6.6 1.8 8.4 0.4 9.9'], y: [5.6, 'M0.7 5C0.8 6.8 1 8.6 2.4 8.6C3.6 8.6 4.2 7 4.5 5.2', 'M4.7 4.8C4.6 7.8 4.6 10.8 3.6 12.4C2.7 13.6 1 13.4 0.3 12.2'], z: [5.2, 'M0.7 5.3C2 5.5 3.2 5.2 4.5 4.9C3.2 6.6 1.6 8.2 0.4 9.7C1.9 9.3 3.4 10 4.9 9.3'], '\'': [2.2, 'M1.4 0.2C1.3 1 1.1 1.8 0.8 2.5'],
-    ',': [2.6, 'M1.4 8.9C1.6 10 1.2 11 0.5 11.8'], ':': [2.8, 'M1.2 5.4C1.4 5.7 1.5 6 1.6 6.4', 'M1 8.9C1.3 9.2 1.5 9.5 1.6 9.9'], '-': [4.2, 'M0.5 6.6C1.5 6.4 2.6 6.3 3.7 6'], '\u2013': [5.8, 'M0.5 6.6C2 6.3 3.6 6.4 5.3 6'], '\u00b7': [3, 'M1 5.9C1.3 6.2 1.6 6.6 1.7 7'], "'": [2.2, 'M1.5 -0.4C1.6 0.8 1.3 1.9 0.8 2.7'], '\u2019': [2.2, 'M1.5 -0.4C1.6 0.8 1.3 1.9 0.8 2.7'], '"': [3.8, 'M1.4 -0.3C1.4 0.8 1.2 1.8 0.9 2.6', 'M3 -0.4C3 0.7 2.8 1.7 2.5 2.5'], ';': [2.8, 'M1.2 5.4C1.4 5.7 1.5 6 1.6 6.4', 'M1.4 8.9C1.6 10 1.2 11 0.5 11.8'], '!': [3, 'M1.7 0.2C1.6 2.6 1.4 5 1.2 7.2', 'M1 8.9C1.2 9.2 1.3 9.5 1.4 9.9'], '?': [5.4, 'M0.6 2.4C1 0 4.6 -0.2 4.7 2.2C4.7 4.2 2.4 4.6 2.2 7.2', 'M2 8.9C2.2 9.2 2.3 9.5 2.4 9.9'], '(': [3.4, 'M2.9 -0.2C0.4 2.6 0.2 7.6 2.5 11.2'], ')': [3.4, 'M0.6 -0.2C3 2.6 3.2 7.6 0.8 11.2'], '\u00b0': [4, 'M2.2 0.3C0.6 0.1 0.2 2.8 1.7 3C3.3 3 3.5 0.6 1.9 0.4'], '\u21bb': [8, 'M6.4 3C5 1 1.6 1.2 0.9 4.4C0.3 8 3.4 10 5.6 8.8C7 8 7.3 6.6 7 5.4', 'M6.8 0.6C6.9 1.6 6.8 2.8 6.6 3.8C5.6 3.6 4.7 3.5 3.8 3.6'],
-  };
-  const made = new Map(); // each one is made once
-  function glyph(c, w) { const g = GLYPH[c], k = c + (w || ''); let d = made.get(k); if (d !== undefined) return d; d = g && g.length > 1 ? g.slice(1).map((d, i) => stroke(d, w || 2.05, { thin: 0.26, land: 0.9, lift: 1.6, dry: 0, rough: 0.08, streak: 0, seed: c.charCodeAt(0) + 31 * i })).join('') : ''; made.set(k, d); return d; }
-  const width = (t) => { let x = 0; for (const c of t) x += (GLYPH[c] || GLYPH[' '])[0]; return x; };
-  return { stroke: stroke, curve: curve, even: even, nib: nib, glyph: glyph, GLYPH: GLYPH, width: width, rnd: rnd };
-})();
-
-</script>
-<script>
 // ---- file: render/bubble.js
 // The speech bubble over the main picture: HTML and SVG alone, as the instruments are, so the painter and its time know nothing of it.
 // Tony, 2026-12-26: "The second viewport looks at the speaking character and we speech bubble off them over the main window.", and to three drawings of the bubble: "A: one brush line".
@@ -20216,40 +20343,6 @@ FBF.chest = (function () {
     if (C.sent < pk.opened || C.sent > pk.opened + pk.nb) C.sent = pk.opened; for (const q of news) fly(q[0], q[1], q[2]); if (C.until && now > C.until) { C.until = 0; el.got.className = ''; } if (C.lid && now > C.lid) C.lid = 0;
     C.n = Math.max(0, left() - C.air); if (C.n > 0 && !C.lid) { const w = pk.box[Math.max(0, C.sent - pk.opened)]; C.face = X.golden(w) ? 'egg' : 'shut ' + X.kindIn(w); } }
   return { show: show, on: on, tap: tap, left: left, C: C, parts: () => el, shut: shut, draw: draw, feather: feather, sign: sign, says: says, rows: rows, NAME: NAME, LOOK: LOOK };
-})();
-
-</script>
-<script>
-// ---- file: render/marks.js
-// The small signs on the page by the brush: the gear, the band's coil and the prop on the buttons, the corners of the full screen, the arrow to a bird off the screen, the blades of a pickup, and the tick of what the engines give.
-// Tony, 2026-12-29, 16:16 UTC: "Did you do the power and engine hide buttons and options button? and look for more that needs refined or represented." Up to build 314 the buttons had the brush's paper, and the signs on them were thin lines of one width
-// - Each is a few strokes of render/quill.js, made once as the page loads. A button's sign that is ready turns to gold leaf with a rim of ink, as the chevron of the next engine does (render/dials.js)
-// - shell.html holds a place for each: an element with data-mark. attach() draws them there. An SVG for a style's picture (render/page.js's SHARED) takes its colors from ink(paint, share) as they are now
-var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.marks = (function () {
-  'use strict';
-  const Q = FBF.quill, D = Math.PI / 180, INK = 'rgb(var(--ink))', PAPER = 'rgb(var(--paper))', LEAF = 'url(#glA)', at = (r, a) => [r * Math.sin(a * D), -r * Math.cos(a * D)], arc = (r, a, b, n) => Array.from({ length: n + 1 }, (_, i) => at(typeof r === 'function' ? r(i / n) : r, a + (b - a) * i / n));
-  const fill = (d, c, more) => '<path d="' + d + '" fill="' + c + '"' + (more || '') + '/>', svg = (x, y, w, h, s, W, H) => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + [x, y, w, h].join(' ') + '" width="' + (W || w) + '" height="' + (H || h) + '" aria-hidden="true">' + s + '</svg>';
-  const rim = (d) => '<path d="' + d + '" fill="' + PAPER + '" stroke="' + PAPER + '" stroke-width="3.6" stroke-opacity="0.92" stroke-linejoin="round"/>'; // the paper round a sign that stands on the game with no button's paper under it (the prop from build 366 on, and the two powers from build 384 on). It is a part of the drawing, so a sign that spins costs no filter
-  const both = (d) => rim(d) + fill(d, INK, ' class="in"') + '<path class="au" d="' + d + '" fill="' + LEAF + '" stroke="' + INK + '" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke"/>'; // in ink, and in gold for when it is ready
-  function gear() { // eight teeth, each one press of the brush, on a ring of one stroke, and a drop of ink in the middle
-    let d = Q.stroke(arc((t) => 6.6 + 0.35 * Math.sin(7 * t), 20, 388, 44), 3.1, { seed: 31, thin: 0.6, land: 3, lift: 7, dry: 0.08, streak: 0 }); for (let i = 0; i < 8; i++) { const a = 45 * i + 4 * Math.sin(5 * i); d += Q.stroke([at(6.4, a), at(i % 3 ? 11 : 11.6, a)], i % 2 ? 4 : 4.4, { seed: i + 2, even: true, land: 0, lift: 1.4, dry: 0, rough: 0.14, streak: 0 }); }
-    return svg(-12, -12, 24, 24, both(d + Q.stroke(arc(0.9, 0, 400, 12), 2.2, { seed: 5, even: true, dry: 0, streak: 0 }))); }
-  function coil() { // a rubber band that is wound up: one stroke from its middle out, thicker as it goes, and it lifts off in hairs
-    return svg(-12, -12, 24, 24, both(Q.stroke(arc((t) => 1.2 + 9.2 * Math.pow(t, 0.92), 60, 60 + 360 * 2.6, 120), 3.1, { seed: 14, thin: 0.5, land: 3, lift: 13, dry: 0.09, rough: 0.1, streak: 0, press: (t) => 0.6 + 0.4 * t }))); }
-  const LOBE = (k) => 'M' + 0.4 * k + ' ' + -9.2 * k + 'C' + 7 * k + ' ' + -6.4 * k + ' ' + 5.2 * k + ' ' + -1.7 * k + ' 0 0C' + -5.2 * k + ' ' + 1.7 * k + ' ' + -7 * k + ' ' + 6.4 * k + ' ' + -0.4 * k + ' ' + 9.2 * k; // the game's prop: one S
-  function prop() { // an engine: the prop's circle in one stroke, and its S
-    const d = Q.stroke(arc((t) => 10.1 + 0.4 * Math.sin(6 * t), 28, 392, 48), 2, { seed: 77, thin: 0.45, land: 4, lift: 10, dry: 0.14, streak: 0 }) + Q.stroke(LOBE(0.98), 3.9, { seed: 78, dry: 0, thin: 0.55, land: 3, lift: 3, streak: 0 }); return svg(-12, -12, 24, 24, rim(d) + fill(d, INK) + '<circle r="1.5" fill="' + LEAF + '" stroke="' + INK + '" stroke-width="0.9"/>'); }
-  function full() { let d = ''; for (const [x, y] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) d += Q.stroke([[3.4 * x, 8.6 * y], [8.7 * x, 8.5 * y], [8.5 * x, 3 * y]], 3, { seed: 40 + 2 * x + y, thin: 0.55, land: 2, lift: 4, dry: 0, rough: 0.12, streak: 0 }); return svg(-12, -12, 24, 24, fill(d, INK), 20, 20); } // the four corners of a sheet
-  const ARROW = Q.stroke([[-10, -12.5], [2, -5.6], [17, 0.3]], 7.4, { seed: 3, thin: 0.7, land: 9, lift: 5, dry: 0, rough: 0.1, streak: 0 }) + Q.stroke([[-11, 12], [1, 6], [17.6, -0.6]], 6.6, { seed: 8, thin: 0.7, land: 10, lift: 4, dry: 0, rough: 0.1, streak: 0 }); // two strokes that meet at the way to go
-  const arrow = () => '<path d="' + ARROW + '" fill="none" stroke="' + PAPER + '" stroke-width="5.4" stroke-linejoin="round"/><path d="' + ARROW + '" stroke="' + INK + '" stroke-width="2.2" stroke-linejoin="round" paint-order="stroke"/>'; // its color is its group's
-  function blades(ink) { // a pickup's blades: two of the prop's S, of tan wood in a black line, with red tips and a rim of paper. ink(name of a paint, share): a color as it is now
-    const S = LOBE(1.95), one = (a, w, c, o) => '<path transform="rotate(' + a + ')" d="' + Q.stroke(S, w, Object.assign({ even: true, dry: 0, land: 4, lift: 4, streak: 0, rough: 0.07, seed: 6 + a }, o)) + '" fill="' + c + '"/>', tip = (a) => [0, 180].map((b) => '<path transform="rotate(' + (a + b) + ')" d="' + Q.stroke([[0.7, -18], [6.6, -13.4]], 5.2, { even: true, dry: 0, land: 3, lift: 1, streak: 0, seed: 9 }) + '" fill="#b5321c"/>').join('');
-    return one(0, 13.5, ink('paper', 0.95)) + one(90, 13.5, ink('paper', 0.95)) + [90, 0].map((a) => one(a, 9.6, ink('ink', 1)) + one(a, 5.6, '#cfa063') + tip(a)).join('') + '<circle r="3.4" fill="' + ink('ink', 1) + '"/><circle r="1.3" fill="#eebb42"/>'; }
-  const dash = (ink) => '<path d="' + Q.stroke([[1.5, 4.6], [18, 3.8], [36.5, 3.4]], 4.4, { even: true, seed: 12, land: 5, lift: 12, dry: 0.14, rough: 0.12, streak: 1 }) + '" fill="#2f7ba0" stroke="' + ink('paper', 0.9) + '" stroke-width="1.8" stroke-linejoin="round" paint-order="stroke"/>'; // what the engines give now, on the big throttle's way
-  const MARK = { gear: gear, coil: coil, prop: prop, full: full };
-  function attach() { for (const e of document.querySelectorAll('[data-mark]')) if (!e.firstChild && MARK[e.dataset.mark]) e.innerHTML = MARK[e.dataset.mark](); }
-  return { MARK: MARK, arrow: arrow, blades: blades, dash: dash, attach: attach };
 })();
 
 </script>
@@ -21135,60 +21228,6 @@ FBF.first = (function () {
 
 </script>
 <script>
-// ---- file: proc/paper.js
-// The paper start (spec 4.2 and 10). Tony, 2026-12-30, 20:32 UTC, to "Should I put the new dart and both intros in the live game?": "Put them in" and "Put a skip button in options for the dart."
-// The dart, both openings and the scene at the tree are a page of their own (dartlab/), and they stay that. The game opens it in a frame over its canvas, before it asks for the GPU itself. So one device works at a time, and the dart's changes to the shared modules (its valley falls away, its magnet reaches farther) end with the frame.
-// - When (wants): the first start of all, a start with no saved flight, and a start more than a week after the last save (Tony, 2026-12-25: "If the play is away more than a week it's the paper start, else it holds your place with the match plane to resume"). And the button beside Home (ask; Tony, 2026-12-25: "There will be a paper start button").
-// - Which opening: Charlotte's house until it was seen, then the short one, once for each launch (Tony, 2026-12-30: "It's only run on launch"). A later paper start of the same visit begins with the wind.
-// - A paper start loses nothing (4.2): the parts of the saved flight, on the plane and in the stock, go into the plane that waits in the tree (count). With too few parts for the first plane, another dart flies.
-// - At the tree the dart's page hands over what there is (done), and proc/main.js's handOver starts the plane of those parts on the road below the tree. Skip dart (skip) leaves the dart with nothing changed: the saved flight goes on, or the start plane stands at the house.
-var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.paper = (function () {
-  'use strict';
-  const F = FBF, PAGE = 'dartlab/index.html', WEEK = 7 * 864e5, PLAYED = 'fbf2.dart', PLACE = 'fbf2.road', HOUSE = 'acorn.house', ASK = 'fbf2.paper', PACKED = 'fbf2.packed', SILENT = 9000; // PAGE's own mark for her house is HOUSE. ASK and PACKED live as long as this visit. SILENT: ms after the page loaded in which the dart has to answer (Claude's number)
-  const get = (box, k) => { try { return globalThis[box].getItem(k); } catch (e) { return null; } }, put = (box, k, v) => { try { if (v === null) globalThis[box].removeItem(k); else globalThis[box].setItem(k, v); } catch (e) { /* this page's life alone */ } };
-  let run = null; // the dart while it flies: how it began, the parts it got, its frame, and heard: its page has asked for its host
-
-  function wants(G, qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), or '' (the plane)
-    const asked = get('sessionStorage', ASK) === '1'; put('sessionStorage', ASK, null); if (G.test || G.dress || /lab\/(index\.html)?$/.test(location.pathname)) return ''; for (const k of ['accept', 'self', 'night', 'bench']) if (qs.get(k) !== null) return '';
-    const open = () => { const h = get('localStorage', HOUSE) === '1' ? 'pack' : 'house'; put('sessionStorage', PACKED, '1'); return h; }; if (asked) return get('sessionStorage', PACKED) === '1' && get('localStorage', HOUSE) === '1' ? 'lift' : open();
-    put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || get('localStorage', PLAYED) !== '1' || now - at > WEEK ? open() : ''; // (at: 0 with no saved flight)
-  }
-  function count(buf) { // the parts of a saved flight: those of its plane as the GPU held it at that step (build 384; the newest read of it, before, could be some parts behind), and its stock. null: it is none that this build reads
-    buf = F.snapshot.older(buf); if (!buf || F.snapshot.check(buf, null)) return null; const u = new Uint32Array(buf, 0, F.LAYOUT.head), nS = u[5], m = u[4], pk = F.pickups.make(), g = F.snapshot.gpuPart(buf), M = new Uint32Array(buf, g.byteOffset + F.engine.stateAt({ n: u[3], nS: nS }, 'mrk'), 2 * m), o = { sticks: 0, paper: 0, worn: 0, bands: 0, blades: 0, loot: u.slice(32, 32 + F.loot.WORDS) }; F.snapshot.picks(buf, pk); // M: each part's mark, then its count of builds, which says what a square is made of
-    if (F.snapshot.where(buf).K[0] !== 0) for (let p = 0; p < m; p++) if (p < nS) { if ((M[p] & 96) === 0) o.sticks++; } else if (M[p] !== 255) { o.paper++; const k = F.loot.kindOf(M[m + p]); if (k > 0) { o.loot[k - 1] += F.loot.SQUARE; o.worn++; } } // (at home there is no plane but the free one.) worn (build 384): the squares of feathers. They count for the size of the next plane, which starts in paper. Their feathers come back, and handOver takes that paper off the stock again
-    o.sticks += pk.sticks; o.paper += pk.paper; o.bands = pk.bands; o.blades = pk.blades; return o;
-  }
-  function need(St) { const im = F.grown.image(St, F.grown.start(St), 0); return stood(St, im); } // the sticks and the squares of the first plane
-  function stood(St, im) { let a = 0, b = 0; for (let p = 0; p < St.nS + St.nQ; p++) if (im.mrk[p] === 0) { if (p < St.nS) a++; else b++; } return [a, b]; }
-  function form(St, h, most) { // the largest whole plane with its cabin that the parts h make and this device carries (proc/grow.js's forms), or 0: the first plane
-    let f = 0; for (let r = 2; r <= F.spider.ranks(St) && !(most > 0 && r > most); r++) { const g = 2 * (r - 1); let a = 0, b = 0; for (let p = 0; p < St.nS + St.nQ; p++) if ((St.fmP[p] >> g) & 1) { if (p < St.nS) a++; else b++; } if (a <= h.sticks && b <= h.paper) f = g; } return f;
-  }
-
-  // ---- The dart's page in its frame
-  function fly(G, how, saved) { // it resolves with what the dart brought to the tree, or null: skipped, or it could not play
-    return new Promise((res) => {
-      const el = document.createElement('iframe'), ui = document.getElementById('ui'), old = saved ? count(saved) : null; el.id = 'dart'; el.title = 'The paper dart'; el.allow = 'fullscreen; autoplay; clipboard-write'; ui.classList.add('dart'); label(true);
-      const end = (h, why) => { if (!run) return; const r = run; run = null; clearTimeout(r.wait); if (why) console.warn('the dart: ' + why); if (!why) put('localStorage', PLAYED, '1'); label(false); ui.classList.remove('dart', 'opening'); el.classList.add('gone'); setTimeout(() => { try { if (r.stop) r.stop(); } catch (e) { /* the frame goes anyway */ } el.remove(); res(h ? Object.assign(h, { loot: old && old.loot, worn: old ? old.worn : 0 }) : null); }, 450); }; // it fades to the page's paper, and then its GPU is free
-      run = { how: how, parts: old, el: el, end: end, wait: 0, heard: false, stop: null, skip: null }; ui.classList.toggle('opening', how !== 'lift'); el.onload = () => { if (run && !run.heard) run.wait = setTimeout(() => end(null, 'its page did not answer'), SILENT); }; el.onerror = () => end(null, 'its page did not load'); el.src = PAGE; G.canvas.after(el);
-    });
-  }
-  function host() { // what the dart's page gets when it runs in the game's frame (dartlab/page.js), or null: it runs by itself
-    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; return { how: r.how, parts: r.parts, teach: F.first.on(), quiet: !F.opts.O.sound, page: F.page, hand: F.hand,
-      stop: (f) => { r.stop = f; }, skip: (f) => { r.skip = f; }, mode: (m) => { if (run === r) document.getElementById('ui').classList.toggle('opening', m === 'home'); }, done: (h) => r.end(h), fail: (why) => r.end(null, why) }; // mode: the options' button leaves the title and the opening alone
-  }
-  const label = (on) => { const b = document.getElementById('paper'); if (b) { b.textContent = on ? 'Skip dart' : 'Paper start'; } };
-  function press(G) { // the button in the options: it skips a dart that flies, and else it starts one. The flight is saved first, and the page starts again, so the dart gets the GPU for itself
-    if (run) { if (!(run.skip && run.skip())) run.end(null); return; } /* at the tree the plane is there already, so there a skip goes on to it (dartlab/page.js) */ if (G.testing || !G.run || G.arena) return; F.main.internals.save(performance.now(), true); put('sessionStorage', ASK, '1'); location.reload();
-  }
-  function clearing(G, s) { // no tree reaches over the plane's start on the road at the station s, and no rock lies there. s: none, then the one of the last hand-over
-    if (s === undefined) { s = parseFloat(get('localStorage', PLACE)); if (!(s > 0)) return; } else put('localStorage', PLACE, String(s)); if (!G.Wn.wood) return; const V = F.world.valleyOf(G.Wn.Wd), p = F.valley.road(V, s + 5 / V.S), o = { x: p.x, y: p.y, r: 7 }; G.Wn.wood.open = o; if (F.rocks) F.rocks.clear(o);
-  }
-  return { wants: wants, count: count, need: need, stood: stood, form: form, fly: fly, host: host, press: press, clearing: clearing, flies: () => !!run };
-})();
-
-</script>
-<script>
 // ---- file: proc/warps.js
 // The warps (build 384): Tony, 2026-12-30, 20:27 UTC: "With warps to each type of river valley so I can see how they go. / And don't forget the tunnel.", and 22:53 UTC: "Put the warp in the options." They came from the valley's test page (valleylab/).
 // - The Terrain tab of the options has a button for each: one of each kind of valley, the road's ramp, bridge and tunnels, and the mountain behind the start
@@ -22043,7 +22082,8 @@ FBF.main = (function () {
     G.el.home = $('home'); G.el.home.onclick = function () { if (!G.testing && !G.C.paused && G.K[0] !== 0) F.inputs.push(G.I, 4, 0, 0, 0, performance.now()); }; // home from any flight (build 135): a cruise has no other end
     const qs = new URLSearchParams(location.search); if (qs.get('feathers') !== null) G.dress = F.loot.RANK[F.loot.RANK.length - 1]; // build 343 (Tony, 2026-12-30: "Add it"): the page's address with ?feathers starts each flight with the plane all in feathers, the golden eagle's (build 358; a merlin's before), to feel at once what a plane gets to square by square
     if (!G.dress) await F.store.open(); // (that page keeps nothing: the player's own flight stays saved as it is)
-    let hand = null; if (F.paper) { const how = F.paper.wants(G, qs, Date.now()); if (how) hand = globalThis.FIRSTPLANE ? { sticks: 560, paper: 260, bands: 12, blades: 6, s: 1523 } : await F.paper.fly(G, how, await F.store.get('flight')); /* (FIRSTPLANE: the first flight's test page with no dart, first/build.py) */ } // build 383: the paper start (proc/paper.js), before the game asks for the GPU. hand: what the dart brought to the tree
+    let hand = null; if (F.paper) { const how = F.splash.how(); if (how) hand = globalThis.FIRSTPLANE ? { sticks: 560, paper: 260, bands: 12, blades: 6, s: 1523 } : await F.paper.fly(G, how, await F.store.get('flight')); /* (FIRSTPLANE: the first flight's test page with no dart, first/build.py) */ } // build 383: the paper start (proc/paper.js), before the game asks for the GPU. hand: what the dart brought to the tree
+    F.splash.open(); // (that test page opens no dart, so the splash goes here)
     status('Opening the GPU...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
     try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     await plant(GAME); // build 157: the game's plane
@@ -22071,7 +22111,7 @@ FBF.main = (function () {
 
 </script>
 <script>
-FBF.main.boot().catch(function (e) { document.getElementById('status').textContent = 'The game stopped: ' + (e && e.message ? e.message : e); });
+FBF.main.boot().catch(function (e) { FBF.splash.open(); document.getElementById('status').textContent = 'The game stopped: ' + (e && e.message ? e.message : e); });
 </script>
 </body>
 </html>

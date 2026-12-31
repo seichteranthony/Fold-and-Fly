@@ -11,8 +11,8 @@ FBF.paper = (function () {
   const get = (box, k) => { try { return globalThis[box].getItem(k); } catch (e) { return null; } }, put = (box, k, v) => { try { if (v === null) globalThis[box].removeItem(k); else globalThis[box].setItem(k, v); } catch (e) { /* this page's life alone */ } };
   let run = null; // the dart while it flies: how it began, the parts it got, its frame, and heard: its page has asked for its host
 
-  function wants(G, qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), or '' (the plane)
-    const asked = get('sessionStorage', ASK) === '1'; put('sessionStorage', ASK, null); if (G.test || G.dress || /lab\/(index\.html)?$/.test(location.pathname)) return ''; for (const k of ['accept', 'self', 'night', 'bench']) if (qs.get(k) !== null) return '';
+  function wants(qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), or '' (the plane). proc/splash.js asks it once, before the rest of the page is there
+    const asked = get('sessionStorage', ASK) === '1'; put('sessionStorage', ASK, null); if (/test/.test(location.hash) || /lab\/(index\.html)?$/.test(location.pathname)) return ''; for (const k of ['accept', 'self', 'night', 'bench', 'feathers']) if (qs.get(k) !== null) return '';
     const open = () => { const h = get('localStorage', HOUSE) === '1' ? 'pack' : 'house'; put('sessionStorage', PACKED, '1'); return h; }; if (asked) return get('sessionStorage', PACKED) === '1' && get('localStorage', HOUSE) === '1' ? 'lift' : open();
     put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || get('localStorage', PLAYED) !== '1' || now - at > WEEK ? open() : ''; // (at: 0 with no saved flight)
   }
@@ -31,12 +31,12 @@ FBF.paper = (function () {
   function fly(G, how, saved) { // it resolves with what the dart brought to the tree, or null: skipped, or it could not play
     return new Promise((res) => {
       const el = document.createElement('iframe'), ui = document.getElementById('ui'), old = saved ? count(saved) : null; el.id = 'dart'; el.title = 'The paper dart'; el.allow = 'fullscreen; autoplay; clipboard-write'; ui.classList.add('dart'); label(true);
-      const end = (h, why) => { if (!run) return; const r = run; run = null; clearTimeout(r.wait); if (why) console.warn('the dart: ' + why); if (!why) put('localStorage', PLAYED, '1'); label(false); ui.classList.remove('dart', 'opening'); el.classList.add('gone'); setTimeout(() => { try { if (r.stop) r.stop(); } catch (e) { /* the frame goes anyway */ } el.remove(); res(h ? Object.assign(h, { loot: old && old.loot, worn: old ? old.worn : 0 }) : null); }, 450); }; // it fades to the page's paper, and then its GPU is free
+      const end = (h, why) => { if (!run) return; const r = run; run = null; clearTimeout(r.wait); F.splash.open(); /* (where the dart could not come, the splash still stands) */ if (why) console.warn('the dart: ' + why); if (!why) put('localStorage', PLAYED, '1'); label(false); ui.classList.remove('dart', 'opening'); el.classList.add('gone'); setTimeout(() => { try { if (r.stop) r.stop(); } catch (e) { /* the frame goes anyway */ } el.remove(); res(h ? Object.assign(h, { loot: old && old.loot, worn: old ? old.worn : 0 }) : null); }, 450); }; // it fades to the page's paper, and then its GPU is free
       run = { how: how, parts: old, el: el, end: end, wait: 0, heard: false, stop: null, skip: null }; ui.classList.toggle('opening', how !== 'lift'); el.onload = () => { if (run && !run.heard) run.wait = setTimeout(() => end(null, 'its page did not answer'), SILENT); }; el.onerror = () => end(null, 'its page did not load'); el.src = PAGE; G.canvas.after(el);
     });
   }
   function host() { // what the dart's page gets when it runs in the game's frame (dartlab/page.js), or null: it runs by itself
-    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; return { how: r.how, parts: r.parts, teach: F.first.on(), quiet: !F.opts.O.sound, page: F.page, hand: F.hand,
+    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; return { how: r.how, parts: r.parts, teach: F.first.on(), quiet: !F.opts.O.sound, page: F.page, hand: F.hand, covered: F.splash.on(), open: F.splash.open, // covered: the splash stands over the page until it calls open
       stop: (f) => { r.stop = f; }, skip: (f) => { r.skip = f; }, mode: (m) => { if (run === r) document.getElementById('ui').classList.toggle('opening', m === 'home'); }, done: (h) => r.end(h), fail: (why) => r.end(null, why) }; // mode: the options' button leaves the title and the opening alone
   }
   const label = (on) => { const b = document.getElementById('paper'); if (b) { b.textContent = on ? 'Skip dart' : 'Paper start'; } };

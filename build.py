@@ -9,16 +9,18 @@ ORDER = [  # the modules, in the order in which the page runs them; a .wgsl file
     ('proc/grow.js', ''), ('proc/frame.js', ''), ('proc/lattice.js', ''), ('proc/air.js', ''), ('proc/mount.js', ''), ('proc/valley.js', ''), ('proc/road.js', ''), ('proc/farm.js', ''), ('proc/stops.js', ''), ('proc/quests.js', ''), ('render/waypoint.js', ''), ('proc/world.js', ''), ('proc/pickups.js', ''), ('proc/loot.js', ''), ('proc/energy.js', ''), ('proc/blocks.js', ''),
     ('particle/engine.js', ''), ('particle/before.js', ''), ('proc/proof.js', ''), ('render/bird.js', ''), ('render/render.js', ''), ('render/steps.js', ''), ('render/brush.js', ''), ('render/rocks.js', ''), ('render/yard.js', ''), ('render/stops.js', ''), ('render/works.js', ''), ('render/land.js', ''), ('proc/gpu.js', ''), ('proc/rng.js', ''), ('proc/clock.js', ''), ('proc/inputs.js', ''), ('proc/ring.js', ''), ('proc/slowmo.js', ''), ('proc/opts.js', ''),
     ('proc/motor.js', ''), ('proc/keeper.js', ''), ('proc/grown.js', ''), ('proc/webs.js', ''), ('proc/spider.js', ''), ('proc/float.js', ''), ('proc/crane.js', ''), ('proc/snag.js', ''), ('proc/trim.js', ''), ('proc/leave.js', ''), ('proc/stands.js', ''), ('proc/ends.js', ''), ('proc/split.js', ''), ('proc/slide.js', ''), ('proc/shots.js', ''), ('proc/gunlook.js', ''), ('proc/gunner.js', ''), ('proc/fire.js', ''), ('proc/rocket.js', ''), ('proc/camp.js', ''), ('proc/crewlook.js', ''), ('proc/ants.js', ''), ('proc/suds.js', ''), ('proc/lamp.js', ''), ('proc/stirling.js', ''), ('proc/owl.js', ''), ('proc/tape.js', ''), ('proc/hook.js', ''), ('proc/glue.js', ''), ('proc/towplay.js', ''), ('proc/tow.js', ''), ('proc/towlook.js', ''), ('proc/towhand.js', ''), ('proc/pins.js', ''), ('proc/popper.js', ''), ('proc/sparkler.js', ''), ('proc/bottlecap.js', ''), ('proc/soap.js', ''), ('proc/ownguns.js', ''), ('proc/thimble.js', ''), ('proc/clickypen.js', ''), ('proc/kite.js', ''), ('proc/sister.js', ''), ('proc/jump.js', ''), ('proc/kitchen.js', ''), ('proc/board.js', ''), ('proc/crew.js', ''), ('proc/rig.js', ''), ('proc/nav.js', ''), ('proc/pip.js', ''), ('proc/touch.js', ''), ('proc/grip.js', ''),
-    ('proc/snapshot.js', ''), ('proc/store.js', ''), ('proc/place.js', ''), ('proc/pacer.js', ''), ('proc/device.js', ''), ('proc/perf.js', ''), ('proc/sound.js', ''), ('proc/wild.js', ''), ('proc/arms.js', ''), ('proc/speaker.js', ''), ('proc/hear.js', ''), ('proc/music.js', ''), ('proc/waves.js', ''), ('proc/swarm.js', ''), ('proc/birds.js', ''), ('proc/birdview.js', ''), ('proc/cards.js', ''), ('proc/shop.js', ''), ('proc/weigh.js', ''), ('proc/cardview.js', ''), ('proc/cardhand.js', ''), ('proc/cardgame.js', ''),
+    ('proc/snapshot.js', ''), ('proc/place.js', ''), ('proc/pacer.js', ''), ('proc/device.js', ''), ('proc/perf.js', ''), ('proc/sound.js', ''), ('proc/wild.js', ''), ('proc/arms.js', ''), ('proc/speaker.js', ''), ('proc/hear.js', ''), ('proc/music.js', ''), ('proc/waves.js', ''), ('proc/swarm.js', ''), ('proc/birds.js', ''), ('proc/birdview.js', ''), ('proc/cards.js', ''), ('proc/shop.js', ''), ('proc/weigh.js', ''), ('proc/cardview.js', ''), ('proc/cardhand.js', ''), ('proc/cardgame.js', ''),
     ('test/cpu_step.js', ''), ('test/cpu_air.js', ''), ('test/accept.js', ''), ('test/arena.js', ''), ('test/combat.js', ''), ('test/weapons.js', ''),
-    ('forestlab/tree.js', ''), ('forestlab/woods.js', ''), ('forestlab/store.js', ''), ('forestlab/paint.js', ''), ('forestlab/limbs.js', ''), ('render/grove.js', ''), ('render/quill.js', ''), ('render/bubble.js', ''), ('render/faces.js', ''), ('render/hand.js', ''), ('render/gilt.js', ''), ('render/match.js', ''), ('render/globe.js', ''), ('render/coil.js', ''), ('render/dials.js', ''), ('render/lives.js', ''), ('render/tags.js', ''), ('render/chest.js', ''), ('render/marks.js', ''), ('render/page.js', ''), ('render/shop.js', ''), ('render/small.js', ''), ('render/slide.js', ''), ('render/flex.js', ''), ('render/glow.js', ''), ('render/burst.js', ''), ('render/hook.js', ''),  # build 256: the trees and the brush. render/hook.js puts them between the game and its first drawing, so it comes after all that it wraps
+    ('forestlab/tree.js', ''), ('forestlab/woods.js', ''), ('forestlab/store.js', ''), ('forestlab/paint.js', ''), ('forestlab/limbs.js', ''), ('render/grove.js', ''), ('render/bubble.js', ''), ('render/faces.js', ''), ('render/hand.js', ''), ('render/gilt.js', ''), ('render/match.js', ''), ('render/globe.js', ''), ('render/coil.js', ''), ('render/dials.js', ''), ('render/lives.js', ''), ('render/tags.js', ''), ('render/chest.js', ''), ('render/page.js', ''), ('render/shop.js', ''), ('render/small.js', ''), ('render/slide.js', ''), ('render/flex.js', ''), ('render/glow.js', ''), ('render/burst.js', ''), ('render/hook.js', ''),  # build 256: the trees and the brush. render/hook.js puts them between the game and its first drawing, so it comes after all that it wraps
     ('proc/talk.js', ''), ('proc/says.js', ''), ('proc/signs.js', ''),  # the crew's talk
     ('proc/dumpster.js', ''), ('proc/first.js', ''),  # the first flight's guidance, and the dumpster
-    ('proc/paper.js', ''),  # the paper start: the dart's page in a frame
     ('proc/warps.js', ''),  # the warps in the options
     ('proc/main.js', ''),
 ]
-MARK = '<!--SCRIPTS-->\n'  # the place of the modules in shell.html
+FIRST = [  # the splash over an opening's start, with what it needs. They stand at the top of the page, so the splash is there while the rest still loads
+    ('proc/store.js', ''), ('proc/paper.js', ''), ('render/quill.js', ''), ('render/marks.js', ''), ('proc/splash.js', ''),
+]
+MARK, TOP = '<!--SCRIPTS-->\n', '<!--FIRST-->\n'  # the places of the modules in shell.html
 
 
 def read(root, name):
@@ -26,7 +28,7 @@ def read(root, name):
         return f.read()
 
 
-def page(root, order=ORDER):
+def scripts(root, order):
     out = []
     for name, key in order:
         text = read(root, name)
@@ -35,10 +37,16 @@ def page(root, order=ORDER):
         if '</script' in text:
             raise SystemExit(name + ' holds "</script": the page would end the module there')
         out.append('<script>\n// ---- file: ' + name + '\n' + text + '\n</script>\n')
+    return ''.join(out)
+
+
+def page(root):
     shell = read(root, 'shell.html')
-    if shell.count(MARK) != 1:
-        raise SystemExit('shell.html must hold ' + MARK.strip() + ' one time')
-    return shell.replace(MARK, ''.join(out))
+    for mark, order in ((TOP, FIRST), (MARK, ORDER)):
+        if shell.count(mark) != 1:
+            raise SystemExit('shell.html must hold ' + mark.strip() + ' one time')
+        shell = shell.replace(mark, scripts(root, order))
+    return shell
 
 
 def main():

@@ -5157,3 +5157,20 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **The matchbox.** It comes as often as the small slingshot, about 1 card in 8 each. The grapples count as one gun among the others, so they fell from half of the random Scrap guns to a third, and from 19 to 13 of 100 cards. Tony was told so before he said "Put it live".
 
 **Checks here.** Some 951 unit tests, five of them new, all right. In 18 trial fights each it broke off 22 attacks of a swarm (the small slingshot none), 38 of a merlin (39), 5 of a raven (0), 1 of a falcon (7) and none of a bald eagle (2). With a shorter load it beat the slingshot at everything, so it got 8 s. In the page on the software GPU one load knocked 10 starlings out of a level 3 swarm, with no GPU error. Not seen on a phone.
+
+### Build 391: the splash (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 00:21 UTC: "Take a static shot of the first geometry and animate it as a splash to cover the rest of processing then dismiss is and fade it into the scene and letters. Put a little load rotor on."
+
+**What stood there.** The page's bare paper with one line on it until the dart's page had made its scene. Then the scene came in piece by piece: in the lab the hills, the sky and some of the wood came after the first picture. The title's matches flew in the middle of that.
+
+**What it is.** `proc/splash.js`, for Charlotte's house, for the short opening and for a paper start with the wind alone.
+
+- **The shot** is the opening's own first picture, taken from the dart's page itself (`tools/splash/`) and kept in two layers in `assets/splash/`: the land with the wood, and the dart with what lies round it. There is one for an upright page and one for a wide one. A start loads two files, 60 to 180 KB. The openings' eye keeps its width on an upright page, so one upright shot fits every phone to the pixel.
+- **It moves.** The near layer moves more than the far one, as if the eye drew back a little, and petals fall. All of it moves by transform and opacity, so the browser goes on with it while the page works.
+- **The rotor** is the pickup's four blades (`render/marks.js`), 48 px wide, near the lower edge.
+- **It comes first.** `build.py` has a second list of modules, `FIRST`, that stands at the top of the page, before all others. How a start begins (`wants` in `proc/paper.js`) is worked out there, once.
+- **Under it** the play stands still, and the painter has no limit of time (`held` in `dartlab/page.js`), so the first picture is whole after two pictures. When the GPU has shown the third one, the layers come to rest in 0.7 s where the live picture has them, the splash fades in 0.9 s, and the play begins with the fade. So the letters fly into it.
+- A start in the plane has no splash. When the dart cannot come, the splash goes at once.
+
+**Checks here.** All of `test/unit.js`, 948 tests, five of them new (`test/unit_splash.js`), and `dartlab/test.js`. In node, with a stand-in for the page and the software GPU, the dart's page ran as the game hosts it: each of the three openings came out from under the splash whole at the first moment of its play, and the live picture there is the shot itself. The plane's own start and a warp flew as before. Not seen in a browser or on a phone, so how long the splash stands there is not known.

@@ -27,5 +27,5 @@ HEAD = '''<script>(() => { const q = new URLSearchParams(location.search), again
 '''
 i = game.index('<script>')
 game = game[:i] + HEAD + game[i:]
-put('index.html', swap(game, [("'fbf2.", "'first."), ("'acorn.house'", "'first.house'"), ("'dartlab/index.html'", "'dart.html'")]))
+put('index.html', swap(game, [("'fbf2.", "'first."), ("'acorn.house'", "'first.house'"), ("'dartlab/index.html'", "'dart.html'"), ("'assets/splash/'", "'../assets/splash/'")]))
 put('dart.html', swap(dart, [("'acorn.house'", "'first.house'")]))
