@@ -102,6 +102,7 @@ FBF.PHYS = (function () {
         face: 0.09, light: { near: 2.2, far: 14, cone: 35 }, // how steep it points up (rad); he lights it at a bird that is so near and so far (m), and so many degrees off its line at the most
         shot: { mass: 0.0021, r: 0.0065, cd: 0.5, size: 0, rocket: 1, push: 0.13, burn: 0.35, last: 0.8, turn: 9 } }, // the rocket: its jet's push (N) and how long it burns (s), the time after which its cracker goes off by itself (s), and how fast its stick turns it into the air that it flies through (1/s) [Claude's numbers, for a small bottle rocket]
       run: 0.12,                       // m/s: a critter on his way between his window and his gun on the wing [Claude's number]
+      sit: { wall: 0.020, y: 0.016, x: 0.006, low: 0.005 }, // m: how one sits at a window of the cabin (proc/gunner.js, proc/board.js): from the wall to the middle of the body, so that no foot comes through the paper; from there ahead to the paws; in Pip's picture alone the paws' way to his right; how far the feet stand under the sill, so that the wall hides them
       legs: 0.05,                      // s: a critter that fires by hand takes the kick with his arms and legs, and gives it to the two joints of his place over about this long
       soft: { wood: { E: 6e8, Y: 4e6 }, ground: { E: 2e7, Y: 1.5e5 }, bird: { E: 1e6, Y: 1e4 } } // Pa: the stiffness and the strength of what a shot dents: bark and wood across the grain, turf, and feathers over flesh
     },
