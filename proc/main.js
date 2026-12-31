@@ -202,6 +202,7 @@ FBF.main = (function () {
     return k;
   }
   const MOST9 = 120; // Claude's number: 2 s at 60 pictures a second
+  const SURE = 4000; // Claude's number: ms in which the second tap on Reset counts
   const CALM = 2; // build 399: how many pipelines the game makes at a time while the dart flies over it (Claude's number)
   const LOOK = { az: -2.2, el: 0.45, fill: 0.8, gap: 30, w: 5 }; // build 179, Claude's: a check's camera behind the plane and to its left (as M1's throws) and 26 degrees up, the plane's reach across FILL of the view's
   // narrower half, and at most a draw every GAP ms. Build 180: its anchor (the plane's middle and reach) follows the check's aim on a critically damped spring of W rad/s (as proc/nav.js's ease), so it never shakes
@@ -642,7 +643,7 @@ FBF.main = (function () {
   function save(now, sync) { // the newest whole snapshot into storage: the store copies it at once, then writes a chunk a frame; sync: every chunk now (the page hides)
     if (!G.up || !G.snapNewest || !F.store.ready() || G.arena || G.testing) return; // (up, build 399: the plane that waits behind the dart is not the player's flight, whose parts the dart carries on. arena, build 267: the combat test flies planes of its own, and the player's flight stays saved. Build 269: the accept test too)
     G.saveTime = now;
-    const p = F.store.put('flight', G.snapNewest.buf, !!sync);
+    const p = F.store.put('flight', G.snapNewest.buf, !!sync); p.then((ok) => { const e = F.store.error(); if (!ok && e && !G.noRoom) { G.noRoom = true; status('This flight cannot be kept (' + e + '), so the next start is a new one.'); } }); // (build 408: up to build 407 nothing said so)
     const at = F.place.note(G, SK.t), crew = F.crew.save(G.Crew); const eye = F.rig.keep(); if (sync) { F.store.put('place', at, true); F.store.put('crew', crew, true); F.store.put('eye', eye, true); } else p.then((ok) => ok && F.store.put('place', at)).then((ok) => ok && F.store.put('crew', crew)).then((ok) => { if (ok) F.store.put('eye', eye); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js). And what the crew keeps (proc/crew.js), and where the view stands (proc/rig.js)
   }
   function leave() { // the page hides. After the save of what there is (above), the game draws once more, without a step, and asks for a snapshot of that same state. The picture is for the splash over the next start (proc/splash.js), and the flight goes on from there: up to build 394 it went on from up to 2 s earlier
@@ -763,14 +764,18 @@ FBF.main = (function () {
     try { await idle(); const h = F.paper.count((await snapNow()).buf), wave = F.birds.S.wave; F.inputs.clear(G.I); G.back = P; valleyStarts(); clear(); await handOver(h); F.birds.S.wave = wave; status(P.say); } finally { G.run = true; } return true;
   }
 
+  function reset() { // build 408 (Tony, 2026-12-31, 14:27 UTC: "I need a reset button in the options, it should boot a clean boot without the loading."): the game starts as on its first day, with no saved flight to load: the flight, the crew, the cards, the first flight, the story and Charlotte's house. The options stay, and what the game knows of this device's GPU, so no check runs again [Claude's reading]
+    G.up = G.run = false; F.store.clear(['cards', 'first', 'story', 'dart']); F.paper.fresh(); location.reload(); // (up, run: the page hides as it goes, and a flight that is over is not kept again)
+  }
+
   const AT = {}, SLOW = [0, 0, 0, 0]; // build 399: when each part of this page's start was through (ms since the page opened), and the refreshes of more than 50 ms while the dart flew: how many and the longest, before the plane stood ready and after
   const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); F.splash.mark(k); }; // (the letters over the splash go by some of them)
   function began() { // the start in one line, for the reports
     const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture' }, l = Object.keys(AT).sort((a, b) => AT[a] - AT[b]).map((k) => NAMES[k] + ' ' + (AT[k] / 1000).toFixed(1));
-    return 'the start (s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
+    return F.store.tells() + '\nthe start (' + (F.splash.how() || 'the plane') + ', s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
   }
   function beats() { // while the dart flies: its refreshes
-    let last = 0; const beat = (t) => { if (AT.tree !== undefined) return; const d = t - last, i = AT.ready === undefined ? 0 : 2; if (last && d > 50 && !document.hidden) { SLOW[i]++; SLOW[i + 1] = Math.max(SLOW[i + 1], d); } last = document.hidden ? 0 : t; requestAnimationFrame(beat); }; requestAnimationFrame(beat);
+    let last = 0; document.addEventListener('visibilitychange', () => { last = 0; }); /* (build 410: a hidden page is no slow refresh. Tony's log of build 403 had one of 75154 ms) */ const beat = (t) => { if (AT.tree !== undefined) return; const d = t - last, i = AT.ready === undefined ? 0 : 2; if (last && d > 50) { SLOW[i]++; SLOW[i + 1] = Math.max(SLOW[i + 1], d); } last = t; requestAnimationFrame(beat); }; requestAnimationFrame(beat);
   }
   async function stand(long) { // build 399: the GPU, and on it the game's plane with its picture and each path rehearsed once: all that a flight needs. It returns why there is no GPU, or ''. long (only behind the dart): it is told once the page's own long work is done. The pipelines are left then, and they come few at a time (proc/gpu.js's calm)
     status('Opening the GPU...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
@@ -822,7 +827,9 @@ FBF.main = (function () {
     F.first.attach($('ui')); G.waypoint = F.waypoint.make($('ui'), $('ui').firstChild); F.signs.attach($('ui')); // and their status icons (proc/signs.js)
     F.cardgame.attach($('ui'), $('cardDeck'), $('cardBin')); F.towhand.attach($('ui'), { U: () => G.Tow, W: BW, gun: () => { const p = G.Tow.foot; return planeSees(p[0], p[1], p[2] + 0.03); }, see: (p) => { F.touch.screen(G.T, F.nav.vp, p[0], p[1], p[2], G.canvas.clientWidth, G.canvas.clientHeight); return G.T.s; }, live: () => BW.flying && !G.testing && !G.C.paused && G.I.live && !!G.T && G.T.o >= 0, tell: (t) => F.cardgame.tell(t), shot: (U) => TX.say('shot', U.at) }); // the grapple
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
+    if ($('grows')) $('grows').onclick = F.device.again; // build 410 (Tony's call B): the show of the growing plane
     if ($('paper')) $('paper').onclick = function () { F.paper.press(G); }; // build 383: Paper start, or Skip dart while the dart flies
+    { const b = $('reset'); let t = 0; const off = () => { clearTimeout(t); t = 0; b.textContent = 'Reset'; }; if (b) b.onclick = () => { if (t) { off(); reset(); } else { b.textContent = 'Tap again'; t = setTimeout(off, SURE); } }; } // build 408: it takes a second tap, since nothing brings the old flight back
     const test = (id, run) => { $(id).onclick = () => { if (G.up) run({}); else { G.first = run; if (G.show) G.show.skip = true; status('The test starts as soon as the plane stands.'); } }; }; test('accept', F.accept.run); test('combat', F.combat.run); test('weapons', F.weapons.run); // (build 399: a test before the plane stands waits for it. The accept test of build 396 took the plane away while its picture was still made, and stopped there with an error.) build 267: the birds' fights on their own (test/combat.js), and build 386: a round for each weapon (test/weapons.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.warps.attach($('warps'), $('opts')); F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate

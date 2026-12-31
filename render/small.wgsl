@@ -6,7 +6,7 @@
 @fragment fn fsS1(i: StOut) -> @location(0) vec4<f32> { let K = strikeOf(i); if (K.a <= 0.0) { discard; return vec4<f32>(0.0); } let a = K.a * smoothstep(0.12, 0.06, i.c.y / bru.v.x); if (a < 0.02) { discard; return vec4<f32>(0.0); } return vec4<f32>(tone(K.rgb), a); } // its trunk: one pull of the brush
 @fragment fn fsBt(i: BkOut) -> @location(0) vec4<f32> { return vec4<f32>(tone(textureSampleLevel(wback, ssam, i.q, 0.0).rgb), 1.0); } // the washes under the ink
 @vertex fn vsDw(@builtin(vertex_index) vi: u32, @location(0) id: u32) -> @builtin(position) vec4<f32> { // the land's depth alone, a little behind its place: it hides the ink behind a hill, and never a plane that lies on it
-  let q = pieceAt(id, vi); let P = lva[q.x * u32(lnd.sg.z) + q.y].xyz; let v = P - cam.eye.xyz; let d = max(length(v), 1e-3); return cam.vp * vec4<f32>(P + v / d * min(0.8, 0.2 * d), 1.0);
+  let P = ptAt(id, vi).p; let v = P - cam.eye.xyz; let d = max(length(v), 1e-3); return cam.vp * vec4<f32>(P + v / d * min(0.8, 0.2 * d), 1.0);
 }
 @vertex fn vsNo(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> { return vec4<f32>(f32(vi & 1u) * 4.0 - 1.0, f32(vi >> 1u) * 4.0 - 1.0, 0.0, 1.0); } // in the big picture: nothing gets painted where the small viewport lies on it
 @fragment fn fsNo() -> @location(0) vec4<f32> { return vec4<f32>(0.0); }

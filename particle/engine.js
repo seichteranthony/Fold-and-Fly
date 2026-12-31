@@ -102,16 +102,16 @@ FBF.engine = (function () {
         const J = C.list[t], m = Math.max(1, inc[J + 1] - inc[J]); if (m > 64) throw new Error('joint ' + J + ' has ' + m + ' links, and a workgroup of the sweep takes 64');
         if (used + m > 64) { w = new Uint32Array(256); for (let l = 0; l < 64; l++) w[l * 4] = 0xffffffff; wgs.push(w); used = 0; }
         for (let l = used; l < used + m; l++) { w[l * 4] = J; w[l * 4 + 1] = used; w[l * 4 + 2] = m; w[l * 4 + 3] = l - used < inc[J + 1] - inc[J] ? inc[inc[J] + l - used] : NONE; }
-        used += m; for (let z = St.keyJ[J]; z < upTo.length; z++) upTo[z][c] = wgs.length - first[c]; if (m > w[2] >> 8) for (let l = 0; l < 64; l++) w[l * 4 + 2] = (w[l * 4 + 2] & 255) + 256 * m; // (build 392: and over its lanes the most lanes that a joint of the workgroup has, for the sums' turns: frame.wgsl's wt)
+        used += m; for (let z = St.keyJ[J]; z < upTo.length; z++) upTo[z][c] = wgs.length - first[c];
       }
       count.push(wgs.length - first[c]);
     }
     const tab = new Uint32Array(wgs.length * 256); wgs.forEach((w, i) => tab.set(w, i * 256));
     return { tab: tab, first: first, count: count, upTo: upTo };
   }
-  function gather(St, words) { // build 373: the lanes of the kernels that add something up over each joint's own list (frame.wgsl's grad, glueJ, airJ): whole joints in their order, packed into workgroups of 64 lanes, a lane an entry of the list; a lane holds (the joint, the joint's first lane, its lanes and over them the most lanes that a joint of the workgroup has (build 392), the entry's word). A joint with no
+  function gather(St, words) { // build 373: the lanes of the kernels that add something up over each joint's own list (frame.wgsl's grad, glueJ, airJ): whole joints in their order, packed into workgroups of 64 lanes, a lane an entry of the list; a lane holds (the joint, the joint's first lane, its lanes, the entry's word). A joint with no
     // entry has one lane with no word. words(j): joint j's entries. upTo: for each size of the plane how many workgroups hold a joint of it, since a smaller size's joints come first
-    const out = [], upTo = St.sizes.map(() => 0); let used = 64, wgs = 0; const fill = () => { while (out.length % 256) out.push(0, 0, 0, 0); let most = 0; for (let l = out.length - 256; l >= 0 && l < out.length; l += 4) most = Math.max(most, out[l + 2]); for (let l = out.length - 256; l >= 0 && l < out.length; l += 4) out[l + 2] += 256 * most; };
+    const out = [], upTo = St.sizes.map(() => 0); let used = 64, wgs = 0; const fill = () => { while (out.length % 256) out.push(0, 0, 0, 0); };
     for (let j = 0; j < St.n; j++) { const w = words(j), m = Math.max(1, w.length); if (m > 64) throw new Error('joint ' + j + ' has a list of ' + m + ' entries, and a workgroup takes 64'); if (used + m > 64) { fill(); used = 0; wgs++; } for (let i = 0; i < m; i++) out.push(j, used, m, w.length ? w[i] : NONE); used += m; St.sizes.forEach((z, c) => { if (j < z.joints) upTo[c] = wgs; }); }
     fill(); return { tab: Uint32Array.from(out), upTo: upTo };
   }
@@ -128,7 +128,7 @@ FBF.engine = (function () {
     if (SV.halve > 4) throw new Error('the sweep tries at most 4 step lengths (one vec4), and FBF.SOLVE.halve is ' + SV.halve); if (SV.lineHalve > 5) throw new Error('a line has at most 6 points (frame.wgsl\'s lineP keeps a piece\'s number in the 7th place), and FBF.SOLVE.lineHalve is ' + SV.lineHalve);
     for (let c = 0; c < C.n; c++) S.color.push({ off: slot([SW.first[c], SW.upTo[zc][c], SV.halve]), n: SW.upTo[zc][c] }); // a color's workgroups in the lane table
     // build 227: the blocks' kernels. Where the tables and the matrices start is the same for all of them (frame.wgsl's blkR to blkZ). A level of packs (build 387): its first pack's head, and a workgroup for each pack
-    const blk = (a) => slot(a, [at.of, at.block, at.edge, at.lane], [at.most, at.most + B.nw], [0, mt.join, mt.diag, mt.y], [mt.edge, mt.slot, B.nb, mt.hold]); S.blk = blk([0]); S.own = { off: blk([at.own]), g: zb.owns }; const packs = (q) => ({ pack: q.levels.map((l) => ({ off: blk([l.at]), n: l.n })), alone: q.alone }); Object.assign(S, packs(B.packs[zc])); if (zc === St.sizes.length - 1) S.packs = B.packs.map((q) => (q === B.packs[zc] ? { pack: S.pack, alone: S.alone } : packs(q))); // (packs: the whole frame's lists hold those of each smaller size too: create's whole)
+    const blk = (a) => slot(a, [at.of, at.block, at.edge, at.lane], null, [0, mt.join, mt.diag, mt.y], [mt.edge, mt.slot, B.nb, mt.hold]); S.blk = blk([0]); S.own = { off: blk([at.own]), g: zb.owns }; const packs = (q) => ({ pack: q.levels.map((l) => ({ off: blk([l.at]), n: l.n })), alone: q.alone }); Object.assign(S, packs(B.packs[zc])); if (zc === St.sizes.length - 1) S.packs = B.packs.map((q) => (q === B.packs[zc] ? { pack: S.pack, alone: S.alone } : packs(q))); // (packs: the whole frame's lists hold those of each smaller size too: create's whole)
     S.touch = [slot([0]), slot([1]), slot([2])]; S.decide = [slot([0]), slot([1]), slot([2]), slot([3])]; // build 180: 2, a round's search (the floor's reach)
     S.pie = [slot([n, 2 * n, 1]), slot([2 * n, n, 0]), slot([n, 2 * n, 0])]; // the pieces' rounds: from one set of labels to the other (where each starts in pcs), and 1 for a step's first round
     S.air = Air ? slot([Air.N, Air.nC, Air.off.P, Air.off.J], [Air.off.E, Air.off.C], [Air.off.T, Air.nP, E.AL.at]) : S.gen; // build 156: u, the props' table in ast and their count (airJ) // the air's kernels: the panels, the covering squares, and where the tables start in ast

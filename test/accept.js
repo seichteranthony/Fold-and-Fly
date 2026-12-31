@@ -1780,6 +1780,7 @@ FBF.accept = (function () {
     };
     const studies = ground || name ? null : [await F.engine.study(E, 'sweepF', { TOUCH: 0, STUDY: 1 }), await F.engine.study(E, 'sweepF', { TOUCH: 0, STUDY: 2 })]; // build 196: the sweep's study pipelines first. At build 195 the
     // driver built them between the timings, the GPU sat idle, its clock fell, and the study, the cycle's parts and the air's parts all read about 1.8 times slow
+    const cuts = []; if (name) for (const [k, c] of [['sweep', {}], ['sweepF', { TOUCH: 0 }]]) if (Z.list.concat(Z.calm).some((d) => d.k === k)) cuts.push([k, await F.engine.study(E, k, Object.assign({ STUDY: 1 }, c)), await F.engine.study(E, k, Object.assign({ STUDY: 2 }, c))]); // build 410: the sweep in parts for the plane as it stands, with contacts and as in free flight
     await time(list, 24, false); // a first run, so every pipeline is warm. Build 197: 24 steps, so the GPU's clock is up again after the study's build (at build 196 the first timings read some 1.3 times slow)
     const one = await time(list, 8, false), own = await time(list, 2, true), parts = [];
     let less = null; { P[71] = 2; F.engine.writeInputs(E, 1, 1); less = await time(list.filter((d, i) => (i < Z.preAt || i >= Z.preTo) && (i < Z.moreAt || i >= Z.moreTo) && (i < Z.rigidAt || i >= Z.rigidTo)), 8, false); P[71] = 0; F.engine.writeInputs(E, 1, 1); } // build 253: the step of a plane that rolls, rests or flies low, as the game runs it: one round of the solve, with no first sweep and no rigid correction (build 227: with one round less)
@@ -1788,6 +1789,7 @@ FBF.accept = (function () {
     for (const f of fams.values()) parts.push(f.fam + ' ' + ((await time(f.list, 8, false)) / f.n).toFixed(2) + (f.n > 1 ? ' x' + f.n : '')); // ms a run: all its runs, over their count
     if (name) { // build 373: and kernel by kernel, all of a kernel's runs in the step together, so that the log says which one to make cheaper next
       const by = new Map(), out = []; for (const d of list) { if (!by.has(d.k)) by.set(d.k, []); by.get(d.k).push(d); } for (const [k, l] of by) out.push(k + ' ' + (await time(l, 8, false)).toFixed(3) + (l.length > 1 ? ' (' + l.length + ')' : '')); parts.push('kernel by kernel, ms a step (and its runs): ' + out.join(', '));
+      for (const [k, p1, p2] of cuts) { const l = (k === 'sweep' ? list : Z.calm).filter((d) => d.k === k), as = (p) => l.map((d) => Object.assign({}, d, { p: p })), t = []; if (!l.length) continue; for (const q of [as(p1), as(p2), l]) t.push((await time(q, 8, false)).toFixed(3)); parts.push('the sweep ' + (k === 'sweep' ? 'with contacts' : 'of free flight') + ' (' + l.length + ' runs, ' + l.reduce((a, d) => a + d.g, 0) + ' workgroups): after its links ' + t[0] + ', after the joints\' steps ' + t[1] + ', whole ' + t[2]); }
     }
     if (!name) { // build 193: each color of the first sweep alone, with its workgroups
       const sw = list.filter((d) => d.fam === 'sweep'), per = sw.length / Math.max(1, fams.has('sweep') ? fams.get('sweep').n : 1), cols = []; // build 373: one dispatch a color (up to build 372 two, of which one returned at once)

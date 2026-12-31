@@ -9,6 +9,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `hook.js` | Stands between the game's modules: where the game draws its picture, the brush draws it. It also gives the painter its time, and it keeps the setting and the numbers to copy |
 | `grove.js` | The trees, as a part that plugs in. It is the only file here that knows the forest's files. Without it the hook flies with no trees |
 | `chest.js` | The birds' chests (build 262): the drawn chest with its count, what was in it, and the flight of a new one. It draws with the pen of `dials.js` |
+| `fishview.js` | Go fish at the campfire (build 411, spec 13.12): the button "Play Cards", the critters' cards, the sets and the player's hand, as the page's own elements over the picture. The rules are in `proc/fish.js` |
 | `page.js` | The page's buttons and panels (build 312): their paper, the ink round it, the pull of ink under what is chosen, and the matches that are the sliders. `shell.html` has their style |
 | `marks.js` | The small signs (build 316): the gear, the coil and the prop on the buttons, the corners of the full screen, the spider's mark, a pickup's blades, the tick on the big throttle and the arrow to a bird. An element with `data-mark` gets its sign as the page loads |
 | `lives.js` | The birds' health (build 283): a small bar with the bird's head for each one, on the altimeter. It draws with the pen of `dials.js`, which calls it |
