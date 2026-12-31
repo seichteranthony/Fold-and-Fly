@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 396 against the game
+### 2.1 Build 397 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 396):
+**Built** (the new code, builds 95 to 397):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -282,6 +282,7 @@ The run's loop is not built. The new code has the matchstick plane's flight alon
 - Charlotte's house plays until it was seen up to the wind. After that the short intro plays, once for each launch, also when Paper start is what opens the dart. The next Paper start of the same visit begins with the wind.
 - **Skip dart** stands beside Home in the options' Game tab while the dart flies, and the same button is **Paper start** in the plane. A skip changes nothing: the saved flight goes on, or the start plane stands at the house. In the scene at the tree a skip goes straight on to the plane. While an opening plays, its own Skip goes on to the wind, and the options' button is away.
 - A paper start keeps the parts: the saved flight's plane and its stock go into the waiting plane, with its bands, its blades, its chests and its feathers. A square of feathers on the plane gives its feathers back, and the new plane starts in paper [b384, Claude's; it counted as paper alone in b383]. The saved flight itself ends when the player starts in the plane at the tree.
+- **The fall from the tree** [b397; Tony, 2026-12-31, 02:28 UTC: "The plane falling from the tree cutscene is weirdly choppy."]: the plane falls in the game's own step at 0.7 of real time, and each picture shows it where the eye of that same picture looks. A step takes only as much of the solve as the game would take, and none waits for a late answer of the GPU.
 - The scene at the tree waits for the parts of the first plane: 393 sticks and 130 squares today. With fewer, the page says what is missing, and another dart flies on with the parts. [Claude's reading of "too few parts to build the first plane".]
 - The plane starts whole in the largest size that the parts make, up to what the device carries (15.8), with its cabin from two engines on, and the parts that are left go into the stock. Home leads to the first plane.
 - It stands on the road within 60 m of the valley's own from the tree's station, where the road goes on the straightest. No tree's crown reaches over it. [Claude's]

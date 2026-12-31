@@ -5231,3 +5231,31 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 - While the throttles are hidden, Options stays where it is.
 
 **Checks here.** All of `test/unit.js` but one test of `test/unit_proof.js`, which fails alone without this change too. The places were worked out for nine screens with one, three and five engines, and drawn with real cards, matches and letters, upright and on the side, with the hand at rest and hidden. No browser and no phone.
+
+### Build 397: a smooth fall from the tree (2026-12-30)
+
+**Why.** Tony, 2026-12-31, 02:28 UTC: "The plane falling from the tree cutscene is weirdly choppy."
+
+**What was wrong.** The scene (`dartlab/perch.js`, `scene.js`, `walk.js`) steps the plane with the game's own kernels, but it left out what keeps the game's flight even. Measured picture by picture on a slowed screen (40 pictures a second, and answers of the GPU three pictures late): the plane stopped 49 times in the first two seconds, and it jumped by up to 12 px on the screen.
+
+- **Each step took the whole solve**, as in a crash (word 71 of a step's input stood at 0). In the game most steps in free air take a small part of it.
+- **A step waited for the summary from six steps before.** The game's logic needs that wait, so that each phone flies the same flight. The fall has no such logic, so each late answer only stopped the plane, while the view moved on.
+- **The view was one picture behind the plane.** So each picture of another length than the one before moved the plane on the screen: 12 to 32 px with one long picture in seven.
+
+**What it is.**
+
+- The fall takes the game's rule for how much of the solve a step needs (`calm` in `proc/keeper.js`): 71 dispatches a step in the air in place of 110.
+- It goes by the newest summary there is, and never waits for one. The mending after it (`Q.logic`) keeps the game's order.
+- The plane's steps come first in a picture, and the eye looks to where that same picture shows the plane. Its middle is carried on from the newest summary by its speed and by how the speed changes, and it comes no lower than where its lowest joint meets the ground.
+- The eye goes after the plane by the exact rule for unequal pictures (`follow` in `dartlab/walk.js`).
+- The pace (0.7 of real time), the path of the eye and the length of the scene are as before.
+
+**Measured** (the largest jump of the plane on the screen from one picture to the next, from half a second after the start of the fall up to the landing; before and now):
+
+- 40 pictures a second, answers three pictures late: 7 px, and half of all pictures 3 px or more. Now 0.5 px, and one jump of 6 px just before the landing.
+- 60 pictures a second, answers three pictures late, one long picture in seven: 32 px. Now 2 px.
+- 60 pictures a second, answers two pictures late: 0.3 px. Now 0.2 px.
+- In the first half second: 4 to 18 px. Now 1 to 8 px.
+- At the landing: 18 to 31 px. Now 15 to 22 px. A hit takes many short steps, and a picture holds four at the most, so the plane's time slows down for some pictures there, as it does in the game.
+
+**Checks here.** Four sizes of the plane (20, 60, 120 and 457 sticks) fell, and the largest ran on to the end of the scene, with no fault of the GPU. Pictures of the fall look as before. `dartlab/test.js` has one test more. All of `test/unit.js` but one test of `test/unit_proof.js`, which fails alone without this change too. No phone has shown it.

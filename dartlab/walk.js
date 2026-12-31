@@ -9,6 +9,8 @@ FBF.walk = (function () {
   function start(Z, B) { Z.act = { t: 0, B: B, stage: 'look', w: 0, a: W.from, veil: 0, called: 0, let: 0, slipped: false, done: false, far: 0, T: 9, fov: 70, aim: null, eye: null, ph: 0, end: 0, p: [0, 0, 0], f: [0, 1, 0], n: [0, 0, 1] }; }
   const side = (a) => 0.16 * Math.sin(1.3 * a) * sm(0, -1.2, a); // her way winds a little between the blades
   function place(Z, a) { const B = Z.act.B, p = B.at(a, side(a)); return [p[0], p[1], Z.G.world.h(p[0], p[1])]; }
+  function follow(v, was, goal, dt, lag) { // the eye's look, v, goes after its goal and is lag s behind it. The exact way when the goal moves evenly from was to goal in dt: so the plane keeps its place on the screen when pictures take unequal times
+    const l = (goal - was) * lag / dt; return goal - l + (v - was + l) * Math.exp(-dt / lag); }
   function step(Z, dt) { // dt s of the screen. It sets the eye (act.eye, act.aim, act.fov) from the cut on
     const A = Z.act, Q = Z.Q, B = A.B; A.t += dt; if (A.stage === 'look') { A.veil = sm(W.look, W.look + W.dim, A.t); if (A.t <= W.look + W.dim) return; A.stage = 'walk'; A.w = -dt; }
     A.w += dt; const wide = 2 * Math.atan(Math.tan(35 * Math.PI / 180)) * 180 / Math.PI; if (A.stage === 'walk') { A.veil = 1 - sm(0, 2 * W.dim, A.w); const go = W.pace * (1 - 0.8 * sm(-0.7, W.to, A.a)) * (0.86 + 0.14 * Math.sin(5 * A.w)); A.a = Math.min(W.to, A.a + go * dt); A.ph += go * dt; if (A.a >= W.to - 0.004) { A.stage = 'watch'; A.w = 0; } }
@@ -19,8 +21,8 @@ FBF.walk = (function () {
       for (let i = A.called; i < W.calls.length && A.w > W.calls[i][0]; i++) { A.called = i + 1; const c = W.calls[i]; FBF.hoot.call(c[1], c[2], c[3]); } for (; A.let < Q.bits.length && A.w > W.lets[Math.min(A.let, W.lets.length - 1)]; A.let++) FBF.perch.drop(Q.bits[A.let], Q); if (!A.slipped && A.w > W.slip) { A.slipped = true; FBF.perch.slip(Q, Z.R); }
       const m = A.slipped ? Q.mid : top, d = Math.hypot(m[0] - e[0], m[1] - e[1], m[2] - e[2]), asp = Z.eye[7] || 0.5, near = 50 * A.far + (1 - A.far) * 2 * Math.atan(W.fill * Math.max(0.16, 0.8 * Q.size) / d / Math.min(asp, 1)) * 180 / Math.PI, z = sm(1.0, 3.2, A.w); fov = wide + (Math.max(9, Math.min(wide, near)) - wide) * z; const low = A.slipped ? 0 : 0.35 * z * (1 - sm(W.slip - 0.7, W.slip, A.w)); aim = tree.map((v, i) => v + (m[i] - (i === 2 ? low : 0) - v) * z);
       if (A.slipped && (A.end > 0 || Q.still || A.w > W.most)) { A.end += dt; if (!A.done && A.end > A.T + 0.3) { A.done = true; FBF.hoot.call(0.97, -0.2, 0.7); } if (!A.care) FBF.mend.start(Z); FBF.mend.step(Z, dt); if (A.care.end > 1.5) A.full = true; } }
-    const s = A.aim ? 1 - Math.exp(-dt / (A.slipped ? 0.10 - 0.06 * sm(W.slip, W.slip + 1, A.w) : 0.22)) : 1; A.aim = A.aim ? A.aim.map((v, i) => v + (aim[i] - v) * s) : aim; A.fov += (fov - A.fov) * (A.eye ? 1 - Math.exp(-dt / 0.3) : 1); A.eye = A.eye && A.stage !== 'walk' ? A.eye.map((v, i) => v + (e[i] - v) * (1 - Math.exp(-dt / 0.15))) : e;
+    const lag = A.slipped ? 0.10 - 0.06 * sm(W.slip, W.slip + 1, A.w) : 0.22; A.aim = A.aim ? A.aim.map((v, i) => follow(v, A.goal[i], aim[i], dt, lag)) : aim; A.goal = aim; A.fov += (fov - A.fov) * (A.eye ? 1 - Math.exp(-dt / 0.3) : 1); A.eye = A.eye && A.stage !== 'walk' ? A.eye.map((v, i) => v + (e[i] - v) * (1 - Math.exp(-dt / 0.15))) : e;
     const N = Z.X9.push; N[0] = [p[0], p[1], p[2], 0.21]; N[1] = [A.eye[0], A.eye[1], A.eye[2], 0.33]; const l = B.at(-0.12, 0); N[2] = [l[0], l[1], B.top, 0.95 * sm(-1.15, W.to, A.a)];
   }
-  return { W: W, start: start, step: step };
+  return { W: W, start: start, step: step, follow: follow };
 })();
