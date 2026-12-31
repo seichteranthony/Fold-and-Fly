@@ -5454,3 +5454,25 @@ The test has 52 rounds now, 41 with two engines and 11 with five, and takes some
 **His call on the pace.** At today's pace on the ground she mends even the worst wreck in about 100 s, so his 2 minutes hardly ever come. To the question whether the repairs at the campfire go slower he said "Not yet" (16:26). The test page `fishlab/` has a repair of 5 minutes, and it stays.
 
 **Checks here.** 1006 of 1006 unit tests, 8 of them new (`test/unit_fish.js`), run in parts. The parse check: 178 of 178 scripts. 400 trial games by the critters' own play: 7 to 8 s between two turns of the player, 16 to 19 sets for each in 4 minutes, and the levels broke a tie in 8%. Whole games in the page's own loop on the software GPU, at 360 by 800 and 800 by 360, in light and dark mode: no error. A finger's tap was tried by the page's calls, not on a screen. Not seen on a phone.
+
+### Build 412: a fairer weapons test, and the screen stays on (2026-12-31)
+
+**Why.** Tony's phone ran the weapons test on build 403: 50 of 54 rounds right. Wrong were the yo-yo, the soap dropper, and with 5 props the large slingshot and the clothespin crossbow. And at 15:58 UTC: "My screen slept twice too." On the mend, 17:24: "Put it live".
+
+**What was wrong.** The test, not the guns. Nobody steers in it, and the plane with 5 props met a tree after 27.6 s, 10 m over the floor. After that both big guns shot from a wreck. The yo-yo's round wanted three catches in three throws, and the soap dropper had one squeeze, of which one in some 25 misses.
+
+**What changed.** A gun's round starts some 50 m over the floor. A throw that misses is played again. The yo-yo needs two catches in three throws. While any of the phone's tests runs, the screen stays on, and a round's line says for how long the phone hid the page. Nothing of the game itself changed.
+
+**Checks here.** 1009 unit tests, one of them new. In the page on the software GPU the four rounds are right, the two big guns also with the game at 60% of its speed. The screen's lock ran with a made-up phone.
+
+### Build 413: cards at every campfire, and the engines end the night (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 17:34 UTC, on build 411: "Just put the button on any time the campfire is up and the engines are off.l. The game and night end when the engines are turned on."
+
+**The button** (`fishWatch` in `proc/main.js`, `tick` in `render/fishview.js`). "Play Cards" shows at each campfire while no throttle is open. The 2 minutes of build 411 are gone, and with them all that measured a repair: `left` in `proc/spider.js`, the pace of the game in `fishWatch`, and `least` in `proc/fish.js`.
+
+**The night** (`up` and `dawn` in `proc/camp.js`, `dawn` and `risen` in `render/render.js`, `SUNUP` in `render/land.js`). It held already while the plane stands (build 306). Now the first throttle after a fire ends it: the sky's own time runs on, 3 s for the moon's way and 4 s until the sun is over the horizon, and from there it goes at its usual pace [Claude's numbers]. So the season, the light, the mist and the sounds go the way of any morning. The end is the painter's sunrise, some 85 s of the sky's time after the moon, and not the 20 s of the older disc (`nightOf`). A bird that calls the crew away does not end the night, a story scene does not, and a night with no campfire takes its 2 minutes as before.
+
+**The test page** `fishlab/` has no slow repair any more: the cards stay out as long as the player likes.
+
+**Checks here.** 1008 of 1008 unit tests, two of them new and one gone, run in parts. The parse check: 178 of 178 scripts. In the page's own loop on the software GPU: a night stop with a plane that lacks little has the button, the sky stands still through a game, and the throttle ends both. The sun was up 7 s after it, at 360 by 800 and 800 by 360, with no error. The test page ran a game too. Not seen on a phone.
