@@ -215,7 +215,7 @@ FBF.valley = (function () {
     const o = out || V.out, S = V.S; heightU(V, (x - V.ox) / S, (y - V.oy) / S, o, low); o.z = V.base + S * o.z; return o;
   }
   function height(V, x, y, out) { // what a plane meets there: the land, or a roof of the farmyard over it (proc/farm.js)
-    const o = land(V, x, y, out), S = V.S, z = V.base + S * FBF.farm.roof(V, (x - V.ox) / S, (y - V.oy) / S); if (z > o.z) { o.z = z; o.kind = KIND.house; o.slope = 0; } return o;
+    const o = land(V, x, y, out), S = V.S, xu = (x - V.ox) / S, yu = (y - V.oy) / S, z = V.base + S * Math.max(FBF.farm.roof(V, xu, yu), FBF.stops ? FBF.stops.roof(V, HERE.s, xu, yu) : -Infinity); if (z > o.z) { o.z = z; o.kind = KIND.house; o.slope = 0; } return o;
   }
   function axis(V, s) { // the axis at station s (m of the valley's own): the world's point of the floor's middle there, and the heading (rad from +y, + to the right... the valley's x grows with sin)
     const i = Math.floor(s / DS), C = slice(V, i), j = i - C.i0, S = V.S;

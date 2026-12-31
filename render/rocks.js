@@ -13,7 +13,7 @@ FBF.rocks = (function () {
   let bare = null; // a place where no rock stands, { x, y, r } (m), or null: a flight that was saved before the rocks were hard may lie where one would (proc/main.js's boot), until it goes home (render/grove.js)
   function clear(q) { bare = q; }
   const kept = (x, y, r) => !!bare && Math.hypot(x - bare.x, y - bare.y) < bare.r + 1.7 * r;
-  function group(V, c) { const M = store(V).cells; let R = M.get(c); if (!R) { R = Float32Array.from(cell(V, c)); M.set(c, R); } return R; }
+  function group(V, c) { const M = store(V).cells; let R = M.get(c); if (!R) { R = cell(V, c); if (FBF.stops && FBF.stops.on()) { const L = []; for (let i = 0; i < R.length; i += NUM) if (!FBF.stops.keeps(V, R[i + 8], R[i], R[i + 1])) for (let k = 0; k < NUM; k++) L.push(R[i + k]); R = L; } R = Float32Array.from(R); M.set(c, R); } return R; }
   function solid(R, i, o) { // the rock at R[i] as the step has it, a round log along its long side: its two ends and its radius (m) into o (ax, ay, az, r, bx, by, bz). Its top stands at the rock's own, and its width in the ground is the rock's
     const r = R[i + 3], H = R[i + 5], T = H / r, q = r * (0.53 / T + 0.36 * T), l = 0.9 * (Math.abs(R[i + 7]) - 1) * r, x = l * Math.cos(R[i + 6]), y = l * Math.sin(R[i + 6]), z = R[i + 2] + 0.98 * H - q; o[0] = R[i] - x; o[1] = R[i + 1] - y; o[2] = z; o[3] = q; o[4] = R[i] + x; o[5] = R[i + 1] + y; o[6] = z; return o; }
   const SO = new Float64Array(7);

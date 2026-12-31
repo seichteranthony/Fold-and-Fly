@@ -65,7 +65,7 @@ FBF.world = (function () {
       const a = Math.min(n - 2, Math.floor(i / per)), b = Math.min(n - 2, Math.floor(j / per)), fu = i / per - a, fv = j / per - b, k = b * n + a, w0 = (1 - fv) * (1 - fu), w1 = (1 - fv) * fu, w2 = fv * (1 - fu), w3 = fv * fu, at = (F) => w0 * F[k] + w1 * F[k + 1] + w2 * F[k + n] + w3 * F[k + n + 1], q = j * (N + 1) + i, z = at(Hs);
       M.h[q] = M.lay[q] = Math.fround(b0 + V.S * z); if (!road) continue; const s = at(Ss), u = at(Us); if (!Rd.near(V, s, u)) continue; Rd.into(V, s, u, LN(z, 1), false); M.h[q] = Math.fround(b0 + V.S * NN.z); if (NN.kind !== FBF.valley.KIND.bridge) M.lay[q] = M.h[q]; if (mode === 2) M.h[q] = Math.fround(b0 + V.S * Rd.into(V, s, u, LN(z, 1), true).z);
     }
-    FBF.farm.raise(V, M, g); // the farmyard's buildings
+    FBF.farm.raise(V, M, g); if (FBF.stops) FBF.stops.raise(V, M, g); // the farmyard's buildings, and the gas stations'
     return M;
   }
   function patchFor(Wn, x, y, mode, out, z) { // build 199: the patch that the plane's middle (x, y) wants: home's at home, and in the valley the one whose middle lies within PATCH m of it (the patch as it stands when it does). z: its height. Under a tunnel's roof or a bridge's deck the mesh is the ground there (mode 2)
