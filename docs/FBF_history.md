@@ -5218,3 +5218,16 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 - **With no picture that fits** the petals and the rotor stand alone: at the first start with this build, when the page ended with no time to hide, or when the phone lies on its other side now. The first start on a GPU also checks its step there (`proc/proof.js`), and that wait is under the splash too. A self test that shows its own pictures opens it.
 
 **Checks here.** All of `test/unit.js`, 951 tests, three of them new, and `dartlab/test.js`. In node with the software GPU, on the built page: a flight that stands on the road, one in the open and one before a bridge. Each was left and opened again. The plane stood at the same step and place, and the view within 7 cm. Not seen in a browser or on a phone: whether a phone's browser gives the picture as its page hides is not known. If it does not, the petals and the rotor stand alone.
+
+### Build 396: Options under the throttles (2026-12-30)
+
+**Why.** Tony, 2026-12-31, 02:10 UTC: "The options button is currently above the throttles. It should be below." Build 384 had put it over the big throttle, because the cards lie along the bottom.
+
+**What it is.**
+
+- **Options stands under the throttles**, at the left end of the screen's foot. The first card at rest slants up to the right, so it leaves a corner free, and the button is 6 px narrower to fit in there. The card's edge lies over 10 px of the button's lower right corner and not over the word. A raised hand goes over the button as over the throttles.
+- **The throttles stand 47 px higher.** So the cards at rest no longer lie over their numbers. The prop that hides and shows the engines' throttles stays over the big one, and the altitude's line ends 40 px higher for it.
+- **On a phone that lies on its side** the cards lie in the middle. There Options stands beside them at the screen's edge, 34 px high, and the throttles stand only 10 px higher.
+- While the throttles are hidden, Options stays where it is.
+
+**Checks here.** All of `test/unit.js` but one test of `test/unit_proof.js`, which fails alone without this change too. The places were worked out for nine screens with one, three and five engines, and drawn with real cards, matches and letters, upright and on the side, with the hand at rest and hidden. No browser and no phone.

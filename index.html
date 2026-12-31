@@ -77,15 +77,16 @@ button:disabled { opacity: 0.55; }
 .mini { position: relative; width: 50px; height: 154px; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; color: rgb(var(--ink)); }
 .mini[hidden] { display: none; }
 .mini i { position: absolute; display: block; pointer-events: none; }
-#helm { display: flex; flex-direction: column; align-items: flex-start; flex: none; pointer-events: none; } /* build 384 (Tony, 2026-12-30, 22:53 UTC: "Put the options bottom left.", "Put the prop show hide button above the collective throttle, against the side almost."): the throttles, and over them the prop at the screen's side and Options right of it. The cards have the corner itself */
-#side { display: flex; align-items: center; gap: 4px; margin: 0 0 4px; }
-#optBtn { height: 40px; padding: 0 12px; opacity: 0.86; pointer-events: auto; }
+#helm { display: flex; flex-direction: column; align-items: flex-start; flex: none; pointer-events: none; } /* build 384 (Tony, 2026-12-30, 22:53 UTC: "Put the options bottom left.", "Put the prop show hide button above the collective throttle, against the side almost."): the throttles, over them the prop at the screen's side, and under them Options (build 396; Tony, 2026-12-31, 02:10 UTC: "The options button is currently above the throttles. It should be below."). The first card at rest slants up to the right, and Options stands in the corner that it leaves free */
+#side { display: flex; margin: 0 0 4px; }
+#optBtn { height: 40px; margin: 3px 0 4px -4px; padding: 0 9px; opacity: 0.86; pointer-events: auto; }
 #engs { display: flex; align-items: center; justify-content: center; width: 44px; height: 40px; opacity: 0.86; } /* the sign that hides and shows the engines' throttles: his prop's stroke, an S in a circle */
 #engs[hidden] { display: none; }
 #engs[aria-pressed=false] .mark { opacity: 0.4; }
 #levers[hidden] { display: none; }
 @media (max-height: 600px) { /* a phone that lies on its side: the altitude's line runs down the left side to the ground (render/dials.js), so the lower row begins right of it, and the throttles stand in that row, under the round piece */
   #bottom { left: calc(70px + env(safe-area-inset-left, 0px)); }
+  #ui.cards #helm { position: relative; bottom: calc(env(safe-area-inset-bottom, 0px) - var(--hand, 40px)); } #optBtn { height: 34px; min-height: 34px; margin-left: 0; } /* the cards lie in the middle there, so Options goes down beside them to the screen's edge */
 }
 #lever { position: relative; width: 64px; height: 164px; pointer-events: auto; touch-action: none; -webkit-user-select: none; user-select: none; color: rgb(var(--ink)); }
 #lever i { position: absolute; display: block; pointer-events: none; }
@@ -180,7 +181,7 @@ button:disabled { opacity: 0.55; }
 #opts .end { display: flex; justify-content: flex-end; padding-top: 9px; flex: none; }
 #report { pointer-events: auto; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--text)); max-height: 45vh; overflow: auto; white-space: pre-wrap; word-break: break-word; padding: 13px 14px 16px; }
 #birdMarks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; } /* build 237: the birds' warnings: the ring on the part that a bird wants, its line, and the arrows to birds out of view */
-#side button:active, #bottom .row > button:active, #opts button:active, #arena button:active { transform: translateY(1px); }
+#helm button:active, #bottom .row > button:active, #opts button:active, #arena button:active { transform: translateY(1px); }
 #pip.warn { animation: pipwarn 0.3s steps(2) infinite; } /* build 94: the small viewport's frame flashes while a bird warns */
 @keyframes pipwarn { 50% { background-image: var(--sw); } }
 #crowMark { position: absolute; left: -32px; top: -20px; width: 64px; height: 34px; border-radius: 17px; background: rgba(var(--paper), 0.9); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); display: flex; align-items: center; justify-content: center; gap: 2px; pointer-events: none; will-change: transform; } /* what the crow has to trade, over its head */
@@ -562,7 +563,7 @@ FBF.splash = (function () {
   </div>
   <div id="bottom">
     <div id="status"></div>
-    <div id="helm"><div id="side"><button id="engs" class="bare" hidden aria-pressed="true" aria-label="The engines' throttles"><i class="mark" data-mark="prop"></i></button><button id="optBtn">Options</button></div><div id="levers" hidden><div id="lever" role="slider" aria-label="Throttle"><i class="has" id="leverHas"></i><span id="leverNum" class="num"></span></div><div id="minis" hidden></div></div></div>
+    <div id="helm"><div id="side"><button id="engs" class="bare" hidden aria-pressed="true" aria-label="The engines' throttles"><i class="mark" data-mark="prop"></i></button></div><div id="levers" hidden><div id="lever" role="slider" aria-label="Throttle"><i class="has" id="leverHas"></i><span id="leverNum" class="num"></span></div><div id="minis" hidden></div></div><button id="optBtn">Options</button></div>
     <div class="row"><button id="super" class="bare" hidden disabled aria-label="Super build"><i class="mark" data-mark="gear"></i><span id="superPc"></span></button><button id="wind" class="bare" hidden disabled aria-label="Super wind"><i class="mark" data-mark="coil"></i><span id="windPc"></span></button><span id="cardPair"><button id="cardDeck" hidden aria-label="Draw a card"></button><button id="cardBin" hidden aria-label="Discard a card"></button></span><button id="copy" hidden>Copy</button><button id="dl" hidden>Download</button><button id="hideReport" hidden aria-pressed="false">Hide report</button><div id="pie" hidden role="img" aria-label="The speed of the game against the real time, and what the GPU does with its time"></div></div>
     <pre id="report" hidden></pre>
   </div>
@@ -572,7 +573,7 @@ FBF.splash = (function () {
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b395', title: 'A splash for saved flights', date: '2026-12-31' };
+FBF.BUILD = { id: 'b396', title: 'Options under the throttles', date: '2026-12-30' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -20110,7 +20111,7 @@ FBF.dials = (function () {
   const FLAT = 600, SMALL = 0.6, kin = () => (window.innerHeight <= FLAT ? SMALL : SIZE); // a phone that lies on its side has less height than FLAT (px), and the round piece and the wing are drawn at SMALL there. All else of the left side follows from that scale alone, so both ways to hold the phone show the same piece (Tony, 2026-12-26: "The alti thing is broken in horizontal.")
   const SAFE = (side, px) => 'calc(' + r1(px) + 'px + env(safe-area-inset-' + side + ',0px))', seat = (k, foot) => { const m = EDGE + 85 * k; return '#dials{left:' + SAFE('left', m) + ';top:' + SAFE('top', m) + ';transform:scale(' + k + ')}#alt{left:' + SAFE('left', EDGE) + ';top:' + SAFE('top', m + (WY + 26) * k) + ';bottom:' + SAFE('bottom', foot) + '}'; }; // the round piece at the scale k: the corner of the wing's stroke, 85 px left of its middle, stands at the altitude's line, and the line begins where that stroke ends. foot: how far from the lower end of the screen the line's ground is (px)
   const G9 = '\'' + FBF.hand.NAME + '\',Georgia,\'Noto Serif\',\'Times New Roman\',serif';
-  const CSS = '#dials,#alt,#pool{position:absolute;pointer-events:none;color:' + INK + ';width:0}#dials{height:0;transform-origin:0 0}' + seat(SIZE, 260) + '#dials div,#alt div,#pool div{position:absolute;pointer-events:none}#dials[hidden],#alt[hidden],#pool[hidden],#pie[hidden]{display:none}#dials .mv,#alt .mv,#pool .mv{will-change:transform}' +
+  const CSS = '#dials,#alt,#pool{position:absolute;pointer-events:none;color:' + INK + ';width:0}#dials{height:0;transform-origin:0 0}' + seat(SIZE, 300) + '#dials div,#alt div,#pool div{position:absolute;pointer-events:none}#dials[hidden],#alt[hidden],#pool[hidden],#pie[hidden]{display:none}#dials .mv,#alt .mv,#pool .mv{will-change:transform}' +
     '#dials canvas{display:block;border-radius:50%}#dials .hold{pointer-events:auto;touch-action:none;border-radius:50%;-webkit-user-select:none;user-select:none;cursor:grab}#dials .knob{opacity:0}#dials .knob.on{opacity:1}' +
     '#dials .beat{animation:acbeat 0.7s ease-in-out infinite alternate}@keyframes acbeat{to{transform:scale(1.5)}}#dials .wob{transform-origin:' + (BAND + 6) + 'px ' + (BAND + 6) + 'px;animation:dlwob 5.2s linear infinite;will-change:transform}@keyframes dlwob{from{transform:rotate(0deg) scale(1.016,0.986) rotate(0deg)}to{transform:rotate(360deg) scale(1.016,0.986) rotate(-360deg)}}#dials .wob.gain{animation:dlgain 0.5s ease-out,dlwob 5.2s linear 0.5s infinite}@keyframes dlgain{0%{transform:scale(1)}35%{transform:scale(1.06,1.04)}70%{transform:scale(0.985,0.99)}100%{transform:scale(1)}}' + // the band wobbles by a squash whose axis turns round it, and it stretches and springs back when bands join
     '#dials button{position:absolute;width:64px;height:56px;min-height:0;padding:0;border:0;background:none;pointer-events:auto;display:flex;align-items:center;justify-content:center;touch-action:manipulation}#dials button:disabled,#dials button.full{opacity:0.26}#dials button:active{transform:scale(0.88)}#dials button.ready svg{animation:dllift 1.1s ease-in-out infinite}#dials button .au,#dials button.ready .in,#pool .mk .au{opacity:0}#dials button.ready .au,#pool .mk.full .au{opacity:1}#dials .twk{animation:dltwk 9s linear infinite;transform-origin:14px 14px;opacity:0;will-change:transform}@keyframes dltwk{0%,90%,100%{transform:scale(0.05) rotate(-40deg);opacity:0}91%{opacity:1}94%{transform:scale(0.62) rotate(5deg);opacity:1}98%{opacity:1}99%{transform:scale(0.05) rotate(50deg);opacity:0}}@media (prefers-reduced-motion:reduce){#dials .twk{animation:none}}@keyframes dllift{0%,100%{transform:translateY(2px)}50%{transform:translateY(-4px) scale(1.12)}}' +

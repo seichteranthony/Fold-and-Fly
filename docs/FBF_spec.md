@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 395 against the game
+### 2.1 Build 396 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 395):
+**Built** (the new code, builds 95 to 396):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -321,7 +321,8 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
 
 - **The top right corner** [Tony, 2026-12-23, 21:34: "Hard in the top right corner."]: the small viewport (the bird camera's window, 9.5) is 160 by 120 px and stands in the corner with no margin. From b384 on it has the corner alone.
 - **The buttons on the flight** [b384; Tony, 2026-12-30, 22:53 UTC: "Put the options bottom left. Put the powers bottom right and remove their borders.", "Put the prop show hide button above the collective throttle, against the side almost."]: they stand low, where the thumbs are.
-  - At the left, in one line over the big throttle: the prop that hides and shows the engines' throttles (9.3), almost at the screen's side, and right of it Options. The hand of cards has the corner itself.
+  - At the left, over the big throttle: the prop that hides and shows the engines' throttles (9.3), almost at the screen's side.
+  - At the left, under the throttles: Options [b396; Tony, 2026-12-31, 02:10 UTC: "The options button is currently above the throttles. It should be below."]. The first card at rest slants up to the right, and Options stands in the corner that it leaves free. On a phone that lies on its side the cards lie in the middle, and Options stands beside them at the screen's edge.
   - At the right end of the lower row: the super build (9.1) and the super wind (9.2). Beside five throttles they are a column with the deck and the discards over them.
   - The prop and the two powers have no paper and no border, only a rim of paper round the sign. How far a power is stands under it.
   - The options' panel opens at the right, under the small viewport.
@@ -335,7 +336,7 @@ Tony, 2026-12-17, 02:07: "The game runs at 60% real time. Make that able to smoo
   - It is worked out four times a second, for the open tab alone, and never while the options are shut.
 - **Its buttons** [b214, Tony, 2026-12-23, 21:30: "Move accept test, full screen, skeleton and restart into options.", and at b216, 2026-12-24, 00:37: "Show panels and home can go in options, panels don't block options anymore."]: Home, Hide panels (Hide status from b232 on: the status line is the one panel left), Skeleton, Full screen (on the top bar from b232 on) and Accept test stand in the panel's first rows. A press acts and closes the panel. Home acts in a flight only. (Restart did the same as Home, so b216 keeps the one button.)
 - **The warps** [b384; Tony, 2026-12-30, 22:53 UTC: "Put the qarp in the options."]: nine buttons in the Terrain tab (`proc/warps.js`): the farm, the wide valley, the canyon, the crevasse, the ramp, the bridge, the short and the long tunnel, and the mountain. A press closes the panel, and the flight goes on in the air at that place, in the largest whole plane that its parts make. The other parts, the feathers and the wave come along. Home leads to the start as from any flight.
-- **The rest of the screen** [b216, Tony, 2026-12-24, 00:37: "Rearrange the pill and move that suff bottom right or top left might be good too. If top left, don't move that pill. The throttles cram in that space above the buttons."]: the instruments stand at the top left (9.3) [b260; the bands' circle and the counters before]. The throttles stand at the bottom left, and their pill over them [b384; under them before]. The pie with the game's speed stands at the bottom right [b260; the rank's two buttons before].
+- **The rest of the screen** [b216, Tony, 2026-12-24, 00:37: "Rearrange the pill and move that suff bottom right or top left might be good too. If top left, don't move that pill. The throttles cram in that space above the buttons."]: the instruments stand at the top left (9.3) [b260; the bands' circle and the counters before]. The throttles stand at the bottom left, and their pill over them [b384; under them before], with Options under them [b396]. The pie with the game's speed stands at the bottom right [b260; the rank's two buttons before].
 - **Game speed:** one track from 3% to 120% of real time, with two pips. The top pip ("Normal") is the speed of normal play. The bottom pip ("Slowest") is the deepest slow motion that a hit eases to (8.2).
 - **Impact time:** one track from 0.1 s to 40 s of real time (Tony after build 145: "The full sequence can never be greater than 40 seconds"). The low pip ("Slow motion") is how long the slow motion holds its depth after a hit's last impact or break (8.2). The high pip ("Fly-by") is how long the crash camera's orbit takes (9.5).
 - **Camera in and out:** one track from 0.2 to 4 times the following cam's distance. The low pip ("Nearest") is how near a crash's zoom brings the camera at full depth. The high pip ("Farthest") is the farthest that the view of the debris takes it once the plane has stopped.
