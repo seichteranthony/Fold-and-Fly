@@ -22,7 +22,7 @@ Tony, 2026-12-30, on the plane in the tree: "The plane should always be however 
 - `title.js`: the game's name in matchsticks, "Acorn Airway" (Tony, 2026-12-30: "With matchstick art title text. The new final game name is "Acorn Airway""). It is the bar of the loading too (build 405): the game's page has it over the splash, and its last match lands when all is loaded.
 - `ink.js`: the brush of the openings (Tony, 2026-12-30: "Make the Intro look better and better conform to the art style."): a stroke that presses, thins out and runs dry, as `render/brush.wgsl` has it, and watercolor with a bled edge. It works on the screen, so no line turns into a bar when the eye comes near. `things.js`: Charlotte's things, the grass, the stones, the petals and the wind, painted with it. In the openings and the lift the sheet is clean paper with one stroke along each edge (`edges` in `draw.js`), and as the wind lets go that look goes over into the flight's.
 - Charlotte and the crew take the game's own fill, ink on paper with a wash (`figure` in `draw.js`, from `render/draw.wgsl`).
-- `hoot.js`: the owl.
+- `hoot.js`: the owl, the wind of the openings and the matches' clicks. `noise.js`: what the dart's phase sounds like in the game, where the game's own sound plays it (Tony, 2026-12-31: "The dart phase has no sound. Use the existing stuff.").
 - `draw.js`, `scene.js`, `page.js`, `shell.html`: the picture, the place and the page.
 - `build.py`: builds the page (`python3 -I dartlab/build.py`). A line of `proc/valley.js` and one of `proc/road.js` change on the way into this page, so its floor and its road fall as steeply as the dart glides. The files themselves stay as they are.
 - `test.js`: the checks on the CPU (`node dartlab/test.js`, some 12 s).

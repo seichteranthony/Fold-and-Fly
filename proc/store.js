@@ -2,7 +2,7 @@
 // to open its backing store). Build 94's save used it there too. A save is binary: 15 bits go in each character, so every character
 // is a plain one (0x20 to 0x801F). It writes in chunks of 64 KB, one chunk a frame (spec 14.4), into the slot that the newest save
 // does not use. The header goes last and names the slot, its size and a checksum, so a save cut short leaves the one before it whole.
-// Build 404 (Tony, 2026-12-31, 14:27 UTC: "I've not resumed a flight since the dart went in. I should be."): a browser gives all pages of one
+// Build 408 (Tony, 2026-12-31, 14:27 UTC: "I've not resumed a flight since the dart went in. I should be."): a browser gives all pages of one
 // site some 5.2 million characters together, a flight took 1.6 million of them, and each test page keeps a flight of its own. Once three pages
 // had flown, this game's save found no room, nothing said so, and each start was a first start again, with the dart. Now:
 // - Each chunk is packed (pack), so a flight takes about a sixth. A save of an older build still opens.
@@ -104,13 +104,13 @@ FBF.store = (function () {
     try {
       const h = header(key); if (!h) return Promise.resolve(undefined);
       const out = new Uint8Array(h.bytes);
-      for (let i = 0; i < h.chunks; i++) { const s = ls().getItem(chunkKey(key, h.slot, i)), a = i * CB, n = Math.min(CB, h.bytes - a); if (s === null || (h.v === 1 ? decode(s, out, a, n) : unpack(PK, decode(s, PK, 0, Math.min(MOST, s.length * 15 >> 3)), out, a, n)) !== n) return Promise.resolve(undefined); } // (v 1: a save up to build 403, not packed)
+      for (let i = 0; i < h.chunks; i++) { const s = ls().getItem(chunkKey(key, h.slot, i)), a = i * CB, n = Math.min(CB, h.bytes - a); if (s === null || (h.v === 1 ? decode(s, out, a, n) : unpack(PK, decode(s, PK, 0, Math.min(MOST, s.length * 15 >> 3)), out, a, n)) !== n) return Promise.resolve(undefined); } // (v 1: a save up to build 407, not packed)
       return Promise.resolve(fnv(2166136261, out, 0, out.length) === h.sum ? out.buffer : undefined);
     } catch (e) { err = String(e && e.message || e); return Promise.resolve(undefined); }
   }
   function by(key) { const h = ok && header(key); return h && h.by || ''; } // build 256: the build that wrote the newest whole save. '': build 255 or one before it, or no save
   function when(key) { const h = ok && header(key); return h ? h.at || Date.now() : 0; } // when the newest whole save was written (ms), or 0 with none. A save from before build 383 has no time and counts as new
-  function clear(names) { // build 404: the reset. The saves go, and with them the texts that the game keeps under names
+  function clear(names) { // build 408: the reset. The saves go, and with them the texts that the game keeps under names
     if (W.busy) stop(false, 'the reset'); const S = ls(), L = []; try { for (let i = 0; i < S.length; i++) L.push(S.key(i)); for (const k of L) if (k.startsWith(PRE) && SAVES.concat(names).includes(k.slice(PRE.length).replace(/\.[ab]\d+$/, ''))) S.removeItem(k); } catch (e) { /* no storage: there is nothing to go */ }
   }
   function tells() { // the save in one line, for the reports

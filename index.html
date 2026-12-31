@@ -142,6 +142,7 @@ button:disabled { opacity: 0.55; }
 #arena div { position: absolute; left: 50%; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(340px, calc(100vw - 24px)); box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 11px 15px 13px 16px; background: var(--pc) 0 0 / 100% 100% no-repeat; color: rgb(var(--ink)); font: 400 16.5px/1.2 'Fold Brush', system-ui, sans-serif; }
 #arena span { flex: 1; }
 #opts .seg button { flex: 1 1 auto; padding: 0 5px; min-height: 36px; }
+#opts #reset { flex: 0 0 96px; } /* its place and size stay when its word changes to "Tap again" (proc/main.js) */
 #opts .choice { gap: 0; background: var(--pc) 0 0 / 100% 100% no-repeat; padding: 0 4px; } /* several that exclude each other: one piece of paper */
 #opts .choice button { background: none; }
 #opts .choice button[aria-pressed=false] + button[aria-pressed=false] { background: var(--bar) 0 50% / 3px 20px no-repeat; }
@@ -240,16 +241,23 @@ button:disabled { opacity: 0.55; }
 // to open its backing store). Build 94's save used it there too. A save is binary: 15 bits go in each character, so every character
 // is a plain one (0x20 to 0x801F). It writes in chunks of 64 KB, one chunk a frame (spec 14.4), into the slot that the newest save
 // does not use. The header goes last and names the slot, its size and a checksum, so a save cut short leaves the one before it whole.
+// Build 408 (Tony, 2026-12-31, 14:27 UTC: "I've not resumed a flight since the dart went in. I should be."): a browser gives all pages of one
+// site some 5.2 million characters together, a flight took 1.6 million of them, and each test page keeps a flight of its own. Once three pages
+// had flown, this game's save found no room, nothing said so, and each start was a first start again, with the dart. Now:
+// - Each chunk is packed (pack), so a flight takes about a sixth. A save of an older build still opens.
+// - A save that finds no room takes it from the other pages of the site: the page whose flight is the oldest gives up its flight (room). The game's own flight never makes room for a test page.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.store = (function () {
   'use strict';
   const PRE = 'fbf2.', CB = 61440, CC = 32768; // bytes and characters in a whole chunk: 4096 groups of 15 bytes, 8 characters each
-  const U16 = new Uint16Array(CC), dec = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-16le', { ignoreBOM: true }) : null;
+  const MOST = CB + (CB >> 8) + 32, SAVES = ['flight', 'place', 'crew', 'eye', 'view']; // MOST: the bytes of a packed chunk at the most. SAVES: the keys that this store writes in chunks
+  const GAME = "fbf2."; // (in these quotes: a test page's build gives PRE a name of its own, and GAME stays the game's)
+  const PK = new Uint8Array(MOST), TAB = new Uint16Array(4096), U16 = new Uint16Array(CC + 512), dec = typeof TextDecoder !== 'undefined' ? new TextDecoder('utf-16le', { ignoreBOM: true }) : null;
   const W = { buf: new Uint8Array(0), len: 0, key: '', slot: 'a', i: 0, chunks: 0, sum: 0, busy: false, res: null, longest: 0, total: 0, last: null };
   let ok = false, err = '';
   function ls() { return globalThis.localStorage; }
   function open() { // whether localStorage takes a write here
-    try { const s = ls(); s.setItem(PRE + 'probe', '1'); s.removeItem(PRE + 'probe'); ok = true; } catch (e) { ok = false; err = (e && e.name ? e.name + ': ' : '') + String(e && e.message || e); }
+    try { const s = ls(); write(PRE + 'probe', '1'); s.removeItem(PRE + 'probe'); ok = true; } catch (e) { ok = false; err = (e && e.name ? e.name + ': ' : '') + String(e && e.message || e); }
     return Promise.resolve(ok);
   }
   function encode(src, a, b, out) { // bytes a .. b - 1 into 15-bit characters; returns the count
@@ -257,6 +265,19 @@ FBF.store = (function () {
     for (let i = a; i < b; i++) { acc = (acc << 8) | src[i]; nb += 8; if (nb >= 15) { nb -= 15; out[o++] = ((acc >>> nb) & 0x7fff) + 0x20; acc &= (1 << nb) - 1; } }
     if (nb > 0) out[o++] = ((acc << (15 - nb)) & 0x7fff) + 0x20;
     return o;
+  }
+  function pack(s, a, b, out) { // the bytes a .. b - 1 of s in LZ4's block format: runs of bytes as they are, and between them a length and how far back the same bytes stand. It returns the count. Of a flight's bytes 59% are zeros
+    TAB.fill(0); let i = a, lit = a, o = 0, miss = 0; const run = (n) => { for (n -= 15; n >= 255; n -= 255) out[o++] = 255; out[o++] = n; };
+    while (i < b - 12) {
+      const w = s[i] | s[i + 1] << 8 | s[i + 2] << 16 | s[i + 3] << 24, h = Math.imul(w, -1640531535) >>> 20, r = a + TAB[h] - 1; TAB[h] = i - a + 1;
+      if (r < a || (s[r] | s[r + 1] << 8 | s[r + 2] << 16 | s[r + 3] << 24) !== w) { i += 4 - ((i - a) & 3) + 4 * (miss++ >> 6); continue; } miss = 0; // (it looks at the starts of words, since a flight is numbers of 4 bytes. Where nothing repeats, as in a picture, it looks at fewer places)
+      let m = i + 4, q = r + 4; while (m < b - 5 && s[m] === s[q]) { m++; q++; } const l = i - lit, n = m - i - 4, t = o++; out[t] = Math.min(l, 15) << 4 | Math.min(n, 15); if (l >= 15) run(l); while (lit < i) out[o++] = s[lit++]; out[o++] = (i - r) & 255; out[o++] = (i - r) >> 8; if (n >= 15) run(n); i = lit = m;
+    }
+    const l = b - lit; out[o++] = Math.min(l, 15) << 4; if (l >= 15) run(l); while (lit < b) out[o++] = s[lit++]; return o;
+  }
+  function unpack(s, n, dst, a, len) { // the n bytes of a packed chunk back into len bytes at dst[a]. It returns how many came, and never writes past them
+    let i = 0, o = a; const end = a + len, more = (l) => { let x; do { x = s[i++]; l += x; } while (x === 255); return l; };
+    while (i < n && o < end) { const t = s[i++], l = t >> 4 === 15 ? more(15) : t >> 4; if (o + l > end || i + l > n) return -1; for (let k = 0; k < l; k++) dst[o++] = s[i++]; if (o === end) break; const r = o - (s[i] | s[i + 1] << 8); i += 2; const m = 4 + ((t & 15) === 15 ? more(15) : t & 15); if (!(r >= a && r < o) || o + m > end) return -1; for (let k = 0; k < m; k++) dst[o++] = dst[r + k]; } return o - a;
   }
   function decode(s, dst, a, len) { // a chunk's characters back into len bytes at dst[a]
     let acc = 0, nb = 0, o = a;
@@ -266,26 +287,34 @@ FBF.store = (function () {
   }
   function fnv(h, src, a, b) { for (let i = a; i < b; i++) h = Math.imul(h ^ src[i], 16777619) >>> 0; return h; } // FNV-1a, 32 bits
   const chunkKey = (key, slot, i) => PRE + key + '.' + slot + i;
-  function header(key) { try { const h = JSON.parse(ls().getItem(PRE + key) || 'null'); return h && h.v === 1 ? h : null; } catch (e) { return null; } }
+  function header(key) { try { const h = JSON.parse(ls().getItem(PRE + key) || 'null'); return h && (h.v === 1 || h.v === 2) ? h : null; } catch (e) { return null; } }
   function chars(u16, n) { // a string of n characters from u16
     if (dec) return dec.decode(u16.subarray(0, n));
     let s = ''; for (let i = 0; i < n; i += 8192) s += String.fromCharCode.apply(null, u16.subarray(i, Math.min(n, i + 8192))); return s;
   }
+  function others() { // the other pages of this site that keep saves here, each by the first part of its keys: when its flight was saved (0: it never came to an end), and all keys of its saves. A key counts only with chunks of this store beside it, so nothing else on the site is taken for a save
+    const L = {}, S = ls(), re = new RegExp('^(.+\\.)((?:' + SAVES.join('|') + '))\\.[ab]\\d+$'); for (let i = 0; i < S.length; i++) { const k = S.key(i), m = re.exec(k); if (!m || m[1] === PRE || m[1] === GAME) continue; const p = L[m[1]] || (L[m[1]] = { at: 0, keys: [], heads: new Set() }); p.keys.push(k); p.heads.add(m[1] + m[2]); }
+    for (const n in L) for (const k of L[n].heads) { const t = S.getItem(k); if (t === null) continue; L[n].keys.push(k); if (k === n + 'flight') try { L[n].at = JSON.parse(t).at || 0; } catch (e) { /* it counts as old */ } } return L;
+  }
+  function room() { // the page whose flight is the oldest gives up its saves. false: there is no other page's any more
+    const L = others(), w = Object.keys(L).sort((a, b) => L[a].at - L[b].at)[0]; if (!w) return false; for (const k of L[w].keys) ls().removeItem(k); return true;
+  }
+  function write(k, v) { for (;;) try { ls().setItem(k, v); return; } catch (e) { if (!room()) throw e; } }
   function writeChunk() {
-    const t = performance.now(), a = W.i * CB, b = Math.min(W.len, a + CB), n = encode(W.buf, a, b, U16);
+    const t = performance.now(), a = W.i * CB, b = Math.min(W.len, a + CB), n = encode(PK, 0, pack(W.buf, a, b, PK), U16);
     W.sum = fnv(W.sum, W.buf, a, b);
-    try { ls().setItem(chunkKey(W.key, W.slot, W.i), chars(U16, n)); } catch (e) { stop(false, (e && e.name ? e.name + ': ' : '') + String(e && e.message || e)); return; }
+    try { write(chunkKey(W.key, W.slot, W.i), chars(U16, n)); } catch (e) { stop(false, (e && e.name ? e.name + ': ' : '') + String(e && e.message || e)); return; }
     W.i++;
     const dt = performance.now() - t; W.total += dt; if (dt > W.longest) W.longest = dt;
   }
   function stop(good, why) {
-    if (!good) err = why;
+    err = good ? '' : why;
     W.busy = false; W.last = { ok: good, bytes: W.len, chunks: W.chunks, longest: W.longest, total: W.total, slot: W.slot };
     const r = W.res; W.res = null; if (r) r(good);
   }
   function done() { // the header last: from here on a load reads this slot
     try {
-      ls().setItem(PRE + W.key, JSON.stringify({ v: 1, slot: W.slot, bytes: W.len, chunks: W.chunks, sum: W.sum, by: FBF.BUILD.id, at: Date.now() }));
+      write(PRE + W.key, JSON.stringify({ v: 2, slot: W.slot, bytes: W.len, chunks: W.chunks, sum: W.sum, by: FBF.BUILD.id, at: Date.now() }));
       for (let i = W.chunks; ls().getItem(chunkKey(W.key, W.slot, i)) !== null; i++) ls().removeItem(chunkKey(W.key, W.slot, i)); // the chunks of an older, longer save in this slot
     } catch (e) { stop(false, (e && e.name ? e.name + ': ' : '') + String(e && e.message || e)); return; }
     stop(true, '');
@@ -314,13 +343,20 @@ FBF.store = (function () {
     try {
       const h = header(key); if (!h) return Promise.resolve(undefined);
       const out = new Uint8Array(h.bytes);
-      for (let i = 0; i < h.chunks; i++) { const s = ls().getItem(chunkKey(key, h.slot, i)), a = i * CB, n = Math.min(CB, h.bytes - a); if (s === null || decode(s, out, a, n) !== n) return Promise.resolve(undefined); }
+      for (let i = 0; i < h.chunks; i++) { const s = ls().getItem(chunkKey(key, h.slot, i)), a = i * CB, n = Math.min(CB, h.bytes - a); if (s === null || (h.v === 1 ? decode(s, out, a, n) : unpack(PK, decode(s, PK, 0, Math.min(MOST, s.length * 15 >> 3)), out, a, n)) !== n) return Promise.resolve(undefined); } // (v 1: a save up to build 407, not packed)
       return Promise.resolve(fnv(2166136261, out, 0, out.length) === h.sum ? out.buffer : undefined);
     } catch (e) { err = String(e && e.message || e); return Promise.resolve(undefined); }
   }
   function by(key) { const h = ok && header(key); return h && h.by || ''; } // build 256: the build that wrote the newest whole save. '': build 255 or one before it, or no save
   function when(key) { const h = ok && header(key); return h ? h.at || Date.now() : 0; } // when the newest whole save was written (ms), or 0 with none. A save from before build 383 has no time and counts as new
-  return { open: open, put: put, by: by, when: when, get: get, ready: () => ok, error: () => err, last: () => W.last, busy: () => W.busy, encode: encode, decode: decode, CB: CB };
+  function clear(names) { // build 408: the reset. The saves go, and with them the texts that the game keeps under names
+    if (W.busy) stop(false, 'the reset'); const S = ls(), L = []; try { for (let i = 0; i < S.length; i++) L.push(S.key(i)); for (const k of L) if (k.startsWith(PRE) && SAVES.concat(names).includes(k.slice(PRE.length).replace(/\.[ab]\d+$/, ''))) S.removeItem(k); } catch (e) { /* no storage: there is nothing to go */ }
+  }
+  function tells() { // the save in one line, for the reports
+    if (!ok) return 'the save: no storage here (' + err + ')'; const at = when('flight'), n = (f) => { let c = 0; const S = ls(); for (let i = 0; i < S.length; i++) { const k = S.key(i); if (f(k)) c += k.length + S.getItem(k).length; } return (c / 1e6).toFixed(2); }, L = Object.keys(others());
+    return 'the save: ' + (at ? 'the flight was kept ' + ((Date.now() - at) / 1000).toFixed(0) + ' s ago' : 'no flight is kept') + (err ? ' (the last fault: ' + err + ')' : '') + ' | the site\'s storage holds ' + n(() => true) + ' million characters, this game ' + n((k) => k.startsWith(PRE) && !L.some((p) => k.startsWith(p))) + (L.length ? ', other pages with a flight: ' + L.length : '');
+  }
+  return { open: open, clear: clear, tells: tells, pack: pack, unpack: unpack, put: put, by: by, when: when, get: get, ready: () => ok, error: () => err, last: () => W.last, busy: () => W.busy, encode: encode, decode: decode, CB: CB };
 })();
 
 </script>
@@ -335,14 +371,14 @@ FBF.store = (function () {
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.paper = (function () {
   'use strict';
-  const F = FBF, PAGE = 'dartlab/index.html', WEEK = 7 * 864e5, PLAYED = 'fbf2.dart', PLACE = 'fbf2.road', HOUSE = 'acorn.house', ASK = 'fbf2.paper', PACKED = 'fbf2.packed', SILENT = 9000; // PAGE's own mark for her house is HOUSE. ASK and PACKED live as long as this visit. SILENT: ms after the page loaded in which the dart has to answer (Claude's number)
+  const F = FBF, PAGE = 'dartlab/index.html', WEEK = 7 * 864e5, PLACE = 'fbf2.road', HOUSE = 'acorn.house', ASK = 'fbf2.paper', PACKED = 'fbf2.packed', SILENT = 9000; // PAGE's own mark for her house is HOUSE. ASK and PACKED live as long as this visit. SILENT: ms after the page loaded in which the dart has to answer (Claude's number)
   const get = (box, k) => { try { return globalThis[box].getItem(k); } catch (e) { return null; } }, put = (box, k, v) => { try { if (v === null) globalThis[box].removeItem(k); else globalThis[box].setItem(k, v); } catch (e) { /* this page's life alone */ } };
   let run = null; // the dart while it flies: how it began, the parts it got, its frame, and heard: its page has asked for its host
 
   function wants(qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), 'back' (the saved flight goes on), or '' (a page of tests). proc/splash.js asks it once, before the rest of the page is there
     const asked = get('sessionStorage', ASK) === '1'; put('sessionStorage', ASK, null); if (/test/.test(location.hash) || /lab\/(index\.html)?$/.test(location.pathname)) return ''; for (const k of ['accept', 'self', 'night', 'bench', 'feathers']) if (qs.get(k) !== null) return '';
     const open = () => { const h = get('localStorage', HOUSE) === '1' ? 'pack' : 'house'; put('sessionStorage', PACKED, '1'); return h; }; if (asked) return get('sessionStorage', PACKED) === '1' && get('localStorage', HOUSE) === '1' ? 'lift' : open();
-    put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || get('localStorage', PLAYED) !== '1' || now - at > WEEK ? open() : 'back'; // (at: 0 with no saved flight)
+    put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || now - at > WEEK ? open() : 'back'; // (at: 0 with no saved flight) Up to build 407 a saved flight went on only once a dart had come to its end on this device. Tony, 2026-12-25: "else it holds your place with the match plane to resume"; and 2026-12-31: "I'm seeing the dart on page reloads".
   }
   function count(buf) { // the parts of a saved flight: those of its plane as the GPU held it at that step (build 384; the newest read of it, before, could be some parts behind), and its stock. null: it is none that this build reads
     buf = F.snapshot.older(buf); if (!buf || F.snapshot.check(buf, null)) return null; const u = new Uint32Array(buf, 0, F.LAYOUT.head), nS = u[5], m = u[4], pk = F.pickups.make(), g = F.snapshot.gpuPart(buf), M = new Uint32Array(buf, g.byteOffset + F.engine.stateAt({ n: u[3], nS: nS }, 'mrk'), 2 * m), o = { sticks: 0, paper: 0, worn: 0, bands: 0, blades: 0, loot: u.slice(32, 32 + F.loot.WORDS) }; F.snapshot.picks(buf, pk); // M: each part's mark, then its count of builds, which says what a square is made of
@@ -359,22 +395,25 @@ FBF.paper = (function () {
   function fly(G, how, saved, before) { // it resolves with what the dart brought to the tree, or null: skipped, or it could not play. before (build 399): what the opening waits for under the splash, the game's own long work
     return new Promise((res) => {
       const el = document.createElement('iframe'), ui = document.getElementById('ui'), old = saved ? count(saved) : null; el.id = 'dart'; el.title = 'The paper dart'; el.allow = 'fullscreen; autoplay; clipboard-write'; ui.classList.add('dart'); label(true);
-      const end = (h, why) => { if (!run) return; const r = run; run = null; clearTimeout(r.wait); F.splash.wait(); /* build 399: the paper with the rotor, until the plane stands there. (Where the dart could not come, the splash still stands) */ if (why) console.warn('the dart: ' + why); if (!why) put('localStorage', PLAYED, '1'); label(false); ui.classList.remove('dart', 'opening'); el.classList.add('gone'); setTimeout(() => { try { if (r.stop) r.stop(); } catch (e) { /* the frame goes anyway */ } el.remove(); res(h ? Object.assign(h, { loot: old && old.loot, worn: old ? old.worn : 0 }) : null); }, 450); }; // it fades to the page's paper, and then its GPU is free
+      const end = (h, why) => { if (!run) return; const r = run; run = null; clearTimeout(r.wait); F.hear.dart(null); F.splash.wait(); /* build 399: the paper with the rotor, until the plane stands there. (Where the dart could not come, the splash still stands) */ if (why) console.warn('the dart: ' + why); label(false); ui.classList.remove('dart', 'opening'); el.classList.add('gone'); setTimeout(() => { try { if (r.stop) r.stop(); } catch (e) { /* the frame goes anyway */ } el.remove(); res(h ? Object.assign(h, { loot: old && old.loot, worn: old ? old.worn : 0 }) : null); }, 450); }; // it fades to the page's paper, and then its GPU is free
       run = { how: how, parts: old, el: el, end: end, before: before || null, wait: 0, heard: false, stop: null, skip: null }; ui.classList.toggle('opening', how !== 'lift'); el.onload = () => { if (run && !run.heard) run.wait = setTimeout(() => end(null, 'its page did not answer'), SILENT); }; el.onerror = () => end(null, 'its page did not load'); el.src = PAGE; G.canvas.after(el);
     });
   }
+  const noise = { // the game's sound for the dart's page (dartlab/noise.js, dartlab/hoot.js), build 408. wake: a finger touched that page, which this page does not see by itself. tick, hit, look and reset: what happens there (proc/hear.js), and the music goes with it (proc/music.js)
+    wake: () => { F.music.wake(); F.hear.wake(); }, ctx: () => F.hear.H.A.ctx, vol: () => Math.pow(10, F.hear.H.P.vol / 20), hit: (k, a, p) => F.hear.hit(k, a, p), look: (r, s, Sx) => F.hear.look(r, s, Sx), reset: (s) => F.hear.reset(s), dart: (o) => { F.music.tick(performance.now(), F.hear.H.on, F.hear.H.P.mVol); F.hear.dart(o); } };
   function host() { // what the dart's page gets when it runs in the game's frame (dartlab/page.js), or null: it runs by itself
-    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; F.splash.mark('dart'); return { how: r.how, parts: r.parts, teach: F.first.on(), quiet: !F.opts.O.sound, page: F.page, hand: F.hand, covered: F.splash.on(), made: () => F.splash.mark('made'), title: F.splash.title(), open: () => { F.splash.mark('drawn'); return Promise.resolve(r.before ? r.before() : 0).then(() => F.splash.open(true)); }, // covered: the splash stands over the page until it calls open. made: its scene stands. title: the name in matches over the splash (dartlab/title.js), or null. The page sends it up
+    if (!run) return null; clearTimeout(run.wait); const r = run; r.heard = true; F.splash.mark('dart'); return { how: r.how, parts: r.parts, teach: F.first.on(), sound: noise, page: F.page, hand: F.hand, covered: F.splash.on(), made: () => F.splash.mark('made'), title: F.splash.title(), open: () => { F.splash.mark('drawn'); return Promise.resolve(r.before ? r.before() : 0).then(() => F.splash.open(true)); }, // covered: the splash stands over the page until it calls open. made: its scene stands. title: the name in matches over the splash (dartlab/title.js), or null. The page sends it up
       stop: (f) => { r.stop = f; }, skip: (f) => { r.skip = f; }, mode: (m) => { if (run === r) document.getElementById('ui').classList.toggle('opening', m === 'home'); }, done: (h) => r.end(h), fail: (why) => r.end(null, why) }; // mode: the options' button leaves the title and the opening alone
   }
   const label = (on) => { const b = document.getElementById('paper'); if (b) { b.textContent = on ? 'Skip dart' : 'Paper start'; } };
   function press(G) { // the button in the options: it skips a dart that flies, and else it starts one. The flight is saved first, and the page starts again, so the dart gets the GPU for itself
     if (run) { if (!(run.skip && run.skip())) run.end(null); return; } /* at the tree the plane is there already, so there a skip goes on to it (dartlab/page.js) */ if (G.testing || !G.run || G.arena) return; F.main.internals.save(performance.now(), true); put('sessionStorage', ASK, '1'); location.reload();
   }
+  function fresh() { for (const k of [HOUSE, PLACE]) put('localStorage', k, null); for (const k of [ASK, PACKED]) put('sessionStorage', k, null); } // build 408: the reset. The next start is the first one again
   function clearing(G, s) { // no tree reaches over the plane's start on the road at the station s, and no rock lies there. s: none, then the one of the last hand-over
     if (s === undefined) { s = parseFloat(get('localStorage', PLACE)); if (!(s > 0)) return; } else put('localStorage', PLACE, String(s)); if (!G.Wn.wood) return; const V = F.world.valleyOf(G.Wn.Wd), p = F.valley.road(V, s + 5 / V.S), o = { x: p.x, y: p.y, r: 7 }; G.Wn.wood.open = o; if (F.rocks) F.rocks.clear(o);
   }
-  return { wants: wants, count: count, need: need, stood: stood, form: form, fly: fly, host: host, press: press, clearing: clearing, flies: () => !!run };
+  return { wants: wants, count: count, need: need, stood: stood, form: form, fly: fly, host: host, press: press, fresh: fresh, clearing: clearing, flies: () => !!run };
 })();
 
 </script>
@@ -590,7 +629,7 @@ FBF.splash = (function () {
     <div id="optTop"><button id="full" aria-label="Full screen"><i class="mark" data-mark="full"></i></button><div id="optTabs" role="tablist"></div></div>
     <div id="optBody">
       <section data-tab="Game" hidden>
-        <div class="seg"><button id="home" disabled>Home</button><button id="paper">Paper start</button></div>
+        <div class="seg"><button id="home" disabled>Home</button><button id="paper">Paper start</button><button id="reset">Reset</button></div>
         <div class="seg"><button id="hidePanels" aria-pressed="false">Hide status</button><button id="sendBird" disabled>Send a bird</button></div>
         <div class="seg"><button id="accept">Accept test</button><button id="combat">Combat test</button><button id="weapons">Weapons test</button></div>
         <div class="rate"><b id="perfFps"></b><span id="perfBuild"></span></div>
@@ -658,7 +697,7 @@ FBF.splash = (function () {
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b407', title: 'How a card is placed', date: '2026-12-31' };
+FBF.BUILD = { id: 'b408', title: 'A flight comes back, and the dart is heard', date: '2026-12-31' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -13533,19 +13572,21 @@ registerProcessor('sound', class extends AudioWorkletProcessor { constructor() {
 // - The birds (build 238): what a bird of the flight does (proc/birds.js) begins its call, and the call flies with it (flock).
 // - The guns (build 242, proc/arms.js; Tony, 2026-12-25: "Next up is weapons.", then "Put them in"): a gun's code says what the gun does and where, gun(name, act, post, x, y, z, o), and its load, its shot or its hit sounds from there. The game has no gun yet, and a gun that nobody fires costs nothing.
 // - The fires have their sound ready, and their code only says so: burn(size, x, y, z) while something burns.
+// - The dart's phase (build 408): its page runs in a frame over the game and tells what happens there (dart, hit; dartlab/noise.js), since the game's own loop rests then.
 // The sound's clock is the start of the newest slot that the GPU has told, so a slot's cracks spread over the frame that follows, and in slow motion they come apart as the picture does.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.hear = (function () {
   'use strict';
   const F = FBF, SD = F.sound, WD = F.wild, AD = F.arms, SP = F.speaker, L = F.LAYOUT, EV = SD.EV, NONE = 0xFFFFFFFF, NE = 5, CAP = 3000, NB = 24;
   const KG = 0.0482, V0 = 3.8, FALL = 1.0, BANK = 3; // KG, V0: the lab's small plane (kg) and its glide (m/s), where the flight's numbers were read. FALL: a paper square's own fall (m/s: 80 g/m^2 with a drag of about 1.3). BANK: the distance to the water (m) up to which the stream has its whole loudness
+  const SHEET = 1.5e-5; // the dart's paper at the lab's speed, where it rustles as the lab's small plane did in its calm glide (proc/sound.js's ripple) [Claude's number]
   const GRASS = 10, RISE = [-0.155, 0.145], HEARTH = 3, RING = 9; // Claude's numbers. GRASS: the eye's height over the ground (m) up to which the crickets have their whole loudness. RISE: the moon's height (the sine of its angle) as it comes over the edge, and where the night has its whole loudness. HEARTH: the same as BANK for a fire. RING: game s that the birds' part stays open after a call begins
   const SAYS = { circle: [1, 1], tell: [0, 1], fan: [0, 1.1], scream: [0, 1.5], alight: [0, 1.2], fury: [0, 1.5], drill: [2, 1], beside: [0, 0.7], stand: [1, 1], away: [0, 0.7], stung: [0, 1.4], stuck: [1, 1.5] }, HUSH = { hold: 1, fall: 1 }, NEW = 0.3, APART = 2, LONG = 2.1; // what a bird says as it begins to do a thing (its st): which of its two calls (FBF.wild.CALL), and how loud. By measure a bird is about as loud as the music that plays with it (Tony: "Birds are a little louder" than the night). A woodpecker knocks at each stick (build 331). A jay screams again each LONG s for as long as it does (build 333). A goose honks as she comes down on the wing, and louder in her fury (build 339). A biter gives its second call as it circles, and its attack call is its warning. The crow caws as it comes beside the plane and rattles as it stands. away: it flees, or it has sold its goods. stung: the eagle's foot closed on pins (proc/pins.js). HUSH: its beak is full, or it falls. NEW: s for which a thing that it does is new (when the sound comes on again, an old one stays silent). APART: the least time between two calls of one bird (s)
   const P0 = Object.assign({}, SD.P0, WD.P0, AD.P0), GROUPS = Object.assign({}, SD.GROUPS, WD.GROUPS, AD.GROUPS); // every slider's start, and every part's sliders (proc/opts.js)
   const H = { A: SP.make(), on: true, P: Object.assign({}, P0), dirty: true, // A: the speaker; on: the options' switch; P: the sliders
     t: 0, dt: 0, from: 0, base: 0, cut: true, glue: 0, snap: 0, peel: 0, edge: 0, m: 0, v: new Float64Array(3), n2: 1, dn: 0, push: 0, peak: 0, peakT: 0, riseT: 0, thumpT: -1, tapT: -1, tapV: 0, tapJ: -1, side: 0, // t: the game time of the newest told slot (s), dt: its time; the counts as last told; the plane's speed then; n2, dn: the wing's load squared (1 at rest), and how fast it changes
     loose: 0, bT: new Float64Array(NB), bN: new Float64Array(NB), bF: new Float64Array(NB), bV: new Float64Array(NB), bi: 0, // the batches of loose squares: when, how many, how long they fall, how fast they were
-    ev: new Float64Array(5 * CAP), en: 0, until: -1, seed: 1, near: 0, nearN: 0, quiet: -1, frames: 0,
+    eye: null, ev: new Float64Array(5 * CAP), en: 0, until: -1, seed: 1, near: 0, nearN: 0, quiet: -1, frames: 0,
     grass: 0, at: new Float64Array(3 * WD.PLACES), callT: -1, calls: [], guns: [], who: new Int32Array(WD.PLACES), does: new Array(WD.PLACES).fill(''), said: new Float64Array(WD.PLACES), fire: -1, fx: new Float64Array(3), wa: new Float64Array(WD.WORDS), wb: new Float64Array(WD.WORDS).fill(NaN), wq: { gate: { birds: 0, fire: 0, night: 0 }, size: 0, fireNear: 1, near: 0, place: Array.from({ length: WD.PLACES }, () => [0, 8]) }, // grass: how near the ground is; at: where each bird is (m); callT: the last call's time; calls: the calls to tell; guns: what the guns did since the last refresh (FBF.arms.say); who, does, said: the bird at each place, what it does, and when it called last; fire: how large a fire burns (under 0: none), and fx where; wq: their state, wa: it as a row, wb: the row as last told
     q: { gate: { crash: 0, flight: 0, props: 0, river: 0 }, V: 0, creak: 0, ripple: 0, flowL: 0, flowR: 0, sheets: 0, mass: KG, near: 1, np: NE, props: Array.from({ length: NE }, (_, e) => [0, 0, 4, (e - 2) / 2, 0]) } };
   const EO = { T: 0, nb: 0, n: 0, can: 0, top: 0, P: 0 };
@@ -13555,7 +13596,7 @@ FBF.hear = (function () {
   function crack(t, k, a, p) { if (H.en >= CAP) return; const o = 5 * H.en++, E = H.ev; E[o] = t; E[o + 1] = k; E[o + 2] = a; E[o + 3] = clamp(p, -0.9, 0.9); E[o + 4] = dice(); if (t > H.until) H.until = t; } // one break for the sound: its game time, its kind, its loudness, its place, its own dice (a break is a clean snap or a slow crunch by them)
   const place = () => H.side + 0.45 * (dice() + dice() - 1);
   function sideOf(f, o) { // where a contact lies across the view, from the plane's middle: -1 the left end of the plane, 1 the right one
-    const e = F.nav.eye, dx = e[3] - e[0], dy = e[4] - e[1], l = Math.hypot(dx, dy); if (!(l > 1e-6)) return 0; return clamp(((f[o + 28] - f[o + 1]) * dy - (f[o + 29] - f[o + 2]) * dx) / l / Math.max(0.2, f[o + 27]), -0.8, 0.8); }
+    const e = H.eye || F.nav.eye, dx = e[3] - e[0], dy = e[4] - e[1], l = Math.hypot(dx, dy); if (!(l > 1e-6)) return 0; return clamp(((f[o + 28] - f[o + 1]) * dy - (f[o + 29] - f[o + 2]) * dx) / l / Math.max(0.2, f[o + 27]), -0.8, 0.8); }
   function look(ring, s, Sx) { // step s's summary, in order (main.js's answer)
     if (s < H.from) return; const o = F.ring.at(ring, s), f = ring.f, u = ring.u, dt = f[o + 12], t0 = H.t, br = f[o + 15], snap = Math.floor(br / 4096), glue = br - 4096 * snap, peel = f[o + 16], edge = f[o + 17], M = f[o]; if (!(dt > 0) || !(M > 0)) return; H.t += dt; H.dt = dt;
     const vx = f[o + 4], vy = f[o + 5], vz = f[o + 6], v = H.v, hit = u[o + 25] !== NONE, va = hit ? f[o + 26] : 0;
@@ -13594,13 +13635,14 @@ FBF.hear = (function () {
   function gun(name, act, post, x, y, z, o) { // build 242: a gun of the crew does something at (x, y, z). name: FBF.arms.GUN's (sling, blow, thimble, cross, gatling, rocket, mortar, glue, glass); act: load, shot, hit or stop; post: the gun's own number on the plane (0 to 63), so its shot ends its own load. o: size (which of its sizes, 0 the smallest), len (s of game time: how long the load takes, or how long a gatling or the lens holds), on (what a hit meets: bird, wood or ground), loud (1: as it is)
     const k = AD.GUN[name], a = AD.ACT[act]; if (k === undefined || a === undefined || !H.A.post || H.guns.length >= 48 * AD.EW) return; const q = o || BARE; GP[0] = x; GP[1] = y; GP[2] = z; ear(GP, 0, GE);
     GO.size = q.size || 0; GO.post = post & 63; GO.pan = GE[0]; GO.dist = GE[1]; GO.loud = q.loud === undefined ? 1 : q.loud; GO.len = q.len || 0; GO.on = AD.ON[q.on] || 0; GO.dice = dice(); AD.say(H.guns, H.t, k, a, GO); }
-  function ear(X, o, p) { const e = F.nav.eye, dx = e[3] - e[0], dy = e[4] - e[1], l = Math.hypot(dx, dy) || 1, x = X[o] - e[0], y = X[o + 1] - e[1], z = X[o + 2] - e[2], d = Math.max(0.5, Math.hypot(x, y, z)); p[0] = clamp(1.7 * (x * dy - y * dx) / l / d, -0.9, 0.9); p[1] = d; return d; } // where the eye hears the point: left to right, and how far (m)
+  function ear(X, o, p) { const e = H.eye || F.nav.eye, dx = e[3] - e[0], dy = e[4] - e[1], l = Math.hypot(dx, dy) || 1, x = X[o] - e[0], y = X[o + 1] - e[1], z = X[o + 2] - e[2], d = Math.max(0.5, Math.hypot(x, y, z)); p[0] = clamp(1.7 * (x * dy - y * dx) / l / d, -0.9, 0.9); p[1] = d; return d; } // where the eye hears the point: left to right, and how far (m)
   const hearth = [0, 0];
   function wild(G, V) { // their state for this frame. V: the valley, or null
     const w = H.wq, g = w.gate, S = G.R.shade, moon = V && G.R.valley && S && S.sun[3] === 2 ? clamp((S.sun[2] - RISE[0]) / (RISE[1] - RISE[0]), 0, 1) : 0; g.night = moon * H.grass; w.near = g.night > 0 ? Math.min(1, H.near / H.grass) : 0;
     g.birds = H.callT >= 0 && H.t - H.callT < RING ? 1 : 0; if (g.birds) for (let i = 0; i < WD.PLACES; i++) ear(H.at, 3 * i, w.place[i]); g.fire = H.fire >= 0 ? 1 : 0; if (g.fire) { w.size = Math.min(1, H.fire); w.fireNear = Math.min(1, HEARTH / ear(H.fx, 0, hearth)); } }
   function news() { // their row, when it says something new
     const a = WD.pack(H.wa, H.wq), b = H.wb; let d = H.calls.length > 0; for (let i = 0; i < a.length && !d; i++) if (!(Math.abs(a[i] - b[i]) < 1e-3)) d = true; if (d) b.set(a); return d ? a : null; }
+  function strain(v3) { const q = H.q, size = q.mass / KG; q.creak = 0.008 * q.mass * H.dn + 1.5e-4 * Math.sqrt(size) * v3; q.ripple = 5.6e-6 * Math.pow(size, 0.65) * v3 * (1 + 0.6 * H.dn); } // what moves through a plane's sticks and its paper, at the cube of its speed over the lab's
   function hearing(G) { // is there someone to hear it: the switch is on, the page shows, and the game runs
     return H.on && !document.hidden && !G.testing && !G.C.paused && G.run; }
   function tick(G, now) { // once each refresh (proc/main.js's frame), after the steps went to the GPU
@@ -13608,15 +13650,24 @@ FBF.hear = (function () {
     if (!hearing(G)) { rest(now); return; } H.quiet = -1; SP.play(A, true);
     const P = H.P, top = F.clock.top(C), low = Math.min(C.bottom, top); if (P.tLo !== low || P.tHi !== top) { P.tLo = low; P.tHi = top; H.dirty = true; } // the pitch goes with the options' own two pips of the time
     const fly = K[0] === 1, ring = G.ring; if (ring.newest >= 0) { const o = F.ring.at(ring, ring.newest), f = ring.f; q.V = Math.sqrt(f[o + 4] * f[o + 4] + f[o + 5] * f[o + 5] + f[o + 6] * f[o + 6]); if (G.I && G.I.c[160] > ring.newest - F.keeper.BLOW) q.V += Math.hypot(G.I.c[161], G.I.c[162], G.I.c[163]); /* build 334: the wind of a peacock's fan */ if (f[o] > 0) q.mass = f[o]; }
-    const v = Math.min(12, q.V) / V0, v3 = v * v * v, size = q.mass / KG; q.creak = 0.008 * q.mass * H.dn + 1.5e-4 * Math.sqrt(size) * v3; q.ripple = 5.6e-6 * Math.pow(size, 0.65) * v3 * (1 + 0.6 * H.dn); // the frame holds about 16 mJ a kg at rest in the air, and half of what the load changes goes through it (the lab's glides: 0.1 to 0.8 mW in the sticks, 6 uW in the paper)
+    const v = Math.min(12, q.V) / V0; strain(v * v * v); // the frame holds about 16 mJ a kg at rest in the air, and half of what the load changes goes through it (the lab's glides: 0.1 to 0.8 mW in the sticks, 6 uW in the paper)
     const M = Wn && Wn.grow ? Wn.grow.motor : null, KP = F.keeper, turn = fly && K[35] === 1 && !!M; for (let e = 0; e < NE; e++) { const p = q.props[e]; if (turn && ((K[KP.EM] >> e) & 1)) { F.motor.run(M, K[KP.EA + e], K[KP.EX + e] === 1, K[KP.ET + e], K[34], EO, K[KP.EB + e]); p[0] = EO.n; p[1] = EO.T; p[2] = K[KP.EB + e]; p[4] = EO.nb; } else { p[0] = 0; p[1] = 0; p[4] = 0; } }
     const V = Wn && Wn.Wd ? Wn.Wd.valley : null; if (H.nearN-- <= 0) { H.nearN = 12; const e = F.nav.eye; H.grass = V && G.R.valley ? 1 / Math.sqrt(Math.max(1, (e[2] - F.world.heightAt(Wn, e[0], e[1])) / GRASS)) : 0; H.near = V && G.R.valley ? 1 / Math.sqrt(Math.max(1, F.valley.water(V, e[0], e[1], e[2]) / BANK)) : 0; } // the stream, as the eye stands to it
     flock(F.birds.heads()); wild(G, V); const w = flutter(); gate.crash = H.t < H.until + 1 || w > 0.05 ? 1 : 0; gate.flight = fly ? 1 : 0; gate.props = fly ? 1 : 0; gate.river = H.near > 0 ? 1 : 0; q.near = H.near;
     SP.send(A, H.t - H.dt, F.clock.scale(C), H.cut, q, H.en ? H.ev.slice(0, 5 * H.en) : null, H.dirty ? P : null, news(), H.calls.length ? H.calls.slice() : null, H.guns.length ? H.guns.slice() : null); H.en = 0; H.cut = false; H.dirty = false; H.calls.length = 0; H.guns.length = 0;
   }
+  // ---- the dart's phase (build 408; Tony, 2026-12-31, 16:07 UTC: "The dart phase has no sound. Use the existing stuff."): the same sounds, told by the dart's page (dartlab/noise.js)
+  function dart(o) { // once each of its pictures. o: dt, the game time since the last one (0 where a plane's steps told it: look), s, low and top: its clock and the clock's two ends, V: m/s through the air, load: how the pull on the paper changes, mass (kg; 0: the plane of the steps), water: m to the stream, eye: where the eye stands and where it looks. null: the dart's phase is over
+    const A = H.A, q = H.q, g = q.gate, now = performance.now(); if (!o) { H.eye = null; rest(now); setTimeout(() => { if (H.quiet >= 0) rest(performance.now()); }, 500); return; }
+    H.eye = o.eye; if (!H.on || document.hidden || !A.post || A.ctx.state !== 'running') { H.en = 0; H.until = -1; if (o.dt > 0) H.t += o.dt; if (!H.on || document.hidden) rest(now); else SP.play(A, true); return; } H.quiet = -1; SP.play(A, true); const P = H.P; if (P.tLo !== o.low || P.tHi !== o.top) { P.tLo = o.low; P.tHi = o.top; H.dirty = true; }
+    if (o.dt > 0) { H.t += o.dt; H.dt = o.dt; } q.V = o.V; q.mass = o.mass || H.m || KG; const v = Math.min(12, o.V) / V0, v3 = v * v * v; if (o.mass) { q.creak = 0; q.ripple = SHEET * v3 * (1 + 0.6 * o.load); } else strain(v3); // a sheet has no frame that creaks
+    H.near = 1 / Math.sqrt(Math.max(1, o.water / BANK)); for (const p of q.props) p[0] = p[1] = p[4] = 0; const w = flutter(); g.crash = H.t < H.until + 1 || w > 0.05 ? 1 : 0; g.flight = o.V > 0 ? 1 : 0; g.props = 0; g.river = 1; q.near = H.near; H.wq.gate.night = H.wq.gate.fire = H.wq.gate.birds = 0;
+    SP.send(A, H.t - H.dt, o.s, H.cut, q, H.en ? H.ev.slice(0, 5 * H.en) : null, H.dirty ? P : null, news(), null, null); H.en = 0; H.cut = false; H.dirty = false; }
+  function hit(kind, loud, at) { // one sound of the dart's phase, now. kind: EV's (thump, tap, snap, glue, peel, flap, turn, land), at: its place in the world, or a number from -1 (left) to 1
+    if (typeof at !== 'number') { ear(at, 0, hearth); at = hearth[0]; } crack(H.t + 0.012 * dice(), EV[kind], loud, at); }
   function rest(now) { // nobody hears it: the sound fades, and then the thread stops
     const A = H.A; H.en = 0; H.calls.length = 0; H.guns.length = 0; if (!A.plays) return; const t = now === undefined ? performance.now() : now, g = H.q.gate, u = H.wq.gate; u.birds = 0; u.fire = 0; u.night = 0; if (H.quiet < 0) H.quiet = t; g.crash = 0; g.flight = 0; g.props = 0; g.river = 0; SP.send(A, H.t, 1, false, H.q, null, null, news(), null); if (now === undefined || t - H.quiet > 400) SP.play(A, false); }
-  function wake() { if (!H.on || H.A.ctx) return; SP.open(H.A, { warm: Float64Array.from(trial(1)), P: H.P, a: SD.pack(new Float64Array(SD.WORDS), 0, 1, false, H.q) }); } // the first touch or key: a browser lets a page make sound from then on
+  function wake() { if (!H.on) return; if (H.A.ctx) { if (H.A.plays && H.A.ctx.state === 'suspended') H.A.ctx.resume(); return; } SP.open(H.A, { warm: Float64Array.from(trial(1)), P: H.P, a: SD.pack(new Float64Array(SD.WORDS), 0, 1, false, H.q) }); } // the first touch or key: a browser lets a page make sound from then on
   function attach() { for (const n of ['pointerup', 'touchend', 'click', 'keydown']) window.addEventListener(n, wake, { passive: true }); document.addEventListener('visibilitychange', function () { if (document.hidden) rest(); }); }
   function set(on, P) { H.on = on; if (P) for (const k in H.P) if (Number.isFinite(P[k])) H.P[k] = P[k]; H.dirty = true; } // the options (proc/opts.js)
   function line() { const A = H.A; return 'sound ' + (!H.on ? 'off' : !A.ctx ? 'waits for a touch' : A.why && !A.how ? A.why : A.ms < 0 ? 'starts' : A.ms.toFixed(2) + ' ms a frame (its line ' + SP.LINE.toFixed(2) + (A.ms > SP.LINE ? ', over' : '') + ') on ' + A.how); } // for the options' Sound tab (proc/perf.js)
@@ -13630,7 +13681,7 @@ FBF.hear = (function () {
         for (let i = 0; i < n; i++) { const x = Math.max(Math.abs(l[i]), Math.abs(r[i])); if (!(x <= 1)) out.bad++; if (x > out.peak) out.peak = x; if (x > 0.3 && out.first < 0) out.first = S.gt; } if (breathe && f % 30 === 29) await breathe(); }
       out.ms = sum / N; }
     return out; }
-  return { H: H, P0: P0, GROUPS: GROUPS, call: call, move: move, burn: burn, gun: gun, reset: reset, look: look, sheets: sheets, tick: tick, rest: rest, attach: attach, wake: wake, set: set, line: line, cost: cost, flutter: flutter };
+  return { H: H, P0: P0, GROUPS: GROUPS, call: call, move: move, burn: burn, gun: gun, reset: reset, dart: dart, hit: hit, look: look, sheets: sheets, tick: tick, rest: rest, attach: attach, wake: wake, set: set, line: line, cost: cost, flutter: flutter };
 })();
 
 </script>
@@ -21811,6 +21862,7 @@ FBF.main = (function () {
     return k;
   }
   const MOST9 = 120; // Claude's number: 2 s at 60 pictures a second
+  const SURE = 4000; // Claude's number: ms in which the second tap on Reset counts
   const CALM = 2; // build 399: how many pipelines the game makes at a time while the dart flies over it (Claude's number)
   const LOOK = { az: -2.2, el: 0.45, fill: 0.8, gap: 30, w: 5 }; // build 179, Claude's: a check's camera behind the plane and to its left (as M1's throws) and 26 degrees up, the plane's reach across FILL of the view's
   // narrower half, and at most a draw every GAP ms. Build 180: its anchor (the plane's middle and reach) follows the check's aim on a critically damped spring of W rad/s (as proc/nav.js's ease), so it never shakes
@@ -22246,7 +22298,7 @@ FBF.main = (function () {
   function save(now, sync) { // the newest whole snapshot into storage: the store copies it at once, then writes a chunk a frame; sync: every chunk now (the page hides)
     if (!G.up || !G.snapNewest || !F.store.ready() || G.arena || G.testing) return; // (up, build 399: the plane that waits behind the dart is not the player's flight, whose parts the dart carries on. arena, build 267: the combat test flies planes of its own, and the player's flight stays saved. Build 269: the accept test too)
     G.saveTime = now;
-    const p = F.store.put('flight', G.snapNewest.buf, !!sync);
+    const p = F.store.put('flight', G.snapNewest.buf, !!sync); p.then((ok) => { const e = F.store.error(); if (!ok && e && !G.noRoom) { G.noRoom = true; status('This flight cannot be kept (' + e + '), so the next start is a new one.'); } }); // (build 408: up to build 407 nothing said so)
     const at = F.place.note(G, SK.t), crew = F.crew.save(G.Crew); const eye = F.rig.keep(); if (sync) { F.store.put('place', at, true); F.store.put('crew', crew, true); F.store.put('eye', eye, true); } else p.then((ok) => ok && F.store.put('place', at)).then((ok) => ok && F.store.put('crew', crew)).then((ok) => { if (ok) F.store.put('eye', eye); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js). And what the crew keeps (proc/crew.js), and where the view stands (proc/rig.js)
   }
   function leave() { // the page hides. After the save of what there is (above), the game draws once more, without a step, and asks for a snapshot of that same state. The picture is for the splash over the next start (proc/splash.js), and the flight goes on from there: up to build 394 it went on from up to 2 s earlier
@@ -22367,11 +22419,15 @@ FBF.main = (function () {
     try { await idle(); const h = F.paper.count((await snapNow()).buf), wave = F.birds.S.wave; F.inputs.clear(G.I); G.back = P; valleyStarts(); clear(); await handOver(h); F.birds.S.wave = wave; status(P.say); } finally { G.run = true; } return true;
   }
 
+  function reset() { // build 408 (Tony, 2026-12-31, 14:27 UTC: "I need a reset button in the options, it should boot a clean boot without the loading."): the game starts as on its first day, with no saved flight to load: the flight, the crew, the cards, the first flight, the story and Charlotte's house. The options stay, and what the game knows of this device's GPU, so no check runs again [Claude's reading]
+    G.up = G.run = false; F.store.clear(['cards', 'first', 'story', 'dart']); F.paper.fresh(); location.reload(); // (up, run: the page hides as it goes, and a flight that is over is not kept again)
+  }
+
   const AT = {}, SLOW = [0, 0, 0, 0]; // build 399: when each part of this page's start was through (ms since the page opened), and the refreshes of more than 50 ms while the dart flew: how many and the longest, before the plane stood ready and after
   const past = (k) => { if (AT[k] === undefined) AT[k] = performance.now(); F.splash.mark(k); }; // (the letters over the splash go by some of them)
   function began() { // the start in one line, for the reports
     const NAMES = { gpu: 'the GPU', work: 'the page\'s own work', open: 'the opening', ready: 'the plane ready', tree: 'the dart at the tree', run: 'the flight', seen: 'its whole picture' }, l = Object.keys(AT).sort((a, b) => AT[a] - AT[b]).map((k) => NAMES[k] + ' ' + (AT[k] / 1000).toFixed(1));
-    return 'the start (s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
+    return F.store.tells() + '\nthe start (' + (F.splash.how() || 'the plane') + ', s after the page opened): ' + l.join(', ') + (AT.open === undefined ? '' : ' | refreshes over 50 ms while the dart flew: ' + SLOW[0] + (SLOW[0] ? ' (the longest ' + SLOW[1].toFixed(0) + ' ms)' : '') + ' before the plane was ready, ' + SLOW[2] + (SLOW[2] ? ' (' + SLOW[3].toFixed(0) + ' ms)' : '') + ' after');
   }
   function beats() { // while the dart flies: its refreshes
     let last = 0; const beat = (t) => { if (AT.tree !== undefined) return; const d = t - last, i = AT.ready === undefined ? 0 : 2; if (last && d > 50 && !document.hidden) { SLOW[i]++; SLOW[i + 1] = Math.max(SLOW[i + 1], d); } last = document.hidden ? 0 : t; requestAnimationFrame(beat); }; requestAnimationFrame(beat);
@@ -22427,6 +22483,7 @@ FBF.main = (function () {
     F.cardgame.attach($('ui'), $('cardDeck'), $('cardBin')); F.towhand.attach($('ui'), { U: () => G.Tow, W: BW, gun: () => { const p = G.Tow.foot; return planeSees(p[0], p[1], p[2] + 0.03); }, see: (p) => { F.touch.screen(G.T, F.nav.vp, p[0], p[1], p[2], G.canvas.clientWidth, G.canvas.clientHeight); return G.T.s; }, live: () => BW.flying && !G.testing && !G.C.paused && G.I.live && !!G.T && G.T.o >= 0, tell: (t) => F.cardgame.tell(t), shot: (U) => TX.say('shot', U.at) }); // the grapple
     G.el.send = $('sendBird'); G.el.send.onclick = function () { if (BW.flying && !G.testing && !G.C.paused) F.birds.call(BW); };
     if ($('paper')) $('paper').onclick = function () { F.paper.press(G); }; // build 383: Paper start, or Skip dart while the dart flies
+    { const b = $('reset'); let t = 0; const off = () => { clearTimeout(t); t = 0; b.textContent = 'Reset'; }; if (b) b.onclick = () => { if (t) { off(); reset(); } else { b.textContent = 'Tap again'; t = setTimeout(off, SURE); } }; } // build 408: it takes a second tap, since nothing brings the old flight back
     const test = (id, run) => { $(id).onclick = () => { if (G.up) run({}); else { G.first = run; if (G.show) G.show.skip = true; status('The test starts as soon as the plane stands.'); } }; }; test('accept', F.accept.run); test('combat', F.combat.run); test('weapons', F.weapons.run); // (build 399: a test before the plane stands waits for it. The accept test of build 396 took the plane away while its picture was still made, and stopped there with an error.) build 267: the birds' fights on their own (test/combat.js), and build 386: a round for each weapon (test/weapons.js)
     F.hear.attach(); F.music.attach('music/'); // build 226: the sound starts with the first touch. Build 228: the music too
     F.warps.attach($('warps'), $('opts')); F.opts.attach(G, $); F.page.attach(); // build 312: the page's paper and ink, once all of its controls stand. Build 181: the options (proc/opts.js): the time's two pips and the frame rate
