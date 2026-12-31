@@ -309,6 +309,29 @@ Built like Sister's faith, they keep only what they saw, with no words. They liv
 
 ---
 
+## The lines that they say in flight (from build 414)
+
+Written by Tony with Opus 4.6 (their scenes file of 2026-12-31). Each one took the moment of an older line, and it is the one that the game says (`proc/says.js`, `proc/birds.js`). An older line that stands in a character's own part above, and not here, is out of the game. "Let go of my house." is written for Charlotte's flap at its full pull and waits for a late scene of the story. Until then she says "I told you not to pull that." The words of the story scenes stand in their own modules (`proc/mailbox.js`).
+
+- **Pip:** "Three of them. I had hoped for fewer." / "Five now. The odds are what they are." / "More. I had not finished counting the last ones." / "I should update my numbers. Down." / "I had the numbers. The numbers were right."
+- **Chris:** "RIGHT THEN. HERE WE GO." / "This one's thin. I'll make it work." / "Hard left! As I was about to say!" / "Right turn! My idea! You are welcome!" / "We are lighter. That is one way to look at it." / "More birds. The sky has opinions about us." / "No power! Gliding! On PURPOSE!"
+- **Charlotte:** "I heard that. I am coming." / "That had better not be the same wing." / "I told you not to pull that."
+- **Gerald:** "Tell them I was here. Tell them I—"
+- **Lenny:** "Right. Where were we?" / "That one's real."
+- **Sister:** "Thank you." / "Dear Sun. A foot." / "You will sit DOWN." / "Come closer, dear." / "More. Please." / "I am going to rest now. Nobody move." / "That was a good rest. Thank you for waiting."
+- **Harold:** "Afternoon. I'm on fire." / "It's fine. What's the view like?" / "I like those numbers. They're honest." / "He'll show off first. Shoot him after." / "Close one. Nice dive, though." / "Pick one and the rest go quiet." / "And the left side is gone, folks." / "Still flying. Can't complain." / "I still don't know what we're looking for." / "Guns would help with the not knowing." / "Good air today, though." / "Evening, everyone. The sky is still on." / "Same stars. Same valley. Same us." / "Worst seat. Best show." / "See you at supper, Gerald." / "Course you are. Sit down." / "He's not late. He's confirming." / "Nobody move. Let me count." / "All here. All here." / "I'm going to sit down now." / "Oh. There you are. Everyone hungry?" / "And the right side is gone, folks."
+- **The Hundred Ants:** "We. Hold. It."
+- **Remy:** "Good evening to everyone watching." / "Bit of a draft. Never cook near a hole." / "We have company. That is not my area." / "How would we rate that? One to five?" / "Thank you. From me. Not the management. Me." / "It was better before anyone watched."
+- **The crow:** "I have what you need. I know, I know."
+- **The merlin:** "Bit more. Bit more." / "One for the collection." / "Tail next. I save those."
+- **The magpie:** "What IS that?" / "And this?" / "I need this. You don't." / "Mine now. Thank you." / "That was mine." / "BYE."
+- **The pelican:** "Oh, wheels." / "These are mine now."
+- **The woodpecker:** "Solid. Very solid." / "I'll take this one." / "Good grain."
+- **The owl:** "That noise." / "And that one." / "Better." / "... hello?"
+- **The MockingJay:** "THAT WAS ME." / "I AM HELPING." / "THERE IS MORE WHERE THAT CAME FROM." / "THAT IS WHAT LEADERSHIP SOUNDS LIKE." / "YOU ARE WELCOME." / "I HAVE SOMEWHERE TO BE."
+- **The peacock:** "Look at me." / "LOOK. AT. ME." / "I WILL WAIT." / "Nobody looked."
+- **The goose:** "Honk." / "This is mine now." / "Gently." / "Don't drop it." / "MY EGG."
+
 ## The Golden Acorn
 
 - **Tony on 12-20:** "The events and such will play critic of modern and past societies as though the crew is lost in time. The acorn is retribution, hope, the seed of Atlantis, a land in the sky, they all have theories."

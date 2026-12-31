@@ -5476,3 +5476,17 @@ The test has 52 rounds now, 41 with two engines and 11 with five, and takes some
 **The test page** `fishlab/` has no slow repair any more: the cards stay out as long as the player likes.
 
 **Checks here.** 1008 of 1008 unit tests, two of them new and one gone, run in parts. The parse check: 178 of 178 scripts. In the page's own loop on the software GPU: a night stop with a plane that lacks little has the button, the sky stands still through a game, and the throttle ends both. The sun was up 7 s after it, at 360 by 800 and 800 by 360, with no error. The test page ran a game too. Not seen on a phone.
+
+### Build 414: the post box, the first story scene, and new flight lines (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 17:55 UTC, on the test page of the Mailbox scene: ""Should we pull it down?" Is weirdly ambiguous.  Should be "Should we put the flag down?" And chris is asking himself inappropriately. It's a second line of the spider thats asking if chris wants to put the flag down. "Do you want to put the flag down?"  Then chris answers not really. Unwind this tail and ship it. We need dialog spotting the mailbox, and about whether we should go see, then the mark appears."
+
+**The story scenes** (`proc/story.js`, `proc/slider.js` and `proc/mailbox.js`, new; spec 4.8). They ran on the test page `story/` since build 396. Now they are in the game, with the narrator of the openings (`dartlab/play.js`, `dartlab/tale.js`). `story/build.py` makes the test page from the game as it is, with saves of its own.
+
+**The talk about the flag** is Tony's order. Charlotte's "Who?" and her question to Chris are two bubbles. Chris answers, thinks for 1.4 s, and then asks whether they leave something in.
+
+**The talk from afar** (`spot` in a scene, `sight` in `proc/story.js`): seven lines, Claude's draft. The crew says them once, from 200 m away. The mark waits for their end, and so does the scene. Chris comes out onto the wing for them, and a campfire waits until they are over. The post box stands 300 m on (200 m up to now), so they have the time.
+
+**The flight lines** (`LINES` in `proc/says.js`, `WORDS` in `proc/birds.js`, `docs/FBF_characters.md`): 54 of the crew and 33 of the birds, from Tony's file. Some birds say theirs in order. Harold has one more moment, for the lost right side. "Let go of my house." waits for a late scene.
+
+**Checks here.** 1003 of 1003 unit tests, three of them new, run in parts. The parse check: 183 of 183 scripts. The page on the software GPU, with the plane at rest near the post box: all seven lines, then the mark, then the scene, with no error of the GPU. Tony played the scene itself on his phone, from the test page. The talk from afar no phone has run.

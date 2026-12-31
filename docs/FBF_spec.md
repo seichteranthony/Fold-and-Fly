@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 413 against the game
+### 2.1 Build 414 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 413):
+**Built** (the new code, builds 95 to 414):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -95,6 +95,7 @@ The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies 
 - Captain Chris P. Hamster (11.1, b268): he runs along the plane's sticks to the band that needs him, winds it inside his wheel (a real one from b277), and rests at the back of the cabin. The small viewport looks at him after a double tap.
 - The crew's talk (11.5, b275): the small viewport looks at the one who speaks, and a speech bubble comes off them over the main picture. Pip, Chris, Charlotte and the crow talk.
 - The campfire (13.12, b306): at night, when the plane stands, those aboard sit round a fire of matchsticks beside it, in its dim light. The throttle calls them back. While no throttle is open, the player and three of them can play go fish with all the weapon cards there (b411, b413), and the first throttle ends the game and the night (b413). Its other games are not built.
+- The story scenes (4.8, b414): a place beside the road, the narrator, the crew's talk, a small puzzle and the talk in the air after it. The first one is in: the post box, with a slider puzzle on its lock.
 - The options (4.5), the save of a flight (16), smooth frames (15), the accept test on the phone (15.6), and the self test that finds what a device carries (15.8, b319).
 
 **In build 94, not yet in the new code** [b94]:
@@ -148,7 +149,7 @@ Build 226 is the sound (14), which Tony tuned on a test page of its own (`soundl
    - the growth's design page, shrinkage, storage and materials (9.1)
    - the run: the waiting plane, the stock, the crow's trades, the save of the stock, and the game over (4)
    - the look (5.1)
-   - then, in Tony's order: the grapple (12.6) [b365], the story scenes at the landing places, and the crew phase (13) with the campfire's games (13.12)
+   - then, in Tony's order: the grapple (12.6) [b365], the story scenes at the landing places [4.8, the first one at b414], and the crew phase (13) with the campfire's games (13.12)
 
 ### 2.3 Tony's calls that wait for their build
 
@@ -200,7 +201,7 @@ Build nothing that depends on these until Tony sends them:
 - the rest of the crew phase. Tony has now called its weapons' rules, the crew's slots and the toggle, the six heavy slots and their pylon effects (promote on hold), the specials and melee, sticks as fuel, the slam-fire gun, the power ammo, the rolls and grades, the legendaries, the deck, the crow, the chests, the boss rush and the campfire nights (13.2 to 13.12). Still to come: his cut of Claude's drafts in 13 (the names, the rows, the effects and the legendaries), the bosses, and the crew's chatter.
 - Auntie Scraps and Mr. Blackfeather (named in the SKY RATS doc and in the crew file)
 - the events that take the planes in trees' places in the matchstick phase
-- the dialog and story scenes at the landing places
+- the dialog and story scenes at the landing places: he has six of them written (4.8). The Broken Boat and the Car Park, which he approved too, are still to come
 - the castle's look ahead of the plane (the game never reaches it: 13.1)
 - the birds of tier 4
 
@@ -368,12 +369,26 @@ Tony, 2026-12-30, 23:03 UTC: "Next we do the tutorials and first flight guidance
 - **How it teaches** (`proc/first.js`, `dartlab/lesson.js`): one line of words at a time stands on a slip of paper, right beside the throttles [b402; Tony, 2026-12-31: "Let's hug the throttles with that."], and right over them where those of many engines leave no room. A step ends when the player did it, so no button waits, and one who can fly reads almost nothing [Claude]. It replaces "for the player to discover rather than be told" (build 94) for a player's first flight alone [Claude's reading].
 - **The dart**: a pull at a wing's back edge, three pickups, collect. Once there are parts for the first plane and the plane in the tree is within 110 m, it says to land beside it. On every dart the mark (below) stands over that tree once the parts are enough for a plane.
 - **The plane**: throttle up, the tail up, a wing's edge. The first mark stands on the road 220 m ahead [Claude], where the road is straight and level. 90 m before it the words say to land. A player who passes it gets the next one.
-- **The marks** (`proc/quests.js`, `render/waypoint.js`). Tony, 2026-12-31, 00:39 UTC: "We will need like a waypoint. There was one labeled plane [distance]. Remove the label "plane" / And put pips like that down for each next quest, we land within 30m to activate the scenes." A mark is the distance over a small arrow. It stands at the next quest's place, where a landing within 30 m starts the scene. Out of the picture it waits at the picture's edge on that side [Claude]. The plane in the tree, the critters' stop and the gas station have one today. It stands only where a landing starts something [Claude].
+- **The marks** (`proc/quests.js`, `render/waypoint.js`). Tony, 2026-12-31, 00:39 UTC: "We will need like a waypoint. There was one labeled plane [distance]. Remove the label "plane" / And put pips like that down for each next quest, we land within 30m to activate the scenes." A mark is the distance over a small arrow. It stands at the next quest's place, where a landing within 30 m starts the scene. Out of the picture it waits at the picture's edge on that side [Claude]. The plane in the tree, the critters' stop, the gas station and the story's scenes (4.8) have one today. It stands only where a landing starts something [Claude].
 - **The critters**: that landing brings two of them on any plane, Gerald and Harold by the order of 11.4 [the two: Claude]. The rule of 11.4 goes on as it is after it.
 - **The bird**: a merlin of level 1 comes as soon as both sit. "Pip keeps his slingshot" (Tony, 2026-12-31), so his card is in the hand from the start, and the words lead it onto him. No other bird comes before the arms are there. In a run on the software GPU a plane with no gun lost nothing to its first dive.
 - **The way to the arms**: "The dumpster needs to be at like, a building. Put it at a rural gas station." (Tony, 2026-12-31, 00:15 UTC). From the bird on, the mark stands at the dumpster of the next gas station (5.3). A landing within 30 m of it counts.
 - **The dumpster** (`proc/dumpster.js`): it stands at each station against the pole of the sign (5.3). At that landing it gets loose, rolls the short way to the plane, stops beside it by the friction of its wheels, and its lid flies open. It goes round the pumps, the pole and the walls. It is a picture alone: nothing touches it. The view goes behind the plane to see it. It throws Gerald and Harold each their own weapon (13.10), and one matchbox.
 - It comes once for each player. Home before its end starts it again.
+
+### 4.8 The story scenes [b414]
+
+Tony, 2026-12-30, 07:17 UTC: "location based quests in the valley, where the location is a small puzzle with some story dialog around it. Simple puzzles from the square slider solver to open a locked box to elaborate eye spy mystery". He wrote the scenes with Opus 4.6 (their scenes file of 2026-12-31): the Mailbox, the Coin Box, the Pit Toilet, the Bridge, the Pond and the Plane Crash. The Broken Boat and the Car Park are still to come. On the Mailbox's test page he said, 2026-12-31, 17:55 UTC: "Unwind this tail and ship it."
+
+- **The order of a scene** (`proc/story.js`): the crew sees the place from afar and talks about going there, its mark (4.7) appears, he lands within 30 m, the scene plays with its puzzle, and its last talk comes in the air. They come after the first flight (4.7), one after the other, each once for a player.
+- **The talk from afar** [Tony, 2026-12-31, 17:55 UTC: "We need dialog spotting the mailbox, and about whether we should go see, then the mark appears."]: from 200 m away, in the air or at rest, with no bird near and not at the campfire. No landing starts a scene before it.
+- **The place**: a straight and level stretch beside the road some 300 m on, clear of tunnels, bridges, gas stations and the farm. It stays where it is, over a new start of the page too, until the player is 250 m past it. Then it stands farther on. [The numbers: Claude.]
+- **The scene**: the view goes to the place, and the crew leaves the plane for it, as for the campfire. The narrator (4.2) speaks low in the picture, and the crew in its bubbles (11.5). A tap goes on to the next words. No new bird comes meanwhile. The throttle ends it, and the next landing there goes on from its last mark.
+- **The talk after it** comes in the air, 12 s after the start [Claude], with 25 s between its groups [his file].
+- **The slider puzzle** (`proc/slider.js`): three by three, always solvable in ten slides. Who is stuck for 20 s sees the next right piece rock [Claude].
+- **The Mailbox** (`proc/mailbox.js`): a red post box with its flag up. Charlotte climbs to its lock, whose puzzle is the back of a letter. The letters fall out, and their paper goes into the store: 30 squares [Claude].
+- **Whose words**: the scenes' words are Tony's, and the notes for the writer in his file never show on the screen. The talk that spots the post box is Claude's draft. In the talk about the flag Chris asks "Should we put the flag down?", Charlotte asks him back, "Do you want to put the flag down?", and he answers "Not really." (Tony, 2026-12-31, 17:55 UTC).
+- **The test page** `story/`: the game with saves of its own, where a scene can be played again (`story/README.md`).
 
 ## 5. The world
 
@@ -449,7 +464,7 @@ Tony, 2026-12-18: "The valley was prototypical, it's meant to be like the grand 
 - **The plane in a tree** [new: Tony, 2026-12-21, in place of build 94's garages and their cliffs]: "Instead of a garage you see a plane in a tree. If you land/crash within 50 meters you start in that plane on the road below the tree. The plane is made of the parts collected so far as specced.  This event recurs every 750 meters in the dart." Since b388 it is 30 meters, as for each quest (4.7).
   - It comes only while the dart flies. In the matchstick phase other events take its places [Tony's spec]. Tony's call of 2026-12-02 that a garage can come there as one of those events, a safe strip with an easy take-off over a cliff, waits for that spec.
 - The dart flies the valley from its top. The matchstick plane continues down the same valley from the road below the tree where the dart found it.
-- Later, random places to land trigger dialog and story scenes [Tony's spec].
+- Places to land bring dialog and story scenes [Tony's spec; 4.8, from b414 on].
 
 ### 5.3 The road and the start [built at b202]
 
@@ -1410,7 +1425,7 @@ Tony, 2026-12-26, 16:02: "Next we do the charachter conversational UI. The secon
 - **The small viewport** glides to the speaker's face in half a second and glides back after the talk.
 - **The bubble** [Tony, 16:25, from three drawings: "A: one brush line"]: one line from the mouth, round the words and back to it. The words are brush letters. It lets every finger through.
 - **The game flies on** while they talk [Tony, 17:00: "Fly on"]. A bubble closes by itself after 2 to 7 s, by its length.
-- **The lines** come from the character file and the cards alone, and so do their moments. A new line needs Tony's word.
+- **The lines** come from the character file and the cards alone, and so do their moments. A new line needs Tony's word. From b414 on they are the ones that he wrote with Opus 4.6: 54 of the crew and 33 of the birds, each at the moment of an older one. One of them waits: Charlotte's "Let go of my house." belongs to a late scene of the story, so she keeps "I told you not to pull that." until then.
 - **A joke never hides a warning** [the crew file, "Rules for every line"]: a bird that warns closes the bubble, and no bubble covers a wave's sign or what a chest held.
 - **Who talks when** [the moments are the cards', the numbers Claude's]:
   - Pip as birds fly in, with the odds for three and for five birds, and after a fight that cost parts of the plane.
@@ -1709,7 +1724,7 @@ Tony, 2026-12-25, 21:10: "Build more birds. Then the waves.", and 21:00: "Bird w
 - **The end**: each bird leaves down the river after its own passes. The save keeps the number of the wave (16), and a new flight starts at wave 1.
 - **In the free part of a phone's picture** [Tony, 2026-12-26, 01:02: "Keep making it all better first."]: on a phone held upright the gauges and the small viewport cover the top sixth of the picture, and the first waves flew in behind them. So the V comes low over the river, 8 degrees under the eye's own level and a little to the left. The birds that wait circle 7 to 14 degrees under it, over the plane's nose, and no further to a side than the picture reaches. A merlin takes its station there too.
 - **The sign** (build 94's, and 12.3): while a wave flies in, the page writes its number, how many birds it has and the highest level, as in "Wave 12: 5 birds, up to level 6". Under it the countdown flashes: "The nearest bird is 5 s away". A bird that comes alone is named. When the woods hide the plane, the line says "Hidden".
-- **The taunts** (Tony's SKY RATS doc, 2.1, in his own words): after a bite the merlin says "Still here!", "You missed a spot!" or, before it goes for the tail, "Nice tail. Shame if something happened to it." It stands on a scrap of paper under the bird, where the picture is free down to the plane's nose, and over a bird that is lower than that. After a pass that the pilot dodged it says nothing. The other birds have no lines yet: the doc gives them none.
+- **The taunts** [b414: the lines of 11.5, in place of those of Tony's SKY RATS doc, 2.1]: after a bite the merlin says "Bit more. Bit more.", "One for the collection." or, before it goes for the tail, "Tail next. I save those." It stands on a scrap of paper under the bird, where the picture is free down to the plane's nose, and over a bird that is lower than that. After a pass that the pilot dodged it says nothing. The other birds have no lines yet: the doc gives them none.
 - **On the screen**: the most urgent birds have the marks, the small viewport and pictures of their own. All others share one picture. What it costs: 12.15.
 - **"Send a bird"** brings wave 1, wave 20, the starlings' swarm of level 1 and of level 10 and wave 99 first [b349], then the single birds, and waves 5 and 50 among them.
 - **Professor Pip against a wave** (13.6, in the lab, waves 3, 10, 20 and 25, five each, with build 250's tougher big birds): one bird in seven or so fell to his slingshot, all of them merlins and falcons of level 1 to 3. Since b281, with health by the level, 3 of 111 fell, all merlins of level 1, and 34 attacks broke off. The wave takes 55 to 95 s.
@@ -1841,7 +1856,7 @@ Tony, 2026-12-29: "More birds. More variety. More mechanics." (19:42 UTC), and t
 - **What it is** (tier 2): 0.9 m wide at level 1 and 2.1 m at level 10, black with a white belly and a tail longer than its body. It wears a gold coin on its breast for each level over the first.
 - **Its bite** [b349; Tony, 2026-12-30, 03:15 UTC: "make sure everything has an offensive attack except the crow."]: while its claws are empty it bites as a merlin does, with the same warning and one paper for each level, twice in a visit. So in a wave it bites first and then waits for a chest. A magpie whose chest the plane took back is angry, and bites, too. A turn as its aim locks leaves it.
 - **What it takes**: it circles until another bird leaves its chest (12.18). Then the chest falls, and the magpie takes it out of the air before it comes to the pile. The one of the button "Send a bird" brings a chest that it took before. With no chest, no bite left and no other bird here it leaves after 4 s.
-- **What the pilot sees**: the chest and the bird that goes for it with open claws. Then it flies 7 m ahead of the plane, looks back and says "Shiny! Mine now!", and the page says "Follow the magpie to get the chest".
+- **What the pilot sees**: the chest and the bird that goes for it with open claws. Then it flies 7 m ahead of the plane, looks back and says "Mine now. Thank you.", and the page says "Follow the magpie to get the chest".
 - **How it flies off**: down the river by its own speed, with the chest under it. It slips to one side, past the reach of the magnet. A plane that flies straight on passes it. After 18 s, or once the plane passed it, it is away with the chest.
 - **How the pilot gets the chest back**: the plane turns after it. The magnet (5.6) pulls the chest out of its claws from 3 m. At level 1 the chest slows it by almost a quarter, so a turn is enough. From level 4 on it is hardly slower than the plane, and it goes down faster, so the pilot lowers the nose, too. The start plane flies 3.6 m/s, and 4.9 with its nose down. On the software GPU the chase took about 5 s at level 1 and at level 10.
 - **A hit** that makes any bird break off (a quarter of its health in 5 s) does the same at once: the chest comes to the plane.

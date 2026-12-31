@@ -1,4 +1,4 @@
-// The first story scene (story/README.md): the post box beside the gravel road, with its flag up. The words are Tony's and Opus 4.6's (their scenes file of 2026-12-31, scene 1), word for word. How it looks and what the crew does between the lines is Claude's.
+// The first story scene (story/README.md): the post box beside the gravel road, with its flag up. The words are Tony's and Opus 4.6's (their scenes file of 2026-12-31, scene 1), word for word, with his changes to the talk about the flag. How it looks and what the crew does between the lines is Claude's.
 // "It's a box. On a stick." A child's red post box at the valley's scale of a half: 0.58 m high beside a hamster of 7 cm. Its lock is the slider puzzle (proc/slider.js), and the picture on it is a letter.
 // Charlotte climbs to the lock. It opens, the letters fall down to the others, and they carry them to the plane: PAPER squares for the store.
 // The consultant's notes of the scene stay out of the game. The flag stays up.
@@ -34,9 +34,13 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
     { least: 2.2 }, // her pause: "The pause is for the writer."
     { talk: [['charlotte', 'Take the paper.']] },
     { view: 'fall', do: 'take', least: 3.2 },
-    { mark: 'flag', view: 'flag', talk: [['chris', 'Shall we pull it down?'], ['charlotte', 'Why?'], ['chris', 'Well, so people know.'], ['charlotte', 'Who?'], ['chris', 'Do you want to put the flag down?'], ['charlotte', 'Not really. Seems a lot of work for nobody.'], ['chris', 'Well, should we leave something in?'], ['charlotte', 'Who for?'], ['pip', 'What did you have in mind?'], ['chris', "Nothing, just. Seems unfair if someone solved that puzzle and didn't even get good paper."]] },
+    { mark: 'flag', view: 'flag', talk: [['chris', 'Should we put the flag down?'], ['charlotte', 'Why?'], ['chris', 'Well, so people know.'], ['charlotte', 'Who?'], ['charlotte', 'Do you want to put the flag down?'], ['chris', 'Not really. Seems a lot of work for nobody.']] }, // (Tony, 2026-12-31, 17:55 UTC: he asks, and the spider asks him back)
+    { least: 1.4 }, // and then he thinks of something
+    { talk: [['chris', 'Well, should we leave something in?'], ['charlotte', 'Who for?'], ['pip', 'What did you have in mind?'], ['chris', "Nothing, just. Seems unfair if someone solved that puzzle and didn't even get good paper."]] },
     { view: 'wide', do: 'leave', over: true, tell: ['The post box stood in the sun and said nothing,', 'because that is also something post boxes are very good at.', 'The flag stayed up.', 'It had nowhere else to be.'], least: 6 }
   ];
+  // what they say when they see it from afar [Claude's draft, to Tony's ask of 2026-12-31, 17:55 UTC]. Nobody says yet what it is: that is the scene's first line
+  const SPOT = [['chris', "There's something red by the road."], ['pip', 'It stands very straight. Somebody put it there.'], ['charlotte', 'Do we need it?'], ['chris', "We don't know what it is."], ['charlotte', "Then we don't need it."], ['pip', 'We could go and see, and not need it up close.'], ['chris', 'Good plan. Land beside it.']];
   const AFTER = [
     [['chris', 'Do you think they all wrote to each other?'], ['charlotte', 'What?'], ['chris', 'The humans. Do you think they all had boxes?'], ['pip', 'The system would require a network.'], ['chris', 'A lot of boxes.'], ['pip', 'Millions, perhaps.']],
     [['chris', 'Millions of boxes and nobody to open them.']],
@@ -84,5 +88,5 @@ var FBF = globalThis.FBF || (globalThis.FBF = {});
   function picture() { // the letter on the lock, 300 by 300: the back of an envelope with a red seal, in the page's own brush
     const Q = F.quill, ln = (d, w, seed) => '<path d="' + Q.stroke(d, w, { seed: seed, thin: 0.42, land: 10, lift: 26, dry: 0.03, rough: 0.12 }) + '" fill="#1d1b18"/>'; return '<rect width="300" height="300" fill="#d9c9a4"/><path d="M22 58C100 54 200 55 279 57C281 120 280 190 278 246C200 249 100 249 23 246C20 190 20 120 22 58Z" fill="#fbf6e6"/><path d="M22 58C60 96 105 140 150 172C196 140 240 96 279 57C200 55 100 54 22 58Z" fill="#efe4c6"/>' + ln('M22 58C100 53 200 54 279 57C282 120 281 190 278 246C200 250 100 250 23 246C19 190 19 120 22 58', 8, 3) + ln('M24 60C62 98 106 142 150 174', 7, 5) + ln('M278 59C240 98 195 142 150 174', 7, 6) + ln('M25 244C54 218 84 192 112 166', 5, 7) + ln('M276 244C246 218 216 192 188 166', 5, 8) +
       '<path d="M150 134C176 133 190 148 189 170C189 192 174 205 151 205C127 205 112 191 112 169C112 147 126 134 150 134Z" fill="#a3271a"/><path d="M150 146C168 145 178 155 178 170C178 185 167 194 151 194C134 194 123 184 123 169C123 154 134 146 150 146Z" fill="#c43c28"/>' + ln('M136 158C140 166 145 175 151 183C156 174 161 166 166 157', 5, 9) + ln('M112 169C112 147 126 134 150 134C176 133 190 148 189 170C189 192 174 205 151 205C127 205 112 191 112 169', 4, 10); }
-  F.story.add({ id: 'mailbox', cast: ['charlotte', 'chris', 'pip'], views: VIEWS, beats: BEATS, after: AFTER, does: does, make: make, tick: tick, strokes: strokes, picture: picture, PAPER: PAPER });
+  F.story.add({ id: 'mailbox', cast: ['charlotte', 'chris', 'pip'], views: VIEWS, spot: SPOT, beats: BEATS, after: AFTER, does: does, make: make, tick: tick, strokes: strokes, picture: picture, PAPER: PAPER });
 })();

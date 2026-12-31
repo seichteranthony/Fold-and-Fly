@@ -15,6 +15,7 @@ ORDER = [  # the modules, in the order in which the page runs them; a .wgsl file
     ('proc/talk.js', ''), ('proc/says.js', ''), ('proc/signs.js', ''),  # the crew's talk
     ('proc/dumpster.js', ''), ('proc/first.js', ''),  # the first flight's guidance, and the dumpster
     ('proc/warps.js', ''),  # the warps in the options
+    ('dartlab/play.js', ''), ('dartlab/tale.js', ''), ('proc/slider.js', ''), ('proc/story.js', ''), ('proc/mailbox.js', ''),  # the story scenes with their narrator (both openings' own, from the dart's page), the slider puzzle, and the first scene
     ('proc/main.js', ''),
 ]
 FIRST = [  # the splash over an opening's start, with what it needs. They stand at the top of the page, so the splash is there while the rest still loads
