@@ -23,12 +23,13 @@ FBF.grove = (function () {
   }
   function show(G, B, cam, way, w, h, dt) {
     const T = B.T; if (!T || !T.D) return; if (T.V !== B.L.V) { const D = T.D; plant(G, B); D.M = T.M; D.S = T.M.V.S; D.o.S = D.S; D.known.fill(-1); D.free.forEach((a, p) => { a.length = 0; for (let i = F.trees.BLOCKS[p] - 1; i >= 0; i--) a.push(i); }); D.mc.x = D.mc.y = NaN; D.mc.at = -1; } // the world's scale changed: another valley, other woods
-    const m = B.L.X.hi.s * T.V.S; if (!(Math.abs(m - T.stood) < STEP)) { if (!(Math.abs(m - T.stood) < REACH)) T.fresh = true; T.stood = m; T.M.open = G.Wn.wood.open; F.woods.stretch(T.M, m - REACH, m + REACH, T.D.drop); } F.trees.update(T.D, cam, way, w, h, dt, T.fresh ? 40 : undefined); T.fresh = false; // a place that is new gets 40 ms of growth at once: the flight has not begun yet
+    const m = B.L.X.hi.s * T.V.S; if (!(Math.abs(m - T.stood) < STEP)) { if (!(Math.abs(m - T.stood) < REACH)) T.fresh = true; T.stood = m; T.M.open = G.Wn.wood.open; F.woods.stretch(T.M, m - REACH, m + REACH, T.D.drop); } F.trees.update(T.D, cam, way, w, h, dt, T.fresh ? (F.splash.on() ? 1e4 : 40) : undefined); T.fresh = false; // a place that is new gets 40 ms of growth at once: the flight has not begun yet. Under the splash it gets all that it takes
   }
   function over(B, p) { if (B.T && B.T.P && B.L.woods) F.paint.over(B.T.P, p); }
   function drop(B) { const T = B.T; if (!T) return; for (const o of [T.D, T.P, T.w]) if (o) F.brush.free(o); B.T = null; } // the trees of a brush that is no more
+  const grown = (B) => !!(B.T && B.T.D) && B.T.D.count.jobs === 0; // whether the trees in view have all that their distance asks for
   const store = (B) => (B.T && B.T.P ? B.T.D : null); // the trees that stand, for the small viewport
   const close = (B) => (B.T && B.T.P && B.L.woods ? B.T.P.close : Infinity), anew = (B) => !!(B.T && B.T.P && B.T.P.far && B.T.P.anew); // how near the nearest tree stands (m). Did this picture paint the far crowns' picture
   const say = (B) => { const K = B.T && B.T.D && B.T.D.count; return K ? 'The trees: ' + K.trees + ' in view, ' + K.built[0] + ' with limbs, ' + K.built[1] + ' with branches, ' + K.built[2] + ' with twigs, ' + K.lines + ' lines, ' + Math.round(K.dabs / F.paint.THIN) + ' dabs; growing took ' + K.ms.toFixed(2) + ' ms, ' + K.most.toFixed(2) + ' at the most' : ''; };
-  return { world: world, open: open, make: make, look: look, show: show, over: over, drop: drop, store: store, close: close, anew: anew, say: say };
+  return { world: world, open: open, make: make, look: look, show: show, over: over, drop: drop, store: store, close: close, anew: anew, grown: grown, say: say };
 })();

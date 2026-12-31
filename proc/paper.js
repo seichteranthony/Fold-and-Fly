@@ -11,10 +11,10 @@ FBF.paper = (function () {
   const get = (box, k) => { try { return globalThis[box].getItem(k); } catch (e) { return null; } }, put = (box, k, v) => { try { if (v === null) globalThis[box].removeItem(k); else globalThis[box].setItem(k, v); } catch (e) { /* this page's life alone */ } };
   let run = null; // the dart while it flies: how it began, the parts it got, its frame, and heard: its page has asked for its host
 
-  function wants(qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), or '' (the plane). proc/splash.js asks it once, before the rest of the page is there
+  function wants(qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), 'back' (the saved flight goes on), or '' (a page of tests). proc/splash.js asks it once, before the rest of the page is there
     const asked = get('sessionStorage', ASK) === '1'; put('sessionStorage', ASK, null); if (/test/.test(location.hash) || /lab\/(index\.html)?$/.test(location.pathname)) return ''; for (const k of ['accept', 'self', 'night', 'bench', 'feathers']) if (qs.get(k) !== null) return '';
     const open = () => { const h = get('localStorage', HOUSE) === '1' ? 'pack' : 'house'; put('sessionStorage', PACKED, '1'); return h; }; if (asked) return get('sessionStorage', PACKED) === '1' && get('localStorage', HOUSE) === '1' ? 'lift' : open();
-    put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || get('localStorage', PLAYED) !== '1' || now - at > WEEK ? open() : ''; // (at: 0 with no saved flight)
+    put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || get('localStorage', PLAYED) !== '1' || now - at > WEEK ? open() : 'back'; // (at: 0 with no saved flight)
   }
   function count(buf) { // the parts of a saved flight: those of its plane as the GPU held it at that step (build 384; the newest read of it, before, could be some parts behind), and its stock. null: it is none that this build reads
     buf = F.snapshot.older(buf); if (!buf || F.snapshot.check(buf, null)) return null; const u = new Uint32Array(buf, 0, F.LAYOUT.head), nS = u[5], m = u[4], pk = F.pickups.make(), g = F.snapshot.gpuPart(buf), M = new Uint32Array(buf, g.byteOffset + F.engine.stateAt({ n: u[3], nS: nS }, 'mrk'), 2 * m), o = { sticks: 0, paper: 0, worn: 0, bands: 0, blades: 0, loot: u.slice(32, 32 + F.loot.WORDS) }; F.snapshot.picks(buf, pk); // M: each part's mark, then its count of builds, which says what a square is made of

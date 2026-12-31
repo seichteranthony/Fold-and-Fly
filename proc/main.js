@@ -19,7 +19,7 @@ FBF.main = (function () {
   const G = {
     canvas: null, gpu: null, E: null, R: null, St: null, Wn: null, Air: null, T: null, gen: 0, said: '', fault: '', apipShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readOut: -1, readLook: false, lookAt: -Infinity, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; readOut (build 240): the newest read that is not back yet, or -1
     fn: new Float64Array(F.FN.n), kinds: new Float64Array(F.pacer.KINDS), C: F.clock.make(), K: F.keeper.make(), rng: F.rng.make(KP.seed), I: F.inputs.make(4096), ring: F.ring.make(), Q: F.pacer.make(), P: F.perf.make(),
-    show: null, fullAt: -1e9, stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
+    show: null, left: null, fullAt: -1e9, stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
     Sp: null, Gr: null, grow: false, spSaid: '', spKey: -1, spUnfit: 0, plane: '', // Sp: the spider (build 156, proc/spider.js); Gr: the growth (proc/grown.js: the start's image, its ranks, its flight); grow: home makes the start plane
     stopAt: Infinity, run: false, expectLoss: false, lostCount: 0, badStamps: 0, nonFinite: 0, lostSolve: 0, onAnswer: null, onSnap: null, onStep: null, el: {},
@@ -97,7 +97,7 @@ FBF.main = (function () {
   }
   function snapWhole() { // the snapshot is whole once its GPU part and its newest read of the structure are in (build 145)
     const S = G.snapPending; if (!S.gpuIn || S.wait >= 0) return;
-    G.snapBusy = false; G.snapNewest = S;
+    G.snapBusy = false; G.snapNewest = S; if (G.left) keepLeft();
     if (G.onSnap) G.onSnap(G.snapNewest);
   }
 
@@ -201,6 +201,7 @@ FBF.main = (function () {
     if (grab) grab.buf.mapAsync(GPUMapMode.READ).then(function () { grab.data = new Uint8Array(grab.buf.getMappedRange().slice(0)); grab.buf.unmap(); grab.buf.destroy(); grab.res(grab); }); // tests only
     return k;
   }
+  const MOST9 = 120; // Claude's number: 2 s at 60 pictures a second
   const LOOK = { az: -2.2, el: 0.45, fill: 0.8, gap: 30, w: 5 }; // build 179, Claude's: a check's camera behind the plane and to its left (as M1's throws) and 26 degrees up, the plane's reach across FILL of the view's
   // narrower half, and at most a draw every GAP ms. Build 180: its anchor (the plane's middle and reach) follows the check's aim on a critically damped spring of W rad/s (as proc/nav.js's ease), so it never shakes
   function look(v) { // build 179: while the game's own loop waits (G.run false), the newest view of an accept test's check (accept.js's watch): its engine's newest step, drawn with a still camera that
@@ -245,7 +246,7 @@ FBF.main = (function () {
     if (!draw) return;
     fn[FN.iv] = G.Q.dt * 1000; fn[FN.cpu] = performance.now() - fn[FN.now]; F.perf.frame(G.P, fn, G.kSince, G.Q.lastLate); F.pacer.lateFrame(G.Q, G.Q.lastLate); G.kSince = 0; // a drawn frame's steps: all since the draw before. Build 182: on a device with no timestamps the frames' lateness steers the slots a refresh
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
-    F.perf.show(G.P, G, fn);
+    F.perf.show(G.P, G, fn); if (F.splash.on()) under();
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(G.fault + t); } } // the throws' line, and in a cruise the spider's (build 156)
     superShow(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null); F.tags.show(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, flying() && !G.testing && BW.flying ? G.Gun.list : null, F.birdview.V.chase, performance.now()); F.jump.show(G.Crew, flying() && !G.testing && !G.C.paused && G.Crew ? G.Crew.board : null, G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight); F.says.tick(BW, performance.now() / 1000); F.signs.tick(performance.now() / 1000, flying() && !G.testing && !G.arena && !G.C.paused, G); // the crew talks (proc/says.js)
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.apipShown) { G.apipShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
@@ -636,7 +637,18 @@ FBF.main = (function () {
     if (!G.snapNewest || !F.store.ready() || G.arena || G.testing) return; // (arena, build 267: the combat test flies planes of its own, and the player's flight stays saved. Build 269: the accept test too)
     G.saveTime = now;
     const p = F.store.put('flight', G.snapNewest.buf, !!sync);
-    const at = F.place.note(G, SK.t), crew = F.crew.save(G.Crew); if (sync) { F.store.put('place', at, true); F.store.put('crew', crew, true); } else p.then((ok) => ok && F.store.put('place', at)).then((ok) => { if (ok) F.store.put('crew', crew); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js). And what the crew keeps (proc/crew.js)
+    const at = F.place.note(G, SK.t), crew = F.crew.save(G.Crew); const eye = F.rig.keep(); if (sync) { F.store.put('place', at, true); F.store.put('crew', crew, true); F.store.put('eye', eye, true); } else p.then((ok) => ok && F.store.put('place', at)).then((ok) => ok && F.store.put('crew', crew)).then((ok) => { if (ok) F.store.put('eye', eye); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js). And what the crew keeps (proc/crew.js), and where the view stands (proc/rig.js)
+  }
+  function leave() { // the page hides. After the save of what there is (above), the game draws once more, without a step, and asks for a snapshot of that same state. The picture is for the splash over the next start (proc/splash.js), and the flight goes on from there: up to build 394 it went on from up to 2 s earlier
+    if (!G.run || G.testing || G.arena || !G.snapNewest || !F.store.ready() || F.splash.on()) return; const go = () => { if (!document.hidden || !G.run || G.testing || G.arena) return; G.snapAt = G.C.k; G.fn[F.FN.now] = performance.now(); submit(false, 0, true); G.left = { pic: F.splash.shoot(G.canvas) }; };
+    if (G.inFlight < T.inFlight && !G.snapBusy) go(); else idle().then(go);
+  }
+  function keepLeft() { // that snapshot is whole (snapWhole). A player who is back by then flies on, and the next time the page hides counts
+    const pic = G.left.pic; G.left = null; if (!document.hidden || G.testing || G.arena) return; save(performance.now(), true); if (pic) F.store.put('view', pic, true); // (the picture last, so it is never older than its flight)
+  }
+  let under9 = 0; // the pictures drawn under the splash so far
+  function under() { // the splash stands over a start that goes on with a saved flight, until the picture under it is whole and the GPU has shown it. MOST9: so many pictures at the most
+    if (++under9 < 3 || !(F.hook.whole() || G.fault || under9 > MOST9)) return; under9 = -Infinity; const go = () => { F.splash.open(); }; G.gpu.dev.queue.onSubmittedWorkDone().then(go, go);
   }
   async function readState() { // the GPU state a snapshot keeps, read back (tests only)
     const dev = G.gpu.dev, b = dev.createBuffer({ size: F.engine.stateSize(G.E), usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), enc = dev.createCommandEncoder();
@@ -774,7 +786,7 @@ FBF.main = (function () {
     window.addEventListener('keydown', function (e) { if (F.birds.S.deal) { if (e.code === 'Escape') F.shopview.shut(false); } else if (e.code === 'Space' && G.show) G.show.skip = true; else if (e.code === 'Space' && !G.testing) { if (G.C.paused) G.C.paused = false; else F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); } });
     document.addEventListener('visibilitychange', function () { // a hidden page: save the flight. Build 147: count it and time it, so a report can tell a pause of the phone from a slow frame
       const t = performance.now();
-      if (document.hidden) { G.hides++; G.hidAt = t; if (G.hidFirst < 0) G.hidFirst = t; G.hidLog.push([t, -1]); if (G.hidLog.length > 64) G.hidLog.shift(); save(t, true); } else if (G.hidAt >= 0) { G.hidMs += t - G.hidAt; G.hidAt = -1; if (G.hidLog.length) G.hidLog[G.hidLog.length - 1][1] = t; } // build 203: and each time hidden, for the accept test's limits (test/accept.js's vis)
+      if (document.hidden) { G.hides++; G.hidAt = t; if (G.hidFirst < 0) G.hidFirst = t; G.hidLog.push([t, -1]); if (G.hidLog.length > 64) G.hidLog.shift(); save(t, true); leave(); } else if (G.hidAt >= 0) { G.hidMs += t - G.hidAt; G.hidAt = -1; if (G.hidLog.length) G.hidLog[G.hidLog.length - 1][1] = t; } // build 203: and each time hidden, for the accept test's limits (test/accept.js's vis)
     });
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
     document.addEventListener('fullscreenchange', function () { const on = !!document.fullscreenElement, b = $('full'); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.querySelector('path').setAttribute('d', on ? 'M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20' : 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15'); }); // build 232: a picture on the options' top bar, its corners outward to fill the screen and inward to leave
@@ -804,18 +816,18 @@ FBF.main = (function () {
     G.el.home = $('home'); G.el.home.onclick = function () { if (!G.testing && !G.C.paused && G.K[0] !== 0) F.inputs.push(G.I, 4, 0, 0, 0, performance.now()); }; // home from any flight (build 135): a cruise has no other end
     const qs = new URLSearchParams(location.search); if (qs.get('feathers') !== null) G.dress = F.loot.RANK[F.loot.RANK.length - 1]; // build 343 (Tony, 2026-12-30: "Add it"): the page's address with ?feathers starts each flight with the plane all in feathers, the golden eagle's (build 358; a merlin's before), to feel at once what a plane gets to square by square
     if (!G.dress) await F.store.open(); // (that page keeps nothing: the player's own flight stays saved as it is)
-    let hand = null; if (F.paper) { const how = F.splash.how(); if (how) hand = globalThis.FIRSTPLANE ? { sticks: 560, paper: 260, bands: 12, blades: 6, s: 1523 } : await F.paper.fly(G, how, await F.store.get('flight')); /* (FIRSTPLANE: the first flight's test page with no dart, first/build.py) */ } // build 383: the paper start (proc/paper.js), before the game asks for the GPU. hand: what the dart brought to the tree
-    F.splash.open(); // (that test page opens no dart, so the splash goes here)
+    let hand = null; const back = F.splash.how() === 'back'; if (F.splash.how() && !back) hand = globalThis.FIRSTPLANE ? { sticks: 560, paper: 260, bands: 12, blades: 6, s: 1523 } : await F.paper.fly(G, F.splash.how(), await F.store.get('flight')); /* (FIRSTPLANE: the first flight's test page with no dart, first/build.py) */ // build 383: the paper start (proc/paper.js), before the game asks for the GPU. hand: what the dart brought to the tree. back: the saved flight goes on, under its own splash (under)
+    if (!back) F.splash.open(); // (that test page opens no dart, so the splash goes here)
     status('Opening the GPU...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
-    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
+    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { F.splash.open(); status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     await plant(GAME); // build 157: the game's plane
     watchLoss(G.gpu.dev);
     if (hand) { scaleApply(); G.back = F.place.onRoad(G.Wn, hand.s); valleyStarts(); F.paper.clearing(G, G.back.s); }
-    let grew = false; { const how = F.device.wants(G); if (how) { resize(); scaleApply(); capsSync(); /* the world at the options' scale, as the first frame at home makes it */ try { grew = (await F.device.test(G, how)) && how === 'show'; } catch (e) { console.warn('the self test: ' + (e && e.message || e)); } } } // build 319: what this device carries, before the first flight (proc/device.js)
+    let grew = false; { const how = F.device.wants(G); if (how) { if (how === 'show') F.splash.open(); /* (the self test shows its own pictures) */ resize(); scaleApply(); capsSync(); /* the world at the options' scale, as the first frame at home makes it */ try { grew = (await F.device.test(G, how)) && how === 'show'; } catch (e) { console.warn('the self test: ' + (e && e.message || e)); } } } // build 319: what this device carries, before the first flight (proc/device.js)
     const saved = hand ? undefined : F.snapshot.older(await F.store.get('flight')), why = saved ? F.snapshot.check(saved, G.E) : 'none';
     const kept = F.place.read(await F.store.get('place')); if (kept) SK.t = kept.sky; // the sky goes on from where it was, and with it the season
     const Y = F.render.SKY; if (qs.get('night') !== null) SK.t = Math.floor(SK.t / (Y.day + Y.night)) * (Y.day + Y.night) + 0.9 * Y.day; // build 283: the page's address with ?night opens a minute before the moon comes, to look at the night without 8 minutes of waiting
-    if (saved && !why) { let k = restoreFrom(saved); const up = F.place.up(saved, G); if (up > 0) { F.snapshot.lift(saved, G.E, up); k = restoreFrom(saved); } F.crew.load(G.Crew, await F.store.get('crew')); status('Resumed the saved flight at step ' + k + '. Touch to go on.');
+    if (saved && !why) { let k = restoreFrom(saved); const up = F.place.up(saved, G); if (up > 0) { F.snapshot.lift(saved, G.E, up); k = restoreFrom(saved); } F.crew.load(G.Crew, await F.store.get('crew')); if (G.K[0] !== 0) F.rig.take(await F.store.get('eye')); status('Resumed the saved flight at step ' + k + '. Touch to go on.');
       if (G.Wn.wood && G.K[0] !== 0 && !F.store.by('flight')) { const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; G.Wn.wood.open = { x: f[o + 1], y: f[o + 2], r: f[o + 27] }; } if (G.Wn.wood && G.K[0] !== 0 && !(+F.store.by('flight').slice(1) >= F.rocks.SINCE)) { /* build 362: and one saved before the rocks were hard may lie where a rock stands. None stands there until it goes home */ const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; F.rocks.clear({ x: f[o + 1], y: f[o + 2], r: f[o + 27] }); } } // build 256: this flight was saved before the trees came, so its plane may stand where a trunk would. No tree grows whose crown reaches over it (forestlab/woods.js's closed)
     if (hand) await handOver(hand); else if (F.paper) F.paper.clearing(G);
     if (!hand && kept && kept.at && G.K[0] === 0) { G.back = kept.at; valleyStarts(); }

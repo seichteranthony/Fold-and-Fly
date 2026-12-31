@@ -334,10 +334,10 @@ FBF.paper = (function () {
   const get = (box, k) => { try { return globalThis[box].getItem(k); } catch (e) { return null; } }, put = (box, k, v) => { try { if (v === null) globalThis[box].removeItem(k); else globalThis[box].setItem(k, v); } catch (e) { /* this page's life alone */ } };
   let run = null; // the dart while it flies: how it began, the parts it got, its frame, and heard: its page has asked for its host
 
-  function wants(qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), or '' (the plane). proc/splash.js asks it once, before the rest of the page is there
+  function wants(qs, now) { // how this start of the page begins: 'house', 'pack' or 'lift' (the dart), 'back' (the saved flight goes on), or '' (a page of tests). proc/splash.js asks it once, before the rest of the page is there
     const asked = get('sessionStorage', ASK) === '1'; put('sessionStorage', ASK, null); if (/test/.test(location.hash) || /lab\/(index\.html)?$/.test(location.pathname)) return ''; for (const k of ['accept', 'self', 'night', 'bench', 'feathers']) if (qs.get(k) !== null) return '';
     const open = () => { const h = get('localStorage', HOUSE) === '1' ? 'pack' : 'house'; put('sessionStorage', PACKED, '1'); return h; }; if (asked) return get('sessionStorage', PACKED) === '1' && get('localStorage', HOUSE) === '1' ? 'lift' : open();
-    put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || get('localStorage', PLAYED) !== '1' || now - at > WEEK ? open() : ''; // (at: 0 with no saved flight)
+    put('sessionStorage', PACKED, null); const at = F.store.when('flight'); return at === 0 || get('localStorage', PLAYED) !== '1' || now - at > WEEK ? open() : 'back'; // (at: 0 with no saved flight)
   }
   function count(buf) { // the parts of a saved flight: those of its plane as the GPU held it at that step (build 384; the newest read of it, before, could be some parts behind), and its stock. null: it is none that this build reads
     buf = F.snapshot.older(buf); if (!buf || F.snapshot.check(buf, null)) return null; const u = new Uint32Array(buf, 0, F.LAYOUT.head), nS = u[5], m = u[4], pk = F.pickups.make(), g = F.snapshot.gpuPart(buf), M = new Uint32Array(buf, g.byteOffset + F.engine.stateAt({ n: u[3], nS: nS }, 'mrk'), 2 * m), o = { sticks: 0, paper: 0, worn: 0, bands: 0, blades: 0, loot: u.slice(32, 32 + F.loot.WORDS) }; F.snapshot.picks(buf, pk); // M: each part's mark, then its count of builds, which says what a square is made of
@@ -463,26 +463,33 @@ FBF.marks = (function () {
 // ---- file: proc/splash.js
 // The splash over the start of an opening. Tony, 2026-12-31, 00:21 UTC: "Take a static shot of the first geometry and animate it as a splash to cover the rest of processing then dismiss is and fade it into the scene and letters. Put a little load rotor on."
 // - The shot is the opening's own first picture, taken once from the dart's page itself (tools/splash/) and kept in two layers in assets/splash/: the land and the wood, and the dart with what lies round it. The near layer moves more than the far one, as if the eye came a little nearer, and petals fall. A page as wide as it is high or wider gets the wide shot.
+// - A start that goes on with a saved flight ('back') has one too (Tony, 2026-12-31, 01:57 UTC, to "Should I make a splash for saved flights too, and put it live?": "Make it and put it live"). Its picture is the last one of that flight: as the page hides, proc/main.js's leave draws once more, shoot takes it from the canvas, and it goes into the store as 'view' with a save of the same state. A flight saved later than its picture (the page ended with no time to hide), or a page of another shape, has the petals and the rotor alone.
 // - All of its moves are the browser's own (transform and opacity), so they go on while the page works. The rotor is the pickup's four blades (render/marks.js).
 // - It comes before the rest of the page is there: build.py puts this module, and the few that it needs, right under it (FIRST). So how a start begins is worked out here, once (how: proc/paper.js's wants).
-// - The dart's page holds its play still under it until the painter has finished the first picture (dartlab/page.js). Then open: the layers come to rest where the live picture has them, the splash fades, and the play begins with the fade, so the letters fly into it.
+// - The dart's page holds its play still under it until the painter has finished the first picture (dartlab/page.js), and so does the game with a saved flight (proc/main.js's under). Then open: the layers come to rest where the live picture has them, the splash fades, and the play begins with the fade, so the letters fly into it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
 FBF.splash = (function () {
   'use strict';
-  const F = FBF, DIR = 'assets/splash/', WIDE = { house: 0.93, pack: 0.93, lift: 0.75 }, REST = 700, FADE = 900, LEAD = 350; // WIDE: the page's width over its height from which the wide shot serves (the openings' eye keeps its width up to there: dartlab/house.js's camera). ms: the layers' way to rest, the fade, and how long the fade waits for them [Claude's numbers]
+  const F = FBF, DIR = 'assets/splash/', WIDE = { house: 0.93, pack: 0.93, lift: 0.75 }, REST = 700, FADE = 900, LEAD = 350, SIZE = 9e5, GOOD = 0.8, NEAR = 1.25; // WIDE: the page's width over its height from which the wide shot serves (the openings' eye keeps its width up to there: dartlab/house.js's camera). ms: the layers' way to rest, the fade, and how long the fade waits for them. SIZE, GOOD: the pixels of a flight's own picture at the most, and its JPEG's quality. NEAR: how many times the page's shape its shape may be [Claude's numbers]
   let el = null, layers = [], going = null;
   const shot = (how, asp) => DIR + how + (asp > WIDE[how] ? '_wide' : '_tall');
   function show(how) {
-    const box = document.getElementById('splash'); if (!box || !how) { if (box) box.remove(); return; } el = box; let n = 0; layers = ['far', 'near'].map((k) => { const i = document.createElement('img'); i.className = k; i.alt = ''; i.onload = () => { if (++n === 2) box.classList.add('seen'); }; i.src = shot(how, innerWidth / Math.max(1, innerHeight)) + '_' + k + '.webp'; return i; }); // (both layers come at once)
+    const box = document.getElementById('splash'); if (!box || !how) { if (box) box.remove(); return; } el = box; const asp = innerWidth / Math.max(1, innerHeight), pics = how === 'back' ? [] : ['far', 'near']; let n = 0; layers = pics.map((k) => { const i = document.createElement('img'); i.className = k; i.alt = ''; i.onload = () => { if (++n === 2) box.classList.add('seen'); }; i.src = shot(how, asp) + '_' + k + '.webp'; return i; }); // (both layers come at once)
     const air = document.createElement('div'), rotor = document.createElement('div'); air.className = 'air'; for (let i = 0; i < 7; i++) { const p = document.createElement('i'); const z = (11 + 3.1 * ((3 * i) % 7)).toFixed(0); p.style.cssText = 'left:' + (8 + 97 * ((i * 0.618) % 1)).toFixed(0) + 'vw;width:' + z + 'px;height:' + z + 'px;animation-duration:' + (7 + 1.3 * ((2 * i) % 5)).toFixed(1) + 's;animation-delay:' + (-1.9 * i).toFixed(1) + 's'; air.appendChild(p); }
-    rotor.className = 'rotor'; rotor.innerHTML = '<svg viewBox="-24 -24 48 48" aria-hidden="true">' + F.marks.blades((n, a) => (n === 'ink' ? 'rgba(31,29,26,' : 'rgba(249,246,238,') + a + ')') + '</svg>'; el.append(layers[0], layers[1], air, rotor); el.hidden = false;
+    rotor.className = 'rotor'; rotor.innerHTML = '<svg viewBox="-24 -24 48 48" aria-hidden="true">' + F.marks.blades((n, a) => (n === 'ink' ? 'rgba(31,29,26,' : 'rgba(249,246,238,') + a + ')') + '</svg>'; el.append(...layers, air, rotor); el.hidden = false; if (how === 'back') last(box, asp);
+  }
+  function last(box, asp) { // the last picture of the saved flight, when there is one that belongs to it
+    const bare = () => { box.classList.add('seen'); }; if (!(F.store.when('view') >= F.store.when('flight'))) { bare(); return; } F.store.get('view').then((b) => { if (!b || going) { bare(); return; } const i = document.createElement('img'), url = URL.createObjectURL(new Blob([b], { type: 'image/jpeg' })); i.className = 'far'; i.alt = ''; i.onerror = bare; i.onload = () => { URL.revokeObjectURL(url); const q = i.naturalWidth / Math.max(1, i.naturalHeight) / asp; if (!going && q < NEAR && q > 1 / NEAR) { layers.push(i); box.prepend(i); void box.offsetWidth; } bare(); }; i.src = url; }, bare); // (offsetWidth: the page takes the picture in before it begins to show)
+  }
+  function shoot(cv) { // what stands on the canvas cv, as a JPEG's bytes. It has to come in the same task as the drawing, since a canvas of the GPU is empty after that. null: there is no picture
+    try { const s = Math.min(1, Math.sqrt(SIZE / (cv.width * cv.height))), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = Math.round(s * cv.width); c.height = Math.round(s * cv.height); x.drawImage(cv, 0, 0, c.width, c.height); const d = x.getImageData(0, c.height >> 1, c.width, 1).data; if (d.every((v, i) => v === d[i & 3])) return null; const t = atob(c.toDataURL('image/jpeg', GOOD).split(',')[1]), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i); return b.buffer; } catch (e) { return null; }
   }
   function open() { // the splash goes. It resolves as the live picture begins to show through it, or at once with no splash
     if (going || !el) return going || Promise.resolve(); const box = el; for (const i of layers) { i.style.transform = getComputedStyle(i).transform; i.style.animation = 'none'; } void box.offsetWidth; box.classList.add('gone'); for (const i of layers) { i.style.transition = 'transform ' + REST + 'ms cubic-bezier(0.3, 0, 0.2, 1)'; i.style.transform = 'none'; }
     going = new Promise((res) => setTimeout(() => { box.style.transition = 'opacity ' + FADE + 'ms ease-in-out'; box.style.opacity = '0'; setTimeout(() => { box.remove(); el = null; }, FADE + 100); res(); }, LEAD)); return going;
   }
   let how = ''; if (typeof document !== 'undefined' && document.getElementById('splash')) { const qs = new URLSearchParams(location.search); if (qs.get('feathers') === null) F.store.open(); how = F.paper.wants(qs, Date.now()); show(how); } // (a page with ?feathers keeps nothing: proc/main.js)
-  return { how: () => how, on: () => !!el && !going, open: open, shot: shot, show: show };
+  return { how: () => how, on: () => !!el && !going, open: open, shot: shot, show: show, shoot: shoot };
 })();
 
 </script>
@@ -565,7 +572,7 @@ FBF.splash = (function () {
 // ---- file: shared/build.js
 // FOLD -> BUILD -> FLY, the new code from build 95. One namespace, FBF, for every module. Each module adds itself to it.
 var FBF = globalThis.FBF || (globalThis.FBF = {});
-FBF.BUILD = { id: 'b394', title: 'New words for both openings', date: '2026-12-30' };
+FBF.BUILD = { id: 'b395', title: 'A splash for saved flights', date: '2026-12-31' };
 FBF.wgsl = FBF.wgsl || {}; // the WGSL sources; the build script fills it from the .wgsl files
 
 </script>
@@ -11691,7 +11698,10 @@ FBF.rig = (function () {
     if (cut) { R.by = g; R.byv = 0; R.lp = 0; R.lpv = 0; return; } if (!(dt > 0)) return;
     if (Math.abs(d) > LEAP) R.lp -= d; ease(R.lp, R.lpv, 0, W_GO, dt); R.lp = R.ex; R.lpv = R.ev; ease(R.by, R.byv, g + R.lp, W_BY, dt); R.by = R.ex; R.byv = R.ev; // another side: the goal's leap goes into lp, which fades, so the eye starts and stops softly
   }
-  function reset() { H.az = 0; H.el = 0; H.on = false; H.back = false; R.by = 0; R.byv = 0; R.go = 0; R.lp = 0; R.lpv = 0; R.up = 0; R.upv = 0; Z.on = 0; Z.s = 0; Z.sv = 0; Z.o.fill(0); R.on = 0; R.seen = -1; R.mv.on = 0; R.apOn = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; R.lk.fill(0); R.lkv.fill(0); R.fo.fill(0); R.fov.fill(0); R.pull = 0; R.pullHi = 0; R.pullMax = 0; }
+  let from = null; // where the view stood when the flight was saved: its version, the heading and the height of the rest with the move's own (rad), what the pole takes past the plane's frame (m), and how far the finger had turned it (rad)
+  const keep = () => Float64Array.of(1, R.gaz + R.dAz, R.gel + R.dEl, R.sz[0] + R.dL, H.az, H.el).buffer; // it goes into the store with the flight (proc/main.js's save)
+  function take(buf) { const w = buf && buf.byteLength === 48 ? new Float64Array(buf) : null; from = w && w[0] === 1 && w.every((v) => Math.abs(v) < 1e3) ? w : null; } // a flight that goes on has its view where it was: the next cut starts from there, and the springs take it on. (Up to build 394 it began behind the course, and a plane at rest has none, so the view stood on another side)
+  function reset() { from = null; H.az = 0; H.el = 0; H.on = false; H.back = false; R.by = 0; R.byv = 0; R.go = 0; R.lp = 0; R.lpv = 0; R.up = 0; R.upv = 0; Z.on = 0; Z.s = 0; Z.sv = 0; Z.o.fill(0); R.on = 0; R.seen = -1; R.mv.on = 0; R.apOn = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; R.lk.fill(0); R.lkv.fill(0); R.fo.fill(0); R.fov.fill(0); R.pull = 0; R.pullHi = 0; R.pullMax = 0; }
   function wrap(x) { return x - 2 * Math.PI * Math.round(x / (2 * Math.PI)); }
   const S5 = (u) => u <= 0 ? 0 : u >= 1 ? 1 : u * u * u * (u * (6 * u - 15) + 10); // smootherstep: no jump in speed or in its change at either end
   const BUMP = (u) => { const s = Math.sin(Math.PI * (u < 0 ? 0 : u > 1 ? 1 : u)); return s * s; }; // out and back: 0 with no speed at either end, 1 at the middle
@@ -11727,7 +11737,7 @@ FBF.rig = (function () {
     const azR = course - Math.PI - SIDE, LR = vh < SLOW && !M.on && debris > 0 ? Math.max(L0, Math.min(S.zout * L0, debris / Math.tan(fovH) * 1.1)) : L0; // the pole's rest: the debris in view once stopped
     const Lz = Z.on || Z.s > 1e-3 ? Math.max(1.08 * Z.w / Math.tan(fovH), TALL * Z.h) : 0; if (Z.on) { Z.o[0] = Z.x - P[0]; Z.o[1] = Z.y - P[1]; Z.o[2] = LOWER * Lz - PIV * L0; } if (dt > 0) { ease(Z.s, Z.sv, Z.on, W_Z, dt); Z.s = Z.on || R.ex > 1e-3 ? R.ex : 0; Z.sv = Z.s > 0 ? R.ev : 0; } // build 214
     let lw = 0; if (cut || !R.on) { R.was = course; R.rate = 0; } else if (dt > 0) { R.rate += (wrap(course - R.was) / dt * Math.min(1, vh / SLOW) - R.rate) * (1 - Math.exp(-dt / RATE)); R.was = course; } R.goal = Z.on ? Z.az : azR; R.k = W_AZ * (Z.on ? 0.6 : Math.min(1, vh / SLOW));
-    if (cut || !R.on) { R.on = 1; R.gaz = azR; R.gazv = 0; R.gel = DOWN; R.gelv = 0; R.sz[0] = 0; R.sz[1] = 0; R.sz[2] = own; R.sz[3] = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; M.on = 0; R.lk.fill(0); R.lkv.fill(0); R.fo.fill(0); R.fov.fill(0); R.crashes = crashN; R.pullHi = pull; R.pull = pull; R.pullMax = pull; }
+    if (cut || !R.on) { R.on = 1; R.gaz = azR; R.gazv = 0; R.gel = DOWN; R.gelv = 0; R.sz[0] = 0; R.sz[1] = 0; R.sz[2] = own; R.sz[3] = 0; R.dAz = 0; R.dEl = 0; R.dL = 0; M.on = 0; R.lk.fill(0); R.lkv.fill(0); R.fo.fill(0); R.fov.fill(0); R.crashes = crashN; R.pullHi = pull; R.pull = pull; R.pullMax = pull; if (from) { R.gaz = from[1]; R.gel = from[2]; R.sz[0] = from[3]; } }
     else if (dt > 0) {
       ease(0, R.gazv, wrap(R.goal - R.gaz), R.k, dt); R.gaz += R.ex; R.gazv = R.ev; // the rest: the heading the short way round, softer when slow
       ease(R.gel, R.gelv, DOWN, W_EL, dt); R.gel = R.ex; R.gelv = R.ev; fade(R.sz, 0, Math.max(0, (Z.on ? Lz : Math.min(LR, S.zout * L0)) - L0 * Math.min(1, S.zout)), dt); fade(R.sz, 2, own, dt); // build 241 (the pole's own spring, W_L 3, up to build 240)
@@ -11750,7 +11760,7 @@ FBF.rig = (function () {
       }
     }
     R.gL = L0 * Math.min(1, S.zout) + R.sz[0]; // build 241: the pole at rest, the plane's own frame (or the far pip's share of it) and what the debris or the crane takes past that
-    if (cut) { H.az = 0; H.el = 0; H.back = false; } else if (dt > 0) turned(dt, f, o, M); R.az = R.gaz + R.dAz + H.az; R.el = R.gel + R.dEl + H.el; R.L = Math.max(S.zin * L0, Math.min(R.gL, L0 + R.sz[0] + R.dL)); // the eye: the rest and the move's offsets, within the camera's in and out (build 197)
+    if (cut) { H.az = from ? from[4] : 0; H.el = from ? from[5] : 0; H.back = false; from = null; } else if (dt > 0) turned(dt, f, o, M); R.az = R.gaz + R.dAz + H.az; R.el = R.gel + R.dEl + H.el; R.L = Math.max(S.zin * L0, Math.min(R.gL, L0 + R.sz[0] + R.dL)); // the eye: the rest and the move's offsets, within the camera's in and out (build 197)
     const up = PIV * L0, fx = P[0] + R.fo[0] + Z.s * Z.o[0], fy = P[1] + R.fo[1] + Z.s * Z.o[1], fz = P[2] + up + R.fo[2] + Z.s * Z.o[2], Lc = R.sz[2] + CLEAR + (off || 0) + Math.sqrt(R.fo[0] * R.fo[0] + R.fo[1] * R.fo[1] + (up + R.fo[2]) * (up + R.fo[2])); // build 197: the pivot up
     if (R.L < Lc) R.L = Lc; // never inside the plane's reach
     if (wood) { const sh = shift || 0; aside(wood, fx - Math.sin(R.az) * sh, fy + Math.cos(R.az) * sh, fz, vel, cut, dt); R.az += R.by; }
@@ -11762,7 +11772,7 @@ FBF.rig = (function () {
     return R;
   }
   function set(zin, zout, fly) { S.zin = zin; S.zout = zout; S.fly = fly; } // build 197: the options' camera in and out, and the fly-by's real s
-  return { H: H, hand: hand, frame: frame, ahead: ahead, reset: reset, scene: scene, Z: Z, set: set, R: R, S: S, PIV: PIV, fade: fade, IN: IN, OUT: OUT, W_IN: W_IN };
+  return { H: H, hand: hand, frame: frame, ahead: ahead, keep: keep, take: take, reset: reset, scene: scene, Z: Z, set: set, R: R, S: S, PIV: PIV, fade: fade, IN: IN, OUT: OUT, W_IN: W_IN };
 })();
 
 </script>
@@ -19650,14 +19660,15 @@ FBF.grove = (function () {
   }
   function show(G, B, cam, way, w, h, dt) {
     const T = B.T; if (!T || !T.D) return; if (T.V !== B.L.V) { const D = T.D; plant(G, B); D.M = T.M; D.S = T.M.V.S; D.o.S = D.S; D.known.fill(-1); D.free.forEach((a, p) => { a.length = 0; for (let i = F.trees.BLOCKS[p] - 1; i >= 0; i--) a.push(i); }); D.mc.x = D.mc.y = NaN; D.mc.at = -1; } // the world's scale changed: another valley, other woods
-    const m = B.L.X.hi.s * T.V.S; if (!(Math.abs(m - T.stood) < STEP)) { if (!(Math.abs(m - T.stood) < REACH)) T.fresh = true; T.stood = m; T.M.open = G.Wn.wood.open; F.woods.stretch(T.M, m - REACH, m + REACH, T.D.drop); } F.trees.update(T.D, cam, way, w, h, dt, T.fresh ? 40 : undefined); T.fresh = false; // a place that is new gets 40 ms of growth at once: the flight has not begun yet
+    const m = B.L.X.hi.s * T.V.S; if (!(Math.abs(m - T.stood) < STEP)) { if (!(Math.abs(m - T.stood) < REACH)) T.fresh = true; T.stood = m; T.M.open = G.Wn.wood.open; F.woods.stretch(T.M, m - REACH, m + REACH, T.D.drop); } F.trees.update(T.D, cam, way, w, h, dt, T.fresh ? (F.splash.on() ? 1e4 : 40) : undefined); T.fresh = false; // a place that is new gets 40 ms of growth at once: the flight has not begun yet. Under the splash it gets all that it takes
   }
   function over(B, p) { if (B.T && B.T.P && B.L.woods) F.paint.over(B.T.P, p); }
   function drop(B) { const T = B.T; if (!T) return; for (const o of [T.D, T.P, T.w]) if (o) F.brush.free(o); B.T = null; } // the trees of a brush that is no more
+  const grown = (B) => !!(B.T && B.T.D) && B.T.D.count.jobs === 0; // whether the trees in view have all that their distance asks for
   const store = (B) => (B.T && B.T.P ? B.T.D : null); // the trees that stand, for the small viewport
   const close = (B) => (B.T && B.T.P && B.L.woods ? B.T.P.close : Infinity), anew = (B) => !!(B.T && B.T.P && B.T.P.far && B.T.P.anew); // how near the nearest tree stands (m). Did this picture paint the far crowns' picture
   const say = (B) => { const K = B.T && B.T.D && B.T.D.count; return K ? 'The trees: ' + K.trees + ' in view, ' + K.built[0] + ' with limbs, ' + K.built[1] + ' with branches, ' + K.built[2] + ' with twigs, ' + K.lines + ' lines, ' + Math.round(K.dabs / F.paint.THIN) + ' dabs; growing took ' + K.ms.toFixed(2) + ' ms, ' + K.most.toFixed(2) + ' at the most' : ''; };
-  return { world: world, open: open, make: make, look: look, show: show, over: over, drop: drop, store: store, close: close, anew: anew, say: say };
+  return { world: world, open: open, make: make, look: look, show: show, over: over, drop: drop, store: store, close: close, anew: anew, grown: grown, say: say };
 })();
 
 </script>
@@ -20817,6 +20828,7 @@ FBF.hook = (function () {
   function room(G, fn) { // the ms that this picture may take: what the steps of the physics, at the game's pace, leave of the time between two pictures
     const Q = G.Q, per = Q.period * Q.N, need = fn[F.FN.pace] * per / 1000 * Q.slotMs, rest = Math.max(0, fn[F.FN.ansVis]) + (G.pipOn && B ? B.pip : 0); return Math.max(LEAST * Q.N, Math.min(MOST, (Q.cut - SPARE) * per - need - rest));
   }
+  const whole = () => !!N.err || (!!B && !!B.X.hi && B.X.S.free && (!Trees || Trees.grown(B))); // whether the newest picture has all of its paint, and nothing grows any more (for the splash over a start)
   function spin(G, dt) { // how much each prop turns: all of it while its engine gives a pull, and none on an engine that is off, empty or no longer on the plane. It takes a moment to come and to go
     const K = G.K, KP = F.keeper, St = G.St, P = St.places || (St.places = F.grown.places(St)), fly = F.main.internals.flying(); for (let i = 0; i < B.spun.length; i++) { const a = F.slide ? F.slide.prop(i) : i, e = P.of[a], on = fly && G.Sx.on[St.props[a][0]] && (K[KP.EM] >> e) & 1 && K[29] !== 1 && K[KP.EX + e] !== 1 && K[KP.EP + e] > 1e-4 ? 1 : 0; B.spun[i] += (on - B.spun[i]) * (1 - Math.exp(-dt / 0.15)); if (Math.abs(on - B.spun[i]) < 0.01) B.spun[i] = on; }
     const l = F.slide ? F.slide.still() : null; if (l) for (const i of l) F.brush.level(B.X, i, (1 - B.spun[i]) * (1 - Math.exp(-dt / 0.12))); // build 298
@@ -20829,7 +20841,7 @@ FBF.hook = (function () {
       const S = F.render.SKY, all = S.day + S.night, q = ((F.main.internals.sky.t % all) + all) % all, moon = q >= S.day; F.land.sunAt(moon ? (q - S.day) / S.night : q / S.day, B.sun, B.way); F.nav.lookAt(B.view, e);
       X.hi = { s: s, at: mid, eye: e, view: B.view, fov: e[6], asp: R.w / R.h, w: R.w, h: R.h, sun: B.way, moon: moon, still: O.still, season: F.woods ? F.woods.season() : 0, mesh: Wn.mesh, ground: Wn.ground, low: F.world.heightAt(Wn, e[0], e[1]), ahead: B.fore }; if (dt > 0) B.each += 0.1 * (dt - B.each);
       if (Trees) { const o = G.ring.newest >= 0 ? F.ring.at(G.ring, G.ring.newest) : -1, f = G.ring.f, vx = o < 0 ? 0 : f[o + 4], vy = o < 0 ? 0 : f[o + 5], v = Math.hypot(vx, vy); if (v > 0.3) { B.ahead.x = vx / v; B.ahead.y = vy / v; } B.cam = B.cam || { eye: e, view: B.view, fov: 0 }; B.cam.fov = e[6]; Trees.show(G, B, B.cam, B.ahead, R.w, R.h, dt); } }
-    X.S.time = room(G, fn); F.steps.felt(X.S, G.C.slips !== B.slips ? 1 : dt); B.slips = G.C.slips; const row = Trees && Trees.close(B) < CLOSE ? N.near : N.away, ck = B.clocks, out = ck && ts && !ck.sent ? ck.out.find((o) => !o.busy) : null; // a game that runs behind its time counts as late
+    X.S.time = room(G, fn); X.S.free = F.splash.on(); /* under the splash the painter has no limit */ F.steps.felt(X.S, G.C.slips !== B.slips ? 1 : dt); B.slips = G.C.slips; const row = Trees && Trees.close(B) < CLOSE ? N.near : N.away, ck = B.clocks, out = ck && ts && !ck.sent ? ck.out.find((o) => !o.busy) : null; // a game that runs behind its time counts as late
     if (ts !== B.ts) { B.ts = ts; B.tc = ts ? { querySet: ts.querySet, beginningOfPassWriteIndex: ts.beginningOfPassWriteIndex } : undefined; B.tr = ts ? { querySet: ts.querySet, endOfPassWriteIndex: ts.endOfPassWriteIndex } : undefined; }
     F.brush.draw(X, enc, vp, fn, { t: B.t, dt: g, sub: G.C.tSub, rt: dt, tc: B.tc, tr: B.tr, tw: out ? ck.q : undefined, aim: aim, air: ringAt(G, 4), mass: ringAt(G, 0), up: upOf(G), ...struck(G), spin: (i) => B.spun[i], first: (p) => { if (X.hi && G.pipOn) F.small.under(B.Z, p, G.pipRect, R.w, R.h); }, mark: (p) => F.burst.draw(X.bu, X, p, B.t), over: (p) => { if (R.across) { p.setPipeline(R.pipe); p.setBindGroup(0, X.own || R.bg); p.draw(R.E.St.nT * 4, 1, R.E.nS * 4); } if (X.hi && Trees) Trees.over(B, p); if (F.render.flies(R)) F.render.flyPaint(R, p, 0); if (R.un > 0) { p.setPipeline(R.upipe); p.setBindGroup(0, X.own || R.bg); p.setVertexBuffer(0, R.ubuf); p.draw(6, R.un); } } }); // the sticks across bare squares, the birds and the first gun's strokes have the game's own drawing
     if (out) { out.job = !!ck.job && (N.saw !== null || G.frameNo % JOB === 0); if (out.job) pace(ck, enc); enc.resolveQuerySet(G.qs, 0, 4, ck.r, 0); enc.resolveQuerySet(ck.q, 0, 8, ck.r, 256); enc.copyBufferToBuffer(ck.r, 0, out.buf, 0, 512); const o = G.ring.newest >= 0 ? F.ring.at(G.ring, G.ring.newest) : -1; out.k = B.k1; out.f = G.frameNo; out.spent = X.S.spent; out.row = row; out.hit = o >= 0 && !!(G.ring.u[o + 14] & F.LAYOUT.flag.touch); out.strips = X.hi ? L.todo.length : 0; out.sheet = !!X.hi && !!Trees && Trees.anew(B); out.land = !!X.hi; out.busy = true; ck.sent = out; } B.k1 = 0;
@@ -20871,7 +20883,7 @@ FBF.hook = (function () {
   F.opts.attach = function (G, $) { was.options(G, $); sizes(G.canvas); sizes($('pip')); const a = $('brushStill'), b = $('brushLie'), c = $('brushCopy'), show = () => { a.setAttribute('aria-pressed', O.still ? 'true' : 'false'); b.setAttribute('aria-pressed', O.still ? 'false' : 'true'); }; // the setting, and the button that copies the numbers
     for (const x of [a, b]) x.onclick = function () { O.still = x === a; show(); try { localStorage.setItem(KEY, JSON.stringify({ still: O.still })); } catch (e) { /* for this page's life */ } }; show();
     c.onclick = function () { const t = numbers(), done = (ok) => { c.textContent = ok ? 'Copied' : 'Not copied'; if (ok) fresh(); setTimeout(function () { c.textContent = 'Copy numbers'; }, 1600); }; if (navigator.clipboard) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false); }; };
-  return { O: O, N: N, numbers: numbers, fresh: fresh, brush: () => B };
+  return { O: O, N: N, numbers: numbers, fresh: fresh, brush: () => B, whole: whole };
 })();
 
 </script>
@@ -21299,7 +21311,7 @@ FBF.main = (function () {
   const G = {
     canvas: null, gpu: null, E: null, R: null, St: null, Wn: null, Air: null, T: null, gen: 0, said: '', fault: '', apipShown: false, Sx: null, Sm: null, reads: [], readAt: -1, readOut: -1, readLook: false, lookAt: -Infinity, V: F.leave.make(), // V: the leave off the screen (build 150, proc/leave.js) // Sx: the plane as it stands (build 142), reads: its read stages, readAt: the step after which a read copies the structure; readLook, lookAt (build 212): that read is a look, and the step of the last look; readOut (build 240): the newest read that is not back yet, or -1
     fn: new Float64Array(F.FN.n), kinds: new Float64Array(F.pacer.KINDS), C: F.clock.make(), K: F.keeper.make(), rng: F.rng.make(KP.seed), I: F.inputs.make(4096), ring: F.ring.make(), Q: F.pacer.make(), P: F.perf.make(),
-    show: null, fullAt: -1e9, stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
+    show: null, left: null, fullAt: -1e9, stages: [], inFlight: 0, frameNo: 0, kSince: 0, sub: [null], cpTs: null, rpTs: undefined, vsTs: undefined, qs: null, qres: null,
     snaps: [], snapNewest: null, snapPending: null, snapPendingK: -1, snapStage: null, snapBusy: false, snapAt: -1, snapEvery: false, snapTime: 0, saveTime: 0, snap0: null,
     Sp: null, Gr: null, grow: false, spSaid: '', spKey: -1, spUnfit: 0, plane: '', // Sp: the spider (build 156, proc/spider.js); Gr: the growth (proc/grown.js: the start's image, its ranks, its flight); grow: home makes the start plane
     stopAt: Infinity, run: false, expectLoss: false, lostCount: 0, badStamps: 0, nonFinite: 0, lostSolve: 0, onAnswer: null, onSnap: null, onStep: null, el: {},
@@ -21377,7 +21389,7 @@ FBF.main = (function () {
   }
   function snapWhole() { // the snapshot is whole once its GPU part and its newest read of the structure are in (build 145)
     const S = G.snapPending; if (!S.gpuIn || S.wait >= 0) return;
-    G.snapBusy = false; G.snapNewest = S;
+    G.snapBusy = false; G.snapNewest = S; if (G.left) keepLeft();
     if (G.onSnap) G.onSnap(G.snapNewest);
   }
 
@@ -21481,6 +21493,7 @@ FBF.main = (function () {
     if (grab) grab.buf.mapAsync(GPUMapMode.READ).then(function () { grab.data = new Uint8Array(grab.buf.getMappedRange().slice(0)); grab.buf.unmap(); grab.buf.destroy(); grab.res(grab); }); // tests only
     return k;
   }
+  const MOST9 = 120; // Claude's number: 2 s at 60 pictures a second
   const LOOK = { az: -2.2, el: 0.45, fill: 0.8, gap: 30, w: 5 }; // build 179, Claude's: a check's camera behind the plane and to its left (as M1's throws) and 26 degrees up, the plane's reach across FILL of the view's
   // narrower half, and at most a draw every GAP ms. Build 180: its anchor (the plane's middle and reach) follows the check's aim on a critically damped spring of W rad/s (as proc/nav.js's ease), so it never shakes
   function look(v) { // build 179: while the game's own loop waits (G.run false), the newest view of an accept test's check (accept.js's watch): its engine's newest step, drawn with a still camera that
@@ -21525,7 +21538,7 @@ FBF.main = (function () {
     if (!draw) return;
     fn[FN.iv] = G.Q.dt * 1000; fn[FN.cpu] = performance.now() - fn[FN.now]; F.perf.frame(G.P, fn, G.kSince, G.Q.lastLate); F.pacer.lateFrame(G.Q, G.Q.lastLate); G.kSince = 0; // a drawn frame's steps: all since the draw before. Build 182: on a device with no timestamps the frames' lateness steers the slots a refresh
     if (G.Q.N > 1) F.pacer.relax(G.Q, fn); // at a raised N: the way back
-    F.perf.show(G.P, G, fn);
+    F.perf.show(G.P, G, fn); if (F.splash.on()) under();
     if (!G.C.paused && !G.testing) { const t = F.keeper.say(G.K, G.Wn, G.ring) + spiderLine(); if (t !== G.said) { G.said = t; status(G.fault + t); } } // the throws' line, and in a cruise the spider's (build 156)
     superShow(); windShow(); leverShow(); pickShow(); poolShow(); chestShow(); F.grip.show(G.T, G.ring, fn, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, performance.now() / 1000, G.I.live && !G.testing && flying()); F.birdview.marks(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, BW.flying ? BW : null); F.tags.show(G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight, flying() && !G.testing && BW.flying ? G.Gun.list : null, F.birdview.V.chase, performance.now()); F.jump.show(G.Crew, flying() && !G.testing && !G.C.paused && G.Crew ? G.Crew.board : null, G.T, F.nav.vp, G.canvas.clientWidth, G.canvas.clientHeight); F.says.tick(BW, performance.now() / 1000); F.signs.tick(performance.now() / 1000, flying() && !G.testing && !G.arena && !G.C.paused, G); // the crew talks (proc/says.js)
     const away = flying() && !G.testing && !G.C.paused; if (away !== G.apipShown) { G.apipShown = away; G.el.home.disabled = !away; } // the Home button, in the options from build 216 on (Tony, 2026-12-24, 00:37: "Show panels and home can go in options"). It took the place of Restart there, which did the same: the start plane again, with the last size and the bands to come back to
@@ -21916,7 +21929,18 @@ FBF.main = (function () {
     if (!G.snapNewest || !F.store.ready() || G.arena || G.testing) return; // (arena, build 267: the combat test flies planes of its own, and the player's flight stays saved. Build 269: the accept test too)
     G.saveTime = now;
     const p = F.store.put('flight', G.snapNewest.buf, !!sync);
-    const at = F.place.note(G, SK.t), crew = F.crew.save(G.Crew); if (sync) { F.store.put('place', at, true); F.store.put('crew', crew, true); } else p.then((ok) => ok && F.store.put('place', at)).then((ok) => { if (ok) F.store.put('crew', crew); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js). And what the crew keeps (proc/crew.js)
+    const at = F.place.note(G, SK.t), crew = F.crew.save(G.Crew); const eye = F.rig.keep(); if (sync) { F.store.put('place', at, true); F.store.put('crew', crew, true); F.store.put('eye', eye, true); } else p.then((ok) => ok && F.store.put('place', at)).then((ok) => ok && F.store.put('crew', crew)).then((ok) => { if (ok) F.store.put('eye', eye); }); // and where the flight is, with the sky's time, in a save that outlives the snapshot's format (proc/place.js). And what the crew keeps (proc/crew.js), and where the view stands (proc/rig.js)
+  }
+  function leave() { // the page hides. After the save of what there is (above), the game draws once more, without a step, and asks for a snapshot of that same state. The picture is for the splash over the next start (proc/splash.js), and the flight goes on from there: up to build 394 it went on from up to 2 s earlier
+    if (!G.run || G.testing || G.arena || !G.snapNewest || !F.store.ready() || F.splash.on()) return; const go = () => { if (!document.hidden || !G.run || G.testing || G.arena) return; G.snapAt = G.C.k; G.fn[F.FN.now] = performance.now(); submit(false, 0, true); G.left = { pic: F.splash.shoot(G.canvas) }; };
+    if (G.inFlight < T.inFlight && !G.snapBusy) go(); else idle().then(go);
+  }
+  function keepLeft() { // that snapshot is whole (snapWhole). A player who is back by then flies on, and the next time the page hides counts
+    const pic = G.left.pic; G.left = null; if (!document.hidden || G.testing || G.arena) return; save(performance.now(), true); if (pic) F.store.put('view', pic, true); // (the picture last, so it is never older than its flight)
+  }
+  let under9 = 0; // the pictures drawn under the splash so far
+  function under() { // the splash stands over a start that goes on with a saved flight, until the picture under it is whole and the GPU has shown it. MOST9: so many pictures at the most
+    if (++under9 < 3 || !(F.hook.whole() || G.fault || under9 > MOST9)) return; under9 = -Infinity; const go = () => { F.splash.open(); }; G.gpu.dev.queue.onSubmittedWorkDone().then(go, go);
   }
   async function readState() { // the GPU state a snapshot keeps, read back (tests only)
     const dev = G.gpu.dev, b = dev.createBuffer({ size: F.engine.stateSize(G.E), usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST }), enc = dev.createCommandEncoder();
@@ -22054,7 +22078,7 @@ FBF.main = (function () {
     window.addEventListener('keydown', function (e) { if (F.birds.S.deal) { if (e.code === 'Escape') F.shopview.shut(false); } else if (e.code === 'Space' && G.show) G.show.skip = true; else if (e.code === 'Space' && !G.testing) { if (G.C.paused) G.C.paused = false; else F.inputs.push(G.I, 2, 0, 0, 0, performance.now()); } });
     document.addEventListener('visibilitychange', function () { // a hidden page: save the flight. Build 147: count it and time it, so a report can tell a pause of the phone from a slow frame
       const t = performance.now();
-      if (document.hidden) { G.hides++; G.hidAt = t; if (G.hidFirst < 0) G.hidFirst = t; G.hidLog.push([t, -1]); if (G.hidLog.length > 64) G.hidLog.shift(); save(t, true); } else if (G.hidAt >= 0) { G.hidMs += t - G.hidAt; G.hidAt = -1; if (G.hidLog.length) G.hidLog[G.hidLog.length - 1][1] = t; } // build 203: and each time hidden, for the accept test's limits (test/accept.js's vis)
+      if (document.hidden) { G.hides++; G.hidAt = t; if (G.hidFirst < 0) G.hidFirst = t; G.hidLog.push([t, -1]); if (G.hidLog.length > 64) G.hidLog.shift(); save(t, true); leave(); } else if (G.hidAt >= 0) { G.hidMs += t - G.hidAt; G.hidAt = -1; if (G.hidLog.length) G.hidLog[G.hidLog.length - 1][1] = t; } // build 203: and each time hidden, for the accept test's limits (test/accept.js's vis)
     });
     $('full').onclick = function () { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(function () { status('This browser keeps the page out of full screen.'); }); };
     document.addEventListener('fullscreenchange', function () { const on = !!document.fullscreenElement, b = $('full'); b.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); b.querySelector('path').setAttribute('d', on ? 'M9 4 V9 H4 M20 9 H15 V4 M15 20 V15 H20 M4 15 H9 V20' : 'M4 9 V4 H9 M15 4 H20 V9 M20 15 V20 H15 M9 20 H4 V15'); }); // build 232: a picture on the options' top bar, its corners outward to fill the screen and inward to leave
@@ -22084,18 +22108,18 @@ FBF.main = (function () {
     G.el.home = $('home'); G.el.home.onclick = function () { if (!G.testing && !G.C.paused && G.K[0] !== 0) F.inputs.push(G.I, 4, 0, 0, 0, performance.now()); }; // home from any flight (build 135): a cruise has no other end
     const qs = new URLSearchParams(location.search); if (qs.get('feathers') !== null) G.dress = F.loot.RANK[F.loot.RANK.length - 1]; // build 343 (Tony, 2026-12-30: "Add it"): the page's address with ?feathers starts each flight with the plane all in feathers, the golden eagle's (build 358; a merlin's before), to feel at once what a plane gets to square by square
     if (!G.dress) await F.store.open(); // (that page keeps nothing: the player's own flight stays saved as it is)
-    let hand = null; if (F.paper) { const how = F.splash.how(); if (how) hand = globalThis.FIRSTPLANE ? { sticks: 560, paper: 260, bands: 12, blades: 6, s: 1523 } : await F.paper.fly(G, how, await F.store.get('flight')); /* (FIRSTPLANE: the first flight's test page with no dart, first/build.py) */ } // build 383: the paper start (proc/paper.js), before the game asks for the GPU. hand: what the dart brought to the tree
-    F.splash.open(); // (that test page opens no dart, so the splash goes here)
+    let hand = null; const back = F.splash.how() === 'back'; if (F.splash.how() && !back) hand = globalThis.FIRSTPLANE ? { sticks: 560, paper: 260, bands: 12, blades: 6, s: 1523 } : await F.paper.fly(G, F.splash.how(), await F.store.get('flight')); /* (FIRSTPLANE: the first flight's test page with no dart, first/build.py) */ // build 383: the paper start (proc/paper.js), before the game asks for the GPU. hand: what the dart brought to the tree. back: the saved flight goes on, under its own splash (under)
+    if (!back) F.splash.open(); // (that test page opens no dart, so the splash goes here)
     status('Opening the GPU...'); await new Promise((r) => setTimeout(r, 0)); // the status line shows before the work
-    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
+    try { G.gpu = await F.gpu.open(G.canvas, G.test); } catch (e) { F.splash.open(); status('No WebGPU here: ' + e.message); setInterval(function () { G.fn[F.FN.now] = performance.now(); F.perf.show(G.P, G, G.fn); }, 250); return; } // build 232: the options' Graphics tab still says what the page has
     await plant(GAME); // build 157: the game's plane
     watchLoss(G.gpu.dev);
     if (hand) { scaleApply(); G.back = F.place.onRoad(G.Wn, hand.s); valleyStarts(); F.paper.clearing(G, G.back.s); }
-    let grew = false; { const how = F.device.wants(G); if (how) { resize(); scaleApply(); capsSync(); /* the world at the options' scale, as the first frame at home makes it */ try { grew = (await F.device.test(G, how)) && how === 'show'; } catch (e) { console.warn('the self test: ' + (e && e.message || e)); } } } // build 319: what this device carries, before the first flight (proc/device.js)
+    let grew = false; { const how = F.device.wants(G); if (how) { if (how === 'show') F.splash.open(); /* (the self test shows its own pictures) */ resize(); scaleApply(); capsSync(); /* the world at the options' scale, as the first frame at home makes it */ try { grew = (await F.device.test(G, how)) && how === 'show'; } catch (e) { console.warn('the self test: ' + (e && e.message || e)); } } } // build 319: what this device carries, before the first flight (proc/device.js)
     const saved = hand ? undefined : F.snapshot.older(await F.store.get('flight')), why = saved ? F.snapshot.check(saved, G.E) : 'none';
     const kept = F.place.read(await F.store.get('place')); if (kept) SK.t = kept.sky; // the sky goes on from where it was, and with it the season
     const Y = F.render.SKY; if (qs.get('night') !== null) SK.t = Math.floor(SK.t / (Y.day + Y.night)) * (Y.day + Y.night) + 0.9 * Y.day; // build 283: the page's address with ?night opens a minute before the moon comes, to look at the night without 8 minutes of waiting
-    if (saved && !why) { let k = restoreFrom(saved); const up = F.place.up(saved, G); if (up > 0) { F.snapshot.lift(saved, G.E, up); k = restoreFrom(saved); } F.crew.load(G.Crew, await F.store.get('crew')); status('Resumed the saved flight at step ' + k + '. Touch to go on.');
+    if (saved && !why) { let k = restoreFrom(saved); const up = F.place.up(saved, G); if (up > 0) { F.snapshot.lift(saved, G.E, up); k = restoreFrom(saved); } F.crew.load(G.Crew, await F.store.get('crew')); if (G.K[0] !== 0) F.rig.take(await F.store.get('eye')); status('Resumed the saved flight at step ' + k + '. Touch to go on.');
       if (G.Wn.wood && G.K[0] !== 0 && !F.store.by('flight')) { const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; G.Wn.wood.open = { x: f[o + 1], y: f[o + 2], r: f[o + 27] }; } if (G.Wn.wood && G.K[0] !== 0 && !(+F.store.by('flight').slice(1) >= F.rocks.SINCE)) { /* build 362: and one saved before the rocks were hard may lie where a rock stands. None stands there until it goes home */ const o = F.ring.at(G.ring, G.ring.newest), f = G.ring.f; F.rocks.clear({ x: f[o + 1], y: f[o + 2], r: f[o + 27] }); } } // build 256: this flight was saved before the trees came, so its plane may stand where a trunk would. No tree grows whose crown reaches over it (forestlab/woods.js's closed)
     if (hand) await handOver(hand); else if (F.paper) F.paper.clearing(G);
     if (!hand && kept && kept.at && G.K[0] === 0) { G.back = kept.at; valleyStarts(); }

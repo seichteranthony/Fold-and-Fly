@@ -5204,3 +5204,17 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **The time.** The first opening takes about 51 s up to the wind (it took about 40), since the narrator has four sentences there. The short one takes about 23 s, where Tony had it cut to about 20 (2026-12-30: "Cut it"). A tap still goes on to the next beat, and Skip to the wind.
 
 **Checks here.** `dartlab/test.js` and `test/unit.js`. On the software GPU: pictures of each beat of both openings, with no GPU error. The narrator's letters were not seen in a browser, and nothing was seen on a phone.
+
+### Build 395: a splash for saved flights (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 01:57 UTC, to "Should I make a splash for saved flights too, and put it live?": "Make it and put it live". Build 391 gave the dart's three openings a splash. A start that goes on with a saved flight still showed bare paper with a line on it, and then a scene that came in piece by piece.
+
+**What it is.**
+
+- **Its picture is the flight's own last one.** As the page hides, the game saves what there is, as before. Then it draws once more with no step, and takes that picture off the canvas in the same task (`leave` in `proc/main.js`, `shoot` in `proc/splash.js`): a JPEG of under a million pixels, some 100 KB, kept as `fbf2.view`.
+- **The flight goes on from that very picture.** With the picture goes a snapshot of the same state, and once the GPU has given it back, the flight is saved again (`keepLeft`). Up to build 394 a flight went on from up to 2 s before the player left.
+- **The view stands where it stood** (`keep` and `take` in `proc/rig.js`, kept as `fbf2.eye` with each save). Up to build 394 it began behind the plane's course. A plane at rest has no course, so the view stood on another side of it, and what the finger had turned was gone.
+- **Under it** the painter has no limit of time and the trees grow at once, as under the openings' splash. The splash goes when the GPU has shown the third picture and nothing is left to paint (`under`, `whole` in `render/hook.js`), at a fault, or after 120 pictures.
+- **With no picture that fits** the petals and the rotor stand alone: at the first start with this build, when the page ended with no time to hide, or when the phone lies on its other side now. The first start on a GPU also checks its step there (`proc/proof.js`), and that wait is under the splash too. A self test that shows its own pictures opens it.
+
+**Checks here.** All of `test/unit.js`, 951 tests, three of them new, and `dartlab/test.js`. In node with the software GPU, on the built page: a flight that stands on the road, one in the open and one before a bridge. Each was left and opened again. The plane stood at the same step and place, and the view within 7 cm. Not seen in a browser or on a phone: whether a phone's browser gives the picture as its page hides is not known. If it does not, the petals and the rotor stand alone.

@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 393 against the game
+### 2.1 Build 395 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 393):
+**Built** (the new code, builds 95 to 395):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -286,6 +286,7 @@ The run's loop is not built. The new code has the matchstick plane's flight alon
 - The plane starts whole in the largest size that the parts make, up to what the device carries (15.8), with its cabin from two engines on, and the parts that are left go into the stock. Home leads to the first plane.
 - It stands on the road within 60 m of the valley's own from the tree's station, where the road goes on the straightest. No tree's crown reaches over it. [Claude's]
 - **The splash** [b391; `proc/splash.js`; Tony, 2026-12-31, 00:21 UTC: "Take a static shot of the first geometry and animate it as a splash to cover the rest of processing then dismiss is and fade it into the scene and letters. Put a little load rotor on."]: while the page loads and paints the opening, a still of its first picture covers it, with a near layer and a far one that move a little, some falling petals and a small rotor. When the scene is whole the splash comes to rest on it and fades, and the title's matches fly into the fade. When an opening's first picture changes, take the still again (`tools/splash/`).
+  - **A saved flight has one too** [b395; Tony, 2026-12-31: "Make it and put it live"]: the last picture of that flight, taken as the page hides, with the petals and the rotor. The flight goes on from that very picture, with the view where it stood. With no picture that fits, the petals and the rotor stand alone [Claude].
 
 Tony's calls on the run (2026-12-02):
 - A dart that stops ends its own flight, and so does a falcon that catches it. The waiting plane keeps every part, and it waits in the next tree (in place of build 94's first garage, 2026-12-21). A new dart continues the run.
@@ -2411,7 +2412,7 @@ Tony, 2026-12-29, 16:22 UTC: "This sorta needs to solve these block sizes and st
 
 ## 16. The save
 
-- **The flight's save** [built]. A snapshot copies the GPU's state and the CPU's state at one step, every 2 s of real time, and the newest snapshot goes to storage every 10 s (Tony, 2026-12-02: a closed app keeps the run). A load, or a lost GPU device, resumes the flight from it, paused until a touch.
+- **The flight's save** [built]. A snapshot copies the GPU's state and the CPU's state at one step, every 2 s of real time, and the newest snapshot goes to storage every 10 s (Tony, 2026-12-02: a closed app keeps the run). A load, or a lost GPU device, resumes the flight from it, paused until a touch. When the page hides, the game saves the state of that very moment, with a picture of it (4.2) and with where the view stands [b395].
 - The save lives in localStorage (`fbf2.`), because IndexedDB does not open on Tony's phone page (a `content:` page in Chrome). It writes in chunks of 64 KB, one a frame, into the slot that the newest save does not use. The header goes last, with a checksum, so a save cut short leaves the one before it whole.
 - A snapshot has a version (58 at build 365: its header holds the guns that stand on the plane, and the kicks of four guns; a flight of version 51 to 55 comes over whole; 52 at build 262: its header holds the birds' chests and their feathers too; 36 at build 205: its header holds the flight's pickups, its pool of bands, its inventory and the plane's form). A snapshot of an older version does not fit, and a new flight starts. From build 251 on its header holds the number of the last wave of birds too.
 - The options live apart (`fbf2.opts`, 4.5).
