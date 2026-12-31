@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 402 against the game
+### 2.1 Build 403 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 402):
+**Built** (the new code, builds 95 to 403):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -2066,7 +2066,7 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
 | Clothespin crossbow | heavy bow | matchstick bolts with paper fletching | strips flight feathers, drops small birds | reloads from engine charge | the mousetrap ballista |
 | Ratchet-wheel gatling | machine gun | bent paper-clip bits | a steady stream that keeps birds scared off | its crew winds it nonstop | a ball turret of four wheels |
 | Match rocket launcher | rocket | a match-head rocket | the hardest hit, with fire, and it clears limbs and trees | a misfire can light the plane's own frame | a rack of rockets |
-| Pen-spring mortar | grenade | a gel capsule packed with BBs | lobs over the wing and bursts among birds above or below | a high arc, poor against a fast diver | none |
+| Pen-spring mortar | grenade | a gel capsule packed with BBs | lobs over the wing and bursts among birds above or below | slow to load; as built it shoots nearly flat, because a high arc missed (build 403) | none |
 | Hot glue gun | slow | a glob of hot glue | mats feathers, so the bird flies slow and heavy | almost no hit of its own | the full-size glue gun |
 | Magnifying glass | beam | focused sunlight | scorches feathers while the spot holds on a bird | weak under the trees, and it fades toward sunset | none |
 
@@ -2111,7 +2111,7 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
   - Clothespin crossbow [b398; `proc/crossbow.js`; Tony, 2026-12-31, 01:57: "Draw it", 02:08, on the drawing: "Build it", and 03:24: "Put it live"]: a Fine gun on a mount, 6 sticks and 2 bands. A fighter aims it at a wing, and its matchstick bolt cuts one or two flight feathers off and flies on through. The feathers fall, to collect. In trials it took 74 feathers off falcons where the medium slingshot took 12, but it does not stop a golden eagle. It is loaded by hand, so it takes nothing from the engines. It has no larger size yet, so eight of them merge into a random gun of the next tier [the numbers and the load by hand: Claude].
   - Gatling: it holds birds off while their cooldowns shrink late in a fight, but it rarely kills.
   - Rocket launcher: it ignores feathers and hits the body, and a misfire puts fire on the plane's own matchsticks.
-  - Mortar: it reaches birds that circle above or nibble from below, out of a straight gun's arc.
+  - Pen-spring mortar [b403; `proc/mortar.js`; Tony, 2026-12-31, 03:38: "Draw it", 13:27, on the drawing: "Build it", and 14:25: "Put it live"]: a Prized gun on a mount, 6 sticks. A fighter loads it with twelve hops on a pencil. Its gel capsule opens just ahead of the birds and lets 30 steel balls go. It is best against falcons and large swarms, and it does nothing to eagles. It shoots nearly flat, because in trials a high arc missed [the numbers and the flat shot: Claude].
   - Glue gun: it turns a fast bird into an easy target, so it pays off only with a partner.
   - Magnifying glass: strong in open sky at midday, so it rewards a climb out of the trees, where the birds wait.
 - **Paw guns** (Tony, 2026-12-19: a few paw-held guns, bad-tier and dumb junk, names Claude's draft). Held in the paws at a crew pod, with no mount, so they cost almost nothing to deploy. Normal cards, always Scrap grade. They earn their place through zombie buffs (13.10).

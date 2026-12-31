@@ -9,7 +9,7 @@ FBF.shots = (function () {
   const P_ = FBF.PHYS, g = P_.g, MU = P_.course.friction, H = 1 / 240, MOST = 64; // H: s of game time, a move of a shot at the most; MOST: the shots that the world keeps
   // clouds: the Ants' stink in the air (proc/ownguns.js)
   function make() { return { list: [], bursts: [], birds: [], clouds: [], fired: 0, hits: 0, birdHits: 0, last: null, heard: [], blasts: [] }; } // heard: the first hits of the shots since the gunner last looked, for the sound; bursts: the places of the newest hits, for the picture; blasts: the crackers that went off since the gunners last looked (proc/rocket.js)
-  function kindOf(d) { const A = Math.PI * d.r * d.r; return { size: d.size || 0, glass: d.glass || 0, tack: d.tack || 0, clip: d.clip || 0, wet: d.wet || 0, loop: d.loop || 0, many: d.many || 0, cut: d.cut || 0, jet: d.rocket ? { a: d.push / d.mass, burn: d.burn, last: d.last, turn: d.turn } : null, r: d.r, m: d.mass, k: 0.5 * P_.air.rho * d.cd * A / d.mass }; } // k: the drag's slowing over the speed's square (1/m)
+  function kindOf(d) { const A = Math.PI * d.r * d.r; return { size: d.size || 0, glass: d.glass || 0, tack: d.tack || 0, clip: d.clip || 0, wet: d.wet || 0, loop: d.loop || 0, many: d.many || 0, cut: d.cut || 0, ball: d.ball || 0, pod: d.pod ? { n: d.pod.n, apart: d.pod.apart, k: kindOf(d.pod.ball) } : null, jet: d.rocket ? { a: d.push / d.mass, burn: d.burn, last: d.last, turn: d.turn } : null, r: d.r, m: d.mass, k: 0.5 * P_.air.rho * d.cd * A / d.mass }; } // k: the drag's slowing over the speed's square (1/m)
   function move(s, h, wind) { // one move of h through the air, by the midpoint rule: gravity, and the drag against the air's own wind
     const x = s.x, v = s.v, w = wind, f = (vx, vy, vz, o) => { const a = vx - w[0], b = vy - w[1], c = vz - w[2], q = -s.k.k * Math.sqrt(a * a + b * b + c * c); o[0] = q * a; o[1] = q * b; o[2] = q * c - g; };
     const J = s.k.jet; let jx = 0, jy = 0, jz = 0; if (J && s.nose) { const n = s.nose, l = Math.hypot(v[0] - w[0], v[1] - w[1], v[2] - w[2]) || 1, q = 1 - Math.exp(-J.turn * h); for (let i = 0; i < 3; i++) n[i] += q * ((v[i] - w[i]) / l - n[i]); const m = Math.hypot(n[0], n[1], n[2]) || 1; for (let i = 0; i < 3; i++) n[i] /= m; s.fly += h; if (s.fly <= J.burn) { jx = J.a * n[0]; jy = J.a * n[1]; jz = J.a * n[2]; } } // a rocket's jet pushes along its nose, and its stick turns the nose into the air that it flies through
@@ -46,14 +46,19 @@ FBF.shots = (function () {
     for (let c = 0; c < 3; c++) X1[c] = s.x[c] + (body ? (left - q * h) * body.v[c] : 0); const l = near(X1, cap, NP) || 1e-9; strike(S, s, (X1[0] - NP[0]) / l, (X1[1] - NP[1]) / l, (X1[2] - NP[2]) / l, body ? body.soft || 'bird' : 'wood', body);
   }
   const X0 = [0, 0, 0], X1 = [0, 0, 0], D = [0, 0, 0], E = [0, 0, 0];
-  function fire(S, kind, x, v) { const s = { k: kind, x: [x[0], x[1], x[2]], v: [v[0], v[1], v[2]], age: 0, hit: 0, lies: 0, x0: [x[0], x[1], x[2]] }; S.list.push(s); if (S.list.length > MOST) S.list.shift(); S.fired++; return s; }
+  function fire(S, kind, x, v, part) { // part: a piece of a shot that was counted already
+    const s = { k: kind, x: [x[0], x[1], x[2]], v: [v[0], v[1], v[2]], age: 0, hit: 0, lies: 0, x0: [x[0], x[1], x[2]] }; S.list.push(s); if (S.list.length > MOST) S.list.shift(); if (!part) S.fired++; return s; }
+  function pop(S, s) { // the mortar's capsule comes open (proc/mortar.js): its balls fly on with its speed, and the spring between them throws them apart, evenly all round. s.spin: how it had turned
+    s.gone = 1; const P = s.k.pod, n = P.n; (S.pops || (S.pops = [])).push({ p: [s.x[0], s.x[1], s.x[2]], v: [s.v[0], s.v[1], s.v[2]], age: 0, by: s.by }); if (S.pops.length > 6) S.pops.shift();
+    for (let i = 0; i < n; i++) { const z = 1 - 2 * (i + 0.5) / n, a = 2.39996 * i + (s.spin || 0), q = Math.sqrt(1 - z * z), w = P.apart * (0.6 + 0.4 * ((7 * i) % n) / n); fire(S, P.k, s.x, [s.v[0] + w * q * Math.cos(a), s.v[1] + w * q * Math.sin(a), s.v[2] + w * z], true); } }
   const LIFE = { lies: 5, flies: 8, burst: 0.45, mark: 5 }; // s: a shot that lies on the ground, one that flies, and a hit's splash and its mark stay so long [Claude's numbers]
   function step(S, dt, Wn, wind) { // dt s of game time for all shots
     if (!(dt > 0)) return; const w = wind || CALM, n = Math.max(1, Math.ceil(dt / H - 1e-9)), h = dt / n;
-    for (const s of S.list) { s.age += dt; if (s.lies) { s.lies += dt; continue; } for (let i = 0; i < n && !s.lies && !s.gone; i++) slot(S, s, h, Wn, w, dt - i * h); if (s.k.jet && !s.gone && s.fly >= s.k.jet.last) bang(S, s, 'air'); }
+    if (S.pops) { for (const q of S.pops) q.age += dt; S.pops = S.pops.filter((q) => q.age < 2); }
+    for (const s of S.list.slice()) { s.age += dt; if (s.lies) { s.lies += dt; continue; } for (let i = 0; i < n && !s.lies && !s.gone; i++) slot(S, s, h, Wn, w, dt - i * h); if (s.k.jet && !s.gone && s.fly >= s.k.jet.last) bang(S, s, 'air'); if (s.k.pod && !s.gone && !s.hit && s.age >= s.opens) pop(S, s); }
     S.list = S.list.filter((s) => !s.gone && (s.lies ? s.lies < 1 + LIFE.lies : s.age < LIFE.flies)); for (const b of S.bursts) b.age += dt; S.bursts = S.bursts.filter((b) => b.age < LIFE.mark);
   }
-  function clear(S) { S.list.length = 0; S.bursts.length = 0; S.blasts.length = 0; S.clouds.length = 0; }
+  function clear(S) { S.list.length = 0; S.bursts.length = 0; S.blasts.length = 0; S.clouds.length = 0; if (S.pops) S.pops.length = 0; }
   // the aim: the way in which a shot must leave x0, with the gun's own velocity v0 under it, to meet a point at p that moves with v. It flies the shot as the world will (move), looks how it misses, and moves its aim by the miss. No table and no formula of its own
   const T = { x: [0, 0, 0], v: [0, 0, 0], k: null };
   function aim(kind, speed, x0, v0, p, v, r, out, wind) { // r: the target's radius (m). out: the way (a unit vector). Returns the time to the hit (s), or -1 when no way comes near enough

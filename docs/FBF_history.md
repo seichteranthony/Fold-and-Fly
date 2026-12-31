@@ -5323,3 +5323,13 @@ The test has 52 rounds now, 41 with two engines and 11 with five, and takes some
 **The perf ball and the powers.** The speed's round piece lies in the corner at the top left that the compass leaves free, and its number stands beside it. The powers stand at the screen's right edge where it was, under the parts' lines, which reach 14 px farther down.
 
 **Checks here.** 971 of 971 unit tests, four of them new. Pictures of the built page on the software GPU: five planes in flight and five campfires with damage at a wing, the middle and the tail, at 360 by 800 and 800 by 360. The places of the buttons are worked out from the style sheet, not seen in a browser. Not seen on a phone.
+
+### Build 403: the pen-spring mortar (2026-12-31)
+
+**Why.** Tony, 2026-12-31: "Draw it" (03:38 UTC), on the drawing "Build it" (13:27), and after the cards' test page "Put it live" (14:25). It is the pen-spring mortar of the weapon rules, the third big gun beside the large slingshot and the mousetrap.
+
+**What changed.** A new Prized gun on a mount, 6 sticks. A fighter loads it with twelve hops on a pencil, which press the springs of clicky pens together. It throws a gel capsule. A thread pulls the capsule open just ahead of the bird, and 30 steel balls fly on into it or into the swarm. The drawing had 24 balls. As built the springs weigh something and the throw is slower, so it has 30. It shoots nearly flat and not in a high arc, because a high arc missed [Claude's calls].
+
+**The matchbox.** A Prized card is rare there, so most of them come from merges. Where a merge or the matchbox gives a random big card, the mortar, the large slingshot, the mousetrap and a grapple come one time in four each. Before, the other three came one time in three each.
+
+**Checks here.** 977 unit tests, six of them new. In 18 trial visits each it beat falcons 18 times (the medium slingshot 14), swarms of level 8 15 times (13) and merlins 13 times (18). In 48 visits of swarms of level 8 it beat 38, the medium slingshot 35. It broke off 27 attacks of ravens and beat one raven. It does nothing to eagles. In the page on the software GPU it went up, was loaded and shot, and two capsules beat a swarm of level 4, with no GPU error. Not seen on a phone.
