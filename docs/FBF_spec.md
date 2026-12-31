@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 411 against the game
+### 2.1 Build 412 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 411):
+**Built** (the new code, builds 95 to 412):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -2403,6 +2403,7 @@ These rules came from faults that the builds found. Keep them.
   - **A round**: the card goes from the hand onto the plane as the player's finger puts it there, and the spider puts the thing up. A bird comes that it is for, and the test does what the player's finger does: it sends the fighter to his gun, taps the bubble maker, shoots the grapple and works its reel, its brake or its beat. Once the work was seen, the round is over. The cards cost no parts there.
   - **Its rounds**: one for each of the 42 cards. The three slingshots, the thimble catapult and the clothespin crossbow [b390, b398], the mousetrap, the gatling, the rocket, the bubble maker, the lantern, the Stirling engine, the owl, the scare tape, the gear hook, the pins, the glue board, the kite, the sixteen grapples, the four tricks, the three guns of the other fighters, the elastic and the clicky pen. 41 of them fly with two engines and the cabin. What stands on a mount or guards the wing flies with five engines too, and so does the Ants' stink cloud, which needs their window in the whole cabin (three or five engines): 11 rounds.
   - **What a round must show**: the thing goes up, and it does its own work: a gun takes health off a bird, the owl keeps the starlings from biting, the hook saves the wheels, a grapple pulls with nine tenths of its own pull or more. The plane must fly on. A card with no round of its own is called wrong.
+  - **A fair round** [b412, after Tony's phone ran it]: a gun's round starts some 50 m over the floor, since nobody steers and lower down the plane with five engines meets a tree after 27 s. A throw that misses (the yo-yo, the soap dropper, the bottle cap) is played again. While a test runs the phone's screen stays on [Tony, 2026-12-31, 15:58 UTC: "My screen slept twice too."].
   - **Its report** has a line for each round: when the thing stood, what it did, how the plane flies on, and the frames, the game's speed and the GPU's time a step.
 - **What both of these tests give back** [b386]: the player's flight with its parts, its chests, its crew and its cards. Each round of the combat test has Pip's small slingshot alone.
 - **It always ends with its report** [b265; Tony, 2026-12-26, 15:26: "I think tge accept chain got broken."]: an error in the test's own code ends the chain, and the report shows the lines up to there and the error. In builds 259 to 264 the test stopped at its very end with no report. When `test/accept.js` changes, Claude runs the phone's test here to its report before the build goes out (`node test/browser.js PAGE phone`).

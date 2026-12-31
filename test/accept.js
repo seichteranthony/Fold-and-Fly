@@ -2203,7 +2203,7 @@ FBF.accept = (function () {
   async function runTest(opt) { // the run and its report. opt.rows: see above; none: the phone's test. opt.step: the step's rows also when their code is known. Build 265 (Tony, 2026-12-26, 15:26: "I think tge accept chain got broken."): an error in the chain's own code ends the chain, and the report still
     // shows, with the lines up to there and that error. In builds 259 to 264 the report asked for a line that was no more there: the last status line stayed on the screen, no report came, and the button did nothing until the page opened again
     if (busy) return;
-    busy = true; runs++; PLAY = Object.assign({}, F.webs.SEEN);
+    busy = true; F.arena.awake(true); runs++; PLAY = Object.assign({}, F.webs.SEEN);
     const M = F.main.internals, G = M.G, t0 = performance.now(), hid0 = G.hides, hidMs0 = G.hidMs, R = { pass: true, det: [], sum: [], errs: [], warns: [], rows: [] }; G.hidFirst = -1; // build 147: the report says how often the phone hid the page in this run
     const where = 'page: ' + location.protocol + ' | accept run ' + runs + ' since the page opened | GPU resets on this page before this run: ' + G.lostCount;
     for (const id of ['report', 'copy', 'dl', 'hideReport']) document.getElementById(id).hidden = true;
@@ -2211,7 +2211,7 @@ FBF.accept = (function () {
     try { if (F.proof && F.proof.later()) { await F.proof.settle(G, M.status); await M.plant(M.GAME); G.run = false; } /* build 400: a page that began with the dart flies on the old step, and here is the time for the check of the new one */ await chain(opt || {}, R); }
     catch (e) { R.pass = false; R.errs.push('the chain of the checks stopped, and what came after is not run: ' + (e && e.stack || e)); }
     cover(null); G.onAnswer = null; G.onSnap = null; G.stopAt = Infinity; G.followLog = false; G.expectLoss = false; G.run = false; try { await M.idle(); if (G.plane !== M.GAME) await M.plant(M.GAME); else await M.regrow(true); if (back) { M.restoreFrom(back); F.crew.load(G.Crew, crew); } /* (build 385: with those who were aboard) */ } catch (q) { R.pass = false; R.errs.push('the game\'s plane did not come back: ' + (q && q.message || q)); }
-    G.C.paused = !!back && M.flying(); G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G); busy = false;
+    G.C.paused = !!back && M.flying(); G.I.live = true; G.snapEvery = true; G.run = true; G.testing = false; G.C.real = 0; clearViews(G); F.arena.awake(false); busy = false;
     const hid = G.hides - hid0, hidLine = ' | the phone hid the page ' + (hid ? hid + (hid === 1 ? ' time' : ' times') + ' in this run, ' + ((G.hidMs - hidMs0 + (G.hidAt >= 0 ? performance.now() - G.hidAt : 0)) / 1000).toFixed(1) + ' s in all, first ' + ((G.hidFirst - t0) / 1000).toFixed(0) + ' s after its start (a long frame there is the phone\'s pause)' : '0 times in this run');
     const text = ['FBF ' + F.BUILD.id + ' accept test | ' + new Date().toISOString() + ' | ' + ((performance.now() - t0) / 1000).toFixed(0) + ' s | ' + (R.pass ? 'PASS' : 'FAIL'), '', ...R.sum, 'errors: ' + (R.errs.length ? R.errs.join('; ') : 'none'), 'warnings: ' + (R.warns.length ? R.warns.join('; ') : 'none'), '', where + hidLine, ...R.det].join('\n');
     const rep = document.getElementById('report'), cb = document.getElementById('copy'), dl = document.getElementById('dl'), hr = document.getElementById('hideReport'); rep.textContent = text; rep.hidden = false;
