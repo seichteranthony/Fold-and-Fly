@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 389 against the game
+### 2.1 Build 390 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 389):
+**Built** (the new code, builds 95 to 390):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -2088,7 +2088,7 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
 - **How the birds answer** [Claude's draft, from the doc]:
   - Slingshot: a merlin slips its slow shot, and a raven shrugs off a push. The steady first gun, not a killer.
   - Blowgun: a falcon's dive is fast and straight, which suits one long, sharp shot. A swarm overwhelms it.
-  - Thimble catapult: starlings come up beside the plane in a line, so a cone of BBs catches several. Past a short range the BBs spread out and do little.
+  - Thimble catapult [b390; `proc/thimble.js`; Tony, 2026-12-30, 19:50: "Draw it", 20:27, on the drawing: "Build it", and 2026-12-31, 00:19: "Put it live"]: a paw gun that needs no mount, 3 sticks and 1 band. A real thimble on a match arm throws 12 BBs at once, as a cone, at a bird within 3.5 m, one load each 8 s. Each BB is weak, but many hit at once, so it breaks a swarm's attack off, which the small slingshot never does. Falcons and bald eagles still need the slingshot, which shoots farther. It comes in a matchbox as often as the small slingshot. It has no larger size yet, so four of them merge into a random medium gun [the numbers: Claude].
   - Crossbow: strong enough to strip an eagle's flight feathers, but a long fight drains the engines.
   - Gatling: it holds birds off while their cooldowns shrink late in a fight, but it rarely kills.
   - Rocket launcher: it ignores feathers and hits the body, and a misfire puts fire on the plane's own matchsticks.

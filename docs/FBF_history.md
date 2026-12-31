@@ -5147,3 +5147,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 - **A long bridge had more lines than its place on the GPU holds** (426 of 400), so its last strokes were missing. A place holds 480 now.
 
 **Checks here.** All unit tests in `test/unit.js` pass, three of them new, but for one of build 387 that fails on its own main too: `test/unit_proof.js` still expects that a changed constant takes every kernel out of the shared ones, and since build 387 it takes out only those that read it. The parse check passes. On the software GPU: the road at 24 places of the first valley, each kind of road by day, at night and in two seasons, all four bridges, the tunnels and the farmyard. In the built page the start plane landed at the edge of a bridge and stood on its deck, and flew into a tunnel, with no GPU error. A picture takes the same time as on build 385 on plain gravel, on mud and at a bridge. Close over washed-out gravel it took 2 to 7 ms more of about 30 there, because its colors come from four more looks into the paint's picture. Not seen on a phone.
+
+### Build 390: the thimble catapult (2026-12-31)
+
+**Why.** Tony, 2026-12-30: "Draw it" (19:50 UTC), on the drawing "Build it" (20:27), and after the cards' test page "Put it live" (2026-12-31, 00:19). It is the thimble shot catapult of the weapon rules, the first new gun for the paws in a matchbox beside the small slingshot.
+
+**What changed.** A new Scrap gun for any fighter's paws, 3 sticks and 1 band, with no mount. He hauls a real thimble back on a match arm and lets go. The crossbar stops the arm, and 12 BBs fly on at once, as a cone. Each BB pushes half as hard as a small slingshot's, all of them six times as hard. They fly at 7.6 m/s, so he waits until a bird is within 3.5 m, and a load takes 8 s [Claude's numbers]. The clicky pen goes onto it. Four of them merge into a random gun of the next tier, because it has no next size yet.
+
+**The matchbox.** It comes as often as the small slingshot, about 1 card in 8 each. The grapples count as one gun among the others, so they fell from half of the random Scrap guns to a third, and from 19 to 13 of 100 cards. Tony was told so before he said "Put it live".
+
+**Checks here.** Some 951 unit tests, five of them new, all right. In 18 trial fights each it broke off 22 attacks of a swarm (the small slingshot none), 38 of a merlin (39), 5 of a raven (0), 1 of a falcon (7) and none of a bald eagle (2). With a shorter load it beat the slingshot at everything, so it got 8 s. In the page on the software GPU one load knocked 10 starlings out of a level 3 swarm, with no GPU error. Not seen on a phone.
