@@ -659,7 +659,11 @@ var<workgroup> wu: array<u32, 64>;
 var<workgroup> wflag: u32;
 var<workgroup> wopen: atomic<u32>; // build 193: the sweep's joints that wait for another length after a pass
 override STUDY: u32 = 0u; // build 195: the accept test's study of the sweep's cost (its profile): 1 ends after the lanes' links, 2 after the joints' steps, 0 (the game's) runs the whole sweep
-var<workgroup> wsw: array<vec4<f32>, 128>; // build 194: the sweep's own lanes' shares, 2 parts of 64 lanes (part m of lane i at 64 m + i). In wk's 7 parts (7 KB) only 4 sweep workgroups shared a compute unit's 32 KB
+var<workgroup> wsw: array<vec4<f32>, 128>; // build 194: two parts for each of 64 lanes (part m of lane i at 64 m + i)
+var<workgroup> wt: array<array<vec4<f32>, 7>, 64>; // build 392: a lane's own share, in seven parts
+// Build 392: where some lanes that stand side by side make one sum (a joint's links in the sweep, in grad and in airJ, an edge's links in blkK, a block's joints and edges in blkD), they add up in a tree: in the turn s (1, 2, 4, ...) the lane at place o in its group gives what it has to the lane at o - s, when o is an odd multiple of s, and is done.
+// So a group of m lanes takes log2 m turns, and its first lane has the sum. Each lane gives once, into a place of its own, so one barrier a turn is enough. Up to build 391 the first lane added all of the others up, one after the other: up to 21 in the sweep, whose workgroups spent a third of their work on that. The sums run in another order, so they move in their last digits.
+// The turns go on until the workgroup's largest group is done (the tables hold its count of lanes: particle/engine.js's gather, proc/blocks.js's most)
 fn nLk() -> u32 { return D.k.y + 2u * D.k.z; } // build 253: this size's links, and the link of the frame that a list's place t stands for: the size's sticks, then the ties of its squares
 fn lkAt(t: u32) -> u32 { return select(t, t - D.k.y + D.s.y, t >= D.k.y); }
 fn past(k: u32) -> bool { return select(k >= D.k.y, k >= D.s.y + 2u * D.k.z, k >= D.s.y); } // build 253: link k is of a part that only a larger size of the plane has. It is not built, so it holds nothing (from build 255 on its own numbers say so: glue0), and the loops over a joint's links (the sweep, the gradient) save the time to read it. Not in the coarse correction: with this line in blkK's loop the correction came out as garbage on Tony's phone in builds 253 and 254. His log of build 255 proves it: each change of those builds ran alone there, and only that line was wrong (docs/FBF_history.md)
@@ -1076,9 +1080,9 @@ fn packJ(S: J6, e: f32, li: u32) { // a lane's share of its joint's sums, in 7 p
   wk[256u + li] = vec4<f32>(S.C[1].x, S.C[2].x, S.C[2].y, S.B[0].x); wk[320u + li] = vec4<f32>(S.B[0].y, S.B[0].z, S.B[1].x, S.B[1].y);
   wk[384u + li] = vec4<f32>(S.B[1].z, S.B[2].x, S.B[2].y, S.B[2].z);
 }
-@compute @workgroup_size(64) fn sweep(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // one color: whole joints packed in a workgroup, a lane a link. Each joint's first lane adds its lanes' shares in order, takes the Newton step on the joint's six unknowns, and keeps the longest of the lengths 1, 1/2, 1/4 and the fourth (the first D.a.z) that does not raise the joint's energy (build 196: its change, from the step itself)
+@compute @workgroup_size(64) fn sweep(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // one color: whole joints packed in a workgroup, a lane a link. Each joint's lanes add their shares up, its first lane takes the Newton step on the joint's six unknowns, and keeps the longest of the lengths 1, 1/2, 1/4 and the fourth (the first D.a.z) that does not raise the joint's energy (build 196: its change, from the step itself)
   if (spare(li)) { return; }
-  let L = swl[(D.a.x + wg.x) * 64u + li]; let J = L.x; let lead = L.y; let m = L.z; let live = m > 0u; let k = (L.w & LINK) >> 1u; let end = L.w & 1u; // build 373: a lane's own link stands in its last word (grad's laneOf). Up to build 372 it came by two more reads, one after the other, and once more in each try
+  let L = swl[(D.a.x + wg.x) * 64u + li]; let J = L.x; let lead = L.y; let m = L.z & 255u; let live = m > 0u; let k = (L.w & LINK) >> 1u; let end = L.w & 1u; // build 373: a lane's own link stands in its last word (grad's laneOf). Up to build 372 it came by two more reads, one after the other, and once more in each try
   let has = live && L.w != NONE && !past(k); let lk = lnk[k]; let O = select(lk.y, lk.x, end == 1u);
   let hh = hstep();
   let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0));
@@ -1094,24 +1098,15 @@ fn packJ(S: J6, e: f32, li: u32) { // a lane's share of its joint's sums, in 7 p
     if (live && u == 1.0e30) { xc[2u * J].w = u; }
     return;
   }
-  // build 194: the lanes' shares go up two parts at a time (packJ's 7 parts in four rounds), and each joint's first lane adds each part over its lanes in order, as before
-  let lw = live && li == lead; var p0 = vec4<f32>(0.0); var p1 = vec4<f32>(0.0); var p2 = vec4<f32>(0.0); var p3 = vec4<f32>(0.0); var p4 = vec4<f32>(0.0); var p5 = vec4<f32>(0.0); var p6 = vec4<f32>(0.0);
-  wsw[li] = vec4<f32>(S6.g1, pts); wsw[64u + li] = vec4<f32>(S6.g2, S6.A[0].x); // build 196: part 0's w free (the energy here went). Build 373: the joint's points in it, for kinkLen
-  workgroupBarrier();
-  if (lw) { p0 = wsw[li]; p1 = wsw[64u + li]; for (var l = li + 1u; l < li + m; l++) { p0 += wsw[l]; p1 += wsw[64u + l]; } }
-  workgroupBarrier();
-  wsw[li] = vec4<f32>(S6.A[1].y, S6.A[2].z, S6.A[1].x, S6.A[2].x); wsw[64u + li] = vec4<f32>(S6.A[2].y, S6.C[0].x, S6.C[1].y, S6.C[2].z);
-  workgroupBarrier();
-  if (lw) { p2 = wsw[li]; p3 = wsw[64u + li]; for (var l = li + 1u; l < li + m; l++) { p2 += wsw[l]; p3 += wsw[64u + l]; } }
-  workgroupBarrier();
-  wsw[li] = vec4<f32>(S6.C[1].x, S6.C[2].x, S6.C[2].y, S6.B[0].x); wsw[64u + li] = vec4<f32>(S6.B[0].y, S6.B[0].z, S6.B[1].x, S6.B[1].y);
-  workgroupBarrier();
-  if (lw) { p4 = wsw[li]; p5 = wsw[64u + li]; for (var l = li + 1u; l < li + m; l++) { p4 += wsw[l]; p5 += wsw[64u + l]; } }
-  workgroupBarrier();
-  wsw[li] = vec4<f32>(S6.B[1].z, S6.B[2].x, S6.B[2].y, S6.B[2].z);
-  workgroupBarrier();
-  if (lw) { // the joint's block with its inertia and the whisker on its turn; its step, and its energy now, go in its first lane's parts 0 and 1
-    p6 = wsw[li]; for (var l = li + 1u; l < li + m; l++) { p6 += wsw[l]; }
+  // build 392: the lanes' shares in packJ's 7 parts (A and C are symmetric; part 0's w: the joint's points, for kinkLen) add up in a tree (wt)
+  let lw = live && li == lead; let o = li - lead; let most = swl[(D.a.x + wg.x) * 64u].z >> 8u;
+  var p0 = vec4<f32>(S6.g1, pts); var p1 = vec4<f32>(S6.g2, S6.A[0].x); var p2 = vec4<f32>(S6.A[1].y, S6.A[2].z, S6.A[1].x, S6.A[2].x); var p3 = vec4<f32>(S6.A[2].y, S6.C[0].x, S6.C[1].y, S6.C[2].z); var p4 = vec4<f32>(S6.C[1].x, S6.C[2].x, S6.C[2].y, S6.B[0].x); var p5 = vec4<f32>(S6.B[0].y, S6.B[0].z, S6.B[1].x, S6.B[1].y); var p6 = vec4<f32>(S6.B[1].z, S6.B[2].x, S6.B[2].y, S6.B[2].z);
+  for (var s = 1u; s < most; s *= 2u) { let at = o & (2u * s - 1u);
+    if (at == s) { let g = &wt[li]; (*g)[0] = p0; (*g)[1] = p1; (*g)[2] = p2; (*g)[3] = p3; (*g)[4] = p4; (*g)[5] = p5; (*g)[6] = p6; }
+    workgroupBarrier();
+    if (at == 0u && o + s < m) { let g = &wt[li + s]; p0 += (*g)[0]; p1 += (*g)[1]; p2 += (*g)[2]; p3 += (*g)[3]; p4 += (*g)[4]; p5 += (*g)[5]; p6 += (*g)[6]; }
+  }
+  if (lw) { // the joint's block with its inertia and the whisker on its turn; its step goes in its first lane's parts 0 and 1
     let dy = dif(xC(J), xY(J)); let w = xc[2u * J].w; let mi = 1.0 / (w * hh * hh);
     var T = J6(p0.xyz, p1.xyz, mat3x3<f32>(vec3<f32>(p1.w, p2.z, p2.w), vec3<f32>(p2.z, p2.x, p3.x), vec3<f32>(p2.w, p3.x, p2.y)),
       mat3x3<f32>(vec3<f32>(p4.w, p5.x, p5.y), vec3<f32>(p5.z, p5.w, p6.x), vec3<f32>(p6.y, p6.z, p6.w)),
@@ -1119,19 +1114,19 @@ fn packJ(S: J6, e: f32, li: u32) { // a lane's share of its joint's sums, in 7 p
     let Ca = (1.0 / hh) * airC(J); // the air's damping block (build 131): its gradient C (x - xh) / hh and its block C / hh
     T.g1 += mi * dy + Ca * (dy - airD(J)); T.A += mi * I3 + Ca; T.C += D.c.z * I3;
     let st = solveJ(T);
-    wsw[li] = vec4<f32>(st[0], 0.0); wsw[64u + li] = vec4<f32>(st[1], kinkLen(J, st[0], p0.w > 0.5)); // build 179: the fourth length in part 1's w (build 196: part 0's w free)
+    wt[li][0] = vec4<f32>(st[0], 0.0); wt[li][1] = vec4<f32>(st[1], kinkLen(J, st[0], p0.w > 0.5)); // build 179: the fourth length in part 1's w (build 196: part 0's w free)
   }
   workgroupBarrier();
-  if (STUDY == 2u) { if (lw && dot(wsw[li] + wsw[64u + li], vec4<f32>(1.0)) == 1.0e30) { xc[2u * J].w = 0.0; } return; } // build 195: the study's end after the joints' steps
+  if (STUDY == 2u) { if (lw && dot(wt[li][0] + wt[li][1], vec4<f32>(1.0)) == 1.0e30) { xc[2u * J].w = 0.0; } return; } // build 195: the study's end after the joints' steps
   var open = live; // build 193: the lane's joint takes no length yet
   for (var p = 0u; p < D.a.z; p++) { // build 193: the step's lengths one at a time (1, 1/2, 1/4, then the fourth), a pass each, until each joint of the workgroup takes one or has tried them all.
     // In free flight the first length takes in nearly every try (the CPU step: 648718 of 648720), so a sweep runs one pass, where it worked out all four lengths before. The sums keep their order
     var e1 = 0.0;
-    if (open) { e1 = lenD(J, k, end, O, has, lenOf(p, wsw[64u + lead].w), wsw[lead].xyz, wsw[64u + lead].xyz, q, li == lead, pts > 0.5); if (li != lead) { wsw[li] = vec4<f32>(e1, 0.0, 0.0, 0.0); } } // the lane's links at the pass's length (build 194: in part 0, and the first lane keeps its own)
+    if (open) { e1 = lenD(J, k, end, O, has, lenOf(p, wt[lead][1].w), wt[lead][0].xyz, wt[lead][1].xyz, q, li == lead, pts > 0.5); } // the lane's link at the pass's length
+    for (var s = 1u; s < most; s *= 2u) { let at = o & (2u * s - 1u); if (at == s) { wt[li][0].x = e1; } workgroupBarrier(); if (at == 0u && o + s < m) { e1 += wt[li + s][0].x; } } // (in a tree. The first lane gives nothing, so its step stays in its place)
+    if (open && li == lead) { if (pickAt(J, li, hh, q, lenOf(p, wt[li][1].w), e1)) { wt[li][1].w = -1.0; } else { atomicAdd(&wopen, 1u); } } // build 194: part 1's w below 0 when the joint is done
     workgroupBarrier();
-    if (open && li == lead) { if (pickAt(J, li, m, hh, q, lenOf(p, wsw[64u + li].w), e1)) { wsw[64u + li].w = -1.0; } else { atomicAdd(&wopen, 1u); } } // build 194: part 1's w below 0 when the joint is done
-    workgroupBarrier();
-    if (open) { open = wsw[64u + lead].w >= 0.0; }
+    if (open) { open = wt[lead][1].w >= 0.0; }
     if (li == 0u) { wflag = atomicExchange(&wopen, 0u); }
     if (workgroupUniformLoad(&wflag) == 0u) { break; } // no joint of the workgroup waits for another length
   }
@@ -1145,11 +1140,10 @@ fn lenD(J: u32, k: u32, end: u32, O: u32, has: bool, al: f32, dx0: vec3<f32>, dt
   if (lead && nplanes(J) > 0u) { let P = movC(J); E += planesE(J, P + dx) - planesE(J, P); }
   return E;
 }
-fn pickAt(J: u32, li: u32, m: u32, hh: f32, q: vec4<f32>, al: f32, e1: f32) -> bool { // build 193 (build 192's pickLen at one length): joint J's first lane: true when its energy at the length al of its step (dx, dt in wsw's
-  // parts 0 and 1) does not rise (build 196: its change, from the step itself): its own share e1, its other lanes' (part 0's x), its inertia's and its air's; then the step at al goes into the solve's place and turn
+fn pickAt(J: u32, li: u32, hh: f32, q: vec4<f32>, al: f32, e1: f32) -> bool { // build 193 (build 192's pickLen at one length): joint J's first lane: true when its energy at the length al of its step (dx, dt in wt's
+  // parts 0 and 1) does not rise (build 196: its change, from the step itself): its lanes' sum e1, its inertia's and its air's; then the step at al goes into the solve's place and turn
   var E = e1;
-  for (var l = li + 1u; l < li + m; l++) { E += wsw[l].x; }
-  let dx = wsw[li].xyz; let dt = wsw[64u + li].xyz;
+  let dx = wt[li][0].xyz; let dt = wt[li][1].xyz;
   let x = xC(J); let dy = dif(x, xY(J)); let c = 0.5 / (xc[2u * J].w * hh * hh);
   let s = al * dx;
   E += c * dot(s, 2.0 * dy + s) + airDE(J, dy, s, hh); // build 196: the inertia's change and the air's, from the step itself
@@ -1184,16 +1178,17 @@ fn kinkLen(J: u32, dx: vec3<f32>, pts: bool) -> f32 { // (pts, build 373: a stic
 
 // Build 373: the kernels that add something up over the links of each joint take a lane a link, as the sweep does (particle/engine.js's gather; the workgroups after the sweep's in swl, from D.a.y on). Up to build 372 a joint's thread took its links one after the other, up to 21, and each waits for memory some three times: 0.2 ms a run of grad on the phone
 const LINK: u32 = 0xffffffu; const HOLDS: u32 = 0x40000000u; // a lane's last word: the link's entry (inc), and a bit when it is a glued stick that is no wire of the gear (glueJ)
-fn laneOf(wg: u32, li: u32) -> vec4<u32> { return swl[(D.a.y + wg) * 64u + li]; } // (the joint, its first lane, its lanes, the last word; no lanes: idle, no last word: a joint with no link)
+fn laneOf(wg: u32, li: u32) -> vec4<u32> { let T = swl[(D.a.y + wg) * 64u + li]; return vec4<u32>(T.x, T.y, T.z & 255u, T.w); } // (the joint, its first lane, its lanes, the last word; no lanes: idle, no last word: a joint with no link)
+fn mostOf(wg: u32) -> u32 { return swl[(D.a.y + wg) * 64u].z >> 8u; } // the most lanes of one joint in the workgroup, for the sums' turns (wt)
 @compute @workgroup_size(64) fn grad(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // the step's gradient at each joint
   if (spare(li)) { return; }
   if (D.a.x == 2u) { if ((uflags(li) & F_TOUCH) == 0u) { return; } } // D.a.x 2: for the end's rigid correction, which only a slot that touches takes
   let T = laneOf(wg.x, li); let J = T.x; let live = T.z > 0u; let Z = mat3x3<f32>(vec3<f32>(0.0), vec3<f32>(0.0), vec3<f32>(0.0)); var S6 = J6(vec3<f32>(0.0), vec3<f32>(0.0), Z, Z, Z); var pts = 0.0; // pts: how many of the joint's sticks touch at a point, for blkD
   if (live && T.w != NONE) { let k = (T.w & LINK) >> 1u; if (!past(k)) { let end = T.w & 1u; let lk = lnk[k]; addLink(k, end, stickC(k), qc[J], qc[select(lk.y, lk.x, end == 1u)], &S6); if (hasPoint(k)) { pts = 1.0; addPoint(k, end, &S6); } } }
-  wsw[li] = vec4<f32>(S6.g1, pts); wsw[64u + li] = vec4<f32>(S6.g2, 0.0);
-  workgroupBarrier();
-  if (!live || li != T.y) { return; }
-  S6.g1 = wsw[li].xyz; S6.g2 = wsw[64u + li].xyz; for (var l = li + 1u; l < li + T.z; l++) { let a = wsw[l]; S6.g1 += a.xyz; pts += a.w; S6.g2 += wsw[64u + l].xyz; } addPlanes(J, &S6); // the joint's first lane adds them in their order, then its planes
+  let o = li - T.y; let most = mostOf(wg.x); var p0 = vec4<f32>(S6.g1, pts); var p1 = vec4<f32>(S6.g2, 0.0);
+  for (var s = 1u; s < most; s *= 2u) { let at = o & (2u * s - 1u); if (at == s) { wsw[li] = p0; wsw[64u + li] = p1; } workgroupBarrier(); if (at == 0u && o + s < T.z) { p0 += wsw[li + s]; p1 += wsw[64u + li + s]; } } // (in a tree: wt)
+  if (!live || o != 0u) { return; }
+  S6.g1 = p0.xyz; S6.g2 = p1.xyz; pts = p0.w; addPlanes(J, &S6); // the joint's first lane has them all, then its planes
   let hh = hstep(); let mi = 1.0 / (xc[2u * J].w * hh * hh); let dy = dif(xC(J), xY(J));
   grd[2u * J] = vec4<f32>(S6.g1 + mi * dy + (1.0 / hh) * (airC(J) * (dy - airD(J))), pts); grd[2u * J + 1u] = vec4<f32>(S6.g2, 0.0);
 }
@@ -1832,11 +1827,14 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
       let X = blever(J, cb); let AX = T.A * X + T.B; K.a += T.A; K.b += AX; K.c += transpose(X) * AX + transpose(T.B) * X + T.C;
     }
   }
-  wk[li] = vec4<f32>(K.a[0], K.c[0].x); wk[64u + li] = vec4<f32>(K.a[1], K.c[0].y); wk[128u + li] = vec4<f32>(K.a[2], K.c[0].z); wk[192u + li] = vec4<f32>(K.b[0], K.c[1].x); wk[256u + li] = vec4<f32>(K.b[1], K.c[1].y); wk[320u + li] = vec4<f32>(K.b[2], K.c[1].z); wk[384u + li] = vec4<f32>(K.c[2], one);
-  workgroupBarrier();
-  if (!live || li != lead) { return; }
-  var p0 = wk[li]; var p1 = wk[64u + li]; var p2 = wk[128u + li]; var p3 = wk[192u + li]; var p4 = wk[256u + li]; var p5 = wk[320u + li]; var p6 = wk[384u + li]; // the edge's first lane adds its lanes' shares in order
-  for (var l = li + 1u; l < li + m; l++) { p0 += wk[l]; p1 += wk[64u + l]; p2 += wk[128u + l]; p3 += wk[192u + l]; p4 += wk[256u + l]; p5 += wk[320u + l]; p6 += wk[384u + l]; }
+  let o = li - lead; let most = blt[D.u.x + wg.x]; // the edge's lanes add up in a tree (wt)
+  var p0 = vec4<f32>(K.a[0], K.c[0].x); var p1 = vec4<f32>(K.a[1], K.c[0].y); var p2 = vec4<f32>(K.a[2], K.c[0].z); var p3 = vec4<f32>(K.b[0], K.c[1].x); var p4 = vec4<f32>(K.b[1], K.c[1].y); var p5 = vec4<f32>(K.b[2], K.c[1].z); var p6 = vec4<f32>(K.c[2], one);
+  for (var s = 1u; s < most; s *= 2u) { let at = o & (2u * s - 1u);
+    if (at == s) { let h = &wt[li]; (*h)[0] = p0; (*h)[1] = p1; (*h)[2] = p2; (*h)[3] = p3; (*h)[4] = p4; (*h)[5] = p5; (*h)[6] = p6; }
+    workgroupBarrier();
+    if (at == 0u && o + s < m) { let h = &wt[li + s]; p0 += (*h)[0]; p1 += (*h)[1]; p2 += (*h)[2]; p3 += (*h)[3]; p4 += (*h)[4]; p5 += (*h)[5]; p6 += (*h)[6]; }
+  }
+  if (!live || o != 0u) { return; }
   K = B3(mat3x3<f32>(p0.xyz, p1.xyz, p2.xyz), mat3x3<f32>(p3.xyz, p4.xyz, p5.xyz), mat3x3<f32>(vec3<f32>(p0.w, p1.w, p2.w), vec3<f32>(p3.w, p4.w, p5.w), p6.xyz)); wr7(D.w.x + 7u * e, K); let pts = floor(p6.w / 1024.0); blm[D.w.x + 7u * e + 6u].w = p6.w - 1024.0 * pts;
   let ca = bctr(blt[w]); let Xd = blever(cb, ca); let Xt = transpose(Xd); var M = B4((-1.0) * K.a, (-1.0) * K.b, (-1.0) * (Xt * K.a + transpose(K.b)), (-1.0) * (Xt * K.b + K.c)); // the earlier block's turn moves the later one's center: the matrix between the two
   if (TOUCH && pts > 0.5) { // a stick's contact point between the two blocks: its joints share its move
@@ -1870,7 +1868,7 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   blm[b].z = any; if (any > 0.5) { wr7(D.w.w + 7u * b, K); }
 }
 @compute @workgroup_size(64) fn blkD(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each block's own matrix and right side, after grad and blkK. blkDF, with no contact code, is free flight's
-  // Build 373: a lane a joint or an edge of the block (proc/blocks.js's own, at D.a.x), and the block's first lane adds its lanes up in their order. Up to build 372 a block's thread took its joints and its edges one after the other: 0.12 ms a run on the phone, and 0.40 in a slot with contacts, where it also read through every link of each joint for its points
+  // Build 373: a lane a joint or an edge of the block (proc/blocks.js's own, at D.a.x), and the block's lanes add up. Up to build 372 a block's thread took its joints and its edges one after the other: 0.12 ms a run on the phone, and 0.40 in a slot with contacts, where it also read through every link of each joint for its points
   if (spare(li)) { return; }
   let o = D.a.x + 128u * wg.x + 2u * li; let it = blt[o]; let w = blt[o + 1u]; let m = (w >> 8u) & 255u; let live = m > 0u; let b = w >> 16u; let c0 = bctr(b); let on = live && blm[b].y >= 0.5; let hh = hstep();
   var A = Z3; var B = Z3; var C = Z3; var f = vec3<f32>(0.0); var g = vec3<f32>(0.0);
@@ -1888,13 +1886,17 @@ fn blever(j: u32, c: u32) -> mat3x3<f32> { return skew(dif(xC(c), xC(j))); } // 
   } else if (on) { let e = (it & ~DIAG) >> 1u; let K = rd7(D.w.x + 7u * e); // an edge: as the later block, its stiffness as it is; as the earlier one, about its own center
     if ((it & 1u) == 1u) { A = K.a; B = K.b; C = K.c; } else { let X = blever(bctr(blt[D.b.z + 5u * e + 1u]), c0); let KX = K.a * X + K.b; A = K.a; B = KX; C = transpose(X) * KX + transpose(K.b) * X + K.c; }
   }
-  wk[li] = vec4<f32>(A[0], C[0].x); wk[64u + li] = vec4<f32>(A[1], C[0].y); wk[128u + li] = vec4<f32>(A[2], C[0].z); wk[192u + li] = vec4<f32>(B[0], C[1].x); wk[256u + li] = vec4<f32>(B[1], C[1].y); wk[320u + li] = vec4<f32>(B[2], C[1].z); wk[384u + li] = vec4<f32>(C[2], 0.0); wa[li] = vec4<f32>(f, 0.0); wb[li] = vec4<f32>(g, 0.0);
-  workgroupBarrier();
-  if (!live || li != (w & 255u)) { return; }
+  let at0 = li - (w & 255u); let most = blt[D.u.y + wg.x]; var p7 = vec4<f32>(f, 0.0); var p8 = vec4<f32>(g, 0.0); // the block's lanes add up in a tree (wt)
+  var p0 = vec4<f32>(A[0], C[0].x); var p1 = vec4<f32>(A[1], C[0].y); var p2 = vec4<f32>(A[2], C[0].z); var p3 = vec4<f32>(B[0], C[1].x); var p4 = vec4<f32>(B[1], C[1].y); var p5 = vec4<f32>(B[2], C[1].z); var p6 = vec4<f32>(C[2], 0.0);
+  for (var s = 1u; s < most; s *= 2u) { let at = at0 & (2u * s - 1u);
+    if (at == s) { let h = &wt[li]; (*h)[0] = p0; (*h)[1] = p1; (*h)[2] = p2; (*h)[3] = p3; (*h)[4] = p4; (*h)[5] = p5; (*h)[6] = p6; wa[li] = p7; wb[li] = p8; }
+    workgroupBarrier();
+    if (at == 0u && at0 + s < m) { let h = &wt[li + s]; p0 += (*h)[0]; p1 += (*h)[1]; p2 += (*h)[2]; p3 += (*h)[3]; p4 += (*h)[4]; p5 += (*h)[5]; p6 += (*h)[6]; p7 += wa[li + s]; p8 += wb[li + s]; }
+  }
+  if (!live || at0 != 0u) { return; }
+  f = p7.xyz; g = p8.xyz;
   let md = D.v.z + 7u * b; let my = D.v.w + 2u * b;
   if (!on) { wr7(md, B3(I3, Z3, I3)); blm[my] = vec4<f32>(0.0); blm[my + 1u] = vec4<f32>(0.0); return; } // no joint of it is in the step
-  var p0 = wk[li]; var p1 = wk[64u + li]; var p2 = wk[128u + li]; var p3 = wk[192u + li]; var p4 = wk[256u + li]; var p5 = wk[320u + li]; var p6 = wk[384u + li];
-  for (var l = li + 1u; l < li + m; l++) { p0 += wk[l]; p1 += wk[64u + l]; p2 += wk[128u + l]; p3 += wk[192u + l]; p4 += wk[256u + l]; p5 += wk[320u + l]; p6 += wk[384u + l]; f += wa[l].xyz; g += wb[l].xyz; }
   var K = B3(mat3x3<f32>(p0.xyz, p1.xyz, p2.xyz), mat3x3<f32>(p3.xyz, p4.xyz, p5.xyz), mat3x3<f32>(vec3<f32>(p0.w, p1.w, p2.w), vec3<f32>(p3.w, p4.w, p5.w), p6.xyz));
   if (blm[b].z > 0.5) { let H = rd7(D.w.w + 7u * b); K.a += H.a; K.b += H.b; K.c += H.c; } // blkA's
   wr7(md, K); blm[my] = vec4<f32>(f, 0.0); blm[my + 1u] = vec4<f32>(g, 0.0);
@@ -3106,7 +3108,7 @@ fn exposed(q: u32) -> f32 { // proc/air.js's: a stick's drag now over the design
 }
 @compute @workgroup_size(64) fn airJ(@builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3<u32>) { // each joint's force from the air and its damping block, into yb: its panels' forces at the point where the air applies each
   // (between the control point, stalled, and the bound vortex's middle, attached), its sticks' cross-flow drag (half a stick each), and its covering squares' friction (a quarter each). Build 373: a lane an entry of the joint's list (particle/engine.js's gather, at D.u.z in ast), as grad
-  let T = bitcast<vec4<u32>>(ast[D.u.z + 64u * wg.x + li]); let j = T.x; let live = T.z > 0u; let kind = T.w >> 28u; let e = T.w & 0x0fffffffu; let rho = D.c.w; let nu = D.e.z; let wind = S.wind.xyz;
+  let T = bitcast<vec4<u32>>(ast[D.u.z + 64u * wg.x + li]); let j = T.x; let live = (T.z & 255u) > 0u; let kind = T.w >> 28u; let e = T.w & 0x0fffffffu; let rho = D.c.w; let nu = D.e.z; let wind = S.wind.xyz;
   var f = vec3<f32>(0.0); var c0 = vec3<f32>(0.0); var c1 = vec3<f32>(0.0);
   if (live && kind == 1u) {
     let en = bitcast<vec4<u32>>(ast[e]);
@@ -3124,10 +3126,9 @@ fn exposed(q: u32) -> f32 { // proc/air.js's: a stick's drag now over the design
     let u = wind - 0.25 * (vel[cj.x].xyz + vel[cj.y].xyz + vel[cj.z].xyz + vel[cj.w].xyz); let tv = u - dot(u, n) * n; let ut = length(tv);
     f = (rubOf(bitcast<u32>(cp.z)) * paperOn(bitcast<u32>(cp.z)) * 0.125 * rho * ut * cp.x * 1.328 / sqrt(max(ut * cp.y / nu, 100.0))) * tv; // the square's paper that still holds (build 136: lost paper has no friction)
   }
-  wa[li] = vec4<f32>(f, 0.0); wb[li] = vec4<f32>(c0, 0.0); wc[li] = vec4<f32>(c1, 0.0);
-  workgroupBarrier();
-  if (!live || li != T.y) { return; }
-  for (var l = li + 1u; l < li + T.z; l++) { f += wa[l].xyz; c0 += wb[l].xyz; c1 += wc[l].xyz; }
+  let o1 = li - T.y; let most = bitcast<u32>(ast[D.u.z + 64u * wg.x].z) >> 8u; // the joint's lanes add up in a tree (wt)
+  for (var s = 1u; s < most; s *= 2u) { let at = o1 & (2u * s - 1u); if (at == s) { wa[li] = vec4<f32>(f, 0.0); wb[li] = vec4<f32>(c0, 0.0); wc[li] = vec4<f32>(c1, 0.0); } workgroupBarrier(); if (at == 0u && o1 + s < (T.z & 255u)) { f += wa[li + s].xyz; c0 += wb[li + s].xyz; c1 += wc[li + s].xyz; } }
+  if (!live || o1 != 0u) { return; }
   if (gunsOn()) { let o9 = arrayLength(&ast) - 64u; for (var p = 0u; p < 14u; p++) { let g = gunAt(p); if (g == 0u || ast[o9 + g].z == 0.0) { continue; } for (var i = 0u; i < 2u; i++) { if (ast[o9 + 2u * p + i].w == f32(j)) { let u = wind - vel[j].xyz; f += (ast[o9 + g].z * rho * length(u)) * u; } } } } // what flies on a thread from a place of the plane (a hawk kite) holds back its two joints (proc/weigh.js's table)
   // build 168: the props' pull comes after this kernel, in airR (builds 156 to 167 added it here, for the joint of a prop)
   let o = yair(j); yb[o] = vec4<f32>(f, c0.x); yb[o + 1u] = vec4<f32>(c0.y, c0.z, c1.x, c1.y); yb[o + 2u] = vec4<f32>(c1.z, 0.0, 0.0, 0.0);

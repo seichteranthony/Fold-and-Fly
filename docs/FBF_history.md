@@ -5174,3 +5174,13 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 - A start in the plane has no splash. When the dart cannot come, the splash goes at once.
 
 **Checks here.** All of `test/unit.js`, 948 tests, five of them new (`test/unit_splash.js`), and `dartlab/test.js`. In node, with a stand-in for the page and the software GPU, the dart's page ran as the game hosts it: each of the three openings came out from under the splash whole at the first moment of its play, and the live picture there is the shot itself. The plane's own start and a warp flew as before. Not seen in a browser or on a phone, so how long the splash stands there is not known.
+
+### Build 392: sums in a tree (2026-12-30)
+
+**Why.** After the exact solve the sweep is the largest part of a step: two fifths of one in a crash, and about a quarter in calm flight. In a sweep each joint moves to the place where its links pull the least.
+
+**What it was.** The GPU gives each link of a joint a worker of its own. Then one worker added all of the shares up, one after the other, up to 21 of them, and the others waited for it. By the open driver's count that was a third of the sweep's work in calm flight.
+
+**What it is now.** The workers add up in pairs, and then the pairs in pairs. So 16 shares take 4 turns. The same change went into four more parts of the step that add up in this way. The physics is the same. The numbers move in their last digits only.
+
+**Checks here.** All unit tests in `test/unit.js`. On the software GPU: the first start's check beside the step of build 382, right, the farthest joint 0.12 um off, no break differs; the growth's check and the nosedive of the accept test, right. Not seen on a phone.

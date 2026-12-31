@@ -8,7 +8,7 @@ FBF.proof = (function () {
   // Claude's numbers. NEAR (m): a joint that ends farther than this from its place on the other step is off. FEW: the share of the joints that may be off in a slot that stands on an edge (a rounding decides there, on each of the two steps too), EDGES: how many such slots there may be, and as many with a break that differs. LONG (ms): no new slot after this, on a slow GPU, once LEAST are done
   const SHARE = { 'in the air': 0.02, 'near a tree, and nothing touches': 0.08, 'in free flight': 0.5, 'on the ground': 0.12, 'on the ground with one round': 0.28 }; // how much of a flight's steps each kind is, about as in Tony's flights on builds 362 and 382 (near a tree the old step takes all of the solve): the new step has to be faster in this mix, too
   const BEFORE = 382; // the build whose step before.* holds
-  const SLOW = 1.05; // the times of one check go up and down by some hundredths. (1.1 for build 382's step, which mended a fault and was no faster.) At 1 the check also makes the table by kernel
+  const SLOW = 1; // (more for a step that mends a fault and is no faster: 1.1 for build 382's. The times of one check go up and down by some hundredths.) At 1 the check also makes the table by kernel, for the report
   const NEAR = 5e-6, FEW = 0.03, EDGES = 2, LONG = 4000, LEAST = 24, AIR = 12, ALL = 50, CUTS = { 17: 0.36, 29: -0.62 }, REPS = 8; // the slots 1 to AIR fly high over the ground, the rest go into it
   if (Old) { const face = {}; for (const k in New) if (typeof New[k] === 'function') face[k] = function () { return S.cur[k].apply(null, arguments); }; else Object.defineProperty(face, k, { enumerable: true, get: () => S.cur[k] }); F.engine = face; } // each call goes to the engine that this device takes
 
