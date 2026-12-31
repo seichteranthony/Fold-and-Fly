@@ -5086,3 +5086,20 @@ Tony's phone, build 354, 07:32 UTC: PASS, 29 of 29, but wave 99 ran at 32 fps, 2
 **One more fault on the way.** After the accept test and the combat test the crew of the player's flight was gone until the next landing. It comes back now.
 
 **Checks here.** All unit tests in `test/unit.js`, three of them new. On the software GPU: the growth's check, the tree hit and the nosedive, each slot sent as a ready step, too, and the same to the last bit; the first start's check beside the step of build 382, right, no joint off. The seven combat rounds with the game's page on the CPU step, with Sister aboard, all right. Not seen on a phone.
+
+### Build 386: a test for all weapons (2026-12-30)
+
+**Why.** Tony, 2026-12-30, 20:28 UTC: "We need a weapons accept test for all weapons."
+
+**What it is.** A Weapons test button beside the Combat test. Each card of the deck does its work once on the screen, at real time: 39 rounds with two engines and the cabin, and 10 with five: the guns on the mounts and what guards the wing fly with both, and the Ants' stink cloud with five alone. The card goes from the hand onto the plane, the spider puts the thing up, a bird comes that it is for, and the test works it as the player's finger does. A round ends 2 s after the work was seen. The report has a line for each one, right or WRONG with the reason. The rounds come from the deck's own list, so a new gun has one by itself, and any other new card is called wrong until its round is written.
+
+**What it found.**
+
+- **The gatling shot at no swarm** since build 349. It waits for a bird that comes in, and since then a swarm hangs beside the plane while its starlings dart to their bites, one after the other. Now it shoots at the swarm for as long as they bite, at one knot after the other, and at another one when the plane is in the way.
+- **The mousetrap went off at no swarm** since build 349. It goes by the size that a bird looks, and the knots of a swarm had none. Now they have their own.
+- **The Ants have no window with two or four engines.** Their one place is the last window of the whole cabin, which stands with three and with five engines alone. So on the other planes their stink cloud does not go up. That is as it was, and Tony was told.
+- **A combat test changed the player's own cards.** His big guns were back in his hand after it, because the test's first plane has fewer mounts, and the matchboxes of the test's waves were in his deck. Now the cards come back as they were. (The crew was gone too. Build 385 mended that at the same time, and its way stands in the frame of both tests now.)
+
+**Both tests have one frame** (`test/arena.js`), which was the combat test's own. Its rounds are the same, but Pip has his small slingshot alone in each of them, whatever the player's cards are. The options have the three tests in one row now.
+
+**Checks here.** 930 of 930 tests in `test/unit.js`, nine of them new. On the software GPU, with the game's own page: each of the 39 rounds with two engines and each of the 10 with five came out right at least once on the way to this build, with no GPU error. That was on build 383 with these changes. On build 385 with them, five rounds were flown again. The rounds take some 14 minutes of flight together. Six rounds of the combat test on the new frame came out right, two of them with the same end again from their log. A plane of five engines with a crew of two and a medium slingshot: a combat test of build 382 took both of the crew and the gun off it, and after one round of either test of this build all of it stood as before. The look of the options with three buttons in a row was not seen in a browser or on a phone, and neither was the test.

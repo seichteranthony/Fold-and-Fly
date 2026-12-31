@@ -14,7 +14,11 @@ FBF.cardgame = (function () {
   const keeps = () => !!FBF.first && FBF.first.keeps(); // on the first flight the fighters' own cards wait for the dumpster (proc/first.js)
   function load() { let D = null; try { D = C.read(globalThis.localStorage.getItem(KEY)); } catch (e) { D = null; } S.fresh = !D; S.D = D || (keeps() ? C.make() : C.start(FIRST)); } // fresh: the first fighter's card is new too
   const crewOf = (W) => { const on = W.crew ? W.crew() : []; return C.FIGHTERS.filter((q) => q.id === FIRST || on.includes(C.holder(q, on).id)); }, isSpot = (who) => /^[smtg]\d$/.test(who), nameOf = (who) => C.holder(C.FIGHTERS.find((q) => q.id === who), S.W && S.W.crew ? S.W.crew() : []).name, Cap = (t) => t[0].toUpperCase() + t.slice(1), isIn = (W, who) => (isSpot(who) ? W.place(who).open : crewOf(W).some((q) => q.id === who)); // the fighters aboard now, and a place that holds a special card holds it by itself
-  function save() { try { globalThis.localStorage.setItem(KEY, C.save(S.D)); } catch (e) { /* kept for this page's life */ } }
+  let own = null; // the player's own cards while a test flies with others (test/arena.js): nothing of the test is saved
+  function lend(D) { if (!own) own = { D: S.D, wave: S.wave, news: S.news, chests: S.chests.slice(), fresh: S.fresh }; take({ D: D, wave: 0, news: 0, chests: [], fresh: false }); }
+  function back() { if (own) take(own); own = null; }
+  function take(q) { Object.assign(S, q); S.ups.clear(); S.downs = []; S.owe.k = -1; S.owe.q.fill(0); S.key = ''; }
+  function save() { if (own) return; try { globalThis.localStorage.setItem(KEY, C.save(S.D)); } catch (e) { /* kept for this page's life */ } }
   const costOf = (o) => (o && !o.free ? C.sizeOf(o.c || o).cost : [0, 0, 0]); // o: a card, or a gun that stands. One that a clicky pen paid for costs nothing, and gives nothing back when it comes down
   function have(W) { const h = W.have(), q = S.owe.q; return [h[0] - q[0], h[1] - q[1], h[2] - q[2]]; }
   const oldOf = (who, slot, at) => S.D.on.filter((o) => (o.who === who && o.slot === slot) || (!!at && o.at === at)); // what comes off the plane when a card goes there
@@ -75,5 +79,5 @@ FBF.cardgame = (function () {
   function rest() { S.chests.length = 0; S.wave = 0; if (S.el) { S.el.chest.hidden = true; FBF.cardhand.frame(null, 0, 0); } } // no flight
   function marks(see, w, h) { const E = S.el, c = S.chests[0]; if (!E) return; S.mark = null; if (c) { const q = see(c.p); if (q[2] > 0.02) { S.mark = [Math.max(30, Math.min(w - 30, q[0])), Math.max(160, Math.min(h - 230, q[1]))]; E.chest.style.transform = 'translate(' + S.mark[0].toFixed(1) + 'px,' + S.mark[1].toFixed(1) + 'px)'; } } if (E.chest.hidden === !!S.mark) E.chest.hidden = !S.mark; const n = S.news > 0; if (E.deck.classList.contains('ready') !== n) E.deck.classList.toggle('ready', n); FBF.cardhand.frame(S.W, w, h); } // the chest's place on the screen, kept between the buttons over it and under it, the matchbox that bobs while there are new cards, and the hand
   function tap(x, y) { const m = S.mark; if (!m || Math.hypot(x - m[0], y - m[1]) > 44) return false; S.chests[0].st = 'comes'; return true; }
-  return { S: S, J: J, KEY: KEY, load: load, save: save, targets: targets, can: can, put: put, swap: swap, rides: rides, used: used, attach: attach, tick: tick, rest: rest, marks: marks, tap: tap, tell: tell, chest: chest, gives: gives, owed: owed, next: next, armed: () => !!S.D && S.D.on.length > 0, CH: CH };
+  return { S: S, J: J, KEY: KEY, load: load, save: save, lend: lend, back: back, targets: targets, can: can, put: put, swap: swap, rides: rides, used: used, attach: attach, tick: tick, rest: rest, marks: marks, tap: tap, tell: tell, chest: chest, gives: gives, owed: owed, next: next, armed: () => !!S.D && S.D.on.length > 0, CH: CH };
 })();

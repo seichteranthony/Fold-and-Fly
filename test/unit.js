@@ -1437,6 +1437,7 @@ const LaI = F.air.solved(Air, St, img);
 require('./unit_birds.js')(F, test); // build 237: the birds (test/unit_birds.js runs alone too)
 require('./unit_loot.js')(F, test); // build 262: the birds' chests and their feathers (test/unit_loot.js runs alone too)
 require('./unit_combat.js')(F, test); // build 267: the combat test's own rules (test/unit_combat.js runs alone too)
+require('./unit_weapons.js')(F, test); // the weapons test's own rules (test/unit_weapons.js runs alone too)
 require('./unit_place.js')(F, test); // where a flight is, kept beside its snapshot (test/unit_place.js runs alone too)
 require('./unit_paper.js')(F, test); // the paper start (test/unit_paper.js runs alone too)
 require('./unit_warps.js')(F, test); // the warps in the options, and the places of the buttons (test/unit_warps.js runs alone too)
