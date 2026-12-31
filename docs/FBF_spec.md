@@ -387,6 +387,7 @@ Tony, 2026-12-30, 07:17 UTC: "location based quests in the valley, where the loc
 - **The talk after it** comes in the air, 12 s after the start [Claude], with 25 s between its groups [his file].
 - **The slider puzzle** (`proc/slider.js`): three by three, always solvable in ten slides. Who is stuck for 20 s sees the next right piece rock [Claude].
 - **The Mailbox** (`proc/mailbox.js`): a red post box with its flag up. Charlotte climbs to its lock, whose puzzle is the back of a letter. The letters fall out, and their paper goes into the store: 30 squares [Claude].
+- **The Coin Box** is on the test page alone (`story/`; Tony, 2026-12-31, 18:12 UTC: "Build it."). The live game needs his own yes for it. Its words are his, and its lock with three dials, its talk from afar and its look are Claude's (`story/README.md`).
 - **Whose words**: the scenes' words are Tony's, and the notes for the writer in his file never show on the screen. The talk that spots the post box is Claude's draft. In the talk about the flag Chris asks "Should we put the flag down?", Charlotte says "Why?" twice and never "Who?", and asks him back: "Why? Do you want to put the flag down?". He answers "Not really." (Tony, 2026-12-31, 17:55 UTC, and 18:12: "Spider should say why, not who.").
 - **The test page** `story/`: the game with saves of its own, where a scene can be played again (`story/README.md`).
 
