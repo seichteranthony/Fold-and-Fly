@@ -5,7 +5,7 @@ The scenes at the stops of the valley: a place beside the road, the narrator, wh
 This page is the whole game with the first scene, the Mailbox, and the new flight lines. Its saves are its own, so a try here changes nothing in the player's game. **The live game has none of it** until Tony says so: `build.py` at the root does not list these modules.
 
 - `python3 -I story/build.py` writes `story/index.html` from today's sources.
-- `?here` starts with the plane beside the post box, so the scene begins at once. `?again` starts with the plane at the farm, and the scene waits 200 m down the road.
+- The page goes on with its saved flight, as the game does. `?again` starts over: all of its saves go, a new plane stands at the farm, and the scene waits 200 m down the road. `?here` starts over too, with the plane beside the post box, so the scene begins at once. Both leave the address then, so a page that the phone opens again by itself goes on.
 - `node test/unit_story.js` runs the tests of all of it.
 
 ## The parts
@@ -21,6 +21,7 @@ This page is the whole game with the first scene, the Mailbox, and the new fligh
 - The narrator's words stand low in the picture with no bubble. The crew talks in the small viewport's bubbles, as in the rest of the game. A tap goes on to the next words.
 - The throttle ends the scene. The next landing there goes on from its last mark: the open lock, or the talk about the flag.
 - The crew leaves the plane for the scene, so nobody is there twice. No new bird comes while it plays.
+- The post box keeps its place in the save until it was reached. Only one who is 250 m past it finds it farther on [Claude's number; 75 m was too short on Tony's phone].
 - The letters give 30 squares of paper [Claude's number].
 - The talk in the air comes 12 s after the start, with 25 s between its groups, and never beside a bird. Chris comes out onto the wing for it, because nobody hears him in the cabin.
 - The post box is a picture: the plane does not touch it.
