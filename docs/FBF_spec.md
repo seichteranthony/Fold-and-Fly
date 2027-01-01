@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 420 against the game
+### 2.1 Build 421 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 420):
+**Built** (the new code, builds 95 to 421):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -1042,7 +1042,7 @@ Still to build (the engine step, 2.2, item 2):
 > Give the ui a little blend transparency.
 
 - **The round piece**, at the top left, from its middle out: the map, a ball with the valley round the plane (9.5). The horizon, a thin ring round the ball that leans with the bank and opens with the pitch. The compass, a round brush stroke with four letters that turns with the nose, and the golden acorn on it. The speed at the left and the climb at the right, a drop of ink on a crescent each, with small numbers.
-- **The rubber band** goes round all of it in a figure eight, and its small loop holds the count. It is a full band when the pool holds what the next engine takes, and a thin line where bands are missing. It wobbles, and it stretches when bands join.
+- **The rubber band** goes round all of it in a figure eight, and its small loop holds the count. It is wound as tight as the engines' bands are in all [b421; Tony, 2026-12-31, 20:28: "The rubber band top left should bead up like a tight spun band up with total engine charge, it currently shows empty."]: a plain smooth cord with no charge, then a rope, then a row of small knots that comes round clockwise from the twist under the ring and closes at 100%. From there to 200% a second row goes the same way, in which the small knots wind up to large ones, as on a real rubber motor. 100% is a full band on each engine that stands [the two rows are Claude's]. Up to b420 it was full as far as the pool reached for the next engine, so with 4 bands of 87 it looked empty. What the next engine takes shows at the upper chevron alone: dark when the pool and the parts are enough. It wobbles, and it stretches when bands join.
 - **The engines**: a wing in one stroke under it, with a prop for each engine. The band's small loop hangs on the hub of the middle one [b266, Tony, 2026-12-26, 16:22: "the center prop joins the band loop, moving up a bit"]. In ink with a turning S: it stands and pulls. Pale and dashed: it is asked for, or it comes down. A chevron down and one up beside the band's loop ask for one engine less or more, and the one up bobs once the next engine is ready. Spare prop blades lie at the wing's end. A line of words says what the spider does.
 - **The altitude** [one line since b261, Tony, 2026-12-26, 15:11: "The coil scale should appear to be the one line", and 15:35: "It's meant to be almost hard against the side."]: 5 px from the left side of the screen the wing's stroke runs on down the left margin, winds itself into coils, goes once round the number at the plane's height, winds again, and runs out along the ground under a little tree close to the line [b366; Tony, 2026-12-30, 10:47: "the tree on the altimeter should shrink down to 1/3rd size and in against the vertical."]. The scale is even near the ground and goes by doublings above 4 m, up to 3000 m. The coils travel with the climb and the sink. In level flight a few small ones stand still. In a climb they grow under the number, in a fall over it up to a scribble, and the line ahead of the number is pulled straight.
 - **The birds' health** [b285; Tony, 2026-12-26, 19:43, to the question if a bird should show its health as a row of feathers over it: "Just show little health bars for each one with an icon on. Put them on the altimeter."]: each bird that is here has a small bar right of the altitude's line, with its head in cut paper on it (`render/lives.js`). The rest is Claude's:

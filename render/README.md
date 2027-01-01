@@ -21,6 +21,7 @@ From build 256 on the game is drawn in brush, with the forest's trees. Tony, 202
 | `bubble.js` | The speech bubble (build 275): one brush line from the speaker's mouth round the words and back, as SVG over the picture. `proc/talk.js` opens and closes it |
 | `globe.js` | The map in the compass, a ball with the valley on it |
 | `coil.js` | The altitude's scale as one line, with its coils and the loop round the number |
+| `beads.js` | The knots of the wound rubber band round the instruments (build 421): one row up to 100% charge, a second one up to 200% |
 | `small.js`, `small.wgsl` | The small viewport in brush, simpler than the big picture |
 | `brush.js`, `brush.wgsl` | The brush: its strokes, the plane, the props and the shadow (`brushlab/README.md`) |
 | `flex.js`, `flex.wgsl` | The wings' bend, larger than it is, for the feel of the flight (build 310), and the bend of a trailing edge's outer tenth under a finger's pull (builds 318 and 321; `proc/grip.js` says how far): a copy of the joints that the brush draws |

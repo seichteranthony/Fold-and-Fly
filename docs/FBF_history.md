@@ -5561,3 +5561,15 @@ In the lab the opening came after 59.4 s before, after 23.9 s with the first cha
 **Two tries.** The first trail hung in the world, so it lay behind the tail when the shot was at the bird. It goes with the plane now. The first small slingshot was red, as the mark of a coming hit is. It is cyan now.
 
 **Checks here.** Pictures at the phone's shape of eleven guns by day, and of the large slingshot in dark mode: the shot, its way and its hit are plain to see. 25 rounds of the guns of the weapons test on the software GPU, with 2 and with 5 props: all right. 1031 tests of the logic: all right. The one of the spider while a jay screams (`test/unit_snag.js`) hangs on the computer's pace: on build 417 it fails here at times as well. No phone showed it yet.
+
+### Build 421: the rubber band beads up with the charge (2027-01-01)
+
+**Why.** Tony, 2026-12-31, 20:28 UTC: "The rubber band top left should bead up like a tight spun band up with total engine charge, it currently shows empty." The band round the compass showed something else: how far the bands on board reach for the next engine. The start plane has 4, and the next engine takes 87, so 5% of the band was there and the rest was a thin gold wire, with all engines full.
+
+**What it shows now** (`render/beads.js`, new; `wound` in `proc/main.js`). The charge of all engines together, the mean of those that stand. With none it is a plain smooth cord. Up to 12% it turns to a rope. A row of 66 small knots comes round clockwise from the twist under the ring, and it closes at 100%. From there to 200% a second row of 38 large knots goes the same way, each with the folds of the small ones in it. That is how a real rubber motor winds. The small loop stays smooth, as the end of a band over its hook does. The numbers are Claude's.
+
+**What went.** The gold wire, the mask of the cord, and `need` in the instruments' numbers. The bands that the next engine takes have no sign of their own any more: the upper chevron is dark once the pool and the parts are enough, as before.
+
+**Its cost.** The cord is a still picture. The knots lie on a canvas of 427 px on his phone, drawn anew when a row came on by a quarter of a knot, 25 times a second at the most: some 2 times a second in flight, and 0.5 to 1.3 ms each here on the CPU alone.
+
+**Checks here.** 1049 of 1049 unit tests (1 new: the rows at 0, 50, 100, 150 and 200%, and no new picture while nothing moved). The parse check: 186 of 186 scripts. Pictures of the page's own instruments over the game's picture at 360 x 800 and 800 x 360, by day and in dark mode, and a plane with five engines whose bands stand at 100, 0, 50, 100 and 50%: the band shows 60%, and the super wind takes it up. Not seen on a phone.
