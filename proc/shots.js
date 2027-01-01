@@ -8,7 +8,7 @@ FBF.shots = (function () {
   'use strict';
   const P_ = FBF.PHYS, g = P_.g, MU = P_.course.friction, H = 1 / 240, MOST = 64; // H: s of game time, a move of a shot at the most; MOST: the shots that the world keeps
   // clouds: the Ants' stink in the air (proc/ownguns.js)
-  function make() { return { list: [], bursts: [], birds: [], clouds: [], fired: 0, hits: 0, birdHits: 0, last: null, heard: [], blasts: [] }; } // heard: the first hits of the shots since the gunner last looked, for the sound; bursts: the places of the newest hits, for the picture; blasts: the crackers that went off since the gunners last looked (proc/rocket.js)
+  function make() { return { list: [], bursts: [], birds: [], clouds: [], fired: 0, hits: 0, birdHits: 0, last: null, heard: [], blasts: [], seen: FBF.streak.make() }; } // heard: the first hits of the shots since the gunner last looked, for the sound; bursts: the places of the newest hits, for the picture; blasts: the crackers that went off since the gunners last looked (proc/rocket.js); seen: what the player sees of the shots (proc/streak.js)
   function kindOf(d) { const A = Math.PI * d.r * d.r; return { size: d.size || 0, glass: d.glass || 0, tack: d.tack || 0, clip: d.clip || 0, wet: d.wet || 0, loop: d.loop || 0, many: d.many || 0, cut: d.cut || 0, ball: d.ball || 0, pod: d.pod ? { n: d.pod.n, apart: d.pod.apart, k: kindOf(d.pod.ball) } : null, jet: d.rocket ? { a: d.push / d.mass, burn: d.burn, last: d.last, turn: d.turn } : null, r: d.r, m: d.mass, k: 0.5 * P_.air.rho * d.cd * A / d.mass }; } // k: the drag's slowing over the speed's square (1/m)
   function move(s, h, wind) { // one move of h through the air, by the midpoint rule: gravity, and the drag against the air's own wind
     const x = s.x, v = s.v, w = wind, f = (vx, vy, vz, o) => { const a = vx - w[0], b = vy - w[1], c = vz - w[2], q = -s.k.k * Math.sqrt(a * a + b * b + c * c); o[0] = q * a; o[1] = q * b; o[2] = q * c - g; };
@@ -33,8 +33,8 @@ FBF.shots = (function () {
     if (s.W) { if (!s.gone) bang(S, s, soft); return 0; } const v = s.v, w = body ? body.v : CALM, rx = v[0] - w[0], ry = v[1] - w[1], rz = v[2] - w[2], vn = rx * nx + ry * ny + rz * nz; if (vn >= 0) return 0;
     const me = body && body.M > 0 ? 1 / (1 / s.k.m + 1 / body.M) : s.k.m, Jn = -(1 + gives(soft, s.k, vn)) * me * vn, tx = rx - vn * nx, ty = ry - vn * ny, tz = rz - vn * nz, vt = Math.hypot(tx, ty, tz), Jt = vt > 0 ? Math.min(MU * Jn, me * vt * 2 / 7) / vt : 0; // 2/7: what stops the slide of a ball that starts to roll
     const J = [Jn * nx - Jt * tx, Jn * ny - Jt * ty, Jn * nz - Jt * tz], v0 = s.k.cut && body ? [v[0], v[1], v[2]] : null; if (v0) { const l = Math.hypot(rx, ry, rz); s.way = [rx / l, ry / l, rz / l]; } for (let c = 0; c < 3; c++) v[c] += J[c] / s.k.m;
-    const p = [s.x[0], s.x[1], s.x[2]]; if (!s.hit) { S.hits++; if (-vn > 1) S.heard.push({ p: p, on: soft, size: s.k.size, wet: s.k.wet, tack: s.k.tack, clip: s.k.clip, many: s.k.many }); } s.hit++; if (body) { S.birdHits++; if (body.hit && body.hit(p, [-J[0], -J[1], -J[2]], s) === 'cut') { s.past = body; for (let c = 0; c < 3; c++) v[c] = v0[c]; } } // a bolt that cut through a wing flies on, and that bird is behind it
-    if (-vn > 1) { S.bursts.push({ p: p, n: [nx, ny, nz], age: 0, size: Math.min(1, -vn / 12), soft: soft, by: s.k.r }); if (S.bursts.length > 32) S.bursts.shift(); } S.last = { p: p, J: J, soft: soft }; return Math.hypot(J[0], J[1], J[2]);
+    const p = [s.x[0], s.x[1], s.x[2]]; if (!s.hit) { S.hits++; if (-vn > 1) S.heard.push({ p: p, on: soft, size: s.k.size, wet: s.k.wet, tack: s.k.tack, clip: s.k.clip, many: s.k.many }); s.met = p; } s.hit++; if (body) { S.birdHits++; if (body.hit && body.hit(p, [-J[0], -J[1], -J[2]], s) === 'cut') { s.past = body; for (let c = 0; c < 3; c++) v[c] = v0[c]; } } // a bolt that cut through a wing flies on, and that bird is behind it
+    if (-vn > 1) { S.bursts.push({ p: p, n: [nx, ny, nz], age: 0, size: Math.min(1, -vn / 12), soft: soft, by: s.k.r, k: s.k, v: body ? [body.v[0], body.v[1], body.v[2]] : null, again: s.hit > 1 }); if (S.bursts.length > 32) S.bursts.shift(); } S.last = { p: p, J: J, soft: soft }; return Math.hypot(J[0], J[1], J[2]);
   }
   function slot(S, s, h, Wn, wind, left) { // a shot's move of h with its first contact in it. left: s from this move's start until now, the time at which the birds stand where their capsules say. The rest of the move after a contact waits for the next one (4 ms)
     const x0 = X0; x0[0] = s.x[0]; x0[1] = s.x[1]; x0[2] = s.x[2]; move(s, h, wind); const d = D, r = s.k.r; let t = 2, cap = null, body = null; const see = (c, b, dx, p) => { const q = meet(p, dx, c, r); if (q < t) { t = q; cap = c; body = b; } };
@@ -47,18 +47,18 @@ FBF.shots = (function () {
   }
   const X0 = [0, 0, 0], X1 = [0, 0, 0], D = [0, 0, 0], E = [0, 0, 0];
   function fire(S, kind, x, v, part) { // part: a piece of a shot that was counted already
-    const s = { k: kind, x: [x[0], x[1], x[2]], v: [v[0], v[1], v[2]], age: 0, hit: 0, lies: 0, x0: [x[0], x[1], x[2]] }; S.list.push(s); if (S.list.length > MOST) S.list.shift(); if (!part) S.fired++; return s; }
+    const s = { k: kind, x: [x[0], x[1], x[2]], v: [v[0], v[1], v[2]], age: 0, hit: 0, lies: 0, x0: [x[0], x[1], x[2]] }; S.list.push(s); if (S.list.length > MOST) S.list.shift(); if (!part) S.fired++; FBF.streak.fired(S.seen, s, part); return s; }
   function pop(S, s) { // the mortar's capsule comes open (proc/mortar.js): its balls fly on with its speed, and the spring between them throws them apart, evenly all round. s.spin: how it had turned
     s.gone = 1; const P = s.k.pod, n = P.n; (S.pops || (S.pops = [])).push({ p: [s.x[0], s.x[1], s.x[2]], v: [s.v[0], s.v[1], s.v[2]], age: 0, by: s.by }); if (S.pops.length > 6) S.pops.shift();
     for (let i = 0; i < n; i++) { const z = 1 - 2 * (i + 0.5) / n, a = 2.39996 * i + (s.spin || 0), q = Math.sqrt(1 - z * z), w = P.apart * (0.6 + 0.4 * ((7 * i) % n) / n); fire(S, P.k, s.x, [s.v[0] + w * q * Math.cos(a), s.v[1] + w * q * Math.sin(a), s.v[2] + w * z], true); } }
-  const LIFE = { lies: 5, flies: 8, burst: 0.45, mark: 5 }; // s: a shot that lies on the ground, one that flies, and a hit's splash and its mark stay so long [Claude's numbers]
+  const LIFE = { lies: 5, flies: 8, mark: 5 }; // s: a shot that lies on the ground, one that flies, and the mark of a hit stay so long [Claude's numbers]
   function step(S, dt, Wn, wind) { // dt s of game time for all shots
     if (!(dt > 0)) return; const w = wind || CALM, n = Math.max(1, Math.ceil(dt / H - 1e-9)), h = dt / n;
     if (S.pops) { for (const q of S.pops) q.age += dt; S.pops = S.pops.filter((q) => q.age < 2); }
     for (const s of S.list.slice()) { s.age += dt; if (s.lies) { s.lies += dt; continue; } for (let i = 0; i < n && !s.lies && !s.gone; i++) slot(S, s, h, Wn, w, dt - i * h); if (s.k.jet && !s.gone && s.fly >= s.k.jet.last) bang(S, s, 'air'); if (s.k.pod && !s.gone && !s.hit && s.age >= s.opens) pop(S, s); }
-    S.list = S.list.filter((s) => !s.gone && (s.lies ? s.lies < 1 + LIFE.lies : s.age < LIFE.flies)); for (const b of S.bursts) b.age += dt; S.bursts = S.bursts.filter((b) => b.age < LIFE.mark);
+    S.list = S.list.filter((s) => !s.gone && (s.lies ? s.lies < 1 + LIFE.lies : s.age < LIFE.flies)); for (const b of S.bursts) b.age += dt; S.bursts = S.bursts.filter((b) => b.age < LIFE.mark); FBF.streak.step(S.seen, dt);
   }
-  function clear(S) { S.list.length = 0; S.bursts.length = 0; S.blasts.length = 0; S.clouds.length = 0; if (S.pops) S.pops.length = 0; }
+  function clear(S) { S.list.length = 0; S.bursts.length = 0; S.blasts.length = 0; S.clouds.length = 0; FBF.streak.clear(S.seen); if (S.pops) S.pops.length = 0; }
   // the aim: the way in which a shot must leave x0, with the gun's own velocity v0 under it, to meet a point at p that moves with v. It flies the shot as the world will (move), looks how it misses, and moves its aim by the miss. No table and no formula of its own
   const T = { x: [0, 0, 0], v: [0, 0, 0], k: null };
   function aim(kind, speed, x0, v0, p, v, r, out, wind) { // r: the target's radius (m). out: the way (a unit vector). Returns the time to the hit (s), or -1 when no way comes near enough

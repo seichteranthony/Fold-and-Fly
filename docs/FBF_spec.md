@@ -71,11 +71,11 @@ These are Tony's working agreements, in one place. The handoffs point here.
 
 ## 2. Where we stand, and what comes next
 
-### 2.1 Build 419 against the game
+### 2.1 Build 420 against the game
 
 The minimum playable game (Tony, 2026-12-13): "small to big growing plane flies through medium dense woods". The growing plane is there, and the woods since b256.
 
-**Built** (the new code, builds 95 to 419):
+**Built** (the new code, builds 95 to 420):
 - The paper start (4.2, b383): the live dart that crumples (10.2), Charlotte's two scenes with the game's title, the plane in the tree with the scene there, the hand-over to the plane of the parts on the road below it, the rule of the starts, and the buttons Paper start and Skip dart. The dart's own page is `dartlab/`.
 - The live structure (6): joints, sticks, paper and glue, breaks, snaps and overspeed, pieces, the leave off the screen, the join, contacts, and the solver on the GPU.
 - The air (7): the vortex lattice on the paper squares, the flaps, each body on its own lattice with the flow between the bodies, and the props' pull.
@@ -2129,6 +2129,12 @@ Tony asked for nine types, each named for what it is (his example: "Thimble shot
   - Pen-spring mortar: one size, better parts only. The spring came out of a pen someone chewed.
   - Hot glue gun: a mini glue stick in a paper sleeve, up to a full-size glue gun. The glue that holds the plane together, aimed at a bird's face.
   - Magnifying glass: one size, better glass only. What a lens does to an ant, it does to a bird.
+- **You see the guns fire** [b420; `proc/streak.js`; Tony, 2026-12-31, 16:58 UTC, after the weapons test on his phone: "The weapons mostly have poor fire visibility. I sorta can't tell what's going on."; the look and the numbers are Claude's]. Three things tell the player what a gun does:
+  - **The burst**: short lines round the gun in the moment of the shot, longer toward the way of the shot. They stand for 0.2 s.
+  - **The trail**: a wide line from the gun to the shot, thick at the shot and thin at the gun. It dries off 0.26 s behind the shot, and it ends where the shot hits. The shot itself is drawn larger than it is while it flies.
+  - **The star**: a hit on a bird is a gold star that flies on with the bird for 0.4 s, as the bottle cap's. What hits wood or the ground throws up small lines in the color of that.
+  - **A color for each gun**: the small slingshot cyan, the medium one blue, the large one green, the thimble catapult orange, the crossbow wood brown, the gatling pink, the mortar violet, the spitball straw lime, the finger band pale blue, the rocket fire, and the mousetrap the colors of its tacks. Red stays with the mark of a coming hit (12.16), and gold with a hit of ours.
+  - **The sizes are the screen's**, so a shot far away is as plain as a near one: a shot is about 14 to 37 px wide on a phone of 1080 px, where it was 4 to 6 up to b419. The way of a shot, its hit and its weight are as before.
 - **How the birds answer** [Claude's draft, from the doc]:
   - Slingshot: a merlin slips its slow shot, and a raven shrugs off a push. The steady first gun, not a killer.
   - Blowgun: a falcon's dive is fast and straight, which suits one long, sharp shot. A swarm overwhelms it.

@@ -5549,3 +5549,15 @@ In the lab the opening came after 59.4 s before, after 23.9 s with the first cha
 **The words** (`told` in `render/fishview.js`). On the ground a card's own words were 9 px high on a phone 360 px wide. Now they stand over the small print in letters of 15 to 17 px, with the card's name and level.
 
 **Checks here.** 1024 of 1024 unit tests. The parse check: 184 of 184 scripts. The test page played trial games upright and on its side, and the live page a night stop, with no error. Not seen on a phone.
+
+### Build 420: you see the guns fire (2027-01-01)
+
+**Why.** Tony ran the Weapons test of build 403 on his phone (16:58 UTC) and wrote: "The weapons mostly have poor fire visibility. I sorta can't tell what's going on." 50 of its 54 rounds were right. Build 412 of his weapons channel mends the other four.
+
+**The cause.** A shot was as large as it is. On his 1080 px a BB was a dot of 4 px with a line of 2 px behind it, for a tenth of a second. Nothing marked the moment of a shot. A hit was seven pale chips, which a pale bird or snow swallowed. Pictures of six guns at the phone's shape show it: the eye finds none of the shots.
+
+**What changed.** Each gun has a color. A burst of short lines marks the shot at the gun, a wide trail goes from the gun to the shot, and a gold star marks a hit on a bird. All three lie in ink and in a rim of paper, as the birds do. The sizes are the screen's and not the world's. The old lines and chips are gone, so there is one place for all of it (`proc/streak.js`).
+
+**Two tries.** The first trail hung in the world, so it lay behind the tail when the shot was at the bird. It goes with the plane now. The first small slingshot was red, as the mark of a coming hit is. It is cyan now.
+
+**Checks here.** Pictures at the phone's shape of eleven guns by day, and of the large slingshot in dark mode: the shot, its way and its hit are plain to see. 25 rounds of the guns of the weapons test on the software GPU, with 2 and with 5 props: all right. 1031 tests of the logic: all right. The one of the spider while a jay screams (`test/unit_snag.js`) hangs on the computer's pace: on build 417 it fails here at times as well. No phone showed it yet.
