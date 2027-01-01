@@ -59,6 +59,22 @@ FBF.touch = (function () {
   }
   const surfOf = (T, i) => (T.sf[i] ? T.sf[i] : T.rb[i] < T.rs ? 0 : T.rb[i] > T.rs ? 1 : -1); // the surface of handle i (-1: the wing's spar at the split, which belongs to neither half)
   function take(T, p, x, y, W, H, vp, eye, ring, fn) { // finger p, at (x, y), takes the nearest free surface within its reach, if there is one
+    if (!edges(T, x, y, W, H, vp, ring, fn)) return false; const o = T.o, f = ring.f, q = o + 20, Sx = T.Sx, ax = T.age * f[o + 4], ay = T.age * f[o + 5], az = T.age * f[o + 6], cx = Sx ? Sx.c[0] : 0, cy = Sx ? Sx.c[1] : 0, cz = Sx ? Sx.c[2] : 0; // c: the plane's rest middle
+    const R = FL.reach * Math.min(W, H); let s = -1;
+    for (let i = 0; i < 3; i++) if (!T.held[i] && T.best[i] <= R * R && (s < 0 || T.best[i] < T.best[s])) s = i; // the nearest free surface in reach
+    if (s < 0) return false;
+    const i = T.at[s]; turn(T, T.q, 0, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz);
+    const px = f[o + 1] + ax + T.w[0], py = f[o + 2] + ay + T.w[1], pz = f[o + 3] + az + T.w[2];
+    screen(T, vp, px, py, pz, W, H); const sx = T.s[0], sy = T.s[1];
+    const way = (x, y, z) => { turn(T, T.q, 0, x, y, z); screen(T, vp, px + 0.1 * T.w[0], py + 0.1 * T.w[1], pz + 0.1 * T.w[2], W, H); const ex = T.s[0] - sx, ey = T.s[1] - sy, l = Math.hypot(ex, ey); return T.s[2] <= 1e-6 || l < 1e-3 * Math.min(W, H) ? null : [ex / l, ey / l]; }; // a direction of the plane on the screen (none: seen along it)
+    turn(T, T.q, 0, T.aft[0], T.aft[1], T.aft[2]); const front = T.w[0] * (px - eye[0]) + T.w[1] * (py - eye[1]) + T.w[2] * (pz - eye[2]) > 0 ? -1 : 1, d = way(0, 0, -1); // front: seen from the front, the finger has the leading edge
+    if (s < 2) { T.dx[p] = d ? front * d[0] : 0; T.dy[p] = front * (d ? d[1] : 1); } // where a positive angle takes a wing's trailing edge: down
+    else { const l = way(-1, 0, 0); T.dy[p] = d && d[1] < 0 ? -front : front; T.dx[p] = l && l[0] > 0 ? front : -front; T.held[3] = 1; T.pull[3] = 0; T.dirty[3] = 1; } // the stick has the screen's own two ways, so its center and its border mean the same however the plane leans: here only which way each of them goes (a positive angle takes the tail's trailing edge down, and a fin's toward -x)
+    T.surf[p] = s; T.x0[p] = x; T.y0[p] = y; T.held[s] = 1; T.pull[s] = 0; T.dirty[s] = 1;
+    return true;
+  }
+  function nearest(T, x, y, W, H, vp, ring, fn) { return edges(T, x, y, W, H, vp, ring, fn) ? Math.sqrt(Math.min(T.best[0], T.best[1], T.best[2])) : Infinity; } // how far the nearest free edge shows from (x, y) (px; proc/shove.js)
+  function edges(T, x, y, W, H, vp, ring, fn) { // each free surface's nearest handle on the screen, into T.best (px, squared) and T.at. False with no plane in the air's frame
     seen(T, ring, fn); if (T.o < 0) return false;
     const o = T.o, f = ring.f, q = o + 20, Sx = T.Sx, ax = T.age * f[o + 4], ay = T.age * f[o + 5], az = T.age * f[o + 6], cx = Sx ? Sx.c[0] : 0, cy = Sx ? Sx.c[1] : 0, cz = Sx ? Sx.c[2] : 0; // c: the plane's rest middle
     if (f[q] === 0 && f[q + 1] === 0 && f[q + 2] === 0 && f[q + 3] === 0) return false; // no body frame: the air does not act
@@ -71,17 +87,6 @@ FBF.touch = (function () {
       const d = (T.s[0] - x) * (T.s[0] - x) + (T.s[1] - y) * (T.s[1] - y);
       if (d < T.best[s]) { T.best[s] = d; T.at[s] = i; }
     }
-    const R = FL.reach * Math.min(W, H); let s = -1;
-    for (let i = 0; i < 3; i++) if (!T.held[i] && T.best[i] <= R * R && (s < 0 || T.best[i] < T.best[s])) s = i; // the nearest free surface in reach
-    if (s < 0) return false;
-    const i = T.at[s]; turn(T, T.q, 0, T.m[i * 3] - cx, T.m[i * 3 + 1] - cy, T.m[i * 3 + 2] - cz);
-    const px = f[o + 1] + ax + T.w[0], py = f[o + 2] + ay + T.w[1], pz = f[o + 3] + az + T.w[2];
-    screen(T, vp, px, py, pz, W, H); const sx = T.s[0], sy = T.s[1];
-    const way = (x, y, z) => { turn(T, T.q, 0, x, y, z); screen(T, vp, px + 0.1 * T.w[0], py + 0.1 * T.w[1], pz + 0.1 * T.w[2], W, H); const ex = T.s[0] - sx, ey = T.s[1] - sy, l = Math.hypot(ex, ey); return T.s[2] <= 1e-6 || l < 1e-3 * Math.min(W, H) ? null : [ex / l, ey / l]; }; // a direction of the plane on the screen (none: seen along it)
-    turn(T, T.q, 0, T.aft[0], T.aft[1], T.aft[2]); const front = T.w[0] * (px - eye[0]) + T.w[1] * (py - eye[1]) + T.w[2] * (pz - eye[2]) > 0 ? -1 : 1, d = way(0, 0, -1); // front: seen from the front, the finger has the leading edge
-    if (s < 2) { T.dx[p] = d ? front * d[0] : 0; T.dy[p] = front * (d ? d[1] : 1); } // where a positive angle takes a wing's trailing edge: down
-    else { const l = way(-1, 0, 0); T.dy[p] = d && d[1] < 0 ? -front : front; T.dx[p] = l && l[0] > 0 ? front : -front; T.held[3] = 1; T.pull[3] = 0; T.dirty[3] = 1; } // the stick has the screen's own two ways, so its center and its border mean the same however the plane leans: here only which way each of them goes (a positive angle takes the tail's trailing edge down, and a fin's toward -x)
-    T.surf[p] = s; T.x0[p] = x; T.y0[p] = y; T.held[s] = 1; T.pull[s] = 0; T.dirty[s] = 1;
     return true;
   }
   function slot(T, pid) { for (let i = 0; i < NP; i++) if (T.id[i] === pid) return i; return -1; }
@@ -125,5 +130,5 @@ FBF.touch = (function () {
     if (!live) { T.id.fill(-1); T.surf.fill(-1); T.held.fill(0); T.pull.fill(0); T.dirty.fill(0); return; }
     for (let s = 0; s < 4; s++) if (T.dirty[s]) { FBF.inputs.pushFrom(I, 3, s, T.pull, s, T.held[s], fn); T.dirty[s] = 0; }
   }
-  return { NP: NP, travel: travel, make: make, down: down, surfOf: surfOf, move: move, up: up, flush: flush, screen: screen, turn: turn, seen: seen, tapDown: tapDown, tapMove: tapMove, tapUp: tapUp, cutPlace: cutPlace };
+  return { nearest: nearest, NP: NP, travel: travel, make: make, down: down, surfOf: surfOf, move: move, up: up, flush: flush, screen: screen, turn: turn, seen: seen, tapDown: tapDown, tapMove: tapMove, tapUp: tapUp, cutPlace: cutPlace };
 })();

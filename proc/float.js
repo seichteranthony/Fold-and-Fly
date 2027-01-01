@@ -13,9 +13,9 @@ FBF.float = (function () {
   const WAIT = 3, LOOK = 0.25; // s: how long new sticks that do not fit yet keep the float on after her last work, and how often it looks at the stance again
   function make(St) { // tried: it set the plane down at this rest, so a plane that then stands askew stays so until it moves. busy: the newest step at which she had work
     const legs = []; for (let k = 0; k < St.nS; k++) if (St.gearKind[St.lnk[k * 4]] || St.gearKind[St.lnk[k * 4 + 1]]) legs.push(k); // the wires of the legs, each with a wheel or a pin at one end
-    return { St: St, legs: Int32Array.from(legs), tried: false, busy: -Infinity, looked: -Infinity, goal: new Float64Array(6), sent: new Float64Array(6), g: new Float64Array(6), miss: 0, up: false, stood: new Uint8Array(St.nS), wait: new Uint8Array(St.nS) }; // up (build 214): it carries the plane, and the plane stood at its goal: she may build
+    return { St: St, legs: Int32Array.from(legs), tried: false, busy: -Infinity, looked: -Infinity, goal: new Float64Array(6), sent: new Float64Array(6), g: new Float64Array(6), miss: 0, up: false, stood: new Uint8Array(St.nS), wait: new Uint8Array(St.nS), hand: 0, stuck: false, B: null }; // up (build 214): it carries the plane, and the plane stood at its goal: she may build
   }
-  function reset(Fl) { Fl.stood.fill(0); Fl.up = false; Fl.tried = false; Fl.busy = -Infinity; Fl.looked = -Infinity; Fl.miss = 0; }
+  function reset(Fl) { Fl.hand = 0; Fl.B = null; Fl.stuck = false; Fl.stood.fill(0); Fl.up = false; Fl.tried = false; Fl.busy = -Infinity; Fl.looked = -Infinity; Fl.miss = 0; }
   const rot = (h, p, r, x, y, z, o) => { // a design vector turned by the roll about the nose, the pitch about the span and the heading about the world's up, in this order, into o
     const ch = Math.cos(h), sh = Math.sin(h), cp = Math.cos(p), sp = Math.sin(p), cr = Math.cos(r), sr = Math.sin(r), x1 = x * cr + z * sr, z1 = -x * sr + z * cr, y2 = y * cp - z1 * sp;
     o[2] = y * sp + z1 * cp; o[0] = x1 * ch - y2 * sh; o[1] = x1 * sh + y2 * ch; return o;
@@ -65,8 +65,16 @@ FBF.float = (function () {
     const w = n > 0 && (FBF.keeper.runs(K, Wn) || FBF.keeper.scrapes(K, k)) ? Fl.wait : null; if ((w === null) !== (S.noLeg === null)) S.ver = -1; S.noLeg = w;
   }
   const put = (I, s, a, on) => { const IN = FBF.inputs; if (a && !(IN.insert(I, s, 16, 0, a[0], a[1]) && IN.insert(I, s, 16, 1, a[2], a[3]) && IN.insert(I, s, 16, 2, a[4], a[5]))) return false; return on === null || IN.insert(I, s, 16, 3, on, 0); };
+  // ---- a hand pushes the plane back (proc/shove.js). Tony, 2026-12-31, 18:10 UTC: "a long press on the nose should push the plane back slowly"
+  function push(Fl, K, Wn, S, Sx, ring, I, k) { // one look at a plane that a hand pushes: the float carries it, and its goal walks straight back over the ground at Fl.hand (m/s). Where the ground rises like a wall, or the plane hardly moves, it stays (Fl.stuck)
+    const H = FBF.PHYS.shove, o = FBF.ring.at(ring, ring.newest), f = ring.f, g = Fl.g, t = ring.newest / T.rate; pose(f, o, Sx.c, g); let B = Fl.B; if (!B) { B = Fl.B = { x: f[o + 1], y: f[o + 2], h: g[3], s: 0, k: k, t: t, was: 0, at: 0, z: NaN }; Fl.stuck = false; } else if (k - B.k < 4) return; // (30 goals a second)
+    const ex = Math.sin(B.h), ey = -Math.cos(B.h), now = (f[o + 1] - B.x) * ex + (f[o + 2] - B.y) * ey, G = Fl.goal, c = Sx.c, to = (s) => { if (!stance(Wn, Fl.St, S.form, c, B.x + s * ex, B.y + s * ey, B.h, G)) return NaN; return G[2] + rot(G[3], G[4], G[5], c[0], c[1], c[2], W3)[2]; }; // to: the goal s m behind the start. Returns the height of the balance point there
+    let s = Math.min(B.s + Fl.hand * (k - B.k) / T.rate, now + H.lead); B.k = k; if (now - B.was > 0.3 * Fl.hand * H.stop) { B.was = now; B.t = t; Fl.stuck = false; } else if (t - B.t > H.stop + FT.on) { Fl.stuck = true; s = now; } // (the first half second takes the weight)
+    if (!(B.z === B.z)) B.z = to(0); let z = to(s); if (!(z === z)) return; if (z - B.z > H.steep * Math.max(0.04, s - B.at)) { s = B.at; to(s); } else if (s - B.at > 0.04) { B.z = z; B.at = s; } B.s = s;
+    G[2] += clear(Wn, Fl.St, S.form, c, B.x + s * ex, B.y + s * ey, g, G); Fl.up = false; Fl.tried = false; put(I, k + 1, G, 1 + Fl.hand); }
   function plan(Fl, K, Wn, S, Sx, ring, I, k, live) { // once for each drawn frame's answer, after the spider's own plan. K: the keeper's state after step k. Its inputs come at step k + 1
     if (!live || !I.live || !S || ring.newest < 0) return;
+    if (Fl.hand > 0) { push(Fl, K, Wn, S, Sx, ring, I, k); return; } if (Fl.B) { Fl.B = null; Fl.stuck = false; if (K[42] === 1) put(I, k + 1, null, 1); return; }
     if (K[2] === 0) Fl.tried = false; // the plane moves
     if (S.now !== 0 || S.hang > 0 || S.bent > 0) Fl.busy = k; // (build 218: hang, what broke off and still lies in the step, and bent, the sticks that stand too far off to glue: the webs bring both back)
     Fl.miss = missing(Fl, S, null); if (K[42] !== 1) Fl.up = false;

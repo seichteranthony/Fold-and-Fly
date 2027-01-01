@@ -42,6 +42,7 @@ FBF.keeper = (function () {
   // 161 and 162 (build 244): the plane's breaks as the newest summary read counts them, and the step from which its flight is calm again (calm). 163 (build 247): the step that last read a touch
   // 168-177 (build 335): what the plane takes against engines that pull unevenly, from the auto trim: 168-172 how far each engine stands beside the balance point (m, by its place: ARM), 173 the pull that the trim's solve gave each engine (N: SP0), 174 the places that it left out (bits: SO), and how the wing's strips, the bank and the fins answer 1 N m that the engines turn the nose with (rad: DQ, DB, DF). 178: 1 while the engines take turns with weak bands (WO: the manager), 179: 1 when the player pushed the big throttle up since the plane came to rest (UP)
   // 180 (build 358): the gear of the props (GR: proc/motor.js's M.g, from the auto trim; 0 counts as 1, a plane of paper)
+  // 181-196: the sling (proc/sling.js: the speed of a push, the rope, the balance point, the knot with its speed, and the swing of the load)
   const EVEN = 0.02; // build 215: levers this near to each other are even. Claude's number
   const LEARN = 4; // s: build 216: how fast the big throttle's target learns from the climb (build 94's autopilot: tauI)
   const BLOW = 24; // steps for which a wind of the log blows when no newer one comes (build 334): 0.2 s
@@ -190,18 +191,20 @@ FBF.keeper = (function () {
     P[19] = K[32]; for (let i = 0; i < 8; i++) P[72 + i] = ent && i < ent.length && (K[EM] >> ent[i]) & 1 ? K[EF + ent[i]] - K[32] : 0; }
   function loose(P, s) { P[19] *= s; for (let i = 72; i < 80; i++) P[i] *= s; } // the props pull with this share of their pull (the float, the crane)
   const FT = P_.float, RL = P_.reel;
+  const SL = FBF.sling;
   function carry(K, c, P, live) { // build 213: the float in a step (spec 9.6; particle/frame.wgsl's airL does its work). The page sends its goal and its begin and end as inputs of kind 16 (proc/float.js), so a replay holds them. Its share of the weight comes and goes evenly. When the throttle
     // passes its center (Tony: "engines below takeoff threshold"), it lets the plane go at once, and the plane may roll: a share below 0 tells the step to hold it no more along the ground
-    if (!live) { K[42] = 0; K[43] = 0; }
+    if (!live) { K[42] = 0; K[43] = 0; K[SL.V] = 0; K[SL.L] = 0; }
     else {
       if (c && (c[40] & 7) === 7) { K[44] = c[41]; K[45] = c[42]; K[46] = c[43]; const h = 0.5 * c[44], p = 0.5 * c[45], r = 0.5 * c[46], sh = Math.sin(h), ch = Math.cos(h), sp = Math.sin(p), cp = Math.cos(p), sr = Math.sin(r), cr = Math.cos(r); // the heading about the world's up, then the pitch about the span, then the roll about the nose
         K[47] = ch * sp * cr - sh * cp * sr; K[48] = ch * cp * sr + sh * sp * cr; K[49] = ch * sp * sr + sh * cp * cr; K[50] = ch * cp * cr - sh * sp * sr; }
-      if (c && (c[40] & 8)) K[42] = c[47] >= 2 ? c[47] : c[47] > 0 ? 1 : K[42] === 1 || K[42] >= 4 ? 3 : K[42]; // (proc/snag.js: 4 the spider's string holds the plane, 5 and a sixteenth of the speed in m/s: it swings it off, 2 it lets go)
+      if (c && (c[40] & 48) === 48) { for (let i = 0; i < 3; i++) K[SL.C + i] = c[190 + i]; K[SL.L] = c[193]; } // (proc/sling.js)
+      if (c && (c[40] & 8)) { K[42] = c[47] >= 2 ? c[47] : c[47] > 0 ? 1 : K[42] === 1 || K[42] >= 4 ? 3 : K[42]; K[SL.V] = c[47] > 1 && c[47] < 2 ? c[47] - 1 : 0; } // (proc/snag.js: 4 the spider's string holds the plane, 4 and a thirty-second of a turn in rad/s: the crane's rope, which turns it more slowly, 5 and a sixteenth of the speed in m/s: it swings it off, 2 it lets go. proc/shove.js: 1 and the speed in m/s: a hand pushes the plane that the float carries)
       if (K[42] === 1 && top(K) > FT.lever) K[42] = 2;
       const d = 1 / T.rate; K[43] = K[42] === 1 || K[42] >= 4 ? Math.min(1, K[43] + d / (K[42] >= 4 ? 0.4 * FT.on : FT.on)) : Math.max(0, K[43] - d / (K[42] === 2 ? FT.go : FT.off)); if (K[42] !== 1 && !(K[42] >= 4) && K[43] < 1e-9) { K[42] = 0; K[43] = 0; }
     }
-    const f = K[43], s = f * f * (3 - 2 * f); P.fill(0, 80, 84); if (!(s > 0)) { P.fill(0, 44, 56); return; } if (K[42] === 1) { P[80] = RL.near; P[81] = RL.turn; P[82] = RL.part; P[83] = RL.grip; } // build 218: while the float carries the plane, the spider's webs bring what broke off to its place in it (PHYS.reel; airL)
-    for (let i = 0; i < 3; i++) P[44 + i] = K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = K[47 + i]; { const N = K[42] >= 4 ? P_.snag : FT; P[52] = K[42] >= 5 ? 16 * (K[42] - 5) : N.speed; P[53] = N.turn; P[54] = N.near; P[55] = K[42] >= 5 ? N.swing : N.grip; } if (!(K[42] >= 5)) loose(P, 1 - s); // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
+    const f = K[43], s = f * f * (3 - 2 * f); P.fill(0, 80, 84); if (!(s > 0)) { P.fill(0, 44, 56); K[SL.ON] = 0; return; } if (K[42] === 1) { P[80] = RL.near; P[81] = RL.turn; P[82] = RL.part; P[83] = RL.grip; } // build 218: while the float carries the plane, the spider's webs bring what broke off to its place in it (PHYS.reel; airL)
+    const O = K[42] >= 4 && K[SL.L] > 0 ? SL.hang(K) : null; if (!O) K[SL.ON] = 0; for (let i = 0; i < 3; i++) P[44 + i] = O ? O[i] : K[44 + i]; P[47] = K[42] === 2 ? -s : s; for (let i = 0; i < 4; i++) P[48 + i] = O ? O[3 + i] : K[47 + i]; { const N = K[42] >= 4 ? P_.snag : FT; P[52] = K[42] >= 5 ? 16 * (K[42] - 5) : K[42] === 1 && K[SL.V] > 0 ? K[SL.V] : N.speed; P[53] = K[42] > 4 && K[42] < 5 ? 32 * (K[42] - 4) : N.turn; P[54] = N.near; P[55] = K[42] >= 5 ? N.swing : N.grip; } if (!(K[42] >= 5)) loose(P, 1 - s); // (the props pull a plane that floats no more than their share of it: under its center the throttle moves no plane)
   }
   const CN = P_.crane;
   function web(K, c, P, live, pk) { // build 214: the crane's string in a step (spec 9.6; particle/frame.wgsl's webJ does its work). The page sends its numbers as inputs of kind 17 (proc/crane.js), so a replay holds them. The tip goes to its place a step at a time, at the crane's own speed. The throttle past its center lets the

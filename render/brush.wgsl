@@ -422,9 +422,9 @@ fn land(w: vec3<f32>) -> vec4<f32> { return vec4<f32>(tone(mix(PAPER, INK, 0.6 *
 
 // ---- The spider's lines, from the game's own buffers (proc/main.js's craneLines and ghostLines; draw.wgsl's vsC and vsG draw them plain): the crane with its string, her webs, and the legs that the float's plane does not have yet. An instance a line: its two ends
 fn lineOf(a: vec4<f32>, b: vec4<f32>, kind: f32, w: f32, seed: f32, vi: u32) -> SOut { let L = distance(a.xyz, b.xyz); return ribbon(Stroke(vec4<f32>(a.xyz, w), vec4<f32>(b.xyz, w), vec4<f32>(0.0), vec4<f32>(0.0), vec4<f32>(0.0, L, L, seed), vec4<f32>(kind, a.w, b.w, select(0.0, 1.0 - smoothstep(0.1, 0.65, min(a.w, b.w)), kind == K_WEB))), vi); } // a web's shake says how loose it is: a strand comes in loose and draws tight with its strength (proc/main.js's craneLines)
-@vertex fn vsN(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>) -> SOut { // w: 0 to 1 a stick of the crane, 2 to 3 a strand, 4 to 5 a strand's end on the plane, where x is its joint's number
-  var p = a; var q = b; let web = a.w >= 2.0; if (a.w >= 4.0) { p = vec4<f32>(pjoint(u32(a.x + 0.5)), a.w - 2.0); } if (b.w >= 4.0) { q = vec4<f32>(pjoint(u32(b.x + 0.5)), b.w - 2.0); } if (web) { p.w -= 2.0; q.w -= 2.0; }
-  return lineOf(p, q, select(K_WOOD, K_WEB, web), select(CRANEW, WEBW, web), f32((ii * 37u) & 63u), vi);
+@vertex fn vsN(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>) -> SOut { // w: 0 to 1 a stick of the crane, 2 to 3 a strand, 4 to 5 a strand's end on the plane, where x is its joint's number. 6 to 9: the same two for the rope that carries the whole plane (proc/sling.js)
+  let rope = a.w >= 6.0; let k = select(0.0, 4.0, rope); var p = vec4<f32>(a.xyz, a.w - k); var q = vec4<f32>(b.xyz, b.w - k); let web = p.w >= 2.0; if (p.w >= 4.0) { p = vec4<f32>(pjoint(u32(a.x + 0.5)), p.w - 2.0); } if (q.w >= 4.0) { q = vec4<f32>(pjoint(u32(b.x + 0.5)), q.w - 2.0); } if (web) { p.w -= 2.0; q.w -= 2.0; }
+  return lineOf(p, q, select(K_WOOD, K_WEB, web), select(select(CRANEW, WEBW, web), ROPEW, rope), f32((ii * 37u) & 63u), vi);
 }
 @vertex fn vsNG(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32, @location(0) a: vec4<f32>, @location(1) b: vec4<f32>) -> SOut { return lineOf(a, b, K_PALE, 1.3 * WIREW, f32((ii * 37u) & 63u), vi); }
 

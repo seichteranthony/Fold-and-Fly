@@ -5573,3 +5573,18 @@ In the lab the opening came after 59.4 s before, after 23.9 s with the first cha
 **Its cost.** The cord is a still picture. The knots lie on a canvas of 427 px on his phone, drawn anew when a row came on by a quarter of a knot, 25 times a second at the most: some 2 times a second in flight, and 0.5 to 1.3 ms each here on the CPU alone.
 
 **Checks here.** 1049 of 1049 unit tests (1 new: the rows at 0, 50, 100, 150 and 200%, and no new picture while nothing moved). The parse check: 186 of 186 scripts. Pictures of the page's own instruments over the game's picture at 360 x 800 and 800 x 360, by day and in dark mode, and a plane with five engines whose bands stand at 100, 0, 50, 100 and 50%: the band shows 60%, and the super wind takes it up. Not seen on a phone.
+
+### Build 422: the sling, the hand on the nose, and the crane beside the river (2027-01-01)
+
+**Why.** Tony, 2026-12-31, 18:10 UTC: "When the engines are off, a long press on the nose should push the plane back slowly. Put a little arrow that changes color and pulses when held. I keep ending up against walls and stuff. And while you're at this bit, the crane should build outside the river and pull us out, tree hangs should always make a knot above that appears to support the plane above its center of gravity, and moves the way the crane moves to pull the plane."
+
+**What was wrong.** The crane took the ground nearest to the plane's own height, and beside a plane in the river that is the riverbed. An upright plane in the river got no crane at all. In a tree the string showed only when a limb stood near over the plane, and the plane floated to its place.
+
+**What it is now.**
+- `proc/sling.js`: the knot over the balance point, its motion and the load's swing under it, in the step's logic (`hang`, called from `carry` in `proc/keeper.js`). Goals are inputs of kind 16, whose x 4 and 5 give the balance point and the rope's length. State 4 and a thirty-second of a turn in rad/s is the crane's slower turn. The keeper's words 181 to 196 are its own. No kernel changed.
+- `proc/crane.js`: `soaked` finds a plane in the stream, `shore` looks for dry flat ground in pieces of 1.5 ms, and `haul` lifts, carries and sets down. A rise of the ground of 1 cm counts as 8 cm of way, since in the lab a plane with whole wheels rolled back into the river from a bank of 25%.
+- `proc/snag.js`: the sling in place of its own string, `limb` for the wood that carries the rope, and a small crane (`mast` in `proc/crane.js`) where there is none.
+- `proc/shove.js`, with `push` in `proc/float.js` and `nearest` in `proc/touch.js`: the hand on the nose and its arrow. State 1 and the speed in m/s is a float that is pushed.
+- `render/brush.wgsl`, `render/draw.wgsl`: the rope is a strand of 13 mm with its clean paper (a web has 5), so the knot reads on a phone.
+
+**Checks here.** All unit tests, five of them new (`test/unit_free.js`). On the built page on the software GPU, with no GPU error: planes with one, two and four props, upright and on their backs, came out of the river onto dry ground and stayed there; planes with two and four props came out of oaks and an elm on the knot, whole again, with the throttle on and off; and a finger on the canvas pushed planes with one and two props away from a greenhouse wall at 0.25 m/s, until a wall behind stopped them. No phone has shown it yet.
