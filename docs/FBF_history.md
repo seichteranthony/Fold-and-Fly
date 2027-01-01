@@ -5537,3 +5537,15 @@ In the lab the opening came after 59.4 s before, after 23.9 s with the first cha
 **What changed.** The hand lies still. The way sideways chooses, the way up pulls, and the chosen card stands out with room beside it. While a card is out, the discards stand large at the middle of the right side. `proc/log.js` holds the notices, the crew's past lines and the status line. Made small, it is a status icon, and a notice slips out of it and back.
 
 **Checks here.** 1020 unit tests, five of them new. In the page on the software GPU a made-up finger pulled, moved, placed and discarded the right cards in a battle, and a saved flight of build 386 went on. The log's look was checked in a browser with no GPU.
+
+### Build 419: the rare cards come to the fire (2026-12-31)
+
+**Why.** Tony, 2026-12-31, 18:30 UTC, to the question whether the grapples should stay as rare at the fire as in a matchbox: "Flip it. Rarity preference.  The go fish game is meant to expose players to the rare and wierd rare shit so they learn how to use it when they find one. It's just more chance to read the text of stuff you don't have. Prefer cards not owned by the player on deck selection for go fish." So his line of 15:27, "Rarities apply for draws", is replaced.
+
+**The pack** (`kinds`, `level`, `owned` in `proc/fish.js`). It goes by the matchboxes' own dice, turned around: `odds` in `proc/cards.js` says how often a matchbox gives a card, and a kind comes as readily as it is rare there. Kinds of which the player has no card come first, and after them the kinds that the game's packs had least. The level goes down from the best, by a half at each step, and of a kind that he owns the levels come that he lacks. The game only reads his deck.
+
+**What it does.** In 60 turns a player sees about 31 of the 41 kinds, and it was 17. The mousetrap, the pen-spring mortar and the fighters' own guns are in about 9 of 10 first packs, the small slingshot and the bottle cap in 1 of 20. A pack has 16 pairs of different kinds in place of 26 rolled ones, so a set still comes in 48% of the turns (53% before).
+
+**The words** (`told` in `render/fishview.js`). On the ground a card's own words were 9 px high on a phone 360 px wide. Now they stand over the small print in letters of 15 to 17 px, with the card's name and level.
+
+**Checks here.** 1024 of 1024 unit tests. The parse check: 184 of 184 scripts. The test page played trial games upright and on its side, and the live page a night stop, with no error. Not seen on a phone.
